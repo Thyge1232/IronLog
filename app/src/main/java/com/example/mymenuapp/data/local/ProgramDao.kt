@@ -1,0 +1,228 @@
+package com.example.mymenuapp.data.local
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
+import androidx.room.Update
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProgramDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProgram(program: ProgramTemplate): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkoutDay(day: WorkoutDayTemplate): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkoutDays(days: List<WorkoutDayTemplate>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExerciseSlots(slots: List<ExerciseSlot>)
+
+    // I ProgramDao.kt
+    data class ProgramSummary(
+        @Embedded val program: ProgramTemplate,
+        val dayCount: Int,
+        val dayNames: String // Vi gemmer navnene som en komma-separeret streng (f.eks. "Push,Pull,Legs")
+    )
+
+    @Query("""
+    SELECT p.*, 
+    (SELECT COUNT(*) FROM workout_day_templates WHERE programId = p.id) as dayCount,
+    (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT name FROM workout_day_templates WHERE programId = p.id ORDER BY orderIndex ASC)) as dayNames
+    FROM program_templates p
+    WHERE isDraft = 0 
+    ORDER BY createdAt DESC
+""")
+    fun getAllProgramsDaySummary(): Flow<List<ProgramSummary>>
+
+    @Transaction
+    @Query("SELECT * FROM workout_day_templates WHERE id = :dayId")
+    suspend fun getWorkoutDayWithSlotsSync(dayId: Long): WorkoutDayWithSlots
+
+    // Hjælpe-metode hvis vi kun skal bruge slots (bruges i import-motoren)
+    @Query("SELECT * FROM exercise_slots WHERE workoutDayId = :dayId ORDER BY orderIndex ASC")
+    suspend fun getSlotsForDaySync(dayId: Long): List<ExerciseSlot>
+
+
+
+
+    @Transaction
+    suspend fun saveFullProgram(
+        program: ProgramTemplate,
+        daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
+    ): Long {
+        val programId = insertProgram(program)
+
+        daysWithSlots.forEach { (dayTemplate, slots) ->
+            val dayId = insertWorkoutDay(dayTemplate.copy(programId = programId))
+
+            val slotsWithCorrectId = slots.map { it.copy(workoutDayId = dayId) }
+            insertExerciseSlots(slotsWithCorrectId)
+
+        }
+        return programId
+    }
+
+
+
+    @Query("SELECT * FROM program_templates WHERE isDraft = 0 ORDER BY createdAt DESC")
+    fun getAllPrograms(): Flow<List<ProgramTemplate>>
+
+    @Query("SELECT * FROM program_templates WHERE id = :programId")
+    suspend fun getProgramById(programId: Long): ProgramTemplate?
+
+    @Query("SELECT * FROM workout_day_templates WHERE programId = :programId ORDER BY orderIndex ASC")
+    fun getDaysForProgram(programId: Long): Flow<List<WorkoutDayTemplate>>
+
+    @Query("SELECT * FROM workout_day_templates WHERE id = :dayId")
+    suspend fun getWorkoutDayById(dayId: Long): WorkoutDayTemplate?
+
+    @Query("DELETE FROM program_templates WHERE id = :programId")
+    suspend fun deleteProgramById(programId: Long)
+
+    @Transaction
+    suspend fun activateProgram(programId: Long) {
+        clearAllActive()
+        setProgramActive(programId)
+    }
+
+    @Query("UPDATE program_templates SET isActive = 0")
+    suspend fun clearAllActive()
+
+    @Query("UPDATE program_templates SET isActive = 1 WHERE id = :programId")
+    suspend fun setProgramActive(programId: Long)
+
+    data class WorkoutDayWithSlots(
+        @Embedded val day: WorkoutDayTemplate,
+        @Relation(
+            parentColumn = "id",
+            entityColumn = "workoutDayId"
+        )
+        val slots: List<ExerciseSlot>
+    )
+
+    @Transaction
+    @Query("SELECT * FROM workout_day_templates WHERE programId = :programId ORDER BY orderIndex ASC")
+    fun getDaysWithSlotsForProgram(programId: Long): Flow<List<WorkoutDayWithSlots>>
+
+    data class ProgramWithCount(
+        @Embedded val program: ProgramTemplate,
+        val dayCount: Int
+    )
+
+    @Query("""
+        SELECT *, 
+        (SELECT COUNT(*) FROM workout_day_templates WHERE programId = program_templates.id) as dayCount 
+        FROM program_templates 
+        WHERE isDraft = 0 
+        ORDER BY createdAt DESC
+    """)
+    fun getAllProgramsWithCount(): Flow<List<ProgramWithCount>>
+
+
+    @Update
+    suspend fun updateProgram(program: ProgramTemplate)
+
+    @Query("DELETE FROM workout_day_templates WHERE programId = :programId")
+    suspend fun deleteDaysForProgram(programId: Long)
+
+    @Insert
+    suspend fun insertDay(day: WorkoutDayTemplate): Long
+
+    @Insert
+    suspend fun insertSlot(slot: ExerciseSlot)
+
+    // Tilføj disse to hjælpefunktioner til DAO'en for at hente data synkront i transaktionen
+    @Query("SELECT * FROM workout_day_templates WHERE programId = :programId")
+    suspend fun getDaysForProgramSync(programId: Long): List<WorkoutDayTemplate>
+
+
+
+    @Query("DELETE FROM workout_day_templates WHERE id = :id")
+    suspend fun deleteDayById(id: Long)
+
+    @Query("DELETE FROM exercise_slots WHERE id = :id")
+    suspend fun deleteSlotById(id: Long)
+
+    @Update
+    suspend fun updateDay(day: WorkoutDayTemplate)
+
+    @Update
+    suspend fun updateSlot(slot: ExerciseSlot)
+
+    // DEN NYE DIFF-ENGINE (Overskriv den gamle updateFullProgram)
+    @Transaction
+    suspend fun updateFullProgram(
+        program: ProgramTemplate,
+        daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
+    ) {
+        updateProgram(program)
+
+        // 1. Hent eksisterende dage fra DB
+        val currentDays = getDaysForProgramSync(program.id)
+        val currentDayIds = currentDays.map { it.id }.toSet()
+
+        // Positive IDs er eksisterende dage, negative er nye kladder
+        val incomingDayIds = daysWithSlots.map { it.first.id }.filter { it > 0 }.toSet()
+
+        // 2. Slet dage der er i DB, men fjernet fra Draft
+        val daysToDelete = currentDayIds - incomingDayIds
+        daysToDelete.forEach { deleteDayById(it) }
+
+        // 3. Diff (Insert/Update) for hver dag
+        daysWithSlots.forEachIndexed { dayIndex, (dayTemplate, slots) ->
+            val dayIdToUse = if (dayTemplate.id > 0) {
+                // Findes allerede -> Opdater
+                updateDay(dayTemplate.copy(programId = program.id, orderIndex = dayIndex))
+                dayTemplate.id
+            } else {
+                // Nyt ID (var negativt i draft) -> Indsæt med id = 0 for at auto-genere
+                insertDay(dayTemplate.copy(id = 0, programId = program.id, orderIndex = dayIndex))
+            }
+
+            // 4. Samme Diff-logik for ExerciseSlots
+            val currentSlots = getSlotsForDaySync(dayIdToUse)
+            val currentSlotIds = currentSlots.map { it.id }.toSet()
+            val incomingSlotIds = slots.map { it.id }.filter { it > 0 }.toSet()
+
+            val slotsToDelete = currentSlotIds - incomingSlotIds
+            slotsToDelete.forEach { deleteSlotById(it) }
+
+            slots.forEachIndexed { slotIndex, slot ->
+                if (slot.id > 0) {
+                    updateSlot(slot.copy(workoutDayId = dayIdToUse, orderIndex = slotIndex))
+                } else {
+                    insertSlot(slot.copy(id = 0, workoutDayId = dayIdToUse, orderIndex = slotIndex))
+                }
+            }
+        }
+    }
+
+    @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
+    suspend fun getActiveProgram(): ProgramTemplate?
+
+
+
+    @Query("SELECT * FROM exercises WHERE id = :exerciseId")
+    suspend fun getExerciseById(exerciseId: Long): Exercise?
+
+    @Query("SELECT * FROM exercise_slots WHERE workoutDayId = :dayId ORDER BY orderIndex ASC")
+    suspend fun getSlotsForDay(dayId: Long): List<ExerciseSlot>
+
+
+    @Query("SELECT * FROM planned_workouts WHERE programId = :programId AND isCompleted = 1 ORDER BY scheduledDate DESC LIMIT 1")
+    suspend fun getLastCompletedWorkoutForProgram(programId: Long): PlannedWorkout?
+}
+

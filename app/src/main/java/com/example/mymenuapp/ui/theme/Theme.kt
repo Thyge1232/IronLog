@@ -1,0 +1,212 @@
+package com.example.mymenuapp.ui.theme
+
+import android.app.Activity
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+
+// ═════════════════════════════════════════════════════════════════
+// COLOR TOKENS
+// ═════════════════════════════════════════════════════════════════
+
+val SteelBlue = Color(0xFF2563EB)
+val SteelBlueDark = Color(0xFF1D4ED8)
+val SteelBlueLight = Color(0xFF3B82F6)
+val Graphite = Color(0xFF374151)
+val GraphiteLight = Color(0xFF4B5563)
+val GraphiteDark = Color(0xFF1F2937)
+val SignalOrange = Color(0xFFF97316)
+val SignalRed = Color(0xFFDC2626)
+val SignalGreen = Color(0xFF16A34A)
+val PureWhite = Color(0xFFFFFFFF)
+// RET DISSE TRE LINJER I DIN Theme.kt:
+val OffWhite = Color(0xFFF3F4F6)       // Gør appens globale baggrund lidt mere grå
+val SurfaceVariantLight = Color(0xFFFFFFFF) // Sørg for at alle kort er 100% kridhvide
+val LightGray = Color(0xFFD1D5DB)      // Gør border-rammerne en tand mørkere gråval LightGray = Color(0xFFE5E7EB)
+val MediumGray = Color(0xFF9CA3AF)
+val DarkGray = Color(0xFF4B5563)
+val Charcoal = Color(0xFF111827)
+val SurfaceLight = Color(0xFFFFFFFF)
+val ChartBlue = Color(0xFF2563EB)
+val ChartLine = Color(0xFFF97316)
+
+// ═════════════════════════════════════════════════════════════════
+// COLOR SCHEMES
+// ═════════════════════════════════════════════════════════════════
+
+private val LightColorScheme = lightColorScheme(
+    primary = SteelBlue,
+    onPrimary = PureWhite,
+    primaryContainer = Color(0xFFDBEAFE),  // Lys blå tint
+    onPrimaryContainer = SteelBlueDark,    // Mørk blå tekst
+    secondary = Graphite,
+    onSecondary = PureWhite,
+    secondaryContainer = GraphiteLight,
+    onSecondaryContainer = PureWhite,
+    tertiary = SignalOrange,
+    onTertiary = PureWhite,
+    background = OffWhite,
+    onBackground = Charcoal,
+    surface = SurfaceLight,
+    onSurface = Charcoal,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = DarkGray,
+    error = SignalRed,
+    onError = PureWhite,
+    outline = LightGray,
+    outlineVariant = LightGray.copy(alpha = 0.5f),
+    inverseSurface = GraphiteDark,
+    inverseOnSurface = PureWhite,
+)
+
+private val DarkColorScheme = darkColorScheme(
+    primary = SteelBlueLight,
+    onPrimary = Charcoal,
+    primaryContainer = Color(0xFF1E3A5F),
+    onPrimaryContainer = Color(0xFFBFDBFE),
+    secondary = GraphiteLight,
+    onSecondary = Charcoal,
+    background = Color(0xFF0F0F0F),
+    onBackground = OffWhite,
+    surface = Color(0xFF1A1A1A),
+    onSurface = OffWhite,
+    surfaceVariant = Color(0xFF262626),
+    onSurfaceVariant = MediumGray,
+    outline = Graphite,
+)
+
+// ═════════════════════════════════════════════════════════════════
+// TYPOGRAPHY
+// ═════════════════════════════════════════════════════════════════
+
+private val IronLogTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 48.sp,
+        lineHeight = 56.sp,
+        letterSpacing = (-0.5).sp
+    ),
+    displayMedium = TextStyle(
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-0.25).sp
+    ),
+    headlineLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 32.sp
+    ),
+    headlineMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp
+    ),
+    titleLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 26.sp
+    ),
+    titleMedium = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    titleSmall = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    bodyLarge = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelLarge = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelMedium = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp
+    ),
+    labelSmall = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp
+    )
+)
+
+// ═════════════════════════════════════════════════════════════════
+// SHAPES
+// ═════════════════════════════════════════════════════════════════
+
+private val IronLogShapes = androidx.compose.material3.Shapes(
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp)
+)
+
+// ═════════════════════════════════════════════════════════════════
+// MAIN THEME
+// ═════════════════════════════════════════════════════════════════
+
+@Composable
+fun IronLogTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            window.statusBarColor = colorScheme.background.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = IronLogTypography,
+        shapes = IronLogShapes,
+        content = content
+    )
+}

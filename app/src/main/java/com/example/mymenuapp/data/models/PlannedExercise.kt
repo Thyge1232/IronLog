@@ -1,0 +1,51 @@
+// File: com/example/mymenuapp/data/models/PlannedExercise.kt
+// (Erstat din nuværende PlannedExercise med denne version)
+
+package com.example.mymenuapp.data.models
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(
+    tableName = "planned_exercises",
+    indices = [
+        Index(value = ["workoutId"]),
+        Index(value = ["exerciseId"])
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = PlannedWorkout::class,
+            parentColumns = ["id"],
+            childColumns = ["workoutId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
+data class PlannedExercise(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val exerciseId: Long,
+    val workoutId: Long,
+    val order: Int,
+    val targetSets: Int,
+    val targetReps: Int,
+    val targetWeight: Double? = null,
+    val notes: String? = null,
+    val cues: List<String> = emptyList(),
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
+
+    // 🆕 Periodiserings‑ og progressionsfelter
+    val progressionStrategyJson: String? = null,
+    val targetRpe: Float? = null,
+    val backoffPercentage: Float? = null,
+    val backoffSetCount: Int = 2,
+    val nextSessionTargetWeight: Double? = null,
+    val nextSessionTargetReps: Int? = null,
+    val nextSessionTargetRpe: Float? = null,
+    val consecutiveFailures: Int = 0
+
+)
