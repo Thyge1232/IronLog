@@ -1,6 +1,10 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,8 +61,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,30 +195,16 @@ fun ProgramBuilderScreen(
                     items(uiState.days, key = { it.id.toString() }) { day ->
                         DayAccordionCard(
                             day = day,
-                            isExpanded = uiState.expandedDayId == day.id,
-                            onToggle = { viewModel.toggleDayExpanded(day.id) },
+                            isExpanded = uiState.expandedDayId == day.id, // 🆕 Tilføjet tilbage!
+                            onToggle = { viewModel.toggleDayExpanded(day.id) }, // 🆕 Tilføjet tilbage!
                             onNameChange = { viewModel.updateDayName(day.id, it) },
                             onAddExercise = {
-                                navController.currentBackStackEntry?.savedStateHandle?.set(
-                                    "adding_to_day_id",
-                                    day.id
-                                )
+                                navController.currentBackStackEntry?.savedStateHandle?.set("adding_to_day_id", day.id)
                                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                             },
                             onRemoveDay = { viewModel.removeDay(day.id) },
-                            onUpdateSlot = { slotId, update ->
-                                viewModel.updateExerciseSlot(
-                                    day.id,
-                                    slotId,
-                                    update
-                                )
-                            },
-                            onRemoveSlot = { slotId ->
-                                viewModel.removeExerciseFromDay(
-                                    day.id,
-                                    slotId
-                                )
-                            }
+                            onUpdateSlot = { slotId, update -> viewModel.updateExerciseSlot(day.id, slotId, update) },
+                            onRemoveSlot = { slotId -> viewModel.removeExerciseFromDay(day.id, slotId) }
                         )
                     }
 
@@ -236,11 +227,12 @@ fun ProgramBuilderScreen(
         }
     }
 }
+
 @Composable
 fun DayAccordionCard(
     day: WorkoutDayDraft,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
+    isExpanded: Boolean, // 🆕 Tilbage!
+    onToggle: () -> Unit, // 🆕 Tilbage!
     onNameChange: (String) -> Unit,
     onAddExercise: () -> Unit,
     onRemoveDay: () -> Unit,
@@ -272,10 +264,11 @@ fun DayAccordionCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column {
+            // ✅ HEADER – GØR KLIKBAR IGEN!
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggle() }
+                    .clickable { onToggle() } // Gør hele headeren klikbar
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -288,39 +281,42 @@ fun DayAccordionCard(
                     ),
                     modifier = Modifier.weight(1f)
                 )
+
                 IconButton(onClick = { showDeleteDialog = true }) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Delete day",
-                        tint = MaterialTheme.colorScheme.error
-                    )
+                    Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
                 }
+
+                // ✅ PIL TILBAGE! Viser om dagen er åben eller lukket
                 Icon(
-                    if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    null
+                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            // ✅ PAKKET IND I ANIMATED_VISIBILITY IGEN!
             AnimatedVisibility(visible = isExpanded) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column {
+                    // Liste af øvelser
                     day.exercises.forEachIndexed { index, slot ->
-                        PowerExerciseSlot(
-                            slot = slot,
-                            onUpdate = { onUpdateSlot(slot.id, it) },
-                            onRemove = { onRemoveSlot(slot.id) }
-                        )
-                        if (index < day.exercises.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
+                        key(slot.id) { // Sikrer at øvelserne beholder deres egen expand-state
+                            PowerExerciseSlot(
+                                slot = slot,
+                                onUpdate = { onUpdateSlot(slot.id, it) },
+                                onRemove = { onRemoveSlot(slot.id) }
                             )
+                            if (index < day.exercises.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
                         }
                     }
 
+                    // Tilføj øvelse knap
                     Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
+                        Modifier.fillMaxWidth().padding(12.dp),
                         horizontalArrangement = Arrangement.End
                     ) {
                         Button(onClick = onAddExercise, shape = RoundedCornerShape(8.dp)) {
@@ -342,6 +338,13 @@ fun PowerExerciseSlot(
     var showMenu by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
     var isRpeFromConfig by remember { mutableStateOf(false) }
+
+    // ✅ FIX 1: rememberSaveable overlever scroll i LazyColumn.
+    // ✅ FIX 2: Default er kun åben for nye øvelser (temp ID <= 0).
+    var isExpanded by rememberSaveable(slot.id.toString()) {
+        mutableStateOf(slot.id <= 0L)
+    }
+
     val haptic = LocalHapticFeedback.current
 
     val strategy = remember(slot.progressionStrategyJson) {
@@ -357,15 +360,19 @@ fun PowerExerciseSlot(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
+        // ❌ animateContentSize() er fjernet herfra for at undgå animations-konflikt!
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
         shadowElevation = 1.dp
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            // Header med øvelsesnavn og slet-knap
+        Column {
+            // HEADER - Klikbar for at folde ud/ind
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { isExpanded = !isExpanded }
+                    .padding(12.dp)
             ) {
                 Icon(
                     Icons.Default.DragHandle,
@@ -373,190 +380,256 @@ fun PowerExerciseSlot(
                     Modifier.size(24.dp).padding(end = 8.dp),
                     tint = Color.LightGray
                 )
-                Text(
-                    slot.exerciseName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Black
+
+                // Navn og "Collapsed Summary"
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        slot.exerciseName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Black
+                    )
+
+                    // Hvis den er klappet sammen, vis en hurtig opsummering
+                    if (!isExpanded) {
+                        Text(
+                            text = "${slot.sets} sæt x ${slot.reps} reps @ RPE ${slot.rpe}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        strategy?.let {
+                            Text(
+                                text = buildSummaryText(it),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
+                // Indikator pil (Chevron)
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Toggle expand",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
+
+                // Slet knap
                 IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.Close, null, tint = Color.Gray)
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            // Overskrifter (kun én gang per øvelse)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+            // INDHOLD - Smooth AnimatedVisibility
+            // ✅ FIX 3: Perfekt transition uden jank
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
             ) {
-                Text(
-                    "SET", Modifier.weight(1f), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "REPS", Modifier.weight(1f), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "KG", Modifier.weight(1.5f), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "RPE", Modifier.weight(1f), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.width(48.dp)) // Plads til lyn-ikon
-            }
+                Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
 
-            // Input-række
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.weight(1f)) {
-                    CompactInputField(
-                        value = slot.sets,
-                        onValueChange = { v -> onUpdate { it.copy(sets = v) } }
-                    )
-                }
-                Box(Modifier.weight(1f)) {
-                    CompactInputField(
-                        value = slot.reps,
-                        onValueChange = { v -> onUpdate { it.copy(reps = v) } }
-                    )
-                }
-                Box(Modifier.weight(1.5f)) {
-                    CompactInputField(
-                        value = slot.weight,
-                        onValueChange = { v -> onUpdate { it.copy(weight = v) } },
-                        placeholder = "Auto"
-                    )
-                }
-                Box(Modifier.weight(1f)) {
-                    CompactInputField(
-                        value = slot.rpe,
-                        onValueChange = { v ->
-                            if (!isRpeFromConfig) {
-                                onUpdate { it.copy(rpe = v) }
-                            }
-                        }
-                    )
-                }
+                    Spacer(Modifier.height(4.dp))
 
-                // Lyn-ikon (48dp touch target)
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(48.dp)
+                    // Overskrifter (pixel perfekt grid match)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Icon(
-                            imageVector = if (strategy != null) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                            contentDescription = if (strategy != null) {
-                                "Progression: RPE ${strategy.targetRpe}"
-                            } else "Progression: off",
-                            tint = if (strategy != null) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            "SET", Modifier.weight(1f), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(
+                            "REPS", Modifier.weight(1f), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "KG", Modifier.weight(1.5f), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "RPE", Modifier.weight(1f), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(48.dp)) // Plads til lyn-ikon
                     }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
+
+                    // Input-række
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("HIT Standard (RPE 9 • 2x backoffs)") },
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val newJson = createHitStandardJson(slot)
-                                isRpeFromConfig = true
-                                onUpdate {
-                                    it.copy(
-                                        progressionStrategyJson = newJson,
-                                        rpe = "9.0"
-                                    )
-                                }
-                                isRpeFromConfig = false
-                                showMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Straight Sets (RPE 8 • no backoffs)") },
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val newJson = createStraightSetsJson(slot)
-                                isRpeFromConfig = true
-                                onUpdate {
-                                    it.copy(
-                                        progressionStrategyJson = newJson,
-                                        rpe = "8.0"
-                                    )
-                                }
-                                isRpeFromConfig = false
-                                showMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("None (Manual)") },
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onUpdate { it.copy(progressionStrategyJson = null) }
-                                showMenu = false
-                            }
-                        )
-                        Divider()
-                        DropdownMenuItem(
-                            text = { Text("Custom...") },
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showCustomConfig = true
-                                showMenu = false
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Summary-række under inputfelterne
-            strategy?.let {
-                val summaryText = buildSummaryText(it)
-                val summaryColor = when {
-                    it.backoffSetCount == 0 -> MaterialTheme.colorScheme.secondary
-                    it.targetRpe >= 9.0f -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.primary
-                }
-                Text(
-                    text = summaryText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = summaryColor,
-                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-                )
-            }
-
-            // Custom bottom sheet
-            if (showCustomConfig) {
-                CustomProgressionBottomSheet(
-                    initialJson = slot.progressionStrategyJson,
-                    slot = slot,
-                    onDismiss = { showCustomConfig = false },
-                    onSave = { newJson, newRpe ->
-                        isRpeFromConfig = true
-                        onUpdate {
-                            it.copy(
-                                progressionStrategyJson = newJson,
-                                rpe = newRpe
+                        Box(Modifier.weight(1f)) {
+                            CompactInputField(
+                                value = slot.sets,
+                                onValueChange = { v -> onUpdate { it.copy(sets = v) } }
                             )
                         }
-                        isRpeFromConfig = false
-                        showCustomConfig = false
+                        Box(Modifier.weight(1f)) {
+                            CompactInputField(
+                                value = slot.reps,
+                                onValueChange = { v -> onUpdate { it.copy(reps = v) } }
+                            )
+                        }
+                        Box(Modifier.weight(1.5f)) {
+                            CompactInputField(
+                                value = slot.weight,
+                                onValueChange = { v -> onUpdate { it.copy(weight = v) } },
+                                placeholder = "Auto"
+                            )
+                        }
+                        Box(Modifier.weight(1f)) {
+                            CompactInputField(
+                                value = slot.rpe,
+                                onValueChange = { v ->
+                                    if (!isRpeFromConfig) {
+                                        onUpdate { it.copy(rpe = v) }
+                                    }
+                                }
+                            )
+                        }
+
+                        // Lyn-ikon (48dp touch target)
+                        Box {
+                            IconButton(
+                                onClick = { showMenu = true },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (strategy != null) Icons.Default.FlashOn else Icons.Default.FlashOff,
+                                    contentDescription = if (strategy != null) "Progression: RPE ${strategy.targetRpe}" else "Progression: off",
+                                    tint = if (strategy != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("HIT Standard (RPE 9 • 2x backoffs)") },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val newJson = createHitStandardJson(slot)
+                                        isRpeFromConfig = true
+                                        onUpdate {
+                                            it.copy(
+                                                progressionStrategyJson = newJson,
+                                                rpe = "9.0"
+                                            )
+                                        }
+                                        isRpeFromConfig = false
+                                        showMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Straight Sets (RPE 8 • no backoffs)") },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val newJson = createStraightSetsJson(slot)
+                                        isRpeFromConfig = true
+                                        onUpdate {
+                                            it.copy(
+                                                progressionStrategyJson = newJson,
+                                                rpe = "8.0"
+                                            )
+                                        }
+                                        isRpeFromConfig = false
+                                        showMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("None (Manual)") },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onUpdate { it.copy(progressionStrategyJson = null) }
+                                        showMenu = false
+                                    }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Custom...") },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showCustomConfig = true
+                                        showMenu = false
+                                    }
+                                )
+                            }
+                        }
                     }
-                )
+
+                    // Summary-række under inputfelterne (vises kun når udfoldet)
+                    strategy?.let {
+                        val summaryText = buildSummaryText(it)
+                        val summaryColor = when {
+                            it.backoffSetCount == 0 -> MaterialTheme.colorScheme.secondary
+                            it.targetRpe >= 9.0f -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        Text(
+                            text = summaryText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = summaryColor,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                        )
+                    }
+                }
             }
+        }
+
+        // Custom bottom sheet
+        if (showCustomConfig) {
+            CustomProgressionBottomSheet(
+                initialJson = slot.progressionStrategyJson,
+                slot = slot,
+                onDismiss = { showCustomConfig = false },
+                onSave = { newJson, newRpe ->
+                    isRpeFromConfig = true
+                    onUpdate {
+                        it.copy(
+                            progressionStrategyJson = newJson,
+                            rpe = newRpe
+                        )
+                    }
+                    isRpeFromConfig = false
+                    showCustomConfig = false
+                }
+            )
         }
     }
 }
-
+@Composable
+fun CompactInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String = ""
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (value.isEmpty() && placeholder.isNotEmpty()) {
+            Text(placeholder, style = TextStyle(color = Color.Gray, fontSize = 14.sp))
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), // Giver nummer-tastatur
+            textStyle = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
 
 
 @Composable
