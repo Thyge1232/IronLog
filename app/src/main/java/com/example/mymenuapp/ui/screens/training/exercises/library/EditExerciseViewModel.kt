@@ -21,6 +21,7 @@ data class EditExerciseUiState(
     val secondaryMuscles: Set<MuscleGroup> = emptySet(),
     val equipment: EquipmentType? = null,
     val brand: String = "",
+    val preferredIncrementKg: Float = 2.5f,
     val isSaved: Boolean = false
 )
 
@@ -49,10 +50,11 @@ class EditExerciseViewModel @Inject constructor(
                             primaryMuscle = exercise.primaryMuscles.firstOrNull(),
                             secondaryMuscles = exercise.secondaryMuscles.toSet(),
                             equipment = exercise.equipment,
-                            brand = exercise.brand ?: ""
+                            brand = exercise.brand ?: "",
+                            preferredIncrementKg = exercise.preferredIncrementKg
                         )
                     } else {
-                        currentState.copy(isLoading = false) // Stop spinner even if missing
+                        currentState.copy(isLoading = false)
                     }
                 }
             }
@@ -63,6 +65,7 @@ class EditExerciseViewModel @Inject constructor(
     fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update { it.copy(primaryMuscle = muscle) }
     fun setEquipment(type: EquipmentType?) = _uiState.update { it.copy(equipment = type) }
     fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand) }
+    fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment) }
 
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->
@@ -78,13 +81,14 @@ class EditExerciseViewModel @Inject constructor(
 
         viewModelScope.launch {
             val exerciseToSave = Exercise(
-                id = if (currentExerciseId == -1L) 0L else currentExerciseId, // 0L triggers autoGenerate
+                id = if (currentExerciseId == -1L) 0L else currentExerciseId,
                 name = state.name.trim(),
-                primaryMuscles = listOf(state.primaryMuscle), // Modellen kræver en liste
+                primaryMuscles = listOf(state.primaryMuscle),
                 secondaryMuscles = state.secondaryMuscles.toList(),
                 isCustom = true,
                 equipment = state.equipment,
-                brand = state.brand.ifBlank { null }
+                brand = state.brand.ifBlank { null },
+                preferredIncrementKg = state.preferredIncrementKg
             )
             exerciseRepository.insertOrUpdateExercise(exerciseToSave)
             _uiState.update { it.copy(isSaved = true) }

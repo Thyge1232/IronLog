@@ -1,13 +1,12 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,66 +21,77 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.CustomNumpad
+import com.example.mymenuapp.ui.components.NumpadConfig
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.nav.Screen
-import kotlinx.serialization.json.Json
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+enum class SlotField { WEIGHT, SETS, REPS, RPE }
+
+data class ActiveInputTarget(
+    val dayId: Long,
+    val slotId: Long,
+    val field: SlotField
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,36 +102,45 @@ fun ProgramBuilderScreen(
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
 
-    val currentBackStackEntry = navController.currentBackStackEntry
-    val savedStateHandle = currentBackStackEntry?.savedStateHandle
-    val selectedExerciseId = savedStateHandle?.get<Long>("selected_exercise_id")
-    val addingToDayId = savedStateHandle?.get<Long>("adding_to_day_id")
+    // Sætter Reorderable op på ROD-niveauet (Sikker drag-and-drop)
+    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
+        val toId = to.key as? Long ?: return@rememberReorderableLazyListState
+        viewModel.reorderExerciseByKey(fromId, toId)
+    }
 
-    LaunchedEffect(selectedExerciseId, addingToDayId) {
-        if (selectedExerciseId != null && addingToDayId != null) {
-            viewModel.onExerciseSelected(addingToDayId, selectedExerciseId)
-            savedStateHandle.remove<Long>("selected_exercise_id")
-            savedStateHandle.remove<Long>("adding_to_day_id")
+    LaunchedEffect(uiState.activeInput) {
+        uiState.activeInput?.let { target ->
+            // Simpel scroll-fokus (virker fint på flad liste, selvom indekset er cirka-beregnet)
+            val dayIndex = uiState.days.indexOfFirst { it.id == target.dayId }
+            if (dayIndex != -1) {
+                // Rul til top af dagen i stedet for præcis index pga flad struktur
+                listState.animateScrollToItem(dayIndex * 2)
+            }
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.snackbarEvent.collect { message ->
-            val result = snackbarHostState.showSnackbar(message = message, actionLabel = "Fortryd")
-            if (result == SnackbarResult.ActionPerformed) viewModel.undoLastDelete()
+    val selectedIds: List<Long>? = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<List<Long>>("selected_exercises")
+    val addingToDayId = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<Long>("adding_to_day_id")
+
+    LaunchedEffect(selectedIds) {
+        if (selectedIds != null && addingToDayId != null) {
+            selectedIds.forEach { exerciseId ->
+                viewModel.onExerciseSelected(addingToDayId, exerciseId)
+            }
+            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
+            navController.currentBackStackEntry?.savedStateHandle?.remove<Long>("adding_to_day_id")
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.saveSuccess.collect { programId -> onActivateProgram(programId) }
-    }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, // FIX: Grå baggrund i Light Mode
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            // FIX: Kompakt Row i stedet for TopAppBar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,520 +178,640 @@ fun ProgramBuilderScreen(
             }
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-        ) {
-            if (uiState.isLoading) {
-                Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
-            } else {
-                // Program Navn - Gjort mere tydeligt
-                OutlinedTextField(
-                    value = uiState.programName,
-                    onValueChange = { viewModel.onProgramNameChange(it) },
-                    placeholder = { Text("Program Name (e.g. PPL x Arnold)") },
-                    textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = Color.Transparent
-                    ),
-                    singleLine = true
-                )
+        Box(modifier = Modifier.padding(innerPadding)) {
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 100.dp)
-                ) {
-                    items(uiState.days, key = { it.id.toString() }) { day ->
-                        DayAccordionCard(
+            // 🚀 DEN FLADE LAZYCOLUMN (No jank!)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = if (uiState.activeInput != null) 200.dp else 80.dp)
+            ) {
+                // 1. PROGRAM NAVN
+                item(key = "program_name_input") {
+                    OutlinedTextField(
+                        value = uiState.programName,
+                        onValueChange = viewModel::onProgramNameChange,
+                        placeholder = { Text("Program Name") },
+                        textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        ),
+                        singleLine = true
+                    )
+                }
+
+                // 2. COMMAND CENTER (Periodization Chips)
+                item(key = "periodization_chips") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = { viewModel.onPeriodizationEditClick() },
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "🔄 ${uiState.blockType.displayName} (Wk 1)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Surface(
+                            onClick = { viewModel.onPeriodizationEditClick() },
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "🎯 Base RPE ${uiState.blockType.baseRpe}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 3. FLAD ITERATION AF DAGE OG ØVELSER
+                uiState.days.forEach { day ->
+
+                    stickyHeader(key = "header_${day.id}") {
+                        DayHeader(
                             day = day,
-                            isExpanded = uiState.expandedDayId == day.id, // 🆕 Tilføjet tilbage!
-                            onToggle = { viewModel.toggleDayExpanded(day.id) }, // 🆕 Tilføjet tilbage!
+                            isExpanded = uiState.expandedDayId == day.id,
+                            onToggle = { viewModel.toggleDayExpanded(day.id) },
                             onNameChange = { viewModel.updateDayName(day.id, it) },
                             onAddExercise = {
                                 navController.currentBackStackEntry?.savedStateHandle?.set("adding_to_day_id", day.id)
                                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                             },
-                            onRemoveDay = { viewModel.removeDay(day.id) },
-                            onUpdateSlot = { slotId, update -> viewModel.updateExerciseSlot(day.id, slotId, update) },
-                            onRemoveSlot = { slotId -> viewModel.removeExerciseFromDay(day.id, slotId) }
+                            onRemoveDay = { viewModel.removeDay(day.id) }
                         )
                     }
 
-                    item {
-                        OutlinedButton(
-                            onClick = { viewModel.addDay() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(Icons.Default.Add, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("ADD TRAINING DAY", fontWeight = FontWeight.Bold)
+                    if (uiState.expandedDayId == day.id) {
+                        item(key = "table_header_${day.id}") {
+                            TableHeader()
                         }
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-fun DayAccordionCard(
-    day: WorkoutDayDraft,
-    isExpanded: Boolean, // 🆕 Tilbage!
-    onToggle: () -> Unit, // 🆕 Tilbage!
-    onNameChange: (String) -> Unit,
-    onAddExercise: () -> Unit,
-    onRemoveDay: () -> Unit,
-    onUpdateSlot: (Long, (ExerciseSlotDraft) -> ExerciseSlotDraft) -> Unit,
-    onRemoveSlot: (Long) -> Unit
-) {
-    var showDeleteDialog by remember { mutableStateOf(false) }
+                        // LØFTET UD AF NESTED LISTE!
+                        items(day.exercises, key = { it.id }) { slot ->
+                            ReorderableItem(reorderableState, key = slot.id) { isDragging ->
+                                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, label = "drag_elev")
 
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete day?") },
-            text = { Text("Are you sure you want to delete '${day.name}'?") },
-            confirmButton = {
-                TextButton(onClick = { onRemoveDay(); showDeleteDialog = false }) {
-                    Text("DELETE", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("CANCEL") }
-            }
-        )
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column {
-            // ✅ HEADER – GØR KLIKBAR IGEN!
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggle() } // Gør hele headeren klikbar
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BasicTextField(
-                    value = day.name,
-                    onValueChange = onNameChange,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-
-                IconButton(onClick = { showDeleteDialog = true }) {
-                    Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
-                }
-
-                // ✅ PIL TILBAGE! Viser om dagen er åben eller lukket
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // ✅ PAKKET IND I ANIMATED_VISIBILITY IGEN!
-            AnimatedVisibility(visible = isExpanded) {
-                Column {
-                    // Liste af øvelser
-                    day.exercises.forEachIndexed { index, slot ->
-                        key(slot.id) { // Sikrer at øvelserne beholder deres egen expand-state
-                            PowerExerciseSlot(
-                                slot = slot,
-                                onUpdate = { onUpdateSlot(slot.id, it) },
-                                onRemove = { onRemoveSlot(slot.id) }
-                            )
-                            if (index < day.exercises.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shadowElevation = elevation,
+                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+                                ) {
+                                    ExerciseGridRow(
+                                        slot = slot,
+                                        dayId = day.id,
+                                        activeInput = uiState.activeInput,
+                                        dragHandleModifier = Modifier.draggableHandle(),
+                                        onCellTap = { field ->
+                                            focusManager.clearFocus()
+                                            viewModel.onCellTapped(day.id, slot.id, field)
+                                        },
+                                        onSwipeStep = { field, delta -> viewModel.onSwipeStep(day.id, slot.id, field, delta) },
+                                        onUpdatePreset = { preset -> viewModel.applyPreset(day.id, slot.id, preset) },
+                                        onRemove = { viewModel.removeExerciseFromDay(day.id, slot.id) }
+                                    )
+                                }
                             }
                         }
                     }
+                }
 
-                    // Tilføj øvelse knap
-                    Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.End
+                // 4. ADD DAY BUTTON
+                item(key = "add_day_btn") {
+                    OutlinedButton(
+                        onClick = { viewModel.addDay() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 24.dp)
+                            .height(48.dp)
                     ) {
-                        Button(onClick = onAddExercise, shape = RoundedCornerShape(8.dp)) {
-                            Icon(Icons.Default.Add, null, Modifier.size(16.dp))
-                            Text("Exercise", Modifier.padding(start = 4.dp))
-                        }
+                        Icon(Icons.Default.Add, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("ADD TRAINING DAY")
                     }
+                }
+            }
+
+            // 5. PERIODIZATION SHEET
+            if (uiState.showPeriodizationSheet) {
+                ProgramPeriodizationSheet(
+                    current = ProgramPeriodization(
+                        programId = uiState.originalProgramId ?: 0L,
+                        programName = uiState.programName,
+                        blockType = uiState.blockType,
+                        mesoName = uiState.mesoName,
+                        progressionScheme = uiState.progressionScheme,
+                        weekNumber = 1
+                    ),
+                    onDismiss = { viewModel.onPeriodizationDismiss() },
+                    onSave = { blockType, mesoName, scheme ->
+                        viewModel.updatePeriodization(blockType, mesoName, scheme)
+                    }
+                )
+            }
+
+            // 6. NUMPAD
+            AnimatedVisibility(
+                visible = uiState.activeInput != null,
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                uiState.activeInput?.let { active ->
+                    val step = when (active.field) {
+                        SlotField.WEIGHT -> "2.5"
+                        SlotField.SETS, SlotField.REPS -> "1"
+                        SlotField.RPE -> "0.5"
+                    }
+                    CustomNumpad(
+                        config = NumpadConfig(
+                            decimalSeparatorEnabled = active.field != SlotField.REPS,
+                            contextStepAdd = "+$step",
+                            contextStepSub = "-$step",
+                            showNextButton = true,
+                            showDoneButton = true,
+                            onKeyPress = viewModel::onNumpadInput,
+                            onBackspace = viewModel::onNumpadBackspace,
+                            onContextAdd = { viewModel.onNumpadContextAdd(active) },
+                            onContextSub = { viewModel.onNumpadContextSub(active) },
+                            onNext = viewModel::onNumpadNext,
+                            onDone = viewModel::onNumpadDone
+                        ),
+                        modifier = Modifier
+                    )
                 }
             }
         }
     }
 }
+
+// ─── Underkomponenter ───────────────────────────────────────────────────────
+
 @Composable
-fun PowerExerciseSlot(
-    slot: ExerciseSlotDraft,
-    onUpdate: ((ExerciseSlotDraft) -> ExerciseSlotDraft) -> Unit,
-    onRemove: () -> Unit
+fun DayHeader(
+    day: WorkoutDayDraft,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAddExercise: () -> Unit,
+    onRemoveDay: () -> Unit
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-    var showCustomConfig by remember { mutableStateOf(false) }
-    var isRpeFromConfig by remember { mutableStateOf(false) }
-
-    // ✅ FIX 1: rememberSaveable overlever scroll i LazyColumn.
-    // ✅ FIX 2: Default er kun åben for nye øvelser (temp ID <= 0).
-    var isExpanded by rememberSaveable(slot.id.toString()) {
-        mutableStateOf(slot.id <= 0L)
-    }
-
-    val haptic = LocalHapticFeedback.current
-
-    val strategy = remember(slot.progressionStrategyJson) {
-        try {
-            if (slot.progressionStrategyJson.isNullOrEmpty()) null
-            else Json.decodeFromString(ProgressionStrategy.RpeAuto.serializer(), slot.progressionStrategyJson)
-        } catch (e: Exception) {
-            null
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onToggle) {
+                Icon(
+                    if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    null
+                )
+            }
+            BasicTextField(
+                value = day.name,
+                onValueChange = onNameChange,
+                textStyle = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onAddExercise) {
+                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onRemoveDay) {
+                Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
+            }
         }
     }
+}
 
-    Surface(
+private val DragZoneWidth = 40.dp
+private val SetsColWidth = 44.dp
+private val RepsColWidth = 44.dp
+private val KgColWidth = 64.dp
+private val RpeColWidth = 44.dp
+private val ActionZoneWidth = 40.dp
+
+@Composable
+fun TableHeader() {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        // ❌ animateContentSize() er fjernet herfra for at undgå animations-konflikt!
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 1.dp
+            .height(32.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            // HEADER - Klikbar for at folde ud/ind
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { isExpanded = !isExpanded }
-                    .padding(12.dp)
+        Spacer(modifier = Modifier.width(DragZoneWidth))
+
+        Text(
+            "EXERCISE",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text("SETS", modifier = Modifier.width(SetsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text("REPS", modifier = Modifier.width(RepsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text("KG",   modifier = Modifier.width(KgColWidth),   textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text("RPE",  modifier = Modifier.width(RpeColWidth),  textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+
+        Spacer(modifier = Modifier.width(ActionZoneWidth))
+    }
+}
+
+@Composable
+fun ExerciseGridRow(
+    slot: ExerciseSlotDraft,
+    dayId: Long,
+    dragHandleModifier: Modifier = Modifier,
+    activeInput: ActiveInputTarget?,
+    onCellTap: (SlotField) -> Unit,
+    onSwipeStep: (SlotField, Int) -> Unit,
+    onUpdatePreset: (ProgressionPreset) -> Unit,
+    onRemove: () -> Unit
+) {
+    val isFocused = activeInput?.slotId == slot.id
+    val focusField = activeInput?.field
+    var showMenu by remember { mutableStateOf(false) }
+    var showCustomConfig by remember { mutableStateOf(false) }
+
+    // Tjek om den er låst til Smart Defaults
+    val isSyncedToBlock = slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(
+                    if (isFocused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+                    else Color.Transparent
+                )
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // DRAG ZONE
+            Box(
+                Modifier
+                    .width(DragZoneWidth)
+                    .then(dragHandleModifier),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.DragHandle,
                     null,
-                    Modifier.size(24.dp).padding(end = 8.dp),
-                    tint = Color.LightGray
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
-
-                // Navn og "Collapsed Summary"
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        slot.exerciseName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Black
-                    )
-
-                    // Hvis den er klappet sammen, vis en hurtig opsummering
-                    if (!isExpanded) {
-                        Text(
-                            text = "${slot.sets} sæt x ${slot.reps} reps @ RPE ${slot.rpe}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        strategy?.let {
-                            Text(
-                                text = buildSummaryText(it),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-
-                // Indikator pil (Chevron)
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Toggle expand",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 8.dp)
-                )
-
-                // Slet knap
-                IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, null, tint = Color.Gray)
-                }
             }
 
-            // INDHOLD - Smooth AnimatedVisibility
-            // ✅ FIX 3: Perfekt transition uden jank
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-
-                    Spacer(Modifier.height(4.dp))
-
-                    // Overskrifter (pixel perfekt grid match)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Text(
-                            "SET", Modifier.weight(1f), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "REPS", Modifier.weight(1f), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "KG", Modifier.weight(1.5f), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "RPE", Modifier.weight(1f), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(48.dp)) // Plads til lyn-ikon
-                    }
-
-                    // Input-række
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.weight(1f)) {
-                            CompactInputField(
-                                value = slot.sets,
-                                onValueChange = { v -> onUpdate { it.copy(sets = v) } }
-                            )
-                        }
-                        Box(Modifier.weight(1f)) {
-                            CompactInputField(
-                                value = slot.reps,
-                                onValueChange = { v -> onUpdate { it.copy(reps = v) } }
-                            )
-                        }
-                        Box(Modifier.weight(1.5f)) {
-                            CompactInputField(
-                                value = slot.weight,
-                                onValueChange = { v -> onUpdate { it.copy(weight = v) } },
-                                placeholder = "Auto"
-                            )
-                        }
-                        Box(Modifier.weight(1f)) {
-                            CompactInputField(
-                                value = slot.rpe,
-                                onValueChange = { v ->
-                                    if (!isRpeFromConfig) {
-                                        onUpdate { it.copy(rpe = v) }
-                                    }
-                                }
-                            )
-                        }
-
-                        // Lyn-ikon (48dp touch target)
-                        Box {
-                            IconButton(
-                                onClick = { showMenu = true },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (strategy != null) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                                    contentDescription = if (strategy != null) "Progression: RPE ${strategy.targetRpe}" else "Progression: off",
-                                    tint = if (strategy != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("HIT Standard (RPE 9 • 2x backoffs)") },
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val newJson = createHitStandardJson(slot)
-                                        isRpeFromConfig = true
-                                        onUpdate {
-                                            it.copy(
-                                                progressionStrategyJson = newJson,
-                                                rpe = "9.0"
-                                            )
-                                        }
-                                        isRpeFromConfig = false
-                                        showMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Straight Sets (RPE 8 • no backoffs)") },
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val newJson = createStraightSetsJson(slot)
-                                        isRpeFromConfig = true
-                                        onUpdate {
-                                            it.copy(
-                                                progressionStrategyJson = newJson,
-                                                rpe = "8.0"
-                                            )
-                                        }
-                                        isRpeFromConfig = false
-                                        showMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("None (Manual)") },
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onUpdate { it.copy(progressionStrategyJson = null) }
-                                        showMenu = false
-                                    }
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("Custom...") },
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        showCustomConfig = true
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Summary-række under inputfelterne (vises kun når udfoldet)
-                    strategy?.let {
-                        val summaryText = buildSummaryText(it)
-                        val summaryColor = when {
-                            it.backoffSetCount == 0 -> MaterialTheme.colorScheme.secondary
-                            it.targetRpe >= 9.0f -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.primary
-                        }
-                        Text(
-                            text = summaryText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = summaryColor,
-                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Custom bottom sheet
-        if (showCustomConfig) {
-            CustomProgressionBottomSheet(
-                initialJson = slot.progressionStrategyJson,
-                slot = slot,
-                onDismiss = { showCustomConfig = false },
-                onSave = { newJson, newRpe ->
-                    isRpeFromConfig = true
-                    onUpdate {
-                        it.copy(
-                            progressionStrategyJson = newJson,
-                            rpe = newRpe
-                        )
-                    }
-                    isRpeFromConfig = false
-                    showCustomConfig = false
-                }
+            // EXERCISE NAME
+            Text(
+                slot.exerciseName,
+                modifier = Modifier.weight(1f).padding(end = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+
+            // INPUT CELLS
+            GridCell(
+                value = slot.sets,
+                isFocused = isFocused && focusField == SlotField.SETS,
+                modifier = Modifier.width(SetsColWidth),
+                onClick = { onCellTap(SlotField.SETS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) }
+            )
+            GridCell(
+                value = slot.reps,
+                isFocused = isFocused && focusField == SlotField.REPS,
+                modifier = Modifier.width(RepsColWidth),
+                onClick = { onCellTap(SlotField.REPS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) }
+            )
+            GridCell(
+                value = slot.weight.ifEmpty { "Auto" },
+                isFocused = isFocused && focusField == SlotField.WEIGHT,
+                modifier = Modifier.width(KgColWidth),
+                onClick = { onCellTap(SlotField.WEIGHT) },
+                placeholderStyle = slot.weight.isEmpty(),
+                onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) }
+            )
+            GridCell(
+                value = slot.rpe,
+                isFocused = isFocused && focusField == SlotField.RPE,
+                modifier = Modifier.width(RpeColWidth),
+                onClick = { onCellTap(SlotField.RPE) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) }
+            )
+
+            // ACTION ZONE
+            Box(Modifier.width(ActionZoneWidth), contentAlignment = Alignment.Center) {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = when {
+                            isSyncedToBlock -> Icons.Default.Link
+                            slot.progressionStrategyJson != null -> Icons.Default.FlashOn
+                            else -> Icons.Default.FlashOff
+                        },
+                        contentDescription = "Progression",
+                        tint = if (isSyncedToBlock || slot.progressionStrategyJson != null)
+                            MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    Text(
+                        "Progression Strategy",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    DropdownMenuItem(
+                        text = { Text("🔗 Sync to Block") },
+                        onClick = { onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("⚡ HIT (RPE 9 + Backoffs)") },
+                        onClick = { onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("➖ Straight Sets (RPE 8)") },
+                        onClick = { onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("⭕ None (Manual)") },
+                        onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("⚙️ Custom...") },
+                        onClick = { showCustomConfig = true; showMenu = false }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    DropdownMenuItem(
+                        text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                        onClick = { onRemove(); showMenu = false }
+                    )
+                }
+            }
         }
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    }
+
+    if (showCustomConfig) {
+        CustomProgressionBottomSheet(
+            initialJson = slot.progressionStrategyJson,
+            slot = slot,
+            onDismiss = { showCustomConfig = false },
+            onSave = { _, _ -> showCustomConfig = false }
+        )
     }
 }
+
 @Composable
-fun CompactInputField(
+fun GridCell(
     value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String = ""
+    isFocused: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onSwipeStep: ((Int) -> Unit)? = null,
+    placeholderStyle: Boolean = false
 ) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val dragStepThresholdPx = with(density) { 35.dp.toPx() }
+    var totalDrag by remember { mutableFloatStateOf(0f) }
+    var lastStep by remember { mutableIntStateOf(0) }
+    val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
+
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
-            .padding(vertical = 6.dp, horizontal = 4.dp),
+        modifier = modifier
+            .height(44.dp)
+            .background(
+                if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                else Color.Transparent,
+                RoundedCornerShape(4.dp)
+            )
+            .clickable { onClick() }
+            .pointerInput(Unit) {
+                if (updatedOnSwipeStep == null) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragStart = { totalDrag = 0f; lastStep = 0 },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount
+                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
+                        if (steps != lastStep) {
+                            val delta = steps - lastStep
+                            lastStep = steps
+                            updatedOnSwipeStep?.invoke(delta)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    },
+                    onDragEnd = {},
+                    onDragCancel = {}
+                )
+            },
         contentAlignment = Alignment.Center
     ) {
-        if (value.isEmpty() && placeholder.isNotEmpty()) {
-            Text(placeholder, style = TextStyle(color = Color.Gray, fontSize = 14.sp))
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), // Giver nummer-tastatur
-            textStyle = TextStyle(
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp
-            ),
-            modifier = Modifier.fillMaxWidth()
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
+                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                else MaterialTheme.colorScheme.onSurface
+            )
         )
+        if (isFocused) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.5f)
+                    .height(2.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp))
+            )
+        }
     }
 }
 
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InputColumn(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String = ""
+fun ProgramPeriodizationSheet(
+    current: ProgramPeriodization,
+    onDismiss: () -> Unit,
+    onSave: (BlockType, String, String) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+    var selectedBlockType by remember { mutableStateOf(current.blockType) }
+    var mesoName by remember { mutableStateOf(current.mesoName) }
+    var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
+    val haptic = LocalHapticFeedback.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp
-        )
-        Spacer(Modifier.height(4.dp))
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                .padding(vertical = 10.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 24.dp, vertical = 16.dp)
         ) {
-            if (value.isEmpty() && placeholder.isNotEmpty()) {
-                Text(placeholder, style = TextStyle(color = Color.Gray, fontSize = 14.sp))
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = TextStyle(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                ),
-                modifier = Modifier.fillMaxWidth()
+            Text(
+                text = "Edit Training Block",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
             )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            var blockExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = blockExpanded,
+                onExpandedChange = { blockExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = selectedBlockType.displayName,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Block Type") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = blockExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = blockExpanded,
+                    onDismissRequest = { blockExpanded = false }
+                ) {
+                    BlockType.entries.forEach { type ->
+                        DropdownMenuItem(
+                            text = { Text(type.displayName) },
+                            onClick = {
+                                selectedBlockType = type
+                                blockExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = mesoName,
+                onValueChange = { mesoName = it },
+                label = { Text("Block Name") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val schemes = listOf("Linear", "Double Progression", "RPE-based", "Wave Loading")
+            var schemeExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = schemeExpanded,
+                onExpandedChange = { schemeExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = progressionScheme,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Progression Model") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schemeExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = schemeExpanded,
+                    onDismissRequest = { schemeExpanded = false }
+                ) {
+                    schemes.forEach { scheme ->
+                        DropdownMenuItem(
+                            text = { Text(scheme) },
+                            onClick = {
+                                progressionScheme = scheme
+                                schemeExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Target RPE for this block: ${selectedBlockType.baseRpe}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Cancel")
+                }
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSave(selectedBlockType, mesoName, progressionScheme)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save")
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

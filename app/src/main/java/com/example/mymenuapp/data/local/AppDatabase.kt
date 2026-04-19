@@ -31,13 +31,12 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         WorkoutDayTemplate::class,
         ExerciseSlot::class,
         MuscleGroupTarget::class,
-        RpeTrend::class,                // 🆕
-        DeloadSuggestion::class,        // 🆕
-        DeloadModifier::class           // 🆕
+        RpeTrend::class,
+        DeloadSuggestion::class,
+        DeloadModifier::class
     ],
     version = 14,
     exportSchema = true,
-// Skema eksporteres til app/schemas/ — commit denne fil til git
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -49,10 +48,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun muscleGroupTargetDao(): MuscleGroupTargetDao
     abstract fun periodizationDao(): PeriodizationDao
 
-
-
-
-    // AppDatabase.kt companion object
     companion object {
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_7_8,

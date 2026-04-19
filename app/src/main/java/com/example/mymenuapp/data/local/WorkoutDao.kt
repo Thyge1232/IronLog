@@ -219,7 +219,16 @@ interface WorkoutDao {
      */
     @Query("SELECT * FROM set_inputs WHERE id = :setId")
     suspend fun getSetById(setId: Long): SetInput?
-
+    @Query("""
+    UPDATE planned_exercises 
+    SET nextSessionTargetWeight = :weight, 
+        nextSessionTargetReps = :reps, 
+        nextSessionTargetRpe = :rpe,
+        consecutiveFailures = :failures,
+        updatedAt = :now
+    WHERE id = :exerciseId
+""")
+    fun updateNextSessionTargets(exerciseId: Long, weight: Double, reps: Int, rpe: Float, failures: Int, now: Long = System.currentTimeMillis())
     /**
      * Opdaterer setNumber for et specifikt sæt.
      */

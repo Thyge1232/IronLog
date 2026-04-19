@@ -8,22 +8,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,12 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
@@ -66,6 +70,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianValueFormatter
 import java.util.Locale
 
@@ -76,8 +81,10 @@ fun AnalyticsScreen(
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val kpiData by viewModel.kpiData.collectAsState()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Row(
                 modifier = Modifier
@@ -95,7 +102,10 @@ fun AnalyticsScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { /* TODO: Export */ }) {
+                IconButton(onClick = { viewModel.onEvent(AnalyticsEvent.Refresh) }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                }
+                IconButton(onClick = { /* Export */ }) {
                     Icon(Icons.Default.FileDownload, contentDescription = "Export data")
                 }
             }
@@ -111,74 +121,244 @@ fun AnalyticsScreen(
                 CircularProgressIndicator()
             }
         } else {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Faste kontroller over pageren
-                PeriodSelector(
-                    selected = uiState.selectedPeriod,
-                    onSelect = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                ExerciseSelector(
-                    exercises = uiState.availableExercises,
-                    selectedId = uiState.selectedExerciseId,
-                    onSelect = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) }
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Pager med grafer
-                val pagerState = rememberPagerState(
-                    initialPage = 0,
-                    pageCount = { 4 } // Volume, 1RM, Heatmap
-                )
-
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.Top
-                ) { page ->
-                    when (page) {
-                        0 -> VolumeChartPage(uiState, viewModel)
-                        1 -> OneRMChartPage(uiState, viewModel)
-                        2 -> MuscleHeatmapPage(uiState)
-                        3 -> FatigueTrendPage(uiState, viewModel)
-                    }
-                }
-
-                // Sideindikator (prikker)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    repeat(4) { index ->
-                        val color = if (pagerState.currentPage == index)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(color)
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PeriodSelector(
+                            selected = uiState.selectedPeriod,
+                            onSelect = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) }
+                        )
+                        ExerciseSelector(
+                            exercises = uiState.availableExercises,
+                            selectedId = uiState.selectedExerciseId,
+                            onSelect = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) }
+                        )
+                        BaselineControl(
+                            baselineActive = uiState.baselineActive,
+                            onToggleBaseline = { viewModel.toggleBaseline() }
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                item {
+                    AtAGlanceRow(kpiData = kpiData)
+                }
 
-                // Insight card (altid synligt under pageren)
-                InsightCard(
-                    workoutCount = uiState.workoutCount,
-                    volumeChangePercent = uiState.volumeChangePercent,
-                    oneRMChange = uiState.oneRMChangeKg,
-                    stagnationStatus = uiState.stagnationStatus,
-                    motivationalText = uiState.motivationalText
+                item {
+                    CombinedStrengthVolumeChart(
+                        uiState = uiState,
+                        volumeModelProducer = viewModel.volumeModelProducer,
+                        strengthModelProducer = viewModel.oneRMModelProducer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+                }
+
+                item {
+                    MuscleHeatmapSection(
+                        entries = uiState.muscleHeatmap,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+                }
+
+                item {
+                    FatigueTrendSection(
+                        uiState = uiState,
+                        modelProducer = viewModel.fatigueModelProducer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+                }
+
+                item {
+                    CoachCornerCard(
+                        stagnationStatus = uiState.stagnationStatus,
+                        motivationalText = uiState.motivationalText,
+                        volumeChangePercent = uiState.volumeChangePercent,
+                        oneRMChangeKg = uiState.oneRMChangeKg,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            KpiTile(
+                label = "Vol Δ",
+                value = "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%",
+                color = when {
+                    kpiData.volumeChangePercent > 5 -> Color(0xFF16A34A)
+                    kpiData.volumeChangePercent < -5 -> Color(0xFFE53935)
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+            )
+            KpiTile(
+                label = "1RM Δ",
+                value = "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg",
+                color = when {
+                    kpiData.oneRMChangeKg > 0 -> Color(0xFF16A34A)
+                    kpiData.oneRMChangeKg < 0 -> Color(0xFFE53935)
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+            )
+            KpiTile(
+                label = "Sessions",
+                value = kpiData.workoutCount.toString(),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            KpiTile(
+                label = "Fatigue",
+                value = "${String.format(Locale.US, "%.1f", kpiData.fatiguePercent)}%",
+                color = when {
+                    kpiData.fatiguePercent < -7 -> Color(0xFFE53935)
+                    kpiData.fatiguePercent < -3 -> Color(0xFFEAB308)
+                    else -> Color(0xFF16A34A)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun KpiTile(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold
+            ),
+            color = color
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun BaselineControl(baselineActive: Boolean, onToggleBaseline: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End
+    ) {
+        FilterChip(
+            selected = baselineActive,
+            onClick = onToggleBaseline,
+            label = { Text("Lock Baseline") },
+            leadingIcon = {
+                Icon(
+                    if (baselineActive) Icons.Default.Lock else Icons.Default.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        )
+    }
+}
+@Composable
+private fun CombinedStrengthVolumeChart(
+    uiState: AnalyticsUiState,
+    volumeModelProducer: CartesianChartModelProducer,
+    strengthModelProducer: CartesianChartModelProducer,
+    modifier: Modifier = Modifier
+) {
+    // Vis kun kortet hvis der er data
+    if (!uiState.hasVolumeData && !uiState.hasOneRMData) {
+        EmptyChartPlaceholder("No data for selected period")
+        return
+    }
+
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Strength & Volume Correlation",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            if (uiState.hasOneRMData) {
+                Text("1RM Trend", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 4.dp))
+                CartesianChartHost(
+                    chart = rememberCartesianChart(
+                        rememberLineCartesianLayer(),
+                        startAxis = VerticalAxis.rememberStart(
+                            label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface)
+                        ),
+                        bottomAxis = HorizontalAxis.rememberBottom(
+                            label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface),
+                            valueFormatter = CartesianValueFormatter { _, value, _ ->
+                                // Returner ALTID en streng – aldrig tom
+                                uiState.oneRMXLabels.getOrElse(value.toInt()) { " " }
+                            }
+                        )
+                    ),
+                    modelProducer = strengthModelProducer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            if (uiState.hasVolumeData) {
+                Text("Volume (tons)", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 4.dp))
+                CartesianChartHost(
+                    chart = rememberCartesianChart(
+                        rememberColumnCartesianLayer(),
+                        startAxis = VerticalAxis.rememberStart(
+                            label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface)
+                        ),
+                        bottomAxis = HorizontalAxis.rememberBottom(
+                            label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface),
+                            valueFormatter = CartesianValueFormatter { _, value, _ ->
+                                uiState.volumeXLabels.getOrElse(value.toInt()) { " " }
+                            }
+                        )
+                    ),
+                    modelProducer = volumeModelProducer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
                 )
             }
         }
@@ -186,105 +366,159 @@ fun AnalyticsScreen(
 }
 
 @Composable
-private fun VolumeChartPage(uiState: AnalyticsUiState, viewModel: AnalyticsViewModel) {
-    if (uiState.hasVolumeData) {
-        ChartCard(title = "Weekly Volume (tons)") {
-            CartesianChartHost(
-                chart = rememberCartesianChart(
-                    rememberColumnCartesianLayer(),
-                    startAxis = VerticalAxis.rememberStart(
-                        label = rememberTextComponent(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textSize = 12.sp
-                        ),
-                    ),
-                    bottomAxis = HorizontalAxis.rememberBottom(
-                        label = rememberTextComponent(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textSize = 12.sp
-                        ),
-                        tickLength = 0.dp,
-                        valueFormatter = CartesianValueFormatter { _, value, _ ->
-                            uiState.volumeXLabels.getOrNull(value.toInt()) ?: ""
-                        }
-                    )
-                ),
-                modelProducer = viewModel.volumeModelProducer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-            )
-        }
-    } else {
-        EmptyChartPlaceholder("No volume data in selected period")
+private fun MuscleHeatmapSection(entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier) {
+    if (entries.isEmpty()) {
+        EmptyChartPlaceholder("No muscle volume data this week", modifier)
+        return
     }
-}
-
-@Composable
-private fun OneRMChartPage(uiState: AnalyticsUiState, viewModel: AnalyticsViewModel) {
-    if (uiState.hasOneRMData && uiState.selectedExerciseId != null) {
-        ChartCard(title = "Estimated 1RM Trend (kg)") {
-            CartesianChartHost(
-                chart = rememberCartesianChart(
-                    rememberLineCartesianLayer(),
-                    startAxis = VerticalAxis.rememberStart(
-                        label = rememberTextComponent(
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    ),
-                    bottomAxis = HorizontalAxis.rememberBottom(
-                        label = rememberTextComponent(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        valueFormatter = CartesianValueFormatter { _, value, _ ->
-                            uiState.oneRMXLabels.getOrNull(value.toInt()) ?: ""
-                        }
-                    )
-                ),
-                modelProducer = viewModel.oneRMModelProducer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-            )
-        }
-    } else {
-        EmptyChartPlaceholder("Select an exercise with 1RM data")
-    }
-}
-
-@Composable
-private fun MuscleHeatmapPage(uiState: AnalyticsUiState) {
-    if (uiState.muscleHeatmap.isNotEmpty()) {
-        MuscleHeatmapCard(entries = uiState.muscleHeatmap)
-    } else {
-        EmptyChartPlaceholder("No muscle volume data this week")
-    }
-}
-
-@Composable
-private fun EmptyChartPlaceholder(message: String) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                text = "Muscle Balance (This Week)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 12.dp)
             )
+            entries.forEach { entry ->
+                MuscleHeatmapRow(entry)
+                Spacer(Modifier.height(8.dp))
+            }
+            // Legend
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("LOW", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(0.1f, 0.35f, 0.6f, 0.8f, 1.0f).forEach { intensity ->
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(heatColor(intensity, MaterialTheme.colorScheme.outlineVariant))
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Text("HIGH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
+@Composable
+private fun FatigueTrendSection(
+    uiState: AnalyticsUiState,
+    modelProducer: CartesianChartModelProducer,
+    modifier: Modifier = Modifier
+) {
+    if (!uiState.hasFatigueData) {
+        EmptyChartPlaceholder("No fatigue data yet", modifier)
+        return
+    }
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Fatigue Trend (% drop from PR)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            CartesianChartHost(
+                chart = rememberCartesianChart(
+                    rememberLineCartesianLayer(),
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface),
+                        valueFormatter = { _, value, _ -> "${String.format(Locale.US, "%.0f", value)}%" }
+                    ),
+                    bottomAxis = HorizontalAxis.rememberBottom(
+                        label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface),
+                        valueFormatter = CartesianValueFormatter { _, value, _ ->
+                            uiState.fatigueXLabels.getOrElse(value.toInt()) { " " }
+                        }
+                    )
+                ),
+                modelProducer = modelProducer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+            )
+            // Farveforklaring (uændret)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                LegendItem(Color(0xFF16A34A), "Neutral (> -3%)")
+                LegendItem(Color(0xFFEAB308), "Warning (-3% to -7%)")
+                LegendItem(Color(0xFFE53935), "Critical (< -7%)")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoachCornerCard(
+    stagnationStatus: StagnationStatus,
+    motivationalText: String,
+    volumeChangePercent: Float,
+    oneRMChangeKg: Float,
+    modifier: Modifier = Modifier
+) {
+    val (statusColor, statusIcon) = when (stagnationStatus) {
+        StagnationStatus.PROGRESSING -> Color(0xFF16A34A) to Icons.AutoMirrored.Filled.TrendingUp
+        StagnationStatus.PLATEAU -> MaterialTheme.colorScheme.tertiary to Icons.AutoMirrored.Filled.TrendingFlat
+        StagnationStatus.SLOWING -> MaterialTheme.colorScheme.tertiary to Icons.AutoMirrored.Filled.TrendingFlat
+        StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
+        else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
+    }
+
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = statusColor.copy(alpha = 0.12f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        statusIcon,
+                        contentDescription = null,
+                        tint = statusColor,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = motivationalText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PeriodSelector(selected: ChartPeriod, onSelect: (ChartPeriod) -> Unit) {
     val periods = listOf(
@@ -356,72 +590,6 @@ private fun ExerciseSelector(
 }
 
 @Composable
-private fun ChartCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        // FIX 3: Solid baggrund + Border for max kontrast
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-            content()
-        }
-    }
-}
-
-@Composable
-private fun FatigueTrendPage(uiState: AnalyticsUiState, viewModel: AnalyticsViewModel) {
-    if (uiState.hasFatigueData && uiState.selectedExerciseId != null) {
-        ChartCard(title = "Fatigue Trend (% drop from PR)") {
-            CartesianChartHost(
-                chart = rememberCartesianChart(
-                    rememberLineCartesianLayer(),
-                    startAxis = VerticalAxis.rememberStart(
-                        label = rememberTextComponent(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        valueFormatter = { _, value, _ ->  // Tredje parameter (Axis.Position.Vertical?) ignoreres
-                            "${String.format(Locale.US, "%.0f", value)}%"
-                        }
-                    ),
-                    bottomAxis = HorizontalAxis.rememberBottom(
-                        label = rememberTextComponent(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        valueFormatter = CartesianValueFormatter { _, value, _ ->
-                            uiState.fatigueXLabels.getOrNull(value.toInt()) ?: ""
-                        }
-                    )
-                ),
-                modelProducer = viewModel.fatigueModelProducer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-            )
-            // Farveforklaring
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                LegendItem(Color(0xFF16A34A), "Neutral (> -3%)")
-                LegendItem(Color(0xFFEAB308), "Warning (-3% to -7%)")
-                LegendItem(Color(0xFFE53935), "Critical (< -7%)")
-            }
-        }
-    } else {
-        EmptyChartPlaceholder("Select an exercise with fatigue data")
-    }
-}
-
-@Composable
 private fun LegendItem(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -435,108 +603,96 @@ private fun LegendItem(color: Color, text: String) {
 }
 
 @Composable
-private fun InsightCard(
-    workoutCount: Int,
-    volumeChangePercent: Float,
-    oneRMChange: Float,
-    stagnationStatus: StagnationStatus,
-    motivationalText: String
-) {
-    val (stagnationColor, stagnationIcon) = when (stagnationStatus) {
-        StagnationStatus.PROGRESSING ->
-            Color(0xFF16A34A) to Icons.AutoMirrored.Filled.TrendingUp
-
-        StagnationStatus.PLATEAU ->
-            MaterialTheme.colorScheme.tertiary to Icons.AutoMirrored.Filled.TrendingFlat
-
-        StagnationStatus.SLOWING ->
-            MaterialTheme.colorScheme.tertiary to Icons.AutoMirrored.Filled.TrendingFlat
-
-        StagnationStatus.REGRESSING ->
-            MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
-
-        else ->
-            MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
-    }
-
+private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        // FIX 3: Solid baggrund + Border for max kontrast
+        modifier = modifier
+            .fillMaxWidth()
+            .height(220.dp),  // fast højde
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Insights", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                InsightStat(
-                    label = "Volume change",
-                    value = "${if (volumeChangePercent >= 0) "+" else ""}${
-                        String.format(Locale.US, "%.1f", volumeChangePercent)
-                    }%"
-                )
-                InsightStat(
-                    label = "Workouts",
-                    value = workoutCount.toString()
-                )
-                InsightStat(
-                    label = "1RM change",
-                    value = "${if (oneRMChange >= 0) "+" else ""}${
-                        String.format(Locale.US, "%.1f", oneRMChange)
-                    } kg"
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = stagnationColor.copy(alpha = 0.12f)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        stagnationIcon,
-                        contentDescription = null,
-                        tint = stagnationColor,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Text(
-                        text = motivationalText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
 
+// ────────────────────────────────────────────────────────────────────────────────
+// Muscle Heatmap helper functions (kopieret fra MuscleHeatmapCard.kt for synlighed)
+// ────────────────────────────────────────────────────────────────────────────────
 @Composable
-private fun InsightStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
+private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
+    val progress = (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.2f)
+    val emptyColor = MaterialTheme.colorScheme.outlineVariant
+    val color = heatColor(progress, emptyColor)
+    val label = muscleGroupLabel(entry.muscleGroup)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.width(90.dp),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(emptyColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((entry.hardSets.toFloat() / entry.weeklyTarget).coerceAtMost(1f))
+                    .fillMaxHeight()
+                    .background(color)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = "${entry.hardSets}",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(28.dp),
+            textAlign = TextAlign.End,
+            color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+private fun heatColor(intensity: Float, emptyColor: Color): Color {
+    val low = Color(0xFF1565C0)
+    val mid = Color(0xFF43A047)
+    val high = Color(0xFFE53935)
+    return when {
+        intensity <= 0f -> emptyColor
+        intensity < 0.5f -> lerp(low, mid, intensity * 2f)
+        else -> lerp(mid, high, (intensity - 0.5f) * 2f)
+    }
+}
+
+private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
+    MuscleGroup.CHEST -> "Chest"
+    MuscleGroup.BACK -> "Back"
+    MuscleGroup.QUADS -> "Quads"
+    MuscleGroup.HAMSTRINGS -> "Hamstrings"
+    MuscleGroup.GLUTES -> "Glutes"
+    MuscleGroup.SHOULDERS -> "Shoulders"
+    MuscleGroup.TRICEPS -> "Triceps"
+    MuscleGroup.BICEPS -> "Biceps"
+    MuscleGroup.CALVES -> "Calves"
+    MuscleGroup.CORE -> "Core"
+    else -> group.name.lowercase().replaceFirstChar { it.uppercase() }
 }

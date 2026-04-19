@@ -76,53 +76,6 @@ data class WorkoutPageState(
 }
 
 @Composable
-fun DateNavigationBar(
-    currentDate: LocalDate,
-    today: LocalDate,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onCalendarClick: () -> Unit
-) {
-    val isToday = currentDate == today
-    val formatter = DateTimeFormatter.ofPattern("EEE d. MMM", Locale("da", "DK"))
-
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(onClick = onPrevious) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = if (isToday) "I dag" else currentDate.format(formatter),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                if (!isToday) {
-                    Text(
-                        text = currentDate.format(DateTimeFormatter.ofPattern("yyyy")),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            Row {
-                IconButton(onClick = onCalendarClick) {
-                    Icon(Icons.Default.CalendarMonth, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                IconButton(onClick = onNext) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun NoWorkoutContent(
     date: LocalDate,
     isToday: Boolean,

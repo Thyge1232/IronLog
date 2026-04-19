@@ -7,24 +7,21 @@ sealed class Screen {
     @Serializable object Home : Screen()
     @Serializable object Settings : Screen()
 
-    // Unified Log (Vores nye SOTA skærm)
-    @Serializable
-    data class WorkoutUnified(
-        val date: String,
-        val dayId: Long? = null // 👈 Dette ID er nøglen til importen!
-    ): Screen()
+    // LOG
+    @Serializable object WorkoutUnified : Screen()
 
-    // Gamle/Eksisterende ruter
+
     @Serializable object ProgramList : Screen()
-    @Serializable data class WorkoutDayList(val programId: Long) : Screen()
 
-    @Serializable object ProgramCreation : Screen()
-    @Serializable data class ProgramOverview(val programId: Long = -1L) : Screen()
+    // RETTET: Fra object til data class
+    @Serializable data class ProgramOverview(val programId: Long) : Screen()
 
     @Serializable data class ExerciseLibrary(val isSelectionMode: Boolean) : Screen()
     @Serializable data class EditExercise(val exerciseId: Long) : Screen()
-
     @Serializable data class AiExport(val programId: Long) : Screen()
 
     @Serializable object Analytics : Screen()
+
+    @Serializable object More  : Screen()
+
 }

@@ -72,16 +72,19 @@ class LoggingRepository @Inject constructor(
             workoutDao.updateExerciseTemplate(plannedExerciseId, newExerciseId)
         }
     }
+    suspend fun updateNextSessionTargets(exerciseId: Long, weight: Double, reps: Int, rpe: Float, failures: Int) {
+        withContext(Dispatchers.IO) {
+            workoutDao.updateNextSessionTargets(exerciseId, weight, reps, rpe, failures)
+        }
+    }
     @Transaction
     suspend fun createSessionFromTemplate(templateDayId: Long, date: LocalDate): Long {
         return withContext(Dispatchers.IO) {
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
             val slots = dayWithSlots.slots
 
-            // 1. Genbrug eksisterende workout eller opret ny
             val existingWorkout = workoutDao.getWorkoutByDate(date)
             val workoutId = if (existingWorkout != null) {
-                // Rens alle eksisterende øvelser for denne workout
                 workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
                 existingWorkout.id
             } else {
@@ -96,10 +99,8 @@ class LoggingRepository @Inject constructor(
                 )
             }
 
-            // 2. Hent sidste gennemførte workout for at kopiere historiske vægte
             val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
 
-            // 3. Opret øvelser og sæt fra template
             slots.forEach { slot ->
                 val peId = workoutDao.insertExercise(
                     PlannedExercise(
@@ -110,7 +111,10 @@ class LoggingRepository @Inject constructor(
                         targetReps = slot.targetReps,
                         targetRpe = slot.targetRpe,
                         targetWeight = slot.targetWeight,
-                        notes = slot.notes ?: " "
+                        notes = slot.notes ?: "",
+                        // ===== ONLY COPY progressionStrategyJson =====
+                        progressionStrategyJson = slot.progressionStrategyJson
+                        // Do NOT copy backoffPercentage / backoffSetCount
                     )
                 )
 

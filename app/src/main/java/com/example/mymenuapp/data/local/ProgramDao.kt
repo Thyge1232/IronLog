@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProgramDao {
+    // I ProgramDao.kt
+
+
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProgram(program: ProgramTemplate): Long
@@ -33,17 +36,35 @@ interface ProgramDao {
     // I ProgramDao.kt
     data class ProgramSummary(
         @Embedded val program: ProgramTemplate,
-        val dayCount: Int,
-        val dayNames: String // Vi gemmer navnene som en komma-separeret streng (f.eks. "Push,Pull,Legs")
+        val dayNames: String?,                // Beholdes, men vi bruger også daysCount
+        val daysCount: Int,                   // NY
+        val weeklySets: Int = 0,              // NY – beregnet via SQL
+        val estimatedTonnage: Double = 0.0    // NY – beregnet via SQL
     )
-
     @Query("""
-    SELECT p.*, 
-    (SELECT COUNT(*) FROM workout_day_templates WHERE programId = p.id) as dayCount,
-    (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT name FROM workout_day_templates WHERE programId = p.id ORDER BY orderIndex ASC)) as dayNames
-    FROM program_templates p
-    WHERE isDraft = 0 
-    ORDER BY createdAt DESC
+    SELECT 
+        pt.*,
+        GROUP_CONCAT(wdt.name, ', ') as dayNames,
+        COUNT(DISTINCT wdt.id) as daysCount,
+        COALESCE((
+            SELECT SUM(es.targetSets)
+            FROM exercise_slots es
+            WHERE es.workoutDayId IN (
+                SELECT id FROM workout_day_templates WHERE programId = pt.id
+            )
+        ), 0) as weeklySets,
+        COALESCE((
+            SELECT SUM(es.targetSets * es.targetReps * COALESCE(es.targetWeight, 0))
+            FROM exercise_slots es
+            WHERE es.workoutDayId IN (
+                SELECT id FROM workout_day_templates WHERE programId = pt.id
+            )
+        ), 0.0) as estimatedTonnage
+    FROM program_templates pt
+    LEFT JOIN workout_day_templates wdt ON pt.id = wdt.programId
+    WHERE pt.isDraft = 0
+    GROUP BY pt.id
+    ORDER BY pt.isActive DESC, pt.name ASC
 """)
     fun getAllProgramsDaySummary(): Flow<List<ProgramSummary>>
 

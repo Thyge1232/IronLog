@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -15,19 +17,12 @@ import javax.inject.Inject
 data class TrainingProgramListUiState(
     val programs: List<ProgramSummary> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null,                     // 🆕 Added for error feedback
-    val navigateToEdit: Long? = null,
     val showDeleteConfirmForId: Long? = null
 )
 
-sealed class TrainingProgramListEvent {
-    data class OnActivateProgram(val programId: Long) : TrainingProgramListEvent()
-    data class OnEditProgram(val programId: Long) : TrainingProgramListEvent()
-    data class OnRequestDeleteProgram(val programId: Long) : TrainingProgramListEvent()
-    data class OnConfirmDeleteProgram(val programId: Long) : TrainingProgramListEvent()
-    object OnDismissDeleteDialog : TrainingProgramListEvent()
-    object ResetEditNavigation : TrainingProgramListEvent()
-    object ClearError : TrainingProgramListEvent()    // 🆕 Added
+sealed class TrainingProgramListEffect {
+    data class ShowError(val message: String) : TrainingProgramListEffect()
+    data class NavigateToEdit(val programId: Long) : TrainingProgramListEffect()
 }
 
 @HiltViewModel
@@ -38,11 +33,15 @@ class TrainingProgramListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(TrainingProgramListUiState())
     val uiState = _uiState.asStateFlow()
 
+    private val _effect = Channel<TrainingProgramListEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
+
     init {
         viewModelScope.launch {
             repository.getAllProgramsDaySummary()
                 .catch { throwable ->
-                    _uiState.update { it.copy(isLoading = false, error = throwable.message) }
+                    _uiState.update { it.copy(isLoading = false) }
+                    _effect.send(TrainingProgramListEffect.ShowError(throwable.message ?: "Unknown error"))
                 }
                 .collect { data ->
                     _uiState.update { it.copy(programs = data, isLoading = false) }
@@ -56,7 +55,9 @@ class TrainingProgramListViewModel @Inject constructor(
                 viewModelScope.launch { repository.activateProgram(event.programId) }
             }
             is TrainingProgramListEvent.OnEditProgram -> {
-                _uiState.update { it.copy(navigateToEdit = event.programId) }
+                viewModelScope.launch {
+                    _effect.send(TrainingProgramListEffect.NavigateToEdit(event.programId))
+                }
             }
             is TrainingProgramListEvent.OnRequestDeleteProgram -> {
                 _uiState.update { it.copy(showDeleteConfirmForId = event.programId) }
@@ -70,12 +71,15 @@ class TrainingProgramListViewModel @Inject constructor(
             is TrainingProgramListEvent.OnDismissDeleteDialog -> {
                 _uiState.update { it.copy(showDeleteConfirmForId = null) }
             }
-            is TrainingProgramListEvent.ResetEditNavigation -> {
-                _uiState.update { it.copy(navigateToEdit = null) }
-            }
-            is TrainingProgramListEvent.ClearError -> {
-                _uiState.update { it.copy(error = null) }
-            }
         }
     }
+}
+
+// Events forbliver de samme, men ResetEditNavigation og ClearError udgår
+sealed class TrainingProgramListEvent {
+    data class OnActivateProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnEditProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnRequestDeleteProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnConfirmDeleteProgram(val programId: Long) : TrainingProgramListEvent()
+    object OnDismissDeleteDialog : TrainingProgramListEvent()
 }

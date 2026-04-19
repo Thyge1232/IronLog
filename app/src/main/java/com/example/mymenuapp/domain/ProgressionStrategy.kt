@@ -8,13 +8,13 @@ import kotlinx.serialization.Serializable
 sealed interface ProgressionStrategy {
 
     @Serializable
-    @SerialName("rpe_auto")
+    @SerialName("RpeAuto")
     data class RpeAuto(
-        val targetRpe: Float,           // e.g., 8.0
-        val targetReps: Int,            // e.g., 8
-        val backoffPercentage: Float,   // e.g., 0.85
-        val backoffSetCount: Int,       // e.g., 2
-        val smallestIncrementKg: Float  // from Exercise.preferredIncrement
+        val targetRpe: Float = 8.0f,
+        val targetReps: Int = 8,
+        val backoffPercentage: Float = 0.85f,
+        val backoffSetCount: Int = 2,
+        val smallestIncrementKg: Float = 2.5f   // Float, ikke Double  // from Exercise.preferredIncrement
     ) : ProgressionStrategy
 
     // Flere strategier kan tilføjes her (Linear, 5/3/1, DUP)

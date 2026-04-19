@@ -1,19 +1,23 @@
 package com.example.mymenuapp.ui.screens.training.nav
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
+
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
+import com.example.mymenuapp.domain.MockDataInjector
 import com.example.mymenuapp.ui.screens.home.HomeScreen
 import com.example.mymenuapp.ui.screens.training.analytics.AiExportScreen
 import com.example.mymenuapp.ui.screens.training.analytics.AnalyticsScreen
@@ -24,6 +28,10 @@ import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderScreen
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
@@ -33,57 +41,39 @@ fun TrainingProgramNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Screen.Home,
+        startDestination = Screen.WorkoutUnified,
         modifier = modifier
     ) {
-        composable<Screen.Home> {
-            HomeScreen(
-                onStartWorkout = {
-                    navController.navigate(Screen.WorkoutUnified(date = LocalDate.now().toString()))
-                },
-                onNavigateToPrograms = { navController.navigate(Screen.ProgramList) },
-                onNavigateToAnalytics = { navController.navigate(Screen.Analytics) },
-                onNavigateToLibrary = { navController.navigate(Screen.ExerciseLibrary) }
-            )
-        }
-
+        // LOG
         composable<Screen.WorkoutUnified> { backStackEntry ->
-            val route = backStackEntry.toRoute<Screen.WorkoutUnified>()
             val viewModel: WorkoutSessionViewModel = hiltViewModel()
             val savedStateHandle = backStackEntry.savedStateHandle
-            val parsedDate = remember(route.date) { LocalDate.parse(route.date) }
 
-            // Swap-håndtering
-            val selectedExerciseId = savedStateHandle.get<Long>("selected_exercise_id")
-            val swappingPlannedExerciseId = savedStateHandle.get<Long>("swapping_planned_id")
-            LaunchedEffect(selectedExerciseId, swappingPlannedExerciseId) {
-                if (selectedExerciseId != null && swappingPlannedExerciseId != null) {
-                    viewModel.swapExercise(parsedDate, swappingPlannedExerciseId, selectedExerciseId)
-                    savedStateHandle.remove<Long>("selected_exercise_id")
-                    savedStateHandle.remove<Long>("swapping_planned_id")
-                }
-            }
-
-            LaunchedEffect(route.dayId) {
-                if (route.dayId != null && route.dayId != -1L) {
-                    viewModel.createWorkoutFromTemplate(route.dayId, parsedDate)
-                }
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow("scroll_to_top_trigger", 0L)
+                    .collectLatest { timestamp ->
+                        if (timestamp > 0L) viewModel.requestScrollToTop()
+                    }
             }
 
             WorkoutCalendarScreen(
-                initialDate = parsedDate,
+                initialDate = LocalDate.now(),
                 viewModel = viewModel,
-                onNavigateToSwap = { plannedId ->
-                    savedStateHandle["swapping_planned_id"] = plannedId
+                onNavigateToSwap = { plannedExerciseId ->
+                    navController.currentBackStackEntry?.savedStateHandle?.set(
+                        "swapping_planned_id",
+                        plannedExerciseId
+                    )
                     navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                 }
             )
         }
 
+        // PROGRAMS
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
                 onBack = { navController.popBackStack() },
-                onProgramClick = { programId ->
+                onNavigateToProgramBuilder = { programId ->
                     navController.navigate(Screen.ProgramOverview(programId = programId))
                 },
                 onCreateNewProgram = {
@@ -92,23 +82,76 @@ fun TrainingProgramNavHost(
             )
         }
 
-        navigation<Screen.ProgramCreation>(startDestination = Screen.ProgramOverview()) {
-            composable<Screen.ProgramOverview> { backStackEntry ->
-                val route = backStackEntry.toRoute<Screen.ProgramOverview>()
-                val parentEntry = remember(backStackEntry) {
-                    navController.getBackStackEntry<Screen.ProgramCreation>()
-                }
-                val sharedViewModel: ProgramBuilderViewModel = hiltViewModel(parentEntry)
-                LaunchedEffect(route.programId) {
-                    if (route.programId != -1L) sharedViewModel.loadProgram(route.programId)
-                }
-                ProgramBuilderScreen(
-                    onBack = { navController.popBackStack() },
-                    onActivateProgram = { _ ->
-                        navController.popBackStack(Screen.ProgramList, inclusive = false)
+        composable<Screen.ProgramOverview> { backStackEntry ->
+            val route = backStackEntry.toRoute<Screen.ProgramOverview>()
+            val parentEntry = remember(backStackEntry) {
+                navController.getBackStackEntry<Screen.ProgramList>()
+            }
+            val viewModel: ProgramBuilderViewModel = hiltViewModel(parentEntry)
+
+            LaunchedEffect(route.programId) {
+                if (route.programId != -1L) viewModel.loadProgram(route.programId)
+            }
+
+            ProgramBuilderScreen(
+                onBack = { navController.popBackStack() },
+                onActivateProgram = { _ ->
+                    navController.popBackStack(Screen.ProgramList, inclusive = false)
+                },
+                navController = navController,
+                viewModel = viewModel
+            )
+        }
+
+
+        // ANALYTICS
+        composable<Screen.Analytics> {
+            AnalyticsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<Screen.AiExport> {
+            AiExportScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<Screen.More> {
+            val mockViewModel = hiltViewModel<MockDataViewModel>()
+            val scope = rememberCoroutineScope()
+            val snackbarHostState = remember { SnackbarHostState() }
+
+            Scaffold(
+                snackbarHost = { SnackbarHost(snackbarHostState) }
+            ) { paddingValues ->
+                MoreScreen(
+                    modifier = Modifier.padding(paddingValues),
+                    onNavigateToLibrary = {
+                        navController.navigate(Screen.ExerciseLibrary(isSelectionMode = false))
                     },
-                    navController = navController,
-                    viewModel = sharedViewModel
+                    onNavigateToSettings = { navController.navigate(Screen.Settings) },
+                    onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
+                    onInject6Weeks = {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    MockDataInjector.inject6WeeksOfData(mockViewModel.repository)
+                                }
+                                snackbarHostState.showSnackbar("✅ 6 weeks of mock data injected!")
+                            } catch (e: Exception) {
+                                snackbarHostState.showSnackbar("❌ Error: ${e.message}")
+                            }
+                        }
+                    },
+                    onInject6Months = {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    MockDataInjector.inject6MonthsOfData(mockViewModel.repository)
+                                }
+                                snackbarHostState.showSnackbar("✅ 6 months of mock data injected!")
+                            } catch (e: Exception) {
+                                snackbarHostState.showSnackbar("❌ Error: ${e.message}")
+                            }
+                        }
+                    }
                 )
             }
         }
@@ -118,12 +161,17 @@ fun TrainingProgramNavHost(
             ExerciseLibraryScreen(
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
-                    if (route.isSelectionMode) {
-                        navController.previousBackStackEntry?.savedStateHandle
-                            ?.set("selected_exercise_id", exerciseId)
-                        navController.popBackStack()
-                    } else {
+                    if (!route.isSelectionMode) {
                         navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
+                    }
+                },
+                onBatchAdd = { selectedIds ->
+                    if (route.isSelectionMode) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "selected_exercises",
+                            selectedIds
+                        )
+                        navController.popBackStack()
                     }
                 },
                 onAddExerciseClick = { navController.navigate(Screen.EditExercise(exerciseId = -1L)) }
@@ -138,16 +186,20 @@ fun TrainingProgramNavHost(
             )
         }
 
-        composable<Screen.Analytics> {
-            AnalyticsScreen(onBack = { navController.popBackStack() })
-        }
-
-        composable<Screen.AiExport> {
-            AiExportScreen(onBack = { navController.popBackStack() })
-        }
-
-        composable<Screen.Settings> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Settings") }
+        // HOME
+        composable<Screen.Home> {
+            HomeScreen(
+                onStartWorkout = { _ -> navController.navigate(Screen.WorkoutUnified) },
+                onNavigateToPrograms = { navController.navigate(Screen.ProgramList) },
+                onNavigateToAnalytics = { navController.navigate(Screen.Analytics) },
+                onNavigateToLibrary = {
+                    navController.navigate(
+                        Screen.ExerciseLibrary(
+                            isSelectionMode = false
+                        )
+                    )
+                }
+            )
         }
     }
 }

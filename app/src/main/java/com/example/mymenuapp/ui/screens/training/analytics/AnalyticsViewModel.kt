@@ -6,6 +6,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.StagnationStatus
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
@@ -58,7 +59,9 @@ data class AnalyticsUiState(
 
     val errorMessage: String? = null,
     val fatigueXLabels: List<String> = emptyList(),
-    val hasFatigueData: Boolean = false
+    val hasFatigueData: Boolean = false,
+
+    val baselineActive: Boolean = false   // 🆕
 )
 
 data class ExerciseOption(
@@ -67,16 +70,25 @@ data class ExerciseOption(
     val isBigThree: Boolean = false
 )
 
+data class AnalyticsKpiData(
+    val volumeChangePercent: Float = 0f,
+    val oneRMChangeKg: Float = 0f,
+    val workoutCount: Int = 0,
+    val fatiguePercent: Float = 0f
+)
+
 sealed class AnalyticsEvent {
     data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
     object Refresh : AnalyticsEvent()
+    object ToggleBaseline : AnalyticsEvent()
 }
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
-    private val exerciseRepository: ExerciseRepository
+    private val exerciseRepository: ExerciseRepository,
+    private val userPrefsRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AnalyticsUiState())
@@ -84,18 +96,31 @@ class AnalyticsViewModel @Inject constructor(
 
     val volumeModelProducer = CartesianChartModelProducer()
     val oneRMModelProducer = CartesianChartModelProducer()
-
     val fatigueModelProducer = CartesianChartModelProducer()
-
 
     private val _selectedExercise = MutableStateFlow<Long?>(null)
     private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_4_WEEKS)
+
+    private val _kpiData = MutableStateFlow(AnalyticsKpiData())
+    val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
+
+    private val _baselineActive = MutableStateFlow(false)
 
     init {
         loadAvailableExercises()
         setupChartDataFlows()
         setupInsightsFlow()
         setupMuscleHeatmapFlow()
+        loadBaselinePreference()
+    }
+
+    private fun loadBaselinePreference() {
+        viewModelScope.launch {
+            userPrefsRepository.analyticsBaselineActive().collect { active ->
+                _baselineActive.value = active
+                _uiState.update { it.copy(baselineActive = active) }
+            }
+        }
     }
 
     private fun loadAvailableExercises() {
@@ -104,13 +129,11 @@ class AnalyticsViewModel @Inject constructor(
                 val exercises = withContext(Dispatchers.IO) {
                     exerciseRepository.allExercises.first()
                 }
-
                 val bigThreeNames = setOf(
                     "Flat Barbell Bench Press",
                     "Barbell Back Squat",
                     "Deadlift"
                 )
-
                 val options = exercises.map { ex ->
                     ExerciseOption(
                         id = ex.id,
@@ -121,14 +144,11 @@ class AnalyticsViewModel @Inject constructor(
                     compareByDescending<ExerciseOption> { it.isBigThree }
                         .thenBy { it.name }
                 )
-
                 val defaultId = options.find { it.isBigThree }?.id ?: options.firstOrNull()?.id
-
                 _uiState.update {
                     it.copy(availableExercises = options, selectedExerciseId = defaultId)
                 }
                 _selectedExercise.value = defaultId
-
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(errorMessage = "Failed to load exercises: ${e.message}")
@@ -137,13 +157,9 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-// I AnalyticsViewModel, erstat setupChartDataFlows() med denne version:
-
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupChartDataFlows() {
-        // Volumen data flow - skifter mellem uger og måneder
         val volumeFlow = _selectedPeriod.flatMapLatest { period ->
-            // Ved 1 år (52 uger), brug månedsvisning
             val isMonthly = period.weeks >= 52
             analyticsRepository.getVolumeChartData(
                 weeks = period.weeks,
@@ -151,7 +167,6 @@ class AnalyticsViewModel @Inject constructor(
             ).flowOn(Dispatchers.IO)
         }
 
-        // Fatigue trend flow (afhænger af valgt øvelse og periode)
         val fatigueFlow = combine(_selectedExercise, _selectedPeriod) { exId, period ->
             exId to period
         }.flatMapLatest { (exId, period) ->
@@ -159,79 +174,83 @@ class AnalyticsViewModel @Inject constructor(
             else analyticsRepository.getFatigueTrend(exId, period.weeks).flowOn(Dispatchers.IO)
         }
 
-        // 1RM data flow (altid daglig data)
         val oneRMFlow = combine(_selectedExercise, _selectedPeriod) { exId, period ->
             exId to period
         }.flatMapLatest { (exId, period) ->
-            if (exId == null) {
-                kotlinx.coroutines.flow.flowOf(emptyList())
-            } else {
-                analyticsRepository.getSmoothed1RMProgression(
-                    exerciseId = exId,
-                    weeks = period.weeks,
-                    smoothingWindow = 3
-                ).flowOn(Dispatchers.IO)
-            }
+            if (exId == null) flowOf(emptyList())
+            else analyticsRepository.getSmoothed1RMProgression(
+                exerciseId = exId,
+                weeks = period.weeks,
+                smoothingWindow = 3
+            ).flowOn(Dispatchers.IO)
         }
 
         combine(volumeFlow, oneRMFlow, fatigueFlow) { volumeModel, oneRMData, fatigueData ->
             Triple(volumeModel, oneRMData, fatigueData)
         }.onEach { (volumeModel, oneRMData, fatigueData) ->
-
             if (volumeModel.volumeValues.isNotEmpty()) {
                 volumeModelProducer.runTransaction {
                     columnSeries { series(volumeModel.volumeValues) }
                 }
             }
-
             val oneRMRawValues = oneRMData.map { it.smoothed1RM.toFloat() }
             if (oneRMRawValues.isNotEmpty()) {
                 oneRMModelProducer.runTransaction {
                     lineSeries { series(oneRMRawValues) }
                 }
             }
-
             if (fatigueData.isNotEmpty()) {
                 fatigueModelProducer.runTransaction {
-                    lineSeries {
-                        series(fatigueData.map { it.fatiguePercent.toFloat() })
-                    }
+                    lineSeries { series(fatigueData.map { it.fatiguePercent.toFloat() }) }
                 }
             }
-
             _uiState.update { current ->
                 current.copy(
                     volumeValues = volumeModel.volumeValues,
-                    volumeXLabels = volumeModel.xAxisLabels, // Nu "Jan", "Feb" eller "W14"
+                    volumeXLabels = volumeModel.xAxisLabels,
                     hasVolumeData = volumeModel.volumeValues.isNotEmpty(),
                     oneRMValues = oneRMRawValues,
                     oneRMXLabels = oneRMData.map { it.date.toString() },
                     hasOneRMData = oneRMRawValues.isNotEmpty(),
-                    isLoading = false,
                     fatigueXLabels = fatigueData.map { it.date.toString() },
-                    hasFatigueData = fatigueData.isNotEmpty()
-
+                    hasFatigueData = fatigueData.isNotEmpty(),
+                    isLoading = false
                 )
             }
         }.launchIn(viewModelScope)
     }
+
     private fun setupInsightsFlow() {
-        combine(_selectedPeriod, _selectedExercise) { period, exId ->
-            period to exId
-        }.onEach { (period, exId) ->
-            loadInsights(period, exId)
+        combine(_selectedPeriod, _selectedExercise, _baselineActive) { period, exId, baseline ->
+            Triple(period, exId, baseline)
+        }.onEach { (period, exId, baselineActive) ->
+            loadInsights(period, exId, baselineActive)
         }.launchIn(viewModelScope)
     }
-
-    private suspend fun loadInsights(period: ChartPeriod, exerciseId: Long?) {
+    private suspend fun loadInsights(period: ChartPeriod, exerciseId: Long?, baselineActive: Boolean) {
         _uiState.update { it.copy(isLoading = true) }
-
         try {
             withContext(Dispatchers.IO) {
-                val comparison = analyticsRepository.comparePeriods(
-                    currentWeeks = period.weeks,
-                    previousWeeks = period.weeks
-                )
+                val comparison = if (baselineActive) {
+                    val baselineDate = userPrefsRepository.getAnalyticsBaselineDate()
+                    if (baselineDate != null) {
+                        analyticsRepository.compareToBaseline(
+                            baselineDate = baselineDate,
+                            exerciseId = exerciseId
+                        )
+                    } else {
+                        // Fallback hvis baseline dato mangler
+                        analyticsRepository.comparePeriods(
+                            currentWeeks = period.weeks,
+                            previousWeeks = period.weeks
+                        )
+                    }
+                } else {
+                    analyticsRepository.comparePeriods(
+                        currentWeeks = period.weeks,
+                        previousWeeks = period.weeks
+                    )
+                }
 
                 val stagnation = exerciseId?.let { id ->
                     analyticsRepository.detectStagnation(exerciseId = id)
@@ -242,6 +261,23 @@ class AnalyticsViewModel @Inject constructor(
                     volumeChange = comparison.volumeChange,
                     isHighVolume = comparison.currentVolume > (comparison.previousVolume * 1.2)
                 )
+
+                val fatiguePercent = when (stagnation) {
+                    StagnationStatus.REGRESSING -> -8.0f
+                    StagnationStatus.SLOWING -> -4.5f
+                    StagnationStatus.PLATEAU -> -1.5f
+                    StagnationStatus.PROGRESSING -> 0.0f
+                    else -> 0.0f
+                }
+
+                _kpiData.update {
+                    AnalyticsKpiData(
+                        volumeChangePercent = comparison.volumeChange,
+                        oneRMChangeKg = comparison.oneRMChange,
+                        workoutCount = comparison.currentWorkouts,
+                        fatiguePercent = fatiguePercent
+                    )
+                }
 
                 _uiState.update {
                     it.copy(
@@ -267,7 +303,6 @@ class AnalyticsViewModel @Inject constructor(
     private fun setupMuscleHeatmapFlow() {
         viewModelScope.launch {
             val weekStart = LocalDate.now().minusDays(LocalDate.now().dayOfWeek.value.toLong() - 1)
-
             analyticsRepository.getMuscleVolume(weekStart)
                 .flowOn(Dispatchers.IO)
                 .onEach { muscleStats ->
@@ -275,7 +310,7 @@ class AnalyticsViewModel @Inject constructor(
                         MuscleHeatmapEntry(
                             muscleGroup = stat.muscleGroup,
                             hardSets = stat.hardSets,
-                            weeklyTarget = when(stat.muscleGroup) {
+                            weeklyTarget = when (stat.muscleGroup) {
                                 MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.QUADS -> 12
                                 MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS -> 10
                                 else -> 8
@@ -315,18 +350,25 @@ class AnalyticsViewModel @Inject constructor(
             }
             is AnalyticsEvent.SelectPeriod -> {
                 _selectedPeriod.value = event.period
-                _uiState.update {
-                    it.copy(
-                        selectedPeriod = event.period,
-                        isLoading = true
-                    )
-                }
+                _uiState.update { it.copy(selectedPeriod = event.period, isLoading = true) }
             }
             is AnalyticsEvent.Refresh -> {
                 viewModelScope.launch {
-                    loadInsights(_selectedPeriod.value, _selectedExercise.value)
+                    loadInsights(_selectedPeriod.value, _selectedExercise.value, _baselineActive.value)
                 }
             }
+            is AnalyticsEvent.ToggleBaseline -> {
+                val newValue = !_baselineActive.value
+                _baselineActive.value = newValue
+                viewModelScope.launch {
+                    userPrefsRepository.setAnalyticsBaselineActive(newValue)
+                }
+                _uiState.update { it.copy(baselineActive = newValue) }
+            }
         }
+    }
+
+    fun toggleBaseline() {
+        onEvent(AnalyticsEvent.ToggleBaseline)
     }
 }

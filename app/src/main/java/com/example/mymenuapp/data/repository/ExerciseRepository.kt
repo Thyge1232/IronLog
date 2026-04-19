@@ -10,10 +10,13 @@ import javax.inject.Singleton
 class ExerciseRepository @Inject constructor(
     private val exerciseDao: ExerciseDao
 ) {
-    // Stream alle øvelser (reaktivt)
+
+    fun getAllExercisesWithPerformance(): Flow<List<ExerciseDao.ExerciseWithMeta>> {
+        return exerciseDao.getAllExercisesWithLastPerformance()
+    }
+
     val allExercises: Flow<List<Exercise>> = exerciseDao.getAllExercises()
 
-    // Hent én øvelse efter id
     suspend fun getExerciseById(id: Long): Exercise? =
         exerciseDao.getExerciseById(id)
 
@@ -25,13 +28,13 @@ class ExerciseRepository @Inject constructor(
     suspend fun seedExercises(exercises: List<Exercise>) =
         exerciseDao.insertExercises(exercises)
 
-    // Hent kun brugerens custom øvelser
-    fun getCustomExercises(): Flow<List<Exercise>> =
-        exerciseDao.getCustomByCustomFlag(isCustom = true)
 
     suspend fun insertOrUpdateExercise(exercise: Exercise) {
         exerciseDao.insertExercise(exercise)
     }
+
+    suspend fun softDeleteExercise(id: Long) {
+        exerciseDao.softDeleteExercise(id)}
 
 
 }

@@ -98,8 +98,6 @@ fun MuscleHeatmapCard(entries: List<MuscleHeatmapEntry>) {
 @Composable
 private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
     val progress = (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.2f)
-
-    // Vi sender temaets subtile kantfarve med, så 0-intensitet kan ses mod den hvide/mørke baggrund
     val emptyColor = MaterialTheme.colorScheme.outlineVariant
     val color = heatColor(progress, emptyColor)
     val label = muscleGroupLabel(entry.muscleGroup)
@@ -114,16 +112,12 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             modifier = Modifier.width(90.dp),
             color = MaterialTheme.colorScheme.onSurface
         )
-
-        // Progress Bar
         Box(
             modifier = Modifier
                 .weight(1f)
                 .height(8.dp)
                 .clip(RoundedCornerShape(1.dp))
-                // FIX 4: Ændret fra surfaceVariant til outlineVariant.
-                // Ellers ville den "tomme" bar være usynlig i Light Theme!
-                .background(MaterialTheme.colorScheme.outlineVariant)
+                .background(emptyColor)
         ) {
             Box(
                 modifier = Modifier
@@ -132,22 +126,18 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
                     .background(color)
             )
         }
-
         Spacer(Modifier.width(12.dp))
-
         Text(
             text = "${entry.hardSets}",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.width(28.dp),
             textAlign = TextAlign.End,
-            // Highlightes i heatmap-farven hvis målet er nået, ellers standard tekstfarve
             color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
-// Heatmap farverne er bevaret - de fungerer fantastisk
 private fun heatColor(intensity: Float, emptyColor: Color): Color {
     val low = Color(0xFF1565C0)
     val mid = Color(0xFF43A047)

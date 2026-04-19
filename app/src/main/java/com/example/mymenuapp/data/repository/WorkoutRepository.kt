@@ -9,7 +9,6 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -20,6 +19,7 @@ class WorkoutRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
     private val programDao: ProgramDao
 ) {
+
 
     fun getAllCompletedWorkoutsFlow(): Flow<List<PlannedWorkout>> =
         workoutDao.getAllCompletedWorkouts()
@@ -55,29 +55,37 @@ class WorkoutRepository @Inject constructor(
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
             val slots = dayWithSlots.slots
 
-            val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
-
-            val newWorkoutId = workoutDao.insertPlannedWorkout(
-                PlannedWorkout(
-                    scheduledDate = date,
-                    programId = dayWithSlots.day.programId,
-                    dayId = templateDayId,
-                    dayType = dayWithSlots.day.name,
-                    isCompleted = false
+            // ✅ Håndter eksisterende workout – overskriv den, så vi undgår dubletter
+            val existingWorkout = workoutDao.getWorkoutByDate(date)
+            val workoutId = if (existingWorkout != null) {
+                workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
+                existingWorkout.id
+            } else {
+                workoutDao.insertPlannedWorkout(
+                    PlannedWorkout(
+                        scheduledDate = date,
+                        programId = dayWithSlots.day.programId,
+                        dayId = templateDayId,
+                        dayType = dayWithSlots.day.name,
+                        isCompleted = false
+                    )
                 )
-            )
+            }
+
+            val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
 
             slots.forEach { slot ->
                 val peId = workoutDao.insertExercise(
                     PlannedExercise(
-                        workoutId = newWorkoutId,
+                        workoutId = workoutId,
                         exerciseId = slot.exerciseId,
                         order = slot.orderIndex,
                         targetSets = slot.targetSets,
                         targetReps = slot.targetReps,
                         targetRpe = slot.targetRpe,
                         targetWeight = slot.targetWeight,
-                        notes = slot.notes ?: ""
+                        notes = slot.notes ?: "",
+                        progressionStrategyJson = slot.progressionStrategyJson
                     )
                 )
 
@@ -86,7 +94,6 @@ class WorkoutRepository @Inject constructor(
                 } else emptyList()
 
                 val setsToInsert = mutableListOf<SetInput>()
-
                 for (i in 1..slot.targetSets) {
                     val historySet = historySets.getOrNull(i - 1)
                     val finalWeight = historySet?.weight ?: slot.targetWeight ?: 0.0
@@ -110,33 +117,12 @@ class WorkoutRepository @Inject constructor(
                 }
                 workoutDao.insertSets(setsToInsert)
             }
-            newWorkoutId
+
+            workoutId
         }
     }
 
-    /**
-     * NY: Atomisk tilføjelse af sæt med korrekt nummerering
-     */
-    suspend fun addSetToExercise(plannedExerciseId: Long) {
-        withContext(Dispatchers.IO) {
-            // Hent nuværende sæt for at finde max nummer
-            val currentSets = workoutDao.getSetsForExerciseFlow(plannedExerciseId).first()
-            val maxNumber = currentSets.maxOfOrNull { it.setNumber } ?: 0
-            val lastSet = currentSets.maxByOrNull { it.setNumber }
 
-            val newSet = SetInput(
-                plannedExerciseId = plannedExerciseId,
-                setNumber = maxNumber + 1,
-                weight = lastSet?.weight ?: 0.0,
-                reps = lastSet?.reps ?: 0,
-                rpe = lastSet?.rpe,
-                volume = 0.0,
-                estimated1RM = 0.0,
-                isCompleted = false
-            )
-            workoutDao.insertSets(listOf(newSet))
-        }
-    }
 
     suspend fun updateWorkout(workout: PlannedWorkout) =
         withContext(Dispatchers.IO) { workoutDao.updateWorkout(workout) }
@@ -160,10 +146,6 @@ class WorkoutRepository @Inject constructor(
             workoutDao.getSessionMaxE1RM(workoutId, exerciseId)
         }
 
-    suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout> =
-        withContext(Dispatchers.IO) {
-            workoutDao.getRecentCompletedWorkouts(limit)
-        }
 
     suspend fun getCurrentSetsForExercises(plannedExerciseIds: List<Long>): Map<Long, List<SetInput>> =
         withContext(Dispatchers.IO) {

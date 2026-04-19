@@ -2,56 +2,62 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
+import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ExerciseLibraryUiState(
-    val groupedExercises: Map<MuscleGroup, List<Exercise>> = emptyMap(),
+    val groupedExercises: Map<MuscleGroup, List<ExerciseWithMeta>> = emptyMap(),
     val searchQuery: String = "",
-    val isLoading: Boolean = false,
-    val isError: Boolean = false
+    val isLoading: Boolean = true,
+    val filterMuscle: MuscleGroup? = null,
+    val filterEquipmentType: EquipmentType? = null
 )
 
 @HiltViewModel
-class ExerciseLibraryViewmodel @Inject constructor(
-    private val repository: ExerciseRepository
+class ExerciseLibraryViewModel @Inject constructor(
+    private val exerciseRepository: ExerciseRepository
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
+    private val _filterMuscle = MutableStateFlow<MuscleGroup?>(null)
+    private val _filterEquipmentType = MutableStateFlow<EquipmentType?>(null)
 
-    @OptIn(FlowPreview::class)
-    private val _debouncedQuery = _searchQuery
-        .debounce(300)
-        .distinctUntilChanged()
+    // Multi‑select state
+    private val _selectionMode = MutableStateFlow(false)
+    val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
+
+    private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
 
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
+        exerciseRepository.getAllExercisesWithPerformance(),
         _searchQuery,
-        _debouncedQuery,
-        repository.allExercises
-    ) { rawQuery, debouncedQuery, exercises ->
-
-        val filteredList = if (debouncedQuery.isBlank()) {
-            exercises
-        } else {
-            exercises.filter { it.name.contains(debouncedQuery, ignoreCase = true) }
-        }
-
-        val grouped = filteredList.groupBy { it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+        _filterMuscle,
+        _filterEquipmentType
+    ) { exercises, query, muscle, equip ->
+        val filtered = exercises.filter { meta ->
+            (query.isBlank() || meta.exercise.name.contains(query, ignoreCase = true)) &&
+                    (muscle == null || meta.exercise.primaryMuscles.contains(muscle)) &&
+                    (equip == null || meta.exercise.equipment == equip)
+        }.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
 
         ExerciseLibraryUiState(
-            groupedExercises = grouped,
-            searchQuery = rawQuery,
+            groupedExercises = filtered,
+            searchQuery = query,
+            filterMuscle = muscle,
+            filterEquipmentType = equip,
             isLoading = false
         )
     }.stateIn(
@@ -60,7 +66,35 @@ class ExerciseLibraryViewmodel @Inject constructor(
         initialValue = ExerciseLibraryUiState(isLoading = true)
     )
 
-    fun onSearchQueryChanged(newQuery: String) {
-        _searchQuery.value = newQuery
+    fun onSearchQueryChanged(query: String) {
+        _searchQuery.value = query
     }
+
+    fun setMuscleFilter(muscle: MuscleGroup?) {
+        _filterMuscle.value = muscle
+    }
+
+    fun setEquipmentTypeFilter(equipment: EquipmentType?) {
+        _filterEquipmentType.value = equipment
+    }
+
+    fun toggleSelectionMode(enabled: Boolean) {
+        _selectionMode.value = enabled
+        if (!enabled) _selectedIds.value = emptySet()
+    }
+
+    fun toggleExerciseSelection(exerciseId: Long) {
+        if (!_selectionMode.value) return
+        _selectedIds.update { current ->
+            if (current.contains(exerciseId)) current - exerciseId else current + exerciseId
+        }
+    }
+
+    fun deleteExercise(exerciseId: Long) {
+        viewModelScope.launch {
+            exerciseRepository.softDeleteExercise(exerciseId)
+        }
+    }
+
+
 }

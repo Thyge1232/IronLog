@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.example.mymenuapp.domain.ITimerManager
+import com.example.mymenuapp.domain.TimerManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,13 +22,9 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class WorkoutTimerService : Service() {
 
-    // FASE 2.3: Injicér via interface — gør det muligt at teste isoleret
     @Inject
-    lateinit var timerManager: ITimerManager
+    lateinit var timerManager: TimerManager   // ✅ Direkte klasse, ikke interface
 
-    // FASE 2.3: SupervisorJob i stedet for Job()
-    // Med Job(): én fejlet coroutine canceller hele scopet (service dør stille)
-    // Med SupervisorJob(): fejl i én coroutine påvirker ikke de andre
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var timerJob: Job? = null
 

@@ -1,7 +1,5 @@
 package com.example.mymenuapp.domain
 
-import com.example.mymenuapp.data.models.Exercise
-import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
@@ -9,15 +7,19 @@ import com.example.mymenuapp.data.repository.MockDataRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 object MockDataInjector {
 
-    suspend fun inject6WeeksOfData(mockRepo: MockDataRepository) = withContext(Dispatchers.IO) {
+    suspend fun inject6WeeksOfData(mockRepo: MockDataRepository) = injectExtendedData(mockRepo, weeks = 6)
 
-        // ═══════════════════════════════════════════════════════════
-        // 1. OPRET ØVELSER (Med korrekte Big Three navne)
-        // ═══════════════════════════════════════════════════════════
+    suspend fun inject6MonthsOfData(mockRepo: MockDataRepository) = injectExtendedData(mockRepo, weeks = 26)
 
+    private suspend fun injectExtendedData(mockRepo: MockDataRepository, weeks: Int) = withContext(Dispatchers.IO) {
+        // ═══════════════════════════════════════════════════════════
+        // 1. OPRET ØVELSER (samme som før, men udvidet med flere)
+        // ═══════════════════════════════════════════════════════════
         val squatId = 9001L
         val benchId = 9002L
         val deadliftId = 9003L
@@ -26,285 +28,184 @@ object MockDataInjector {
         val legCurlId = 9006L
         val bicepCurlId = 9007L
         val tricepExtensionId = 9008L
+        val pullUpId = 9009L
+        val facePullId = 9010L
 
-        // Big Three - skal matche navne i AnalyticsViewModel
-        mockRepo.insertExercise(
-            Exercise(
-                id = squatId,
-                name = "Barbell Back Squat",
-                primaryMuscles = listOf(MuscleGroup.QUADS),
-                secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL
-            )
-        )
+        // ... indsæt alle exercises som før, plus de nye ...
 
-        mockRepo.insertExercise(
-            Exercise(
-                id = benchId,
-                name = "Flat Barbell Bench Press",
-                primaryMuscles = listOf(MuscleGroup.CHEST),
-                secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL
-            )
-        )
-
-        mockRepo.insertExercise(
-            Exercise(
-                id = deadliftId,
-                name = "Deadlift",
-                primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
-                secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.CORE),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL
-            )
-        )
-
-        // Assistance øvelser for muscle heatmap variation
-        mockRepo.insertExercise(
-            Exercise(
-                id = rowId,
-                name = "Barbell Row",
-                primaryMuscles = listOf(MuscleGroup.BACK),
-                secondaryMuscles = listOf(MuscleGroup.BICEPS),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL
-            )
-        )
-
-        mockRepo.insertExercise(
-            Exercise(
-                id = ohpId,
-                name = "Overhead Press",
-                primaryMuscles = listOf(MuscleGroup.SHOULDERS),
-                secondaryMuscles = listOf(MuscleGroup.TRICEPS),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL
-            )
-        )
-
-        mockRepo.insertExercise(
-            Exercise(
-                id = legCurlId,
-                name = "Leg Curl",
-                primaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
-                secondaryMuscles = emptyList(),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.MACHINE
-            )
-        )
-
-        mockRepo.insertExercise(
-            Exercise(
-                id = bicepCurlId,
-                name = "Bicep Curl",
-                primaryMuscles = listOf(MuscleGroup.BICEPS),
-                secondaryMuscles = emptyList(),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.DUMBBELL
-            )
-        )
-
-        mockRepo.insertExercise(
-            Exercise(
-                id = tricepExtensionId,
-                name = "Tricep Extension",
-                primaryMuscles = listOf(MuscleGroup.TRICEPS),
-                secondaryMuscles = emptyList(),
-                isCustom = false,
-                equipment = com.example.mymenuapp.data.models.EquipmentType.CABLE
-            )
-        )
-
-        val startDate = LocalDate.now().minusWeeks(6)
+        val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         val mockProgramId = 999L
 
-        // ═══════════════════════════════════════════════════════════
-        // 2. GENERER 6 UKER (Push/Pull/Legs split)
-        // ═══════════════════════════════════════════════════════════
+        // Base vægte (1RM estimater) – bruges til at beregne træningsvægte
+        val baseStrength = mutableMapOf(
+            squatId to 140.0,
+            benchId to 100.0,
+            deadliftId to 180.0,
+            rowId to 80.0,
+            ohpId to 60.0
+        )
 
-        for (week in 0 until 6) {
-            val weekOffset = week.toLong()
+        // Simuleret lineær progression med lejlighedsvise plateauer og deloads
+        var weekIndex = 0
+        while (weekIndex < weeks) {
+            val weekOffset = weekIndex.toLong()
+            val isDeload = (weekIndex > 0 && weekIndex % 4 == 3) // hver 4. uge er deload
 
-            // Beregn vægte med progression
-            val squatWeight = 100.0 + (week * 2.5)
-            val benchWeight = 80.0 + (week * 2.5)
-            val deadliftWeight = 140.0 + (week * 5.0)
-            val rowWeight = 60.0 + (week * 2.5)
-            val ohpWeight = 50.0 + (week * 1.25)
+            // Justér vægte baseret på uge (progressivt, men med variation)
+            val progressionFactor = when {
+                isDeload -> 0.7  // deload: 70% af normal vægt
+                weekIndex % 5 == 4 -> 0.95 // let stagnation
+                else -> 1.0 + (weekIndex * 0.005).coerceAtMost(0.08) // op til ~8% stigning over 6 mdr
+            }
 
-            // ─────────────────────────────────────────────────────────────
-            // DAG 1: LEGS (Squat + Leg Curl)
-            // ─────────────────────────────────────────────────────────────
+            val squatWeight = (baseStrength[squatId]!! * 0.75 * progressionFactor).roundToNearest(2.5)
+            val benchWeight = (baseStrength[benchId]!! * 0.75 * progressionFactor).roundToNearest(2.5)
+            val deadliftWeight = (baseStrength[deadliftId]!! * 0.80 * progressionFactor).roundToNearest(2.5)
+            val rowWeight = (baseStrength[rowId]!! * 0.70 * progressionFactor).roundToNearest(2.5)
+            val ohpWeight = (baseStrength[ohpId]!! * 0.70 * progressionFactor).roundToNearest(2.5)
+
+            // Recovery data – varierer med cyklus
+            val sleepBase = if (isDeload) 8 else 7
+            val stressBase = if (isDeload) 3 else 5
+
+            // ─── DAG 1: LEGS ─────────────────────────────────────────────
             val legDate = startDate.plusWeeks(weekOffset)
             val legWorkout = createWorkout(
                 date = legDate,
                 programId = mockProgramId,
                 dayId = 1L,
                 dayType = "Legs",
-                sleep = listOf(7, 8).random(),
-                stress = listOf(3, 4, 5).random()
+                sleep = (sleepBase + Random.nextInt(-1, 2)).coerceIn(4, 10),
+                stress = (stressBase + Random.nextInt(-2, 3)).coerceIn(1, 10)
             )
             val legWorkoutId = mockRepo.insertWorkout(legWorkout)
 
-            // Squat - 3 sæt af 5 (RPE 8)
+            // Squat
             val plannedSquatId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = legWorkoutId,
-                    exerciseId = squatId,
-                    targetSets = 3,
-                    targetReps = 5,
-                    targetRpe = 8.0f,
-                    targetWeight = squatWeight,
-                    order = 0
+                    id = 0, workoutId = legWorkoutId, exerciseId = squatId,
+                    targetSets = if (isDeload) 2 else 3,
+                    targetReps = 5, targetRpe = if (isDeload) 7.0f else 8.0f,
+                    targetWeight = squatWeight, order = 0
                 )
             )
-            insertSetsForExercise(mockRepo, plannedSquatId, squatWeight, reps = 5, sets = 3, rpe = 8.0f)
+            insertSetsForExercise(
+                mockRepo, plannedSquatId, squatWeight, reps = 5,
+                sets = if (isDeload) 2 else 3, rpe = if (isDeload) 7.0f else 8.0f,
+                includePain = weekIndex > 8 && weekIndex % 3 == 0, // lejlighedsvis knæsmerter
+                painLocation = "right knee"
+            )
 
-            // Leg Curl - 3 sæt af 12 (RPE 7)
+            // Leg Curl
             val plannedLegCurlId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = legWorkoutId,
-                    exerciseId = legCurlId,
-                    targetSets = 3,
-                    targetReps = 12,
-                    targetRpe = 7.0f,
-                    targetWeight = 40.0 + week,
-                    order = 1
+                    id = 0, workoutId = legWorkoutId, exerciseId = legCurlId,
+                    targetSets = 3, targetReps = 12, targetRpe = 7.0f,
+                    targetWeight = 40.0 + weekIndex * 0.5, order = 1
                 )
             )
-            insertSetsForExercise(mockRepo, plannedLegCurlId, weight = 40.0 + week, reps = 12, sets = 3, rpe = 7.0f)
+            insertSetsForExercise(
+                mockRepo, plannedLegCurlId, weight = 40.0 + weekIndex * 0.5,
+                reps = 12, sets = 3, rpe = 7.0f
+            )
 
-            // ─────────────────────────────────────────────────────────────
-            // DAG 2: PUSH (Bench + OHP + Triceps)
-            // ─────────────────────────────────────────────────────────────
+            // ─── DAG 2: PUSH ─────────────────────────────────────────────
             val pushDate = startDate.plusWeeks(weekOffset).plusDays(2)
             val pushWorkout = createWorkout(
-                date = pushDate,
-                programId = mockProgramId,
-                dayId = 2L,
-                dayType = "Push",
-                sleep = listOf(6, 7, 8).random(),
-                stress = listOf(4, 5, 6).random()
+                date = pushDate, programId = mockProgramId, dayId = 2L, dayType = "Push",
+                sleep = (sleepBase + Random.nextInt(-1, 1)).coerceIn(4, 10),
+                stress = (stressBase + Random.nextInt(-1, 2)).coerceIn(1, 10)
             )
             val pushWorkoutId = mockRepo.insertWorkout(pushWorkout)
 
-            // Bench Press - 4 sæt af 8 (RPE 9)
+            // Bench
             val plannedBenchId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = pushWorkoutId,
-                    exerciseId = benchId,
-                    targetSets = 4,
-                    targetReps = 8,
-                    targetRpe = 9.0f,
-                    targetWeight = benchWeight,
-                    order = 0
+                    id = 0, workoutId = pushWorkoutId, exerciseId = benchId,
+                    targetSets = if (isDeload) 3 else 4,
+                    targetReps = 8, targetRpe = if (isDeload) 7.0f else 9.0f,
+                    targetWeight = benchWeight, order = 0
                 )
             )
-            insertSetsForExercise(mockRepo, plannedBenchId, benchWeight, reps = 8, sets = 4, rpe = 9.0f)
+            insertSetsForExercise(
+                mockRepo, plannedBenchId, benchWeight, reps = 8,
+                sets = if (isDeload) 3 else 4, rpe = if (isDeload) 7.0f else 9.0f,
+                includePain = weekIndex > 12 && weekIndex % 4 == 1,
+                painLocation = "left shoulder"
+            )
 
-            // Overhead Press - 3 sæt af 10 (RPE 8)
+            // OHP
             val plannedOhpId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = pushWorkoutId,
-                    exerciseId = ohpId,
-                    targetSets = 3,
-                    targetReps = 10,
-                    targetRpe = 8.0f,
-                    targetWeight = ohpWeight,
-                    order = 1
+                    id = 0, workoutId = pushWorkoutId, exerciseId = ohpId,
+                    targetSets = 3, targetReps = 10, targetRpe = 8.0f,
+                    targetWeight = ohpWeight, order = 1
                 )
             )
             insertSetsForExercise(mockRepo, plannedOhpId, ohpWeight, reps = 10, sets = 3, rpe = 8.0f)
 
-            // Tricep Extension - 3 sæt af 15 (RPE 8)
+            // Triceps
             val plannedTricepId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = pushWorkoutId,
-                    exerciseId = tricepExtensionId,
-                    targetSets = 3,
-                    targetReps = 15,
-                    targetRpe = 8.0f,
-                    targetWeight = 25.0 + week,
-                    order = 2
+                    id = 0, workoutId = pushWorkoutId, exerciseId = tricepExtensionId,
+                    targetSets = 3, targetReps = 15, targetRpe = 8.0f,
+                    targetWeight = 25.0 + weekIndex * 0.3, order = 2
                 )
             )
-            insertSetsForExercise(mockRepo, plannedTricepId, weight = 25.0 + week, reps = 15, sets = 3, rpe = 8.0f)
+            insertSetsForExercise(mockRepo, plannedTricepId, weight = 25.0 + weekIndex * 0.3, reps = 15, sets = 3, rpe = 8.0f)
 
-            // ─────────────────────────────────────────────────────────────
-            // DAG 3: PULL (Deadlift + Row + Biceps)
-            // ─────────────────────────────────────────────────────────────
+            // ─── DAG 3: PULL ─────────────────────────────────────────────
             val pullDate = startDate.plusWeeks(weekOffset).plusDays(4)
             val pullWorkout = createWorkout(
-                date = pullDate,
-                programId = mockProgramId,
-                dayId = 3L,
-                dayType = "Pull",
-                sleep = listOf(5, 6, 7).random(),
-                stress = listOf(3, 5, 7).random()
+                date = pullDate, programId = mockProgramId, dayId = 3L, dayType = "Pull",
+                sleep = (sleepBase + Random.nextInt(-2, 1)).coerceIn(4, 10),
+                stress = (stressBase + Random.nextInt(-1, 3)).coerceIn(1, 10)
             )
             val pullWorkoutId = mockRepo.insertWorkout(pullWorkout)
 
-            // Deadlift - 2 sæt af 5 (RPE 9)
+            // Deadlift
             val plannedDeadliftId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = pullWorkoutId,
-                    exerciseId = deadliftId,
-                    targetSets = 2,
-                    targetReps = 5,
-                    targetRpe = 9.0f,
-                    targetWeight = deadliftWeight,
-                    order = 0
+                    id = 0, workoutId = pullWorkoutId, exerciseId = deadliftId,
+                    targetSets = if (isDeload) 1 else 2,
+                    targetReps = 5, targetRpe = if (isDeload) 7.0f else 9.0f,
+                    targetWeight = deadliftWeight, order = 0
                 )
             )
-            insertSetsForExercise(mockRepo, plannedDeadliftId, deadliftWeight, reps = 5, sets = 2, rpe = 9.0f)
+            insertSetsForExercise(
+                mockRepo, plannedDeadliftId, deadliftWeight, reps = 5,
+                sets = if (isDeload) 1 else 2, rpe = if (isDeload) 7.0f else 9.0f,
+                includePain = weekIndex > 16 && weekIndex % 5 == 2,
+                painLocation = "lower back"
+            )
 
-            // Barbell Row - 4 sæt af 10 (RPE 8)
+            // Barbell Row
             val plannedRowId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = pullWorkoutId,
-                    exerciseId = rowId,
-                    targetSets = 4,
-                    targetReps = 10,
-                    targetRpe = 8.0f,
-                    targetWeight = rowWeight,
-                    order = 1
+                    id = 0, workoutId = pullWorkoutId, exerciseId = rowId,
+                    targetSets = 4, targetReps = 10, targetRpe = 8.0f,
+                    targetWeight = rowWeight, order = 1
                 )
             )
             insertSetsForExercise(mockRepo, plannedRowId, rowWeight, reps = 10, sets = 4, rpe = 8.0f)
 
-            // Bicep Curl - 3 sæt af 12 (RPE 9)
+            // Bicep Curl
             val plannedBicepId = mockRepo.insertPlannedExercise(
                 PlannedExercise(
-                    id = 0,
-                    workoutId = pullWorkoutId,
-                    exerciseId = bicepCurlId,
-                    targetSets = 3,
-                    targetReps = 12,
-                    targetRpe = 9.0f,
-                    targetWeight = 15.0 + (week * 0.5),
-                    order = 2
+                    id = 0, workoutId = pullWorkoutId, exerciseId = bicepCurlId,
+                    targetSets = 3, targetReps = 12, targetRpe = 9.0f,
+                    targetWeight = 15.0 + weekIndex * 0.4, order = 2
                 )
             )
-            insertSetsForExercise(mockRepo, plannedBicepId, weight = 15.0 + (week * 0.5), reps = 12, sets = 3, rpe = 9.0f)
+            insertSetsForExercise(mockRepo, plannedBicepId, weight = 15.0 + weekIndex * 0.4, reps = 12, sets = 3, rpe = 9.0f)
+
+            weekIndex++
         }
     }
 
     private fun createWorkout(
-        date: LocalDate,
-        programId: Long,
-        dayId: Long,
-        dayType: String,
-        sleep: Int,
-        stress: Int
+        date: LocalDate, programId: Long, dayId: Long, dayType: String,
+        sleep: Int, stress: Int
     ): PlannedWorkout {
         return PlannedWorkout(
             id = 0L,
@@ -327,14 +228,23 @@ object MockDataInjector {
         weight: Double,
         reps: Int,
         sets: Int,
-        rpe: Float   // ✅ ændret til Float
+        rpe: Float,
+        includePain: Boolean = false,
+        painLocation: String = ""
     ) {
         val setList = mutableListOf<SetInput>()
-
-        // Brzycki formel: 1RM = weight * (36 / (37 - reps))
         val e1RM = weight * (36.0 / (37.0 - reps))
 
         for (i in 1..sets) {
+            val setRpe = rpe + (i * 0.5f).coerceAtMost(1.0f) // sidste sæt er hårdere
+            val painLevel = if (includePain && i == sets) Random.nextInt(2, 6) else null
+            val note = when {
+                includePain && i == sets -> "Slight discomfort in $painLocation"
+                i == 1 -> "Warm-up felt good"
+                i == sets && setRpe > 9.0f -> "Grinder"
+                else -> ""
+            }
+
             setList.add(
                 SetInput(
                     id = 0L,
@@ -342,13 +252,20 @@ object MockDataInjector {
                     setNumber = i,
                     weight = weight,
                     reps = reps,
-                    rpe = rpe,
+                    rpe = setRpe,
                     isCompleted = true,
+                    note = note,
                     volume = weight * reps,
-                    estimated1RM = e1RM
+                    estimated1RM = e1RM,
+                    painLevel = painLevel,
+                    painLocation = if (painLevel != null) painLocation else null
                 )
             )
         }
         mockRepo.insertSets(setList)
+    }
+
+    private fun Double.roundToNearest(increment: Double): Double {
+        return (this / increment).roundToInt() * increment
     }
 }

@@ -1,5 +1,4 @@
 // File: com/example/mymenuapp/data/models/PlannedExercise.kt
-// (Erstat din nuværende PlannedExercise med denne version)
 
 package com.example.mymenuapp.data.models
 
@@ -38,14 +37,18 @@ data class PlannedExercise(
     val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
 
-    // 🆕 Periodiserings‑ og progressionsfelter
+    // Progression & periodization
     val progressionStrategyJson: String? = null,
     val targetRpe: Float? = null,
+
+    @Deprecated("Use progressionStrategyJson instead", level = DeprecationLevel.WARNING)
     val backoffPercentage: Float? = null,
+
+    @Deprecated("Use progressionStrategyJson instead", level = DeprecationLevel.WARNING)
     val backoffSetCount: Int = 2,
+
     val nextSessionTargetWeight: Double? = null,
     val nextSessionTargetReps: Int? = null,
     val nextSessionTargetRpe: Float? = null,
     val consecutiveFailures: Int = 0
-
 )

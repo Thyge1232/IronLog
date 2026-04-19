@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,7 +40,15 @@ fun CustomProgressionBottomSheet(
     onDismiss: () -> Unit,
     onSave: (newJson: String, newRpe: String) -> Unit
 ) {
-    // Parse eksisterende strategi eller opret default
+    // Hjælpefunktion til at oprette default strategi
+    fun defaultStrategy() = ProgressionStrategy.RpeAuto(
+        targetRpe = 9.0f,
+        targetReps = 8,
+        backoffPercentage = 0.85f,
+        backoffSetCount = 2,
+        smallestIncrementKg = 2.5f
+    )
+
     var strategy by remember {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {
@@ -53,15 +61,10 @@ fun CustomProgressionBottomSheet(
                 )
             } else {
                 try {
-                    Json.decodeFromString(ProgressionStrategy.RpeAuto.serializer(), initialJson)
+                    progressionJsonEncoder.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
+                        ?: defaultStrategy()
                 } catch (e: Exception) {
-                    ProgressionStrategy.RpeAuto(
-                        targetRpe = slot.rpe.toFloatOrNull() ?: 9.0f,
-                        targetReps = slot.reps.toIntOrNull() ?: 8,
-                        backoffPercentage = 0.85f,
-                        backoffSetCount = 2,
-                        smallestIncrementKg = 2.5f
-                    )
+                    defaultStrategy()
                 }
             }
         )
@@ -83,7 +86,6 @@ fun CustomProgressionBottomSheet(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Target RPE chips
             Text("Target RPE", style = MaterialTheme.typography.labelSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(listOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f)) { rpe ->
@@ -97,7 +99,23 @@ fun CustomProgressionBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Backoff % chips
+            Text("Target Reps", style = MaterialTheme.typography.labelSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = {
+                        strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1))
+                    }
+                ) { Icon(Icons.Default.Remove, null) }
+                Text(strategy.targetReps.toString(), style = MaterialTheme.typography.bodyLarge)
+                IconButton(
+                    onClick = {
+                        strategy = strategy.copy(targetReps = strategy.targetReps + 1)
+                    }
+                ) { Icon(Icons.Default.Add, null) }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             Text("Backoff %", style = MaterialTheme.typography.labelSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(listOf(0.80f, 0.85f, 0.90f)) { pct ->
@@ -111,7 +129,6 @@ fun CustomProgressionBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Backoff Sets stepper
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Backoff Sets", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                 IconButton(
@@ -129,10 +146,9 @@ fun CustomProgressionBottomSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Gem knap
             Button(
                 onClick = {
-                    val newJson = Json.encodeToString(ProgressionStrategy.RpeAuto.serializer(), strategy)
+                    val newJson = progressionJsonEncoder.encodeToString<ProgressionStrategy>(strategy)
                     onSave(newJson, strategy.targetRpe.toString())
                 },
                 modifier = Modifier.fillMaxWidth()

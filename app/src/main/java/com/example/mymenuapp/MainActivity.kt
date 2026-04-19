@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.navigation.compose.rememberNavController
 import com.example.mymenuapp.data.local.AppDatabase
-import com.example.mymenuapp.ui.screens.training.nav.IronLogNavigationWrapper
-import com.example.mymenuapp.ui.theme.IronLogTheme // VIGTIGT: Importer dit eget tema
+import com.example.mymenuapp.ui.screens.training.nav.IronLogScaffold // NY import
+import com.example.mymenuapp.ui.theme.IronLogTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -19,13 +19,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            // Vi bruger nu DIT tema. Den skifter automatisk mellem Light/Dark
-            // baseret på telefonens indstillinger.
-            // (Senere kan du tilføje en ViewModel her for at lade brugeren
-            // override det manuelt inde fra appen).
             IronLogTheme {
                 val navController = rememberNavController()
-                IronLogNavigationWrapper(navController = navController)
+                IronLogScaffold(navController = navController) // NY scaffold
             }
         }
     }
