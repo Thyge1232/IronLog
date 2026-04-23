@@ -1,5 +1,14 @@
 package com.example.mymenuapp.domain
 
+import android.content.Context
+import android.util.Log
+import com.example.mymenuapp.data.local.AppDatabase
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
 object PlateCalculator {
     // Standard olympiske skiver (i kg)
     private val PLATES = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 1.0, 0.5)

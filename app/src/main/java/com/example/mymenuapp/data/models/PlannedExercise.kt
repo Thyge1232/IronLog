@@ -32,7 +32,7 @@ data class PlannedExercise(
     val targetReps: Int,
     val targetWeight: Double? = null,
     val notes: String? = null,
-    val cues: List<String> = emptyList(),
+    val cues: List<String>? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
@@ -45,10 +45,10 @@ data class PlannedExercise(
     val backoffPercentage: Float? = null,
 
     @Deprecated("Use progressionStrategyJson instead", level = DeprecationLevel.WARNING)
-    val backoffSetCount: Int = 2,
+    val backoffSetCount: Int? = 2,
 
     val nextSessionTargetWeight: Double? = null,
     val nextSessionTargetReps: Int? = null,
     val nextSessionTargetRpe: Float? = null,
-    val consecutiveFailures: Int = 0
+    val consecutiveFailures: Int? = 0
 )

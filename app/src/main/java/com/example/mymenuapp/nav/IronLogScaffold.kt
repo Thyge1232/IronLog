@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.nav
+package com.example.mymenuapp.nav
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.RepeatMode

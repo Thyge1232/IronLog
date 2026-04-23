@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.nav
+package com.example.mymenuapp.nav
 
 
 import androidx.compose.foundation.layout.padding
@@ -17,7 +17,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.example.mymenuapp.domain.MockDataInjector
 import com.example.mymenuapp.ui.screens.home.HomeScreen
 import com.example.mymenuapp.ui.screens.training.analytics.AiExportScreen
 import com.example.mymenuapp.ui.screens.training.analytics.AnalyticsScreen
@@ -28,10 +27,7 @@ import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderScreen
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
@@ -114,7 +110,6 @@ fun TrainingProgramNavHost(
         }
 
         composable<Screen.More> {
-            val mockViewModel = hiltViewModel<MockDataViewModel>()
             val scope = rememberCoroutineScope()
             val snackbarHostState = remember { SnackbarHostState() }
 
@@ -128,30 +123,7 @@ fun TrainingProgramNavHost(
                     },
                     onNavigateToSettings = { navController.navigate(Screen.Settings) },
                     onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
-                    onInject6Weeks = {
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    MockDataInjector.inject6WeeksOfData(mockViewModel.repository)
-                                }
-                                snackbarHostState.showSnackbar("✅ 6 weeks of mock data injected!")
-                            } catch (e: Exception) {
-                                snackbarHostState.showSnackbar("❌ Error: ${e.message}")
-                            }
-                        }
-                    },
-                    onInject6Months = {
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    MockDataInjector.inject6MonthsOfData(mockViewModel.repository)
-                                }
-                                snackbarHostState.showSnackbar("✅ 6 months of mock data injected!")
-                            } catch (e: Exception) {
-                                snackbarHostState.showSnackbar("❌ Error: ${e.message}")
-                            }
-                        }
-                    }
+
                 )
             }
         }

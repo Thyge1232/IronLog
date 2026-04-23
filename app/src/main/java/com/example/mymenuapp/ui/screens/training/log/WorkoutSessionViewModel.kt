@@ -1630,12 +1630,12 @@ class WorkoutSessionViewModel @Inject constructor(
                     val nextTarget = ProgressionEngine.calculateNextSessionTarget(
                         strategy = strategy,
                         lastTopSet = topSetData,
-                        failureStreak = exWithSets.exercise.consecutiveFailures
+                        failureStreak = exWithSets.exercise.consecutiveFailures ?: 0
                     )
 
                     val newFailures =
                         if (topSetData != null && topSetData.reps < strategy.targetReps && topSetData.rpe >= 9.5f) {
-                            exWithSets.exercise.consecutiveFailures + 1
+                            (exWithSets.exercise.consecutiveFailures ?: 0) + 1
                         } else 0
 
                     loggingRepository.updateNextSessionTargets(

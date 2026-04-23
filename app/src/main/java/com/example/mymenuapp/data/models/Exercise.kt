@@ -16,16 +16,14 @@ data class Exercise(
     val defaultCues: List<String> = emptyList(),
     val isDeleted: Boolean = false,
     val movementPattern: String? = null,
-    val brand: String? = null,
+    val brand: String? = null,          // ← ALREADY EXISTS
     val preferredIncrementKg: Float = 2.5f
-
-
-
 )
 
 enum class MuscleGroup {
     CHEST, BACK, SHOULDERS, BICEPS, TRICEPS,
-    QUADS, HAMSTRINGS, GLUTES, CALVES, CORE
+    QUADS, HAMSTRINGS, GLUTES, CALVES, CORE,
+    FOREARMS                          // ← NEW
 }
 
 enum class MuscleCategory { UPPER, LEGS, CORE }
@@ -34,7 +32,7 @@ fun MuscleGroup.toCategory(): MuscleCategory = when(this) {
     MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS,
     MuscleGroup.GLUTES, MuscleGroup.CALVES -> MuscleCategory.LEGS
     MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.SHOULDERS,
-    MuscleGroup.BICEPS, MuscleGroup.TRICEPS -> MuscleCategory.UPPER
+    MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.FOREARMS -> MuscleCategory.UPPER
     MuscleGroup.CORE -> MuscleCategory.CORE
 }
 

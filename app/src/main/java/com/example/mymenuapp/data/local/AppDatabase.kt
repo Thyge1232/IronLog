@@ -35,7 +35,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         DeloadSuggestion::class,
         DeloadModifier::class
     ],
-    version = 14,
+    version = 17,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

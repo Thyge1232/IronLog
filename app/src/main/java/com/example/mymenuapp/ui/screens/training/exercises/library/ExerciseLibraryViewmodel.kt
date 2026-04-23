@@ -52,6 +52,13 @@ class ExerciseLibraryViewModel @Inject constructor(
                     (muscle == null || meta.exercise.primaryMuscles.contains(muscle)) &&
                     (equip == null || meta.exercise.equipment == equip)
         }.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+            .mapValues { (_, list) ->
+                list.sortedWith(
+                    compareBy(
+                        { it.exercise.name },
+                        { it.exercise.brand ?: "" })
+                )
+            }
 
         ExerciseLibraryUiState(
             groupedExercises = filtered,

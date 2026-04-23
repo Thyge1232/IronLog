@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.nav
+package com.example.mymenuapp.nav
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook

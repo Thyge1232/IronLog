@@ -1,0 +1,117 @@
+# ========================
+# Android / Gradle
+# ========================
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/gradle.xml
+/.idea/compiler.xml
+/.idea/misc.xml
+/.idea/deploymentTargetDropDown.xml
+/.idea/kotlinc.xml
+/.idea/dictionaries
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+.navigation/
+
+# ========================
+# Gradle specific
+# ========================
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+gradle-app.setting
+!gradle-wrapper.properties
+gradlew
+gradlew.bat
+
+# ========================
+# Local configuration files (secrets)
+# ========================
+local.properties
+google-services.json
+**/google-services.json
+app/google-services.json
+secrets.properties
+keystore.properties
+*.jks
+*.keystore
+
+# ========================
+# Android Studio / IntelliJ IDEA
+# ========================
+.idea/
+*.iws
+*.ipr
+*.iml
+out/
+.idea_modules/
+# Keep a few necessary .idea files (optional)
+!.idea/codeStyles/
+!.idea/runConfigurations/
+
+# ========================
+# OS generated files
+# ========================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.swp
+*~
+
+# ========================
+# Firebase / Google Services
+# ========================
+# google-services.json already excluded
+# but also exclude any backup or temporary files
+**/firebase-debug.log
+**/.firebase/
+
+# ========================
+# Logs and temporary files
+# ========================
+*.log
+*.tmp
+*.temp
+.cache/
+
+# ========================
+# Testing
+# ========================
+/app/build/
+/build/
+*/build/
+test-output/
+coverage.exec
+
+# ========================
+# Kotlin
+# ========================
+.kotlin/
+
+# ========================
+# Miscellaneous
+# ========================
+*.hprof
+*.moved-aside

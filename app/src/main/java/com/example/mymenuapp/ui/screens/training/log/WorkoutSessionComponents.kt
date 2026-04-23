@@ -136,7 +136,7 @@ fun ExerciseGridCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp, vertical = 4.dp)  // 🆕 Kun vertikal padding
+            .padding(horizontal = 0.dp, vertical = 2.dp)  // 🆕 Kun vertikal padding
             .border(1.dp, borderColor, MaterialTheme.shapes.large),
         colors = CardDefaults.cardColors(
             containerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
@@ -144,7 +144,7 @@ fun ExerciseGridCard(
         ),
         shape = MaterialTheme.shapes.large
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -160,7 +160,7 @@ fun ExerciseGridCard(
                             onClick = { onToggleExpand(!isExpanded) },
                             onLongClick = { showDeleteExerciseDialog = true }
                         )
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 2.dp)
                 ) {
                     Text(text = item.template?.name ?: "Exercise", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     item.targetDisplay?.let {
@@ -254,7 +254,7 @@ fun UnifiedSetRow(
 
     val isCompleted = set.isCompleted
     val rowAlpha by animateFloatAsState(
-        targetValue = if (isCompleted) 0.5f else 1f,
+        targetValue = if (isCompleted) 0.3f else 1f,
         label = "rowAlpha"
     )
 

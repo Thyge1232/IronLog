@@ -69,7 +69,8 @@ class AiReportEngine @Inject constructor() {
         workouts.forEach { w ->
             w.exercises.forEach { e ->
                 val exerciseName = "Exercise ${e.exercise.exerciseId}"
-                val maxE1RM = e.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+                val maxE1RM =
+                    e.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
                 if (maxE1RM > (bestE1RM[exerciseName] ?: 0.0)) {
                     bestE1RM[exerciseName] = maxE1RM
                 }
@@ -106,20 +107,28 @@ class AiReportEngine @Inject constructor() {
             }
 
             topSet.forEach { set ->
-                val fatigueStatus = AnalyticsCalculator.checkFatigue(set.estimated1RM, 0.0) // placeholder
+                val fatigueStatus =
+                    AnalyticsCalculator.checkFatigue(set.estimated1RM, 0.0) // placeholder
                 val fatigueTag = when (fatigueStatus) {
                     AnalyticsCalculator.FatigueStatus.WARNING -> "[FATIGUE: WARNING]"
                     AnalyticsCalculator.FatigueStatus.CRITICAL -> "[FATIGUE: CRITICAL]"
                     else -> ""
                 }
-                builder.append("- ${set.weight}kg × ${set.reps} @${set.rpe ?: "-"} (e1RM: ${"%.1f".format(set.estimated1RM)}) $fatigueTag")
+                builder.append(
+                    "- ${set.weight}kg × ${set.reps} @${set.rpe ?: "-"} (e1RM: ${
+                        "%.1f".format(
+                            set.estimated1RM
+                        )
+                    }) $fatigueTag"
+                )
                 if (MetricType.PAIN_NOTES in config.includedMetrics) {
                     if (set.painLevel != null && set.painLevel > 0) {
                         builder.append(" [Pain: ${set.painLevel}/10 ${set.painLocation ?: ""}]")
                     }
-                    if (set.note.isNotBlank()) {
+                    if (!set.note.isNullOrBlank()) {
                         builder.append("\n  > Note: ${set.note}")
                     }
+
                 }
                 builder.appendLine()
             }
@@ -127,7 +136,10 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine()
     }
 
-    fun generateCsv(workouts: List<WorkoutWithExercisesAndSetsManual>, config: ExportConfig): String {
+    fun generateCsv(
+        workouts: List<WorkoutWithExercisesAndSetsManual>,
+        config: ExportConfig
+    ): String {
         val sb = StringBuilder()
         sb.appendLine("date;exercise;setNumber;weight;reps;rpe;estimated1RM;volume;sleep;stress;sessionRPE;painLevel;painLocation;note")
         workouts.forEach { w ->
@@ -147,7 +159,7 @@ class AiReportEngine @Inject constructor() {
                     sb.append("${w.workout.sessionFatigueRating ?: ""};")
                     sb.append("${set.painLevel ?: ""};")
                     sb.append("${set.painLocation ?: ""};")
-                    sb.append("${set.note.replace(";", ",")}")
+                    sb.append(set.note?.replace(";", ",") ?: "")
                     sb.appendLine()
                 }
             }

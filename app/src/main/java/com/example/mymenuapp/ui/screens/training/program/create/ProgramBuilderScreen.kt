@@ -78,10 +78,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
-import com.example.mymenuapp.ui.screens.training.nav.Screen
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -423,10 +423,10 @@ fun DayHeader(
 }
 
 private val DragZoneWidth = 40.dp
-private val SetsColWidth = 44.dp
-private val RepsColWidth = 44.dp
-private val KgColWidth = 64.dp
-private val RpeColWidth = 44.dp
+private val SetsColWidth = 40.dp
+private val RepsColWidth = 40.dp
+private val KgColWidth = 48.dp
+private val RpeColWidth = 40.dp
 private val ActionZoneWidth = 40.dp
 
 @Composable
@@ -505,7 +505,7 @@ fun ExerciseGridRow(
             // EXERCISE NAME
             Text(
                 slot.exerciseName,
-                modifier = Modifier.weight(1f).padding(end = 4.dp),
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

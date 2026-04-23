@@ -101,9 +101,9 @@ fun WorkoutSessionScreen(
                         bottom = bottomPadding,
                         start = 8.dp,
                         end = 8.dp,
-                        top = 4.dp
+                        top = 2.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.exercise.id }) { item ->
                         val exerciseId = item.exercise.id

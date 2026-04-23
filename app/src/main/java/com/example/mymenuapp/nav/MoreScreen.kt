@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.nav
+package com.example.mymenuapp.nav
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.mymenuapp.domain.ImportResult
 
 @Composable
 fun MoreScreen(
@@ -34,9 +35,11 @@ fun MoreScreen(
     onNavigateToAiExport: () -> Unit,
     onInject6Weeks: (() -> Unit)? = null,
     onInject6Months: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     viewModel: MoreViewModel = hiltViewModel()
 ) {
     val preferences by viewModel.userPreferences.collectAsState()
+    val importResult by viewModel.importResult.collectAsState()
 
     Column(
         modifier = Modifier
@@ -104,6 +107,33 @@ fun MoreScreen(
             ) {
                 Text("INJECT MOCK DATA (6 MONTHS)")
             }
+        }
+        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+        Button(
+            onClick = { viewModel.runFitNotesImport() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Text("Import FitNotes historik")
+        }
+        Button(onClick = { viewModel.runNormalization() }) {
+            Text("Normaliser øvelser")
+        }
+
+        importResult?.let { result ->
+            val msg = when (result) {
+                is ImportResult.Success -> "✅ ${result.statementsExecuted} statements importeret"
+                is ImportResult.AlreadyImported -> "⚠️ Allerede importeret (${result.setCount} sæt)"
+                is ImportResult.Error -> "❌ Fejl: ${result.message}"
+                else -> ""
+            }
+            Text(
+                text = msg,
+                modifier = Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }

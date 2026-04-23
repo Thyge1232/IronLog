@@ -183,7 +183,9 @@ fun ExerciseLibraryScreen(
             }
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+        Box(modifier = Modifier
+            .padding(innerPadding)
+            .fillMaxSize()) {
             if (uiState.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else if (uiState.groupedExercises.isEmpty()) {
@@ -315,8 +317,12 @@ fun ExerciseLibraryRow(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 meta.exercise.equipment?.let {
+                    val label = buildString {
+                        append(it.name)
+                        meta.exercise.brand?.let { brand -> append(" · $brand") }
+                    }
                     Text(
-                        text = it.name,
+                        text = label,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.nav
+/*package com.example.mymenuapp.ui.screens.training.nav
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,4 +22,4 @@ class MockDataViewModel @Inject constructor(
             repository.inject6Months()
         }
     }
-}
+}*/
