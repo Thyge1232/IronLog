@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.temporal.IsoFields
 import javax.inject.Inject
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
@@ -34,8 +35,15 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
     LAST_3_MONTHS(12, "3 months"),
     LAST_YEAR(52, "1 year")
 }
+data class MuscleHeatmapEntry(
+    val muscleGroup: MuscleGroup,
+    val hardSets: Int,
+    val weeklyTarget: Int = 12
+)
 
 data class AnalyticsUiState(
+    val muscleHeatmapIsCurrentWeek: Boolean = true,
+
     val isLoading: Boolean = true,
     val selectedExerciseId: Long? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_4_WEEKS,
@@ -48,7 +56,6 @@ data class AnalyticsUiState(
 
     val hasVolumeData: Boolean = false,
     val hasOneRMData: Boolean = false,
-
     val workoutCount: Int = 0,
     val volumeChangePercent: Float = 0f,
     val oneRMChangeKg: Float = 0f,
@@ -97,6 +104,7 @@ class AnalyticsViewModel @Inject constructor(
     val volumeModelProducer = CartesianChartModelProducer()
     val oneRMModelProducer = CartesianChartModelProducer()
     val fatigueModelProducer = CartesianChartModelProducer()
+    private val _loadingJobs = MutableStateFlow(0)
 
     private val _selectedExercise = MutableStateFlow<Long?>(null)
     private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_4_WEEKS)
@@ -112,6 +120,54 @@ class AnalyticsViewModel @Inject constructor(
         setupInsightsFlow()
         setupMuscleHeatmapFlow()
         loadBaselinePreference()
+    }
+
+
+    private fun beginLoading() {
+        _loadingJobs.update { it + 1 }
+        _uiState.update { it.copy(isLoading = true) }
+    }
+
+    private fun endLoading() {
+        _loadingJobs.update { (it - 1).coerceAtLeast(0) }
+        if (_loadingJobs.value == 0) {
+            _uiState.update { it.copy(isLoading = false) }
+        }
+    }
+
+    private fun setupMuscleHeatmapFlow() {
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            val thisWeekStart = today.minusDays(today.dayOfWeek.value.toLong() - 1)
+            val lastWeekStart = thisWeekStart.minusWeeks(1)
+
+            analyticsRepository.getMuscleVolume(thisWeekStart)
+                .flowOn(Dispatchers.IO)
+                .onEach { muscleStats ->
+                    val isCurrentWeek = muscleStats.any { it.hardSets > 0 }
+                    val effectiveStats = if (isCurrentWeek) {
+                        muscleStats
+                    } else {
+                        analyticsRepository.getMuscleVolume(lastWeekStart).first()
+                    }
+                    val entries = effectiveStats.map { stat ->
+                        MuscleHeatmapEntry(
+                            muscleGroup = stat.muscleGroup,
+                            hardSets = stat.hardSets,
+                            weeklyTarget = when (stat.muscleGroup) {
+                                MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.QUADS -> 12
+                                MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS -> 10
+                                else -> 8
+                            }
+                        )
+                    }
+                    _uiState.update { it.copy(
+                        muscleHeatmap = entries,
+                        muscleHeatmapIsCurrentWeek = isCurrentWeek
+                    ) }
+                }
+                .launchIn(viewModelScope)
+        }
     }
 
     private fun loadBaselinePreference() {
@@ -188,6 +244,7 @@ class AnalyticsViewModel @Inject constructor(
         combine(volumeFlow, oneRMFlow, fatigueFlow) { volumeModel, oneRMData, fatigueData ->
             Triple(volumeModel, oneRMData, fatigueData)
         }.onEach { (volumeModel, oneRMData, fatigueData) ->
+            beginLoading()
             if (volumeModel.volumeValues.isNotEmpty()) {
                 volumeModelProducer.runTransaction {
                     columnSeries { series(volumeModel.volumeValues) }
@@ -210,13 +267,18 @@ class AnalyticsViewModel @Inject constructor(
                     volumeXLabels = volumeModel.xAxisLabels,
                     hasVolumeData = volumeModel.volumeValues.isNotEmpty(),
                     oneRMValues = oneRMRawValues,
-                    oneRMXLabels = oneRMData.map { it.date.toString() },
+                    oneRMXLabels = oneRMData.map {
+                        "W${it.date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
+                    },
                     hasOneRMData = oneRMRawValues.isNotEmpty(),
-                    fatigueXLabels = fatigueData.map { it.date.toString() },
+                    fatigueXLabels = fatigueData.map {
+                        "W${it.date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
+                    },
                     hasFatigueData = fatigueData.isNotEmpty(),
                     isLoading = false
                 )
             }
+            endLoading()
         }.launchIn(viewModelScope)
     }
 
@@ -228,7 +290,7 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
     private suspend fun loadInsights(period: ChartPeriod, exerciseId: Long?, baselineActive: Boolean) {
-        _uiState.update { it.copy(isLoading = true) }
+        beginLoading()
         try {
             withContext(Dispatchers.IO) {
                 val comparison = if (baselineActive) {
@@ -239,7 +301,6 @@ class AnalyticsViewModel @Inject constructor(
                             exerciseId = exerciseId
                         )
                     } else {
-                        // Fallback hvis baseline dato mangler
                         analyticsRepository.comparePeriods(
                             currentWeeks = period.weeks,
                             previousWeeks = period.weeks
@@ -259,15 +320,16 @@ class AnalyticsViewModel @Inject constructor(
                 val motivationalText = generateMotivationalText(
                     stagnation = stagnation,
                     volumeChange = comparison.volumeChange,
-                    isHighVolume = comparison.currentVolume > (comparison.previousVolume * 1.2)
+                    comparison.previousVolume > 0 &&
+                            comparison.currentVolume > (comparison.previousVolume * 1.2)
                 )
 
                 val fatiguePercent = when (stagnation) {
                     StagnationStatus.REGRESSING -> -8.0f
-                    StagnationStatus.SLOWING -> -4.5f
-                    StagnationStatus.PLATEAU -> -1.5f
+                    StagnationStatus.SLOWING    -> -4.5f
+                    StagnationStatus.PLATEAU    -> -1.5f
                     StagnationStatus.PROGRESSING -> 0.0f
-                    else -> 0.0f
+                    else                        -> 0.0f
                 }
 
                 _kpiData.update {
@@ -285,43 +347,20 @@ class AnalyticsViewModel @Inject constructor(
                         volumeChangePercent = comparison.volumeChange,
                         oneRMChangeKg = comparison.oneRMChange,
                         stagnationStatus = stagnation,
-                        motivationalText = motivationalText,
-                        isLoading = false
+                        motivationalText = motivationalText
                     )
                 }
             }
         } catch (e: Exception) {
             _uiState.update {
-                it.copy(
-                    errorMessage = "Failed to calculate insights: ${e.message}",
-                    isLoading = false
-                )
+                it.copy(errorMessage = "Failed to calculate insights: ${e.message}")
             }
+        } finally {
+            endLoading()
         }
     }
 
-    private fun setupMuscleHeatmapFlow() {
-        viewModelScope.launch {
-            val weekStart = LocalDate.now().minusDays(LocalDate.now().dayOfWeek.value.toLong() - 1)
-            analyticsRepository.getMuscleVolume(weekStart)
-                .flowOn(Dispatchers.IO)
-                .onEach { muscleStats ->
-                    val entries = muscleStats.map { stat ->
-                        MuscleHeatmapEntry(
-                            muscleGroup = stat.muscleGroup,
-                            hardSets = stat.hardSets,
-                            weeklyTarget = when (stat.muscleGroup) {
-                                MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.QUADS -> 12
-                                MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS -> 10
-                                else -> 8
-                            }
-                        )
-                    }
-                    _uiState.update { it.copy(muscleHeatmap = entries) }
-                }
-                .launchIn(viewModelScope)
-        }
-    }
+
 
     private fun generateMotivationalText(
         stagnation: StagnationStatus,
@@ -361,7 +400,7 @@ class AnalyticsViewModel @Inject constructor(
                 val newValue = !_baselineActive.value
                 _baselineActive.value = newValue
                 viewModelScope.launch {
-                    userPrefsRepository.setAnalyticsBaselineActive(newValue)
+                    userPrefsRepository.setAnalyticsBaselineActive(newValue) // sætter også dato hvis null
                 }
                 _uiState.update { it.copy(baselineActive = newValue) }
             }

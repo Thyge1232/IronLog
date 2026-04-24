@@ -773,9 +773,9 @@ fun EmptyStateLayout(
 @Composable
 fun PostSessionFlashScreen(
     summary: AnalyticsCalculator.SessionSummary,
-    isToday: Boolean,                           // 🆕
-    activePeriodization: ProgramPeriodization?, // 🆕
-    onAdvanceWeek: () -> Unit,                  // 🆕
+    isToday: Boolean,
+    activePeriodization: ProgramPeriodization?,
+    onAdvanceWeek: () -> Unit,
     onExport: () -> Unit,
     onDone: () -> Unit
 ) {

@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.getDefaultTarget
+import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -99,7 +100,7 @@ data class DeletedExerciseInfo(
 data class WorkoutSessionState(
     val pendingDeloadSuggestion: DeloadSuggestion? = null,
     val deloadModifiers: List<DeloadModifier> = emptyList(),
-    val deletedDate: LocalDate? = null, // 🆕 Tilføj denne til at huske datoen!
+    val deletedDate: LocalDate? = null,
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),
     val showTargetEditor: Boolean = false,
     val deletedExerciseId: Long? = null,
@@ -153,6 +154,7 @@ class WorkoutSessionViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val programRepository: ProgramRepository,
     private val targetRepository: MuscleGroupTargetRepository,
+    private val analyticsRepository: AnalyticsRepository,
     val timerManager: TimerManager,
 
     @ApplicationContext private val context: Context
@@ -1611,6 +1613,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     sessionSummary = summary
                 )
             }
+
 
             // 2. ⚡ BAGGRUNDS-BEREGNING (Rører ikke Main Thread)
             launch(Dispatchers.IO) {

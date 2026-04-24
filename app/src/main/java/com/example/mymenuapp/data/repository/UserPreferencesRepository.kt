@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import javax.inject.Inject
@@ -34,7 +35,6 @@ class UserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val TIMER_SOUND_ENABLED_KEY = booleanPreferencesKey("timer_sound_enabled")
-
 
     private val START_DATE_KEY = stringPreferencesKey("program_start_date")
     private val NEXT_WORKOUT_INDEX_KEY = intPreferencesKey("next_workout_index")
@@ -70,11 +70,10 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAnalyticsBaselineActive(active: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[ANALYTICS_BASELINE_ACTIVE] = active
-            if (active) {
+            if (active && prefs[ANALYTICS_BASELINE_DATE] == null) {
                 prefs[ANALYTICS_BASELINE_DATE] = LocalDate.now().toEpochDay()
-            } else {
-                prefs.remove(ANALYTICS_BASELINE_DATE)
             }
+            // Fjern IKKE datoen ved deaktivering
         }
     }
 
@@ -88,14 +87,11 @@ class UserPreferencesRepository @Inject constructor(
 
 
 
-    suspend fun getAnalyticsBaselineDate(): LocalDate? {
-        val epochDay = context.dataStore.data.map { it[ANALYTICS_BASELINE_DATE] }.let { flow ->
-            var value: Long? = null
-            flow.collect { value = it }
-            value
-        } ?: return null
-        return LocalDate.ofEpochDay(epochDay)
-    }
+    suspend fun getAnalyticsBaselineDate(): LocalDate? =
+        context.dataStore.data
+            .map { it[ANALYTICS_BASELINE_DATE] }
+            .first()
+            ?.let { LocalDate.ofEpochDay(it) }
 
 
 

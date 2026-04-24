@@ -1,5 +1,7 @@
-package com.example.mymenuapp.ui.screens.training.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -30,6 +32,8 @@ data class WorkoutWithExercisesAndSetsManual(
 
 data class ExerciseWithSetsManual(
     val exercise: PlannedExercise,
+    val exerciseName: String = "", // 🆕
+
     val sets: List<SetInput>
 )
 
@@ -69,10 +73,11 @@ class AiExportViewModel @Inject constructor(
         return end.minusWeeks(4) to end
     }
 
+    // I AiExportViewModel - denne er faktisk OK som den er:
     fun updateConfig(block: (ExportConfig) -> ExportConfig) {
         val newConfig = block(_uiState.value.config)
         _uiState.update { it.copy(config = newConfig) }
-        loadData(newConfig.dateRange ?: getDefaultDateRange())
+        loadData(newConfig.dateRange ?: getDefaultDateRange()) // ← bevarer range hvis sat
     }
 
     // I AiExportViewModel
@@ -88,8 +93,11 @@ class AiExportViewModel @Inject constructor(
                     WorkoutWithExercisesAndSetsManual(
                         workout = aggregate.workout,
                         exercises = aggregate.exercises.map { exAgg ->
+                            val exerciseName = exerciseRepository.getExerciseById(exAgg.exercise.exerciseId)?.name
+                                ?: "Exercise ${exAgg.exercise.exerciseId}"
                             ExerciseWithSetsManual(
                                 exercise = exAgg.exercise,
+                                exerciseName = exerciseName, // 🆕
                                 sets = exAgg.sets
                             )
                         }
@@ -186,15 +194,26 @@ class AiExportViewModel @Inject constructor(
     fun openInChatGPT(context: Context) {
         prepareExport {
             val prompt = _uiState.value.generatedPrompt
-            val encoded = java.net.URLEncoder.encode(prompt, "UTF-8")
-            val uri = Uri.parse("https://chat.openai.com/?prompt=$encoded")
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+            // Kopier til clipboard
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = ClipData.newPlainText("IronLog Prompt", prompt)
+            clipboard.setPrimaryClip(clip)
+
+            // Åbn ChatGPT i browser (deep link med prompt virker ikke teknisk)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com"))
+            context.startActivity(intent)
         }
     }
 
     fun shareCsv(context: Context) {
         prepareExport {
-            // Gemmes via Storage Access Framework – håndteres i UI
+            val csv = _uiState.value.generatedCsv
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_TEXT, csv)
+                putExtra(Intent.EXTRA_SUBJECT, "IronLog Export ${LocalDate.now()}")
+            }
+            context.startActivity(Intent.createChooser(intent, "Export CSV"))
         }
     }
 }

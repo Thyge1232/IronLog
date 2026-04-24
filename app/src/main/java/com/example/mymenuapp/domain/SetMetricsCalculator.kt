@@ -16,7 +16,6 @@ object SetMetricsCalculator {
 
     data class Metrics(val volume: Double, val estimated1RM: Double)
 
-    // ✨ SPRINT 8: SetType-baseret filtrering
     fun calculate(weight: Double, reps: Int): Metrics {
         return Metrics(
             volume(weight, reps),

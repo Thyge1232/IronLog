@@ -5,9 +5,7 @@ import javax.inject.Inject
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-// FASE 3.2 & 3.3: Suggestion Engine med Readiness og Confidence
-// Formel: weight = e1RM * (1.0278 - 0.0278 * (targetReps + targetRir))
-// Readiness Justering: Baseline 7/10. ±1.5% pr point (Max ±4.5%)
+
 
 class SuggestLoadUseCase @Inject constructor(
     private val workoutRepository: WorkoutRepository
@@ -29,7 +27,7 @@ class SuggestLoadUseCase @Inject constructor(
     suspend operator fun invoke(
         exerciseId: Long,
         targetReps: Int,
-        targetRpe: Float,                     // ✅ parameteren er her
+        targetRpe: Float,
         readinessScore: Int? = null
     ): Result? {
         val pr = workoutRepository.getPersonalRecordForExercise(exerciseId)

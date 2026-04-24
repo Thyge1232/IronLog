@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
 import java.time.LocalDate
 

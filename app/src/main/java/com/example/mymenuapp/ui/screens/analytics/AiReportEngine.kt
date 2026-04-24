@@ -1,6 +1,5 @@
-package com.example.mymenuapp.ui.screens.training.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
-import com.example.mymenuapp.domain.AnalyticsCalculator
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,7 +67,7 @@ class AiReportEngine @Inject constructor() {
         val bestE1RM = mutableMapOf<String, Double>()
         workouts.forEach { w ->
             w.exercises.forEach { e ->
-                val exerciseName = "Exercise ${e.exercise.exerciseId}"
+                val exerciseName = e.exerciseName.ifEmpty { "Exercise ${e.exercise.exerciseId}" }
                 val maxE1RM =
                     e.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
                 if (maxE1RM > (bestE1RM[exerciseName] ?: 0.0)) {
@@ -97,8 +96,14 @@ class AiReportEngine @Inject constructor() {
         }
 
         workout.exercises.forEach { ex ->
+            val exerciseName = ex.exerciseName.ifEmpty { "Exercise ${ex.exercise.exerciseId}" }
             val completedSets = ex.sets.filter { it.isCompleted }
-            if (completedSets.isEmpty()) return@forEach
+
+            // 🆕 Vis øvelsen selvom den ikke blev udført (vigtig kontekst til AI)
+            if (completedSets.isEmpty()) {
+                builder.appendLine("- $exerciseName: [NO SETS COMPLETED]")
+                return@forEach
+            }
 
             val topSet = if (config.granularity == Granularity.SUMMARY) {
                 listOfNotNull(completedSets.maxByOrNull { it.volume })
@@ -107,19 +112,8 @@ class AiReportEngine @Inject constructor() {
             }
 
             topSet.forEach { set ->
-                val fatigueStatus =
-                    AnalyticsCalculator.checkFatigue(set.estimated1RM, 0.0) // placeholder
-                val fatigueTag = when (fatigueStatus) {
-                    AnalyticsCalculator.FatigueStatus.WARNING -> "[FATIGUE: WARNING]"
-                    AnalyticsCalculator.FatigueStatus.CRITICAL -> "[FATIGUE: CRITICAL]"
-                    else -> ""
-                }
                 builder.append(
-                    "- ${set.weight}kg × ${set.reps} @${set.rpe ?: "-"} (e1RM: ${
-                        "%.1f".format(
-                            set.estimated1RM
-                        )
-                    }) $fatigueTag"
+                    "- $exerciseName: ${set.weight}kg × ${set.reps} @${set.rpe ?: "-"} (e1RM: ${"%.1f".format(set.estimated1RM)})"
                 )
                 if (MetricType.PAIN_NOTES in config.includedMetrics) {
                     if (set.painLevel != null && set.painLevel > 0) {
@@ -128,7 +122,6 @@ class AiReportEngine @Inject constructor() {
                     if (!set.note.isNullOrBlank()) {
                         builder.append("\n  > Note: ${set.note}")
                     }
-
                 }
                 builder.appendLine()
             }
@@ -147,7 +140,7 @@ class AiReportEngine @Inject constructor() {
             w.exercises.forEach { ex ->
                 ex.sets.filter { it.isCompleted }.forEach { set ->
                     sb.append("$date;")
-                    sb.append("Ex${ex.exercise.exerciseId};")
+                    sb.append("${ex.exerciseName.ifEmpty { "Ex${ex.exercise.exerciseId}" }};")
                     sb.append("${set.setNumber};")
                     sb.append("${set.weight};")
                     sb.append("${set.reps};")

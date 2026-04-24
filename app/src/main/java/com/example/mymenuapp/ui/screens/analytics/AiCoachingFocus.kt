@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
 enum class AiCoachingFocus(val description: String, val specificQuestion: String) {
     STRENGTH(

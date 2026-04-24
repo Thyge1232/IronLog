@@ -17,9 +17,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.example.mymenuapp.ui.screens.home.HomeScreen
-import com.example.mymenuapp.ui.screens.training.analytics.AiExportScreen
-import com.example.mymenuapp.ui.screens.training.analytics.AnalyticsScreen
+import com.example.mymenuapp.ui.screens.analytics.AiExportScreen
+import com.example.mymenuapp.ui.screens.analytics.AnalyticsScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
 import com.example.mymenuapp.ui.screens.training.log.WorkoutCalendarScreen
@@ -158,20 +157,6 @@ fun TrainingProgramNavHost(
             )
         }
 
-        // HOME
-        composable<Screen.Home> {
-            HomeScreen(
-                onStartWorkout = { _ -> navController.navigate(Screen.WorkoutUnified) },
-                onNavigateToPrograms = { navController.navigate(Screen.ProgramList) },
-                onNavigateToAnalytics = { navController.navigate(Screen.Analytics) },
-                onNavigateToLibrary = {
-                    navController.navigate(
-                        Screen.ExerciseLibrary(
-                            isSelectionMode = false
-                        )
-                    )
-                }
-            )
-        }
+
     }
 }

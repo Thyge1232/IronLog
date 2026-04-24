@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -168,6 +169,8 @@ fun AnalyticsScreen(
 
                 item {
                     MuscleHeatmapSection(
+                        title = if (uiState.muscleHeatmapIsCurrentWeek) "Muscle Balance (This Week)"
+                        else "Muscle Balance (Last Week)",
                         entries = uiState.muscleHeatmap,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -189,17 +192,17 @@ fun AnalyticsScreen(
                     CoachCornerCard(
                         stagnationStatus = uiState.stagnationStatus,
                         motivationalText = uiState.motivationalText,
-                        volumeChangePercent = uiState.volumeChangePercent,
-                        oneRMChangeKg = uiState.oneRMChangeKg,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     )
                 }
+
             }
         }
     }
 }
+
 
 @Composable
 private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
@@ -219,7 +222,13 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
         ) {
             KpiTile(
                 label = "Vol Δ",
-                value = "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%",
+                value = "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${
+                    String.format(
+                        Locale.US,
+                        "%.1f",
+                        kpiData.volumeChangePercent
+                    )
+                }%",
                 color = when {
                     kpiData.volumeChangePercent > 5 -> Color(0xFF16A34A)
                     kpiData.volumeChangePercent < -5 -> Color(0xFFE53935)
@@ -228,7 +237,13 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
             )
             KpiTile(
                 label = "1RM Δ",
-                value = "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg",
+                value = "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${
+                    String.format(
+                        Locale.US,
+                        "%.1f",
+                        kpiData.oneRMChangeKg
+                    )
+                }kg",
                 color = when {
                     kpiData.oneRMChangeKg > 0 -> Color(0xFF16A34A)
                     kpiData.oneRMChangeKg < 0 -> Color(0xFFE53935)
@@ -284,7 +299,7 @@ private fun BaselineControl(baselineActive: Boolean, onToggleBaseline: () -> Uni
             label = { Text("Lock Baseline") },
             leadingIcon = {
                 Icon(
-                    if (baselineActive) Icons.Default.Lock else Icons.Default.Lock,
+                    if (baselineActive) Icons.Default.Lock else Icons.Default.LockOpen,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
@@ -292,6 +307,7 @@ private fun BaselineControl(baselineActive: Boolean, onToggleBaseline: () -> Uni
         )
     }
 }
+
 @Composable
 private fun CombinedStrengthVolumeChart(
     uiState: AnalyticsUiState,
@@ -318,7 +334,11 @@ private fun CombinedStrengthVolumeChart(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             if (uiState.hasOneRMData) {
-                Text("1RM Trend", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 4.dp))
+                Text(
+                    "1RM Trend",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
                 CartesianChartHost(
                     chart = rememberCartesianChart(
                         rememberLineCartesianLayer(),
@@ -341,7 +361,11 @@ private fun CombinedStrengthVolumeChart(
                 Spacer(Modifier.height(8.dp))
             }
             if (uiState.hasVolumeData) {
-                Text("Volume (tons)", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 4.dp))
+                Text(
+                    "Volume (tons)",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
                 CartesianChartHost(
                     chart = rememberCartesianChart(
                         rememberColumnCartesianLayer(),
@@ -366,7 +390,7 @@ private fun CombinedStrengthVolumeChart(
 }
 
 @Composable
-private fun MuscleHeatmapSection(entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier) {
+private fun MuscleHeatmapSection(title: String, entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier) {
     if (entries.isEmpty()) {
         EmptyChartPlaceholder("No muscle volume data this week", modifier)
         return
@@ -379,7 +403,7 @@ private fun MuscleHeatmapSection(entries: List<MuscleHeatmapEntry>, modifier: Mo
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Muscle Balance (This Week)",
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
@@ -389,11 +413,17 @@ private fun MuscleHeatmapSection(entries: List<MuscleHeatmapEntry>, modifier: Mo
             }
             // Legend
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("LOW", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "LOW",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.width(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(0.1f, 0.35f, 0.6f, 0.8f, 1.0f).forEach { intensity ->
@@ -401,16 +431,26 @@ private fun MuscleHeatmapSection(entries: List<MuscleHeatmapEntry>, modifier: Mo
                             modifier = Modifier
                                 .size(12.dp)
                                 .clip(RoundedCornerShape(1.dp))
-                                .background(heatColor(intensity, MaterialTheme.colorScheme.outlineVariant))
+                                .background(
+                                    heatColor(
+                                        intensity,
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                )
                         )
                     }
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("HIGH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "HIGH",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
+
 @Composable
 private fun FatigueTrendSection(
     uiState: AnalyticsUiState,
@@ -438,7 +478,15 @@ private fun FatigueTrendSection(
                     rememberLineCartesianLayer(),
                     startAxis = VerticalAxis.rememberStart(
                         label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface),
-                        valueFormatter = { _, value, _ -> "${String.format(Locale.US, "%.0f", value)}%" }
+                        valueFormatter = { _, value, _ ->
+                            "${
+                                String.format(
+                                    Locale.US,
+                                    "%.0f",
+                                    value
+                                )
+                            }%"
+                        }
                     ),
                     bottomAxis = HorizontalAxis.rememberBottom(
                         label = rememberTextComponent(color = MaterialTheme.colorScheme.onSurface),
@@ -454,7 +502,9 @@ private fun FatigueTrendSection(
             )
             // Farveforklaring (uændret)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 LegendItem(Color(0xFF16A34A), "Neutral (> -3%)")
@@ -469,8 +519,6 @@ private fun FatigueTrendSection(
 private fun CoachCornerCard(
     stagnationStatus: StagnationStatus,
     motivationalText: String,
-    volumeChangePercent: Float,
-    oneRMChangeKg: Float,
     modifier: Modifier = Modifier
 ) {
     val (statusColor, statusIcon) = when (stagnationStatus) {
@@ -560,10 +608,9 @@ private fun ExerciseSelector(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier
                 .fillMaxWidth()
-                .menuAnchor(
-                    type = ExposedDropdownMenuAnchorType.PrimaryEditable,
-                    enabled = true
-                )
+                .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
+
+
         )
         ExposedDropdownMenu(
             expanded = expanded,
