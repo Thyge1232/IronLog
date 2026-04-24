@@ -72,7 +72,8 @@ interface AnalyticsDao {
         FROM set_inputs s
         JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
         JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pw.scheduledDate >= :startDate 
+        WHERE pw.scheduledDate IS NOT NULL
+          AND pw.scheduledDate >= :startDate
           AND pw.scheduledDate <= :endDate
           AND s.isCompleted = 1
         GROUP BY strftime('%Y-W%W', pw.scheduledDate)

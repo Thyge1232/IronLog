@@ -47,7 +47,7 @@ fun jsonToPreset(json: String?): ProgressionPreset {
     } catch (e: Exception) {
         // Prøv direkte RpeAuto for legacy JSON
         return try {
-            val rpeAuto = Json.decodeFromString<ProgressionStrategy.RpeAuto>(json)
+            val rpeAuto = progressionJsonEncoder.decodeFromString<ProgressionStrategy.RpeAuto>(json)
             when {
                 rpeAuto.targetRpe == 9.0f && rpeAuto.backoffPercentage == 0.85f && rpeAuto.backoffSetCount == 2 ->
                     ProgressionPreset.HIT_STANDARD

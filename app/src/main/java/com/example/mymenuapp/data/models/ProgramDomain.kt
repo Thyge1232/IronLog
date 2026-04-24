@@ -1,5 +1,6 @@
 package com.example.mymenuapp.data.models
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -58,11 +59,12 @@ data class ExerciseSlot(
     val exerciseId: Long,
     val orderIndex: Int,
     val targetSets: Int = 3,
-    val targetReps: Int = 8,        // Ændret fra Min/Max til én Int
-    val targetWeight: Double? = null, // NYT: Planlagt vægt
-    val targetRpe: Float? = 8.0f,   // 👈 Ændret: Float med step 0.5, default 8.0
+    val targetReps: Int = 8,
+    val targetWeight: Double? = null,
+    val targetRpe: Float? = 8.0f,
     val notes: String? = null,
-    val progressionStrategyJson: String? = null   // 🆕
-
+    val progressionStrategyJson: String? = null,
+    @ColumnInfo(name = "progression_preset")   // ← tilføj dette
+    val progressionPreset: String? = null
 
 )

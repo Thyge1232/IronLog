@@ -6,6 +6,7 @@ import androidx.room.TypeConverters
 import com.example.mymenuapp.data.local.migrations.MIGRATION_10_11
 import com.example.mymenuapp.data.local.migrations.MIGRATION_11_12
 import com.example.mymenuapp.data.local.migrations.MIGRATION_12_13
+import com.example.mymenuapp.data.local.migrations.MIGRATION_17_18
 import com.example.mymenuapp.data.local.migrations.MIGRATION_7_8
 import com.example.mymenuapp.data.local.migrations.MIGRATION_8_9
 import com.example.mymenuapp.data.local.migrations.MIGRATION_9_10
@@ -35,7 +36,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         DeloadSuggestion::class,
         DeloadModifier::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -55,7 +56,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
-            MIGRATION_12_13
+            MIGRATION_12_13,
+            MIGRATION_17_18,
         )
     }
 

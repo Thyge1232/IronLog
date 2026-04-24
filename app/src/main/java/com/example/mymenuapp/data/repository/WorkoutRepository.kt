@@ -48,7 +48,7 @@ class WorkoutRepository @Inject constructor(
     // ═══════════════════════════════════════════════════════════
     // MUTATIONER (Transactions)
     // ═══════════════════════════════════════════════════════════
-
+/*
     @Transaction
     suspend fun createSessionFromTemplate(templateDayId: Long, date: LocalDate): Long {
         return withContext(Dispatchers.IO) {
@@ -120,12 +120,8 @@ class WorkoutRepository @Inject constructor(
 
             workoutId
         }
-    }
+    }*/
 
-
-
-    suspend fun updateWorkout(workout: PlannedWorkout) =
-        withContext(Dispatchers.IO) { workoutDao.updateWorkout(workout) }
 
 
 

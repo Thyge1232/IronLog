@@ -36,6 +36,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,7 +45,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -128,6 +131,9 @@ data class WorkoutSessionState(
     val nextDayTemplateId: Long? = null,
     val historicalCache: Map<LocalDate, HistoricalWorkoutState> = emptyMap(),
     val activeProgramPeriodization: ProgramPeriodization? = null,
+    val showTemplateOverwriteDialog: Boolean = false,
+    val pendingTemplateDayId: Long? = null,
+    val pendingTemplateDate: LocalDate? = null,
 )
 
 data class ActiveInputTarget(
@@ -161,7 +167,7 @@ class WorkoutSessionViewModel @Inject constructor(
 ) : ViewModel() {
 
     companion object {
-        private const val MAX_PAGE_CACHE_SIZE = 15
+        private const val MAX_PAGE_CACHE_SIZE = 30
         private const val TAG = "IronLog"
 
 
@@ -198,6 +204,39 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _isBottomNavVisible = MutableStateFlow(true)
     val isBottomNavVisible: StateFlow<Boolean> = _isBottomNavVisible.asStateFlow()
 
+    fun requestCreateWorkoutFromTemplate(templateDayId: Long, date: LocalDate) {
+        viewModelScope.launch {
+            val exists = loggingRepository.getWorkoutByDate(date) != null
+            if (exists) {
+                _state.update { it.copy(
+                    pendingTemplateDayId = templateDayId,
+                    pendingTemplateDate = date,
+                    showTemplateOverwriteDialog = true
+                )}
+            } else {
+                loggingRepository.createSessionFromTemplate(templateDayId, date)
+                invalidateCache(date)
+            }
+        }
+    }
+
+    fun confirmOverwriteWorkout() {
+        val dayId = _state.value.pendingTemplateDayId ?: return
+        val date = _state.value.pendingTemplateDate ?: return
+        _state.update { it.copy(showTemplateOverwriteDialog = false) }
+        viewModelScope.launch {
+            loggingRepository.createSessionFromTemplate(dayId, date, forceOverwrite = true)
+            invalidateCache(date)
+        }
+    }
+
+    fun cancelOverwriteWorkout() {
+        _state.update { it.copy(
+            pendingTemplateDayId = null,
+            pendingTemplateDate = null,
+            showTemplateOverwriteDialog = false
+        )}
+    }
     fun setBottomNavVisible(visible: Boolean) {
         _isBottomNavVisible.value = visible
     }
@@ -221,26 +260,39 @@ class WorkoutSessionViewModel @Inject constructor(
 
 
     init {
+        // 1. Brugerpræferencer (barbell weight m.m.)
         viewModelScope.launch {
             userPrefsRepository.userPreferencesFlow.collect { prefs ->
                 _state.update { it.copy(barbellWeight = prefs.barbellWeight) }
-                loadActiveProgramPeriodization()
             }
         }
+
+        // 2. Næste skabelon-dag (engangs-load)
         viewModelScope.launch {
             val nextId = loggingRepository.getNextScheduledDayId()
             _state.update { it.copy(nextDayTemplateId = nextId) }
         }
+
+        // 3. Forudindlæsning af datoer omkring i dag
         val today = LocalDate.now()
-        preloadDates(setOf(today.minusDays(1), today, today.plusDays(1)))
+        preloadDates(setOf(today))
+        viewModelScope.launch {
+            delay(300) // lad UI'et starte op først
+            val weekStart = today.with(java.time.DayOfWeek.MONDAY)
+            val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }.toSet()
+            preloadDates(weekDates)
+        }
+
+        // 4. Lyt til ændringer i næste skabelon-dag (fx når program skiftes)
         observeNextDayTemplate()
 
-        // Hent targets fra databasen og opdater state
-        loadMuscleGroupTargets()   // henter targets fra DB (kun til første visning)
+        // 5. Muskelgruppemål (fra DB + fald tilbage til standard)
+        loadMuscleGroupTargets()
 
+        // 6. Ugentlig muskelvolumen – kombineret trigger og targets
         viewModelScope.launch {
             combine(
-                _muscleVolumeTrigger.onStart { emit(Unit) },   // kør med det samme
+                _muscleVolumeTrigger.onStart { emit(Unit) },
                 targetRepository.getAllTargetsFlow()
             ) { _, targets ->
                 withContext(Dispatchers.Default) {
@@ -255,6 +307,35 @@ class WorkoutSessionViewModel @Inject constructor(
                 .debounce(100)
                 .collect { newVolumes ->
                     _state.update { it.copy(muscleVolumes = newVolumes) }
+                }
+        }
+
+        // 7. REAKTIV PERIODISERING – OPDATERES ØJEBLIKKELIGT VED PROGRAM‑ÆNDRINGER
+        // 7. REAKTIV PERIODISERING – OPDATERES ØJEBLIKKELIGT VED PROGRAM‑ÆNDRINGER
+        viewModelScope.launch {
+            trainingProgramRepository.getActiveProgramFlow()          // Room Flow fra DAO
+                .flowOn(Dispatchers.IO)                               // DB‑kald på baggrundstråd
+                .distinctUntilChanged { old, new ->                  // Sammenlign ALT der vises i headeren
+                    old?.name == new?.name &&                         // Programnavn
+                            old?.blockType == new?.blockType &&
+                            old?.currentWeek == new?.currentWeek &&
+                            old?.mesoName == new?.mesoName
+                }
+                .collect { program ->
+                    val periodization = program?.let {
+                        ProgramPeriodization(
+                            programId = it.id,
+                            programName = it.name,
+                            blockType = BlockType.fromString(it.blockType)
+                                ?: BlockType.ACCUMULATION,
+                            mesoName = it.mesoName ?: it.name,
+                            weekNumber = it.currentWeek,
+                            progressionScheme = it.progressionScheme ?: "RPE-based"
+                        )
+                    }
+                    _state.update { currentState ->
+                        currentState.copy(activeProgramPeriodization = periodization)
+                    }
                 }
         }
     }
@@ -1319,25 +1400,60 @@ class WorkoutSessionViewModel @Inject constructor(
                 // 1. Opdater databasen
                 loggingRepository.updateSetCompleted(setId, isCompleted)
 
-                // 2. Start timer hvis sættet blev markeret som færdigt
-                if (isCompleted) {
-                    val seconds = _state.value.restTimerDuration
-                    context.startService(
-                        Intent(context, WorkoutTimerService::class.java).apply {
-                            action = "ACTION_START"
-                            putExtra("SECONDS", seconds)
-                        }
-                    )
-                }
-                _muscleVolumeTrigger.emit(Unit)   // 🆕 Altid kaldt
+                // ══════ NYT: Håndter undo (fjern backoffs + opdater UI straks) ══════
+                if (!isCompleted) {
+                    val currentPage = _state.value.pageCache[date]
+                    val exerciseWithSets = currentPage?.exercises?.find { ex ->
+                        ex.sets.any { it.id == setId }
+                    }
+                    val completedSet = exerciseWithSets?.sets?.find { it.id == setId }
 
-                // 3. Find Sættet og Strategien
+                    if (completedSet?.setNumber == 1) {
+                        // Fjern alle auto‑genererede sæt fra cachen optimistisk
+                        _state.update { currentState ->
+                            val page = currentState.pageCache[date] ?: return@update currentState
+                            val updatedExercises = page.exercises.map { ex ->
+                                if (ex.exercise.id == exerciseWithSets?.exercise?.id) {
+                                    val cleaned = ex.sets.filterNot { it.isAutoGenerated }
+                                    ex.copy(sets = cleaned.map { if (it.id == setId) it.copy(isCompleted = false) else it })
+                                } else ex
+                            }
+                            currentState.copy(pageCache = currentState.pageCache + (date to page.copy(exercises = updatedExercises)))
+                        }
+
+                        // Slet auto‑sæt i databasen i baggrunden
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val autoSets = exerciseWithSets?.sets?.filter { it.isAutoGenerated } ?: emptyList()
+                            autoSets.forEach { loggingRepository.deleteSet(it.id) }
+                        }
+
+                        _muscleVolumeTrigger.emit(Unit)
+                        return@launch   // spring over resten – alt er håndteret
+                    }
+                }
+                if (isCompleted) {
+                    val page = _state.value.pageCache[date]
+                    val hasAnyCompletedSet = page?.exercises
+                        ?.flatMap { it.sets }
+                        ?.any { it.isCompleted } == true
+                    if (!hasAnyCompletedSet) {
+                        _state.update { it.copy(sessionStartTime = System.currentTimeMillis()) }
+                    }
+                }
+
+                // 2. Start timer hvis sættet blev markeret som færdigt
+                if (isCompleted && _state.value.restTimerDuration > 0) {
+                    startRestTimer(_state.value.restTimerDuration)
+                }
+                _muscleVolumeTrigger.emit(Unit)
+
+                // 3. Find Sættet og Strategien (til resten af den oprindelige logik)
                 val currentPage = _state.value.pageCache[date] ?: return@launch
                 val exerciseWithSets =
                     currentPage.exercises.find { ex -> ex.sets.any { it.id == setId } }
                 val completedSet = exerciseWithSets?.sets?.find { it.id == setId }
 
-                // 4. BEREGN BACKOFFS (Optimistisk = FØR Database)
+                // 4. BEREGN BACKOFFS (optimistisk – FØR databasen)
                 var newBackoffSets: List<SetInput> = emptyList()
                 var cleanedSets = exerciseWithSets?.sets ?: emptyList()
 
@@ -1345,10 +1461,9 @@ class WorkoutSessionViewModel @Inject constructor(
                     val strategy =
                         exerciseWithSets?.progressionStrategy as? ProgressionStrategy.RpeAuto
                     if (strategy != null && strategy.backoffSetCount > 0) {
-                        // Fjern gamle auto-sæt optimistik
+                        // Fjern gamle auto‑sæt fra UI (optimistisk)
                         cleanedSets = cleanedSets.filterNot { it.isAutoGenerated }
 
-                        // Beregn nye backoffs instantant
                         val targetData = ProgressionEngine.calculateNextSessionTarget(
                             strategy = strategy,
                             lastTopSet = TopSetData(
@@ -1358,10 +1473,9 @@ class WorkoutSessionViewModel @Inject constructor(
                             )
                         )
 
-                        // Opret midlertidige sæt (Negative IDs)
                         newBackoffSets = targetData.backoffSets.mapIndexed { index, backoff ->
                             SetInput(
-                                id = -(System.currentTimeMillis() + index), // Fake ID til UI
+                                id = -(System.currentTimeMillis() + index), // midlertidigt negativt ID
                                 plannedExerciseId = exerciseWithSets.exercise.id,
                                 setNumber = 2 + index,
                                 weight = backoff.weight,
@@ -1376,13 +1490,14 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
                 }
 
-                // 5. OPDATER UI INSTANTANT (0ms Latency)
+                // 5. OPDATER UI INSTANTANT (0ms latency)
                 _state.update { currentState ->
                     val page = currentState.pageCache[date] ?: return@update currentState
                     val updatedExercises = page.exercises.map { ex ->
                         if (ex.exercise.id == exerciseWithSets?.exercise?.id) {
-                            val setsWithCompleted =
-                                cleanedSets.map { s -> if (s.id == setId) s.copy(isCompleted = isCompleted) else s }
+                            val setsWithCompleted = cleanedSets.map { s ->
+                                if (s.id == setId) s.copy(isCompleted = isCompleted) else s
+                            }
                             ex.copy(sets = setsWithCompleted + newBackoffSets)
                         } else ex
                     }
@@ -1397,27 +1512,51 @@ class WorkoutSessionViewModel @Inject constructor(
                     )
                 }
 
-                // 6. SYNKRONISER MED DATABASE I BAGGRUNDEN
+                // 6. SYNKRONISER MED DATABASE I BAGGRUNDEN (kun ID‑merge)
                 if (newBackoffSets.isNotEmpty() && exerciseWithSets != null) {
                     launch(Dispatchers.IO) {
-                        // Slet ægte gamle auto-sæt i DB
-                        val oldAutoSets = exerciseWithSets.sets.filter { it.isAutoGenerated }
-                        oldAutoSets.forEach { loggingRepository.deleteSet(it.id) }
+                        try {
+                            // Slet gamle auto‑sæt i DB (dette snapshot er pre‑optimistisk og matcher DB)
+                            val oldAutoSets = exerciseWithSets.sets.filter { it.isAutoGenerated }
+                            oldAutoSets.forEach { loggingRepository.deleteSet(it.id) }
 
-                        // Indsæt nye auto-sæt i DB
-                        newBackoffSets.forEach { dummySet ->
-                            loggingRepository.addSetToExerciseAndReturnId(
-                                dummySet.plannedExerciseId,
-                                dummySet.copy(id = 0L)
-                            )
+                            // Indsæt nye backoff‑sæt og byg tempId → realId mapping
+                            val idMap = mutableMapOf<Long, Long>()
+                            newBackoffSets.forEach { dummySet ->
+                                val realId = loggingRepository.addSetToExerciseAndReturnId(
+                                    dummySet.plannedExerciseId,
+                                    dummySet.copy(id = 0L) // Room genererer nyt ID
+                                )
+                                idMap[dummySet.id] = realId
+                            }
+
+                            // Atomisk opdatering af cachen – kun ID'erne skiftes
+                            _state.update { currentState ->
+                                val page = currentState.pageCache[date] ?: return@update currentState
+                                val updatedExercises = page.exercises.map { ex ->
+                                    if (ex.exercise.id == exerciseWithSets.exercise.id) {
+                                        val updatedSets = ex.sets.map { set ->
+                                            idMap[set.id]?.let { realId -> set.copy(id = realId) } ?: set
+                                        }
+                                        ex.copy(sets = updatedSets)
+                                    } else ex
+                                }
+                                currentState.copy(
+                                    pageCache = currentState.pageCache + (date to page.copy(exercises = updatedExercises))
+                                )
+                            }
+                        } catch (e: Exception) {
+                            // Ved persistens‑fejl ruller vi cachen tilbage ved at genindlæse dagen
+                            Log.e(TAG, "Bagggrundssynkronisering af backoff‑sæt fejlede", e)
+                            invalidateCache(date)
                         }
-
-                        // Hent de RIGTIGE IDs fra databasen over i UI'et usynligt
-                        loadPageForDate(date)
                     }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error toggling set completion", e)
+                // Hvis den indledende DB‑opdatering fejlede, er cachen muligvis allerede ændret.
+                // Vi genindlæser siden for at sikre konsistens.
+                invalidateCache(date)
             }
         }
     }
@@ -1598,6 +1737,17 @@ class WorkoutSessionViewModel @Inject constructor(
                 stress,
                 fatigueRating
             )
+            // Opdater cachen optimistisk, så navigation og Volume Header straks opdateres
+            _state.update { current ->
+                val today = LocalDate.now()
+                val page = current.pageCache[today]
+                if (page != null && page.workout != null) {
+                    val updatedPage = page.copy(
+                        workout = page.workout.copy(isCompleted = true)
+                    )
+                    current.copy(pageCache = current.pageCache + (today to updatedPage))
+                } else current
+            }
             context.startService(Intent(context, WorkoutTimerService::class.java).apply {
                 action = "ACTION_SKIP"
             })

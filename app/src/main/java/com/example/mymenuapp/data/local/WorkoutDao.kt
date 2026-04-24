@@ -38,7 +38,8 @@ interface WorkoutDao {
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
     suspend fun getSetsForMultipleExercises(exerciseIds: List<Long>): List<SetInput>
 
-
+    @Query("DELETE FROM planned_workouts WHERE id = :workoutId")
+    suspend fun deleteWorkoutById(workoutId: Long)
 
     // Opdaterer alle rækkefølger i én hurtig omgang (Transaction)
     @Transaction

@@ -1,12 +1,19 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,7 +39,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
@@ -40,11 +49,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -68,17 +82,50 @@ fun AiExportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
-    // 🆕 DATE PICKER STATES
+    // Events opsamles her (ren MVI)
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ExportEvent.SharePrompt -> {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, event.prompt)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Share AI Prompt"))
+                }
+                is ExportEvent.CopyAndOpenChatGpt -> {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com"))
+                    context.startActivity(intent)
+                }
+                is ExportEvent.ShareCsv -> {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/csv"
+                        putExtra(Intent.EXTRA_TEXT, event.csvContent)
+                        putExtra(Intent.EXTRA_SUBJECT, "IronLog Export ${LocalDate.now()}")
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Export CSV"))
+                }
+            }
+        }
+    }
+
+    // Dato‑pickere og deres state forbliver uændret …
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
+
 
     if (uiState.showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissPrivacyDialog() },
             title = { Text("Privacy Notice") },
-            text = { Text("Your training data will be sent to an external AI service. Do you want to continue?") },
+            text = {
+                Text("Your training data will be sent to an external AI service. Do you want to continue?")
+            },
             confirmButton = {
                 TextButton(onClick = { viewModel.acceptPrivacy() }) {
                     Text("Accept")
@@ -158,26 +205,35 @@ fun AiExportScreen(
         }
     }
 
+    var showFullPrompt by rememberSaveable { mutableStateOf(false) }
+    var fullPreviewText by remember { mutableStateOf("") }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Text(
+                        text = "AI Coach Studio",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { /* Settings */ }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    }
                 }
-                Text(
-                    text = "AI Coach Studio",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { /* Settings */ }) {
-                    Icon(Icons.Default.Settings, contentDescription = "Settings")
+                // Loading‑indikator
+                if (uiState.isLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         },
@@ -193,7 +249,8 @@ fun AiExportScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { viewModel.sharePrompt(context) },
+                        onClick = { viewModel.onSharePromptClicked() },
+                        enabled = !uiState.isLoading,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.Share, null)
@@ -201,14 +258,18 @@ fun AiExportScreen(
                         Text("Share")
                     }
                     Button(
-                        onClick = { viewModel.openInChatGPT(context) },
+                        onClick = { viewModel.onOpenInChatGptClicked() },
+                        enabled = !uiState.isLoading,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.OpenInBrowser, null)
                         Spacer(Modifier.width(4.dp))
                         Text("ChatGPT")
                     }
-                    IconButton(onClick = { viewModel.shareCsv(context) }) {
+                    IconButton(
+                        onClick = { viewModel.onShareCsvClicked() },
+                        enabled = !uiState.isLoading
+                    ) {
                         Icon(Icons.Default.FileDownload, null)
                     }
                 }
@@ -239,10 +300,10 @@ fun AiExportScreen(
                     )
                 }
             }
+
             item {
                 Text("Period", style = MaterialTheme.typography.labelMedium)
 
-                // 🆕 PRESET CHIPS
                 val presets = listOf(
                     "7 dage" to (LocalDate.now().minusDays(7) to LocalDate.now()),
                     "4 uger" to (LocalDate.now().minusWeeks(4) to LocalDate.now()),
@@ -266,7 +327,6 @@ fun AiExportScreen(
                     }
                 }
 
-                // Eksisterende custom datovælgere
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -338,7 +398,7 @@ fun AiExportScreen(
             item {
                 val tokenColor = when {
                     uiState.tokenCount > 3500 -> MaterialTheme.colorScheme.error
-                    uiState.tokenCount > 2500 -> MaterialTheme.colorScheme.tertiary
+                    uiState.tokenCount > 2800 -> MaterialTheme.colorScheme.tertiary
                     else -> Color(0xFF16A34A)
                 }
                 Row(
@@ -353,7 +413,13 @@ fun AiExportScreen(
                 }
             }
 
+            // ═══════════ PREVIEW KORT (med fuld‑visning i BottomSheet) ═══════════
             item {
+                val previewText = if (uiState.config.outputMode == OutputMode.PROMPT)
+                    uiState.generatedPrompt
+                else
+                    uiState.generatedCsv
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
@@ -361,22 +427,75 @@ fun AiExportScreen(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
-                    SelectionContainer {
-                        Text(
-                            text = if (uiState.config.outputMode == OutputMode.PROMPT)
-                                uiState.generatedPrompt
-                            else
-                                uiState.generatedCsv.take(2000) + "\n... (CSV preview truncated)",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 300.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp
-                        )
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        SelectionContainer {
+                            Text(
+                                text = previewText,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 100.dp, max = 200.dp),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 12,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (previewText.lines().size > 12) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TextButton(onClick = {
+                                fullPreviewText = previewText   // snapshot for at undgå race
+                                showFullPrompt = true
+                            }) {
+                                Text(
+                                    "Show full ${
+                                        if (uiState.config.outputMode == OutputMode.CSV) "CSV" else "prompt"
+                                    }"
+                                )
+                            }
+                        }
                     }
+                }
+            }
+        }
+    }
+
+    // ═══════════ Fuld preview i ModalBottomSheet ═══════════
+    if (showFullPrompt) {
+        ModalBottomSheet(
+            onDismissRequest = { showFullPrompt = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 200.dp, max = 500.dp)
+                    .padding(horizontal = 16.dp, vertical = 24.dp)
+            ) {
+                Text(
+                    "Full Prompt",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                SelectionContainer {
+                    Text(
+                        text = fullPreviewText,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = { showFullPrompt = false },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Close")
                 }
             }
         }

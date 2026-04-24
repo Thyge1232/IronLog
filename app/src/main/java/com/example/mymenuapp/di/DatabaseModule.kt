@@ -27,7 +27,7 @@ object DatabaseModule {
             "ironlog_database.db" // Filnavnet på din database
         )
             .addMigrations(*AppDatabase.ALL_MIGRATIONS)
-            .fallbackToDestructiveMigration()
+            //.fallbackToDestructiveMigration()
             .build()
     }
     @Provides

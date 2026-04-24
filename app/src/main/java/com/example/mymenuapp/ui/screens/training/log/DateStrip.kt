@@ -38,10 +38,10 @@ fun DateStrip(
     visibleDatesCount: Int = 31  // +/- 15 dage fra i dag
 ) {
     val today = LocalDate.now()
-    val dates = remember {
+    val dates = remember(today) {
         (-visibleDatesCount/2..visibleDatesCount/2)
             .map { today.plusDays(it.toLong()) }
-            .distinct()                     // 🆕 fjerner eventuelle duplikater
+            .distinct()
     }
 
     val listState = rememberLazyListState()

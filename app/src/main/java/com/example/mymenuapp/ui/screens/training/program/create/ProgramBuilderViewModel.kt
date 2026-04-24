@@ -164,22 +164,33 @@ class ProgramBuilderViewModel @Inject constructor(
     }
     fun applyPreset(dayId: Long, slotId: Long, preset: ProgressionPreset) {
         updateExerciseSlot(dayId, slotId) { slot ->
-            val updatedSlot = slot.copy(progressionPreset = preset)
             val currentBlock = _uiState.value.blockType
 
-            val newJson = when (preset) {
-                ProgressionPreset.BLOCK_DEFAULT -> createBlockDefaultJson(slot.reps, currentBlock)
-                ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(updatedSlot)
-                ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(updatedSlot)
-                ProgressionPreset.NONE          -> null
-                ProgressionPreset.CUSTOM        -> slot.progressionStrategyJson
+            val (newJson, newRpe) = when (preset) {
+                ProgressionPreset.BLOCK_DEFAULT -> {
+                    val rpe = String.format(Locale.US, "%.1f", currentBlock.baseRpe)
+                    createBlockDefaultJson(slot.reps, currentBlock) to rpe
+                }
+                ProgressionPreset.HIT_STANDARD -> {
+                    val rpe = String.format(Locale.US, "%.1f", 9.0f)
+                    createHitStandardJson(slot) to rpe
+                }
+                ProgressionPreset.STRAIGHT_SETS -> {
+                    val rpe = String.format(Locale.US, "%.1f", 8.0f)
+                    createStraightSetsJson(slot) to rpe
+                }
+                ProgressionPreset.NONE -> {
+                    // Fjern strategi, behold nuværende RPE
+                    null to slot.rpe
+                }
+                ProgressionPreset.CUSTOM -> {
+                    // Bevar eksisterende custom strategi
+                    slot.progressionStrategyJson to slot.rpe
+                }
             }
 
-            // Sørg for at RPE tekstfeltet opdateres i UI, hvis vi synkroniserer til blok
-            val newRpe = if (preset == ProgressionPreset.BLOCK_DEFAULT)
-                "%.1f".format(Locale.US, currentBlock.baseRpe)
-            else slot.rpe
-            updatedSlot.copy(
+            slot.copy(
+                progressionPreset = preset,
                 progressionStrategyJson = newJson,
                 rpe = newRpe
             )
@@ -260,9 +271,13 @@ class ProgramBuilderViewModel @Inject constructor(
         _uiState.update { it.copy(showPeriodizationSheet = false) }
     }
 
-    fun updatePeriodization(blockType: BlockType, mesoName: String, progressionScheme: String) {
+    fun updatePeriodization(
+        blockType: BlockType,
+        mesoName: String,
+        progressionScheme: String,
+        currentWeek: Int
+    ) {
         _uiState.update { state ->
-            // Cascade write: Opdater RPE og JSON for alle BLOCK_DEFAULT øvelser
             val updatedDays = state.days.map { day ->
                 day.copy(exercises = day.exercises.map { slot ->
                     if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
@@ -280,10 +295,21 @@ class ProgramBuilderViewModel @Inject constructor(
                 progressionScheme = progressionScheme,
                 showPeriodizationSheet = false,
                 isDirty = true,
-                days = updatedDays
+                days = updatedDays,
+                currentWeek = currentWeek   // ← NY – overskriver eksisterende
             )
         }
         triggerAutoSave()
+    }
+
+    fun applyCustomStrategy(dayId: Long, slotId: Long, json: String, rpe: String) {
+        updateExerciseSlot(dayId, slotId) { slot ->
+            slot.copy(
+                progressionStrategyJson = json,
+                rpe = rpe,
+                progressionPreset = ProgressionPreset.CUSTOM
+            )
+        }
     }
 
     fun loadProgram(programId: Long) {
@@ -310,6 +336,9 @@ class ProgramBuilderViewModel @Inject constructor(
                             weight = slot.targetWeight?.toString() ?: "",
                             rpe = slot.targetRpe?.toString() ?: "8.0",
                             progressionStrategyJson = slot.progressionStrategyJson,
+                            progressionPreset = slot.progressionPreset?.let { presetString ->
+                                runCatching { ProgressionPreset.valueOf(presetString) }.getOrDefault(jsonToPreset(slot.progressionStrategyJson))
+                            } ?: jsonToPreset(slot.progressionStrategyJson)
                         )
                     }
                     WorkoutDayDraft(
@@ -458,22 +487,25 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
     private suspend fun generateProgressionJson(draft: ExerciseSlotDraft): String? {
-        // 1. Hvis brugeren har valgt "None (Manual)", returner null
+        // 1. Manuel kontrol (NONE) → ingen strategi
         if (draft.progressionPreset == ProgressionPreset.NONE) return null
 
-        // 2. Hvis brugeren har lavet en Custom strategi via BottomSheet,
-        // og der allerede ligger en gyldig JSON på draften, bevarer vi den.
-        // (Custom strategier opdaterer ikke automatisk reps/rpe fra tekstfelterne endnu).
+        // 2. Brugerdefineret strategi (CUSTOM) → bevar den eksisterende JSON
         if (draft.progressionPreset == ProgressionPreset.CUSTOM) {
             return draft.progressionStrategyJson
         }
 
-        // 3. For standard presets: BYG ALTID EN FRISK JSON!
-        // Dette sikrer at ændringer i "Reps" eller "RPE" tekstfelterne kommer med.
+        // 3. Standard presets – byg altid en frisk JSON baseret på de aktuelle tekstfelter
+        val reps = draft.reps.ifBlank { "8" }   // fallback hvis reps-feltet er tomt
         return when (draft.progressionPreset) {
-            ProgressionPreset.HIT_STANDARD -> createHitStandardJson(draft)
+            ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(draft)
             ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(draft)
-            else -> null // INHERIT falder herind i V1
+            ProgressionPreset.BLOCK_DEFAULT -> {
+                val currentBlock = _uiState.value.blockType
+                createBlockDefaultJson(reps, currentBlock)
+            }
+            // Skulle der opstå et ukendt preset, gem intet (sikkerhedsnet)
+            else -> null
         }
     }
 
@@ -515,7 +547,10 @@ class ProgramBuilderViewModel @Inject constructor(
                     targetRpe = exDraft.rpe.toFloatOrNull() ?: 8.0f,
                     targetWeight = exDraft.weight.toDoubleOrNull(),
                     notes = "",
-                    progressionStrategyJson = generateProgressionJson(exDraft))
+                    progressionStrategyJson = generateProgressionJson(exDraft),
+                    progressionPreset = exDraft.progressionPreset.name)   // NY
+
+
             }
         }
 

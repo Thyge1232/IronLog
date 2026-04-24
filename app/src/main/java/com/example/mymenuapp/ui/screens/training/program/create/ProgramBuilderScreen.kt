@@ -27,13 +27,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -223,7 +225,7 @@ fun ProgramBuilderScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "🔄 ${uiState.blockType.displayName} (Wk 1)",
+                                    text = "🔄 ${uiState.blockType.displayName} (Wk ${uiState.currentWeek})",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.SemiBold
@@ -264,7 +266,10 @@ fun ProgramBuilderScreen(
                             onToggle = { viewModel.toggleDayExpanded(day.id) },
                             onNameChange = { viewModel.updateDayName(day.id, it) },
                             onAddExercise = {
-                                navController.currentBackStackEntry?.savedStateHandle?.set("adding_to_day_id", day.id)
+                                navController.currentBackStackEntry?.savedStateHandle?.set(
+                                    "adding_to_day_id",
+                                    day.id
+                                )
                                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                             },
                             onRemoveDay = { viewModel.removeDay(day.id) }
@@ -279,7 +284,10 @@ fun ProgramBuilderScreen(
                         // LØFTET UD AF NESTED LISTE!
                         items(day.exercises, key = { it.id }) { slot ->
                             ReorderableItem(reorderableState, key = slot.id) { isDragging ->
-                                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, label = "drag_elev")
+                                val elevation by animateDpAsState(
+                                    if (isDragging) 4.dp else 0.dp,
+                                    label = "drag_elev"
+                                )
 
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -295,10 +303,37 @@ fun ProgramBuilderScreen(
                                             focusManager.clearFocus()
                                             viewModel.onCellTapped(day.id, slot.id, field)
                                         },
-                                        onSwipeStep = { field, delta -> viewModel.onSwipeStep(day.id, slot.id, field, delta) },
-                                        onUpdatePreset = { preset -> viewModel.applyPreset(day.id, slot.id, preset) },
-                                        onRemove = { viewModel.removeExerciseFromDay(day.id, slot.id) }
-                                    )
+                                        onSwipeStep = { field, delta ->
+                                            viewModel.onSwipeStep(
+                                                day.id,
+                                                slot.id,
+                                                field,
+                                                delta
+                                            )
+                                        },
+                                        onUpdatePreset = { preset ->
+                                            viewModel.applyPreset(
+                                                day.id,
+                                                slot.id,
+                                                preset
+                                            )
+                                        },
+                                        onRemove = {
+                                            viewModel.removeExerciseFromDay(
+                                                day.id,
+                                                slot.id
+                                            )
+                                        },
+                                        onSaveCustom = { dayId, slotId, newJson, newRpe ->
+                                            viewModel.applyCustomStrategy(
+                                                dayId,
+                                                slotId,
+                                                newJson,
+                                                newRpe
+                                            )
+                                        })
+
+
                                 }
                             }
                         }
@@ -330,12 +365,13 @@ fun ProgramBuilderScreen(
                         blockType = uiState.blockType,
                         mesoName = uiState.mesoName,
                         progressionScheme = uiState.progressionScheme,
-                        weekNumber = 1
+                        weekNumber = uiState.currentWeek
                     ),
                     onDismiss = { viewModel.onPeriodizationDismiss() },
-                    onSave = { blockType, mesoName, scheme ->
-                        viewModel.updatePeriodization(blockType, mesoName, scheme)
+                    onSave = { blockType, mesoName, scheme, week ->
+                        viewModel.updatePeriodization(blockType, mesoName, scheme, week)
                     }
+
                 )
             }
 
@@ -447,10 +483,30 @@ fun TableHeader() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Text("SETS", modifier = Modifier.width(SetsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
-        Text("REPS", modifier = Modifier.width(RepsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
-        Text("KG",   modifier = Modifier.width(KgColWidth),   textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
-        Text("RPE",  modifier = Modifier.width(RpeColWidth),  textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text(
+            "SETS",
+            modifier = Modifier.width(SetsColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            "REPS",
+            modifier = Modifier.width(RepsColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            "KG",
+            modifier = Modifier.width(KgColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            "RPE",
+            modifier = Modifier.width(RpeColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
 
         Spacer(modifier = Modifier.width(ActionZoneWidth))
     }
@@ -465,7 +521,8 @@ fun ExerciseGridRow(
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String) -> Unit
 ) {
     val isFocused = activeInput?.slotId == slot.id
     val focusField = activeInput?.field
@@ -505,7 +562,9 @@ fun ExerciseGridRow(
             // EXERCISE NAME
             Text(
                 slot.exerciseName,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -546,16 +605,25 @@ fun ExerciseGridRow(
             // ACTION ZONE
             Box(Modifier.width(ActionZoneWidth), contentAlignment = Alignment.Center) {
                 IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                    val preset = slot.progressionPreset
+                    val hasJson = slot.progressionStrategyJson != null
+
+                    // Bestem ikon ud fra preset (alle har blå farve)
+                    val (icon, tintColor) = when {
+                        preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link to MaterialTheme.colorScheme.primary
+                        preset == ProgressionPreset.HIT_STANDARD  -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
+                        preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove to MaterialTheme.colorScheme.primary
+                        preset == ProgressionPreset.NONE          -> Icons.Default.Circle to MaterialTheme.colorScheme.primary
+                        preset == ProgressionPreset.CUSTOM        -> Icons.Default.Settings to MaterialTheme.colorScheme.primary
+                        // Fallback når intet preset er sat endnu: det blå lyn vises
+                        hasJson -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
+                        else    -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
+                    }
+
                     Icon(
-                        imageVector = when {
-                            isSyncedToBlock -> Icons.Default.Link
-                            slot.progressionStrategyJson != null -> Icons.Default.FlashOn
-                            else -> Icons.Default.FlashOff
-                        },
+                        imageVector = icon,
                         contentDescription = "Progression",
-                        tint = if (isSyncedToBlock || slot.progressionStrategyJson != null)
-                            MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        tint = tintColor,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -567,36 +635,93 @@ fun ExerciseGridRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    // 🔗 Sync to Block
                     DropdownMenuItem(
-                        text = { Text("🔗 Sync to Block") },
-                        onClick = { onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false }
+                        text = { Text("Sync to Block") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Link,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false
+                        }
                     )
+                    // ⚡ HIT
                     DropdownMenuItem(
-                        text = { Text("⚡ HIT (RPE 9 + Backoffs)") },
-                        onClick = { onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false }
+                        text = { Text("HIT (RPE 9 + Backoffs)") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.FlashOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
+                        }
                     )
+                    // ➖ Straight Sets
                     DropdownMenuItem(
-                        text = { Text("➖ Straight Sets (RPE 8)") },
-                        onClick = { onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false }
+                        text = { Text("Straight Sets (RPE 8)") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Remove,      // minus‑ikon
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false
+                        }
                     )
+                    // ⭕ None
                     DropdownMenuItem(
-                        text = { Text("⭕ None (Manual)") },
+                        text = { Text("None (Manual)") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Circle,       // cirkel
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
                         onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false }
                     )
+                    // ⚙️ Custom
                     DropdownMenuItem(
-                        text = { Text("⚙️ Custom...") },
+                        text = { Text("Custom…") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Settings,     // tandhjul
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
                         onClick = { showCustomConfig = true; showMenu = false }
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    // 🗑️ Delete
                     DropdownMenuItem(
                         text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
                         onClick = { onRemove(); showMenu = false }
                     )
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
     }
 
     if (showCustomConfig) {
@@ -604,7 +729,10 @@ fun ExerciseGridRow(
             initialJson = slot.progressionStrategyJson,
             slot = slot,
             onDismiss = { showCustomConfig = false },
-            onSave = { _, _ -> showCustomConfig = false }
+            onSave = { newJson, newRpe ->
+                onSaveCustom(dayId, slot.id, newJson, newRpe)   // kalder med dag-id
+                showCustomConfig = false
+            }
         )
     }
 }
@@ -660,7 +788,9 @@ fun GridCell(
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
-                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = 0.5f
+                )
                 else MaterialTheme.colorScheme.onSurface
             )
         )
@@ -681,11 +811,12 @@ fun GridCell(
 fun ProgramPeriodizationSheet(
     current: ProgramPeriodization,
     onDismiss: () -> Unit,
-    onSave: (BlockType, String, String) -> Unit
+    onSave: (BlockType, String, String, Int) -> Unit
 ) {
     var selectedBlockType by remember { mutableStateOf(current.blockType) }
     var mesoName by remember { mutableStateOf(current.mesoName) }
     var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
+    var week by remember { mutableIntStateOf(current.weekNumber) }   // ← NY
     val haptic = LocalHapticFeedback.current
 
     ModalBottomSheet(
@@ -698,10 +829,40 @@ fun ProgramPeriodizationSheet(
                 .padding(horizontal = 24.dp, vertical = 16.dp)
         ) {
             Text(
-                text = "Edit Training Block",
+                "Edit Training Block",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── Week Number ──
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Week Number", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = {
+                        week = (week - 1).coerceAtLeast(1)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                ) { Icon(Icons.Default.Remove, null) }
+
+                Text(
+                    text = week.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+
+                IconButton(
+                    onClick = {
+                        week = (week + 1).coerceIn(1, 16)   // ← ØVRE GRÆNSE
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                ) { Icon(Icons.Default.Add, null) }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             var blockExpanded by remember { mutableStateOf(false) }
@@ -715,7 +876,9 @@ fun ProgramPeriodizationSheet(
                     readOnly = true,
                     label = { Text("Block Type") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = blockExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
                 )
                 ExposedDropdownMenu(
                     expanded = blockExpanded,
@@ -757,7 +920,9 @@ fun ProgramPeriodizationSheet(
                     readOnly = true,
                     label = { Text("Progression Model") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schemeExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
                 )
                 ExposedDropdownMenu(
                     expanded = schemeExpanded,
@@ -794,22 +959,17 @@ fun ProgramPeriodizationSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
-                ) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                     Text("Cancel")
                 }
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSave(selectedBlockType, mesoName, progressionScheme)
+                        onSave(selectedBlockType, mesoName, progressionScheme, week)
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Save")
-                }
+                ) { Text("Save") }
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

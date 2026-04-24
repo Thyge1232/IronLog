@@ -20,7 +20,8 @@ interface ProgramDao {
     // I ProgramDao.kt
 
 
-
+    @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
+    fun getActiveProgramFlow(): Flow<ProgramTemplate?>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProgram(program: ProgramTemplate): Long
 

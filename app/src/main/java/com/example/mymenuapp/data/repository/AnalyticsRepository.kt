@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -246,16 +244,16 @@ class AnalyticsRepository @Inject constructor(
     private fun mapToMonthlyModel(chunks: List<AnalyticsChunk>): VolumeChartModel {
         return VolumeChartModel(
             xAxisLabels = chunks.map { chunk ->
-                // "2026-01" -> "Jan"
-                val yearMonth = chunk.periodLabel.split("-")
-                val month = yearMonth[1].toInt()
-                val monthName = java.time.Month.of(month)
-                    .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
-                monthName
+                chunk.periodLabel?.let { label ->
+                    val yearMonth = label.split("-")
+                    if (yearMonth.size == 2) {
+                        val month = yearMonth[1].toIntOrNull() ?: 0
+                        java.time.Month.of(month)
+                            .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
+                    } else "?"
+                } ?: "?"
             },
-            volumeValues = chunks.map { chunk ->
-                (chunk.totalVolume / 1000).toFloat()
-            },
+            volumeValues = chunks.map { chunk -> (chunk.totalVolume / 1000).toFloat() },
             metadata = chunks.map { chunk ->
                 VolumeMeta(
                     workoutCount = chunk.workoutCount,

@@ -1,4 +1,3 @@
-
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.animation.AnimatedContent
@@ -8,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +15,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -110,7 +113,9 @@ fun WorkoutCalendarScreen(
     // 🆕 Beregn currentPageDate tidligt
     val currentPageDate = pageToDate(pagerState.currentPage)
     val pageState = viewModel.getPageState(currentPageDate)
-    val hasActiveWorkout = pageState.workout != null && pageState.exercises.isNotEmpty()
+    val hasActiveWorkout = pageState.workout != null
+            && pageState.exercises.isNotEmpty()
+            && pageState.workout?.isCompleted != true
     val isToday = currentPageDate == today
 
     LaunchedEffect(state.showUndoSnackbar) {
@@ -134,6 +139,16 @@ fun WorkoutCalendarScreen(
         val todayFlag = current == today
         viewModel.setBottomNavVisible(!(active && todayFlag))
     }
+    LaunchedEffect(pagerState.currentPage) {
+        val current = pageToDate(pagerState.currentPage)
+        val expandedDates = setOf(
+            current.minusDays(2), current.minusDays(1),
+            current,
+            current.plusDays(1), current.plusDays(2)
+        )
+        viewModel.preloadDates(expandedDates)
+    }
+
     LaunchedEffect(Unit) {
         viewModel.scrollToToday.collect {
             val todayPage = PAGER_CENTER + ChronoUnit.DAYS.between(today, today).toInt()
@@ -183,7 +198,9 @@ fun WorkoutCalendarScreen(
             programsWithDays = state.availableTemplatesByProgram,
             onDismiss = { showTemplatePicker = false },
             onSelect = { day ->
-                templateTargetDate?.let { viewModel.createWorkoutFromTemplate(day.id, it) }
+                templateTargetDate?.let { date ->
+                    viewModel.requestCreateWorkoutFromTemplate(day.id, date)
+                }
             }
         )
     }
@@ -242,6 +259,23 @@ fun WorkoutCalendarScreen(
             onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) }
         )
     }
+    if (state.showTemplateOverwriteDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelOverwriteWorkout() },
+            title = { Text("Workout already exists") },
+            text = { Text("There is already a workout on this date. Replacing it will delete all logged sets. Continue?") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmOverwriteWorkout() }) {
+                    Text("Replace", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelOverwriteWorkout() }) {
+                    Text("Keep existing")
+                }
+            }
+        )
+    }
 
     Box(
         modifier = modifier
@@ -286,8 +320,8 @@ fun WorkoutCalendarScreen(
                 activeInput?.let { input ->
                     val contextStep = when (input.type) {
                         AdjustType.WEIGHT -> "2.5"
-                        AdjustType.REPS   -> "1"
-                        AdjustType.RPE    -> "0.5"
+                        AdjustType.REPS -> "1"
+                        AdjustType.RPE -> "0.5"
                     }
                     CustomNumpad(
                         config = NumpadConfig(
@@ -370,20 +404,20 @@ fun WorkoutCalendarScreen(
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.weight(1f),
-                            beyondViewportPageCount = 1
+                            beyondViewportPageCount = 2
                         ) { page ->
                             val pageDate = pageToDate(page)
                             val ps = viewModel.getPageState(pageDate)
                             val pageIsToday = pageDate == today
                             val pageIsFuture = pageDate.isAfter(today)
 
-                            val displayMode = remember(ps.isLoading, ps.workout, pageIsFuture) {
-                                when {
-                                    ps.isLoading -> "LOADING"
-                                    ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
-                                    ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
-                                    else -> "ACTIVE"
-                                }
+                            val isLoadingWithoutData = ps.isLoading && ps.workout == null && ps.exercises.isEmpty()
+
+                            val displayMode = when {
+                                isLoadingWithoutData -> "SKELETON"
+                                ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
+                                ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
+                                else -> "ACTIVE"
                             }
 
                             AnimatedContent(
@@ -524,6 +558,33 @@ fun WorkoutCalendarScreen(
                                                 )
                                             }
                                         )
+                                    }
+                                    "SKELETON" -> {
+                                        // Let placeholder – ingen tung spinner, så animationen forbliver flydende
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 16.dp, vertical = 32.dp),
+                                            contentAlignment = Alignment.TopCenter
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                repeat(3) {
+                                                    // Grå bokse der ligner et øvelseskort
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(64.dp)
+                                                            .background(
+                                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                                                RoundedCornerShape(8.dp)
+                                                            )
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

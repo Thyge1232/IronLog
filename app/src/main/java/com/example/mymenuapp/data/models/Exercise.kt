@@ -16,14 +16,14 @@ data class Exercise(
     val defaultCues: List<String> = emptyList(),
     val isDeleted: Boolean = false,
     val movementPattern: String? = null,
-    val brand: String? = null,          // ← ALREADY EXISTS
+    val brand: String? = null,
     val preferredIncrementKg: Float = 2.5f
 )
 
 enum class MuscleGroup {
     CHEST, BACK, SHOULDERS, BICEPS, TRICEPS,
     QUADS, HAMSTRINGS, GLUTES, CALVES, CORE,
-    FOREARMS                          // ← NEW
+    FOREARMS
 }
 
 enum class MuscleCategory { UPPER, LEGS, CORE }

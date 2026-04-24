@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -10,42 +11,52 @@ class AiReportEngine @Inject constructor() {
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-    fun generatePrompt(
+    data class ActiveProgramContext(
+        val name: String,
+        val blockType: com.example.mymenuapp.domain.BlockType,
+        val week: Int,
+        val scheme: String
+    )
+
+    fun generateCsv(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
-        config: ExportConfig
-    ): Pair<String, Int> {
-        val builder = StringBuilder()
+        config: ExportConfig,
+        activeProgram: ActiveProgramContext? = null
+    ): String {
+        val sb = StringBuilder()
 
-        // System instruction
-        builder.appendLine("### SYSTEM INSTRUCTIONS")
-        builder.appendLine("You are a world-class strength and hypertrophy coach. Analyze the athlete's data and provide actionable, evidence-based recommendations.")
-        builder.appendLine("Focus: ${config.focus.name}. ${config.focus.description}")
-        builder.appendLine()
+        // Program‑kontekst som kommentar
+        if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
+            sb.appendLine("# Program: ${escapeCsv(activeProgram.name)} | Block: ${escapeCsv(activeProgram.blockType.displayName)} (Week ${activeProgram.week}) | Scheme: ${escapeCsv(activeProgram.scheme)}")
+        }
+        sb.appendLine("date;exercise;setNumber;weight;reps;rpe;estimated1RM;volume;sleep;stress;sessionRPE;painLevel;painLocation;note")
 
-        // Period context
-        val (start, end) = config.dateRange
-            ?: (workouts.firstOrNull()?.workout?.scheduledDate to workouts.lastOrNull()?.workout?.scheduledDate)
-        builder.appendLine("### PERIOD: $start → $end (${workouts.size} sessions)")
-        builder.appendLine()
-
-        // Granularity
-        if (config.granularity == Granularity.INSIGHT) {
-            appendInsightSection(builder, workouts, config)
-        } else {
-            workouts.forEach { workout ->
-                appendWorkoutSection(builder, workout, config)
+        workouts.forEach { w ->
+            val date = w.workout.scheduledDate.toString()
+            w.exercises.forEach { ex ->
+                ex.sets.filter { it.isCompleted }.forEach { set ->
+                    sb.append("$date;")
+                    // Bevarer det oprindelige fallback for ukendte øvelser
+                    sb.append("${escapeCsv(ex.exerciseName.ifEmpty { "Ex${ex.exercise.exerciseId}" })};")
+                    sb.append("${set.setNumber};")
+                    sb.append("${set.weight};")
+                    sb.append("${set.reps};")
+                    sb.append("${set.rpe ?: ""};")
+                    sb.append("${set.estimated1RM};")
+                    sb.append("${set.volume};")
+                    sb.append("${w.workout.sleepQuality ?: ""};")
+                    sb.append("${w.workout.lifeStress ?: ""};")
+                    sb.append("${w.workout.sessionFatigueRating ?: ""};")
+                    sb.append("${set.painLevel ?: ""};")
+                    sb.append("${escapeCsv(set.painLocation)};")
+                    sb.append(escapeCsv(set.note))
+                    sb.appendLine()
+                }
             }
         }
-
-        // Task
-        builder.appendLine("### TASK")
-        builder.appendLine(config.focus.specificQuestion)
-        builder.appendLine("Provide 3 concrete, prioritized recommendations for the next training week.")
-
-        val prompt = builder.toString()
-        val tokens = estimateTokens(prompt)
-        return prompt to tokens
+        return sb.toString()
     }
+
 
     private fun appendInsightSection(
         builder: StringBuilder,
@@ -129,36 +140,71 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine()
     }
 
-    fun generateCsv(
+    fun generatePrompt(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
-        config: ExportConfig
-    ): String {
-        val sb = StringBuilder()
-        sb.appendLine("date;exercise;setNumber;weight;reps;rpe;estimated1RM;volume;sleep;stress;sessionRPE;painLevel;painLocation;note")
-        workouts.forEach { w ->
-            val date = w.workout.scheduledDate.toString()
-            w.exercises.forEach { ex ->
-                ex.sets.filter { it.isCompleted }.forEach { set ->
-                    sb.append("$date;")
-                    sb.append("${ex.exerciseName.ifEmpty { "Ex${ex.exercise.exerciseId}" }};")
-                    sb.append("${set.setNumber};")
-                    sb.append("${set.weight};")
-                    sb.append("${set.reps};")
-                    sb.append("${set.rpe ?: ""};")
-                    sb.append("${set.estimated1RM};")
-                    sb.append("${set.volume};")
-                    sb.append("${w.workout.sleepQuality ?: ""};")
-                    sb.append("${w.workout.lifeStress ?: ""};")
-                    sb.append("${w.workout.sessionFatigueRating ?: ""};")
-                    sb.append("${set.painLevel ?: ""};")
-                    sb.append("${set.painLocation ?: ""};")
-                    sb.append(set.note?.replace(";", ",") ?: "")
-                    sb.appendLine()
-                }
+        config: ExportConfig,
+        activeProgram: ActiveProgramContext? = null
+    ): Pair<String, Int> {
+        val builder = StringBuilder()
+
+        // System instruction
+        builder.appendLine("### SYSTEM INSTRUCTIONS")
+        builder.appendLine("You are a world-class strength and hypertrophy coach. Analyze the athlete's data and provide actionable, evidence-based recommendations.")
+        builder.appendLine("Focus: ${config.focus.name}. ${config.focus.description}")
+        builder.appendLine()
+
+        // Aktivt program – respekterer togglet
+        if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
+            builder.appendLine("### ACTIVE PROGRAM")
+            builder.appendLine("- Program: ${activeProgram.name}")
+            builder.appendLine("- Block: ${activeProgram.blockType.displayName} (Week ${activeProgram.week})")
+            builder.appendLine("- Progression scheme: ${activeProgram.scheme}")
+            builder.appendLine()
+        }
+
+        // Period context – sikker fallback, så vi aldrig viser "null"
+        val start = config.dateRange?.first
+            ?: workouts.firstOrNull()?.workout?.scheduledDate
+            ?: LocalDate.now().minusWeeks(4)
+
+        val end = config.dateRange?.second
+            ?: workouts.lastOrNull()?.workout?.scheduledDate
+            ?: LocalDate.now()
+
+        builder.appendLine("### PERIOD: $start → $end (${workouts.size} sessions)")
+        builder.appendLine()
+
+        // Granularity
+        if (config.granularity == Granularity.INSIGHT) {
+            appendInsightSection(builder, workouts, config)
+        } else {
+            workouts.forEach { workout ->
+                appendWorkoutSection(builder, workout, config)
             }
         }
-        return sb.toString()
+
+        // Task
+        builder.appendLine("### TASK")
+        builder.appendLine(config.focus.specificQuestion)
+        builder.appendLine("Provide 3 concrete, prioritized recommendations for the next training week.")
+
+        val prompt = builder.toString()
+        val tokens = estimateTokens(prompt)
+        return prompt to tokens
     }
 
-    private fun estimateTokens(text: String): Int = (text.length / 4.0).roundToInt()
+    private fun escapeCsv(value: String?): String {
+        if (value.isNullOrEmpty()) return ""
+        return if (value.contains(";") || value.contains("\n") || value.contains("\"")) {
+            "\"${value.replace("\"", "\"\"")}\""
+        } else {
+            value
+        }
+    }
+
+    private fun estimateTokens(text: String): Int {
+        // Konservativ: hver 3. karakter ≈ 1 token for træningsdata (tal, specialtegn).
+        // Giver ca. 20% margin i forhold til cl100k_base for typiske IronLog-prompts.
+        return (text.length / 3.0).roundToInt()
+    }
 }

@@ -17,6 +17,8 @@ class TrainingProgramRepository @Inject constructor(
     private val programDao: ProgramDao,
 ) {
 
+    fun getActiveProgramFlow(): Flow<ProgramTemplate?> = programDao.getActiveProgramFlow()
+
     suspend fun getAllPrograms(): List<ProgramTemplate> =
         programDao.getAllPrograms().first()
     fun getAllProgramsWithCount(): Flow<List<ProgramDao.ProgramWithCount>> =

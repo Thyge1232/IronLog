@@ -75,6 +75,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -162,25 +163,76 @@ fun ExerciseGridCard(
                         )
                         .padding(vertical = 2.dp)
                 ) {
-                    Text(text = item.template?.name ?: "Exercise", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = item.template?.name ?: "Exercise",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    // Mærke – direkte efter navn
+                    item.template?.brand?.takeIf { it.isNotBlank() }?.let { brand ->
+                        Text(
+                            text = brand,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    // Periodiseringsplan – efter mærke
                     item.targetDisplay?.let {
-                        Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
                 }
 
                 IconButton(onClick = onSwap) {
-                    Icon(Icons.Default.SwapHoriz, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        Icons.Default.SwapHoriz,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
             if (isExpanded) {
                 Spacer(modifier = Modifier.height(16.dp))
                 // Header Række
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    Text("SET", Modifier.weight(0.15f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text("KG", Modifier.weight(0.35f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text("REPS", Modifier.weight(0.25f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text("RPE", Modifier.weight(0.25f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)) {
+                    Text(
+                        "SET",
+                        Modifier.weight(0.15f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "KG",
+                        Modifier.weight(0.35f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "REPS",
+                        Modifier.weight(0.25f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "RPE",
+                        Modifier.weight(0.25f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -193,7 +245,14 @@ fun ExerciseGridCard(
                         onCellTap = onCellTap,        // 🆕 Nu sendt med korrekt
                         barbellWeight = barbellWeight,
                         onToggleCompleted = { isCompleted -> onLogSet(set.id, isCompleted) },
-                        onUpdateSet = { weight, reps, rpe -> onUpdateSet(set.id, weight, reps, rpe) },
+                        onUpdateSet = { weight, reps, rpe ->
+                            onUpdateSet(
+                                set.id,
+                                weight,
+                                reps,
+                                rpe
+                            )
+                        },
                         onChangeBarbell = onChangeBarbell,
                         onDelete = { onDeleteSet(set.id) }
                     )
@@ -201,8 +260,13 @@ fun ExerciseGridCard(
 
                 Button(
                     onClick = onAddSet,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.primary)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.primary
+                    )
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -287,12 +351,15 @@ fun UnifiedSetRow(
                     onToggleCompleted(true)   // Højre = complete
                     dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                 }
+
                 SwipeToDismissBoxValue.EndToStart -> {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onToggleCompleted(false)  // Venstre = undo
                     dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                 }
-                else -> { /* ignore */ }
+
+                else -> { /* ignore */
+                }
             }
         }
 
@@ -345,9 +412,10 @@ fun UnifiedSetRow(
                 VerticalGridDivider()
 
                 // --- VÆGT ---
-                val weightDisplay = if (activeInput?.setId == set.id && activeInput.type == AdjustType.WEIGHT) {
-                    activeInput.currentValue.ifEmpty { formatWeight(localWeight) }
-                } else formatWeight(localWeight)
+                val weightDisplay =
+                    if (activeInput?.setId == set.id && activeInput.type == AdjustType.WEIGHT) {
+                        activeInput.currentValue.ifEmpty { formatWeight(localWeight) }
+                    } else formatWeight(localWeight)
 
                 SwipeAdjustCell(
                     currentValue = localWeight,
@@ -359,15 +427,23 @@ fun UnifiedSetRow(
                     targetValue = targetWeight,
                     onValueChange = { new -> isDragging = true; localWeight = new },
                     onCommit = { commitChanges() },
-                    onTap = { onCellTap(exerciseId, set.id, AdjustType.WEIGHT, formatWeight(localWeight)) }
+                    onTap = {
+                        onCellTap(
+                            exerciseId,
+                            set.id,
+                            AdjustType.WEIGHT,
+                            formatWeight(localWeight)
+                        )
+                    }
                 )
 
                 VerticalGridDivider()
 
                 // --- REPS ---
-                val repsDisplay = if (activeInput?.setId == set.id && activeInput.type == AdjustType.REPS) {
-                    activeInput.currentValue.ifEmpty { localReps.toString() }
-                } else localReps.toString()
+                val repsDisplay =
+                    if (activeInput?.setId == set.id && activeInput.type == AdjustType.REPS) {
+                        activeInput.currentValue.ifEmpty { localReps.toString() }
+                    } else localReps.toString()
 
                 SwipeAdjustCell(
                     currentValue = localReps.toDouble(),
@@ -389,6 +465,7 @@ fun UnifiedSetRow(
                     activeInput?.setId == set.id && activeInput.type == AdjustType.RPE -> {
                         activeInput.currentValue.ifEmpty { localRpe?.let { formatRpe(it) } ?: "-" }
                     }
+
                     else -> localRpe?.let { formatRpe(it) } ?: "-"
                 }
 
@@ -402,7 +479,13 @@ fun UnifiedSetRow(
                     targetValue = targetRpe?.toDouble(),
                     onValueChange = { new -> isDragging = true; localRpe = new.toFloat() },
                     onCommit = { commitChanges() },
-                    onTap = { onCellTap(exerciseId, set.id, AdjustType.RPE, localRpe?.let { formatRpe(it) } ?: "") }
+                    onTap = {
+                        onCellTap(
+                            exerciseId,
+                            set.id,
+                            AdjustType.RPE,
+                            localRpe?.let { formatRpe(it) } ?: "")
+                    }
                 )
             }
         }
@@ -437,17 +520,22 @@ fun SwipeAdjustCell(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .fillMaxHeight() // 🔧 Sikrer at LazyColumn ikke stjæler scroll!
+            .fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .pointerInput(isCompleted) {
+            // Samlet håndtering – undgår konflikt mellem to pointerInput-modifiers
+            .pointerInput(isCompleted, isActive) {
                 if (isCompleted) return@pointerInput
+
+                // Tap-gesture med long press (virker altid på ikke-fuldførte celler)
                 detectTapGestures(
                     onTap = { onTap() },
                     onLongPress = { onLongPress?.invoke() }
                 )
             }
-            .pointerInput(isCompleted) {
-                if (isCompleted) return@pointerInput
+            .pointerInput(isActive, isCompleted) {
+                // Vertikal drag KUN når cellen er aktiv (efter tap)
+                if (!isActive || isCompleted) return@pointerInput
+
                 detectVerticalDragGestures(
                     onDragStart = {
                         dragStartValue = currentValue
@@ -455,7 +543,7 @@ fun SwipeAdjustCell(
                         lastStep = 0
                     },
                     onVerticalDrag = { change, dragAmount ->
-                        change.consume() // 🔧 Forhindrer at skærmen scroller op/ned mens vi trækker
+                        change.consume()
                         totalDrag += dragAmount
                         val steps = (-totalDrag / dragStepThresholdPx).toInt()
                         val newValue = (dragStartValue + steps * step).coerceIn(minValue, maxValue)
@@ -472,7 +560,7 @@ fun SwipeAdjustCell(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (showPlaceholder) formatDisplayValue(targetValue!!, step) else displayValue,
+                text = if (showPlaceholder) formatWeight(targetValue!!) else displayValue,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontFeatureSettings = "tnum",
                     fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
@@ -828,7 +916,14 @@ fun PostSessionFlashScreen(
                         )
                     }
                     summary.topLiftName?.let {
-                            Text("$it: +${String.format(Locale.US, "%.1f", summary.topLiftDelta)} kg e1RM",
+                        Text(
+                            "$it: +${
+                                String.format(
+                                    Locale.US,
+                                    "%.1f",
+                                    summary.topLiftDelta
+                                )
+                            } kg e1RM",
                             color = Color(0xFF16A34A),
                             fontWeight = FontWeight.Medium
                         )
@@ -969,15 +1064,22 @@ fun RatingSelector(
 }
 
 
-
-
 @Composable
 fun VerticalGridDivider() {
-    Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)))
+    Box(
+        Modifier
+            .width(1.dp)
+            .height(24.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    )
 }
 
 // 🆕 RENSEDE HJÆLPEFUNKTIONER (Kun ét sæt i bunden af filen)
 private fun formatRpe(rpe: Float): String =
     if (rpe % 1.0f == 0.0f) rpe.toInt().toString() else "%.1f".format(Locale.US, rpe)
-private fun formatWeight(weight: Double): String = if (weight % 1.0 == 0.0) weight.toInt().toString() else weight.toString()
-private fun formatDisplayValue(value: Double, step: Double): String = if (step >= 1.0) value.toInt().toString() else "%.1f".format(Locale.US, value)
+
+private fun formatWeight(weight: Double): String =
+    if (weight % 1.0 == 0.0) weight.toInt().toString() else weight.toString()
+
+private fun formatDisplayValue(value: Double, step: Double): String =
+    if (step >= 1.0) value.toInt().toString() else "%.1f".format(Locale.US, value)

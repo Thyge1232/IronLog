@@ -2,7 +2,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
@@ -46,6 +45,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,8 +61,8 @@ import com.example.mymenuapp.data.models.MuscleGroup
 @Composable
 fun ExerciseLibraryScreen(
     onBack: () -> Unit,
-    onExerciseClick: (Long) -> Unit,      // bruges når IKKE i selection mode
-    onBatchAdd: (List<Long>) -> Unit,    // batch return
+    onExerciseClick: (Long) -> Unit,
+    onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
@@ -69,7 +70,6 @@ fun ExerciseLibraryScreen(
     val selectedIds by viewModel.selectedIds.collectAsState()
     val selectionMode by viewModel.selectionMode.collectAsState()
     val listState = rememberLazyListState()
-
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -116,13 +116,9 @@ fun ExerciseLibraryScreen(
                             fontWeight = FontWeight.Black,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { viewModel.toggleSelectionMode(true) }) {
-                            Icon(Icons.Default.Checklist, null)
-                        }
                         IconButton(onClick = onAddExerciseClick) {
                             Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
                         }
-
                     }
                 }
 
@@ -238,8 +234,6 @@ fun ExerciseLibraryScreen(
             }
         }
     }
-
-
 }
 
 @Composable
@@ -279,6 +273,7 @@ fun MuscleGroupHeader(title: String, count: Int) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseLibraryRow(
     meta: ExerciseDao.ExerciseWithMeta,
@@ -290,11 +285,19 @@ fun ExerciseLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clickable { onClick() }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

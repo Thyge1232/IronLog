@@ -78,26 +78,39 @@ class LoggingRepository @Inject constructor(
         }
     }
     @Transaction
-    suspend fun createSessionFromTemplate(templateDayId: Long, date: LocalDate): Long {
+    suspend fun createSessionFromTemplate(
+        templateDayId: Long,
+        date: LocalDate,
+        forceOverwrite: Boolean = false
+    ): Long {
         return withContext(Dispatchers.IO) {
+            val existingWorkout = workoutDao.getWorkoutByDate(date)
+
+            if (existingWorkout != null) {
+                if (!forceOverwrite) {
+                    // Konflikt – VM’en viser en dialog i stedet for at kaste exception
+                    return@withContext -1L  // eller: thrower vi en custom exception? Vi bruger -1 som signal
+                }
+                // Brugeren valgte at overskrive: slet eksisterende workout helt
+                workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
+                // Fjern også workout-rækken for at undgå dubletter
+                workoutDao.deleteWorkoutById(existingWorkout.id)
+            }
+
+            // Opret ny workout og udfyld som før
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
             val slots = dayWithSlots.slots
 
-            val existingWorkout = workoutDao.getWorkoutByDate(date)
-            val workoutId = if (existingWorkout != null) {
-                workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
-                existingWorkout.id
-            } else {
-                workoutDao.insertPlannedWorkout(
-                    PlannedWorkout(
-                        scheduledDate = date,
-                        programId = dayWithSlots.day.programId,
-                        dayId = templateDayId,
-                        dayType = dayWithSlots.day.name,
-                        isCompleted = false
-                    )
+            val workoutId = workoutDao.insertPlannedWorkout(
+                PlannedWorkout(
+                    scheduledDate = date,
+                    programId = dayWithSlots.day.programId,
+                    dayId = templateDayId,
+                    dayType = dayWithSlots.day.name,
+                    isCompleted = false
                 )
-            }
+            )
+
 
             val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
 
