@@ -1,14 +1,18 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.local.FatigueTrendPoint
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
+import com.example.mymenuapp.data.repository.AnalyticsRepository.Session1RMPoint
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
+import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +26,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -33,6 +38,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 
@@ -54,7 +61,7 @@ data class AnalyticsUiState(
     val oneRMFirstDayIndex: Float = 0f,
     val fatigueFirstDayIndex: Float = 0f,
     val isLoading: Boolean = false,
-    val chartStartDate: java.time.LocalDate? = null,
+    val chartStartDate: LocalDate? = null,
     val volumeXItemPositions: List<Float> = emptyList(),
     val fatigueXItemPositions: List<Float> = emptyList(),
     val oneRMXItemPositions: List<Float> = emptyList(),
@@ -103,6 +110,25 @@ data class AnalyticsKpiData(
     val workoutCount: Int = 0,
     val fatiguePercent: Float = 0f
 )
+private data class OneRMPlotData(
+    val scatterX: List<Float>,
+    val scatterY: List<Float>,
+    val trendX: List<Float>,
+    val trendY: List<Float>,
+    val hasData: Boolean
+)
+private data class VolumePlotData(
+    val xs: List<Float>,
+    val ys: List<Float>,
+    val hasData: Boolean,
+    val weeks: Int,
+    val startDate: LocalDate
+)
+private data class FatiguePlotData(
+    val xs: List<Float>,
+    val ys: List<Float>,
+    val hasData: Boolean
+)
 
 sealed class AnalyticsEvent {
     data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
@@ -141,7 +167,6 @@ class AnalyticsViewModel @Inject constructor(
     private val _kpiData = MutableStateFlow(AnalyticsKpiData())
     val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
-    private val _isInitialLoading = MutableStateFlow(true)
     private val _isRefreshing = MutableStateFlow(false)
     private val _baselineActive = MutableStateFlow(false)
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -163,6 +188,8 @@ class AnalyticsViewModel @Inject constructor(
         setupInsightsFlow()
         setupMuscleHeatmapFlow()
         setupVolumeChartFlow()
+        setupOneRMChartFlow()
+        setupFatigueChartFlow()
         // Engangs-hentning
         viewModelScope.launch {
             loadBaselinePreference()
@@ -170,21 +197,210 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    private fun loadAvailableExercises() {
-        viewModelScope.launch {
-            try {
-                val exercises = withContext(Dispatchers.IO) {
-                    exerciseRepository.allExercises.first()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupOneRMChartFlow() {
+        // Fælles trigger, debounced som Volume
+        val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
+            SelectionInfo(
+                period = period,
+                exerciseId = exId,
+                startDate = LocalDate.now().minusWeeks(period.weeks.toLong())
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            )
+        }.debounce(150).distinctUntilChanged()
+
+        selectionFlow.flatMapLatest { sel ->
+            if (sel.exerciseId == null) flowOf(emptyList<Session1RMPoint>())
+            else analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks)
+        }.map { points ->
+            val period = _selectedPeriod.value
+            val startDate = LocalDate.now().minusWeeks(period.weeks.toLong())
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val periodDays = (period.weeks * 7).toFloat()
+            val alpha = if (period.weeks >= 52) 0.10f else 0.30f
+
+            val scatterX = mutableListOf<Float>()
+            val scatterY = mutableListOf<Float>()
+            val trendX = mutableListOf<Float>()
+            val trendY = mutableListOf<Float>()
+            var ema: Float? = null
+
+            points
+                .filter { !it.date.isBefore(startDate) }
+                .sortedBy { it.date }
+                .forEach { point ->
+                    val dayIdx = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
+                    if (dayIdx < 0f || dayIdx > periodDays) return@forEach
+
+                    scatterX.add(dayIdx)
+                    scatterY.add(point.raw1RM)
+
+                    val currentEma = if (ema == null) point.raw1RM
+                    else alpha * point.raw1RM + (1f - alpha) * ema!!
+                    ema = currentEma
+                    trendX.add(dayIdx)
+                    trendY.add(currentEma)
                 }
-                _allExercises.value = exercises
-                    .map { ExerciseOption(id = it.id, name = it.name) }
-                    .sortedBy { it.name }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Failed to load exercises: ${e.message}") }
-            }
-        }
+
+            OneRMPlotData(scatterX, scatterY, trendX, trendY, hasData = scatterY.isNotEmpty())
+        }.flowOn(Dispatchers.Default)
+            .onEach { plotData ->
+                if (plotData.hasData) {
+                    oneRMModelProducer.runTransaction {
+                        lineSeries {
+                            series(x = plotData.scatterX, y = plotData.scatterY)
+                            if (plotData.trendY.size >= 3)
+                                series(x = plotData.trendX, y = plotData.trendY)
+                        }
+                    }
+                    // chartStartDate EJ opdateret her – det er Volume's ansvar
+                } else {
+                    // Nulstil producer for at undgå zombie‑data
+                    oneRMModelProducer.runTransaction { lineSeries { } }
+                }
+                _uiState.update { it.copy(hasOneRMData = plotData.hasData) }
+                if (DEBUG_1RM) Log.d("IronLog/1RM", "1RM updated: ${plotData.scatterY.size} scatter, ${plotData.trendY.size} trend")
+            }.launchIn(viewModelScope)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupFatigueChartFlow() {
+        val selectionFlow = combine(
+            _selectedPeriod,
+            _selectedExercise
+        ) { period, exId ->
+            SelectionInfo(
+                period = period,
+                exerciseId = exId,
+                startDate = LocalDate.now()
+                    .minusWeeks(period.weeks.toLong())
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            )
+        }
+            .debounce(150)
+            .distinctUntilChanged()
+
+        selectionFlow
+            .flatMapLatest { sel ->
+                if (sel.exerciseId == null) {
+                    flowOf(emptyList<FatigueTrendPoint>())
+                } else {
+                    analyticsRepository.getFatigueTrend(
+                        sel.exerciseId,
+                        sel.period.weeks
+                    )
+                }
+            }
+            .map { points ->
+                val period = _selectedPeriod.value
+                val startDate = LocalDate.now()
+                    .minusWeeks(period.weeks.toLong())
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+                val isYearly = period.weeks >= 52
+
+                val xs = mutableListOf<Float>()
+                val ys = mutableListOf<Float>()
+
+                if (isYearly) {
+
+                    val monthlyAvg = points
+                        .filter { !it.date.isBefore(startDate) }
+                        .groupBy { YearMonth.from(it.date) }
+                        .mapValues { (_, monthPoints) ->
+                            monthPoints
+                                .map { it.fatiguePercent }
+                                .average()
+                                .toFloat()
+                        }
+
+                    val currentMonth = YearMonth.now()
+
+                    var lastKnownValue: Float? = null
+
+                    for (i in 11 downTo 0) {
+                        val targetMonth = currentMonth.minusMonths(i.toLong())
+
+                        val value = monthlyAvg[targetMonth]
+                            ?: lastKnownValue
+                            ?: 0f
+
+                        xs.add((11 - i).toFloat())   // ALTID 0..11
+                        ys.add(value)
+
+                        if (monthlyAvg[targetMonth] != null) {
+                            lastKnownValue = monthlyAvg[targetMonth]
+                        }
+                    }
+                } else {
+                    /*
+                        WEEK / MONTH:
+                        Behold daglige punkter
+                     */
+
+                    val periodDays = (period.weeks * 7).toFloat()
+
+                    points
+                        .filter { !it.date.isBefore(startDate) }
+                        .sortedBy { it.date }
+                        .forEach { point ->
+                            val dayIndex = ChronoUnit.DAYS
+                                .between(startDate, point.date)
+                                .toFloat()
+
+                            if (dayIndex in 0f..periodDays) {
+                                xs.add(dayIndex)
+                                ys.add(point.fatiguePercent.toFloat())
+                            }
+                        }
+                }
+
+                FatiguePlotData(
+                    xs = xs,
+                    ys = ys,
+                    hasData = ys.isNotEmpty()
+                )
+            }
+            .flowOn(Dispatchers.Default)
+            .onEach { plotData ->
+
+                if (plotData.hasData) {
+                    fatigueModelProducer.runTransaction {
+                        lineSeries {
+                            series(
+                                x = plotData.xs,
+                                y = plotData.ys
+                            )
+                        }
+                    }
+
+                    _kpiData.update {
+                        it.copy(
+                            fatiguePercent = plotData.ys.last()
+                        )
+                    }
+                } else {
+                    fatigueModelProducer.runTransaction {
+                        lineSeries { }
+                    }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        hasFatigueData = plotData.hasData
+                    )
+                }
+
+                if (DEBUG_1RM) {
+                    Log.d(
+                        "IronLog/Fatigue",
+                        "Fatigue updated: ${plotData.ys.size} pts"
+                    )
+                }
+            }
+            .launchIn(viewModelScope)
+    }
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupVolumeChartFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
@@ -235,6 +451,21 @@ class AnalyticsViewModel @Inject constructor(
             }
             _uiState.update { it.copy(hasVolumeData = plot.hasData, chartStartDate = plot.startDate) }
         }.launchIn(viewModelScope)
+    }
+
+    private fun loadAvailableExercises() {
+        viewModelScope.launch {
+            try {
+                val exercises = withContext(Dispatchers.IO) {
+                    exerciseRepository.allExercises.first()
+                }
+                _allExercises.value = exercises
+                    .map { ExerciseOption(id = it.id, name = it.name) }
+                    .sortedBy { it.name }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Failed to load exercises: ${e.message}") }
+            }
+        }
     }
 
     private fun setupExerciseFilterFlow() {
@@ -313,13 +544,6 @@ class AnalyticsViewModel @Inject constructor(
 
 
 
-    private data class VolumePlotData(
-        val xs: List<Float>,
-        val ys: List<Float>,
-        val hasData: Boolean,
-        val weeks: Int,
-        val startDate: LocalDate
-    )
 
 
 

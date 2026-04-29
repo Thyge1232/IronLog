@@ -20,10 +20,12 @@ interface AnalyticsDao {
         FROM set_inputs s
         JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
         JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseId AND s.isCompleted = 1 AND pw.scheduledDate < :startDate
+        WHERE pe.exerciseId = :exerciseId
+          AND pw.scheduledDate < :startDate
+          -- FJERNET: AND s.isCompleted = 1
     )
     SELECT 
-        date(pw.scheduledDate, 'weekday 1', '-7 days') as date, 
+        date(pw.scheduledDate, 'weekday 1', '-7 days') as date,
         MAX(s.estimated1RM) as sessionMax1RM,
         COALESCE((SELECT pr FROM historical_pr), MAX(s.estimated1RM)) as historicalPR,
         CASE 
@@ -35,12 +37,13 @@ interface AnalyticsDao {
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
     JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pe.exerciseId = :exerciseId AND pw.scheduledDate >= :startDate AND s.isCompleted = 1
+    WHERE pe.exerciseId = :exerciseId
+      AND pw.scheduledDate >= :startDate
+      -- FJERNET: AND s.isCompleted = 1
     GROUP BY date
     ORDER BY date ASC
 """)
     fun getFatigueTrend(exerciseId: Long, startDate: LocalDate): Flow<List<FatigueTrendPoint>>
-
     @Query(
         """
         SELECT * FROM planned_workouts 
