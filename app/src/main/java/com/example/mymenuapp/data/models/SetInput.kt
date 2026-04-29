@@ -10,9 +10,8 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "set_inputs",
     indices = [
-        Index(value = ["plannedExerciseId"]),
-        Index(value = ["isCompleted"]),
-        Index(value = ["setGroupId"])
+        Index(value = ["plannedExerciseId", "isCompleted", "createdAt"])
+
     ],
     foreignKeys = [ForeignKey(
         entity = PlannedExercise::class,

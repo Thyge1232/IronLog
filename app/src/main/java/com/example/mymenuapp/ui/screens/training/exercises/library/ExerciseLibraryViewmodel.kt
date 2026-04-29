@@ -90,10 +90,13 @@ class ExerciseLibraryViewModel @Inject constructor(
         if (!enabled) _selectedIds.value = emptySet()
     }
 
-    fun toggleExerciseSelection(exerciseId: Long) {
-        if (!_selectionMode.value) return
+    fun toggleExerciseSelection(id: Long, isSwapMode: Boolean = false) {
         _selectedIds.update { current ->
-            if (current.contains(exerciseId)) current - exerciseId else current + exerciseId
+            when {
+                isSwapMode    -> setOf(id)          // enkelt valg, ingen afmarkering
+                id in current -> current - id
+                else          -> current + id
+            }
         }
     }
 

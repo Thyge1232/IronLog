@@ -60,9 +60,9 @@ fun DateStrip(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(38.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp)
+        contentPadding = PaddingValues(horizontal = 7.dp)
     ) {
         items(dates, key = { it.toString() }) { date ->
             val isSelected = date == selectedDate

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -56,10 +57,21 @@ class UserPreferencesRepository @Inject constructor(
         )
     }
 
-    suspend fun setTimerSoundEnabled(enabled: Boolean) {
+    // Preferences Key
+    private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
+
+    fun getAiSelectedExercises(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
+        prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+
+    suspend fun saveAiSelectedExercises(ids: Set<Long>) {
         context.dataStore.edit { prefs ->
-            prefs[TIMER_SOUND_ENABLED_KEY] = enabled
+            prefs[AI_SELECTED_EXERCISES] = ids.map { it.toString() }.toSet()
         }
+    }
+
+    suspend fun setTimerSoundEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[TIMER_SOUND_ENABLED_KEY] = enabled }
     }
 
 

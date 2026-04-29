@@ -20,9 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.take
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
@@ -38,6 +42,7 @@ sealed interface EmptyWorkoutAction {
 @Composable
 fun WorkoutSessionScreen(
     pageState: WorkoutPageState,
+    activeFocusTarget: FocusTarget?,
     isToday: Boolean,
     restTimerDuration: Int,
     barbellWeight: Double,
@@ -80,6 +85,26 @@ fun WorkoutSessionScreen(
     }
 
     val bottomPadding = if (activeInput != null) 320.dp else 16.dp
+    val density = LocalDensity.current
+    val focusScrollOffsetPx = remember { with(density) { -150.dp.toPx().toInt() } }
+
+    LaunchedEffect(activeFocusTarget) {
+        val target = activeFocusTarget ?: return@LaunchedEffect
+        if (activeInput != null) return@LaunchedEffect // Input-Guard: Afbryd scroll hvis brugeren taster
+
+        // Ekspander øvelsen hvis kollapset
+        if (expandedStates[target.exerciseId] != true) {
+            expandedStates[target.exerciseId] = true
+        }
+
+        // Deterministisk scroll: Vent til layoutet kender elementet
+        snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
+            .filter { it != -1 }
+            .take(1)
+            .collect { index ->
+                lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
+            }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
 
@@ -121,6 +146,7 @@ fun WorkoutSessionScreen(
                                 isExpanded = isExpanded,
                                 onToggleExpand = { expanded -> expandedStates[exerciseId] = expanded },
                                 activeInput = activeInput,
+                                activeFocusTarget = activeFocusTarget, // 🆕 TILFØJET HER
                                 onCellTap = onCellTap,
                                 barbellWeight = barbellWeight,
                                 onLogSet = onLogSet,

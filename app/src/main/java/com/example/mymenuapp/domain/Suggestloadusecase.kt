@@ -28,27 +28,24 @@ class SuggestLoadUseCase @Inject constructor(
         exerciseId: Long,
         targetReps: Int,
         targetRpe: Float,
-        readinessScore: Int? = null
+        readinessScore: Int? = null,
+        incrementKg: Float = 2.5f   // Tilføj denne parameter
     ): Result? {
-        val pr = workoutRepository.getPersonalRecordForExercise(exerciseId)
-            ?: return null
-
+        val pr = workoutRepository.getPersonalRecordForExercise(exerciseId) ?: return null
         if (pr <= 0.0) return null
 
-        // 1. Konvertér targetRpe (Float) til targetRir (Int)
         val targetRir = (10f - targetRpe).roundToInt().coerceAtLeast(0)
+        val effectiveReps = (targetReps + targetRir).coerceIn(1, 10)
 
-        // 2. Beregn Base Suggestion
-        val effectiveReps = (targetReps + targetRir).coerceIn(1, 30)
-        val baseWeightUnrounded = pr * (1.0278 - 0.0278 * effectiveReps)
-        val baseWeight = floor(baseWeightUnrounded / 2.5) * 2.5
+        // Brug centraliseret load-estimering
+        val baseWeightUnrounded = OneRMCalculator.estimateLoad(pr, effectiveReps)
+        val baseWeight = floor(baseWeightUnrounded / incrementKg) * incrementKg
 
-        // 3. Beregn Readiness Justering
+        // Readiness justering (same logic)
         val score = readinessScore ?: 7
         val adjustmentFactor = (score - 7) * 0.015
         val adjustedWeightUnrounded = baseWeight * (1 + adjustmentFactor)
-        val adjustedWeight = floor(adjustedWeightUnrounded / 2.5) * 2.5
-
+        val adjustedWeight = floor(adjustedWeightUnrounded / incrementKg) * incrementKg
         // 4. Beregn Confidence
         val sessionCount = workoutRepository.getSessionCountForExercise(exerciseId)
         val confidence = when {

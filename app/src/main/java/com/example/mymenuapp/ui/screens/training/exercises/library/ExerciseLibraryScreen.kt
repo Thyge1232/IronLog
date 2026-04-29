@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -64,12 +66,17 @@ fun ExerciseLibraryScreen(
     onExerciseClick: (Long) -> Unit,
     onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
+    isSwapMode: Boolean = false,
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val selectionMode by viewModel.selectionMode.collectAsState()
     val listState = rememberLazyListState()
+
+    LaunchedEffect(Unit) {
+        if (isSwapMode) viewModel.toggleSelectionMode(true)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -82,11 +89,14 @@ fun ExerciseLibraryScreen(
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { viewModel.toggleSelectionMode(false) }) {
+                        IconButton(onClick = {
+                            if (isSwapMode) onBack()
+                            else viewModel.toggleSelectionMode(false)
+                        }) {
                             Icon(Icons.Default.Close, null)
                         }
                         Text(
-                            text = "${selectedIds.size} selected",
+                            text = if (isSwapMode) "Select exercise to swap in" else "${selectedIds.size} selected",
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
@@ -97,7 +107,17 @@ fun ExerciseLibraryScreen(
                             },
                             enabled = selectedIds.isNotEmpty()
                         ) {
-                            Text("ADD (${selectedIds.size})")
+                            if (isSwapMode) {
+                                Icon(
+                                    Icons.Default.SwapHoriz,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("SWAP")
+                            } else {
+                                Text("ADD (${selectedIds.size})")
+                            }
                         }
                     }
                 } else {
@@ -179,9 +199,11 @@ fun ExerciseLibraryScreen(
             }
         }
     ) { innerPadding ->
-        Box(modifier = Modifier
-            .padding(innerPadding)
-            .fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
             if (uiState.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else if (uiState.groupedExercises.isEmpty()) {
@@ -203,7 +225,6 @@ fun ExerciseLibraryScreen(
                                 count = exercises.size
                             )
                         }
-
                         items(
                             items = exercises,
                             key = { it.exercise.id }
@@ -212,19 +233,36 @@ fun ExerciseLibraryScreen(
                                 meta = meta,
                                 selectionMode = selectionMode,
                                 isSelected = selectedIds.contains(meta.exercise.id),
-                                onToggleSelection = { viewModel.toggleExerciseSelection(meta.exercise.id) },
+                                onToggleSelection = {
+                                    viewModel.toggleExerciseSelection(
+                                        id = meta.exercise.id,
+                                        isSwapMode = isSwapMode
+                                    )
+                                },
                                 onDelete = { viewModel.deleteExercise(meta.exercise.id) },
                                 onLongClick = {
-                                    if (!selectionMode) {
+                                    if (!selectionMode && !isSwapMode) {
                                         viewModel.toggleSelectionMode(true)
-                                        viewModel.toggleExerciseSelection(meta.exercise.id)
+                                        viewModel.toggleExerciseSelection(
+                                            id = meta.exercise.id,
+                                            isSwapMode = false
+                                        )
                                     }
                                 },
                                 onClick = {
-                                    if (selectionMode) {
-                                        viewModel.toggleExerciseSelection(meta.exercise.id)
-                                    } else {
-                                        onExerciseClick(meta.exercise.id)
+                                    when {
+                                        isSwapMode -> {
+                                            // Single-tap direkte confirm i swap-mode
+                                            viewModel.toggleExerciseSelection(
+                                                id = meta.exercise.id,
+                                                isSwapMode = true
+                                            )
+                                        }
+                                        selectionMode -> viewModel.toggleExerciseSelection(
+                                            id = meta.exercise.id,
+                                            isSwapMode = false
+                                        )
+                                        else -> onExerciseClick(meta.exercise.id)
                                     }
                                 }
                             )

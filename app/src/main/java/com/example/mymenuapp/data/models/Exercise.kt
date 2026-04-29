@@ -17,7 +17,8 @@ data class Exercise(
     val isDeleted: Boolean = false,
     val movementPattern: String? = null,
     val brand: String? = null,
-    val preferredIncrementKg: Float = 2.5f
+    val preferredIncrementKg: Float = 2.5f,
+    val sledWeightKg: Double = 0.0
 )
 
 enum class MuscleGroup {

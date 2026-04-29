@@ -1,17 +1,14 @@
 package com.example.mymenuapp.nav
 
-
+import android.util.Log
 import androidx.compose.foundation.layout.padding
-
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -39,11 +36,12 @@ fun TrainingProgramNavHost(
         startDestination = Screen.WorkoutUnified,
         modifier = modifier
     ) {
-        // LOG
+        // ── LOG ──────────────────────────────────────────────────────────────
         composable<Screen.WorkoutUnified> { backStackEntry ->
             val viewModel: WorkoutSessionViewModel = hiltViewModel()
             val savedStateHandle = backStackEntry.savedStateHandle
 
+            // Scroll-to-top trigger (uændret)
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow("scroll_to_top_trigger", 0L)
                     .collectLatest { timestamp ->
@@ -51,20 +49,44 @@ fun TrainingProgramNavHost(
                     }
             }
 
+            // Modtag resultat fra ExerciseLibrary — håndterer både add og swap
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow<List<Long>?>("selected_exercises", null)
+                    .collectLatest { ids ->
+                        Log.d("SwapDebug", "selected_exercises received: $ids")
+                        if (ids.isNullOrEmpty()) return@collectLatest
+                        savedStateHandle.remove<List<Long>>("selected_exercises")
+                        val swapId = savedStateHandle.get<Long>("swapping_planned_id")
+                        Log.d("SwapDebug", "swapId=$swapId, routing to ${if (swapId != null && swapId != -1L) "confirmSwap" else "addExercises"}")
+                        savedStateHandle.remove<Long>("swapping_planned_id")
+
+
+                        if (swapId != null && swapId != -1L) {
+                            // Swap-mode: erstat én øvelse, bevar sæt
+                            viewModel.confirmSwapFromLibrary(
+                                plannedExerciseId = swapId,
+                                newTemplateId = ids.first(),
+                                date = LocalDate.now()
+                            )
+                        } else {
+                            // Add-mode: tilføj øvelser til workout
+                            viewModel.addExercisesToWorkout(ids, LocalDate.now())
+                        }
+                    }
+            }
+
             WorkoutCalendarScreen(
                 initialDate = LocalDate.now(),
                 viewModel = viewModel,
                 onNavigateToSwap = { plannedExerciseId ->
-                    navController.currentBackStackEntry?.savedStateHandle?.set(
-                        "swapping_planned_id",
-                        plannedExerciseId
-                    )
+                    Log.d("SwapDebug", "onNavigateToSwap called: plannedExerciseId=$plannedExerciseId")
+                    backStackEntry.savedStateHandle.set("swapping_planned_id", plannedExerciseId)
                     navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                 }
             )
         }
 
-        // PROGRAMS
+        // ── PROGRAMS ─────────────────────────────────────────────────────────
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
                 onBack = { navController.popBackStack() },
@@ -79,13 +101,14 @@ fun TrainingProgramNavHost(
 
         composable<Screen.ProgramOverview> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ProgramOverview>()
-            val parentEntry = remember(backStackEntry) {
-                navController.getBackStackEntry<Screen.ProgramList>()
-            }
-            val viewModel: ProgramBuilderViewModel = hiltViewModel(parentEntry)
+            val viewModel: ProgramBuilderViewModel = hiltViewModel()
 
             LaunchedEffect(route.programId) {
-                if (route.programId != -1L) viewModel.loadProgram(route.programId)
+                if (route.programId != -1L) {
+                    viewModel.loadProgram(route.programId)
+                } else {
+                    viewModel.resetForNewProgram()
+                }
             }
 
             ProgramBuilderScreen(
@@ -98,8 +121,7 @@ fun TrainingProgramNavHost(
             )
         }
 
-
-        // ANALYTICS
+        // ── ANALYTICS ────────────────────────────────────────────────────────
         composable<Screen.Analytics> {
             AnalyticsScreen(onBack = { navController.popBackStack() })
         }
@@ -108,13 +130,10 @@ fun TrainingProgramNavHost(
             AiExportScreen(onBack = { navController.popBackStack() })
         }
 
+        // ── MORE ─────────────────────────────────────────────────────────────
         composable<Screen.More> {
-            val scope = rememberCoroutineScope()
             val snackbarHostState = remember { SnackbarHostState() }
-
-            Scaffold(
-                snackbarHost = { SnackbarHost(snackbarHostState) }
-            ) { paddingValues ->
+            Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { paddingValues ->
                 MoreScreen(
                     modifier = Modifier.padding(paddingValues),
                     onNavigateToLibrary = {
@@ -122,14 +141,15 @@ fun TrainingProgramNavHost(
                     },
                     onNavigateToSettings = { navController.navigate(Screen.Settings) },
                     onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
-
                 )
             }
         }
 
+        // ── EXERCISE LIBRARY ─────────────────────────────────────────────────
         composable<Screen.ExerciseLibrary> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ExerciseLibrary>()
             ExerciseLibraryScreen(
+                isSwapMode = route.isSelectionMode,
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {
@@ -137,18 +157,21 @@ fun TrainingProgramNavHost(
                     }
                 },
                 onBatchAdd = { selectedIds ->
+                    Log.d("SwapDebug", "onBatchAdd called: $selectedIds, isSelectionMode=${route.isSelectionMode}")
                     if (route.isSelectionMode) {
-                        navController.previousBackStackEntry?.savedStateHandle?.set(
-                            "selected_exercises",
-                            selectedIds
-                        )
+                        navController.previousBackStackEntry?.savedStateHandle?.set("selected_exercises", selectedIds)
+                        Log.d("SwapDebug", "set selected_exercises on previousBackStackEntry")
                         navController.popBackStack()
                     }
+
                 },
-                onAddExerciseClick = { navController.navigate(Screen.EditExercise(exerciseId = -1L)) }
+                onAddExerciseClick = {
+                    navController.navigate(Screen.EditExercise(exerciseId = -1L))
+                }
             )
         }
 
+        // ── EDIT EXERCISE ─────────────────────────────────────────────────────
         composable<Screen.EditExercise> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.EditExercise>()
             EditExerciseScreen(
@@ -156,8 +179,5 @@ fun TrainingProgramNavHost(
                 onBack = { navController.popBackStack() }
             )
         }
-
-
-
     }
 }

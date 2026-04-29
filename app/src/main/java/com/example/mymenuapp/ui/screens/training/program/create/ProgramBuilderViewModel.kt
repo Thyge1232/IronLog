@@ -103,6 +103,10 @@ class ProgramBuilderViewModel @Inject constructor(
     private val _snackbarEvent = MutableSharedFlow<String>()
     val snackbarEvent = _snackbarEvent.asSharedFlow()
 
+    fun resetForNewProgram() {
+        autoSaveJob?.cancel()
+        _uiState.value = ProgramBuilderUiState() // blank slate
+    }
     // Finder slot IDs og swapper dem, uanset list-indekser. Sikrer at det sker internt på samme dag.
     fun reorderExerciseByKey(fromSlotId: Long, toSlotId: Long) {
         if (fromSlotId == toSlotId) return

@@ -1,11 +1,20 @@
 package com.example.mymenuapp.data.models
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.LocalDate
 
 
-@Entity(tableName = "planned_workouts")
+@Entity(
+    tableName = "planned_workouts",
+    indices = [
+        Index(
+            value = ["scheduledDate", "isCompleted"],
+            name = "idx_pw_date_completed"
+        )
+                ]
+)
 data class PlannedWorkout(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val scheduledDate: LocalDate,

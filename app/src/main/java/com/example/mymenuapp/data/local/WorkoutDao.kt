@@ -86,6 +86,8 @@ interface WorkoutDao {
     @Query("UPDATE planned_exercises SET exerciseId = :newExerciseId WHERE id = :plannedExerciseId")
     suspend fun updateExerciseTemplate(plannedExerciseId: Long, newExerciseId: Long)
 
+
+
     @Query(
         """
         SELECT * FROM planned_workouts 

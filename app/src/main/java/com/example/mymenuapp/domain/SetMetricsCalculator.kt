@@ -1,25 +1,21 @@
 package com.example.mymenuapp.domain
 
-
+// ============================================================
+// SetMetricsCalculator.kt — opdaterede signaturer
+// ============================================================
 object SetMetricsCalculator {
 
-    fun estimatedOneRM(weight: Double, reps: Int): Double {
-        if (weight <= 0.0 || reps <= 0) return 0.0
-        if (reps > 10) return 0.0
-        return weight / (1.0278 - 0.0278 * reps)
-    }
+    fun estimatedOneRM(weight: Double, reps: Int, rpe: Float? = null): Double =
+        OneRMCalculator.estimate1RM(weight, reps, rpe)
 
-    fun volume(weight: Double, reps: Int): Double {
-        if (weight <= 0.0 || reps <= 0) return 0.0
-        return weight * reps
-    }
+    fun volume(weight: Double, reps: Int): Double =
+        if (weight <= 0.0 || reps <= 0) 0.0 else weight * reps
 
     data class Metrics(val volume: Double, val estimated1RM: Double)
 
-    fun calculate(weight: Double, reps: Int): Metrics {
-        return Metrics(
-            volume(weight, reps),
-            estimatedOneRM(weight, reps))
-
-    }
+    fun calculate(weight: Double, reps: Int, rpe: Float? = null): Metrics =
+        Metrics(
+            volume = volume(weight, reps),
+            estimated1RM = estimatedOneRM(weight, reps, rpe)
+        )
 }

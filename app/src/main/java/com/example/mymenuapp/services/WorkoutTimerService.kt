@@ -6,16 +6,21 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.example.mymenuapp.R
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimerManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,25 +28,66 @@ import javax.inject.Inject
 class WorkoutTimerService : Service() {
 
     @Inject
-    lateinit var timerManager: TimerManager   // ✅ Direkte klasse, ikke interface
+    lateinit var timerManager: TimerManager
+    @Inject
+    lateinit var userPrefsRepository: UserPreferencesRepository
 
-    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var timerJob: Job? = null
 
-    private val NOTIFICATION_ID = 142
-    private val CHANNEL_ID = "workout_timer_channel"
+    private lateinit var soundPool: SoundPool
+    private var beepSoundId = 0
+    private var isSoundEnabled = true
+    private var isSoundLoaded = false
+
+    companion object {
+        private const val NOTIFICATION_ID = 142
+        private const val CHANNEL_ID = "workout_timer_channel"
+    }
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification(0))
 
+        // ALARM-kanal for at trænge igennem lydløs
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        soundPool = SoundPool.Builder()
+            .setMaxStreams(1)
+            .setAudioAttributes(attrs)
+            .build()
+
+        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0) {
+                Log.d("IronLog", "Lydfil loadet (ID: $sampleId)")
+                isSoundLoaded = true
+            }
+        }
+        beepSoundId = soundPool.load(this, R.raw.timer_beep, 1)
+
+        createNotificationChannel()
+
+        // Lyt til timer-færdig → afspil lyd og stop servicen
         serviceScope.launch {
-            timerManager.timerState.collectLatest { state ->
+            timerManager.onTimerFinished.collect {
+                if (isSoundEnabled && beepSoundId != 0) {
+                    Log.d("IronLog", "PLAY BEEP -> sampleId=$beepSoundId")
+                    soundPool.play(beepSoundId, 1f, 1f, 1, 0, 1f)
+                }
+                // Vis "Time's up!" notifikation i 3 sekunder før stop
+                updateNotification(0) // 0 = færdig
+                delay(3000)
+                stopSelf()
+            }
+        }
+
+        // Opdater notifikationen hver gang timerState ændres (typisk hvert sekund)
+        serviceScope.launch {
+            timerManager.timerState.collect { state ->
                 if (state.isRunning) {
                     updateNotification(state.secondsRemaining)
-                } else {
-                    stopSelf()
                 }
             }
         }
@@ -51,8 +97,8 @@ class WorkoutTimerService : Service() {
         when (intent?.action) {
             "ACTION_START" -> {
                 val seconds = intent.getIntExtra("SECONDS", 120)
-                timerManager.setTime(seconds)
                 startTimerLoop()
+                startForeground(NOTIFICATION_ID, buildNotification(seconds))
             }
             "ACTION_ADD_30S" -> timerManager.addTime(30)
             "ACTION_SKIP" -> {
@@ -66,12 +112,10 @@ class WorkoutTimerService : Service() {
     private fun startTimerLoop() {
         timerJob?.cancel()
         timerJob = serviceScope.launch {
-            while (timerManager.timerState.value.isRunning &&
-                timerManager.timerState.value.secondsRemaining > 0) {
+            while (timerManager.timerState.value.isRunning) {
                 delay(1000)
                 timerManager.tick()
             }
-            stopSelf()
         }
     }
 
@@ -81,7 +125,11 @@ class WorkoutTimerService : Service() {
     }
 
     private fun buildNotification(seconds: Int): android.app.Notification {
-        val timeString = String.format("%d:%02d", seconds / 60, seconds % 60)
+        val timeString = if (seconds > 0) {
+            String.format("%d:%02d", seconds / 60, seconds % 60)
+        } else {
+            "Time's up!"
+        }
 
         val addPendingIntent = PendingIntent.getService(
             this, 1,
@@ -95,11 +143,11 @@ class WorkoutTimerService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Rest Timer")
+            .setContentTitle(if (seconds > 0) "Rest Timer" else "Rest finished")
             .setContentText(timeString)
             .setSmallIcon(android.R.drawable.ic_menu_today)
             .setOnlyAlertOnce(true)
-            .setOngoing(true)
+            .setOngoing(seconds > 0)               // færdig = ikke ongoing
             .addAction(android.R.drawable.ic_input_add, "+30s", addPendingIntent)
             .addAction(android.R.drawable.ic_media_next, "Skip", skipPendingIntent)
             .build()
@@ -118,6 +166,8 @@ class WorkoutTimerService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        timerJob?.cancel()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        serviceScope.cancel()
+        soundPool.release()
     }
 }

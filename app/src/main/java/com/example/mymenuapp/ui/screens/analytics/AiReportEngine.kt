@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import java.time.LocalDate
+// ✅ FJERNEDE: import androidx.compose.material3.DatePickerDefaults.dateFormatter
+import com.example.mymenuapp.domain.OneRMCalculator
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -9,8 +10,6 @@ import kotlin.math.roundToInt
 @Singleton
 class AiReportEngine @Inject constructor() {
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-
     data class ActiveProgramContext(
         val name: String,
         val blockType: com.example.mymenuapp.domain.BlockType,
@@ -18,121 +17,150 @@ class AiReportEngine @Inject constructor() {
         val scheme: String
     )
 
-    fun generateCsv(
+    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private fun Double.fmt() = String.format(java.util.Locale.US, "%.1f", this)
+    private fun Float.fmt() = String.format(java.util.Locale.US, "%.1f", this)
+
+    fun generatePrompt(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         config: ExportConfig,
-        activeProgram: ActiveProgramContext? = null
-    ): String {
-        val sb = StringBuilder()
+        activeProgram: ActiveProgramContext?,
+        weeklyVolume: Map<Int, WeeklyVolumeData>
+    ): Pair<String, Int> {
+        val builder = StringBuilder()
 
-        // Program‑kontekst som kommentar
+        // 1. SYSTEM INSTRUCTIONS
+        builder.appendLine("### SYSTEM INSTRUCTIONS\nYou are a world-class strength coach. Analyze provided data strictly. Treat (est. RPE9) as historical approximations.\n")
+
+        // 2. PROGRAM CONTEXT
         if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
-            sb.appendLine("# Program: ${escapeCsv(activeProgram.name)} | Block: ${escapeCsv(activeProgram.blockType.displayName)} (Week ${activeProgram.week}) | Scheme: ${escapeCsv(activeProgram.scheme)}")
+            builder.appendLine("### ACTIVE PROGRAM")
+            builder.appendLine("- Program: ${activeProgram.name}")
+            builder.appendLine("- Block: ${activeProgram.blockType.displayName} (Week ${activeProgram.week})")
+            builder.appendLine("- Scheme: ${activeProgram.scheme}\n")
         }
-        sb.appendLine("date;exercise;setNumber;weight;reps;rpe;estimated1RM;volume;sleep;stress;sessionRPE;painLevel;painLocation;note")
 
+        // 3. EXECUTIVE SUMMARY
+        if (weeklyVolume.isNotEmpty() && MetricType.VOLUME in config.includedMetrics) {
+            builder.appendLine("### EXECUTIVE SUMMARY (Weekly Hard Sets)")
+            builder.appendLine("> Weighted: Primary (1.0), Secondary (0.5)")
+            weeklyVolume.toSortedMap().forEach { (week, data) ->
+                val rpeInfo = data.avgRpe?.let { " (Avg RPE: ${it.fmt()} - logged only)" } ?: ""
+                val stats = data.muscleVolumes.entries
+                    .filter { it.value > 0 }
+                    .sortedByDescending { it.value }
+                    .joinToString(", ") { "${it.key}: ${it.value.fmt()}" }
+                if (stats.isNotEmpty()) builder.appendLine("- Week $week: $stats$rpeInfo")
+            }
+            builder.appendLine()
+        }
+
+        // 4. TRAINING LOG
+        val globalMaxMap = calculateGlobalMax(workouts)
+        builder.appendLine("### TRAINING LOG")
         workouts.forEach { w ->
-            val date = w.workout.scheduledDate.toString()
+            val hasCompletedWork = w.exercises.any { it.sets.any { s -> s.isCompleted } }
+            if (!hasCompletedWork) return@forEach
+
+            builder.appendLine("## ${w.workout.scheduledDate.format(dateFormatter)}")
+
+            // Conditional Recovery Info
+            if (MetricType.RECOVERY in config.includedMetrics) {
+                val parts = listOfNotNull(
+                    w.workout.sleepQuality?.let { "Sleep: $it/10" },
+                    w.workout.lifeStress?.let { "Stress: $it/10" },
+                    w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" }
+                )
+                if (parts.isNotEmpty()) builder.appendLine("> ${parts.joinToString(", ")}")
+            }
+
             w.exercises.forEach { ex ->
-                ex.sets.filter { it.isCompleted }.forEach { set ->
-                    sb.append("$date;")
-                    // Bevarer det oprindelige fallback for ukendte øvelser
-                    sb.append("${escapeCsv(ex.exerciseName.ifEmpty { "Ex${ex.exercise.exerciseId}" })};")
-                    sb.append("${set.setNumber};")
-                    sb.append("${set.weight};")
-                    sb.append("${set.reps};")
-                    sb.append("${set.rpe ?: ""};")
-                    sb.append("${set.estimated1RM};")
-                    sb.append("${set.volume};")
-                    sb.append("${w.workout.sleepQuality ?: ""};")
-                    sb.append("${w.workout.lifeStress ?: ""};")
-                    sb.append("${w.workout.sessionFatigueRating ?: ""};")
-                    sb.append("${set.painLevel ?: ""};")
-                    sb.append("${escapeCsv(set.painLocation)};")
-                    sb.append(escapeCsv(set.note))
-                    sb.appendLine()
+                val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
+                // Sanity Filter: 40% threshold, beskytter 0kg og små vægte (<15kg)
+                val validSets = ex.sets.filter {
+                    it.isCompleted && (it.weight >= (exMax * 0.4) || it.weight == 0.0 || exMax < 15.0)
+                }
+
+                if (validSets.isNotEmpty()) {
+                    builder.append("- ${ex.exerciseName}: ")
+                    val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
+                    val setStrings = grouped.map { (key, list) ->
+                        val (weight, reps, rpe) = key
+                        val rir = if (rpe != null) (10f - rpe).toInt().coerceAtLeast(0) else 1
+                        val e1rm = com.example.mymenuapp.domain.OneRMCalculator.estimate1RM(weight, reps + rir)
+
+                        // Low-rep Guard for historisk data
+                        val e1rmStr = when {
+                            rpe != null -> " (e1RM: ${e1rm.fmt()})"
+                            reps >= 5 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
+                            else -> ""
+                        }
+                        val prefix = if (list.size > 1) "${list.size}x " else ""
+                        "$prefix${weight.fmt()}kg x $reps @${rpe?.fmt() ?: "-"}$e1rmStr"
+                    }
+                    builder.append(setStrings.joinToString(", "))
+                    builder.appendLine()
                 }
             }
+            builder.appendLine()
         }
-        return sb.toString()
+
+        // 5. STRENGTH TRENDS
+        if (MetricType.STRENGTH_TREND in config.includedMetrics) {
+            appendStrengthTrendSection(builder, workouts, config.strengthTrendExerciseIds)
+        }
+
+        builder.appendLine("### TASK\n${config.focus.specificQuestion}")
+        val prompt = builder.toString()
+        return prompt to (prompt.length / 3.0).toInt()
     }
 
-
-    private fun appendInsightSection(
-        builder: StringBuilder,
-        workouts: List<WorkoutWithExercisesAndSetsManual>,
-        config: ExportConfig
-    ) {
-        val totalVolume = workouts.sumOf { w ->
-            w.exercises.sumOf { e -> e.sets.filter { it.isCompleted }.sumOf { it.volume } }
-        }
-        val totalSessions = workouts.size
-        val avgVolumePerSession = if (totalSessions > 0) totalVolume / totalSessions else 0.0
-
-        builder.appendLine("**Aggregated Metrics:**")
-        builder.appendLine("- Total volume: ${"%.0f".format(totalVolume)} kg")
-        builder.appendLine("- Avg volume/session: ${"%.0f".format(avgVolumePerSession)} kg")
-        builder.appendLine("- Sessions: $totalSessions")
-
-        // Top e1RM per exercise (brug exerciseId som placeholder – i praksis bør du slå navne op)
-        val bestE1RM = mutableMapOf<String, Double>()
-        workouts.forEach { w ->
-            w.exercises.forEach { e ->
-                val exerciseName = e.exerciseName.ifEmpty { "Exercise ${e.exercise.exerciseId}" }
-                val maxE1RM =
-                    e.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
-                if (maxE1RM > (bestE1RM[exerciseName] ?: 0.0)) {
-                    bestE1RM[exerciseName] = maxE1RM
-                }
-            }
-        }
-        if (bestE1RM.isNotEmpty()) {
-            builder.appendLine("\n**Best e1RM this period:**")
-            bestE1RM.entries.sortedByDescending { it.value }.take(5).forEach { (name, e1rm) ->
-                builder.appendLine("- $name: ${"%.1f".format(e1rm)} kg")
-            }
-        }
-        builder.appendLine()
-    }
+    // ─── HJÆLPEFUNKTIONER (
 
     private fun appendWorkoutSection(
         builder: StringBuilder,
         workout: WorkoutWithExercisesAndSetsManual,
-        config: ExportConfig
+        config: ExportConfig,
+        globalMaxMap: Map<Long, Double>
     ) {
         val w = workout.workout
-        builder.appendLine("### ${w.scheduledDate.format(dateFormatter)}")
+        builder.appendLine("## ${w.scheduledDate.format(dateFormatter)}")
+
         if (MetricType.RECOVERY in config.includedMetrics) {
-            builder.appendLine("> Sleep: ${w.sleepQuality ?: "?"}/10, Stress: ${w.lifeStress ?: "?"}/10, Session RPE: ${w.sessionFatigueRating ?: "?"}/10")
+            builder.appendLine("> Sleep: ${w.sleepQuality ?: "?"}/10, Stress: ${w.lifeStress ?: "?"}/10")
         }
 
         workout.exercises.forEach { ex ->
-            val exerciseName = ex.exerciseName.ifEmpty { "Exercise ${ex.exercise.exerciseId}" }
-            val completedSets = ex.sets.filter { it.isCompleted }
+            val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
 
-            // 🆕 Vis øvelsen selvom den ikke blev udført (vigtig kontekst til AI)
-            if (completedSets.isEmpty()) {
-                builder.appendLine("- $exerciseName: [NO SETS COMPLETED]")
-                return@forEach
+            // SANITY FILTER: 20kg Absolute Floor + 40% Threshold
+            val validSets = ex.sets.filter { set ->
+                val isBodyweight = set.weight == 0.0
+                val passesThreshold = set.weight >= (exMax * 0.4)
+                val passesFloor = exMax >= 20.0
+                set.isCompleted && (isBodyweight || (passesThreshold && passesFloor))
             }
 
-            val topSet = if (config.granularity == Granularity.SUMMARY) {
-                listOfNotNull(completedSets.maxByOrNull { it.volume })
-            } else {
-                completedSets
-            }
+            if (validSets.isNotEmpty()) {
+                builder.append("- ${ex.exerciseName}: ")
 
-            topSet.forEach { set ->
-                builder.append(
-                    "- $exerciseName: ${set.weight}kg × ${set.reps} @${set.rpe ?: "-"} (e1RM: ${"%.1f".format(set.estimated1RM)})"
-                )
-                if (MetricType.PAIN_NOTES in config.includedMetrics) {
-                    if (set.painLevel != null && set.painLevel > 0) {
-                        builder.append(" [Pain: ${set.painLevel}/10 ${set.painLocation ?: ""}]")
-                    }
-                    if (!set.note.isNullOrBlank()) {
-                        builder.append("\n  > Note: ${set.note}")
-                    }
+                if (MetricType.VOLUME in config.includedMetrics) {
+                    val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
+                    val setStrings = grouped.map { (key, list) ->
+                        val (weight, reps, rpe) = key
+                        val e1rm = if (rpe != null) {
+                            val rir = (10f - rpe).toInt().coerceAtLeast(0)
+                            OneRMCalculator.estimate1RM(weight, reps + rir)
+                        } else {
+                            OneRMCalculator.estimate1RM(weight, reps + 1)
+                        }
+
+                        val e1rmStr = if (rpe != null) "%.1f".format(e1rm) else "%.1f (est. RPE9)" .format(e1rm)
+                        val prefix = if (list.size > 1) "${list.size}x " else ""
+                        "$prefix${weight}kg x $reps @${rpe ?: "-"} (e1RM: $e1rmStr)"                    }
+                    builder.append(setStrings.joinToString(", "))
+                } else {
+                    builder.append("${validSets.size} sets")
                 }
                 builder.appendLine()
             }
@@ -140,71 +168,50 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine()
     }
 
-    fun generatePrompt(
-        workouts: List<WorkoutWithExercisesAndSetsManual>,
-        config: ExportConfig,
-        activeProgram: ActiveProgramContext? = null
-    ): Pair<String, Int> {
-        val builder = StringBuilder()
+    private fun appendStrengthTrendSection(builder: StringBuilder, workouts: List<WorkoutWithExercisesAndSetsManual>, ids: Set<Long>) {
+        val trendData = mutableMapOf<String, MutableList<Pair<java.time.LocalDate, Double>>>()
+        workouts.forEach { w ->
+            w.exercises.forEach { ex ->
+                if (ids.isNotEmpty() && ex.exercise.exerciseId !in ids) return@forEach
 
-        // System instruction
-        builder.appendLine("### SYSTEM INSTRUCTIONS")
-        builder.appendLine("You are a world-class strength and hypertrophy coach. Analyze the athlete's data and provide actionable, evidence-based recommendations.")
-        builder.appendLine("Focus: ${config.focus.name}. ${config.focus.description}")
-        builder.appendLine()
+                // Kun reelle arbejdssæt i trend-beregning
+                val maxE1rm = ex.sets.filter { it.isCompleted && !it.isAutoGenerated }.maxOfOrNull { set ->
+                    val rir = if (set.rpe != null) (10f - set.rpe).toInt().coerceAtLeast(0) else 1
+                    com.example.mymenuapp.domain.OneRMCalculator.estimate1RM(set.weight, set.reps + rir)
+                } ?: 0.0
 
-        // Aktivt program – respekterer togglet
-        if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
-            builder.appendLine("### ACTIVE PROGRAM")
-            builder.appendLine("- Program: ${activeProgram.name}")
-            builder.appendLine("- Block: ${activeProgram.blockType.displayName} (Week ${activeProgram.week})")
-            builder.appendLine("- Progression scheme: ${activeProgram.scheme}")
-            builder.appendLine()
-        }
-
-        // Period context – sikker fallback, så vi aldrig viser "null"
-        val start = config.dateRange?.first
-            ?: workouts.firstOrNull()?.workout?.scheduledDate
-            ?: LocalDate.now().minusWeeks(4)
-
-        val end = config.dateRange?.second
-            ?: workouts.lastOrNull()?.workout?.scheduledDate
-            ?: LocalDate.now()
-
-        builder.appendLine("### PERIOD: $start → $end (${workouts.size} sessions)")
-        builder.appendLine()
-
-        // Granularity
-        if (config.granularity == Granularity.INSIGHT) {
-            appendInsightSection(builder, workouts, config)
-        } else {
-            workouts.forEach { workout ->
-                appendWorkoutSection(builder, workout, config)
+                if (maxE1rm > 0) trendData.getOrPut(ex.exerciseName) { mutableListOf() }.add(w.workout.scheduledDate to maxE1rm)
             }
         }
-
-        // Task
-        builder.appendLine("### TASK")
-        builder.appendLine(config.focus.specificQuestion)
-        builder.appendLine("Provide 3 concrete, prioritized recommendations for the next training week.")
-
-        val prompt = builder.toString()
-        val tokens = estimateTokens(prompt)
-        return prompt to tokens
-    }
-
-    private fun escapeCsv(value: String?): String {
-        if (value.isNullOrEmpty()) return ""
-        return if (value.contains(";") || value.contains("\n") || value.contains("\"")) {
-            "\"${value.replace("\"", "\"\"")}\""
-        } else {
-            value
+        if (trendData.isNotEmpty()) {
+            builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
+            trendData.filter { it.value.size >= 2 }.forEach { (name, points) ->
+                val sorted = points.sortedBy { it.first }
+                val diff = sorted.last().second - sorted.first().second
+                val arrow = if (diff > 0.5) "↑" else if (diff < -0.5) "↓" else "→"
+                builder.appendLine("- $name: ${sorted.first().second.fmt()} -> ${sorted.last().second.fmt()}kg $arrow (${diff.fmt()}kg)")
+            }
+            builder.appendLine()
         }
     }
 
+    private fun appendInsightSection(builder: StringBuilder, workouts: List<WorkoutWithExercisesAndSetsManual>) {
+        val totalVolume = workouts.sumOf { w -> w.exercises.sumOf { e -> e.sets.sumOf { it.volume } } }
+        builder.appendLine("### AGGREGATED INSIGHTS")
+        builder.appendLine("- Total Sessions: ${workouts.size}")
+        builder.appendLine("- Total Volume: ${"%.0f".format(totalVolume)} kg\n")
+    }
+
+    private fun calculateGlobalMax(workouts: List<WorkoutWithExercisesAndSetsManual>) = workouts
+        .flatMap { it.exercises }
+        .groupBy { it.exercise.exerciseId } // ✅ Global nøgle
+        .mapValues { (_, exercises) ->
+            exercises.flatMap { it.sets }
+                .filter { it.isCompleted && !it.isAutoGenerated }
+                .maxOfOrNull { it.weight } ?: 0.0
+        }
+
     private fun estimateTokens(text: String): Int {
-        // Konservativ: hver 3. karakter ≈ 1 token for træningsdata (tal, specialtegn).
-        // Giver ca. 20% margin i forhold til cl100k_base for typiske IronLog-prompts.
         return (text.length / 3.0).roundToInt()
     }
 }

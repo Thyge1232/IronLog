@@ -12,11 +12,8 @@ object AnalyticsCalculator {
         return weight * reps
     }
 
-    fun calculateEstimated1RM(weight: Double, reps: Int): Double {
-        if (reps == 0 || weight <= 0.0) return 0.0
-        if (reps == 1) return weight
-        return weight * (1.0 + (reps / 30.0))
-    }
+    fun calculateEstimated1RM(weight: Double, reps: Int): Double =
+        OneRMCalculator.estimate1RM(weight, reps)
 
     // --- SOTA FATIGUE DETECTION ---
     fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {

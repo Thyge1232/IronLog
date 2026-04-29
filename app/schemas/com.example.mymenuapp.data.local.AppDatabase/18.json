@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 18,
-    "identityHash": "7881dfba493d01e7b29b7c3124a574af",
+    "identityHash": "72fa022f819e72e2e7e62224d74fe457",
     "entities": [
       {
         "tableName": "planned_workouts",
@@ -81,7 +81,18 @@
             "id"
           ]
         },
-        "indices": [],
+        "indices": [
+          {
+            "name": "idx_pw_date_completed",
+            "unique": false,
+            "columnNames": [
+              "scheduledDate",
+              "isCompleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_pw_date_completed` ON `${TABLE_NAME}` (`scheduledDate`, `isCompleted`)"
+          }
+        ],
         "foreignKeys": []
       },
       {
@@ -359,31 +370,15 @@
         },
         "indices": [
           {
-            "name": "index_set_inputs_plannedExerciseId",
+            "name": "index_set_inputs_plannedExerciseId_isCompleted_createdAt",
             "unique": false,
             "columnNames": [
-              "plannedExerciseId"
+              "plannedExerciseId",
+              "isCompleted",
+              "createdAt"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_set_inputs_plannedExerciseId` ON `${TABLE_NAME}` (`plannedExerciseId`)"
-          },
-          {
-            "name": "index_set_inputs_isCompleted",
-            "unique": false,
-            "columnNames": [
-              "isCompleted"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_set_inputs_isCompleted` ON `${TABLE_NAME}` (`isCompleted`)"
-          },
-          {
-            "name": "index_set_inputs_setGroupId",
-            "unique": false,
-            "columnNames": [
-              "setGroupId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_set_inputs_setGroupId` ON `${TABLE_NAME}` (`setGroupId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_set_inputs_plannedExerciseId_isCompleted_createdAt` ON `${TABLE_NAME}` (`plannedExerciseId`, `isCompleted`, `createdAt`)"
           }
         ],
         "foreignKeys": [
@@ -873,7 +868,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7881dfba493d01e7b29b7c3124a574af')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '72fa022f819e72e2e7e62224d74fe457')"
     ]
   }
 }

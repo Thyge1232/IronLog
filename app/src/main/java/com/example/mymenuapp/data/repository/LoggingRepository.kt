@@ -35,7 +35,11 @@ class LoggingRepository @Inject constructor(
             workoutDao.softDeleteExercise(plannedExerciseId)
         }
     }
-
+    suspend fun updatePlannedExerciseTemplate(plannedExerciseId: Long, newTemplateId: Long) {
+        withContext(Dispatchers.IO) {
+            workoutDao.updateExerciseTemplate(plannedExerciseId, newTemplateId)
+        }
+    }
     suspend fun restoreExercise(plannedExerciseId: Long) {
         withContext(Dispatchers.IO) {
             workoutDao.restoreDeletedExercise(plannedExerciseId)
@@ -267,7 +271,6 @@ class LoggingRepository @Inject constructor(
                 .associate { it.exerciseId to it.personalRecord }
         }
 
-    // LoggingRepository.kt
     suspend fun createBlankSession(date: LocalDate): Long {
         return withContext(Dispatchers.IO) {
             val existing = workoutDao.getWorkoutByDate(date)

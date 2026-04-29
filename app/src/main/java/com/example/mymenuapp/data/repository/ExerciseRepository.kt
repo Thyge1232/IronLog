@@ -17,6 +17,9 @@ class ExerciseRepository @Inject constructor(
 
     val allExercises: Flow<List<Exercise>> = exerciseDao.getAllExercises()
 
+    suspend fun getExercisesByIds(ids: Set<Long>): List<Exercise> =
+        exerciseDao.getExercisesByIds(ids)
+
     suspend fun getExerciseById(id: Long): Exercise? =
         exerciseDao.getExerciseById(id)
 

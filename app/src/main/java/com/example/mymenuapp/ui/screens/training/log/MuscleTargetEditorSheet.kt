@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -32,19 +32,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
+import com.example.mymenuapp.domain.BlockType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MuscleTargetEditorSheet(
-    currentTargets: Map<MuscleGroup, Int>,
+    currentBaselines: Map<MuscleGroup, Int>,    // Ny: gemte baseline værdier
+    effectiveTargets: Map<MuscleGroup, Int>,    // Ny: de beregnede mål (read-only)
+    activeBlock: BlockType?,                    // Ny: aktuel blok
     onDismiss: () -> Unit,
     onSaveTargets: (Map<MuscleGroup, Int>) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+
+    // Local state holder baselines (redigerbare)
     val targetsState = remember {
         mutableStateMapOf<MuscleGroup, Int>().apply {
             MuscleGroup.entries.forEach { muscle ->
-                this[muscle] = currentTargets[muscle] ?: getDefaultTarget(muscle)
+                this[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
             }
         }
     }
@@ -64,11 +69,20 @@ fun MuscleTargetEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Weekly Hard Set Targets",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        "Weekly Hard Set Targets",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (activeBlock != null) {
+                        Text(
+                            "Block: ${activeBlock.displayName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 TextButton(
                     onClick = {
                         MuscleGroup.entries.forEach { muscle ->
@@ -87,7 +101,9 @@ fun MuscleTargetEditorSheet(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(MuscleGroup.entries) { muscle ->
-                    val target = targetsState[muscle] ?: getDefaultTarget(muscle)
+                    val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
+                    val effective = effectiveTargets[muscle] ?: baseline
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -98,38 +114,47 @@ fun MuscleTargetEditorSheet(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
-                            Text(
-                                text = "Recommended: ${getDefaultTarget(muscle)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            // Vis baseline og pil til effektivt mål hvis de afviger
+                            if (activeBlock != null && baseline != effective) {
+                                Text(
+                                    text = "Baseline: $baseline → $effective in ${activeBlock.displayName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Text(
+                                    text = "Current target: $baseline",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = {
-                                    targetsState[muscle] = (target - 1).coerceAtLeast(3)
+                                    targetsState[muscle] = (baseline - 1).coerceAtLeast(2)  // minimum 2
                                 }
                             ) {
                                 Text("−", fontSize = 28.sp)
                             }
 
                             Text(
-                                text = target.toString(),
+                                text = baseline.toString(),
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
 
                             IconButton(
                                 onClick = {
-                                    targetsState[muscle] = (target + 1).coerceAtMost(30)
+                                    targetsState[muscle] = (baseline + 1).coerceAtMost(36)
                                 }
                             ) {
                                 Text("+", fontSize = 28.sp)
                             }
                         }
                     }
-                    Divider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
 
@@ -147,7 +172,7 @@ fun MuscleTargetEditorSheet(
                 }
                 Button(
                     onClick = {
-                        onSaveTargets(targetsState.toMap())   // ✅
+                        onSaveTargets(targetsState.toMap())   // Gemmer baseline
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onDismiss()
                     },

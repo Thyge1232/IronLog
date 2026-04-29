@@ -13,6 +13,7 @@ enum class MetricType {
 }
 
 data class ExportConfig(
+    val strengthTrendExerciseIds: Set<Long> = emptySet(),
     val outputMode: OutputMode = OutputMode.PROMPT,
     val locale: PromptLocale = PromptLocale.EN,
     val granularity: Granularity = Granularity.SUMMARY,

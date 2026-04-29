@@ -6,7 +6,14 @@ import androidx.room.TypeConverters
 import com.example.mymenuapp.data.local.migrations.MIGRATION_10_11
 import com.example.mymenuapp.data.local.migrations.MIGRATION_11_12
 import com.example.mymenuapp.data.local.migrations.MIGRATION_12_13
+import com.example.mymenuapp.data.local.migrations.MIGRATION_13_14
+import com.example.mymenuapp.data.local.migrations.MIGRATION_14_15
+import com.example.mymenuapp.data.local.migrations.MIGRATION_15_16
+import com.example.mymenuapp.data.local.migrations.MIGRATION_16_17
 import com.example.mymenuapp.data.local.migrations.MIGRATION_17_18
+import com.example.mymenuapp.data.local.migrations.MIGRATION_18_19
+import com.example.mymenuapp.data.local.migrations.MIGRATION_19_20
+import com.example.mymenuapp.data.local.migrations.MIGRATION_20_21
 import com.example.mymenuapp.data.local.migrations.MIGRATION_7_8
 import com.example.mymenuapp.data.local.migrations.MIGRATION_8_9
 import com.example.mymenuapp.data.local.migrations.MIGRATION_9_10
@@ -36,7 +43,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         DeloadSuggestion::class,
         DeloadModifier::class
     ],
-    version = 18,
+    version = 21,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -51,13 +58,10 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         val ALL_MIGRATIONS = arrayOf(
-            MIGRATION_7_8,
-            MIGRATION_8_9,
-            MIGRATION_9_10,
-            MIGRATION_10_11,
-            MIGRATION_11_12,
-            MIGRATION_12_13,
-            MIGRATION_17_18,
+            MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+            MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
+            MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21
         )
     }
 
