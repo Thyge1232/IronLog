@@ -21,23 +21,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.temporal.IsoFields
 import javax.inject.Inject
 import javax.inject.Singleton
-data class VolumeChartModel(
-    val xAxisLabels: List<String>,      // "U14" eller "Jan"
-    val volumeValues: List<Float>,
-    val metadata: List<VolumeMeta>,
-    val isMonthly: Boolean              // true hvis månedsvisning
-)
 
-data class VolumeMeta(
-    val workoutCount: Int,
-    val avgRpe: Double?,
-    val dateRange: String,
-    val periodStartDate: LocalDate   // ← tilføj
 
-)
+
 
 data class Scored1RMPoint(
     val date: LocalDate,
@@ -75,6 +63,7 @@ data class MuscleVolumeStats(
     val max1RM: Double?
 )
 
+
 @Singleton
 class AnalyticsRepository @Inject constructor(
     private val analyticsDao: AnalyticsDao,
@@ -85,6 +74,15 @@ class AnalyticsRepository @Inject constructor(
         private const val DEBUG_1RM = true
     }
 
+    fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {
+        val endDate = LocalDate.now()
+        val today = LocalDate.now()
+        return if (weeks >= 52) {
+            analyticsDao.getMonthlyVolumeTrends(startDate, endDate, exerciseId, today)
+        } else {
+            analyticsDao.getWeeklyVolumeTrends(startDate, endDate, exerciseId, today)
+        }
+    }
     suspend fun getCompletedWorkoutsAggregated(
         start: LocalDate,
         end: LocalDate
@@ -188,7 +186,6 @@ class AnalyticsRepository @Inject constructor(
         return analyticsDao.getFatigueTrend(exerciseId, startDate)
             .map { points -> points.map { it.copy(fatiguePercent = -it.fatiguePercent) } } // ← tilføj
     }
-    // WorkoutRepository.kt – tilføj
     suspend fun getCompletedWorkoutsInRange(startDate: LocalDate, endDate: LocalDate): List<PlannedWorkout> =
         withContext(Dispatchers.IO) {
             analyticsDao.getCompletedWorkoutsInRange(startDate, endDate)
@@ -196,35 +193,6 @@ class AnalyticsRepository @Inject constructor(
 
 
 
-    // ═══════════════════════════════════════════════════════════
-    // VOLUMEN GRAF - Vælger automatisk uge eller måned baseret på periode
-    // ═══════════════════════════════════════════════════════════
-
-    fun getVolumeChartData(
-        weeks: Int,
-        isMonthly: Boolean = false,
-        exerciseId: Long? = null
-    ): Flow<VolumeChartModel> {
-        val endDate = LocalDate.now()
-        val startDate = endDate.minusWeeks(weeks.toLong())
-        val today = LocalDate.now()   // 🔹 dags dato
-
-        return if (isMonthly && weeks >= 52) {
-            if (exerciseId != null)
-                analyticsDao.getMonthlyVolumeTrendsForExercise(startDate, endDate, exerciseId, today)
-                    .map { mapToMonthlyModel(it) }
-            else
-                analyticsDao.getMonthlyVolumeTrends(startDate, endDate, today)
-                    .map { mapToMonthlyModel(it) }
-        } else {
-            if (exerciseId != null)
-                analyticsDao.getWeeklyVolumeTrendsForExercise(startDate, endDate, exerciseId, today)
-                    .map { mapToWeeklyModel(it) }
-            else
-                analyticsDao.getWeeklyVolumeTrends(startDate, endDate, today)
-                    .map { mapToWeeklyModel(it) }
-        }
-    }
 
     suspend fun compareToBaseline(
         baselineDate: LocalDate,
@@ -272,28 +240,6 @@ class AnalyticsRepository @Inject constructor(
         )
     }
 
-    private fun mapToWeeklyModel(chunks: List<AnalyticsChunk>): VolumeChartModel {
-        val model = VolumeChartModel(
-            xAxisLabels = chunks.map { chunk ->
-                val week = chunk.periodStartDate.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                val year = chunk.periodStartDate.get(IsoFields.WEEK_BASED_YEAR)
-                "${year}-W${week.toString().padStart(2, '0')}" // Sikrer format som "2026-W15"
-            },
-            volumeValues = chunks.map { chunk -> (chunk.totalVolume / 1000).toFloat() },
-            metadata = chunks.map { chunk ->
-                VolumeMeta(
-                    workoutCount = chunk.workoutCount,
-                    avgRpe = chunk.avgRpe,
-                    dateRange = "${chunk.periodStartDate.dayOfMonth}/${chunk.periodStartDate.monthValue} - " +
-                            "${chunk.periodStartDate.plusDays(6).dayOfMonth}/${chunk.periodStartDate.plusDays(6).monthValue}",
-                    periodStartDate = chunk.periodStartDate   // ← mangler
-
-                )
-            },
-            isMonthly = false
-        )
-        return model
-    }
 
 
 
@@ -305,25 +251,6 @@ class AnalyticsRepository @Inject constructor(
         return analyticsDao.exportWorkoutDataFlow(start, end, today)
     }
 
-    private fun mapToMonthlyModel(chunks: List<AnalyticsChunk>): VolumeChartModel {
-        return VolumeChartModel(
-            xAxisLabels = chunks.map { chunk ->
-                // Altid gyldig LocalDate → month findes → kort form (Jan, Feb, …)
-                chunk.periodStartDate.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-            },
-            volumeValues = chunks.map { chunk -> (chunk.totalVolume / 1000).toFloat() },
-            metadata = chunks.map { chunk ->
-                VolumeMeta(
-                    workoutCount = chunk.workoutCount,
-                    avgRpe = chunk.avgRpe,
-                    dateRange = chunk.periodStartDate.month.toString(),
-                    periodStartDate = chunk.periodStartDate   // ← mangler
-
-                )
-            },
-            isMonthly = true
-        )
-    }
 
 
 

@@ -1,18 +1,14 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mymenuapp.data.local.FatigueTrendPoint
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
-import com.example.mymenuapp.data.repository.AnalyticsRepository.Session1RMPoint
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
-import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +22,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -38,7 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 
 
@@ -120,6 +115,7 @@ private data class SelectionInfo(
     val exerciseId: Long?,
     val startDate: LocalDate
 )
+
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
@@ -164,10 +160,9 @@ class AnalyticsViewModel @Inject constructor(
     init {
         // Opsætning af reaktive pipelines (disse lytter automatisk fremover)
         setupExerciseFilterFlow()
-        setupChartDataFlows()
         setupInsightsFlow()
         setupMuscleHeatmapFlow()
-
+        setupVolumeChartFlow()
         // Engangs-hentning
         viewModelScope.launch {
             loadBaselinePreference()
@@ -190,7 +185,57 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupVolumeChartFlow() {
+        val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
+            val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
+            val adjustedStart = if (period.weeks >= 52) {
+                baseDate.withDayOfMonth(1)
+            } else {
+                baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            }
+            SelectionInfo(period, exId, adjustedStart)
+        }.debounce(150).distinctUntilChanged()
 
+        selectionFlow.flatMapLatest { sel ->
+            analyticsRepository.getVolumeChartData(sel.startDate, sel.period.weeks, sel.exerciseId)
+                .map { chunks ->
+                    val dataMap = chunks.associate { it.periodStartDate to it.totalVolume.toFloat() }
+                    val xs = mutableListOf<Float>()
+                    val ys = mutableListOf<Float>()
+                    val isMonthly = sel.period.weeks >= 52
+
+                    if (isMonthly) {
+                        var current = sel.startDate
+                        val end = LocalDate.now().withDayOfMonth(1)
+                        var idx = 0
+                        while (!current.isAfter(end)) {
+                            xs.add(idx.toFloat())
+                            ys.add(dataMap[current] ?: 0f)
+                            current = current.plusMonths(1)
+                            idx++
+                        }
+                    } else {
+                        for (i in 0 until sel.period.weeks) {
+                            val monday = sel.startDate.plusWeeks(i.toLong())
+                            xs.add((i * 7).toFloat())
+                            ys.add(dataMap[monday] ?: 0f)
+                        }
+                    }
+                    VolumePlotData(
+                        xs = xs, ys = ys,
+                        hasData = ys.any { it > 0f },
+                        weeks = sel.period.weeks,
+                        startDate = sel.startDate
+                    )
+                }.flowOn(Dispatchers.Default)
+        }.onEach { plot ->
+            volumeModelProducer.runTransaction {
+                columnSeries { series(x = plot.xs, y = plot.ys) }
+            }
+            _uiState.update { it.copy(hasVolumeData = plot.hasData, chartStartDate = plot.startDate) }
+        }.launchIn(viewModelScope)
+    }
 
     private fun setupExerciseFilterFlow() {
         combine(_allExercises, _usedFrequencies) { all, frequencies ->
@@ -271,161 +316,11 @@ class AnalyticsViewModel @Inject constructor(
     private data class VolumePlotData(
         val xs: List<Float>,
         val ys: List<Float>,
-        val hasData: Boolean
+        val hasData: Boolean,
+        val weeks: Int,
+        val startDate: LocalDate
     )
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun setupChartDataFlows() {
-        // 1. Fælles, stabilt trigger-flow
-        val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
-            val calculatedStartDate = LocalDate.now().minusWeeks(period.weeks.toLong())
-                .with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-            // 1. Opdatér UI State med den fælles startdato MEREKSTRACTION
-            _uiState.update { it.copy(chartStartDate = calculatedStartDate) } // Omdøb oneRMStartDate til chartStartDate i din state klasse
-
-            SelectionInfo(
-                period = period,
-                exerciseId = exId,
-                startDate = calculatedStartDate
-            )
-        }.distinctUntilChanged()
-
-        // === Pipeline 1: Volume ===
-// === Pipeline 1: Volume ===
-        selectionFlow.flatMapLatest { sel ->
-            val isYearly = sel.period.weeks >= 52
-            analyticsRepository.getVolumeChartData(
-                weeks = sel.period.weeks, isMonthly = isYearly, exerciseId = sel.exerciseId
-            ).map { model ->
-                val xs = mutableListOf<Float>()
-                val ys = mutableListOf<Float>()
-
-                if (isYearly) {
-                    // Generér måneder FRA startdatoen og frem til i dag
-                    var currentMonth = sel.startDate.withDayOfMonth(15)
-                    val endMonth = LocalDate.now().withDayOfMonth(15)
-
-                    while (!currentMonth.isAfter(endMonth)) {
-                        val dayOffset = ChronoUnit.DAYS.between(sel.startDate, currentMonth).toFloat()
-
-                        // Match med DB data
-                        val chunkIndex = model.metadata.indexOfFirst {
-                            it.periodStartDate.year == currentMonth.year && it.periodStartDate.month == currentMonth.month
-                        }
-                        xs.add(dayOffset)
-                        ys.add(model.volumeValues.getOrNull(chunkIndex) ?: 0f) // Sikker array-adgang
-
-                        currentMonth = currentMonth.plusMonths(1)
-                    }
-                } else {
-                    // Generér x faste uger bagud
-                    for (i in 0 until sel.period.weeks) {
-                        val weekDate = sel.startDate.plusWeeks(i.toLong()) // Altid mandag
-                        val dayOffset = ChronoUnit.DAYS.between(sel.startDate, weekDate).toFloat()
-
-                        val chunkIndex = model.metadata.indexOfFirst {
-                            !it.periodStartDate.isBefore(weekDate) && it.periodStartDate.isBefore(weekDate.plusWeeks(1))
-                        }
-                        xs.add(dayOffset)
-                        ys.add(model.volumeValues.getOrNull(chunkIndex) ?: 0f) // Sikker array-adgang
-                    }
-                }
-                VolumePlotData(xs, ys, hasData = ys.any { it > 0f })
-            }.flowOn(Dispatchers.IO)
-        }.onEach { plotData ->
-            // 🚨 SÆT DENNE IND:
-            Log.d("IronLog-pipe1", "Pipeline 1: X-størrelse=${plotData.xs.size}, Y-data=${plotData.ys.joinToString()}, harData=${plotData.hasData}")
-
-            volumeModelProducer.runTransaction {
-                columnSeries { series(x = plotData.xs, y = plotData.ys) }
-            }
-            _uiState.update { it.copy(hasVolumeData = plotData.hasData) }
-        }.launchIn(viewModelScope)
-
-
-        // === Pipeline 2: 1RM ===
-        selectionFlow.flatMapLatest { sel ->
-            if (sel.exerciseId == null) flowOf(emptyList<Session1RMPoint>() to sel)
-            else analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks)
-                .map { points -> points to sel }
-                .flowOn(Dispatchers.IO)
-        }.onEach { (points, sel) ->
-            if (sel.period != _selectedPeriod.value) {
-                if (DEBUG_1RM) Log.d("IronLog/1RM", "⏭ 1RM skipped stale")
-                return@onEach
-            }
-            val alpha = if (sel.period.weeks >= 52) 0.10f else 0.30f
-            val oneRMScatterX = mutableListOf<Float>()
-            val oneRMScatterY = mutableListOf<Float>()
-            val trendX = mutableListOf<Float>()
-            val trendY = mutableListOf<Float>()
-            var ema: Float? = null
-
-            points.filter { !it.date.isBefore(sel.startDate) }
-                .sortedBy { it.date }
-                .forEach { point ->
-                    val dayIdx = ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
-                    if (dayIdx < 0f || dayIdx > sel.period.weeks * 7) return@forEach
-                    oneRMScatterX.add(dayIdx)
-                    oneRMScatterY.add(point.raw1RM)
-                    ema = if (ema == null) point.raw1RM else alpha * point.raw1RM + (1f - alpha) * ema!!
-                    trendX.add(dayIdx)
-                    trendY.add(ema!!)
-                }
-
-            if (oneRMScatterY.isNotEmpty()) {
-                oneRMModelProducer.runTransaction {
-                    lineSeries {
-                        series(x = oneRMScatterX, y = oneRMScatterY)
-                        if (trendY.size >= 3) series(x = trendX, y = trendY)
-                    }
-                }
-                _uiState.update {
-                    it.copy(
-                        hasOneRMData = true,
-                        chartStartDate = sel.startDate    // fælles, konsistent
-                    )
-                }
-                if (DEBUG_1RM) Log.d("IronLog/1RM", "📈 1RM updated: ${oneRMScatterY.size} scatter, ${trendY.size} trend")
-            } else {
-                _uiState.update { it.copy(hasOneRMData = false) }
-            }
-        }.launchIn(viewModelScope)
-
-        // === Pipeline 3: Fatigue ===
-        selectionFlow.flatMapLatest { sel ->
-            if (sel.exerciseId == null) flowOf(emptyList<FatigueTrendPoint>() to sel)
-            else analyticsRepository.getFatigueTrend(sel.exerciseId, sel.period.weeks)
-                .map { pts -> pts to sel }
-                .flowOn(Dispatchers.IO)
-        }.onEach { (points, sel) ->
-            if (sel.period != _selectedPeriod.value) {
-                if (DEBUG_1RM) Log.d("IronLog/1RM", "⏭ FATIGUE skipped stale")
-                return@onEach
-            }
-            val fatigueX = mutableListOf<Float>()
-            val fatigueY = mutableListOf<Float>()
-            points.filter { !it.date.isBefore(sel.startDate) }
-                .forEach { point ->
-                    val dayIdx = ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
-                    if (dayIdx in 0f..(sel.period.weeks * 7).toFloat()) {
-                        fatigueX.add(dayIdx)
-                        fatigueY.add(point.fatiguePercent.toFloat())
-                    }
-                }
-
-            if (fatigueY.isNotEmpty()) {
-                fatigueModelProducer.runTransaction {
-                    lineSeries { series(x = fatigueX, y = fatigueY) }
-                }
-                _uiState.update { it.copy(hasFatigueData = true) }
-                _kpiData.update { it.copy(fatiguePercent = fatigueY.lastOrNull() ?: 0f) }
-                if (DEBUG_1RM) Log.d("IronLog/1RM", "📉 FATIGUE updated: ${fatigueY.size} pts")
-            } else {
-                _uiState.update { it.copy(hasFatigueData = false) }
-            }
-        }.launchIn(viewModelScope)
-    }
 
 
     private fun setupInsightsFlow() {

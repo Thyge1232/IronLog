@@ -1,5 +1,4 @@
 package com.example.mymenuapp.ui.screens.analytics
-
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -64,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -82,6 +82,7 @@ import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.common.fill
+import com.patrykandpatrick.vico.core.cartesian.Zoom
 import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
@@ -89,6 +90,9 @@ import com.patrykandpatrick.vico.core.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.Month
 import java.util.Locale
 
 private const val DEBUG_1RM = true
@@ -99,8 +103,6 @@ fun AnalyticsScreen(
     onBack: () -> Unit,
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
-
-
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
@@ -327,10 +329,6 @@ private fun BaselineControl(baselineActive: Boolean, onToggleBaseline: () -> Uni
 }
 
 
-
-// ==============================================================
-// AnalyticsScreen.kt — StrengthFatigueCard (final)
-// ==============================================================
 @Composable
 private fun StrengthFatigueCard(
     uiState: AnalyticsUiState,
@@ -451,16 +449,51 @@ private fun StrengthFatigueCard(
         }
     }
 }
+// VolumeCard.kt
+
+private fun debugTicks(
+    ticks: List<Float>,
+    startDate: LocalDate,
+    isMonthly: Boolean,
+    tag: String = "IronLog/Volume"
+) {
+    if (!DEBUG_1RM) return
+    for (x in ticks) {
+        val label = if (isMonthly) {
+            startDate.plusMonths(x.toLong()).month.getDisplayName(
+                java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH
+            )
+        } else {
+            "W${(x / 7 + 1).toInt()}"
+        }
+        Log.d(tag, "Tick x=$x → label='$label'")
+    }
+}
 @Composable
 private fun VolumeCard(
     uiState: AnalyticsUiState,
     volumeModelProducer: CartesianChartModelProducer,
     modifier: Modifier = Modifier
 ) {
+    val isMonthly = uiState.selectedPeriod.weeks >= 52
     val periodDays = uiState.selectedPeriod.weeks * 7
-    val isYearly = uiState.selectedPeriod.weeks >= 52
-    val startDate = uiState.chartStartDate ?: return
 
+    // Generér de præcise x‑positioner for alle søjler i denne periode
+    val manualTicks = remember(isMonthly, uiState.selectedPeriod.weeks) {
+        if (isMonthly) {
+            (0..11).map { it.toFloat() }               // 12 faste månedspositioner
+        } else {
+            (0 until uiState.selectedPeriod.weeks).map { (it * 7).toFloat() }  // hver mandag
+        }
+    }
+
+    // Safe fallback under init
+    val startDate = uiState.chartStartDate ?: LocalDate.now()
+        .minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        .let {
+            if (isMonthly) it.withDayOfMonth(1)
+            else it.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        }
 
     if (!uiState.hasVolumeData) {
         EmptyChartPlaceholder("No volume data for selected period", modifier)
@@ -469,41 +502,63 @@ private fun VolumeCard(
 
     val labelColor = MaterialTheme.colorScheme.onSurface
 
-    // Dynamisk tick‑spacing: måned for år, ellers adaptiv
     val tickSpacing = when {
-        isYearly -> 30
+        isMonthly -> 1
         periodDays <= 28 -> 7
         periodDays <= 84 -> 14
         else -> 28
     }
 
+    // Stabil rangeProvider – viser altid hele perioden
+    val rangeProvider = remember(isMonthly, periodDays) {
+        CartesianLayerRangeProvider.fixed(
+            minX = 0.0,
+            maxX = if (isMonthly) 11.0 else (periodDays - 1).toDouble()
+        )
+    }
 
+    val expectedTicksSet = remember(isMonthly, uiState.selectedPeriod.weeks) {
+        if (isMonthly) (0..11).map { it.toFloat() }.toSet()
+        else (0 until uiState.selectedPeriod.weeks).map { (it * 7).toFloat() }.toSet()
+    }
+
+    val forcedSpacing = 1
 
     val bottomAxis = HorizontalAxis.rememberBottom(
-        label = rememberTextComponent(color = labelColor),
+        label = rememberTextComponent(
+            color = labelColor,
+            textSize = 10.sp
+        ),
         valueFormatter = { _, value, _ ->
-            // Fordi vi styrer X-værdierne stramt i ViewModel, vil "value" altid ramme præcist
-            val date = startDate.plusDays(value.toLong())
-            if (isYearly) {
-                date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-            } else {
-                val weekNumber = ((value + 7) / 7).toInt()
-                "W$weekNumber"
-            }
+            val x = value.toFloat()
+            if (x in expectedTicksSet) {
+                if (isMonthly) {
+                    val month = startDate.plusMonths(x.toLong()).month
+                    when (month) {
+                        Month.JANUARY -> "J"
+                        Month.FEBRUARY -> "F"
+                        Month.MARCH -> "M"
+                        Month.APRIL -> "A"
+                        Month.MAY -> "M"
+                        Month.JUNE -> "J"
+                        Month.JULY -> "J"
+                        Month.AUGUST -> "A"
+                        Month.SEPTEMBER -> "S"
+                        Month.OCTOBER -> "O"
+                        Month.NOVEMBER -> "N"
+                        Month.DECEMBER -> "D"
+                    }
+                } else {
+                    "W${(x / 7 + 1).toInt()}"
+                }
+            } else ""   // ingen label her
         },
-        itemPlacer = remember(tickSpacing) {
+        itemPlacer = remember {
             HorizontalAxis.ItemPlacer.aligned(
-                spacing = { tickSpacing }, // Bruger 30 for årlig, 7/14 for ugentlig
+                spacing = { forcedSpacing },
                 addExtremeLabelPadding = true
             )
-
         }
-    )
-
-
-    val zoomState = rememberVicoZoomState(
-        initialZoom = com.patrykandpatrick.vico.core.cartesian.Zoom.Content,
-        zoomEnabled = false
     )
 
     Card(
@@ -513,26 +568,27 @@ private fun VolumeCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Volume", style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 16.dp))
+            Text(
+                text = "Volume",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
             CartesianChartHost(
                 chart = rememberCartesianChart(
                     rememberColumnCartesianLayer(
                         columnProvider = ColumnCartesianLayer.ColumnProvider.series(
-                            rememberLineComponent(
-                                thickness = 12.dp
-                            )
-                        )
+                            rememberLineComponent(thickness = 12.dp)
+                        ),
+                        rangeProvider = rangeProvider
                     ),
                     startAxis = VerticalAxis.rememberStart(
                         label = rememberTextComponent(color = labelColor),
                         valueFormatter = { _, value, _ -> String.format(Locale.US, "%.1f", value) }
                     ),
                     bottomAxis = bottomAxis
-                    // SLET layerRangeProvider!
                 ),
                 modelProducer = volumeModelProducer,
-                zoomState = zoomState,
+                zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false),
                 modifier = Modifier.fillMaxWidth().height(200.dp)
             )
         }
