@@ -58,29 +58,12 @@ data class MuscleHeatmapEntry(
 )
 
 data class AnalyticsUiState(
-    val oneRMFirstDayIndex: Float = 0f,
-    val fatigueFirstDayIndex: Float = 0f,
     val isLoading: Boolean = false,
     val chartStartDate: LocalDate? = null,
-    val volumeXItemPositions: List<Float> = emptyList(),
-    val fatigueXItemPositions: List<Float> = emptyList(),
-    val oneRMXItemPositions: List<Float> = emptyList(),
     val muscleHeatmapIsCurrentWeek: Boolean = true,
-    val oneRMMin: Float = 0f,
-    val oneRMMax: Float = 0f,
-    val fatigueMin: Float = -20f,
-    val fatigueMax: Float = 5f,
     val selectedExerciseId: Long? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_4_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
-    val oneRMTotalDays: Float = 0f,
-
-
-    val volumeValues: List<Float> = emptyList(),
-    val volumeXLabels: List<String> = emptyList(),
-    val oneRMValues: List<Float> = emptyList(),
-    val oneRMXLabels: List<String> = emptyList(),
-
     val hasVolumeData: Boolean = false,
     val hasOneRMData: Boolean = false,
     val workoutCount: Int = 0,
@@ -88,14 +71,10 @@ data class AnalyticsUiState(
     val oneRMChangeKg: Float = 0f,
     val stagnationStatus: StagnationStatus = StagnationStatus.NO_DATA,
     val motivationalText: String = "",
-
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
-
     val errorMessage: String? = null,
-    val fatigueXLabels: List<String> = emptyList(),
     val hasFatigueData: Boolean = false,
-
-    val baselineActive: Boolean = false   // 🆕
+    val baselineActive: Boolean = false
 )
 
 data class ExerciseOption(
@@ -124,9 +103,9 @@ private data class VolumePlotData(
     val weeks: Int,
     val startDate: LocalDate
 )
-private data class FatiguePlotData(
+data class FatiguePlotData(
     val xs: List<Float>,
-    val ys: List<Float>,
+    val ys: List<Float>,          // PR-distance
     val hasData: Boolean
 )
 
@@ -297,70 +276,76 @@ class AnalyticsViewModel @Inject constructor(
                 val startDate = LocalDate.now()
                     .minusWeeks(period.weeks.toLong())
                     .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
                 val isYearly = period.weeks >= 52
+                val periodDays = (period.weeks * 7).toFloat()
 
                 val xs = mutableListOf<Float>()
                 val ys = mutableListOf<Float>()
 
-                if (isYearly) {
+                val emaAlpha = 0.3f
 
+                if (isYearly) {
                     val monthlyAvg = points
                         .filter { !it.date.isBefore(startDate) }
                         .groupBy { YearMonth.from(it.date) }
-                        .mapValues { (_, monthPoints) ->
-                            monthPoints
-                                .map { it.fatiguePercent }
-                                .average()
-                                .toFloat()
-                        }
+                        .mapValues { (_, pts) -> pts.map { it.fatiguePercent }.average().toFloat() }
 
                     val currentMonth = YearMonth.now()
-
                     var lastKnownValue: Float? = null
+                    var prevValue: Float? = null
+                    var prevWasReal = false
+                    var deltaEma: Float? = null
 
                     for (i in 11 downTo 0) {
                         val targetMonth = currentMonth.minusMonths(i.toLong())
+                        val isReal = monthlyAvg[targetMonth] != null
+                        val value = monthlyAvg[targetMonth] ?: lastKnownValue ?: continue
+                        val xIdx = (11 - i).toFloat()
 
-                        val value = monthlyAvg[targetMonth]
-                            ?: lastKnownValue
-                            ?: 0f
-
-                        xs.add((11 - i).toFloat())   // ALTID 0..11
+                        xs.add(xIdx)
                         ys.add(value)
 
-                        if (monthlyAvg[targetMonth] != null) {
-                            lastKnownValue = monthlyAvg[targetMonth]
+                        if (prevValue != null && prevValue != 0f && isReal && prevWasReal) {
+                            val raw = ((value - prevValue) / Math.abs(prevValue)) * 100f
+                            val smoothed = if (deltaEma == null) raw
+                            else emaAlpha * raw + (1f - emaAlpha) * deltaEma!!
+                            deltaEma = smoothed
+
                         }
+
+                        prevValue = value
+                        prevWasReal = isReal
+                        if (isReal) lastKnownValue = value
                     }
                 } else {
-                    /*
-                        WEEK / MONTH:
-                        Behold daglige punkter
-                     */
-
-                    val periodDays = (period.weeks * 7).toFloat()
-
-                    points
+                    val sorted = points
                         .filter { !it.date.isBefore(startDate) }
                         .sortedBy { it.date }
-                        .forEach { point ->
-                            val dayIndex = ChronoUnit.DAYS
-                                .between(startDate, point.date)
-                                .toFloat()
 
-                            if (dayIndex in 0f..periodDays) {
-                                xs.add(dayIndex)
-                                ys.add(point.fatiguePercent.toFloat())
+                    var deltaEma: Float? = null
+
+                    sorted.forEachIndexed { i, point ->
+                        val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
+                        if (dayIndex !in 0f..periodDays) return@forEachIndexed
+
+                        xs.add(dayIndex)
+                        ys.add(point.fatiguePercent.toFloat())
+
+                        if (i > 0) {
+                            val prev = sorted[i - 1]
+                            if (prev.fatiguePercent != 0.0) {
+                                val raw = ((point.fatiguePercent - prev.fatiguePercent) /
+                                        Math.abs(prev.fatiguePercent)).toFloat() * 100f
+                                val smoothed = if (deltaEma == null) raw
+                                else emaAlpha * raw + (1f - emaAlpha) * deltaEma!!
+                                deltaEma = smoothed
+
                             }
                         }
+                    }
                 }
 
-                FatiguePlotData(
-                    xs = xs,
-                    ys = ys,
-                    hasData = ys.isNotEmpty()
-                )
+                FatiguePlotData(xs, ys,  hasData = ys.isNotEmpty())
             }
             .flowOn(Dispatchers.Default)
             .onEach { plotData ->
@@ -368,13 +353,10 @@ class AnalyticsViewModel @Inject constructor(
                 if (plotData.hasData) {
                     fatigueModelProducer.runTransaction {
                         lineSeries {
-                            series(
-                                x = plotData.xs,
-                                y = plotData.ys
-                            )
+                            series(x = plotData.xs, y = plotData.ys)
+                            // fjern de 3 linjer med nul-serien
                         }
                     }
-
                     _kpiData.update {
                         it.copy(
                             fatiguePercent = plotData.ys.last()
@@ -679,12 +661,12 @@ class AnalyticsViewModel @Inject constructor(
             }
 
             is AnalyticsEvent.ToggleBaseline -> {
-                val newValue = !_baselineActive.value
+                val old = _baselineActive.value  // gem FØR ændring
+                val newValue = !old
                 _baselineActive.value = newValue
-                viewModelScope.launch {
-                    val old = _baselineActive.value
-                    _baselineActive.value = newValue
+                _uiState.update { it.copy(baselineActive = newValue) }
 
+                viewModelScope.launch {
                     try {
                         userPrefsRepository.setAnalyticsBaselineActive(newValue)
                     } catch (e: Exception) {
@@ -698,73 +680,6 @@ class AnalyticsViewModel @Inject constructor(
 
     fun toggleBaseline() {
         onEvent(AnalyticsEvent.ToggleBaseline)
-    }
-    object ChartAxisCalculator {
-
-        private const val PLATE_INCREMENT = 2.5f
-        private const val MIN_ONE_RM_VISIBLE_RANGE = 5f
-        private const val FATIGUE_TOP_CAP = 100f
-        private const val MIN_FATIGUE_VISIBLE_RANGE = 10f
-
-        fun calculateOneRMBounds(values: List<Float>): Pair<Float, Float> {
-            if (values.isEmpty()) {
-                return 0f to 100f
-            }
-
-            val rawMin = values.minOrNull() ?: 0f
-            val rawMax = values.maxOrNull() ?: 100f
-            val rawRange = rawMax - rawMin
-
-            /*
-             * Flat curves (ex: 100 -> 102.5)
-             * Force minimum visible span so micro-loading becomes visible
-             */
-            val visibleRange = rawRange.coerceAtLeast(MIN_ONE_RM_VISIBLE_RANGE)
-
-            /*
-             * Symmetric center-based scaling
-             * Prevents chart bias toward top/bottom
-             */
-            val center = (rawMin + rawMax) / 2f
-            val halfRange = visibleRange / 2f
-
-            val paddedMin = roundDownToPlate(center - halfRange - PLATE_INCREMENT)
-            val paddedMax = roundUpToPlate(center + halfRange + PLATE_INCREMENT)
-
-            return paddedMin to paddedMax
-        }
-
-        fun calculateFatigueBounds(values: List<Float>): Pair<Float, Float> {
-            if (values.isEmpty()) {
-                return -20f to 5f
-            }
-
-            val rawMin = values.minOrNull() ?: -10f
-            val rawMax = values.maxOrNull() ?: 0f
-
-            /*
-             * Always preserve negative visibility
-             * and keep upper cap fixed for perception consistency
-             */
-            val adjustedMax = rawMax
-                .coerceAtLeast(5f)
-                .coerceAtMost(FATIGUE_TOP_CAP)
-
-            val visibleRange = (adjustedMax - rawMin)
-                .coerceAtLeast(MIN_FATIGUE_VISIBLE_RANGE)
-
-            val paddedMin = rawMin - (visibleRange * 0.15f)
-
-            return paddedMin to FATIGUE_TOP_CAP
-        }
-
-        private fun roundDownToPlate(value: Float): Float {
-            return kotlin.math.floor(value / PLATE_INCREMENT) * PLATE_INCREMENT
-        }
-
-        private fun roundUpToPlate(value: Float): Float {
-            return kotlin.math.ceil(value / PLATE_INCREMENT) * PLATE_INCREMENT
-        }
     }
 }
 

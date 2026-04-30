@@ -71,7 +71,7 @@ class AnalyticsRepository @Inject constructor(
 ) {
 
     companion object {
-        private const val DEBUG_1RM = true
+        private const val DEBUG_1RM = false
     }
 
     fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {

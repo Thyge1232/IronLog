@@ -69,9 +69,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
+import com.example.mymenuapp.ui.theme.ChartLine
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
+import com.patrykandpatrick.vico.compose.cartesian.layer.continuous
 import com.patrykandpatrick.vico.compose.cartesian.layer.point
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
@@ -90,6 +92,7 @@ import com.patrykandpatrick.vico.core.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer.LineProvider.Companion.series
+import com.patrykandpatrick.vico.core.common.data.ExtraStore
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -366,9 +369,14 @@ private fun StrengthCard(
         }
     }
     val rangeProvider = remember(periodDays) {
-        CartesianLayerRangeProvider.fixed(
-            minX = 0.0, maxX = (periodDays - 1).toDouble()
-        )
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore) = (periodDays - 1).toDouble()
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                (minY - (maxY - minY) * 0.15).coerceAtLeast(0.0)
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                maxY + (maxY - minY) * 0.15
+        }
     }
     val DEBUG_1RM = false
     if (DEBUG_1RM) Log.d(
@@ -417,32 +425,38 @@ private fun StrengthCard(
             Text("Estimated 1RM (kg)", style = MaterialTheme.typography.titleMedium)
             CartesianChartHost(
                 chart = rememberCartesianChart(
-                rememberLineCartesianLayer(
-                lineProvider = series(
-                    LineCartesianLayer.rememberLine(        // scatter
-                        fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
-                        pointProvider = LineCartesianLayer.PointProvider.single(
-                            LineCartesianLayer.point(
-                                component = rememberShapeComponent(
-                                    shape = CorneredShape.Pill,
-                                    fill = fill(labelColor.copy(alpha = 0.7f))
-                                ), size = 6.dp
+                    rememberLineCartesianLayer(
+                        lineProvider = series(
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
+                                pointProvider = LineCartesianLayer.PointProvider.single(
+                                    LineCartesianLayer.point(
+                                        component = rememberShapeComponent(
+                                            shape = CorneredShape.Pill,
+                                            fill = fill(ChartLine.copy(alpha = 0.6f))
+                                        ),
+                                        size = 5.dp
+                                    )
+                                )
+                            ),
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
+                                stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
                             )
-                        )
-                    ), LineCartesianLayer.rememberLine(        // trend
-                        fill = LineCartesianLayer.LineFill.single(fill(Color.Black)),
-                    )
-                ), rangeProvider = rangeProvider
-            ),
-                startAxis = VerticalAxis.rememberStart(
-                    label = rememberTextComponent(color = labelColor),
-                    valueFormatter = { _, value, _ -> "${value.toInt()} kg" }),
-                bottomAxis = bottomAxis),
+                        ),
+                        rangeProvider = rangeProvider
+                    ),
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(color = labelColor),
+                        valueFormatter = { _, value, _ -> "${value.toInt()} kg" }),
+                    bottomAxis = bottomAxis
+                ),
                 modelProducer = strengthModelProducer,
                 zoomState = zoomState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp))
+                    .height(160.dp)
+            )
         }
     }
 }
@@ -454,130 +468,95 @@ private fun FatigueCard(
     modifier: Modifier = Modifier
 ) {
     if (!uiState.hasFatigueData) {
-        EmptyChartPlaceholder(
-            "No fatigue data for selected exercise & period", modifier
-        )
+        EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
         return
     }
 
-    val labelColor = Color.White
+    val labelColor = MaterialTheme.colorScheme.onSurface
     val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
-    val startDate =
-        uiState.chartStartDate ?: LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-    /*
-        FIX:
-        Yearly bruger nu x = 0..11 (12 måneder)
-
-        Derfor skal:
-        - rangeProvider bruge maxX = 11
-        - allowedDays være 0..11
-        - valueFormatter læse direkte på month index
-    */
+    val startDate = uiState.chartStartDate ?: LocalDate.now()
+        .minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
     val allowedDays = remember(isYearly, periodDays) {
-        if (isYearly) {
-            (0..11).toSet()
-        } else {
-            (0 until periodDays step 7).toSet()
-        }
+        if (isYearly) (0..11).toSet()
+        else (0 until periodDays step 7).toSet()
     }
 
     val rangeProvider = remember(isYearly, periodDays) {
-        CartesianLayerRangeProvider.fixed(
-            minX = 0.0, maxX = if (isYearly) {
-                11.0
-            } else {
-                (periodDays - 1).toDouble()
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore) =
+                if (isYearly) 11.0 else (periodDays - 1).toDouble()
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
+                val span = if (maxY == minY) 10.0 else (maxY - minY)
+                return (minY - span * 0.15).coerceAtLeast(-100.0)
             }
-        )
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
+                val span = if (maxY == minY) 10.0 else (maxY - minY)
+                return (maxY + span * 0.15).coerceAtMost(100.0)
+            }
+        }
     }
 
     val bottomAxis = HorizontalAxis.rememberBottom(
-        label = rememberTextComponent(
-            color = labelColor, textSize = 10.sp
-        ),
-
+        label = rememberTextComponent(color = labelColor, textSize = 10.sp),
         valueFormatter = { _, value, _ ->
             val x = value.toInt()
-
-            if (x !in allowedDays) {
-                return@rememberBottom " "
-            }
-
+            if (x !in allowedDays) return@rememberBottom " "
             if (isYearly) {
-                val date = startDate.plusMonths(x.toLong())
-                when (date.month) {
-                    Month.JANUARY -> "J"
-                    Month.FEBRUARY -> "F"
-                    Month.MARCH -> "M"
-                    Month.APRIL -> "A"
-                    Month.MAY -> "M"
-                    Month.JUNE -> "J"
-                    Month.JULY -> "J"
-                    Month.AUGUST -> "A"
-                    Month.SEPTEMBER -> "S"
-                    Month.OCTOBER -> "O"
-                    Month.NOVEMBER -> "N"
-                    Month.DECEMBER -> "D"
+                when (startDate.plusMonths(x.toLong()).month) {
+                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
+                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
+                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
+                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
                     else -> ""
                 }
-            } else {
-                "W${(x / 7 + 1)}"
-            }
+            } else "W${(x / 7 + 1)}"
         },
-
         itemPlacer = remember {
-            HorizontalAxis.ItemPlacer.aligned(
-                spacing = { 1 }, addExtremeLabelPadding = true
-            )
-        })
-
-    val zoomState = rememberVicoZoomState(
-        initialZoom = Zoom.Content, zoomEnabled = false
+            HorizontalAxis.ItemPlacer.aligned(spacing = { 1 }, addExtremeLabelPadding = true)
+        }
     )
 
-    Card(
-        modifier = modifier, shape = MaterialTheme.shapes.medium, border = BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outlineVariant
-        ), colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(
-            Modifier.padding(16.dp)
-        ) {
-            Text(
-                "Fatigue (%)", style = MaterialTheme.typography.titleMedium
-            )
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
 
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Fatigue (%)", style = MaterialTheme.typography.titleMedium)
             CartesianChartHost(
                 chart = rememberCartesianChart(
-                rememberLineCartesianLayer(
-                rangeProvider = rangeProvider
-            ),
+                    rememberLineCartesianLayer(lineProvider = series(
+                        LineCartesianLayer.rememberLine(
+                            fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
+                            stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+                        )
+                    ),
 
-                startAxis = VerticalAxis.rememberStart(
-                    label = rememberTextComponent(
-                        color = labelColor
-                    ), valueFormatter = { _, value, _ ->
-                        "${value.toInt()}%"
-                    }),
-
-                bottomAxis = bottomAxis),
-
-                modelProducer = fatigueModelProducer, zoomState = zoomState,
-
+                        rangeProvider = rangeProvider
+                    ),
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(color = labelColor),
+                        valueFormatter = { _, value, _ -> "${value.toInt()}%" }
+                    ),
+                    bottomAxis = bottomAxis
+                ),
+                modelProducer = fatigueModelProducer,
+                zoomState = zoomState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp))
+                    .height(140.dp)
+            )
         }
     }
 }
-
 @Composable
 private fun VolumeCard(
     uiState: AnalyticsUiState,
@@ -672,13 +651,18 @@ private fun VolumeCard(
             CartesianChartHost(
                 chart = rememberCartesianChart(
                 rememberColumnCartesianLayer(
-                columnProvider = ColumnCartesianLayer.ColumnProvider.series(
-                    rememberLineComponent(thickness = 12.dp)
-                ), rangeProvider = rangeProvider
+                    columnProvider = ColumnCartesianLayer.ColumnProvider.series(
+                        rememberLineComponent(
+                            fill = fill(ChartLine),
+                            thickness = 12.dp,
+                            shape = CorneredShape.rounded(allPercent = 25)
+                        )
+                    ), rangeProvider = rangeProvider
             ),
                 startAxis = VerticalAxis.rememberStart(
                     label = rememberTextComponent(color = labelColor),
-                    valueFormatter = { _, value, _ -> String.format(Locale.US, "%.1f", value) }),
+                    valueFormatter = { _, value, _ -> "%.1ft".format(value / 1000.0) }
+                ),
                 bottomAxis = bottomAxis),
                 modelProducer = volumeModelProducer,
                 zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false),

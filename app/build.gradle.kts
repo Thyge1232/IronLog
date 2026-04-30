@@ -60,9 +60,9 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
 // I build.gradle.kts
      implementation("sh.calvin.reorderable:reorderable:3.0.0")
-    implementation("com.patrykandpatrick.vico:compose:2.0.1")
-    implementation("com.patrykandpatrick.vico:core:2.0.1")
-    implementation("com.patrykandpatrick.vico:compose-m3:2.0.1")
+    implementation("com.patrykandpatrick.vico:compose:2.1.3")
+    implementation("com.patrykandpatrick.vico:core:2.1.3")
+    implementation("com.patrykandpatrick.vico:compose-m3:2.1.3")
     implementation("com.google.accompanist:accompanist-systemuicontroller:0.34.0")
 
 
