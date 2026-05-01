@@ -23,14 +23,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,8 +42,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -74,14 +70,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.PlateCalculator
@@ -634,97 +627,7 @@ fun SwipeAdjustCell(
 }
 
 
-@Composable
-fun QuickAdjustDialog(
-    title: String,
-    currentValue: Double,
-    displayValue: String = currentValue.let {
-        if (it % 1 == 0.0) it.toInt().toString() else it.toString()
-    },
-    step: Double,
-    minValue: Double = 0.0,
-    maxValue: Double = Double.MAX_VALUE,
-    onDismiss: () -> Unit,
-    onValueConfirmed: (Double) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    var textValue by remember { mutableStateOf(displayValue) }
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    title.uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(24.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = {
-                            val current = textValue.toDoubleOrNull() ?: 0.0
-                            val newVal = (current - step).coerceAtLeast(0.0)
-                            textValue = if (newVal % 1 == 0.0) newVal.toInt()
-                                .toString() else newVal.toString()
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }, Modifier
-                            .size(56.dp)
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(12.dp)
-                            )
-                    ) { Icon(Icons.Default.Remove, null) }
 
-                    OutlinedTextField(
-                        value = textValue,
-                        onValueChange = { textValue = it },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        textStyle = TextStyle(
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier
-                            .width(120.dp)
-                            .padding(horizontal = 8.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent
-                        )
-                    )
-
-                    IconButton(
-                        onClick = {
-                            val current = textValue.toDoubleOrNull() ?: 0.0
-                            val newVal = current + step
-                            textValue = if (newVal % 1 == 0.0) newVal.toInt()
-                                .toString() else newVal.toString()
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }, Modifier
-                            .size(56.dp)
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(12.dp)
-                            )
-                    ) { Icon(Icons.Default.Add, null) }
-                }
-                Spacer(Modifier.height(32.dp))
-                Button(
-                    onClick = {
-                        onValueConfirmed(
-                            textValue.toDoubleOrNull() ?: currentValue
-                        ); onDismiss()
-                    }, Modifier
-                        .fillMaxWidth()
-                        .height(56.dp), shape = RoundedCornerShape(12.dp)
-                ) { Text("CONFIRM", fontWeight = FontWeight.Bold) }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

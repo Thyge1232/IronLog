@@ -84,7 +84,6 @@ fun WorkoutCalendarScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
 
-
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
 
@@ -98,9 +97,8 @@ fun WorkoutCalendarScreen(
     // 🆕 Beregn currentPageDate tidligt
     val currentPageDate = pageToDate(pagerState.currentPage)
     val pageState = state.pageCache[currentPageDate] ?: WorkoutPageState.loading(currentPageDate)
-    val hasActiveWorkout = pageState.workout != null
-            && pageState.exercises.isNotEmpty()
-            && pageState.workout?.isCompleted != true
+    val hasActiveWorkout =
+        pageState.workout != null && pageState.exercises.isNotEmpty() && pageState.workout?.isCompleted != true
 
 // Undo snackbar – behold denne
     LaunchedEffect(state.showUndoSnackbar) {
@@ -119,12 +117,11 @@ fun WorkoutCalendarScreen(
 
 // Fusioneret settledPage – behold kun denne
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { page ->
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
                 val current = pageToDate(page)
                 val ps = state.pageCache[current] ?: WorkoutPageState.loading(current)
-                val active = ps.workout != null && ps.exercises.isNotEmpty() && ps.workout?.isCompleted != true
+                val active =
+                    ps.workout != null && ps.exercises.isNotEmpty() && ps.workout?.isCompleted != true
                 viewModel.setBottomNavVisible(!(active && current == today))
                 viewModel.clearActiveInput()
                 viewModel.setCurrentPageDate(current)   // ← NYT
@@ -162,67 +159,57 @@ fun WorkoutCalendarScreen(
                 exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
                 showExercisePicker = false
             },
-            onDismiss = { showExercisePicker = false }
-        )
+            onDismiss = { showExercisePicker = false })
     }
     if (showTemplatePicker) {
         TemplatePickerBottomSheet(
             programsWithDays = state.availableTemplatesByProgram,
             onDismiss = { showTemplatePicker = false },
             onSelect = { day ->
-                templateTargetDate?.let { date ->
-                    viewModel.requestCreateWorkoutFromTemplate(day.id, date)
-                }
-            }
-        )
+                viewModel.requestCreateWorkoutFromTemplate(
+                    templateDayId = day.id,
+                    date = currentPageDate
+                )
+                showTemplatePicker = false
+            })
     }
     if (showCopyDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = {
+        DatePickerDialog(onDismissRequest = {
+            showCopyDatePicker = false
+            copyTargetDate = null
+        }, confirmButton = {
+            TextButton(onClick = {
+                copyDatePickerState.selectedDateMillis?.let { millis ->
+                    val sourceDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                    copyTargetDate?.let { target ->
+                        viewModel.copyWorkoutFromDate(sourceDate, target)
+                    }
+                }
                 showCopyDatePicker = false
                 copyTargetDate = null
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    copyDatePickerState.selectedDateMillis?.let { millis ->
-                        val sourceDate = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneId.systemDefault())
-                            .toLocalDate()
-                        copyTargetDate?.let { target ->
-                            viewModel.copyWorkoutFromDate(sourceDate, target)
-                        }
-                    }
-                    showCopyDatePicker = false
-                    copyTargetDate = null
-                }) { Text("Kopiér") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showCopyDatePicker = false
-                    copyTargetDate = null
-                }) { Text("Annuller") }
-            }
-        ) { DatePicker(state = copyDatePickerState) }
+            }) { Text("Kopiér") }
+        }, dismissButton = {
+            TextButton(onClick = {
+                showCopyDatePicker = false
+                copyTargetDate = null
+            }) { Text("Annuller") }
+        }) { DatePicker(state = copyDatePickerState) }
     }
     if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val picked = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneId.systemDefault())
-                            .toLocalDate()
-                        val target = PAGER_CENTER + ChronoUnit.DAYS.between(today, picked).toInt()
-                        scope.launch { pagerState.scrollToPage(target) }
-                    }
-                    showDatePicker = false
-                }) { Text("Choose") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Annuller") }
-            }
-        ) { DatePicker(state = datePickerState) }
+        DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { millis ->
+                    val picked = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                    val target = PAGER_CENTER + ChronoUnit.DAYS.between(today, picked).toInt()
+                    scope.launch { pagerState.scrollToPage(target) }
+                }
+                showDatePicker = false
+            }) { Text("Choose") }
+        }, dismissButton = {
+            TextButton(onClick = { showDatePicker = false }) { Text("Annuller") }
+        }) { DatePicker(state = datePickerState) }
     }
     if (state.showTargetEditor) {
         MuscleTargetEditorSheet(
@@ -230,8 +217,7 @@ fun WorkoutCalendarScreen(
             effectiveTargets = state.muscleGroupTargets,           // ← viste mål
             activeBlock = state.activeProgramPeriodization?.blockType,
             onDismiss = { viewModel.closeTargetEditor() },
-            onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) }
-        )
+            onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) })
     }
     if (state.showTemplateOverwriteDialog) {
         AlertDialog(
@@ -247,18 +233,15 @@ fun WorkoutCalendarScreen(
                 TextButton(onClick = { viewModel.cancelOverwriteWorkout() }) {
                     Text("Keep existing")
                 }
-            }
-        )
+            })
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
+        modifier = modifier.fillMaxSize()
 
     ) {
         SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)
         )
 
         if (state.isSessionFinished && state.sessionSummary != null) {
@@ -270,15 +253,20 @@ fun WorkoutCalendarScreen(
                 isToday = sessionIsToday,
                 activePeriodization = state.activeProgramPeriodization,
                 onAdvanceWeek = { viewModel.advanceToNextWeek() },
-                onExport = { viewModel.exportSessionData(context) },
-                onDone = { viewModel.dismissSessionSummary() }
-            )
+                onExport = { viewModel.exportSessionData() },
+                onDone = { viewModel.dismissSessionSummary() })
         } else {
             if (state.showSurvey) {
                 PostWorkoutSurveyDialog(
                     onDismiss = { viewModel.closeSurvey() },
-                    onSubmit = { sleep, stress, rpe -> viewModel.finishWorkout(sleep, stress, rpe) }
-                )
+                    onSubmit = { sleep, stress, rpe ->
+                        viewModel.finishWorkout(
+                            date = currentPageDate,
+                            sleep = sleep,
+                            stress = stress,
+                            fatigueRating = rpe
+                        )
+                    })
             }
 
             AnimatedVisibility(
@@ -311,10 +299,7 @@ fun WorkoutCalendarScreen(
                             onDone = {
                                 viewModel.commitActiveInput(currentPageDate)
                                 viewModel.clearActiveInput()
-                            }
-                        ),
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
+                            }), modifier = Modifier.align(Alignment.BottomCenter))
                 }
             }
 
@@ -340,8 +325,16 @@ fun WorkoutCalendarScreen(
                                 "Weekly Volume",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
-                            IconButton(onClick = { viewModel.openTargetEditor() }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            IconButton(
+                                onClick = { viewModel.openTargetEditor() },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Tune,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
 
@@ -361,8 +354,7 @@ fun WorkoutCalendarScreen(
                     selectedDate = pageToDate(pagerState.currentPage),
                     onDateSelected = { selectedDate ->
                         val targetPage =
-                            PAGER_CENTER + ChronoUnit.DAYS.between(today, selectedDate)
-                                .toInt()
+                            PAGER_CENTER + ChronoUnit.DAYS.between(today, selectedDate).toInt()
                         scope.launch { pagerState.animateScrollToPage(targetPage) }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -398,40 +390,32 @@ fun WorkoutCalendarScreen(
                         when (mode) {
                             "LOADING" -> {
                                 Box(
-                                    Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
+                                    Modifier.fillMaxSize(), contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator()
                                 }
                             }
 
                             "PAST_EMPTY" -> {
-                                NoWorkoutContent(
-                                    date = pageDate,
-                                    isToday = pageIsToday,
-                                    onStart = {
-                                        val templateId = state.nextDayTemplateId
-                                        if (templateId != null) {
-                                            viewModel.createWorkoutFromTemplate(
-                                                templateId,
-                                                pageDate
-                                            )
-                                        } else {
-                                            exercisePickerTargetDate = pageDate
-                                            viewModel.loadExercisesForPicker()
-                                            showExercisePicker = true
-                                        }
-                                    },
-                                    onImportFromProgram = {
-                                        templateTargetDate = pageDate
-                                        viewModel.loadAllTemplateDays()
-                                        showTemplatePicker = true
-                                    },
-                                    onCopyFromHistory = {
-                                        copyTargetDate = pageDate
-                                        showCopyDatePicker = true
+                                NoWorkoutContent(date = pageDate, isToday = pageIsToday, onStart = {
+                                    val templateId = state.nextDayTemplateId
+                                    if (templateId != null) {
+                                        viewModel.createWorkoutFromTemplate(
+                                            templateId, pageDate
+                                        )
+                                    } else {
+                                        exercisePickerTargetDate = pageDate
+                                        viewModel.loadExercisesForPicker()
+                                        showExercisePicker = true
                                     }
-                                )
+                                }, onImportFromProgram = {
+                                    templateTargetDate = pageDate
+                                    viewModel.loadAllTemplateDays()
+                                    showTemplatePicker = true
+                                }, onCopyFromHistory = {
+                                    copyTargetDate = pageDate
+                                    showCopyDatePicker = true
+                                })
                             }
 
                             "FUTURE_EMPTY" -> {
@@ -453,8 +437,7 @@ fun WorkoutCalendarScreen(
                                         exercisePickerTargetDate = pageDate
                                         viewModel.loadExercisesForPicker()
                                         showExercisePicker = true
-                                    }
-                                )
+                                    })
                             }
 
                             "ACTIVE" -> {
@@ -490,9 +473,7 @@ fun WorkoutCalendarScreen(
                                     },
                                     onLogSet = { setId, isCompleted ->
                                         viewModel.toggleSetCompleted(
-                                            setId,
-                                            isCompleted,
-                                            pageDate
+                                            setId, isCompleted, pageDate
                                         )
                                         if (isCompleted) haptic.performHapticFeedback(
                                             HapticFeedbackType.LongPress
@@ -500,11 +481,7 @@ fun WorkoutCalendarScreen(
                                     },
                                     onUpdateSet = { setId, weight, reps, rpe ->
                                         viewModel.updateSetAtomically(
-                                            setId,
-                                            weight,
-                                            reps,
-                                            rpe,
-                                            pageDate
+                                            setId, weight, reps, rpe, pageDate
                                         )
                                     },
                                     onSwap = { onNavigateToSwap(it) },
@@ -512,23 +489,19 @@ fun WorkoutCalendarScreen(
                                     onAddSet = { viewModel.addSet(it, pageDate) },
                                     onDeleteSet = { setId ->
                                         viewModel.onDeleteSet(
-                                            setId,
-                                            pageDate
+                                            setId, pageDate
                                         )
                                     },
                                     onDeleteExercise = { id ->
                                         viewModel.deleteExercise(
-                                            id,
-                                            pageDate
+                                            id, pageDate
                                         )
                                     },
                                     onReorder = { exercises ->
                                         viewModel.reorderExercises(
-                                            exercises,
-                                            pageDate
+                                            exercises, pageDate
                                         )
-                                    }
-                                )
+                                    })
                             }
                         }
                     }

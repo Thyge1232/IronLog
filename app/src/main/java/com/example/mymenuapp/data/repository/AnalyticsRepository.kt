@@ -177,19 +177,11 @@ class AnalyticsRepository @Inject constructor(
         analyticsDao.getExerciseFrequenciesInPeriod(start, end)
             .map { it.exerciseId to it.sessionCount }
     }
-    suspend fun getExerciseIdsUsedInPeriod(start: LocalDate, end: LocalDate): Set<Long> =
-        withContext(Dispatchers.IO) {
-            analyticsDao.getDistinctExerciseIdsInPeriod(start, end).toSet()
-        }
     fun getFatigueTrend(exerciseId: Long, weeks: Int): Flow<List<FatigueTrendPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getFatigueTrend(exerciseId, startDate)
             .map { points -> points.map { it.copy(fatiguePercent = -it.fatiguePercent) } } // ← tilføj
     }
-    suspend fun getCompletedWorkoutsInRange(startDate: LocalDate, endDate: LocalDate): List<PlannedWorkout> =
-        withContext(Dispatchers.IO) {
-            analyticsDao.getCompletedWorkoutsInRange(startDate, endDate)
-        }
 
 
 
@@ -385,12 +377,6 @@ class AnalyticsRepository @Inject constructor(
         return (current - previous).toFloat()
     }
 
-    data class DailyRawSet(
-        val date: LocalDate,
-        val weight: Double,
-        val reps: Int,
-        val rpe: Float?  // kan være null
-    )
     data class Session1RMPoint(
         val date: LocalDate,
         val raw1RM: Float

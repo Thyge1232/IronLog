@@ -14,12 +14,6 @@ class ProgramRepository @Inject constructor(
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
-    suspend fun updateFullProgram(
-        program: ProgramTemplate,
-        daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
-    ) {
-        programDao.updateFullProgram(program, daysWithSlots)
-    }
 
     // Vi retter funktionen til kun at tage imod programmet og det samlede map
     suspend fun saveFullProgram(

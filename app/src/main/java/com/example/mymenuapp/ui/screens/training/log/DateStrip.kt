@@ -37,12 +37,17 @@ fun DateStrip(
     modifier: Modifier = Modifier,
     visibleDatesCount: Int = 31  // +/- 15 dage fra i dag
 ) {
+// DateStrip.kt – udvidet vindue
     val today = LocalDate.now()
+    val visibleDatesCount = 90  // dækker ca. 6 uger før/efter
+
     val dates = remember(today) {
         (-visibleDatesCount/2..visibleDatesCount/2)
             .map { today.plusDays(it.toLong()) }
             .distinct()
     }
+
+
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()

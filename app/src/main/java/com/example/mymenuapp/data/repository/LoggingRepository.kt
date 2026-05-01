@@ -1,6 +1,7 @@
 package com.example.mymenuapp.data.repository
 
 import androidx.room.Transaction
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.local.PlannedExerciseWithSets
 import com.example.mymenuapp.data.local.ProgramDao
@@ -8,13 +9,17 @@ import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
+
 
 
 
@@ -22,22 +27,42 @@ import javax.inject.Singleton
 @Singleton
 class LoggingRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
-    private val programDao: ProgramDao
+    private val programDao: ProgramDao,
+    private val exerciseDao: ExerciseDao,
+    @Named("ironlog_json") private val jsonParser: Json  // ← tilføj
+
 ) {
     // ═══════════════════════════════════════════════════════════
     // FLOW-BASEREDE QUERIES (Real-time UI updates)
     // ═══════════════════════════════════════════════════════════
+    @Transaction
+    suspend fun migrateLegacyBackoffs() {
+        val exercises = workoutDao.getExercisesNeedingMigration()
+        if (exercises.isEmpty()) return
+
+        val templates = exerciseDao
+            .getExercisesByIds(exercises.map { it.exerciseId }.distinct())
+            .associateBy { it.id }
+
+        exercises.forEach { ex ->
+            val strategy = ProgressionStrategy.RpeAuto(
+                targetReps = ex.targetReps,
+                targetRpe = ex.targetRpe ?: 8f,
+                backoffPercentage = ex.backoffPercentage ?: 0.8f,
+                backoffSetCount = ex.backoffSetCount ?: 2,
+                smallestIncrementKg = templates[ex.exerciseId]?.preferredIncrementKg ?: 2.5f
+            )
+            val json = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+            workoutDao.updateProgressionStrategyJson(ex.id, json)
+        }
+    }
+
 
 
     // I LoggingRepository
         suspend fun deleteExercise(plannedExerciseId: Long) {
         withContext(Dispatchers.IO) {
             workoutDao.softDeleteExercise(plannedExerciseId)
-        }
-    }
-    suspend fun updatePlannedExerciseTemplate(plannedExerciseId: Long, newTemplateId: Long) {
-        withContext(Dispatchers.IO) {
-            workoutDao.updateExerciseTemplate(plannedExerciseId, newTemplateId)
         }
     }
     suspend fun restoreExercise(plannedExerciseId: Long) {
@@ -76,28 +101,30 @@ class LoggingRepository @Inject constructor(
             workoutDao.updateExerciseTemplate(plannedExerciseId, newExerciseId)
         }
     }
+    suspend fun clearProgressionStrategy(plannedExerciseId: Long) {
+        withContext(Dispatchers.IO) {
+            workoutDao.clearProgressionStrategy(plannedExerciseId)
+        }
+    }
+
     suspend fun updateNextSessionTargets(exerciseId: Long, weight: Double, reps: Int, rpe: Float, failures: Int) {
         withContext(Dispatchers.IO) {
             workoutDao.updateNextSessionTargets(exerciseId, weight, reps, rpe, failures)
         }
     }
-    @Transaction
     suspend fun createSessionFromTemplate(
         templateDayId: Long,
         date: LocalDate,
         forceOverwrite: Boolean = false
-    ): Long {
+    ): CreateSessionResult {
         return withContext(Dispatchers.IO) {
             val existingWorkout = workoutDao.getWorkoutByDate(date)
 
             if (existingWorkout != null) {
                 if (!forceOverwrite) {
-                    // Konflikt – VM’en viser en dialog i stedet for at kaste exception
-                    return@withContext -1L  // eller: thrower vi en custom exception? Vi bruger -1 som signal
+                    return@withContext CreateSessionResult.Conflict(existingWorkout.id)
                 }
-                // Brugeren valgte at overskrive: slet eksisterende workout helt
                 workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
-                // Fjern også workout-rækken for at undgå dubletter
                 workoutDao.deleteWorkoutById(existingWorkout.id)
             }
 
@@ -164,7 +191,7 @@ class LoggingRepository @Inject constructor(
                 workoutDao.insertSets(setsToInsert)
             }
 
-            workoutId
+            CreateSessionResult.Success(workoutId)
         }
     }
 
@@ -297,6 +324,10 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-
+    sealed class CreateSessionResult {
+        data class Success(val workoutId: Long) : CreateSessionResult()
+        data class Conflict(val existingWorkoutId: Long) : CreateSessionResult()
+    }
 
 }
+

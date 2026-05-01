@@ -89,12 +89,6 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun startProgram() {
-        context.dataStore.edit { prefs ->
-            prefs[START_DATE_KEY] = LocalDate.now().toString()
-            prefs[NEXT_WORKOUT_INDEX_KEY] = 0
-        }
-    }
 
 
 

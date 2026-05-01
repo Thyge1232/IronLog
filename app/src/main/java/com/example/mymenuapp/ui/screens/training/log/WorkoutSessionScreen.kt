@@ -8,7 +8,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -25,8 +28,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.first
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
@@ -84,26 +86,24 @@ fun WorkoutSessionScreen(
         }
     }
 
-    val bottomPadding = if (activeInput != null) 320.dp else 16.dp
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = if (activeInput != null) {
+        if (imeBottom > 0.dp) imeBottom else 280.dp
+    } else 16.dp
     val density = LocalDensity.current
     val focusScrollOffsetPx = remember { with(density) { -150.dp.toPx().toInt() } }
 
     LaunchedEffect(activeFocusTarget) {
         val target = activeFocusTarget ?: return@LaunchedEffect
-        if (activeInput != null) return@LaunchedEffect // Input-Guard: Afbryd scroll hvis brugeren taster
-
-        // Ekspander øvelsen hvis kollapset
+        if (activeInput != null) return@LaunchedEffect
         if (expandedStates[target.exerciseId] != true) {
             expandedStates[target.exerciseId] = true
         }
-
-        // Deterministisk scroll: Vent til layoutet kender elementet
-        snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
-            .filter { it != -1 }
-            .take(1)
-            .collect { index ->
-                lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
-            }
+        val index = snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
+            .first { it != -1 }
+        if (!lazyListState.isScrollInProgress) {
+            lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

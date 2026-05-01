@@ -71,8 +71,11 @@ data class WorkoutPageState(
 ) {
     companion object {
         fun loading(date: LocalDate) = WorkoutPageState(date = date, isLoading = true, loadedAt = System.currentTimeMillis())
-        fun empty(date: LocalDate) = WorkoutPageState(date = date, isLoading = false, loadedAt = 0L) // tomme ryddes først
-    }
+        fun empty(date: LocalDate) = WorkoutPageState(
+            date = date,
+            isLoading = false,
+            loadedAt = System.currentTimeMillis()
+        )    }
 }
 
 @Composable

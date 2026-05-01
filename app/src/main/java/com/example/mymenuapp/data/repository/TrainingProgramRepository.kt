@@ -21,8 +21,6 @@ class TrainingProgramRepository @Inject constructor(
 
     suspend fun getAllPrograms(): List<ProgramTemplate> =
         programDao.getAllPrograms().first()
-    fun getAllProgramsWithCount(): Flow<List<ProgramDao.ProgramWithCount>> =
-        programDao.getAllProgramsWithCount()
 
     fun getAllProgramsDaySummary(): Flow<List<ProgramDao.ProgramSummary>> =
         programDao.getAllProgramsDaySummary()

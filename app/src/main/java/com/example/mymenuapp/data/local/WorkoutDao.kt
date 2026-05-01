@@ -35,6 +35,12 @@ data class ExerciseOrderUpdate(
 @Dao
 interface WorkoutDao {
 
+    @Query("UPDATE planned_exercises SET progressionStrategyJson = NULL WHERE id = :id")
+    suspend fun clearProgressionStrategy(id: Long)
+    @Query("SELECT * FROM planned_exercises WHERE progressionStrategyJson IS NULL AND backoffPercentage IS NOT NULL")
+    suspend fun getExercisesNeedingMigration(): List<PlannedExercise>
+    @Query("UPDATE planned_exercises SET progressionStrategyJson = :json WHERE id = :exerciseId")
+    suspend fun updateProgressionStrategyJson(exerciseId: Long, json: String)
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
     suspend fun getSetsForMultipleExercises(exerciseIds: List<Long>): List<SetInput>
 

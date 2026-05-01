@@ -5,11 +5,16 @@ import androidx.room.Room
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.MockDataDao
 import com.example.mymenuapp.data.local.MuscleGroupTargetDao
+import com.example.mymenuapp.domain.ProgressionStrategy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -57,6 +62,22 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun providePeriodizationDao(database: AppDatabase) = database.periodizationDao()
+
+    @Provides
+    @Singleton
+    @Named("ironlog_json")
+    fun provideJsonParser(): Json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        serializersModule = SerializersModule {
+            polymorphic(ProgressionStrategy::class) {
+                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+                subclass(ProgressionStrategy.Linear::class, ProgressionStrategy.Linear.serializer())
+            }
+        }
+    }
+
+
 }
 
 
