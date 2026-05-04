@@ -103,9 +103,11 @@ fun CustomProgressionBottomSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = {
-                        strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1))
+                        strategy = strategy.copy(
+                            backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(2)
+                        )
                     }
-                ) { Icon(Icons.Default.Remove, null) }
+                ) { Icon(Icons.Default.Add, null) }
                 Text(strategy.targetReps.toString(), style = MaterialTheme.typography.bodyLarge)
                 IconButton(
                     onClick = {

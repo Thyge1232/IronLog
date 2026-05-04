@@ -37,39 +37,38 @@ fun createBlockDefaultJson(repsString: String, blockType: BlockType): String {
     return progressionJsonEncoder.encodeToString<ProgressionStrategy>(strategy)
 }
 
+private const val RPE_TOLERANCE = 0.01f
+
+private fun classifyRpeAuto(strategy: ProgressionStrategy.RpeAuto): ProgressionPreset {
+    return when {
+        kotlin.math.abs(strategy.targetRpe - 9.0f) < RPE_TOLERANCE &&
+                strategy.backoffPercentage == 0.85f &&
+                strategy.backoffSetCount == 2 -> ProgressionPreset.HIT_STANDARD
+        strategy.backoffSetCount == 0 -> ProgressionPreset.STRAIGHT_SETS
+        else -> ProgressionPreset.CUSTOM
+    }
+}
+
 /**
  * Udleder hvilket preset der svarer til en given JSON‑streng.
  */
 fun jsonToPreset(json: String?): ProgressionPreset {
     if (json.isNullOrEmpty()) return ProgressionPreset.NONE
+
     val strategy = try {
         progressionJsonEncoder.decodeFromString<ProgressionStrategy>(json)
     } catch (e: Exception) {
-        // Prøv direkte RpeAuto for legacy JSON
+        // Fallback: prøv at parse direkte som RpeAuto (for legacy JSON)
         return try {
             val rpeAuto = progressionJsonEncoder.decodeFromString<ProgressionStrategy.RpeAuto>(json)
-            when {
-                rpeAuto.targetRpe == 9.0f && rpeAuto.backoffPercentage == 0.85f && rpeAuto.backoffSetCount == 2 ->
-                    ProgressionPreset.HIT_STANDARD
-                rpeAuto.backoffSetCount == 0 ->
-                    ProgressionPreset.STRAIGHT_SETS
-                else -> ProgressionPreset.CUSTOM
-            }
+            classifyRpeAuto(rpeAuto)
         } catch (e2: Exception) {
             ProgressionPreset.CUSTOM
         }
     }
 
     return when (strategy) {
-        is ProgressionStrategy.RpeAuto -> {
-            when {
-                strategy.targetRpe == 9.0f && strategy.backoffPercentage == 0.85f && strategy.backoffSetCount == 2 ->
-                    ProgressionPreset.HIT_STANDARD
-                strategy.backoffSetCount == 0 ->
-                    ProgressionPreset.STRAIGHT_SETS
-                else -> ProgressionPreset.CUSTOM
-            }
-        }
+        is ProgressionStrategy.RpeAuto -> classifyRpeAuto(strategy)
         else -> ProgressionPreset.CUSTOM
     }
 }

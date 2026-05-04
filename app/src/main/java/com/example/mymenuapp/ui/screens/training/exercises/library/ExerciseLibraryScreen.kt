@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,7 +73,9 @@ fun ExerciseLibraryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val selectionMode by viewModel.selectionMode.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
     val listState = rememberLazyListState()
+    val deleteConfirmId by viewModel.deleteConfirmId.collectAsState()
 
     LaunchedEffect(Unit) {
         if (isSwapMode) viewModel.toggleSelectionMode(true)
@@ -143,7 +146,7 @@ fun ExerciseLibraryScreen(
                 }
 
                 OutlinedTextField(
-                    value = uiState.searchQuery,
+                    value = searchQuery,
                     onValueChange = viewModel::onSearchQueryChanged,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -204,6 +207,21 @@ fun ExerciseLibraryScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
+            if (deleteConfirmId != null) {
+                AlertDialog(
+                    onDismissRequest = { viewModel.cancelDelete() },
+                    title = { Text("Delete Exercise?") },
+                    text = { Text("This exercise and all associated history will be removed.") },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.confirmDelete() }) {
+                            Text("DELETE", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { viewModel.cancelDelete() }) { Text("CANCEL") }
+                    }
+                )
+            }
             if (uiState.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else if (uiState.groupedExercises.isEmpty()) {
@@ -239,14 +257,10 @@ fun ExerciseLibraryScreen(
                                         isSwapMode = isSwapMode
                                     )
                                 },
-                                onDelete = { viewModel.deleteExercise(meta.exercise.id) },
+                                onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                 onLongClick = {
                                     if (!selectionMode && !isSwapMode) {
-                                        viewModel.toggleSelectionMode(true)
-                                        viewModel.toggleExerciseSelection(
-                                            id = meta.exercise.id,
-                                            isSwapMode = false
-                                        )
+                                        viewModel.startSelectionWithItem(meta.exercise.id)
                                     }
                                 },
                                 onClick = {
@@ -399,6 +413,7 @@ fun ExerciseLibraryRow(
                 Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
             }
         }
+
     }
 
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)

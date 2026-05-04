@@ -4,6 +4,7 @@ import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,10 +35,9 @@ class WorkoutRepository @Inject constructor(
                 .firstOrNull()?.personalRecord
         }
 
-    suspend fun getSessionCountForExercise(exerciseId: Long): Int =
-        withContext(Dispatchers.IO) {
-            workoutDao.getSessionCountForExercise(exerciseId)
-        }
+    suspend fun getSessionCountForExerciseSince(exerciseId: Long, since: LocalDate): Int =
+        workoutDao.getSessionCountForExerciseSince(exerciseId, since)
+
 
     suspend fun getSessionMaxE1RM(workoutId: Long, exerciseId: Long): Double? =
         withContext(Dispatchers.IO) {

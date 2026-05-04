@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
@@ -99,13 +100,14 @@ fun WorkoutSessionScreen(
         if (expandedStates[target.exerciseId] != true) {
             expandedStates[target.exerciseId] = true
         }
-        val index = snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
-            .first { it != -1 }
-        if (!lazyListState.isScrollInProgress) {
+        val index = withTimeoutOrNull(300L) {
+            snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
+                .first { it != -1 }
+        }
+        if (index != null && !lazyListState.isScrollInProgress) {
             lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
         }
     }
-
     Column(modifier = Modifier.fillMaxSize()) {
 
         AnimatedContent(

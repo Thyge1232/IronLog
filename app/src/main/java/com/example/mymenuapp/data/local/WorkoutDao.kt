@@ -66,6 +66,18 @@ interface WorkoutDao {
     @Query("DELETE FROM planned_exercises WHERE id = :exerciseId")
     suspend fun deletePlannedExercise(exerciseId: Long)
 
+    // WorkoutDao
+    @Query("""
+    SELECT COUNT(DISTINCT pw.id)
+    FROM planned_workouts pw
+    JOIN planned_exercises pe ON pw.id = pe.workoutId
+    WHERE pe.exerciseId = :exerciseId
+      AND pw.scheduledDate >= :since
+      AND pw.isCompleted = 1
+      AND pe.isDeleted = 0
+""")
+    suspend fun getSessionCountForExerciseSince(exerciseId: Long, since: LocalDate): Int
+
     @Query("UPDATE planned_exercises SET isDeleted = 0 WHERE id = :plannedExerciseId")
     suspend fun restoreDeletedExercise(plannedExerciseId: Long)
 
@@ -184,6 +196,20 @@ interface WorkoutDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSets(sets: List<SetInput>): List<Long>
+
+    @Transaction
+    suspend fun copyWorkoutTransaction(
+        sourceWorkoutId: Long,
+        targetWorkoutId: Long,
+        exercises: List<PlannedExerciseWithSets>
+    ) {
+        exercises.forEach { relation ->
+            val newExerciseId = insertExercise(
+                relation.exercise.copy(id = 0L, workoutId = targetWorkoutId)
+            )
+            insertSets(relation.sets.map { it.copy(id = 0L, plannedExerciseId = newExerciseId) })
+        }
+    }
 
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId = :plannedExerciseId ORDER BY setNumber ASC")
     fun getSetsForExerciseFlow(plannedExerciseId: Long): Flow<List<SetInput>>

@@ -1,6 +1,5 @@
 package com.example.mymenuapp.data.repository
 
-import android.util.Log
 import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -23,8 +22,6 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
-
-
 
 
 data class Scored1RMPoint(
@@ -70,10 +67,32 @@ class AnalyticsRepository @Inject constructor(
     private val exerciseRepository: ExerciseRepository
 ) {
 
-    companion object {
-        private const val DEBUG_1RM = false
+    private companion object {
+        const val PROGRESSING_1RM_THRESHOLD = 2.5f
+        const val REGRESSING_1RM_THRESHOLD = -5f
+        const val SLOWING_1RM_THRESHOLD = -2.5f
+        const val PROGRESSING_VOLUME_THRESHOLD = 5f
+        const val REGRESSING_VOLUME_THRESHOLD = -10f
+        const val SLOWING_VOLUME_THRESHOLD = -5f
     }
-
+    private fun evaluateStagnationStatus(
+        volumeChange: Float,
+        oneRMChange: Float,
+        currentWorkouts: Int,
+        previousWorkouts: Int
+    ): StagnationStatus {
+        if (previousWorkouts == 0 && currentWorkouts == 0) return StagnationStatus.NO_DATA
+        if (previousWorkouts == 0 || currentWorkouts == 0) return StagnationStatus.INSUFFICIENT_DATA
+        return when {
+            volumeChange > PROGRESSING_VOLUME_THRESHOLD || oneRMChange > PROGRESSING_1RM_THRESHOLD
+                -> StagnationStatus.PROGRESSING
+            volumeChange < REGRESSING_VOLUME_THRESHOLD || oneRMChange < REGRESSING_1RM_THRESHOLD
+                -> StagnationStatus.REGRESSING
+            volumeChange < SLOWING_VOLUME_THRESHOLD || oneRMChange < SLOWING_1RM_THRESHOLD
+                -> StagnationStatus.SLOWING
+            else -> StagnationStatus.PLATEAU
+        }
+    }
     fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {
         val endDate = LocalDate.now()
         val today = LocalDate.now()
@@ -210,14 +229,12 @@ class AnalyticsRepository @Inject constructor(
         val oneRMChange = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
 
         // Beregn stagnation FØR konstruktøren
-        val stagnationLevel = when {
-            previousWorkouts == 0 && currentWorkouts == 0 -> StagnationStatus.NO_DATA
-            previousWorkouts == 0 || currentWorkouts == 0 -> StagnationStatus.INSUFFICIENT_DATA
-            volumeChange > 5f || oneRMChange > 2.5f -> StagnationStatus.PROGRESSING
-            volumeChange < -10f || oneRMChange < -5f -> StagnationStatus.REGRESSING
-            volumeChange < -5f || oneRMChange < -2.5f -> StagnationStatus.SLOWING
-            else -> StagnationStatus.PLATEAU
-        }
+        val stagnationLevel = evaluateStagnationStatus(
+            volumeChange = volumeChange,
+            oneRMChange = oneRMChange,
+            currentWorkouts = currentWorkouts,
+            previousWorkouts = previousWorkouts
+        )
 
         return PeriodComparison(
             currentWorkouts = currentWorkouts,
@@ -264,9 +281,9 @@ class AnalyticsRepository @Inject constructor(
         )
 
         // Verificér at vi har nok data
-        if (recent == null || recent.recentAvg == null || recent.sessionCount < 2)
+        if (recent == null || recent.recentAvg == null || recent.recentAvg == 0.0 || recent.sessionCount < 2)
             return StagnationStatus.INSUFFICIENT_DATA
-        if (older == null)
+        if (older == null || older == 0.0)
             return StagnationStatus.INSUFFICIENT_DATA
 
         // Her er recent.recentAvg og older garanteret non‑null
@@ -300,19 +317,29 @@ class AnalyticsRepository @Inject constructor(
         val previous = analyticsDao.getPeriodSummary(previousStart, previousEnd)
             ?: PeriodSummaryStats.zero()
 
+        val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
+        val oneRMChange = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
+
+        val stagnationLevel = evaluateStagnationStatus(
+            volumeChange = volumeChange,
+            oneRMChange = oneRMChange,
+            currentWorkouts = current.workoutCount,
+            previousWorkouts = previous.workoutCount
+        )
 
         return PeriodComparison(
             currentWorkouts = current.workoutCount,
             previousWorkouts = previous.workoutCount,
             currentVolume = current.totalVolume,
             previousVolume = previous.totalVolume,
-            volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume),
+            volumeChange = volumeChange,
             frequencyChange = calculatePercentChange(current.workoutCount, previous.workoutCount),
             intensityChange = calculatePercentChange(current.highIntensitySets, previous.highIntensitySets),
-            oneRMChange = calculateAbsoluteChange(current.peak1RM, previous.peak1RM),
-            stagnationLevel = StagnationStatus.PLATEAU
+            oneRMChange = oneRMChange,
+            stagnationLevel = stagnationLevel
         )
     }
+
 
     // ═══════════════════════════════════════════════════════════
     // MUSCLE HEATMAP
@@ -382,16 +409,34 @@ class AnalyticsRepository @Inject constructor(
         val raw1RM: Float
     )
 
+    suspend fun getAllUsedExerciseIds(): List<Long> =
+        withContext(Dispatchers.IO) {
+            analyticsDao.getAllUsedExerciseIds()
+        }
 
-    // Inde i AnalyticsRepository
+    suspend fun getExtended1RMTrendData(
+        exerciseIds: Set<Long>,
+        start: LocalDate,
+        end: LocalDate
+    ): Map<Long, List<Pair<LocalDate, Double>>> = withContext(Dispatchers.IO) {
+        analyticsDao.getExtended1RMTrendData(exerciseIds.toList(), start, end)
+            .groupBy { it.exerciseId }
+            .mapValues { (_, list) ->
+                list.map { it.date to it.maxE1RM }.sortedBy { it.first }
+            }
+    }
+
+    suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate> =
+        withContext(Dispatchers.IO) {
+            analyticsDao.getCompletedWorkoutDatesInRange(start, end)
+        }
+
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
 
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
-                if (DEBUG_1RM) {
-                    Log.d("IronLog/1RM", "getDailyTopSets returned ${dailySets.size} raw rows")
-                }
+
 
                 // Deduplikér – behold kun det sæt pr. dag med højest faktisk 1RM
                 val deduped = dailySets
@@ -402,12 +447,6 @@ class AnalyticsRepository @Inject constructor(
                     .values
                     .sortedBy { it.date }
 
-                if (DEBUG_1RM) {
-                    Log.d("IronLog/1RM", "After dedup: ${deduped.size} unique days")
-                    if (deduped.isNotEmpty()) {
-                        Log.d("IronLog/1RM", "Date range: ${deduped.first().date} to ${deduped.last().date}")
-                    }
-                }
 
                 deduped.map { raw ->
                     val rpe = raw.rpe ?: 9f

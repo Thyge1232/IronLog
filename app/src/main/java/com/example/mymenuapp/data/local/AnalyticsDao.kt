@@ -6,13 +6,8 @@ import androidx.room.Query
 import com.example.mymenuapp.data.models.PlannedWorkout
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
-
 @Dao
 interface AnalyticsDao {
-
-// AnalyticsDao.kt
-
-// AnalyticsDao.kt
 
     @Query("""
     WITH historical_pr AS (
@@ -22,7 +17,8 @@ interface AnalyticsDao {
         JOIN planned_workouts pw ON pe.workoutId = pw.id
         WHERE pe.exerciseId = :exerciseId
           AND pw.scheduledDate < :startDate
-          -- FJERNET: AND s.isCompleted = 1
+          AND s.isCompleted = 1
+          AND pe.isDeleted = 0
     )
     SELECT 
         date(pw.scheduledDate, 'weekday 1', '-7 days') as date,
@@ -39,23 +35,20 @@ interface AnalyticsDao {
     JOIN planned_workouts pw ON pe.workoutId = pw.id
     WHERE pe.exerciseId = :exerciseId
       AND pw.scheduledDate >= :startDate
-      -- FJERNET: AND s.isCompleted = 1
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
     GROUP BY date
     ORDER BY date ASC
-""")
+    """)
     fun getFatigueTrend(exerciseId: Long, startDate: LocalDate): Flow<List<FatigueTrendPoint>>
-    @Query(
-        """
+
+    @Query("""
         SELECT * FROM planned_workouts 
         WHERE scheduledDate BETWEEN :startDate AND :endDate 
           AND isCompleted = 1
         ORDER BY scheduledDate ASC
-    """
-    )
-    suspend fun getCompletedWorkoutsInRange(
-        startDate: LocalDate,
-        endDate: LocalDate
-    ): List<PlannedWorkout>
+    """)
+    suspend fun getCompletedWorkoutsInRange(startDate: LocalDate, endDate: LocalDate): List<PlannedWorkout>
 
     @Query("""
     SELECT 
@@ -73,17 +66,12 @@ interface AnalyticsDao {
       AND pw.scheduledDate <= :endDate
       AND (:exerciseId IS NULL OR pe.exerciseId = :exerciseId)
       AND (pw.scheduledDate < :today OR (pw.scheduledDate >= :today AND s.isCompleted = 1))
+      AND pe.isDeleted = 0
     GROUP BY periodStartDate
     ORDER BY periodStartDate ASC
-""")
-    fun getWeeklyVolumeTrends(
-        startDate: LocalDate,
-        endDate: LocalDate,
-        exerciseId: Long?,
-        today: LocalDate
-    ): Flow<List<AnalyticsChunk>>
+    """)
+    fun getWeeklyVolumeTrends(startDate: LocalDate, endDate: LocalDate, exerciseId: Long?, today: LocalDate): Flow<List<AnalyticsChunk>>
 
-    // ─── Monthly volumen: fjernet totalTonnage, tilføj exercise specifik ───
     @Query("""
     SELECT 
         date(pw.scheduledDate, 'start of month') AS periodStartDate,
@@ -100,19 +88,13 @@ interface AnalyticsDao {
       AND pw.scheduledDate <= :endDate
       AND (:exerciseId IS NULL OR pe.exerciseId = :exerciseId)
       AND (pw.scheduledDate < :today OR (pw.scheduledDate >= :today AND s.isCompleted = 1))
+      AND pe.isDeleted = 0
     GROUP BY periodStartDate
     ORDER BY periodStartDate ASC
-""")
-    fun getMonthlyVolumeTrends(
-        startDate: LocalDate,
-        endDate: LocalDate,
-        exerciseId: Long?,
-        today: LocalDate
-    ): Flow<List<AnalyticsChunk>>
+    """)
+    fun getMonthlyVolumeTrends(startDate: LocalDate, endDate: LocalDate, exerciseId: Long?, today: LocalDate): Flow<List<AnalyticsChunk>>
 
-
-    @Query(
-        """
+    @Query("""
     SELECT 
         AVG(peak1RM) as recentAvg,
         AVG(avgRpe) as avgFatigueIndicator,
@@ -128,19 +110,13 @@ interface AnalyticsDao {
         WHERE pe.exerciseId = :exerciseId
           AND s.isCompleted = 1
           AND pw.scheduledDate >= :recentStart
+          AND pe.isDeleted = 0
         GROUP BY pw.scheduledDate
-        -- ingen ORDER BY, ingen LIMIT
     )
-"""
-    )
-    suspend fun getRecentPerformance(
-        exerciseId: Long,
-        recentStart: LocalDate
-    ): StagnationMetrics?
+    """)
+    suspend fun getRecentPerformance(exerciseId: Long, recentStart: LocalDate): StagnationMetrics?
 
-    // ─── Older performance: uden LIMIT ───
-    @Query(
-        """
+    @Query("""
     SELECT AVG(peak1RM) as olderAvg
     FROM (
         SELECT 
@@ -152,18 +128,13 @@ interface AnalyticsDao {
         WHERE pe.exerciseId = :exerciseId
           AND s.isCompleted = 1
           AND pw.scheduledDate BETWEEN :olderStart AND :olderEnd
+          AND pe.isDeleted = 0
         GROUP BY pw.scheduledDate
     )
-"""
-    )
-    suspend fun getOlderPerformance(
-        exerciseId: Long,
-        olderStart: LocalDate,
-        olderEnd: LocalDate
-    ): Double?
+    """)
+    suspend fun getOlderPerformance(exerciseId: Long, olderStart: LocalDate, olderEnd: LocalDate): Double?
 
-    @Query(
-        """
+    @Query("""
     SELECT 
         strftime('%Y-%m', pw.scheduledDate) as periodLabel,
         MIN(pw.scheduledDate) as periodStartDate,
@@ -178,45 +149,31 @@ interface AnalyticsDao {
     WHERE pw.scheduledDate >= :startDate
       AND pw.scheduledDate <= :endDate
       AND pe.exerciseId = :exerciseId
-      AND (
-          pw.scheduledDate < :today
-          OR (pw.scheduledDate >= :today AND s.isCompleted = 1)
-      )
+      AND (pw.scheduledDate < :today OR (pw.scheduledDate >= :today AND s.isCompleted = 1))
+      AND pe.isDeleted = 0
     GROUP BY strftime('%Y-%m', pw.scheduledDate)
     ORDER BY MIN(pw.scheduledDate) ASC
-"""
-    )
-    fun getMonthlyVolumeTrendsForExercise(
-        startDate: LocalDate,
-        endDate: LocalDate,
-        exerciseId: Long,
-        today: LocalDate
-    ): Flow<List<AnalyticsChunk>>
+    """)
+    fun getMonthlyVolumeTrendsForExercise(startDate: LocalDate, endDate: LocalDate, exerciseId: Long, today: LocalDate): Flow<List<AnalyticsChunk>>
 
-    @Query(
-        """
-        SELECT 
-            pe.exerciseId as exerciseId,
-            s.weight * s.reps as volume,
-            s.estimated1RM as estimated1RM,
-            s.rpe as rpe,
-            s.isAutoGenerated as isAutoGenerated
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pw.scheduledDate >= :startDate 
-          AND pw.scheduledDate <= :endDate
-          AND s.isCompleted = 1
-    """
-    )
-    fun getCompletedSetsForPeriod(
-        startDate: LocalDate,
-        endDate: LocalDate
-    ): Flow<List<SetForMuscleStats>>
+    @Query("""
+    SELECT 
+        pe.exerciseId as exerciseId,
+        s.weight * s.reps as volume,
+        s.estimated1RM as estimated1RM,
+        s.rpe as rpe,
+        s.isAutoGenerated as isAutoGenerated
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pw.scheduledDate >= :startDate 
+      AND pw.scheduledDate <= :endDate
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
+    """)
+    fun getCompletedSetsForPeriod(startDate: LocalDate, endDate: LocalDate): Flow<List<SetForMuscleStats>>
 
-    // ─── Weekly volume for exercise ─── (du har allerede)
-    @Query(
-        """
+    @Query("""
     SELECT 
         strftime('%G-W%V', pw.scheduledDate) as periodLabel,
         MIN(pw.scheduledDate) as periodStartDate,
@@ -232,80 +189,94 @@ interface AnalyticsDao {
       AND pw.scheduledDate >= :startDate
       AND pw.scheduledDate <= :endDate
       AND pe.exerciseId = :exerciseId
-      AND (
-          pw.scheduledDate < :today
-          OR (pw.scheduledDate >= :today AND s.isCompleted = 1)
-      )
+      AND (pw.scheduledDate < :today OR (pw.scheduledDate >= :today AND s.isCompleted = 1))
+      AND pe.isDeleted = 0
     GROUP BY date(pw.scheduledDate, 'weekday 1', '-7 days')
     ORDER BY date(pw.scheduledDate, 'weekday 1', '-7 days') ASC
-"""
-    )
-    fun getWeeklyVolumeTrendsForExercise(
-        startDate: LocalDate,
-        endDate: LocalDate,
-        exerciseId: Long,
-        today: LocalDate
-    ): Flow<List<AnalyticsChunk>>
+    """)
+    fun getWeeklyVolumeTrendsForExercise(startDate: LocalDate, endDate: LocalDate, exerciseId: Long, today: LocalDate): Flow<List<AnalyticsChunk>>
 
-    @Query(
-        """
-        SELECT 
-            COUNT(DISTINCT pw.id) as workoutCount,
-            COUNT(*) as totalSets,
-            SUM(s.volume) as totalVolume,
-            AVG(s.volume) as avgVolumePerSet,
-            MAX(s.estimated1RM) as peak1RM,
-            AVG(CASE WHEN s.isAutoGenerated = 0 THEN s.estimated1RM END) as avgWorking1RM,
-            AVG(s.rpe) as avgRpe,
-            SUM(CASE WHEN s.rpe >= 7.0 AND s.isAutoGenerated = 0 THEN 1 ELSE 0 END) as highIntensitySets
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pw.scheduledDate >= :startDate 
-          AND pw.scheduledDate <= :endDate
-          AND s.isCompleted = 1
-    """
-    )
-    suspend fun getPeriodSummary(
-        startDate: LocalDate,
-        endDate: LocalDate
-    ): PeriodSummaryStats?
+    @Query("""
+    SELECT 
+        COUNT(DISTINCT pw.id) as workoutCount,
+        COUNT(*) as totalSets,
+        SUM(s.volume) as totalVolume,
+        AVG(s.volume) as avgVolumePerSet,
+        MAX(s.estimated1RM) as peak1RM,
+        AVG(CASE WHEN s.isAutoGenerated = 0 THEN s.estimated1RM END) as avgWorking1RM,
+        AVG(s.rpe) as avgRpe,
+        SUM(CASE WHEN s.rpe >= 7.0 AND s.isAutoGenerated = 0 THEN 1 ELSE 0 END) as highIntensitySets
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pw.scheduledDate >= :startDate 
+      AND pw.scheduledDate <= :endDate
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
+    """)
+    suspend fun getPeriodSummary(startDate: LocalDate, endDate: LocalDate): PeriodSummaryStats?
 
     data class ExerciseFrequency(
         @ColumnInfo(name = "exerciseId") val exerciseId: Long,
         @ColumnInfo(name = "sessionCount") val sessionCount: Int
     )
 
-    @Query(
-        """
+    @Query("""
     SELECT e.exerciseId, COUNT(DISTINCT w.id) AS sessionCount
     FROM planned_exercises e
     INNER JOIN planned_workouts w ON e.workoutId = w.id
     INNER JOIN set_inputs s ON s.plannedExerciseId = e.id
     WHERE w.scheduledDate BETWEEN :start AND :end
       AND s.isCompleted = 1
+      AND e.isDeleted = 0
     GROUP BY e.exerciseId
     ORDER BY sessionCount DESC
-"""
-    )
-    suspend fun getExerciseFrequenciesInPeriod(
+    """)
+    suspend fun getExerciseFrequenciesInPeriod(start: LocalDate, end: LocalDate): List<ExerciseFrequency>
+
+    @Query("""
+    SELECT DISTINCT pe.exerciseId
+    FROM planned_exercises pe
+    INNER JOIN set_inputs s ON s.plannedExerciseId = pe.id
+    WHERE s.isCompleted = 1 
+      AND pe.isDeleted = 0
+""")
+    suspend fun getAllUsedExerciseIds(): List<Long>
+
+    // I AnalyticsDao.kt
+    @Query("""
+    SELECT DISTINCT pw.scheduledDate
+    FROM planned_workouts pw
+    WHERE pw.scheduledDate BETWEEN :start AND :end
+      AND pw.isCompleted = 1
+    ORDER BY pw.scheduledDate ASC
+""")
+    suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate>
+
+    // Returnerer e1RM per dag per øvelse for de valgte id'er i et givet vindue
+    @Query("""
+    SELECT
+        pw.scheduledDate AS date,
+        pe.exerciseId,
+        MAX(s.estimated1RM) AS maxE1RM
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId IN (:exerciseIds)
+      AND pw.scheduledDate BETWEEN :start AND :end
+      AND s.isCompleted = 1
+      AND COALESCE(s.rpe, 9.0) >= 9
+      AND pe.isDeleted = 0
+    GROUP BY pw.scheduledDate, pe.exerciseId
+    ORDER BY pw.scheduledDate ASC
+""")
+    suspend fun getExtended1RMTrendData(
+        exerciseIds: List<Long>,   // Room kræver List, ikke Set
         start: LocalDate,
         end: LocalDate
-    ): List<ExerciseFrequency>
+    ): List<ExerciseDateMax1RM>
 
-    @Query(
-        """
-    SELECT DISTINCT e.exerciseId
-    FROM planned_exercises e
-    INNER JOIN planned_workouts w ON e.workoutId = w.id
-    WHERE w.scheduledDate BETWEEN :start AND :end
-    AND w.isCompleted = 1
-"""
-    )
-    suspend fun getDistinctExerciseIdsInPeriod(start: LocalDate, end: LocalDate): List<Long>
-
-    @Query(
-        """
+    @Query("""
     SELECT 
         pw.id AS workoutId,
         pw.scheduledDate AS scheduledDate,
@@ -316,7 +287,6 @@ interface AnalyticsDao {
         pw.sleepQuality AS sleepQuality,
         pw.lifeStress AS lifeStress,
         pw.sessionFatigueRating AS sessionFatigueRating,
-
         pe.id AS exerciseId,
         pe.exerciseId AS baseExerciseId,
         pe.workoutId AS workoutIdRef,
@@ -331,7 +301,6 @@ interface AnalyticsDao {
         pe.nextSessionTargetReps AS nextSessionTargetReps,
         pe.nextSessionTargetRpe AS nextSessionTargetRpe,
         pe.consecutiveFailures AS consecutiveFailures,
-
         si.id AS setId,
         si.setNumber AS setNumber,
         si.reps AS reps,
@@ -344,62 +313,30 @@ interface AnalyticsDao {
         si.estimated1RM AS estimated1RM,
         si.painLevel AS painLevel,
         si.painLocation AS painLocation
-
     FROM planned_workouts pw
-
-    LEFT JOIN planned_exercises pe
-        ON pw.id = pe.workoutId
-
-    LEFT JOIN set_inputs si
-        ON pe.id = si.plannedExerciseId
-
+    LEFT JOIN planned_exercises pe ON pw.id = pe.workoutId AND pe.isDeleted = 0
+    LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId
     WHERE pw.scheduledDate BETWEEN :start AND :end
+      AND (
+          pw.scheduledDate < :today
+          OR (pw.scheduledDate >= :today AND pw.isCompleted = 1)
+      )
+      AND (
+          pw.scheduledDate < :today
+          OR (pw.scheduledDate >= :today AND (si.id IS NULL OR si.isCompleted = 1))
+      )
+    ORDER BY pw.scheduledDate ASC, pe.`order` ASC, si.setNumber ASC
+    """)
+    fun exportWorkoutDataFlow(start: LocalDate, end: LocalDate, today: LocalDate): Flow<List<WorkoutExerciseSetJoin>>
 
-    -- Historiske workouts (før i dag) accepteres altid
-    -- Nye workouts (i dag + frem) kræver completed = 1
-    AND (
-        pw.scheduledDate < :today
-        OR (
-            pw.scheduledDate >= :today
-            AND pw.isCompleted = 1
-        )
-    )
-
-    -- Historiske sets accepteres også selv hvis isCompleted = 0
-    -- Nye sets kræver completed = 1
-    AND (
-        pw.scheduledDate < :today
-        OR (
-            pw.scheduledDate >= :today
-            AND (
-                si.id IS NULL
-                OR si.isCompleted = 1
-            )
-        )
-    )
-
-    ORDER BY
-        pw.scheduledDate ASC,
-        pe.`order` ASC,
-        si.setNumber ASC
-    """
-    )
-    fun exportWorkoutDataFlow(
-        start: LocalDate,
-        end: LocalDate,
-        today: LocalDate
-    ): Flow<List<WorkoutExerciseSetJoin>>  // ← List<> her er hele fix'et
-
-    // Ny forespørgsel — returnerer seneste top-sæt pr. dag
-    @Query(
-        """
+    @Query("""
     SELECT 
         date(pw.scheduledDate) as date,
         s.weight,
         s.reps,
         s.rpe
     FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
     JOIN planned_workouts pw ON pe.workoutId = pw.id
     WHERE pe.exerciseId = :exerciseId
       AND pw.scheduledDate >= :startDate
@@ -408,21 +345,16 @@ interface AnalyticsDao {
       AND s.estimated1RM = (
           SELECT MAX(s2.estimated1RM)
           FROM set_inputs s2
-          JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
+          JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
           JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
           WHERE pe2.exerciseId = :exerciseId
             AND date(pw2.scheduledDate) = date(pw.scheduledDate)
-            -- tidligere: AND s2.isCompleted = 1   => FJERNET
+            AND s2.isCompleted = 1
       )
     GROUP BY date(pw.scheduledDate)
     ORDER BY date(pw.scheduledDate) ASC
-    """
-    )
-    fun getDailyTopSets(
-        exerciseId: Long,
-        startDate: LocalDate
-    ): Flow<List<DailyRawSet>>
-
+    """)
+    fun getDailyTopSets(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
 }
     data class DailyRawSet(
         val date: LocalDate,
@@ -436,7 +368,11 @@ data class FatigueTrendPoint(
     val historicalPR: Double,
     val fatiguePercent: Double
 )
-
+data class ExerciseDateMax1RM(
+    val date: LocalDate,
+    val exerciseId: Long,
+    val maxE1RM: Double
+)
 
 
 

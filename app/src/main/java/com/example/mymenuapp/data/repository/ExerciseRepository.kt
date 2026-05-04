@@ -23,11 +23,6 @@ class ExerciseRepository @Inject constructor(
     suspend fun getExerciseById(id: Long): Exercise? =
         exerciseDao.getExerciseById(id)
 
-    // Gem én øvelse (custom øvelser)
-    suspend fun insertExercise(exercise: Exercise) =
-        exerciseDao.insertExercise(exercise)
-
-    // Gem mange øvelser (seed ved første start)
     suspend fun seedExercises(exercises: List<Exercise>) =
         exerciseDao.insertExercises(exercises)
 

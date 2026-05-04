@@ -24,6 +24,9 @@ data class BackoffSet(
 
 object ProgressionEngine {
 
+    private const val MAX_TOTAL_SETS = 3
+
+
     data class BackoffMetrics(val weight: Double, val reps: Int, val rpe: Float)
 
     fun calculateNextSessionTarget(
@@ -42,20 +45,31 @@ object ProgressionEngine {
             backoffSets = backoffSets
         )
     }
+    private fun computeBackoffCount(
+        strategy: ProgressionStrategy.RpeAuto,
+        volumeMultiplier: Double,
+        maxTotalSets: Int
+    ): Int {
+        val rawCount = if (volumeMultiplier < 1.0)
+            floor(strategy.backoffSetCount * volumeMultiplier).toInt()
+        else
+            ceil(strategy.backoffSetCount * volumeMultiplier).toInt()
+        return rawCount.coerceIn(0, maxTotalSets - 1)
+    }
 
     fun calculatePreviewBackoffs(
         topWeight: Double,
         topRpe: Float,
         strategy: ProgressionStrategy.RpeAuto,
-        volumeMultiplier: Double = 1.0
+        volumeMultiplier: Double = 1.0,
+        maxTotalSets: Int = 20
     ): List<BackoffMetrics> {
-        if (strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f) return emptyList()
-
-        // TECH LEAD FIX #1: ceil() for Accumulation-effekt!
-        val adjustedCount = ceil(strategy.backoffSetCount * volumeMultiplier).toInt().coerceAtLeast(0)
-        val backoffWeight = floorToIncrement(topWeight * strategy.backoffPercentage, strategy.smallestIncrementKg)
+        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
+            return emptyList()
+        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
+        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
         val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
-
         return (0 until adjustedCount).map {
             BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
         }
@@ -94,28 +108,23 @@ object ProgressionEngine {
         topWeight: Double,
         strategy: ProgressionStrategy.RpeAuto,
         topRpe: Float,
-        volumeMultiplier: Double
+        volumeMultiplier: Double,
+        maxTotalSets: Int = 20
     ): List<BackoffSet> {
-        if (strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f) return emptyList()
-
-        // TECH LEAD FIX #1: ceil() sikrer Accumulation-effekt!
-        val adjustedCount = ceil(strategy.backoffSetCount * volumeMultiplier).toInt().coerceAtLeast(0)        // VÆGT UÆNDRET - kun sæt-count!
-        val backoffWeight = floorToIncrement(topWeight * strategy.backoffPercentage, strategy.smallestIncrementKg)
-        val backoffRpe = (topRpe - 0.5f).coerceAtLeast(6.0f)
-
-        // TECH LEAD FIX #4: Deload guard (min 1 sæt hvis base > 0)
-        return (0 until adjustedCount.coerceAtLeast(if (strategy.backoffSetCount > 0) 1 else 0)).map {
-            BackoffSet(
-                weight = backoffWeight,
-                reps = strategy.targetReps,
-                rpe = backoffRpe
-            )
+        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
+            return emptyList()
+        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
+        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
+        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
+        return (0 until adjustedCount).map {
+            BackoffSet(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
         }
     }
 
     fun floorToIncrement(value: Double, increment: Float): Double {
         if (increment <= 0f) return value
         val inc = increment.toDouble()
-        return floor((value + 1e-9) / inc) * inc  // ✅ Precision OK
+        return floor((value + 1e-9) / inc) * inc
     }
 }

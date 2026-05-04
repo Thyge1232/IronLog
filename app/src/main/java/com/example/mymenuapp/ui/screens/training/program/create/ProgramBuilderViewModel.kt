@@ -10,20 +10,17 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.ProgressionStrategy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.modules.SerializersModule
-import kotlinx.serialization.modules.polymorphic
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,8 +65,8 @@ data class ExerciseSlotDraft(
     val exerciseName: String = "",
     val sets: String = "3",
     val reps: String = "8",
-    val weight: String = "", // String tillader et tomt felt!
-    val rpe: String = "9.0",            // Opdateret default til 9.0 (HIT)
+    val weight: String = "",
+    val rpe: String = "9.0",
     val progressionStrategyJson: String? = null,
     val progressionPreset: ProgressionPreset = ProgressionPreset.HIT_STANDARD   // 🆕
 )
@@ -84,24 +81,15 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ProgramBuilderUiState())
     val uiState = _uiState.asStateFlow()
-
-    private val jsonEncoder = Json {
-        encodeDefaults = true   // <-- VIGTIGT: tvinger alle felter med, selv 0 og 0.0f
-        serializersModule = SerializersModule {
-            polymorphic(ProgressionStrategy::class) {
-                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
-                subclass(ProgressionStrategy.Linear::class, ProgressionStrategy.Linear.serializer())
-            }
-        }
-    }
+    private val _deleteConfirmDayId = MutableStateFlow<Long?>(null)
+    val deleteConfirmDayId: StateFlow<Long?> = _deleteConfirmDayId.asStateFlow()
     private var autoSaveJob: Job? = null
     private var lastDeletedExercise: Pair<Long, ExerciseSlotDraft>? = null
-
+    private val _invalidInputEvent = MutableSharedFlow<Unit>()
+    val invalidInputEvent = _invalidInputEvent.asSharedFlow()
     private val _saveSuccess = MutableSharedFlow<Long>()
-    val saveSuccess = _saveSuccess.asSharedFlow()
 
     private val _snackbarEvent = MutableSharedFlow<String>()
-    val snackbarEvent = _snackbarEvent.asSharedFlow()
 
     fun resetForNewProgram() {
         autoSaveJob?.cancel()
@@ -136,21 +124,66 @@ class ProgramBuilderViewModel @Inject constructor(
         }
         triggerAutoSave()
     }
+
+    fun requestDeleteDay(dayId: Long) {
+        _deleteConfirmDayId.value = dayId
+    }
+
+    fun confirmDeleteDay() {
+        val id = _deleteConfirmDayId.value ?: return
+        _deleteConfirmDayId.value = null
+        removeDay(id)
+    }
+
+
+    fun onExercisesBatchSelected(dayId: Long, exerciseIds: List<Long>) {
+        viewModelScope.launch {
+            val exercises = exerciseRepository.getExercisesByIds(exerciseIds.toSet())
+            val exerciseMap = exercises.associateBy { it.id }
+
+            _uiState.update { state ->
+                val newSlots = exerciseIds.mapNotNull { id ->
+                    val ex = exerciseMap[id] ?: return@mapNotNull null
+                    ExerciseSlotDraft(
+                        exerciseId = id,
+                        exerciseName = ex.name,
+                        rpe = "%.1f".format(Locale.US, state.blockType.baseRpe),
+                        progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+                        progressionStrategyJson = createBlockDefaultJson("8", state.blockType)
+                    )
+                }
+                state.copy(
+                    days = state.days.map { day ->
+                        if (day.id == dayId) day.copy(exercises = day.exercises + newSlots)
+                        else day
+                    },
+                    isDirty = true,
+                    expandedDayId = dayId
+                )
+            }
+            triggerAutoSave()
+        }
+    }
+
+    fun cancelDeleteDay() {
+        _deleteConfirmDayId.value = null
+    }
     private fun triggerAutoSave() {
         if (!_uiState.value.canSave) return
         autoSaveJob?.cancel()
         autoSaveJob = viewModelScope.launch {
             _uiState.update { it.copy(lastSavedText = "Saving...") }
             delay(500)
-            // Kun gem som kladde hvis det er et NYT program — aldrig overskriv et eksisterende med isDraft=true
-            val isNewProgram = _uiState.value.originalProgramId == null
-            performSave(isDraft = isNewProgram)
+            // Nye programmer → kladde. Eksisterende → bevar eksisterende isDraft-status fra DB
+            val existingIsDraft = _uiState.value.originalProgramId?.let {
+                repository.getProgramById(it)?.isDraft
+            }
+            val isDraft = existingIsDraft ?: true  // ny = kladde
+            performSave(isDraft = isDraft)
             val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            _uiState.update { it.copy(lastSavedText = "Kladd gemt $time") }
+            _uiState.update { it.copy(lastSavedText = "Kladde gemt $time") }
         }
     }
-// I ProgramBuilderViewModel
-
     fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
     }
@@ -158,11 +191,31 @@ class ProgramBuilderViewModel @Inject constructor(
     fun onNumpadInput(value: String) {
         val target = _uiState.value.activeInput ?: return
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
-            when (target.field) {
-                SlotField.WEIGHT -> slot.copy(weight = slot.weight + value)
-                SlotField.SETS   -> slot.copy(sets   = slot.sets   + value)
-                SlotField.REPS   -> slot.copy(reps   = slot.reps   + value)
-                SlotField.RPE    -> slot.copy(rpe    = slot.rpe    + value)
+            val current = when (target.field) {
+                SlotField.WEIGHT -> slot.weight
+                SlotField.SETS   -> slot.sets
+                SlotField.REPS   -> slot.reps
+                SlotField.RPE    -> slot.rpe
+            }
+            val candidate = current + value
+
+            val isValid = when (target.field) {
+                SlotField.SETS, SlotField.REPS ->
+                    candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
+                SlotField.WEIGHT, SlotField.RPE ->
+                    candidate.matches(Regex("""^\d*\.?\d*$""")) && candidate != "."
+            }
+
+            if (isValid) {
+                when (target.field) {
+                    SlotField.WEIGHT -> slot.copy(weight = candidate)
+                    SlotField.SETS   -> slot.copy(sets = candidate)
+                    SlotField.REPS   -> slot.copy(reps = candidate)
+                    SlotField.RPE    -> slot.copy(rpe = candidate)
+                }
+            } else {
+                viewModelScope.launch { _invalidInputEvent.emit(Unit) }
+                slot
             }
         }
     }
@@ -551,7 +604,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     targetRpe = exDraft.rpe.toFloatOrNull() ?: 8.0f,
                     targetWeight = exDraft.weight.toDoubleOrNull(),
                     notes = "",
-                    progressionStrategyJson = generateProgressionJson(exDraft),
+                    progressionStrategyJson = jsonToSave,
                     progressionPreset = exDraft.progressionPreset.name)   // NY
 
 

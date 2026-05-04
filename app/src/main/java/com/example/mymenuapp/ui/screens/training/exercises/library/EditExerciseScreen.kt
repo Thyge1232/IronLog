@@ -278,24 +278,22 @@ fun PowerChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun IncrementSelector(
-    value: Float,
-    onValueChange: (Float) -> Unit
-) {
+fun IncrementSelector(value: Float, onValueChange: (Float) -> Unit) {
     val increments = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f)
+    val hasPresetMatch = increments.any { kotlin.math.abs(value - it) < 0.001f }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         increments.forEach { inc ->
-            val isSelected = value == inc
             PowerChip(
                 text = "${inc}kg",
-                isSelected = isSelected,
+                isSelected = kotlin.math.abs(value - inc) < 0.001f,
                 onClick = { onValueChange(inc) }
             )
+        }
+        if (!hasPresetMatch) {
+            PowerChip(text = "${value}kg", isSelected = true, onClick = {})
         }
     }
 }

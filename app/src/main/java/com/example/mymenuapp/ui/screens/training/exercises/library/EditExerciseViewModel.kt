@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
+// EditExerciseUiState — tilføj errorMessage, fjern originalPrimaryMuscles
 data class EditExerciseUiState(
     val isLoading: Boolean = true,
     val name: String = "",
@@ -22,9 +24,9 @@ data class EditExerciseUiState(
     val equipment: EquipmentType? = null,
     val brand: String = "",
     val preferredIncrementKg: Float = 2.5f,
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
+    val errorMessage: String? = null
 )
-
 @HiltViewModel
 class EditExerciseViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository
@@ -38,33 +40,33 @@ class EditExerciseViewModel @Inject constructor(
     fun loadExercise(exerciseId: Long) {
         currentExerciseId = exerciseId
         if (exerciseId == -1L) {
-            _uiState.update { it.copy(isLoading = false) }
-        } else {
-            viewModelScope.launch {
-                val exercise = exerciseRepository.getExerciseById(exerciseId)
-                _uiState.update { currentState ->
-                    if (exercise != null) {
-                        currentState.copy(
-                            isLoading = false,
-                            name = exercise.name,
-                            primaryMuscle = exercise.primaryMuscles.firstOrNull(),
-                            secondaryMuscles = exercise.secondaryMuscles.toSet(),
-                            equipment = exercise.equipment,
-                            brand = exercise.brand ?: "",
-                            preferredIncrementKg = exercise.preferredIncrementKg
-                        )
-                    } else {
-                        currentState.copy(isLoading = false)
-                    }
+            _uiState.value = EditExerciseUiState(isLoading = false)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            val exercise = exerciseRepository.getExerciseById(exerciseId)
+            _uiState.update {
+                if (exercise != null) {
+                    it.copy(
+                        isLoading = false,
+                        name = exercise.name,
+                        primaryMuscle = exercise.primaryMuscles.firstOrNull(),
+                        secondaryMuscles = exercise.secondaryMuscles.toSet(),
+                        equipment = exercise.equipment,
+                        brand = exercise.brand ?: "",
+                        preferredIncrementKg = exercise.preferredIncrementKg
+                    )
+                } else {
+                    it.copy(isLoading = false, errorMessage = "Exercise not found")
                 }
             }
         }
     }
-
     fun updateName(name: String) = _uiState.update { it.copy(name = name) }
     fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update { it.copy(primaryMuscle = muscle) }
     fun setEquipment(type: EquipmentType?) = _uiState.update { it.copy(equipment = type) }
-    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand) }
+    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.uppercase()) }
     fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment) }
 
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
@@ -78,20 +80,27 @@ class EditExerciseViewModel @Inject constructor(
     fun saveExercise() {
         val state = _uiState.value
         if (state.name.isBlank() || state.primaryMuscle == null) return
+        _uiState.update { it.copy(errorMessage = null) }
 
         viewModelScope.launch {
-            val exerciseToSave = Exercise(
-                id = if (currentExerciseId == -1L) 0L else currentExerciseId,
-                name = state.name.trim(),
-                primaryMuscles = listOf(state.primaryMuscle),
-                secondaryMuscles = state.secondaryMuscles.toList(),
-                isCustom = true,
-                equipment = state.equipment,
-                brand = state.brand.ifBlank { null },
-                preferredIncrementKg = state.preferredIncrementKg
-            )
-            exerciseRepository.insertOrUpdateExercise(exerciseToSave)
-            _uiState.update { it.copy(isSaved = true) }
+            try {
+                val exerciseToSave = Exercise(
+                    id = if (currentExerciseId == -1L) 0L else currentExerciseId,
+                    name = state.name.trim(),
+                    primaryMuscles = listOf(state.primaryMuscle),
+                    secondaryMuscles = state.secondaryMuscles.toList(),
+                    isCustom = true,
+                    equipment = state.equipment,
+                    brand = state.brand.ifBlank { null },
+                    preferredIncrementKg = state.preferredIncrementKg
+                )
+                exerciseRepository.insertOrUpdateExercise(exerciseToSave)
+                _uiState.update { it.copy(isSaved = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Failed to save: ${e.message}") }
+            }
         }
     }
 }

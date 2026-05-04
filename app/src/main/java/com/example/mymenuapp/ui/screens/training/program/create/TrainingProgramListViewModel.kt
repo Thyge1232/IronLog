@@ -6,10 +6,12 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -39,14 +41,17 @@ class TrainingProgramListViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             repository.getAllProgramsDaySummary()
+                .retry(1) { throwable ->
+                    delay(500)
+                    true
+                }
                 .catch { throwable ->
                     _uiState.update { it.copy(isLoading = false) }
                     _effect.send(TrainingProgramListEffect.ShowError(throwable.message ?: "Unknown error"))
                 }
                 .collect { data ->
                     _uiState.update { it.copy(programs = data, isLoading = false) }
-                }
-        }
+                }        }
     }
 
     fun onEvent(event: TrainingProgramListEvent) {

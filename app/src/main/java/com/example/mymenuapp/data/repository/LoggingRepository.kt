@@ -57,7 +57,31 @@ class LoggingRepository @Inject constructor(
         }
     }
 
+    suspend fun copyFullWorkout(sourceDate: LocalDate, targetDate: LocalDate): Result<Long> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val sourceWorkout = workoutDao.getWorkoutByDate(sourceDate)
+                    ?: throw IllegalStateException("No source workout for $sourceDate")
+                val sourceExercises = workoutDao.getExercisesWithSetsFlow(sourceWorkout.id).first()
+                val targetWorkoutId = createBlankSession(targetDate)
 
+                val preparedExercises = sourceExercises.map { relation ->
+                    val preparedSets = relation.sets.map { set ->
+                        val metrics = SetMetricsCalculator.calculate(set.weight, set.reps)
+                        set.copy(id = 0L, isCompleted = false,
+                            volume = metrics.volume, estimated1RM = metrics.estimated1RM)
+                    }
+                    relation.copy(sets = preparedSets)
+                }
+
+                workoutDao.copyWorkoutTransaction(
+                    sourceWorkoutId = sourceWorkout.id,
+                    targetWorkoutId = targetWorkoutId,
+                    exercises = preparedExercises
+                )
+                targetWorkoutId
+            }
+        }
 
     // I LoggingRepository
         suspend fun deleteExercise(plannedExerciseId: Long) {

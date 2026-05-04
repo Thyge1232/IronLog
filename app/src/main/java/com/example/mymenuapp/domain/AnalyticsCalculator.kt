@@ -1,19 +1,13 @@
 package com.example.mymenuapp.domain
 
-import com.example.mymenuapp.data.local.WorkoutDao.DailyVolume
-import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
-import java.time.LocalDate
 
 object AnalyticsCalculator {
 
-    fun calculateVolume(weight: Double, reps: Int): Double {
-        if (weight <= 0.0 || reps <= 0) return 0.0
-        return weight * reps
-    }
 
-    fun calculateEstimated1RM(weight: Double, reps: Int): Double =
-        OneRMCalculator.estimate1RM(weight, reps)
+    // ✅ Centraliseret 1RM – RPE-justeret SSOT
+    fun calculateEstimated1RM(weight: Double, reps: Int, rpe: Float? = null): Double =
+        OneRMCalculator.estimate1RM(weight, reps, rpe)
 
     // --- SOTA FATIGUE DETECTION ---
     fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {
@@ -28,54 +22,12 @@ object AnalyticsCalculator {
 
     enum class FatigueStatus { NEUTRAL, WARNING, CRITICAL }
 
-    fun calculateTotalVolumeForSets(sets: List<SetInput>): Double {
-        return sets.filter { it.isCompleted }
-            .sumOf { it.volume }
-    }
 
-    fun aggregateDailyVolume(sets: List<SetInput>, date: LocalDate): DailyVolume {
-        val volume = calculateTotalVolumeForSets(sets)
-        return DailyVolume(date = date, totalVolume = volume)
-    }
 
-    data class InsightSummary(
-        val volumeChangePercent: Double,
-        val oneRMChange: Double,
-        val workoutCount: Int,
-        val stagnationLevel: StagnationLevel,
-        val motivationalText: String
-    )
 
-    enum class StagnationLevel { PROGRESSING, SLOWING, PLATEAU }
 
-    fun generateInsightSummary(
-        currentVolume: Double,
-        previousVolume: Double,
-        current1RM: Double?,
-        previous1RM: Double?,
-        workoutCount: Int
-    ): InsightSummary {
-        val volumeChange =
-            if (previousVolume == 0.0) 100.0 else ((currentVolume - previousVolume) / previousVolume) * 100
-        val oneRMChange =
-            if (current1RM != null && previous1RM != null) current1RM - previous1RM else 0.0
 
-        val text = when {
-            oneRMChange > 0 -> "🔥 Du bliver stærkere! Din 1RM stiger flot."
-            oneRMChange < 0 -> "📉 Plateau detekteret. Overvej en let deload-uge."
-            else -> "➡️ Din fremgang er stabiliseret."
-        }
 
-        return InsightSummary(
-            volumeChangePercent = volumeChange,
-            oneRMChange = oneRMChange,
-            workoutCount = workoutCount,
-            stagnationLevel = if (oneRMChange < 0) StagnationLevel.PLATEAU else StagnationLevel.PROGRESSING,
-            motivationalText = text
-        )
-    }
-
-    // ✨ SPRINT 7: SESSION SUMMARY DATA ✨
     data class SessionSummary(
         val durationMinutes: Long,
         val totalTonnage: Double,
@@ -112,9 +64,8 @@ object AnalyticsCalculator {
                 .filter { it.isCompleted }
                 .sumOf { it.volume }
 
-// 2. RPE Compliance – tilpasset til HIT‑løftere (RPE 8–10)
-            val targetRpe = item.exercise.targetRpe ?: 8.0f   // ✅ Float direkte
-// Tillad ±0.5 ved RPE ≥ 9, ellers ±1.0
+            // 2. RPE Compliance – tilpasset til HIT‑løftere (RPE 8–10)
+            val targetRpe = item.exercise.targetRpe ?: 8.0f
             val allowedDeviation = if (targetRpe >= 9.0f) 0.5f else 1.0f
 
             item.sets.filter { it.isCompleted }.forEach { set ->
@@ -144,11 +95,11 @@ object AnalyticsCalculator {
             }
         }
 
-        // Calculate compliance percentage with zero-division guard
+
         val compliancePercent = if (totalSetsWithRpe > 0) {
             (compliantSets * 100) / totalSetsWithRpe
         } else {
-            100 // Default to 100% if no RIR data (neutral assumption)
+            100
         }
 
         return SessionSummary(

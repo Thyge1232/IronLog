@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -87,8 +88,13 @@ fun WorkoutCalendarScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
 
+// ERSTAT linje 90-92
     val initialPage = remember(initialDate) {
-        PAGER_CENTER + ChronoUnit.DAYS.between(today, initialDate).toInt()
+        val daysDiff = ChronoUnit.DAYS.between(today, initialDate).toInt()
+        (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1).also { clamped ->
+            if (clamped != PAGER_CENTER + daysDiff)
+                Log.w("WorkoutCalendarScreen", "Date $initialDate clamped to page $clamped")
+        }
     }
     val pagerState = rememberPagerState(initialPage = initialPage) { PAGER_PAGE_COUNT }
 
@@ -400,7 +406,7 @@ fun WorkoutCalendarScreen(
                                 NoWorkoutContent(date = pageDate, isToday = pageIsToday, onStart = {
                                     val templateId = state.nextDayTemplateId
                                     if (templateId != null) {
-                                        viewModel.createWorkoutFromTemplate(
+                                        viewModel.requestCreateWorkoutFromTemplate (
                                             templateId, pageDate
                                         )
                                     } else {

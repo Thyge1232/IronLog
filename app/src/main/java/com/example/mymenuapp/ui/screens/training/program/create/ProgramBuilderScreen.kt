@@ -110,6 +110,7 @@ fun ProgramBuilderScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
+    val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
 
     // Sætter Reorderable op på ROD-niveauet (Sikker drag-and-drop)
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
@@ -117,13 +118,26 @@ fun ProgramBuilderScreen(
         val toId = to.key as? Long ?: return@rememberReorderableLazyListState
         viewModel.reorderExerciseByKey(fromId, toId)
     }
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(Unit) {
+        viewModel.invalidInputEvent.collect {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
-            // Simpel scroll-fokus (virker fint på flad liste, selvom indekset er cirka-beregnet)
+            val headerIdx = dayHeaderIndex(uiState.days, uiState.expandedDayId, target.dayId)
+            if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(headerIdx)
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.activeInput) {
+        uiState.activeInput?.let { target ->
             val dayIndex = uiState.days.indexOfFirst { it.id == target.dayId }
             if (dayIndex != -1) {
-                // Rul til top af dagen i stedet for præcis index pga flad struktur
                 listState.animateScrollToItem(dayIndex * 2)
             }
         }
@@ -136,9 +150,7 @@ fun ProgramBuilderScreen(
 
     LaunchedEffect(selectedIds) {
         if (selectedIds != null && addingToDayId != null) {
-            selectedIds.forEach { exerciseId ->
-                viewModel.onExerciseSelected(addingToDayId, exerciseId)
-            }
+            viewModel.onExercisesBatchSelected(addingToDayId, selectedIds)
             navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
             navController.currentBackStackEntry?.savedStateHandle?.remove<Long>("adding_to_day_id")
         }
@@ -169,6 +181,7 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+
                 }
                 Button(
                     onClick = { viewModel.saveProgramFinal() },
@@ -276,8 +289,7 @@ fun ProgramBuilderScreen(
                                 )
                                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                             },
-                            onRemoveDay = { viewModel.removeDay(day.id) }
-                        )
+                            onRemoveDay = { viewModel.requestDeleteDay(day.id) }                        )
                     }
 
                     if (uiState.expandedDayId == day.id) {
@@ -378,6 +390,21 @@ fun ProgramBuilderScreen(
 
                 )
             }
+            if (deleteConfirmDayId != null) {
+            AlertDialog(
+                onDismissRequest = { viewModel.cancelDeleteDay() },
+                title = { Text("Delete Day?") },
+                text = { Text("All exercises in this day will be removed.") },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.confirmDeleteDay() }) {
+                        Text("DELETE", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.cancelDeleteDay() }) { Text("CANCEL") }
+                }
+            )
+        }
 
             // 6. NUMPAD
             AnimatedVisibility(
@@ -415,6 +442,28 @@ fun ProgramBuilderScreen(
 }
 
 // ─── Underkomponenter ───────────────────────────────────────────────────────
+
+// Øverst i filen, udenfor alle composables
+private fun dayHeaderIndex(
+    days: List<WorkoutDayDraft>,
+    expandedDayId: Long?,
+    targetDayId: Long
+): Int {
+    var index = 0
+    index++ // program_name_input
+    index++ // periodization_chips
+
+    for (day in days) {
+        if (day.id == targetDayId) return index
+        index++ // stickyHeader
+
+        if (expandedDayId == day.id) {
+            index++ // TableHeader
+            index += day.exercises.size
+        }
+    }
+    return -1
+}
 
 @Composable
 fun DayHeader(
@@ -890,7 +939,7 @@ fun ProgramPeriodizationSheet(
 
                 IconButton(
                     onClick = {
-                        week = (week + 1).coerceIn(1, 16)   // ← ØVRE GRÆNSE
+                        week = (week + 1).coerceAtLeast(1)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                 ) { Icon(Icons.Default.Add, null) }

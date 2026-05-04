@@ -6,15 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,8 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,7 +49,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -239,7 +244,7 @@ fun AiExportScreen(
     // --- BOTTOM SHEETS ---
 
     if (uiState.isExercisePickerVisible) {
-        ExercisePickerSheet(
+        AiExportExercisePickerSheet(
             uiState = uiState,
             onSearch = { viewModel.setSearchQuery(it) },
             onToggle = { id, selected -> viewModel.onExerciseToggled(id, selected) },
@@ -309,7 +314,7 @@ private fun TrendExerciseSection(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExercisePickerSheet(
+private fun AiExportExercisePickerSheet(
     uiState: AiExportUiState,
     onSearch: (String) -> Unit,
     onToggle: (Long, Boolean) -> Unit,
@@ -319,51 +324,189 @@ private fun ExercisePickerSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Select Exercises",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${uiState.availableExercises.size} available",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            // Search field
             OutlinedTextField(
                 value = uiState.exerciseSearchQuery,
                 onValueChange = onSearch,
-                placeholder = { Text("Search exercises...") },
-                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search…") },
+                singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = {
                     if (uiState.exerciseSearchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearch("") }) { Icon(Icons.Default.Close, null) }
+                        IconButton(onClick = { onSearch("") }) {
+                            Icon(Icons.Default.Close, null)
+                        }
                     }
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
             )
 
-            Row(modifier = Modifier.padding(vertical = 12.dp)) {
-                TextButton(onClick = onSelectActive) { Text("Select Active in Period") }
+            // Quick‑actions
+            Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                TextButton(onClick = onSelectActive) { Text("Select Active") }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onClearAll) { Text("Clear All") }
             }
 
+            // Filtered list
             val filtered = uiState.availableExercises.filter {
                 it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
             }
 
-            LazyColumn(modifier = Modifier.weight(1f, fill = false).heightIn(max = 400.dp)) {
-                items(filtered, key = { it.id }) { ex ->
-                    val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onToggle(ex.id, !isSelected) }.padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = isSelected, onCheckedChange = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(ex.name, style = MaterialTheme.typography.bodyLarge)
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(80.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (uiState.exerciseSearchQuery.isBlank()) "No exercises in this period"
+                        else "No match for \"${uiState.exerciseSearchQuery}\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxHeight(0.65f)
+                ) {
+                    items(filtered, key = { it.id }) { ex ->
+                        val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
+                        Card(
+                            onClick = { onToggle(ex.id, !isSelected) },
+                            shape = RoundedCornerShape(6.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected)
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected)
+                                    MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = ex.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
+                                    if (ex.sessionCount > 0) {
+                                        Text(
+                                            text = "${ex.sessionCount}×",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            // Done button
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+            ) {
                 Text("Done")
             }
         }
     }
+}
+// ─── Badges (kopieret fra AnalyticsScreen – holdes synkroniseret) ───
+
+@Composable
+private fun MetaBadges(
+    equipment: String?,
+    brand: String?,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!equipment.isNullOrEmpty()) {
+            Badge(label = equipmentShortCode(equipment))
+        }
+        if (!brand.isNullOrEmpty()) {
+            Badge(
+                label = brand.uppercase(),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun Badge(
+    label: String,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(containerColor, RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+    )
+}
+
+private fun equipmentShortCode(equipment: String): String = when (equipment) {
+    "BARBELL" -> "BB"
+    "DUMBBELL" -> "DB"
+    "CABLE" -> "CB"
+    "MACHINE" -> "MC"
+    "KETTLEBELL" -> "KB"
+    "BODYWEIGHT" -> "BW"
+    "BAND" -> "BD"
+    else -> equipment.take(3).uppercase()
 }
 
 @Composable

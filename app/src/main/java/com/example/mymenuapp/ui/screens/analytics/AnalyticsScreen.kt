@@ -344,9 +344,11 @@ private fun StrengthCard(
     val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
-    val startDate =
-        uiState.chartStartDate ?: LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val startDate = remember(uiState.selectedPeriod) {
+        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
 
     val tickSpacing = when {
         isYearly -> 30
@@ -476,9 +478,11 @@ private fun FatigueCard(
     val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
-    val startDate = uiState.chartStartDate ?: LocalDate.now()
-        .minusWeeks(uiState.selectedPeriod.weeks.toLong())
-        .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val startDate = remember(uiState.selectedPeriod) {
+        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
 
     val allowedDays = remember(isYearly, periodDays) {
         if (isYearly) (0..11).toSet()
@@ -557,6 +561,10 @@ private fun FatigueCard(
         }
     }
 }
+
+
+
+
 @Composable
 private fun VolumeCard(
     uiState: AnalyticsUiState,
@@ -576,12 +584,11 @@ private fun VolumeCard(
     }
 
     // Safe fallback under init
-    val startDate =
-        uiState.chartStartDate ?: LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
-            .let {
-                if (isMonthly) it.withDayOfMonth(1)
-                else it.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            }
+    val startDate = remember(uiState.selectedPeriod) {
+        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
 
     if (!uiState.hasVolumeData) {
         EmptyChartPlaceholder("No volume data for selected period", modifier)
@@ -853,7 +860,7 @@ private fun ExerciseSelector(
     }
 
     if (showPicker) {
-        ExercisePickerSheet(exercises = exercises, selectedId = selectedId, onSelect = { id ->
+        AnalyticsExercisePickerSheet(exercises = exercises, selectedId = selectedId, onSelect = { id ->
             onSelect(id)
             showPicker = false
         }, onDismiss = { showPicker = false })
@@ -862,7 +869,7 @@ private fun ExerciseSelector(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExercisePickerSheet(
+private fun AnalyticsExercisePickerSheet(
     exercises: List<ExerciseOption>,
     selectedId: Long?,
     onSelect: (Long) -> Unit,
@@ -886,8 +893,10 @@ private fun ExercisePickerSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Header
             Row(
-                modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Select Exercise",
@@ -897,13 +906,12 @@ private fun ExercisePickerSheet(
                 )
                 Text(
                     text = "${exercises.size} in period",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace
-                    ),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
 
+            // Søgefelt
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -931,8 +939,7 @@ private fun ExercisePickerSheet(
                         text = if (searchQuery.isBlank()) "No exercises logged in this period"
                         else "No match for \"$searchQuery\"",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } else {
@@ -951,38 +958,34 @@ private fun ExercisePickerSheet(
                                 containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ),
-                            border = if (isSelected) BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary
-                            )
+                            border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                             else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(
-                                    horizontal = 10.dp, vertical = 8.dp
-                                )
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     text = ex.name,
                                     style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold
-                                    else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (ex.sessionCount > 0) {
-                                    Text(
-                                        text = "${ex.sessionCount}×",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Spacer(Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
+                                    if (ex.sessionCount > 0) {
+                                        Text(
+                                            text = "${ex.sessionCount}×",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -991,6 +994,55 @@ private fun ExercisePickerSheet(
             }
         }
     }
+}
+// ─── Hjælpefunktioner til badges ───
+
+@Composable
+private fun MetaBadges(
+    equipment: String?,
+    brand: String?,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!equipment.isNullOrEmpty()) {
+            Badge(label = equipmentShortCode(equipment))
+        }
+        if (!brand.isNullOrEmpty()) {
+            Badge(
+                label = brand.uppercase(),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun Badge(
+    label: String,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(containerColor, RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+    )
+}
+
+private fun equipmentShortCode(equipment: String): String = when (equipment) {
+    "BARBELL" -> "BB"
+    "DUMBBELL" -> "DB"
+    "CABLE" -> "CB"
+    "MACHINE" -> "MC"
+    "KETTLEBELL" -> "KB"
+    "BODYWEIGHT" -> "BW"
+    "BAND" -> "BD"
+    else -> equipment.take(3).uppercase()
 }
 
 @Composable

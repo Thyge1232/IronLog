@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,11 +11,13 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HardSetConstants
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -26,13 +29,17 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 data class WorkoutWithExercisesAndSetsManual(
     val workout: PlannedWorkout,
@@ -54,11 +61,11 @@ sealed class ExportEvent {
 }
 
 data class AiExportUiState(
-    val availableExercises: List<ExerciseOption> = emptyList(), // ✅ TILFØJET (Løser fejlen)
+    val availableExercises: List<ExerciseOption> = emptyList(),
 
-    val weeklyVolumeSummary: Map<Int, WeeklyVolumeData> = emptyMap(), // ✅ Rettet type    val availableExercises: List<ExerciseOption> = emptyList(),
+    val weeklyVolumeSummary: Map<Int, WeeklyVolumeData> = emptyMap(),
     val isLoading: Boolean = false,
-    val isGenerating: Boolean = false,               // ny – spinner / disable knapper
+    val isGenerating: Boolean = false,
     val config: ExportConfig = ExportConfig(),
     val workouts: List<WorkoutWithExercisesAndSetsManual> = emptyList(),
     val generatedPrompt: String = "",
@@ -85,15 +92,44 @@ class AiExportViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AiExportUiState())
     val uiState: StateFlow<AiExportUiState> = _uiState.asStateFlow()
-
+    private var cachedFrequencyData: Map<Int, List<LocalDate>>? = null
+    private var latestExtendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
     private var fetchJob: Job? = null
     private var generateJob: Job? = null
     private val _events = MutableSharedFlow<ExportEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<ExportEvent> = _events.asSharedFlow()
 
-    // Cache til øvelsesnavne (undgå gentagne DB-kald under streaming)
-    private val exerciseNameCache = mutableMapOf<Long, String>()
 
+    init {
+        viewModelScope.launch {
+            _uiState
+                .map { it.config.dateRange }
+                .distinctUntilChanged()
+                .debounce(400)
+                .collect { range ->
+                    loadData(range ?: getDefaultDateRange())
+                }
+        }
+        loadData(getDefaultDateRange())
+    }
+
+    private var cachedSplitDescription: String? = null
+    private var cachedSplitProgramId: Long? = null
+
+
+    private fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {
+        if (days.isEmpty()) return "Program has no workout days defined"
+        val sorted = days.sortedBy { it.orderIndex }
+        return sorted.joinToString(", ") { day ->
+            val label = if (day.isRestDay) "Rest" else day.name
+            "Day ${day.orderIndex + 1}: $label"
+        }
+    }
+
+    fun updateConfig(block: (ExportConfig) -> ExportConfig) {
+        _uiState.update { it.copy(config = block(it.config)) }
+        scheduleGeneration()
+    }
     // ----------------------------------------------------------------------
     // PRIVACY GUARD
     // ----------------------------------------------------------------------
@@ -105,12 +141,10 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { block() }
     }
 
-    // ✅ FIX: toggleExercisePicker metoden
     fun toggleExercisePicker(visible: Boolean) {
         _uiState.update { it.copy(isExercisePickerVisible = visible) }
     }
 
-    // ✅ FIX: setSearchQuery metoden
     fun setSearchQuery(query: String) {
         _uiState.update { it.copy(exerciseSearchQuery = query) }
     }
@@ -154,10 +188,35 @@ class AiExportViewModel @Inject constructor(
             try {
                 val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(range.first, range.second)
 
+
                 // 1. Data-opsamling (Navne og detaljer)
                 val allBaseIds = aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
                 val exerciseLookup = exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id }
 
+// Tæl sessionCount pr. exerciseId (hvor mange workouts den optræder i)
+                val sessionCountMap = mutableMapOf<Long, Int>()
+                aggregates.forEach { w ->
+                    w.exercises
+                        .map { it.exercise.exerciseId }
+                        .distinct()
+                        .forEach { id -> sessionCountMap[id] = (sessionCountMap[id] ?: 0) + 1 }
+                }
+
+
+                val availableOptions = aggregates
+                    .flatMap { it.exercises }
+                    .distinctBy { it.exercise.exerciseId }
+                    .map { exAgg ->
+                        val ex = exerciseLookup[exAgg.exercise.exerciseId]
+                        ExerciseOption(
+                            id = exAgg.exercise.exerciseId,
+                            name = ex?.name ?: "Exercise",
+                            sessionCount = sessionCountMap[exAgg.exercise.exerciseId] ?: 0,
+                            equipment = ex?.equipment?.name,
+                            brand = ex?.brand
+                        )
+                    }
+                    .sortedBy { it.name }
 
                 val workoutsForUi = aggregates.map { aggregate ->
                     WorkoutWithExercisesAndSetsManual(
@@ -173,8 +232,11 @@ class AiExportViewModel @Inject constructor(
                 }
 
                 // 2. Ugentlig aggregering (In-Memory)
-                val weeklyVolume = workoutsForUi.groupBy {
-                    it.workout.scheduledDate.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                val weeklyVolume = workoutsForUi.groupBy { workout ->
+                    val d = workout.workout.scheduledDate
+                    val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+                    val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                    weekYear * 100 + week  // fx 202601
                 }.mapValues { (_, weekWorkouts) ->
                     val acc = mutableMapOf<MuscleGroup, Double>()
                     val rpeList = mutableListOf<Float>()
@@ -182,7 +244,7 @@ class AiExportViewModel @Inject constructor(
                     weekWorkouts.forEach { w ->
                         w.exercises.forEach { ex ->
                             // Tæl kun hårde sæt (RPE >= 7 eller null-fallback)
-                            val hardSets = ex.sets.filter { it.isCompleted && (it.rpe ?: 9f) >= 7f }
+                            val hardSets = ex.sets.filter { HardSetConstants.isHardSet(it) }
 
                             hardSets.forEach { set ->
                                 set.rpe?.let { rpeList.add(it) } // Kun ægte logget RPE til snit
@@ -197,31 +259,67 @@ class AiExportViewModel @Inject constructor(
                     val avgRpe = if (rpeList.isNotEmpty()) rpeList.average().toFloat() else null
                     WeeklyVolumeData(acc, avgRpe)
                 }
+                val savedIds = userPrefsRepository.getAiSelectedExercises().first()
+
+                val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
+
+                val now = LocalDate.now()
+
+                val trendStart = minOf(range.first, now.minusWeeks(4))
+                val extendedTrendData = if (validSavedIds.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        analyticsRepository.getExtended1RMTrendData(validSavedIds, trendStart, range.second)
+                    }
+                } else null
+
+                latestExtendedTrendData = extendedTrendData
+                val frequencyEnd = range.second
+                val frequencyStart = minOf(range.first, now.minusWeeks(8))
+                val extendedFrequencyDays = withContext(Dispatchers.IO) {
+                    analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd)
+                }
+                val extendedFrequencyWeeks = extendedFrequencyDays.groupBy { d ->
+                    val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+                    val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                    weekYear * 100 + week
+                }
+                cachedFrequencyData = extendedFrequencyWeeks
+
                 val activeProgram = withContext(Dispatchers.IO) {
                     trainingProgramRepository.getActiveProgramFlow().first()
-                }?.let { program ->
+                }
+                val programContext = activeProgram?.let { program ->
+                    val splitDesc = cachedSplitDescription?.takeIf { cachedSplitProgramId == program.id }
+                        ?: run {
+                            val days = withContext(Dispatchers.IO) {
+                                trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
+                            }
+                            buildSplitDescription(days)
+                        }
+                    cachedSplitDescription = splitDesc
+                    cachedSplitProgramId = program.id
+
                     AiReportEngine.ActiveProgramContext(
                         name = program.name,
                         blockType = BlockType.fromString(program.blockType),
                         week = program.currentWeek,
-                        scheme = program.progressionScheme ?: ""
+                        scheme = program.progressionScheme ?: "",
+                        splitDescription = splitDesc,
+                        programId = program.id,
+                        extendedFrequencyWeeks = cachedFrequencyData,
+
                     )
                 }
 
                 // 3. Persistens Sync
-                val savedIds = userPrefsRepository.getAiSelectedExercises().first()
-                val availableOptions = workoutsForUi.flatMap { it.exercises }
-                    .distinctBy { it.exercise.exerciseId }
-                    .map { ExerciseOption(it.exercise.exerciseId, it.exerciseName) }
-                    .sortedBy { it.name }
-                val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
 
                 // 4. ÉN SAMLET STATE UPDATE (Vigtigt!)
                 _uiState.update { it.copy(
                     workouts = workoutsForUi,
                     availableExercises = availableOptions,
                     weeklyVolumeSummary = weeklyVolume,
-                    activeProgramContext = activeProgram,
+                    activeProgramContext = programContext,
+
 
                     config = it.config.copy(strengthTrendExerciseIds = validSavedIds),
 
@@ -235,41 +333,26 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    fun toggleStrengthTrendExercise(exerciseId: Long) {
-        updateConfig { config ->
-            val current = config.strengthTrendExerciseIds
-            val updated = if (exerciseId in current) current - exerciseId else current + exerciseId
-            config.copy(strengthTrendExerciseIds = updated)
-        }
-    }
+
     // ----------------------------------------------------------------------
     // CSV GENERERING – STREAMING TIL FIL (OOM‑SIKKER)
     // ----------------------------------------------------------------------
-    private suspend fun generateCsvToFile(
-        start: LocalDate,
-        end: LocalDate
-    ): File {
-        val cacheDir = context.cacheDir
-        val csvFile = File(cacheDir, "ironlog_export_${System.currentTimeMillis()}.csv")
+    private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File {
+        val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
+        val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
+        val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
+            .associate { it.id to it.name }
 
+        val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
             writer.write("date;exercise;setNumber;weight;reps;rpe;estimated1RM;volume;sleep;stress;sessionRPE;painLevel;painLocation;note\n")
-
-            analyticsRepository.exportWorkoutDataFlow(start, end).collect { rows ->
-                rows.forEach { row ->
-                    val line = buildCsvLine(row)
-                    writer.write(line)
-                }
-            }
-        } // ← denne manglede
-
+            allRows.forEach { row -> writer.write(buildCsvLine(row, nameMap)) }
+        }
         return csvFile
     }
-
-    private suspend fun buildCsvLine(row: WorkoutExerciseSetJoin): String {
-        val exerciseName = exerciseNameCache.getOrPut(row.baseExerciseId) {
-            exerciseRepository.getExerciseById(row.baseExerciseId)?.name ?: "Ex${row.baseExerciseId}"
-        }
+    // Ikke længere suspend — kun map-opslag
+    private fun buildCsvLine(row: WorkoutExerciseSetJoin, nameMap: Map<Long, String>): String {
+        val exerciseName = nameMap[row.baseExerciseId] ?: "Ex${row.baseExerciseId}"
         return buildString {
             append("${row.scheduledDate};")
             append(escapeCsv(exerciseName)); append(';')
@@ -305,29 +388,31 @@ class AiExportViewModel @Inject constructor(
         generateJob?.cancel()
         generateJob = viewModelScope.launch(Dispatchers.Default) {
             _uiState.update { it.copy(isGenerating = true) }
-            delay(300)
-            val currentState = _uiState.value
-            if (currentState.workouts.isNotEmpty()) {
-                // ✅ Her sendes det 4. argument (weeklyVolumeSummary) med
-                val (prompt, tokens) = promptEngine.generatePrompt(
-                    currentState.workouts,
-                    currentState.config,
-                    currentState.activeProgramContext,
-                    currentState.weeklyVolumeSummary
-                )
-                _uiState.update {
-                    it.copy(
-                        generatedPrompt = prompt,
-                        tokenCount = tokens,
-                        isGenerating = false
+            try {
+                delay(300)
+                val currentState = _uiState.value
+                if (currentState.workouts.isNotEmpty()) {
+                    val extendedDataSnapshot = latestExtendedTrendData
+
+                    val (prompt, tokens) = promptEngine.generatePrompt(
+                        currentState.workouts,
+                        currentState.config,
+                        currentState.activeProgramContext,
+                        currentState.weeklyVolumeSummary,
+                        extendedDataSnapshot
                     )
+                    _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
                 }
-            } else {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AiExport", "Prompt generation failed", e)
+                _uiState.update { it.copy(errorMessage = "Prompt generation failed: ${e.message}") }
+            } finally {
                 _uiState.update { it.copy(isGenerating = false) }
             }
         }
     }
-
     // ----------------------------------------------------------------------
     // EXPORT HANDLERS
     // ----------------------------------------------------------------------
@@ -341,7 +426,7 @@ class AiExportViewModel @Inject constructor(
         _events.tryEmit(ExportEvent.CopyAndOpenChatGpt(prompt))
     }
 
-    // NY: CSV eksporteres som fil (ikke via event)
+
     fun onShareCsvClicked() = guardPrivacy {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
@@ -358,7 +443,7 @@ class AiExportViewModel @Inject constructor(
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/csv"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Export CSV"))
             } catch (e: Exception) {
@@ -372,17 +457,6 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
     // CONFIG UPDATES
     // ----------------------------------------------------------------------
-    fun updateConfig(block: (ExportConfig) -> ExportConfig) {
-        val oldConfig = _uiState.value.config
-        val newConfig = block(oldConfig)
-        _uiState.update { it.copy(config = newConfig) }
-
-        if (newConfig.dateRange != oldConfig.dateRange) {
-            loadData(newConfig.dateRange ?: getDefaultDateRange())
-        } else {
-            scheduleGeneration()
-        }
-    }
 
     private fun getDefaultDateRange(): Pair<LocalDate, LocalDate> {
         val end = LocalDate.now()
@@ -419,14 +493,5 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
     // PRIVACY DIALOG
     // ----------------------------------------------------------------------
-    fun acceptPrivacy() {
-        viewModelScope.launch {
-            userPrefsRepository.setHasSeenAiDisclaimer(true)
-            _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false) }
-        }
-    }
 
-    fun dismissPrivacyDialog() {
-        _uiState.update { it.copy(showPrivacyDialog = false) }
-    }
 }

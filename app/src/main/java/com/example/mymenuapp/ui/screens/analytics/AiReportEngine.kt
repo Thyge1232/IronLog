@@ -1,7 +1,10 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 // ✅ FJERNEDE: import androidx.compose.material3.DatePickerDefaults.dateFormatter
+import android.util.Log
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -12,9 +15,12 @@ class AiReportEngine @Inject constructor() {
 
     data class ActiveProgramContext(
         val name: String,
-        val blockType: com.example.mymenuapp.domain.BlockType,
+        val blockType: BlockType,
         val week: Int,
-        val scheme: String
+        val scheme: String,
+        val splitDescription: String? = null,   // ny
+        val programId: Long? = null,
+        val extendedFrequencyWeeks: Map<Int, List<LocalDate>>? = null
     )
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -25,7 +31,8 @@ class AiReportEngine @Inject constructor() {
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         config: ExportConfig,
         activeProgram: ActiveProgramContext?,
-        weeklyVolume: Map<Int, WeeklyVolumeData>
+        weeklyVolume: Map<Int, WeeklyVolumeData>,
+        extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
     ): Pair<String, Int> {
         val builder = StringBuilder()
 
@@ -33,24 +40,33 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine("### SYSTEM INSTRUCTIONS\nYou are a world-class strength coach. Analyze provided data strictly. Treat (est. RPE9) as historical approximations.\n")
 
         // 2. PROGRAM CONTEXT
+        // PROGRAM CONTEXT (udvidet med split)
         if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
             builder.appendLine("### ACTIVE PROGRAM")
             builder.appendLine("- Program: ${activeProgram.name}")
             builder.appendLine("- Block: ${activeProgram.blockType.displayName} (Week ${activeProgram.week})")
-            builder.appendLine("- Scheme: ${activeProgram.scheme}\n")
+            builder.appendLine("- Scheme: ${activeProgram.scheme}")
+
+            // INTENDED SPLIT
+            if (!activeProgram.splitDescription.isNullOrBlank()) {
+                builder.appendLine("- Split: ${activeProgram.splitDescription}")
+            }
+            builder.appendLine()
         }
 
         // 3. EXECUTIVE SUMMARY
         if (weeklyVolume.isNotEmpty() && MetricType.VOLUME in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Hard Sets)")
             builder.appendLine("> Weighted: Primary (1.0), Secondary (0.5)")
-            weeklyVolume.toSortedMap().forEach { (week, data) ->
+            weeklyVolume.toSortedMap().forEach { (key, data) ->
+                val year = key / 100
+                val week = key % 100
                 val rpeInfo = data.avgRpe?.let { " (Avg RPE: ${it.fmt()} - logged only)" } ?: ""
                 val stats = data.muscleVolumes.entries
                     .filter { it.value > 0 }
                     .sortedByDescending { it.value }
                     .joinToString(", ") { "${it.key}: ${it.value.fmt()}" }
-                if (stats.isNotEmpty()) builder.appendLine("- Week $week: $stats$rpeInfo")
+                if (stats.isNotEmpty()) builder.appendLine("- W$week $year: $stats$rpeInfo")
             }
             builder.appendLine()
         }
@@ -67,8 +83,8 @@ class AiReportEngine @Inject constructor() {
             // Conditional Recovery Info
             if (MetricType.RECOVERY in config.includedMetrics) {
                 val parts = listOfNotNull(
-                    w.workout.sleepQuality?.let { "Sleep: $it/10" },
-                    w.workout.lifeStress?.let { "Stress: $it/10" },
+                    w.workout.sleepQuality?.let { "Sleep: $it/5" },
+                    w.workout.lifeStress?.let { "Stress: $it/5" },
                     w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" }
                 )
                 if (parts.isNotEmpty()) builder.appendLine("> ${parts.joinToString(", ")}")
@@ -104,16 +120,71 @@ class AiReportEngine @Inject constructor() {
             }
             builder.appendLine()
         }
-
+        Log.d("AiReport", "Strength trend IDs: ${config.strengthTrendExerciseIds}")
         // 5. STRENGTH TRENDS
         if (MetricType.STRENGTH_TREND in config.includedMetrics) {
-            appendStrengthTrendSection(builder, workouts, config.strengthTrendExerciseIds)
+            appendStrengthTrendSection(
+                builder, workouts, config.strengthTrendExerciseIds,
+                extendedData = extendedTrendData
+            )
         }
+// TRAINING FREQUENCY & REST DAYS
+        if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
+            builder.appendLine("### TRAINING FREQUENCY & REST DAYS")
 
+            val freqWeeks = activeProgram.extendedFrequencyWeeks
+            if (freqWeeks != null && freqWeeks.isNotEmpty()) {
+                val sortedWeeks = freqWeeks.toSortedMap()
+                val maxDetailWeeks = 8
+                var weeksIncluded = 0
+                var totalSessions = 0
+                var totalRestDays = 0
+
+                sortedWeeks.forEach { (key, days) ->
+                    val year = key / 100
+                    val week = key % 100
+                    val sessions = days.size
+                    val daysTrained = days.map { it.dayOfWeek }.sorted().toSet()
+                    val restDays = 7 - daysTrained.size
+
+                    totalSessions += sessions
+                    totalRestDays += restDays
+
+                    if (weeksIncluded < maxDetailWeeks) {
+                        val dayNames = daysTrained.joinToString(", ") { dayOfWeekAbbreviation(it) }
+                        builder.appendLine("- W$week $year: $sessions sessions ($dayNames) – $restDays rest days")
+                        weeksIncluded++
+                    }
+                }
+                if (sortedWeeks.size > maxDetailWeeks) {
+                    val avgSessions = totalSessions.toFloat() / sortedWeeks.size
+                    val avgRestDays = totalRestDays.toFloat() / sortedWeeks.size
+                    builder.appendLine("- Average over ${sortedWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(avgSessions, avgRestDays))
+                }
+            } else {
+                builder.appendLine("- Insufficient training data for frequency analysis.")
+            }
+            builder.appendLine()
+        }
         builder.appendLine("### TASK\n${config.focus.specificQuestion}")
         val prompt = builder.toString()
         return prompt to (prompt.length / 3.0).toInt()
+
+
     }
+
+    // Hjælper til dag‑forkortelser
+    private fun dayOfWeekAbbreviation(day: java.time.DayOfWeek): String = when (day) {
+        java.time.DayOfWeek.MONDAY    -> "Mon"
+        java.time.DayOfWeek.TUESDAY   -> "Tue"
+        java.time.DayOfWeek.WEDNESDAY -> "Wed"
+        java.time.DayOfWeek.THURSDAY  -> "Thu"
+        java.time.DayOfWeek.FRIDAY    -> "Fri"
+        java.time.DayOfWeek.SATURDAY  -> "Sat"
+        java.time.DayOfWeek.SUNDAY    -> "Sun"
+    }
+
+
 
     // ─── HJÆLPEFUNKTIONER (
 
@@ -168,31 +239,57 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine()
     }
 
-    private fun appendStrengthTrendSection(builder: StringBuilder, workouts: List<WorkoutWithExercisesAndSetsManual>, ids: Set<Long>) {
-        val trendData = mutableMapOf<String, MutableList<Pair<java.time.LocalDate, Double>>>()
-        workouts.forEach { w ->
-            w.exercises.forEach { ex ->
-                if (ids.isNotEmpty() && ex.exercise.exerciseId !in ids) return@forEach
+    private fun appendStrengthTrendSection(
+        builder: StringBuilder,
+        workouts: List<WorkoutWithExercisesAndSetsManual>,
+        ids: Set<Long>,
+        extendedData: Map<Long, List<Pair<LocalDate, Double>>>? = null
+    ) {
+        // Byg navne-lookup fra periodens workouts (kan udvides via availableExercises)
+        val nameLookup = workouts
+            .flatMap { it.exercises }
+            .associate { it.exercise.exerciseId to it.exerciseName }
 
-                // Kun reelle arbejdssæt i trend-beregning
-                val maxE1rm = ex.sets.filter { it.isCompleted && !it.isAutoGenerated }.maxOfOrNull { set ->
-                    val rir = if (set.rpe != null) (10f - set.rpe).toInt().coerceAtLeast(0) else 1
-                    com.example.mymenuapp.domain.OneRMCalculator.estimate1RM(set.weight, set.reps + rir)
-                } ?: 0.0
+        // Start altid med fallback – sikrer at alle valgte øvelser er repræsenteret
+        val fallbackData: MutableMap<Long, List<Pair<LocalDate, Double>>> =
+            buildTrendFromWorkouts(workouts, ids).mapValuesTo(mutableMapOf()) { (_, v) -> v.toList() }
 
-                if (maxE1rm > 0) trendData.getOrPut(ex.exerciseName) { mutableListOf() }.add(w.workout.scheduledDate to maxE1rm)
+        if (!extendedData.isNullOrEmpty()) {
+            extendedData.filterKeys { it in ids }.forEach { (id, points) ->
+                fallbackData[id] = points
             }
         }
-        if (trendData.isNotEmpty()) {
-            builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
-            trendData.filter { it.value.size >= 2 }.forEach { (name, points) ->
-                val sorted = points.sortedBy { it.first }
-                val diff = sorted.last().second - sorted.first().second
-                val arrow = if (diff > 0.5) "↑" else if (diff < -0.5) "↓" else "→"
-                builder.appendLine("- $name: ${sorted.first().second.fmt()} -> ${sorted.last().second.fmt()}kg $arrow (${diff.fmt()}kg)")
+
+        if (fallbackData.isEmpty()) return
+
+        builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
+        fallbackData.forEach { (exId, points) ->
+            val name = nameLookup[exId] ?: "Exercise $exId"
+
+            // Aggregér pr. dag (vær sikker på, at vi har max pr. dag)
+            val daily = points.groupBy { it.first }
+                .mapValues { (_, list) -> list.maxOf { it.second } }
+                .entries.sortedBy { it.key }
+
+            if (daily.size >= 2) {
+                val first = daily.first().value
+                val last = daily.last().value
+                val diff = last - first
+                val pct = if (first > 0) (diff / first) * 100.0 else 0.0
+                val arrow = when {
+                    pct > 1.0  -> "↑"   // mere end 1 % forbedring
+                    pct < -1.0 -> "↓"
+                    else      -> "→"
+                }
+                builder.appendLine(
+                    "- $name: ${first.fmt()} → ${last.fmt()}kg " +
+                            "$arrow (${pct.fmt()}%, ${diff.fmt()}kg)"
+                )
+            } else if (daily.size == 1) {
+                builder.appendLine("- $name: ${daily.first().value.fmt()}kg (single data point, no trend yet)")
             }
-            builder.appendLine()
         }
+        builder.appendLine()
     }
 
     private fun appendInsightSection(builder: StringBuilder, workouts: List<WorkoutWithExercisesAndSetsManual>) {
@@ -210,6 +307,28 @@ class AiReportEngine @Inject constructor() {
                 .filter { it.isCompleted && !it.isAutoGenerated }
                 .maxOfOrNull { it.weight } ?: 0.0
         }
+    private fun buildTrendFromWorkouts(
+        workouts: List<WorkoutWithExercisesAndSetsManual>,
+        ids: Set<Long>
+    ): MutableMap<Long, MutableList<Pair<LocalDate, Double>>> {
+        val acc = mutableMapOf<Long, MutableList<Pair<LocalDate, Double>>>()
+        workouts.forEach { w ->
+            w.exercises.forEach { ex ->
+                if (ids.isNotEmpty() && ex.exercise.exerciseId !in ids) return@forEach
+                val maxE1rm = ex.sets
+                    .filter { it.isCompleted && !it.isAutoGenerated && (it.rpe ?: 9f) >= 9f }
+                    .maxOfOrNull { set ->
+                        val rir = if (set.rpe != null) (10f - set.rpe).toInt().coerceAtLeast(0) else 0
+                        OneRMCalculator.estimate1RM(set.weight, set.reps + rir)
+                    } ?: 0.0
+                if (maxE1rm > 0) {
+                    acc.getOrPut(ex.exercise.exerciseId) { mutableListOf() }
+                        .add(w.workout.scheduledDate to maxE1rm)
+                }
+            }
+        }
+        return acc
+    }
 
     private fun estimateTokens(text: String): Int {
         return (text.length / 3.0).roundToInt()
