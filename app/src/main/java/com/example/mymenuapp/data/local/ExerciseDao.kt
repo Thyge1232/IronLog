@@ -20,24 +20,40 @@ interface ExerciseDao {
         @Ignore
         val hasLastPerformance: Boolean = lastWeight != null && lastReps != null    }
 
+    // ✅ O(N+M) scanning via MAX(createdAt) subquery.
+// Kompatibel med SQLite 3.22+ (API 28+). Ingen ROW_NUMBER() crash-risiko.
+// Sikrer at lastWeight og lastReps stammer fra det SAMME nyeste sæt.
+// I ExerciseDao.kt
+
+    // 🛠 FIX BUG 4: Fjern 'Flow' wrapperen og tilføj 'suspend'
     @Query("""
-        SELECT 
-            e.*,
-            (SELECT si.weight 
-             FROM set_inputs si
-             JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-             WHERE pe.exerciseId = e.id AND si.isCompleted = 1
-             ORDER BY si.createdAt DESC LIMIT 1) as lastWeight,
-            (SELECT si.reps 
-             FROM set_inputs si
-             JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-             WHERE pe.exerciseId = e.id AND si.isCompleted = 1
-             ORDER BY si.createdAt DESC LIMIT 1) as lastReps
-        FROM exercises e
-        WHERE e.isDeleted = 0
-        ORDER BY e.name ASC
-    """)
-    fun getAllExercisesWithLastPerformance(): Flow<List<ExerciseWithMeta>>
+    SELECT
+        e.*,
+        latest.weight as lastWeight,
+        latest.reps as lastReps
+    FROM exercises e
+    LEFT JOIN (
+        SELECT
+            pe.exerciseId,
+            si.weight,
+            si.reps
+        FROM set_inputs si
+        JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
+INNER JOIN (
+    SELECT pe2.exerciseId, MAX(si2.createdAt) as maxDate, MAX(si2.id) as maxId
+    FROM set_inputs si2
+    JOIN planned_exercises pe2 ON si2.plannedExerciseId = pe2.id
+    WHERE si2.isCompleted = 1 AND pe2.isDeleted = 0
+    GROUP BY pe2.exerciseId
+) grouped ON pe.exerciseId = grouped.exerciseId
+    AND si.createdAt = grouped.maxDate
+    AND si.id = grouped.maxId
+        WHERE si.isCompleted = 1
+    ) latest ON e.id = latest.exerciseId
+    WHERE e.isDeleted = 0
+    ORDER BY e.name ASC
+""")
+    suspend fun getAllExercisesWithLastPerformance(): List<ExerciseWithMeta>
 
     @Query("SELECT * FROM exercises WHERE id = :id")
     suspend fun getExerciseById(id: Long): Exercise?

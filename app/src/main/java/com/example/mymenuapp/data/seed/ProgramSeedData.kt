@@ -13,15 +13,15 @@ import kotlinx.serialization.modules.polymorphic
 object ProgramSeedData {
 
     private val jsonEncoder = Json {
-        encodeDefaults = true   // 🆕 Tilføjet
+        ignoreUnknownKeys = true // SSOT match
+        isLenient = true        // SSOT match
+        encodeDefaults = true
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
-                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
-                subclass(ProgressionStrategy.Linear::class, ProgressionStrategy.Linear.serializer())
+                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer()) // ← KOMMA TILFØJET
             }
         }
     }
-
     /**
      * Hjælpefunktion til at generere en gyldig JSON‑streng for RpeAuto‑strategien.
      * Bruger øvelsens preferredIncrementKg hvis muligt – ellers default 2.5f.

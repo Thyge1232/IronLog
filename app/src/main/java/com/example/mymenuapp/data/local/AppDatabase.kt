@@ -54,7 +54,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mockDataDao(): MockDataDao
     abstract fun analyticsDao(): AnalyticsDao
     abstract fun muscleGroupTargetDao(): MuscleGroupTargetDao
-    abstract fun periodizationDao(): PeriodizationDao
 
     companion object {
         val ALL_MIGRATIONS = arrayOf(

@@ -36,12 +36,12 @@ import com.example.mymenuapp.domain.TopSetData
 import com.example.mymenuapp.services.WorkoutTimerService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,20 +50,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.modules.SerializersModule
-import kotlinx.serialization.modules.polymorphic
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
@@ -71,8 +72,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
-import kotlin.math.floor
-import kotlin.math.roundToInt
+import kotlin.coroutines.cancellation.CancellationException
 
 data class MuscleVolume(
     val muscleGroup: MuscleGroup,
@@ -83,9 +83,10 @@ data class MuscleVolume(
 )
 
 data class ExerciseWithSets(
+    val clientId: String,
     val exercise: PlannedExercise,
     val template: Exercise?,
-    val sets: List<SetInput>,
+    val sets: ImmutableList<SetInput>, // ImmutableList for Compose stability
     val history: List<SetInput> = emptyList(),
     val suggestedWeight: Double? = null,
     val isPrInSession: Boolean = false,
@@ -171,7 +172,8 @@ data class ActiveInputTarget(
     val setId: Long,
     val type: AdjustType,
     val currentValue: String,
-    val isFirstKeystroke: Boolean = true
+    val isFirstKeystroke: Boolean = true,
+    val weightIncrement: Double = 2.5  // NY: per-exercise increment fra template cache
 )
 
 data class ToggleMutation(
@@ -194,6 +196,10 @@ data class ProgramPeriodization(
     val progressionScheme: String
 )
 
+private data class BackoffKey(val date: LocalDate, val tempId: Long)
+private data class DeferredSetUpdate(val weight: Double, val reps: Int, val rpe: Float?)
+
+
 @HiltViewModel
 class WorkoutSessionViewModel @Inject constructor(
     private val loggingRepository: LoggingRepository,
@@ -207,7 +213,6 @@ class WorkoutSessionViewModel @Inject constructor(
     @Named("ironlog_json") private val jsonParser: Json,
 
 
-
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -216,35 +221,49 @@ class WorkoutSessionViewModel @Inject constructor(
         private const val TAG = "IronLog"
 
 
-        private val jsonParser = Json {
-            ignoreUnknownKeys = true
-            isLenient = true
-            serializersModule = SerializersModule {
-                polymorphic(ProgressionStrategy::class) {
-                    subclass(
-                        ProgressionStrategy.RpeAuto::class,
-                        ProgressionStrategy.RpeAuto.serializer()
-                    )
-                    subclass(
-                        ProgressionStrategy.Linear::class,
-                        ProgressionStrategy.Linear.serializer()
-                    )
-                }
-            }
-        }
     }
+    private val _reorderChannel = Channel<List<ExerciseOrderUpdate>>(Channel.CONFLATED)
+    private val _fallbackStrategyCache = ConcurrentHashMap<Long, ProgressionStrategy>()
     private val tempIdCounter = AtomicLong(-1L)
     private fun nextTempId(): Long = tempIdCounter.getAndDecrement()
     private val _templateCache = MutableStateFlow<Map<Long, Exercise?>>(emptyMap())
-    private val _historyCache  = MutableStateFlow<Map<Long, List<SetInput>>>(emptyMap())
-    private val _prCache       = MutableStateFlow<Map<Long, Double>>(emptyMap())
+    private val _historyCache = MutableStateFlow<Map<Long, List<SetInput>>>(emptyMap())
+    private val _prCache = MutableStateFlow<Map<Long, Double>>(emptyMap())
     private val _strategyParseCache = ConcurrentHashMap<String, ProgressionStrategy>()
-
     private val _scrollToTop = MutableSharedFlow<Unit>()
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
     private val _muscleVolumeTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _isBottomNavVisible = MutableStateFlow(true)
     val isBottomNavVisible: StateFlow<Boolean> = _isBottomNavVisible.asStateFlow()
+    private val loadGenerations =
+        ConcurrentHashMap<LocalDate, java.util.concurrent.atomic.AtomicLong>()
+
+    private val clientIdCache = ConcurrentHashMap<Long, String>()
+    private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
+
+    private val resolvedBackoffIds = ConcurrentHashMap<BackoffKey, Long>()
+    private val pendingUpdates = ConcurrentHashMap<Long, DeferredSetUpdate>()
+
+    private fun getOrCreateClientId(exerciseId: Long): String =
+        clientIdCache.getOrPut(exerciseId) { java.util.UUID.randomUUID().toString() }
+
+    val reactiveToday: StateFlow<LocalDate> = kotlinx.coroutines.flow.flow {
+        while (true) {
+            emit(LocalDate.now())
+            // Beregn millisekunder til næste midnat
+            val tomorrow =
+                LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault())
+            val delayMs =
+                java.time.Duration.between(java.time.Instant.now(), tomorrow.toInstant()).toMillis()
+            // Suspend coroutinen indtil midnat (inkluder 100ms buffer for at sikre dato-skiftet i OS)
+            kotlinx.coroutines.delay(delayMs + 100L)
+        }
+    }.distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000),
+            initialValue = LocalDate.now()
+        )
 
     fun requestCreateWorkoutFromTemplate(
         templateDayId: Long,
@@ -252,7 +271,8 @@ class WorkoutSessionViewModel @Inject constructor(
         forceOverwrite: Boolean = false
     ) {
         viewModelScope.launch {
-            when (val result = loggingRepository.createSessionFromTemplate(templateDayId, date, forceOverwrite)) {
+            when (val result =
+                loggingRepository.createSessionFromTemplate(templateDayId, date, forceOverwrite)) {
                 is CreateSessionResult.Success -> invalidateCache(date)
                 is CreateSessionResult.Conflict -> _state.update {
                     it.copy(
@@ -264,6 +284,7 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
     }
+
     fun confirmOverwriteWorkout() {
         val dayId = _state.value.pendingTemplateDayId ?: return
         val date = _state.value.pendingTemplateDate ?: return
@@ -315,43 +336,62 @@ class WorkoutSessionViewModel @Inject constructor(
 
 
     init {
+        // BUG 2 FIX: outer catch logger kun — inner lambdas håndterer invalidateCache(date) selv
         viewModelScope.launch(Dispatchers.IO) {
+            for (dbAction in toggleDbChannel) {
+                try {
+                    dbAction.invoke()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Unhandled exception escaped toggleDbChannel lambda", e)
+                }
+            }
+        }
+
+        val migrationJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 loggingRepository.migrateLegacyBackoffs()
             } catch (e: Exception) {
                 Log.e(TAG, "Legacy migration failed", e)
             }
-            withContext(Dispatchers.Main) {
-                preloadDates(setOf(LocalDate.now()))
-            }
         }
-        // 1. Brugerpræferencer (barbell weight m.m.) – uændret
+
+        viewModelScope.launch {
+            _reorderChannel.consumeAsFlow()
+                .debounce(300)
+                .collect { updates ->
+                    try {
+                        loggingRepository.updateExerciseOrders(updates)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Reorder persist failed", e)
+                    }
+                }
+        }
+
         viewModelScope.launch {
             userPrefsRepository.userPreferencesFlow.collect { prefs ->
                 _state.update { it.copy(barbellWeight = prefs.barbellWeight) }
             }
         }
 
-        // 2. Næste skabelon-dag – uændret
         viewModelScope.launch {
             val nextId = loggingRepository.getNextScheduledDayId()
             _state.update { it.copy(nextDayTemplateId = nextId) }
         }
 
-        // 3. Forudindlæsning af datoer omkring i dag – uændret
-        val today = LocalDate.now()
-        preloadDates(setOf(today))
         viewModelScope.launch {
+            migrationJob.join()
+            val today = LocalDate.now()
+            preloadDates(setOf(today))
             delay(300)
             val weekStart = today.with(DayOfWeek.MONDAY)
             val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }.toSet()
             preloadDates(weekDates)
         }
 
-        // 4. Lyt til ændringer i næste skabelon-dag – uændret
         observeNextDayTemplate()
 
-        // 🆕 REAKTIV TARGETS (baseline → effektiv)
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow(),
@@ -371,22 +411,24 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 🆕 Ugentlig muskelvolumen – bruger nu effective targets fra state
+        // BUG 7 FIX: .conflate() før .debounce() dropper burst-emissioner;
+        // debounce hævet til 150ms for at give conflate tid til at virke
         viewModelScope.launch {
             combine(
                 _muscleVolumeTrigger.onStart { emit(Unit) },
                 _state.map { it.muscleGroupTargets }.distinctUntilChanged()
             ) { _, effectiveTargets ->
-                withContext(Dispatchers.Default) {
+                withContext(Dispatchers.IO) {
                     calculateWeeklyMuscleVolume(effectiveTargets)
                 }
-            }.debounce(100)
+            }
+                .conflate()
+                .debounce(150)
                 .collect { newVolumes ->
                     _state.update { it.copy(muscleVolumes = newVolumes) }
                 }
         }
 
-        // 6. REAKTIV PERIODISERING – OPDATERES ØJEBLIKKELIGT VED PROGRAM‑ÆNDRINGER – uændret
         viewModelScope.launch {
             trainingProgramRepository.getActiveProgramFlow()
                 .flowOn(Dispatchers.IO)
@@ -438,7 +480,7 @@ class WorkoutSessionViewModel @Inject constructor(
             viewModelScope.launch {
                 val weekDays = (0..6).map { newWeek.plusDays(it.toLong()) }
                 preloadDates(weekDays.toSet())
-                _muscleVolumeTrigger.emit(Unit)
+                _muscleVolumeTrigger.tryEmit(Unit)
             }
         }
     }
@@ -459,7 +501,7 @@ class WorkoutSessionViewModel @Inject constructor(
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save targets", e)
             }
-            _muscleVolumeTrigger.emit(Unit)   // udløs volume‑beregning
+            _muscleVolumeTrigger.tryEmit(Unit)   // udløs volume‑beregning
         }
     }
 
@@ -471,24 +513,24 @@ class WorkoutSessionViewModel @Inject constructor(
         if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
 
     private fun formatRpe(v: Float): String =
-        if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(java.util.Locale.US, v)
+        if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
 
     fun onContextAdd() {
         val step = when (_activeInput.value?.type) {
-            AdjustType.WEIGHT -> 2.5
-            AdjustType.REPS -> 1.0
-            AdjustType.RPE -> 0.5
-            else -> 0.0
+            AdjustType.WEIGHT -> _activeInput.value?.weightIncrement ?: 2.5
+            AdjustType.REPS   -> 1.0
+            AdjustType.RPE    -> 0.5
+            else              -> 0.0
         }
         if (step > 0) adjustActiveValueByStep(step)
     }
 
     fun onContextSub() {
         val step = when (_activeInput.value?.type) {
-            AdjustType.WEIGHT -> -2.5
-            AdjustType.REPS -> -1.0
-            AdjustType.RPE -> -0.5
-            null -> 0.0
+            AdjustType.WEIGHT -> -(_activeInput.value?.weightIncrement ?: 2.5)
+            AdjustType.REPS   -> -1.0
+            AdjustType.RPE    -> -0.5
+            null              -> 0.0
         }
         if (step != 0.0) adjustActiveValueByStep(step)
     }
@@ -529,8 +571,11 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
 
-
-    private fun findNextTarget(page: WorkoutPageState, currentExId: Long, currentSetId: Long): FocusTarget? {
+    private fun findNextTarget(
+        page: WorkoutPageState,
+        currentExId: Long,
+        currentSetId: Long
+    ): FocusTarget? {
         val exercises = page.exercises
         val exIndex = exercises.indexOfFirst { it.exercise.id == currentExId }
         if (exIndex == -1) return null
@@ -583,9 +628,47 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun onNextInputRequested(date: LocalDate) {
         val current = _activeInput.value ?: return
-        commitActiveInput(date)
+        val pageState = _state.value.pageCache[date] ?: return
+        val currentSet = pageState.exercises
+            .flatMap { it.sets }
+            .find { it.id == current.setId } ?: return
 
-        val freshExercises = _state.value.pageCache[date]?.exercises ?: return
+        val weight: Double
+        val reps: Int
+        val rpe: Float?
+        when (current.type) {
+            AdjustType.WEIGHT -> {
+                weight = current.currentValue.toDoubleOrNull() ?: currentSet.weight
+                reps = currentSet.reps
+                rpe = currentSet.rpe
+            }
+            AdjustType.REPS -> {
+                weight = currentSet.weight
+                reps = current.currentValue.toIntOrNull() ?: currentSet.reps
+                rpe = currentSet.rpe
+            }
+            // BUG 4 FIX: tom streng bevarer eksisterende RPE — nulstiller ikke længere
+            AdjustType.RPE -> {
+                weight = currentSet.weight
+                reps = currentSet.reps
+                rpe = current.currentValue.toFloatOrNull() ?: currentSet.rpe
+            }
+        }
+
+        val metrics = SetMetricsCalculator.calculate(weight, reps)
+        applyOptimisticSetUpdate(current.setId, date) { set ->
+            set.copy(
+                weight = weight,
+                reps = reps,
+                rpe = rpe,
+                volume = metrics.volume,
+                estimated1RM = metrics.estimated1RM,
+                isAutoGenerated = false
+            )
+        }
+
+        val freshExercises = _state.value.pageCache[date]?.exercises
+            ?: run { _activeInput.value = null; return }
 
         val freshExIndex = freshExercises.indexOfFirst { it.exercise.id == current.exerciseId }
         if (freshExIndex == -1) { _activeInput.value = null; return }
@@ -606,9 +689,21 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
             }
         }
-
         _activeInput.value = nextInput
+
+        viewModelScope.launch {
+            try {
+                loggingRepository.updateSetAtomically(current.setId, weight, reps, rpe)
+                _muscleVolumeTrigger.tryEmit(Unit)
+            } catch (e: Exception) {
+                Log.e(TAG, "onNextInputRequested: DB persist failed", e)
+                // BUG 5 FIX: nulstil activeInput inden reload — undgår spøgelses-setId
+                _activeInput.value = null
+                invalidateCache(date)
+            }
+        }
     }
+
 
     fun clearActiveInput() {
         _activeInput.value = null
@@ -641,682 +736,594 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     private fun observeNextDayTemplate() {
-        viewModelScope.launch {
-            userPrefsRepository.userPreferencesFlow.collect { prefs ->
-                val activeProgram = trainingProgramRepository.getFirstProgram() ?: return@collect
-                val days =
-                    trainingProgramRepository.getWorkoutDaysForProgram(activeProgram.id).first()
-                val nextDay = days.getOrNull(prefs.nextWorkoutIndex) ?: days.firstOrNull()
-                _state.update { it.copy(nextDayTemplateId = nextDay?.id) }
-            }
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(
+                userPrefsRepository.userPreferencesFlow
+                    .map { it.nextWorkoutIndex }
+                    .distinctUntilChanged(),
+                trainingProgramRepository.getActiveProgramFlow()
+            ) { index, program -> index to program }
+                .collect { (index, program) ->
+                    val activeProgram = program ?: return@collect
+                    val days = trainingProgramRepository
+                        .getWorkoutDaysForProgram(activeProgram.id).first()
+                    val nextDay = days.getOrNull(index) ?: days.firstOrNull()
+                    _state.update { it.copy(nextDayTemplateId = nextDay?.id) }
+                }
         }
     }
 
     // I WorkoutSessionViewModel.kt
     fun setActiveInput(exerciseId: Long, setId: Long, type: AdjustType, initialValue: String) {
-        _activeInput.value = ActiveInputTarget(exerciseId, setId, type, initialValue)
+        // Bug 17 FIX: slå template op via PlannedExercise → exerciseId (template ID)
+        val page = _state.value.pageCache[_state.value.currentPageDate]
+        val templateId = page?.exercises
+            ?.find { it.exercise.id == exerciseId }
+            ?.exercise?.exerciseId
+        val increment = templateId?.let { _templateCache.value[it]?.preferredIncrementKg?.toDouble() }
+            ?: 2.5
+        _activeInput.value = ActiveInputTarget(
+            exerciseId = exerciseId,
+            setId = setId,
+            type = type,
+            currentValue = initialValue,
+            weightIncrement = increment
+        )
     }
 
     // ============================================================
-// Bug 21 – adjustActiveValueByStep (ugyldigt input fanger)
-// WorkoutSessionViewModel.kt – erstat eksisterende funktion
-// ============================================================
+
+    // ============================================================
     fun adjustActiveValueByStep(step: Double) {
         val input = _activeInput.value ?: return
-        val currentDate = _state.value.currentPageDate
-        val page = _state.value.pageCache[currentDate]
-        val exerciseWithSets = page?.exercises?.find { it.exercise.id == input.exerciseId }
-        val set = exerciseWithSets?.sets?.find { it.id == input.setId }
+        val page = _state.value.pageCache[_state.value.currentPageDate]
+        val exWithSets = page?.exercises?.find { it.exercise.id == input.exerciseId }
+        val set = exWithSets?.sets?.find { it.id == input.setId }
 
         val baseValue = if (input.currentValue.isEmpty()) {
             when (input.type) {
                 AdjustType.WEIGHT -> set?.weight?.takeIf { it > 0.0 }
-                    ?: exerciseWithSets?.exercise?.targetWeight ?: 0.0
-                AdjustType.REPS  -> set?.reps?.toDouble()?.takeIf { it > 0.0 }
-                    ?: exerciseWithSets?.exercise?.targetReps?.toDouble() ?: 0.0
-                AdjustType.RPE   -> set?.rpe?.toDouble()?.takeIf { it > 0.0 }
-                    ?: exerciseWithSets?.exercise?.targetRpe?.toDouble() ?: 0.0
+                    ?: exWithSets?.exercise?.targetWeight ?: 0.0
+                AdjustType.REPS   -> set?.reps?.toDouble()?.takeIf { it > 0.0 }
+                    ?: exWithSets?.exercise?.targetReps?.toDouble() ?: 0.0
+                AdjustType.RPE    -> set?.rpe?.toDouble()?.takeIf { it > 0.0 }
+                    ?: exWithSets?.exercise?.targetRpe?.toDouble() ?: 0.0
             }
         } else {
-            // Parse – returnér hvis ugyldig, så step ikke baseres på 0.0
             input.currentValue.toDoubleOrNull() ?: return
         }
 
         val newValue = (baseValue + step).coerceAtLeast(0.0)
         val formatted = when (input.type) {
             AdjustType.WEIGHT -> formatWeight(newValue)
-            AdjustType.REPS  -> newValue.toInt().toString()
-            AdjustType.RPE   -> formatRpe(newValue.toFloat())
+            AdjustType.REPS   -> newValue.toInt().toString()
+            AdjustType.RPE    -> formatRpe(newValue.toFloat())
         }
-        _activeInput.value = input.copy(currentValue = formatted)
+        _activeInput.update { current -> current?.copy(currentValue = formatted) }
     }
 
-    private val _scrollToToday = MutableSharedFlow<Unit>()
-    val scrollToToday: SharedFlow<Unit> = _scrollToToday.asSharedFlow()
+private val _scrollToToday = MutableSharedFlow<Unit>()
+val scrollToToday: SharedFlow<Unit> = _scrollToToday.asSharedFlow()
 
 
-    fun requestScrollToToday() {
-        viewModelScope.launch { _scrollToToday.emit(Unit) }
-    }
+fun requestScrollToToday() {
+    viewModelScope.launch { _scrollToToday.emit(Unit) }
+}
 
     fun updateSetAtomically(setId: Long, weight: Double, reps: Int, rpe: Float?, date: LocalDate) {
-        viewModelScope.launch {
-            val metrics = SetMetricsCalculator.calculate(weight, reps)
-            applyOptimisticSetUpdate(setId, date) { set ->
-                set.copy(
-                    weight = weight,
-                    reps = reps,
-                    rpe = rpe,
-                    volume = metrics.volume,
-                    estimated1RM = metrics.estimated1RM
-                )
+        val metrics = SetMetricsCalculator.calculate(weight, reps, rpe)
+        applyOptimisticSetUpdate(setId, date) { set ->
+            set.copy(weight = weight, reps = reps, rpe = rpe,
+                volume = metrics.volume, estimated1RM = metrics.estimated1RM,
+                isAutoGenerated = false)
+        }
+        if (setId > 0) {
+            viewModelScope.launch {
+                try {
+                    loggingRepository.updateSetAtomically(setId, weight, reps, rpe)
+                    _muscleVolumeTrigger.tryEmit(Unit)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to update set atomically", e)
+                    invalidateCache(date)
+                }
             }
-            try {
-                loggingRepository.updateSetAtomically(setId, weight, reps, rpe)
-                _muscleVolumeTrigger.emit(Unit)   // 🆕
-
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to update set atomically", e)
-                invalidateCache(date)
-            }
+        } else {
+            pendingUpdates[setId] = DeferredSetUpdate(weight, reps, rpe)
         }
     }
 
     private fun addPageToCacheLimited(
         currentCache: Map<LocalDate, WorkoutPageState>,
-        date: LocalDate,                     // datoen der tilføjes/opdateres
+        date: LocalDate,
         pageState: WorkoutPageState,
-        visibleDates: Set<LocalDate> = emptySet(),  // pagerens aktuelle sider
+        visibleDates: Set<LocalDate> = emptySet(),
         today: LocalDate = LocalDate.now()
     ): Pair<Map<LocalDate, WorkoutPageState>, List<LocalDate>> {
         val mutableCache = currentCache.toMutableMap()
         mutableCache[date] = pageState
 
         if (mutableCache.size > MAX_PAGE_CACHE_SIZE) {
-            // Beskyt hele den aktuelle uge (mandag – søndag)
             val weekStart = today.with(DayOfWeek.MONDAY)
             val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }.toSet()
 
-            // Beskyt: hele ugen, i dag, den tilføjede dato, plus viewport og naboer
             val protected = weekDates + today + date + visibleDates +
                     visibleDates.flatMap { listOf(it.minusDays(1), it.plusDays(1)) }
 
-            // Kandidater til eviction = alle der IKKE er beskyttede
             val candidates = mutableCache.filterKeys { it !in protected }
 
             if (candidates.isNotEmpty()) {
                 val oldestEntry = candidates.minByOrNull { (_, state) -> state.loadedAt }
-                oldestEntry?.let { (key, state) ->
-                    Log.d(TAG, "Evicted pageCache: $key (loadedAt=${state.loadedAt})")
+                oldestEntry?.let { (key, _) ->
+                    Log.d(TAG, "Evicted pageCache: $key")
                     mutableCache.remove(key)
-                    return mutableCache to listOf(key)   // ← bevar job-cleanup returværdi
+                    loadGenerations.remove(key)                              // Bug 9
+                    resolvedBackoffIds.keys.removeAll { it.date == key }     // Bug 14
+                    return mutableCache to listOf(key)
                 }
             }
         }
         return mutableCache to emptyList()
     }
 
+/**
+ * Historiske datoer: One-shot load med LRU cache
+ */
+
+fun dismissSessionSummary() {
+    _state.update { it.copy(isSessionFinished = false, sessionSummary = null) }
+}
 
 
-    /**
-     * Historiske datoer: One-shot load med LRU cache
-     */
-    private fun loadHistoricalDate(date: LocalDate) {
-        val cached = _state.value.historicalCache[date]
-        if (cached != null && !cached.isLoading) return
+fun advanceToNextWeek() {
+    viewModelScope.launch {
+        try {
+            val current = _state.value.activeProgramPeriodization ?: return@launch
+            val program = programRepository.getProgramById(current.programId) ?: return@launch
+            val updated = program.copy(currentWeek = program.currentWeek + 1)
+            programRepository.updateProgram(updated)
 
-        viewModelScope.launch {
-            // Loading state (Main)
-            _state.update { current ->
-                current.copy(
-                    historicalCache = addToCacheLimited(
-                        current.historicalCache,
-                        date,
-                        HistoricalWorkoutState(date, isLoading = true)
-                    )
+            _state.update {
+                it.copy(
+                    isSessionFinished = false,
+                    sessionSummary = null,
+                    showSurvey = false
                 )
             }
-
-            try {
-                val newState = withContext(Dispatchers.IO) {
-                    val workout = loggingRepository.getWorkoutByDate(date)
-                        ?: return@withContext HistoricalWorkoutState(
-                            date = date,
-                            isLoading = false,
-                            hasWorkout = false
-                        )
-
-                    val exercisesWithSets = loggingRepository.getExercisesWithSetsSync(workout.id)
-
-                    val totalVolume = exercisesWithSets.sumOf { item ->
-                        item.sets.filter { it.isCompleted }.sumOf { it.weight * it.reps }
-                    }
-
-                    val displayList = exercisesWithSets.map { relation ->
-                        val ex = relation.exercise
-
-                        // Thread-safe cache read + conditional fetch
-                        val template = _templateCache.value[ex.exerciseId]
-                            ?: trainingProgramRepository.getExercise(ex.exerciseId)
-                                ?.also { fetched ->
-                                    _templateCache.update { it + (ex.exerciseId to fetched) }
-                                }
-
-                        ExerciseWithSets(
-                            exercise = ex,
-                            template = template,
-                            sets = relation.sets.sortedBy { it.setNumber },
-                        )
-                    }
-
-                    HistoricalWorkoutState(
-                        date = date,
-                        isLoading = false,
-                        workout = workout,
-                        exercises = displayList,
-                        totalVolume = totalVolume,
-                        hasWorkout = true
-                    )
-                }
-
-                // Success commit (Main)
-                _state.update { current ->
-                    current.copy(
-                        historicalCache = addToCacheLimited(
-                            current.historicalCache,
-                            date,
-                            newState
-                        )
-                    )
-                }
-
-            } catch (e: Exception) {
-                Log.e(TAG, "Error loading historical date $date", e)
-                _state.update { current ->
-                    current.copy(
-                        historicalCache = addToCacheLimited(
-                            current.historicalCache,
-                            date,
-                            HistoricalWorkoutState(date, isLoading = false, error = e.message)
-                        )
-                    )
-                }
+            val today = LocalDate.now()
+            val sessionDate = _state.value.pageCache[today]?.date ?: today
+            if (sessionDate == today) {
+                requestScrollToToday()
             }
+        } catch (e: Exception) {
+            Log.e(TAG, "Week advance failed", e)
+        }
+    }
+}
+
+
+/**
+ * Forudindlæser og administrerer caching af datoer i kalenderens pager.
+ * @param visibleDates De datoer, der aktuelt er synlige i pageren (typisk 3: venstre, center, højre)
+ */
+fun preloadDates(visibleDates: Set<LocalDate>) {
+    val today = LocalDate.now()
+    val protectedDates = visibleDates + setOf(
+        today, today.minusDays(1), today.plusDays(1)
+    )
+
+    visibleDates.forEach { date ->
+        val existingJob = pageJobs[date]
+        val existingPage = _state.value.pageCache[date]
+        val isJobActive = existingJob?.isActive == true
+        val needsLoad = existingPage == null || existingPage.isLoading
+        if (!isJobActive && needsLoad) {
+            loadPageForDate(date, visibleDates)
         }
     }
 
-    fun dismissSessionSummary() {
-        _state.update { it.copy(isSessionFinished = false, sessionSummary = null) }
+    pageJobs.keys.filter { it !in protectedDates }.forEach { date ->
+        pageJobs[date]?.cancel()
+        pageJobs.remove(date)
     }
-
-    private suspend fun loadActiveProgramPeriodization() {
-        val activeProgram = trainingProgramRepository.getFirstProgram()
-        val periodization = activeProgram?.let { program ->
-            ProgramPeriodization(
-                programId = program.id,
-                programName = program.name,
-                blockType = BlockType.fromString(program.blockType),
-                mesoName = program.mesoName ?: program.name,
-                weekNumber = program.currentWeek,
-                progressionScheme = program.progressionScheme ?: "RPE-based"
-            )
-        }
-        _state.update { it.copy(activeProgramPeriodization = periodization) }
-    }
-
-    fun advanceToNextWeek() {
-        viewModelScope.launch {
-            try {
-                val current = _state.value.activeProgramPeriodization ?: return@launch
-                val program = programRepository.getProgramById(current.programId) ?: return@launch
-                val updated = program.copy(currentWeek = program.currentWeek + 1)
-                programRepository.updateProgram(updated)
-
-                _state.update {
-                    it.copy(
-                        isSessionFinished = false,
-                        sessionSummary = null,
-                        showSurvey = false
-                    )
-                }
-                val today = LocalDate.now()
-                val sessionDate = _state.value.pageCache[today]?.date ?: today
-                if (sessionDate == today) {
-                    requestScrollToToday()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Week advance failed", e)
-            }
-        }
-    }
-
-    /**
-     * LRU Cache med size limit. Fjerner ældste entry ved overflow.
-     */
-    private fun addToCacheLimited(
-        currentCache: Map<LocalDate, HistoricalWorkoutState>,
-        date: LocalDate,
-        state: HistoricalWorkoutState
-    ): Map<LocalDate, HistoricalWorkoutState> {
-        val mutableCache = currentCache.toMutableMap()
-        mutableCache[date] = state
-
-        if (mutableCache.size > MAX_PAGE_CACHE_SIZE) {
-            val oldest = mutableCache.minByOrNull { (_, cached) -> cached.loadedAt }?.key
-            oldest?.let {
-                mutableCache.remove(it)
-                Log.d(TAG, "Cache LRU evicted: $it")
-            }
-        }
-
-        return mutableCache
-    }
-
-
-    /**
-     * Forudindlæser og administrerer caching af datoer i kalenderens pager.
-     * @param visibleDates De datoer, der aktuelt er synlige i pageren (typisk 3: venstre, center, højre)
-     */
-    fun preloadDates(visibleDates: Set<LocalDate>) {
-        val today = LocalDate.now()
-
-        // Beskyttede datoer: synlige datoer + i dag, i går, i morgen
-        // Dette sikrer, at muscle volume beregning altid har data for hele ugen
-        val protectedDates = visibleDates + setOf(
-            today,
-            today.minusDays(1),
-            today.plusDays(1)
-        )
-
-        // 1. Start jobs for alle synlige datoer, hvis de ikke allerede kører
-        visibleDates.forEach { date ->
-            val existingJob = pageJobs[date]
-            if (existingJob == null || !existingJob.isActive) {
-                // Send visibleDates med, så cache-funktionen kan beskytte dem mod eviction
-                loadPageForDate(date, visibleDates)
-                Log.d(TAG, "Started preload job for $date")
-            }
-        }
-
-        // 2. Ryd jobs for datoer, der hverken er synlige eller beskyttede
-        val jobsToCancel = pageJobs.keys.filter { it !in protectedDates }
-        jobsToCancel.forEach { date ->
-            pageJobs[date]?.cancel()
-            pageJobs.remove(date)
-            Log.d(TAG, "Cancelled and removed job for $date (no longer visible or protected)")
-        }
-
-        // 3. (Valgfrit) Log cache-størrelse til debugging
-        Log.d(
-            TAG,
-            "Active pageJobs: ${pageJobs.keys}, pageCache size: ${_state.value.pageCache.size}"
-        )
-    }
-
-// ============================================================
-// Erstat hele loadPageForDate i WorkoutSessionViewModel.kt
-// ============================================================
+}
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun loadPageForDate(
         date: LocalDate,
         visibleDates: Set<LocalDate> = emptySet()
     ) {
+        val thisLoadId = loadGenerations.getOrPut(date) { java.util.concurrent.atomic.AtomicLong(0L) }
+            .incrementAndGet()
+
         pageJobs[date]?.cancel()
         pageJobs[date] = viewModelScope.launch {
 
-            // ── STALE-WHILE-REVALIDATE: loading state sættes kun hvis nødvendigt ──
+            // ── 1. LOADING PLACEHOLDER ──
             val existingPage = _state.value.pageCache[date]
-            if (existingPage == null || existingPage.isLoading) {
-                var loadingEvicted = emptyList<LocalDate>()
+            if (existingPage == null) {
+                var evictedKeys: List<LocalDate> = emptyList()
                 _state.update { s ->
                     val (newCache, evicted) = addPageToCacheLimited(
-                        currentCache  = s.pageCache,
-                        date          = date,
-                        pageState     = WorkoutPageState.loading(date),
-                        visibleDates  = visibleDates,
-                        today         = LocalDate.now()
+                        currentCache = s.pageCache,
+                        date = date,
+                        pageState = WorkoutPageState.loading(date),
+                        visibleDates = visibleDates,
+                        today = LocalDate.now()
                     )
-                    loadingEvicted = evicted
+                    evictedKeys = evicted
                     s.copy(pageCache = newCache)
                 }
-                // Side effects UDENFOR CAS-lambda
-                loadingEvicted.forEach { pageJobs[it]?.cancel(); pageJobs.remove(it) }
+                evictedKeys.forEach { evictedDate ->
+                    pageJobs[evictedDate]?.cancel()
+                    pageJobs.remove(evictedDate)
+                }
             }
 
-            // Capture UI-state før IO – undgår stale reads inde i withContext
             val currentBlock = _state.value.activeProgramPeriodization?.blockType
 
             try {
-                // ── AL fetch + transform på IO/Default — Main er fri ──────────────
+                Log.d(TAG, "LOAD_START: $date | loadId=$thisLoadId")
+
                 val pageState = withContext(Dispatchers.IO) {
-
-                    // 1. Workout
                     val workout = loggingRepository.getWorkoutByDate(date)
-                        ?: return@withContext WorkoutPageState.empty(date)
+                    if (workout == null) return@withContext WorkoutPageState.empty(date)
 
-                    val exercises = loggingRepository.getExercisesForWorkout(workout.id)
-                    val allSets   = loggingRepository.getSetsForMultipleExercises(exercises.map { it.id })
+                    val exercisesWithSets = loggingRepository.getExercisesWithSetsSync(workout.id)
+                    val exercises = exercisesWithSets.map { it.exercise }
+                    val templateIds = exercises.map { it.exerciseId }.distinct()
 
-                    // 2. Template cache (parallel fetch af manglende)
-                    val templateIds     = exercises.map { it.exerciseId }.distinct()
-                    val missingTplIds   = templateIds.filter { it !in _templateCache.value }
-                    if (missingTplIds.isNotEmpty()) {
-                        val fetched = coroutineScope {
-                            missingTplIds.map { id ->
-                                async { id to trainingProgramRepository.getExercise(id) }
-                            }.awaitAll()
-                        }.toMap()
+                    val missingTplIds = templateIds.filter { it !in _templateCache.value }
+                    val fetchedTemplates = if (missingTplIds.isNotEmpty()) {
+                        val fetched = exerciseRepository.getExercisesByIds(missingTplIds.toSet()).associateBy { it.id }
                         _templateCache.update { it + fetched }
-                    }
+                        fetched
+                    } else emptyMap()
 
-                    // 3. History cache
                     val missingHistIds = templateIds.filter { it !in _historyCache.value }
-                    if (missingHistIds.isNotEmpty()) {
-                        _historyCache.update { it + loggingRepository.getExercisesHistory(missingHistIds) }
-                    }
+                    val fetchedHistory = if (missingHistIds.isNotEmpty()) {
+                        val fetched = loggingRepository.getExercisesHistory(missingHistIds)
+                        _historyCache.update { it + fetched }
+                        fetched
+                    } else emptyMap()
 
-                    // 4. PR cache
                     val missingPrIds = templateIds.filter { it !in _prCache.value }
-                    if (missingPrIds.isNotEmpty()) {
-                        _prCache.update { it + loggingRepository.getPersonalRecordsForExercises(missingPrIds) }
-                    }
+                    val fetchedPRs = if (missingPrIds.isNotEmpty()) {
+                        val fetched = loggingRepository.getPersonalRecordsForExercises(missingPrIds)
+                        _prCache.update { it + fetched }
+                        fetched
+                    } else emptyMap()
 
-                    // Lokale snapshots — undgår gentagne StateFlow-reads i loop
-                    val tplSnapshot  = _templateCache.value
-                    val histSnapshot = _historyCache.value
-                    val prSnapshot   = _prCache.value
-                    val setsMap      = allSets.groupBy { it.plannedExerciseId }
+                    val tplSnapshot = _templateCache.value + fetchedTemplates
+                    val histSnapshot = _historyCache.value + fetchedHistory
+                    val prSnapshot = _prCache.value + fetchedPRs
+                    val setsMap = exercisesWithSets.associate { it.exercise.id to it.sets.sortedBy { s -> s.setNumber } }
 
-                    // 5. Byg displayList
                     val displayList = exercises.map { ex ->
-                        val sets            = (setsMap[ex.id] ?: emptyList()).sortedBy { it.setNumber }
-                        val history         = histSnapshot[ex.exerciseId] ?: emptyList()
-                        val historicalBest  = prSnapshot[ex.exerciseId] ?: 0.0
-                        val currentBest     = sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+                        val sets = setsMap[ex.id] ?: emptyList()
+                        val history = histSnapshot[ex.exerciseId] ?: emptyList()
+                        val historicalBest = prSnapshot[ex.exerciseId] ?: 0.0
+                        val currentBest = sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
 
-                        // JSON parse-cache: getOrPut er ikke atomisk, men parsing er idempotent – acceptabelt
                         val parsedStrategy = ex.progressionStrategyJson?.takeIf { it.isNotBlank() }?.let { json ->
                             _strategyParseCache.getOrPut(json) {
                                 runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }
-                                    .getOrElse { runCatching { jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(json) as ProgressionStrategy }.getOrNull() }
+                                    .getOrElse {
+                                        runCatching { jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(json) as ProgressionStrategy }.getOrNull()
+                                    }
                             }
-                        } ?: run {
+                        } ?: _fallbackStrategyCache.getOrPut(ex.exerciseId) {
                             if (ex.backoffPercentage != null && ex.backoffPercentage > 0f) {
                                 ProgressionStrategy.RpeAuto(
-                                    targetReps = ex.targetReps,
-                                    targetRpe = ex.targetRpe ?: 8f,
-                                    backoffPercentage = ex.backoffPercentage,
-                                    backoffSetCount = ex.backoffSetCount ?: 2,
-                                    smallestIncrementKg = tplSnapshot[ex.exerciseId]?.preferredIncrementKg?.toFloat() ?: 2.5f                                )
+                                    targetReps = ex.targetReps, targetRpe = ex.targetRpe ?: 8f,
+                                    backoffPercentage = ex.backoffPercentage, backoffSetCount = ex.backoffSetCount ?: 2,
+                                    smallestIncrementKg = tplSnapshot[ex.exerciseId]?.preferredIncrementKg?.toFloat() ?: 2.5f
+                                )
                             } else null
                         }
+
                         val activeStrategy = parsedStrategy?.let { adjustStrategyForBlock(it, currentBlock) }
-                        val targetDisplay  = buildTargetDisplay(
-                            nextWeight = ex.nextSessionTargetWeight,
-                            nextReps   = ex.nextSessionTargetReps,
-                            nextRpe    = ex.nextSessionTargetRpe,
-                            strategy   = activeStrategy,
-                            blockType  = currentBlock
+                        val targetDisplay = buildTargetDisplay(
+                            nextWeight = ex.nextSessionTargetWeight, nextReps = ex.nextSessionTargetReps,
+                            nextRpe = ex.nextSessionTargetRpe, strategy = activeStrategy, blockType = currentBlock
                         )
 
                         val template = tplSnapshot[ex.exerciseId] ?: Exercise(
-                            id             = ex.exerciseId,
-                            name           = "Unknown Exercise",
-                            primaryMuscles = emptyList(),
-                            brand          = null,
-                            equipment      = null
+                            id = ex.exerciseId, name = "Unknown Exercise", primaryMuscles = emptyList(), brand = null, equipment = null
                         )
 
                         ExerciseWithSets(
-                            exercise          = ex,
-                            template          = template,
-                            sets              = sets,
-                            history           = history,
-                            suggestedWeight   = calculateLoadSuggestion(ex, history),
-                            isPrInSession     = currentBest > historicalBest && historicalBest > 0.0,
-                            historicalBest1RM = historicalBest,
-                            fatigueStatus     = AnalyticsCalculator.checkFatigue(currentBest, historicalBest),
-                            progressionStrategy = parsedStrategy,
-                            targetDisplay     = targetDisplay
+                            clientId = getOrCreateClientId(ex.id), exercise = ex, template = template,
+                            sets = sets.toImmutableList(), history = history, suggestedWeight = calculateLoadSuggestion(ex, history),
+                            isPrInSession = currentBest > historicalBest && historicalBest > 0.0, historicalBest1RM = historicalBest,
+                            fatigueStatus = AnalyticsCalculator.checkFatigue(currentBest, historicalBest),
+                            progressionStrategy = parsedStrategy, targetDisplay = targetDisplay
                         )
                     }
 
-                    // 6. Preview-backoffs (logik uændret, kører nu off-main)
                     val displayListWithBackoffs = displayList.map { exWithSets ->
-                        val strategy = exWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto
-                            ?: return@map exWithSets
+                        val strategy = exWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto ?: return@map exWithSets
                         if (exWithSets.sets.any { it.isAutoGenerated }) return@map exWithSets
-                        val set1 = exWithSets.sets.firstOrNull { it.setNumber == 1 }
-                            ?: return@map exWithSets
-
+                        val set1 = exWithSets.sets.firstOrNull { it.setNumber == 1 } ?: return@map exWithSets
                         val volumeMultiplier = currentBlock?.volumeMultiplier?.toDouble() ?: 1.0
-
-
                         val metrics = ProgressionEngine.calculatePreviewBackoffs(
-                            topWeight = set1.weight,
-                            topRpe    = set1.rpe ?: strategy.targetRpe,
-                            strategy  = strategy,
-                            volumeMultiplier = volumeMultiplier
+                            topWeight = set1.weight, topRpe = set1.rpe ?: strategy.targetRpe,
+                            strategy = strategy, volumeMultiplier = volumeMultiplier
                         )
                         if (metrics.isEmpty()) return@map exWithSets
-                        exWithSets.copy(
-                            sets = exWithSets.sets + buildPreviewSetInputs(metrics, exWithSets.exercise.id)
-                        )
+                        val newBackoffs = buildPreviewSetInputs(metrics, exWithSets.exercise.id)
+                        exWithSets.copy(sets = (exWithSets.sets + newBackoffs).toImmutableList())
                     }
 
-                    // 7. Byg endelig PageState
                     WorkoutPageState(
-                        date        = date,
-                        isLoading   = false,
-                        workout     = workout,
-                        exercises   = displayListWithBackoffs,
-                        totalVolume = displayListWithBackoffs.sumOf { item ->
-                            item.sets.filter { it.isCompleted }.sumOf { it.volume }
-                        },
-                        hasWorkout  = true,
-                        loadedAt    = System.currentTimeMillis()
+                        date = date, isLoading = false, workout = workout, exercises = displayListWithBackoffs,
+                        totalVolume = displayListWithBackoffs.sumOf { it.sets.filter { s -> s.isCompleted }.sumOf { s -> s.volume } },
+                        hasWorkout = true, loadedAt = System.currentTimeMillis()
                     )
-                } // ── withContext(IO) slut ──────────────────────────────────────
-
-                // ── Success commit (Main) ─────────────────────────────────────────
-                var successEvicted = emptyList<LocalDate>()
-                _state.update { s ->
-                    val (newCache, evicted) = addPageToCacheLimited(
-                        currentCache = s.pageCache,
-                        date         = date,
-                        pageState    = pageState,
-                        visibleDates = visibleDates,
-                        today        = LocalDate.now()
-                    )
-                    successEvicted = evicted
-                    s.copy(pageCache = newCache)
                 }
-                successEvicted.forEach { pageJobs[it]?.cancel(); pageJobs.remove(it) }
 
-                _muscleVolumeTrigger.emit(Unit)
-
-            } catch (e: Exception) {
-                Log.e(TAG, "Error loading page for $date", e)
-
-                // ── Error commit (Main) ───────────────────────────────────────────
-                var errorEvicted = emptyList<LocalDate>()
-                _state.update { s ->
-                    val (newCache, evicted) = addPageToCacheLimited(
-                        currentCache = s.pageCache,
-                        date         = date,
-                        pageState    = WorkoutPageState.empty(date),
-                        visibleDates = visibleDates,
-                        today        = LocalDate.now()
-                    )
-                    errorEvicted = evicted
-                    s.copy(pageCache = newCache)
-                }
-                errorEvicted.forEach { pageJobs[it]?.cancel(); pageJobs.remove(it) }
-            }
-        }
-    }
-    private fun getVolumeMultiplier(): Double {
-        val currentBlock = _state.value.activeProgramPeriodization?.blockType
-        return currentBlock?.volumeMultiplier?.toDouble() ?: 1.0
-    }
-    /**
-     * Tilføjer én eller flere øvelser til eksisterende workout på given dato.
-     * Opretter workout hvis ingen eksisterer endnu.
-     */
-    fun addExercisesToWorkout(exerciseIds: List<Long>, date: LocalDate) {
-        viewModelScope.launch {
-            try {
-                val workoutId = loggingRepository.createBlankSession(date)
-                val existingCount = loggingRepository.getExercisesForWorkout(workoutId).size
-
-                exerciseIds.forEachIndexed { index, exerciseId ->
-                    val template = _templateCache.value[exerciseId]
-                        ?: withContext(Dispatchers.IO) { trainingProgramRepository.getExercise(exerciseId) }
-                            ?.also { _templateCache.update { cache -> cache + (exerciseId to it) } }
-
-                    val strategyJson = template?.let {
-                        val strategy = ProgressionStrategy.RpeAuto(
-                            targetReps = 8,
-                            targetRpe = 8.0f,
-                            backoffPercentage = 0.85f,
-                            backoffSetCount = 2,
-                            smallestIncrementKg = it.preferredIncrementKg
+                // ── 2. SUCCESS COMMIT ──
+                if (loadGenerations[date]?.get() == thisLoadId) {
+                    var evictedKeys: List<LocalDate> = emptyList()
+                    _state.update { s ->
+                        val (newCache, evicted) = addPageToCacheLimited(
+                            currentCache = s.pageCache, date = date, pageState = pageState,
+                            visibleDates = visibleDates, today = LocalDate.now()
                         )
-                        jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+                        evictedKeys = evicted
+                        s.copy(pageCache = newCache)
+                    }
+                    evictedKeys.forEach { evictedDate ->
+                        pageJobs[evictedDate]?.cancel()
+                        pageJobs.remove(evictedDate)
                     }
 
-                    val exercise = PlannedExercise(
-                        workoutId = workoutId,
-                        exerciseId = exerciseId,
-                        order = existingCount + index,
-                        targetSets = 3,
-                        targetReps = 8,
-                        targetRpe = 8.0f,
-                        targetWeight = null,
-                        notes = "",
-                        progressionStrategyJson = strategyJson
-                    )
-                    val sets = (1..3).map { i ->
-                        SetInput(
-                            plannedExerciseId = 0L,
-                            setNumber = i,
-                            weight = 0.0,
-                            reps = 8,
-                            rpe = 8.0f,
-                            volume = 0.0,
-                            estimated1RM = 0.0,
-                            isCompleted = false
-                        )
+                    // FIX 2: Throttle pruneSupportCaches
+                    if (_state.value.pageCache.size > 25) {
+                        viewModelScope.launch(Dispatchers.Default) { pruneSupportCaches() }
                     }
-                    loggingRepository.insertExerciseAndSets(exercise, sets)
+                    _muscleVolumeTrigger.tryEmit(Unit)
                 }
-                invalidateCache(date)
-                _muscleVolumeTrigger.emit(Unit)
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e(TAG, "addExercisesToWorkout failed", e)
-                _state.update { it.copy(errorMessage = "Failed to add exercises: ${e.localizedMessage}") }
+                Log.e(TAG, "LOAD_CATCH: $date | ${e::class.simpleName}: ${e.message}")
+
+                // ── 3. ERROR COMMIT ──
+                if (loadGenerations[date]?.get() == thisLoadId) {
+                    // FIX 1: Overskriv IKKE eksisterende data med empty ved fejl
+                    val existing = _state.value.pageCache[date]
+                    if (existing == null || existing.isLoading) {
+                        var evictedKeys: List<LocalDate> = emptyList()
+                        _state.update { s ->
+                            val (newCache, evicted) = addPageToCacheLimited(
+                                currentCache = s.pageCache, date = date,
+                                pageState = WorkoutPageState.empty(date),
+                                visibleDates = visibleDates, today = LocalDate.now()
+                            )
+                            evictedKeys = evicted
+                            s.copy(pageCache = newCache)
+                        }
+                        evictedKeys.forEach { evictedDate ->
+                            pageJobs[evictedDate]?.cancel()
+                            pageJobs.remove(evictedDate)
+                        }
+                    }
+
+                    // FIX 2: Throttle pruneSupportCaches
+                    if (_state.value.pageCache.size > 25) {
+                        viewModelScope.launch(Dispatchers.Default) { pruneSupportCaches() }
+                    }
+                }
             }
         }
     }
 
+private fun getVolumeMultiplier(): Double {
+    val currentBlock = _state.value.activeProgramPeriodization?.blockType
+    return currentBlock?.volumeMultiplier?.toDouble() ?: 1.0
+}
 
-    private fun buildTargetDisplay(
-        nextWeight: Double?,
-        nextReps: Int?,
-        nextRpe: Float?,
-        strategy: ProgressionStrategy?,
-        blockType: BlockType?
-    ): String? {
-        val prefix = if (blockType == BlockType.DELOAD) "Deload: " else "→ "
-
-        if (nextWeight != null && nextWeight > 0 && nextReps != null && nextRpe != null) {
-            // Hvis der er et gemt target, men vi ER i deload, bør vi egentlig
-            // nedjustere targetWeight her visuelt (f.eks. * 0.8), men for V1
-            // markerer vi det bare tydeligt.
-            return String.format(
-                Locale.US,
-                "%s%.1f×%d @%.0f",
-                prefix,
-                nextWeight,
-                nextReps,
-                nextRpe
-            )
+fun addExercisesToWorkout(exerciseIds: List<Long>, date: LocalDate) {
+    viewModelScope.launch {
+        // 1. Sikr workout (må IKKE være asynkron i forhold til temp‑objekter)
+        val workoutId = try {
+            loggingRepository.createBlankSession(date)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to create session", e)
+            return@launch
         }
 
-        if (strategy is ProgressionStrategy.RpeAuto) {
-            val backoffStr = if (strategy.backoffSetCount > 0) {
-                " + %d×%.0f%%".format(strategy.backoffSetCount, strategy.backoffPercentage * 100)
-            } else ""
+        val currentPage = _state.value.pageCache[date] ?: WorkoutPageState.empty(date)
+        val existingCount = currentPage.exercises.size
 
-            return String.format(
-                Locale.US,
-                "%sPlan: %d reps @ RPE %.1f%s",
-                if (blockType == BlockType.DELOAD) "Deload " else "",
-                strategy.targetReps,
-                strategy.targetRpe,
-                backoffStr
-            )
-        }
-        return null
-    }
+        // 2. Byg optimistiske objekter med temp‑ID'er
+        val tempItems = exerciseIds.mapIndexed { index, templateId ->
+            val tempExId = nextTempId()
+            val template = _templateCache.value[templateId]
+                ?: Exercise(id = templateId, name = "Loading...", primaryMuscles = emptyList())
 
-    fun copyWorkoutFromDate(sourceDate: LocalDate, targetDate: LocalDate) {
-        viewModelScope.launch {
-            loggingRepository.copyFullWorkout(sourceDate, targetDate)
-                .onSuccess { invalidateCache(targetDate) }
-                .onFailure { e ->
-                    Log.e(TAG, "Copy workout failed", e)
-                    _state.update { it.copy(errorMessage = "Copy failed: ${e.message}") }
-                }
-        }
-    }
-
-    fun getPageState(date: LocalDate): WorkoutPageState {
-        // 1. Prioriter pageCache – det er vores mest opdaterede UI-state
-        val cached = _state.value.pageCache[date]
-        if (cached != null) return cached
-
-        // 2. Fallback til historicalCache – data er allerede hentet tidligere i dag/ugen
-        val hist = _state.value.historicalCache[date]
-        if (hist != null && !hist.isLoading) {
-            return WorkoutPageState(
-                date = date,
-                isLoading = false,
-                workout = hist.workout,
-                exercises = hist.exercises,
-                totalVolume = hist.totalVolume,
-                hasWorkout = hist.hasWorkout,
-                loadedAt = hist.loadedAt
-            )
-        }
-
-        // 3. Første gang vi ser datoen: Vis loading (vil blive til skeleton senere)
-        return WorkoutPageState.loading(date)
-    }
-
-// ═══════════════════════════════════════════════════════════
-// MUTATIONER MED CACHE INVALIDERING
-// ═══════════════════════════════════════════════════════════
-/*
-    fun createWorkoutFromTemplate(templateDayId: Long, date: LocalDate) {
-        viewModelScope.launch {
-            try {
-                loggingRepository.createSessionFromTemplate(templateDayId, date)
-                invalidateCache(date)
-            } catch (e: Exception) {
-                android.util.Log.e("IronLog", "createWorkoutFromTemplate failed", e)
+            val tempSets = (1..3).map { i ->
+                SetInput(
+                    id = nextTempId(),
+                    plannedExerciseId = tempExId,
+                    setNumber = i,
+                    weight = 0.0,
+                    reps = 8,
+                    rpe = 8.0f,
+                    volume = 0.0,
+                    estimated1RM = 0.0,
+                    isCompleted = false
+                )
             }
+            val clientId = java.util.UUID.randomUUID().toString()
+            clientIdCache[tempExId] = clientId
+
+
+            ExerciseWithSets(
+                clientId = clientId,
+                exercise = PlannedExercise(
+                    id = tempExId,
+                    workoutId = workoutId,
+                    exerciseId = templateId,
+                    order = existingCount + index,
+                    targetSets = 3,
+                    targetReps = 8,
+                    targetRpe = 8.0f
+                ),
+                template = template,
+                sets = tempSets.toImmutableList(),
+                targetDisplay = "Plan: 8 reps @ RPE 8.0"
+            )
         }
-    }*/
+
+        val newWorkout = PlannedWorkout(
+            id = workoutId,
+            scheduledDate = date,
+            programId = _state.value.activeProgramPeriodization?.programId ?: 0L,
+            dayId = 0L,
+            dayType = null
+        )
+
+        _state.update { state ->
+            val page = state.pageCache[date] ?: return@update state
+            val updatedExercises = page.exercises + tempItems
+            state.copy(
+                pageCache = state.pageCache + (date to page.copy(
+                    exercises = updatedExercises,
+                    isLoading = false,
+                    hasWorkout = true,
+                    workout = page.workout ?: newWorkout  // Bevar eksisterende workout hvis den allerede er sat
+                ))
+            )
+        }
+
+        val batchInput = tempItems.map { tempItem ->
+            val template = _templateCache.value[tempItem.exercise.exerciseId]
+            val strategyJson = template?.let {
+                val strategy = ProgressionStrategy.RpeAuto(
+                    targetReps = 8, targetRpe = 8.0f, backoffPercentage = 0.85f,
+                    backoffSetCount = 2, smallestIncrementKg = it.preferredIncrementKg
+                )
+                jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+            }
+            val dbExercise = tempItem.exercise.copy(id = 0L, progressionStrategyJson = strategyJson)
+            val dbSets = (1..3).map { i ->
+                SetInput(
+                    id = 0L, plannedExerciseId = 0L, setNumber = i, weight = 0.0,
+                    reps = 8, rpe = 8.0f, volume = 0.0, estimated1RM = 0.0, isCompleted = false
+                )
+            }
+            dbExercise to dbSets
+        }
+
+        try {
+            // ✅ Én transaktion: Alt eller intet. Ingen orphans muligt.
+            val results = loggingRepository.insertExerciseBatch(batchInput)
+
+            results.forEachIndexed { index, result ->
+                val tempItem = tempItems[index]
+
+                // ✅ Cache: flyt clientId fra tempId → realId
+                val clientId =
+                    clientIdCache.remove(tempItem.exercise.id) ?: java.util.UUID.randomUUID()
+                        .toString()
+                clientIdCache[result.plannedExerciseId] = clientId
+
+                _state.update { current ->
+                    val page = current.pageCache[date] ?: return@update current
+                    val patched = page.exercises.map { ex ->
+                        if (ex.exercise.id == tempItem.exercise.id) {
+                            val mergedSets = ex.sets.map { set ->
+                                if (set.setNumber in 1..3 && result.setIdMap.containsKey(set.setNumber)) {
+                                    set.copy(
+                                        id = result.setIdMap[set.setNumber] ?: set.id,
+                                        plannedExerciseId = result.plannedExerciseId
+                                    )
+                                } else set
+                            }
+                            ex.copy(
+                                exercise = ex.exercise.copy(id = result.plannedExerciseId),
+                                sets = mergedSets.toImmutableList()
+                            )
+                        } else ex
+                    }
+                    current.copy(pageCache = current.pageCache + (date to page.copy(exercises = patched)))
+                }
+            }
+            _muscleVolumeTrigger.tryEmit(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "addExercisesToWorkout batch persistence failed", e)
+
+            // ✅ Cache cleanup for alle temp-IDs ved failure
+            tempItems.forEach { clientIdCache.remove(it.exercise.id) }
+
+            // ✅ UI rollback: fjern temp items (id < 0). DB er allerede ren (transaction rolled back).
+            _state.update { current ->
+                val page = current.pageCache[date] ?: return@update current
+                current.copy(pageCache = current.pageCache + (date to page.copy(exercises = page.exercises.filter { it.exercise.id >= 0 })))
+            }
+            invalidateCache(date)
+        }
+    }
+}
+
+private fun buildTargetDisplay(
+    nextWeight: Double?,
+    nextReps: Int?,
+    nextRpe: Float?,
+    strategy: ProgressionStrategy?,
+    blockType: BlockType?
+): String? {
+    val prefix = if (blockType == BlockType.DELOAD) "Deload: " else "→ "
+
+    if (nextWeight != null && nextWeight > 0 && nextReps != null && nextRpe != null) {
+        // Hvis der er et gemt target, men vi ER i deload, bør vi egentlig
+        // nedjustere targetWeight her visuelt (f.eks. * 0.8), men for V1
+        // markerer vi det bare tydeligt.
+        return String.format(
+            Locale.US,
+            "%s%.1f×%d @%.0f",
+            prefix,
+            nextWeight,
+            nextReps,
+            nextRpe
+        )
+    }
+
+    if (strategy is ProgressionStrategy.RpeAuto) {
+        val backoffStr = if (strategy.backoffSetCount > 0) {
+            " + %d×%.0f%%".format(strategy.backoffSetCount, strategy.backoffPercentage * 100)
+        } else ""
+
+        return String.format(
+            Locale.US,
+            "%sPlan: %d reps @ RPE %.1f%s",
+            if (blockType == BlockType.DELOAD) "Deload " else "",
+            strategy.targetReps,
+            strategy.targetRpe,
+            backoffStr
+        )
+    }
+    return null
+}
+
+fun copyWorkoutFromDate(sourceDate: LocalDate, targetDate: LocalDate) {
+    viewModelScope.launch {
+        loggingRepository.copyFullWorkout(sourceDate, targetDate)
+            .onSuccess { invalidateCache(targetDate) }
+            .onFailure { e ->
+                Log.e(TAG, "Copy workout failed", e)
+                _state.update { it.copy(errorMessage = "Copy failed: ${e.message}") }
+            }
+    }
+}
 
 
     fun addSet(plannedExerciseId: Long, date: LocalDate) {
         viewModelScope.launch {
             val currentPage = _state.value.pageCache[date] ?: return@launch
 
-            // Generer midlertidigt negativt ID
             val tempId = nextTempId()
 
             val targetExercise = currentPage.exercises.find { it.exercise.id == plannedExerciseId }
@@ -1332,243 +1339,309 @@ class WorkoutSessionViewModel @Inject constructor(
                 setNumber = newSetNumber,
                 weight = lastSet?.weight ?: 0.0,
                 reps = lastSet?.reps ?: targetExercise.exercise.targetReps,
-                rpe = lastSet?.rpe ?: targetExercise.exercise.targetRpe, volume = 0.0,
+                rpe = lastSet?.rpe ?: targetExercise.exercise.targetRpe,
+                volume = 0.0,
                 estimated1RM = 0.0,
                 isCompleted = false
             )
 
-            // Optimistisk UI‑opdatering
-            val updatedExercises = currentPage.exercises.map { ex ->
-                if (ex.exercise.id == plannedExerciseId) {
-                    ex.copy(sets = ex.sets + newSet)
-                } else ex
-            }
-
+            // 1. Optimistisk UI‑opdatering (tempId vises straks)
             _state.update { state ->
+                val page = state.pageCache[date] ?: return@update state
+                val updatedExercises = page.exercises.map { ex ->
+                    if (ex.exercise.id == plannedExerciseId) {
+                        ex.copy(sets = (ex.sets + newSet).toImmutableList())
+                    } else ex
+                }
                 state.copy(
-                    pageCache = state.pageCache + (date to currentPage.copy(exercises = updatedExercises))
+                    pageCache = state.pageCache + (date to page.copy(exercises = updatedExercises))
                 )
             }
 
             try {
-                // Gem i DB og få det ægte ID
-                val realId = loggingRepository.addSetToExerciseAndReturnId(
-                    plannedExerciseId,
-                    newSet.copy(id = 0L)
-                )
+                val realId = loggingRepository.addSetToExerciseAndReturnId(plannedExerciseId, newSet.copy(id = 0L))
+                pendingUpdates.remove(tempId)?.let { deferred ->
+                    loggingRepository.updateSetAtomically(realId, deferred.weight, deferred.reps, deferred.rpe)
+                }
 
-                // Erstat tempId med realId uden at trigge recomposition
-                _state.update { state ->
-                    val page = state.pageCache[date] ?: return@update state
-                    val fixedExercises = page.exercises.map { ex ->
-                        if (ex.exercise.id == plannedExerciseId) {
-                            val updatedSets = ex.sets.map { set ->
-                                if (set.id == tempId) set.copy(id = realId) else set
-                            }
-                            ex.copy(sets = updatedSets)
-                        } else ex
+                // 3. 🛡️ ATOMIC ZOMBIE GUARD
+                // Løser TOCTOU: Beslutningen træffes INDE i CAS-loopet, effekten udføres UDENFOR.
+                var isZombie = true
+
+                _state.update { current ->
+                    val page = current.pageCache[date] ?: return@update current
+                    val ex = page.exercises.find { it.exercise.id == plannedExerciseId }
+
+                    // Tjek om tempId stadig findes i denne version af staten
+                    if (ex == null || ex.sets.none { it.id == tempId }) {
+                        // Sættet blev slettet af brugeren mens vi ventede på DB;
+                        // isZombie forbliver true, vi rører ikke staten.
+                        return@update current
                     }
-                    state.copy(
-                        pageCache = state.pageCache + (date to page.copy(exercises = fixedExercises))
+
+                    // Sættet findes stadig -> Gennemfør ID-swap, marker som IKKE zombie
+                    isZombie = false
+                    val fixedExercises = page.exercises.map { e ->
+                        if (e.exercise.id == plannedExerciseId) {
+                            val updatedSets = e.sets.map { s ->
+                                if (s.id == tempId) s.copy(id = realId) else s
+                            }.toImmutableList()
+                            e.copy(sets = updatedSets)
+                        } else e
+                    }
+                    current.copy(
+                        pageCache = current.pageCache + (date to page.copy(exercises = fixedExercises))
                     )
                 }
 
-                // Opdater muskelvolumen i baggrunden
-                _muscleVolumeTrigger.emit(Unit)
+                // 4. Atomic side-effect baseret på CAS-loopets udfald
+                if (isZombie) {
+                    loggingRepository.deleteSet(realId) // Ryd op i DB med det samme
+                    Log.w(TAG, "Zombie Guard: Deleted orphaned realId $realId (tempId was removed from UI)")
+                } else {
+                    _muscleVolumeTrigger.tryEmit(Unit)
+                }
 
             } catch (e: Exception) {
                 Log.e(TAG, "Error adding set", e)
-                // Rollback: fjern temp sæt og genindlæs fra DB
+                // Ved fatal fejl: Rollback og tving genindlæsning fra DB
                 invalidateCache(date)
             }
         }
     }
 
-    // I ViewModel – mapper DTO til SetInput
-    private fun buildPreviewSetInputs(
-        metrics: List<ProgressionEngine.BackoffMetrics>,
-        plannedExerciseId: Long
-    ): List<SetInput> = metrics.map { m ->
-        SetInput(
-            id = nextTempId(),
-            plannedExerciseId = plannedExerciseId,
-            setNumber = 0,
-            weight = m.weight,
-            reps = m.reps,
-            rpe = m.rpe,
-            isAutoGenerated = true,
-            isCompleted = false,
-            volume = 0.0,
-            estimated1RM = 0.0
-        )
-    }
+// I ViewModel – mapper DTO til SetInput
+private fun buildPreviewSetInputs(
+    metrics: List<ProgressionEngine.BackoffMetrics>,
+    plannedExerciseId: Long
+): List<SetInput> = metrics.map { m ->
+    SetInput(
+        id = nextTempId(),
+        plannedExerciseId = plannedExerciseId,
+        setNumber = 0,
+        weight = m.weight,
+        reps = m.reps,
+        rpe = m.rpe,
+        isAutoGenerated = true,
+        isCompleted = false,
+        volume = 0.0,
+        estimated1RM = 0.0
+    )
+}
 
-    /**
-     * Applies an optimistic update to a single set in today's pageCache.
-     * Recalculates exercise-level metadata (isPrInSession, fatigueStatus)
-     * and updates totalVolume + muscleVolumes.
-     */
-    private var backoffRecalcJob: Job? = null
 
-    private suspend fun applyOptimisticSetUpdate(
+    private fun applyOptimisticSetUpdate(
         setId: Long,
         date: LocalDate,
         transform: (SetInput) -> SetInput
     ) {
+        // 1. Snapshot-læsning udenfor CAS
+        val snapshot = _state.value
+        val page = snapshot.pageCache[date] ?: return
+        val exerciseWithSets = page.exercises.find { ex -> ex.sets.any { it.id == setId } } ?: return
+
+        // ✅ PERFORMANCE FIX: Er dette sæt i færd med at blive tastet ind?
+        val isActivelyTyping = _activeInput.value?.setId == setId
+
+        // 2. Transform sættet
+        val newSets = exerciseWithSets.sets.map { set ->
+            if (set.id == setId) transform(set) else set
+        }
+
+        // 3. TUNG BEREGNING — KUN hvis brugeren IKKE taster på dette sæt lige nu
+        val finalSets: ImmutableList<SetInput>
+        val shouldRecomputeDerived = !isActivelyTyping // Spring over ved aktivt input
+
+        if (shouldRecomputeDerived) {
+            val volumeMultiplier = snapshot.activeProgramPeriodization?.blockType?.volumeMultiplier?.toDouble() ?: 1.0
+            val updatedSet1 = newSets.find { it.id == setId && it.setNumber == 1 }
+            val strategy = exerciseWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto
+            val hasCompletedAuto = newSets.any { it.isAutoGenerated && it.isCompleted }
+
+            val precomputedBackoffs: List<SetInput>? = if (
+                updatedSet1 != null && strategy != null &&
+                strategy.backoffSetCount > 0 && !hasCompletedAuto
+            ) {
+                val metrics = ProgressionEngine.calculatePreviewBackoffs(
+                    topWeight = updatedSet1.weight,
+                    topRpe = updatedSet1.rpe ?: strategy.targetRpe,
+                    strategy = strategy,
+                    volumeMultiplier = volumeMultiplier
+                )
+                buildPreviewSetInputs(metrics, exerciseWithSets.exercise.id)
+            } else null
+
+            finalSets = if (precomputedBackoffs != null) {
+                val preserved = newSets.filter { !it.isAutoGenerated || it.isCompleted }
+                (preserved + precomputedBackoffs).toImmutableList()
+            } else {
+                newSets.toImmutableList()
+            }
+        } else {
+            // Ved aktivt input: Bare opdater sættet uden at røre backoffs eller ImmutableLists unødigt
+            finalSets = newSets.toImmutableList()
+        }
+
+        // 4. PR / fatigue — KUN hvis ikke aktivt tastende (eller hvis du vil have live PR, men det er sjældent kravet)
+        val historicalBest = _prCache.value[exerciseWithSets.exercise.exerciseId] ?: 0.0
+        val currentBest = finalSets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+
+        // 5. Ren state-merge i CAS
         _state.update { current ->
-            val page = current.pageCache[date] ?: return@update current
-            val newExercises = page.exercises.map { exerciseWithSets ->
-                val newSets = exerciseWithSets.sets.map { set ->
-                    if (set.id == setId) transform(set) else set
-                }
-                val currentBest = newSets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
-                // FIX: _prCache.value i stedet for gammel var prCache
-                val historicalBest = _prCache.value[exerciseWithSets.exercise.exerciseId] ?: 0.0
-                exerciseWithSets.copy(
-                    sets = newSets,
+            val p = current.pageCache[date] ?: return@update current
+            val newExercises = p.exercises.map { ex ->
+                if (ex.exercise.id != exerciseWithSets.exercise.id) return@map ex
+                ex.copy(
+                    sets = finalSets,
                     isPrInSession = currentBest > historicalBest && historicalBest > 0.0,
                     fatigueStatus = AnalyticsCalculator.checkFatigue(currentBest, historicalBest)
                 )
             }
-            val newTotalVolume = newExercises.sumOf { item ->
-                item.sets.filter { it.isCompleted }.sumOf { it.volume }
+
+            // ✅ PERFORMANCE FIX: Spring totalVolume over ved aktivt input for at undgå O(N) scan
+            val newTotalVolume = if (shouldRecomputeDerived) {
+                newExercises.sumOf { item ->
+                    item.sets.filter { it.isCompleted }.sumOf { it.volume }
+                }
+            } else {
+                p.totalVolume // Bevar den gamle volumen under indtastning
             }
+
             current.copy(
-                pageCache = current.pageCache + (date to page.copy(
+                pageCache = current.pageCache + (date to p.copy(
                     exercises = newExercises,
                     totalVolume = newTotalVolume
                 ))
             )
         }
+    }
 
-        // Reaktiv backoff-genberegning (uændret logik)
-        val page = _state.value.pageCache[date] ?: return
-        val exWithSets = page.exercises.find { ex -> ex.sets.any { it.id == setId } } ?: return
-        val set1 = exWithSets.sets.find { it.id == setId && it.setNumber == 1 } ?: return
-        val strategy = exWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto ?: return
-        if (strategy.backoffSetCount <= 0) return
+fun loadExercisesForPicker() {
+    viewModelScope.launch {
+        // Hent data én gang og slip databasen igen med det samme
+        val all = exerciseRepository.allExercises.first()
 
-        val autoSets = exWithSets.sets.filter { it.isAutoGenerated }
-        if (autoSets.any { it.isCompleted }) return
+        val grouped = all.groupBy { it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+        _state.update { it.copy(exercisePickerResults = grouped) }
+    }
+}
 
-        backoffRecalcJob?.cancel()
-        backoffRecalcJob = viewModelScope.launch {
-            val currentState = _state.value
-            val blockType = currentState.activeProgramPeriodization?.blockType
-            val volumeMultiplier = blockType?.volumeMultiplier?.toDouble() ?: 1.0
+fun onDeleteSet(setId: Long, date: LocalDate) {
+    viewModelScope.launch {
+        // 1. Optimistisk UI-opdatering + preemptiv focus/input sync
+        _state.update { currentState ->
+            val page = currentState.pageCache[date] ?: return@update currentState
 
-            val metrics = ProgressionEngine.calculatePreviewBackoffs(
-                topWeight = set1.weight,
-                topRpe = set1.rpe ?: strategy.targetRpe,
-                strategy = strategy,
-                volumeMultiplier = volumeMultiplier
-            )
-            val newBackoffs = buildPreviewSetInputs(metrics, exWithSets.exercise.id)
+            val deletedSet = page.exercises.flatMap { it.sets }.find { it.id == setId }
 
-            _state.update { current ->
-                val p = current.pageCache[date] ?: return@update current
-                val updatedExercises = p.exercises.map { ex ->
-                    if (ex.exercise.id != exWithSets.exercise.id) return@map ex
-                    val preservedSets = ex.sets.filter { !it.isAutoGenerated || it.isCompleted }
-                    ex.copy(sets = preservedSets + newBackoffs)
+            // Justér focus-target atomisk med UI-ændringen
+            val newFocusTarget = if (deletedSet != null) {
+                val currentTarget = currentState.activeFocusTarget
+                when {
+                    currentTarget?.exerciseId != deletedSet.plannedExerciseId -> currentTarget
+                    currentTarget.setNumber > deletedSet.setNumber -> currentTarget.copy(setNumber = currentTarget.setNumber - 1)
+                    currentTarget.setNumber == deletedSet.setNumber -> if (deletedSet.setNumber > 1) currentTarget.copy(
+                        setNumber = deletedSet.setNumber - 1
+                    ) else null
+
+                    else -> currentTarget
                 }
-                current.copy(pageCache = current.pageCache + (date to p.copy(exercises = updatedExercises)))
-            }
-        }
-    }
+            } else currentState.activeFocusTarget
 
-    fun loadExercisesForPicker() {
-        viewModelScope.launch {
-            exerciseRepository.allExercises.collect { all ->
-                val grouped = all.groupBy { it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-                _state.update { it.copy(exercisePickerResults = grouped) }
-            }
-        }
-    }
-
-
-    fun onDeleteSet(setId: Long, date: LocalDate) {
-        viewModelScope.launch {
-            // 1. Optimistisk UI-opdatering: Fjern sættet fra pageCache
-            _state.update { currentState ->
-                val page = currentState.pageCache[date] ?: return@update currentState
-                val updatedExercises = page.exercises.map { exerciseWithSets ->
-                    val updatedSets = exerciseWithSets.sets.filter { it.id != setId }
+            val updatedExercises = page.exercises.map { exerciseWithSets ->
+                if (exerciseWithSets.sets.any { it.id == setId }) {
+                    val updatedSets = exerciseWithSets.sets
+                        .filter { it.id != setId }
+                        .sortedBy { it.setNumber }
+                        .mapIndexed { index, set -> set.copy(setNumber = index + 1) }
+                        .toImmutableList()
                     exerciseWithSets.copy(sets = updatedSets)
-                }
-                val newTotalVolume = updatedExercises.sumOf { item ->
-                    item.sets.filter { it.isCompleted }.sumOf { it.volume }
-                }
-                val updatedPage = page.copy(
+                } else exerciseWithSets
+            }
+
+            val newTotalVolume = updatedExercises.sumOf {
+                it.sets.filter { s -> s.isCompleted }.sumOf { s -> s.volume }
+            }
+
+            currentState.copy(
+                pageCache = currentState.pageCache + (date to page.copy(
                     exercises = updatedExercises,
                     totalVolume = newTotalVolume
-                )
-                currentState.copy(
-                    pageCache = currentState.pageCache + (date to updatedPage)
-                )
-            }
-
-            // 2. Kald DB i baggrunden – fejl håndteres ved rollback
-            try {
-                loggingRepository.deleteSet(setId)
-                _muscleVolumeTrigger.emit(Unit)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error deleting set from DB, rolling back", e)
-                // Rollback: genindlæs siden fra DB
-                invalidateCache(date)
-            }
-        }
-    }
-
-
-    fun reorderExercises(exercises: List<ExerciseWithSets>, date: LocalDate) {
-        viewModelScope.launch {
-            try {
-                val updates = exercises.mapIndexed { index, item ->
-                    ExerciseOrderUpdate(id = item.exercise.id, newOrder = index)
-                }
-                loggingRepository.updateExerciseOrders(updates)
-                // Ingen invalidateCache – UI er allerede korrekt optimistisk
-            } catch (e: Exception) {
-                Log.e(TAG, "Error reordering exercises", e)
-                invalidateCache(date) // kun ved fejl
-            }
-        }
-    }
-
-    fun filterExercisePicker(query: String) {
-        viewModelScope.launch {
-            exerciseRepository.allExercises.first().let { all ->
-                val filtered = if (query.isBlank()) all
-                else all.filter { it.name.contains(query, ignoreCase = true) }
-                _state.update {
-                    it.copy(
-                        exercisePickerQuery = query,
-                        exercisePickerResults = filtered.groupBy {
-                            it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE
-                        }
-                    )
-                }
-            }
-        }
-    }
-
-    fun toggleExercisePicker(id: Long) {
-        _state.update {
-            it.copy(
-                exercisePickerSelected = if (id in it.exercisePickerSelected)
-                    it.exercisePickerSelected - id
-                else it.exercisePickerSelected + id
+                )),
+                activeFocusTarget = newFocusTarget // ✅ Atomisk focus-sync
             )
         }
+
+        if (_activeInput.value?.setId == setId) _activeInput.value = null
+
+        // 2. DB Sync
+        try {
+            loggingRepository.deleteSet(setId)
+            _muscleVolumeTrigger.tryEmit(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error deleting set from DB, rolling back", e)
+            invalidateCache(date)
+        }
     }
+}
+    fun refreshToday() {
+        val today = LocalDate.now()
+        if (_state.value.currentPageDate != today) {
+            _state.update { it.copy(currentPageDate = today) }
+            _muscleVolumeTrigger.tryEmit(Unit)
+        }
+    }
+
+    fun reorderExercises(exercises: List<ExerciseWithSets>, date: LocalDate) {
+        _state.update { s ->
+            val page = s.pageCache[date] ?: return@update s
+            s.copy(pageCache = s.pageCache + (date to page.copy(exercises = exercises)))
+        }
+
+        val updates = exercises.mapIndexed { index, item ->
+            ExerciseOrderUpdate(id = item.exercise.id, newOrder = index)
+        }
+        _reorderChannel.trySend(updates) // CONFLATED: kun seneste ordre persisteres
+    }
+
+fun filterExercisePicker(query: String) {
+    viewModelScope.launch {
+        exerciseRepository.allExercises.first().let { all ->
+            val filtered = if (query.isBlank()) all
+            else all.filter { it.name.contains(query, ignoreCase = true) }
+            _state.update {
+                it.copy(
+                    exercisePickerQuery = query,
+                    exercisePickerResults = filtered.groupBy {
+                        it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE
+                    }
+                )
+            }
+        }
+    }
+}
+
+fun toggleExercisePicker(id: Long) {
+    _state.update {
+        it.copy(
+            exercisePickerSelected = if (id in it.exercisePickerSelected)
+                it.exercisePickerSelected - id
+            else it.exercisePickerSelected + id
+        )
+    }
+}
 
     fun buildSessionFromScratch(date: LocalDate) {
         viewModelScope.launch {
-            try {
-                val workoutId = loggingRepository.createBlankSession(date) // Altid korrekt ID nu
+            // 1. Capture state for at undgå TOCTOU race ved hurtige taps
+            val selectedIds = _state.value.exercisePickerSelected.toList()
+            if (selectedIds.isEmpty()) return@launch
 
-                _state.value.exercisePickerSelected.forEachIndexed { index, exerciseId ->
+            try {
+                val workoutId = loggingRepository.createBlankSession(date)
+
+                // 2. Byg batch i memory (0 DB hits)
+                val batch = selectedIds.mapIndexed { index, exerciseId ->
                     val exercise = PlannedExercise(
                         workoutId = workoutId,
                         exerciseId = exerciseId,
@@ -1591,440 +1664,499 @@ class WorkoutSessionViewModel @Inject constructor(
                             isCompleted = false
                         )
                     }
-                    loggingRepository.insertExerciseAndSets(exercise, sets)
+                    exercise to sets
                 }
-                _state.update { it.copy(exercisePickerSelected = emptySet()) }
+
+                // 3. Én atomisk transaction — alt eller intet. 1 disk-sync i stedet for N
+                loggingRepository.insertExerciseBatch(batch)
+
                 invalidateCache(date)
             } catch (e: Exception) {
                 Log.e(TAG, "Error building session from scratch", e)
                 _state.update { it.copy(errorMessage = "Failed to create session: ${e.localizedMessage}") }
             } finally {
+                // Rydder altid picker-state, uanset succes eller fejl
                 _state.update { it.copy(exercisePickerSelected = emptySet()) }
             }
         }
     }
 
-    internal fun computeToggleMutation(
-        page: WorkoutPageState,
-        setId: Long,
-        isCompleted: Boolean,
-        activeFocusTarget: FocusTarget?,
-        volumeMultiplier: Double,
-        findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?,
-        idGenerator: () -> Long
-    ): ToggleMutation {
-        val exIndex = page.exercises.indexOfFirst { ex -> ex.sets.any { it.id == setId } }
-        if (exIndex == -1) return ToggleMutation(
-            exercises = page.exercises,
-            totalVolume = page.totalVolume,
-            focusTarget = activeFocusTarget,
-            isFirstComplete = false,
-            backoffsToPersist = emptyList(),
-            backoffsToRemove = emptyList(),
-            didUndoSet1 = false,
-            shouldTriggerSurvey = false
+internal fun computeToggleMutation(
+    page: WorkoutPageState,
+    setId: Long,
+    isCompleted: Boolean,
+    activeFocusTarget: FocusTarget?,
+    volumeMultiplier: Double,
+    findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?,
+    idGenerator: () -> Long
+): ToggleMutation {
+    val exIndex = page.exercises.indexOfFirst { ex -> ex.sets.any { it.id == setId } }
+    if (exIndex == -1) return ToggleMutation(
+        exercises = page.exercises,
+        totalVolume = page.totalVolume,
+        focusTarget = activeFocusTarget,
+        isFirstComplete = false,
+        backoffsToPersist = emptyList(),
+        backoffsToRemove = emptyList(),
+        didUndoSet1 = false,
+        shouldTriggerSurvey = false
+    )
+
+    val exercise = page.exercises[exIndex]
+    val set = exercise.sets.first { it.id == setId }
+    val isTopSet = set.setNumber == 1
+    val isFirstComplete = isCompleted && page.exercises
+        .flatMap { it.sets }
+        .none { it.isCompleted }
+
+    val backoffsToPersist = mutableListOf<SetInput>()
+    val backoffsToRemove = mutableListOf<Long>()
+    var didUndoSet1 = false
+    val newExercises = page.exercises.mapIndexed { i, ex -> ex }.toMutableList()
+
+    fun refreshMeta(ex: ExerciseWithSets): ExerciseWithSets {
+        val sessionBest = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+        return ex.copy(
+            isPrInSession = sessionBest > ex.historicalBest1RM && ex.historicalBest1RM > 0.0,
+            fatigueStatus = AnalyticsCalculator.checkFatigue(sessionBest, ex.historicalBest1RM)
         )
+    }
 
-        val exercise = page.exercises[exIndex]
-        val set = exercise.sets.first { it.id == setId }
-        val isTopSet = set.setNumber == 1
-        val isFirstComplete = isCompleted && page.exercises
-            .flatMap { it.sets }
-            .none { it.isCompleted }
-
-        val backoffsToPersist = mutableListOf<SetInput>()
-        val backoffsToRemove = mutableListOf<Long>()
-        var didUndoSet1 = false
-        val newExercises = page.exercises.mapIndexed { i, ex -> ex }.toMutableList()
-
-        fun refreshMeta(ex: ExerciseWithSets): ExerciseWithSets {
-            val sessionBest = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
-            return ex.copy(
-                isPrInSession = sessionBest > ex.historicalBest1RM && ex.historicalBest1RM > 0.0,
-                fatigueStatus = AnalyticsCalculator.checkFatigue(sessionBest, ex.historicalBest1RM)
-            )
-        }
-
-        if (isCompleted) {
-            if (isTopSet) {
-                val strategy = exercise.progressionStrategy as? ProgressionStrategy.RpeAuto
-                if (strategy != null && strategy.backoffSetCount > 0) {
-                    val oldAuto = exercise.sets.filter { it.isAutoGenerated && !it.isCompleted }
-                    backoffsToRemove.addAll(oldAuto.map { it.id })
-
-                    val metrics = ProgressionEngine.calculatePreviewBackoffs(
-                        topWeight = set.weight,
-                        topRpe = set.rpe ?: strategy.targetRpe,
-                        strategy = strategy,
-                        volumeMultiplier = volumeMultiplier
-                    )
-                    backoffsToPersist.addAll(metrics.mapIndexed { index, m ->
-                        SetInput(
-                            id = idGenerator(),
-                            plannedExerciseId = exercise.exercise.id,
-                            setNumber = 2 + index,
-                            weight = m.weight,
-                            reps = m.reps,
-                            rpe = m.rpe,
-                            isAutoGenerated = true,
-                            isCompleted = false,
-                            volume = 0.0,
-                            estimated1RM = 0.0
-                        )
-                    })
-                }
-            }
-
-            val toggledSets = exercise.sets.map { s ->
-                if (s.id == setId) s.copy(isCompleted = true) else s
-            }
-            val finalSets = if (isTopSet) {
-                toggledSets.filter { !it.isAutoGenerated || it.isCompleted } + backoffsToPersist
-            } else {
-                toggledSets
-            }
-
-            newExercises[exIndex] = refreshMeta(exercise.copy(sets = finalSets))
-
-            val updatedPage = page.copy(exercises = newExercises)
-            val focusTarget = findNextTarget(updatedPage, exercise.exercise.id, setId)
-            val newVolume = newExercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.volume } }
-
-            // Survey-guard: aldrig true på tom liste
-            val allDone = newExercises
-                .flatMap { it.sets }
-                .filter { !it.isAutoGenerated }
-                .takeIf { it.isNotEmpty() }
-                ?.all { it.isCompleted } == true
-
-            return ToggleMutation(
-                exercises = newExercises,
-                totalVolume = newVolume,
-                focusTarget = focusTarget,
-                isFirstComplete = isFirstComplete,
-                backoffsToPersist = backoffsToPersist,
-                backoffsToRemove = backoffsToRemove,
-                didUndoSet1 = false,
-                shouldTriggerSurvey = allDone
-            )
-        } else {
-            if (isTopSet) {
+    if (isCompleted) {
+        if (isTopSet) {
+            val strategy = exercise.progressionStrategy as? ProgressionStrategy.RpeAuto
+            if (strategy != null && strategy.backoffSetCount > 0) {
                 val oldAuto = exercise.sets.filter { it.isAutoGenerated && !it.isCompleted }
                 backoffsToRemove.addAll(oldAuto.map { it.id })
-                val cleanedSets = exercise.sets
-                    .filter { !it.isAutoGenerated || it.isCompleted }
-                    .map { s -> if (s.id == setId) s.copy(isCompleted = false) else s }
-                newExercises[exIndex] = refreshMeta(exercise.copy(sets = cleanedSets))
-                didUndoSet1 = true
-            } else {
-                val updatedSets = exercise.sets.map { s ->
-                    if (s.id == setId) s.copy(isCompleted = false) else s
-                }
-                newExercises[exIndex] = refreshMeta(exercise.copy(sets = updatedSets))
-            }
 
-            val newVolume = newExercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.volume } }
-
-            return ToggleMutation(
-                exercises = newExercises,
-                totalVolume = newVolume,
-                focusTarget = null,
-                isFirstComplete = false,
-                backoffsToPersist = emptyList(),
-                backoffsToRemove = backoffsToRemove,
-                didUndoSet1 = didUndoSet1,
-                shouldTriggerSurvey = false
-            )
-        }
-    }
-    private val toggleMutex = Mutex()
-
-
-    fun toggleSetCompleted(setId: Long, isCompleted: Boolean, date: LocalDate) {
-
-        viewModelScope.launch {
-            toggleMutex.withLock {
-                try {
-                    val currentState = _state.value
-                    val page = currentState.pageCache[date] ?: return@withLock
-
-                    // 1. Beregn mutation — ren funktion
-                    val mutation = computeToggleMutation(
-                        page = page,
-                        setId = setId,
-                        isCompleted = isCompleted,
-                        activeFocusTarget = currentState.activeFocusTarget,
-                        volumeMultiplier = getVolumeMultiplier(),
-                        findNextTarget = ::findNextTarget,
-                        idGenerator = ::nextTempId
+                val metrics = ProgressionEngine.calculatePreviewBackoffs(
+                    topWeight = set.weight,
+                    topRpe = set.rpe ?: strategy.targetRpe,
+                    strategy = strategy,
+                    volumeMultiplier = volumeMultiplier
+                )
+                backoffsToPersist.addAll(metrics.mapIndexed { index, m ->
+                    SetInput(
+                        id = idGenerator(),
+                        plannedExerciseId = exercise.exercise.id,
+                        setNumber = 2 + index,
+                        weight = m.weight,
+                        reps = m.reps,
+                        rpe = m.rpe,
+                        isAutoGenerated = true,
+                        isCompleted = false,
+                        volume = 0.0,
+                        estimated1RM = 0.0
                     )
-                    // 2. Atomisk state-opdatering
-                    _state.update { state ->
-                        val newSessionStartTime = if (mutation.isFirstComplete && state.sessionStartTime == 0L)
-                            System.currentTimeMillis()
-                        else
-                            state.sessionStartTime
-
-                        state.copy(
-                            pageCache = state.pageCache + (date to page.copy(
-                                exercises = mutation.exercises,
-                                totalVolume = mutation.totalVolume
-                            )),
-                            activeFocusTarget = mutation.focusTarget,
-                            sessionStartTime = newSessionStartTime,
-                            showSurvey = mutation.shouldTriggerSurvey
-                        )
-                    }
-
-                    // 3. Side-effects efter state-update
-                    if (isCompleted) {
-                        startRestTimer(_state.value.restTimerDuration)
-                    } else if (mutation.didUndoSet1) {
-                        val anyRemaining = mutation.exercises
-                            .flatMap { it.sets }
-                            .any { it.isCompleted }
-                        if (!anyRemaining) {
-                            timerManager.stopTimer()
-                            context.startService(
-                                Intent(context, WorkoutTimerService::class.java).apply {
-                                    action = "ACTION_SKIP"
-                                }
-                            )
-                        }
-                    }
-
-                    _muscleVolumeTrigger.emit(Unit)
-
-                    // 4. DB-sync i baggrunden
-                    launch(Dispatchers.IO) {
-                        try {
-                            loggingRepository.updateSetCompleted(setId, isCompleted)
-
-                            // Slet kun persisterede IDs — aldrig negative temp-IDs
-                            mutation.backoffsToRemove
-                                .filter { it > 0 }
-                                .forEach { loggingRepository.deleteSet(it) }
-
-                            // Indsæt nye backoffs med zombie-guard
-                            if (mutation.backoffsToPersist.isNotEmpty()) {
-                                val exerciseId = mutation.backoffsToPersist.first().plannedExerciseId
-                                val idMap = mutableMapOf<Long, Long>()
-
-                                mutation.backoffsToPersist.forEach { tempSet ->
-                                    val realId = loggingRepository.addSetToExerciseAndReturnId(
-                                        exerciseId,
-                                        tempSet.copy(id = 0L)
-                                    )
-                                    // Zombie-guard: tjek om temp-ID stadig eksisterer i cache
-                                    val stillExists = _state.value.pageCache[date]
-                                        ?.exercises
-                                        ?.flatMap { it.sets }
-                                        ?.any { it.id == tempSet.id } == true
-
-                                    if (!stillExists) {
-                                        // Brugeren undo'ede mens vi gemte — slet real ID med det samme
-                                        loggingRepository.deleteSet(realId)
-                                    } else {
-                                        idMap[tempSet.id] = realId
-                                    }
-                                }
-
-                                // Atomisk ID-merge — kun hvis vi har noget at merge
-                                if (idMap.isNotEmpty()) {
-                                    _state.update { current ->
-                                        val p = current.pageCache[date] ?: return@update current
-                                        val updatedExercises = p.exercises.map { ex ->
-                                            if (ex.exercise.id == exerciseId) {
-                                                ex.copy(sets = ex.sets.map { s ->
-                                                    idMap[s.id]?.let { realId -> s.copy(id = realId) } ?: s
-                                                })
-                                            } else ex
-                                        }
-                                        current.copy(
-                                            pageCache = current.pageCache + (date to p.copy(
-                                                exercises = updatedExercises
-                                            ))
-                                        )
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "DB sync failed", e)
-                            invalidateCache(date)
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "toggleSetCompleted failed", e)
-                    invalidateCache(date)
-                }
+                })
             }
         }
+
+        val toggledSets = exercise.sets.map { s ->
+            if (s.id == setId) s.copy(isCompleted = true) else s
+        }
+        val finalSets = if (isTopSet) {
+            (toggledSets.filter { !it.isAutoGenerated || it.isCompleted } + backoffsToPersist).toImmutableList()
+        } else {
+            toggledSets.toImmutableList()
+        }
+
+
+        newExercises[exIndex] = refreshMeta(exercise.copy(sets = finalSets))
+
+        val updatedPage = page.copy(exercises = newExercises)
+        val focusTarget = findNextTarget(updatedPage, exercise.exercise.id, setId)
+        val newVolume =
+            newExercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.volume } }
+
+        // Survey-guard: aldrig true på tom liste
+        val allDone = newExercises
+            .flatMap { it.sets }
+            .filter { !it.isAutoGenerated }
+            .takeIf { it.isNotEmpty() }
+            ?.all { it.isCompleted } == true
+
+        return ToggleMutation(
+            exercises = newExercises,
+            totalVolume = newVolume,
+            focusTarget = focusTarget,
+            isFirstComplete = isFirstComplete,
+            backoffsToPersist = backoffsToPersist,
+            backoffsToRemove = backoffsToRemove,
+            didUndoSet1 = false,
+            shouldTriggerSurvey = allDone
+        )
+    } else {
+        if (isTopSet) {
+            val oldAuto = exercise.sets.filter { it.isAutoGenerated && !it.isCompleted }
+            backoffsToRemove.addAll(oldAuto.map { it.id })
+            val cleanedSets = exercise.sets
+                .filter { !it.isAutoGenerated || it.isCompleted }
+                .map { s -> if (s.id == setId) s.copy(isCompleted = false) else s }
+                .toImmutableList() // ✅ FIXED
+            newExercises[exIndex] = refreshMeta(exercise.copy(sets = cleanedSets))
+            didUndoSet1 = true
+        } else {
+            val updatedSets = exercise.sets.map { s ->
+                if (s.id == setId) s.copy(isCompleted = false) else s
+            }.toImmutableList()
+            newExercises[exIndex] = refreshMeta(exercise.copy(sets = updatedSets))
+        }
+
+        val newVolume =
+            newExercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.volume } }
+
+        return ToggleMutation(
+            exercises = newExercises,
+            totalVolume = newVolume,
+            focusTarget = null,
+            isFirstComplete = false,
+            backoffsToPersist = emptyList(),
+            backoffsToRemove = backoffsToRemove,
+            didUndoSet1 = didUndoSet1,
+            shouldTriggerSurvey = false
+        )
     }
-    fun confirmSwapFromLibrary(
-        plannedExerciseId: Long,
-        newTemplateId: Long,
-        date: LocalDate
-    ) {
-        viewModelScope.launch {
-            val newTemplate = _templateCache.value[newTemplateId]
-                ?: withContext(Dispatchers.IO) {
-                    trainingProgramRepository.getExercise(newTemplateId)
+}
+
+private val toggleMutex = Mutex()
+
+
+    private fun pruneSupportCaches() {
+        val pageExercises = _state.value.pageCache.values.flatMap { it.exercises }
+
+        val activeTemplateIds = pageExercises
+            .map { it.exercise.exerciseId }
+            .toSet()
+
+        val activePlannedIds = pageExercises
+            .map { it.exercise.id }
+            .filter { it > 0 }
+            .toSet()
+
+        if (activeTemplateIds.isEmpty()) return
+
+        _templateCache.update { it.filterKeys { id -> id in activeTemplateIds } }
+        _historyCache.update { it.filterKeys { id -> id in activeTemplateIds } }
+        _prCache.update { it.filterKeys { id -> id in activeTemplateIds } }
+        _fallbackStrategyCache.keys.removeAll { it !in activeTemplateIds }
+        clientIdCache.entries.removeIf { it.key !in activePlannedIds }
+
+        val cachedDates = _state.value.pageCache.keys
+        loadGenerations.keys.removeAll { it !in cachedDates }
+    }
+
+
+fun toggleSetCompleted(setId: Long, isCompleted: Boolean, date: LocalDate) {
+    viewModelScope.launch {
+        var backoffsToPersist: List<SetInput> = emptyList()
+        var backoffsToRemove: List<Long> = emptyList()
+        var exerciseId: Long = 0L
+
+        toggleMutex.withLock {
+            try {
+                val currentState = _state.value
+                val page = currentState.pageCache[date] ?: return@withLock
+
+                val mutation = computeToggleMutation(
+                    page = page,
+                    setId = setId,
+                    isCompleted = isCompleted,
+                    activeFocusTarget = currentState.activeFocusTarget,
+                    volumeMultiplier = getVolumeMultiplier(),
+                    findNextTarget = ::findNextTarget,
+                    idGenerator = ::nextTempId
+                )
+
+                _state.update { state ->
+                    val newSessionStartTime =
+                        if (mutation.isFirstComplete && state.sessionStartTime == 0L)
+                            System.currentTimeMillis() else state.sessionStartTime
+                    state.copy(
+                        pageCache = state.pageCache + (date to page.copy(
+                            exercises = mutation.exercises,
+                            totalVolume = mutation.totalVolume
+                        )),
+                        activeFocusTarget = mutation.focusTarget,
+                        sessionStartTime = newSessionStartTime,
+                        showSurvey = mutation.shouldTriggerSurvey
+                    )
                 }
 
-            if (newTemplate == null) {
-                Log.e(TAG, "confirmSwapFromLibrary: template $newTemplateId not found")
+                if (isCompleted) startRestTimer(_state.value.restTimerDuration)
+                else if (mutation.didUndoSet1) {
+                    val anyRemaining = mutation.exercises.flatMap { it.sets }.any { it.isCompleted }
+                    if (!anyRemaining) {
+                        timerManager.stopTimer()
+                        context.startService(
+                            Intent(
+                                context,
+                                WorkoutTimerService::class.java
+                            ).apply { action = "ACTION_SKIP" })
+                    }
+                }
+
+                _muscleVolumeTrigger.tryEmit(Unit)
+
+                backoffsToPersist = mutation.backoffsToPersist
+                backoffsToRemove = mutation.backoffsToRemove
+                exerciseId = backoffsToPersist.firstOrNull()?.plannedExerciseId ?: 0L
+            } catch (e: Exception) {
+                Log.e(TAG, "toggleSetCompleted mutation failed", e)
+                invalidateCache(date)
                 return@launch
             }
+        }
 
-            // 1. Optimistisk cache-patch
-            _state.update { s ->
-                val page = s.pageCache[date] ?: return@update s
-                val updatedExercises = page.exercises.map { ex ->
-                    if (ex.exercise.id == plannedExerciseId) {
-                        ex.copy(
-                            template          = newTemplate,
-                            exercise          = ex.exercise.copy(
-                                exerciseId = newTemplateId,
-                                progressionStrategyJson = null  // ryd gammel strategi
-                            ),
-                            sets              = ex.sets
-                                .filter { !it.isAutoGenerated }
-                                .map { it.copy(weight = 0.0, reps = 0, rpe = null, isCompleted = false) },
-                            progressionStrategy = null,
-                            targetDisplay     = null,
-                            suggestedWeight   = null,
-                            isPrInSession     = false,
-                            historicalBest1RM = 0.0,
-                            fatigueStatus     = AnalyticsCalculator.FatigueStatus.NEUTRAL
-                        )
-                    } else ex
+        val capturedRemove = backoffsToRemove
+        val capturedPersist = backoffsToPersist
+        val capturedExId = exerciseId
+
+        toggleDbChannel.trySend {
+            try {
+                loggingRepository.updateSetCompleted(setId, isCompleted)
+
+                val realIdsToRemove = capturedRemove.mapNotNull { tempId ->
+                    if (tempId > 0) tempId else resolvedBackoffIds.remove(BackoffKey(date, tempId))
                 }
-                s.copy(pageCache = s.pageCache + (date to page.copy(exercises = updatedExercises)))
-            }
+                realIdsToRemove.forEach { loggingRepository.deleteSet(it) }
 
-            // 2. DB-sync
-            try {
-                withContext(Dispatchers.IO) {
-                    loggingRepository.swapExercise(plannedExerciseId, newTemplateId)
-                    loggingRepository.clearProgressionStrategy(plannedExerciseId)
-                }
-                _templateCache.update { it + (newTemplateId to newTemplate) }
-                _muscleVolumeTrigger.emit(Unit)
-            } catch (e: Exception) {
-                Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
-                invalidateCache(date)
-                _state.update { it.copy(errorMessage = "Swap failed: ${e.localizedMessage}") }
-            }
-        }
-    }
-    // 1. TILFØJ DENNE FUNKTION I VIEWMODELLEN:
-    private fun adjustStrategyForBlock(
-        strategy: ProgressionStrategy,
-        blockType: BlockType?
-    ): ProgressionStrategy {
-        if (strategy !is ProgressionStrategy.RpeAuto) return strategy
-        return when (blockType) {
-            BlockType.DELOAD -> strategy.copy(
-                targetRpe = (strategy.targetRpe - 1.0f).coerceAtLeast(6.0f),
-                backoffSetCount = 0 // Ingen backoffs i deload
-            )
-            // Tilføj PEAK eller INTENSIFICATION her senere hvis nødvendigt
-            else -> strategy
-        }
-    }
-
-
-
-    fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
-        viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    deletedExerciseId = plannedExerciseId,
-                    deletedDate = date, // 🆕 Gem datoen her
-                    showUndoSnackbar = true
-                )
-            }
-
-            try {
-                loggingRepository.deleteExercise(plannedExerciseId)
-                invalidateCache(date)
-                _muscleVolumeTrigger.emit(Unit)   // 🆕
-
-            } catch (e: Exception) {
-                android.util.Log.e("IronLog", "Error deleting exercise", e)
-            }
-        }
-    }
-
-    // 🆕 Fjern parameteren - ViewModellen kender den nu fra sin state!
-    fun undoDeleteExercise() {
-        viewModelScope.launch {
-            val exerciseId = _state.value.deletedExerciseId ?: return@launch
-            val date = _state.value.deletedDate ?: return@launch // 🆕 Hent datoen
-
-            try {
-                loggingRepository.restoreExercise(exerciseId)
-
-                // Skjul snackbar og ryd op
-                _state.update {
-                    it.copy(
-                        deletedExerciseId = null,
-                        deletedDate = null,
-                        showUndoSnackbar = false
+                val idMap = mutableMapOf<Long, Long>()
+                capturedPersist.forEach { tempSet ->
+                    val realId = loggingRepository.addSetToExerciseAndReturnId(
+                        capturedExId, tempSet.copy(id = 0L)
                     )
+                    idMap[tempSet.id] = realId
+                    resolvedBackoffIds[BackoffKey(date, tempSet.id)] = realId
                 }
-                invalidateCache(date)
-                _muscleVolumeTrigger.emit(Unit)   // 🆕
 
+                var isOrphan = false
+
+                // Atomisk CAS-loop: Tjek eksistens og opdater i samme transaktion
+                if (idMap.isNotEmpty()) {
+                    _state.update { current ->
+                        val p = current.pageCache[date] ?: return@update current
+
+                        // Læses atomisk under skrivningen
+                        val exerciseExists = p.exercises.any { it.exercise.id == capturedExId }
+
+                        if (!exerciseExists) {
+                            isOrphan = true
+                            return@update current
+                        }
+
+                        val updatedExercises = p.exercises.map { ex ->
+                            if (ex.exercise.id == capturedExId) {
+                                ex.copy(sets = ex.sets.map { set ->
+                                    idMap[set.id]?.let { realId -> set.copy(id = realId) } ?: set
+                                }.toImmutableList())
+                            } else ex
+                        }
+                        current.copy(pageCache = current.pageCache + (date to p.copy(exercises = updatedExercises)))
+                    }
+                }
+
+                // DB-oprydning UDENFOR CAS-loopet, baseret på det atomiske flag
+                if (isOrphan && idMap.isNotEmpty()) {
+                    idMap.forEach { (tempId, realId) ->
+                        resolvedBackoffIds.remove(BackoffKey(date, tempId))
+                        loggingRepository.deleteSet(realId)
+                    }
+                } else if (idMap.isNotEmpty()) {
+                    _activeInput.update { input ->
+                        if (input != null && idMap.containsKey(input.setId))
+                            input.copy(setId = idMap[input.setId]!!)
+                        else input
+                    }
+                }
 
             } catch (e: Exception) {
-                android.util.Log.e("IronLog", "Error restoring exercise", e)
+                Log.e(TAG, "DB sync failed in toggleSetCompleted", e)
+                invalidateCache(date)
             }
         }
     }
+}
 
-    fun dismissUndoSnackbar() {
+fun confirmSwapFromLibrary(
+    plannedExerciseId: Long,
+    newTemplateId: Long,
+    date: LocalDate
+) {
+    viewModelScope.launch {
+        val newTemplate = _templateCache.value[newTemplateId]
+            ?: withContext(Dispatchers.IO) {
+                trainingProgramRepository.getExercise(newTemplateId)
+            }
+
+        if (newTemplate == null) {
+            Log.e(TAG, "confirmSwapFromLibrary: template $newTemplateId not found")
+            return@launch
+        }
+
+        // 1. Optimistisk cache-patch
+        _state.update { s ->
+            val page = s.pageCache[date] ?: return@update s
+            val updatedExercises = page.exercises.map { ex ->
+                if (ex.exercise.id == plannedExerciseId) {
+                    ex.copy(
+                        template = newTemplate,
+                        exercise = ex.exercise.copy(
+                            exerciseId = newTemplateId,
+                            progressionStrategyJson = null  // ryd gammel strategi
+                        ),
+                        sets = ex.sets
+                            .filter { !it.isAutoGenerated }
+                            .map {
+                                it.copy(
+                                    weight = 0.0,
+                                    reps = 0,
+                                    rpe = null,
+                                    isCompleted = false
+                                )
+                            }.toImmutableList(),
+                        progressionStrategy = null,
+                        targetDisplay = null,
+                        suggestedWeight = null,
+                        isPrInSession = false,
+                        historicalBest1RM = 0.0,
+                        fatigueStatus = AnalyticsCalculator.FatigueStatus.NEUTRAL
+                    )
+                } else ex
+            }
+            s.copy(pageCache = s.pageCache + (date to page.copy(exercises = updatedExercises)))
+        }
+
+        // 2. DB-sync
+        try {
+            withContext(Dispatchers.IO) {
+                loggingRepository.swapExerciseInWorkout(plannedExerciseId, newTemplateId)
+            }
+            _templateCache.update { it + (newTemplateId to newTemplate) }
+            _muscleVolumeTrigger.tryEmit(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
+            invalidateCache(date)
+            _state.update { it.copy(errorMessage = "Swap failed: ${e.localizedMessage}") }
+        }
+    }
+}
+
+private fun adjustStrategyForBlock(
+    strategy: ProgressionStrategy,
+    blockType: BlockType?
+): ProgressionStrategy {
+    if (strategy !is ProgressionStrategy.RpeAuto) return strategy
+    return when (blockType) {
+        BlockType.DELOAD -> strategy.copy(
+            targetRpe = (strategy.targetRpe - 1.0f).coerceAtLeast(6.0f),
+            backoffSetCount = 0 // Ingen backoffs i deload
+        )
+        // Tilføj PEAK eller INTENSIFICATION her senere hvis nødvendigt
+        else -> strategy
+    }
+}
+
+
+fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
+    viewModelScope.launch {
         _state.update {
             it.copy(
-                showUndoSnackbar = false,
-                deletedExerciseId = null,
-                deletedDate = null
+                deletedExerciseId = plannedExerciseId,
+                deletedDate = date, // 🆕 Gem datoen her
+                showUndoSnackbar = true
             )
         }
-    }
 
+        try {
+            loggingRepository.deleteExercise(plannedExerciseId)
+            invalidateCache(date)
+            _muscleVolumeTrigger.tryEmit(Unit)   // 🆕
 
-    // WorkoutSessionViewModel.kt – invalidateCache (nuværende implementation)
-    private fun invalidateCache(date: LocalDate) {
-        _state.update { it.copy(historicalCache = it.historicalCache - date) }
-        loadPageForDate(date)
-        // loadHistoricalDate fjernet — kaldes kun ved eksplicit historik-navigation
-    }
-
-    fun setBarbellWeight(weight: Double) {
-        viewModelScope.launch { userPrefsRepository.setBarbellWeight(weight) }
-    }
-
-    fun openSurvey() {
-        _state.update { it.copy(showSurvey = true) }
-    }
-
-    fun closeSurvey() {
-        _state.update { it.copy(showSurvey = false) }
-    }
-
-    // I ViewModel
-    fun loadAllTemplateDays() {
-        viewModelScope.launch {
-            val allPrograms = trainingProgramRepository.getAllPrograms()
-            val result = allPrograms.associateWith { program ->
-                trainingProgramRepository.getWorkoutDaysForProgram(program.id)
-                    .first()
-                    .filter { !it.isRestDay }
-            }
-            _state.update { it.copy(availableTemplatesByProgram = result) }
+        } catch (e: Exception) {
+            android.util.Log.e("IronLog", "Error deleting exercise", e)
         }
     }
+}
+
+
+fun undoDeleteExercise() {
+    viewModelScope.launch {
+        val exerciseId = _state.value.deletedExerciseId ?: return@launch
+        val date = _state.value.deletedDate ?: return@launch // 🆕 Hent datoen
+
+        try {
+            loggingRepository.restoreExercise(exerciseId)
+
+            // Skjul snackbar og ryd op
+            _state.update {
+                it.copy(
+                    deletedExerciseId = null,
+                    deletedDate = null,
+                    showUndoSnackbar = false
+                )
+            }
+            invalidateCache(date)
+            _muscleVolumeTrigger.tryEmit(Unit)   // 🆕
+
+
+        } catch (e: Exception) {
+            android.util.Log.e("IronLog", "Error restoring exercise", e)
+        }
+    }
+}
+
+fun dismissUndoSnackbar() {
+    _state.update {
+        it.copy(
+            showUndoSnackbar = false,
+            deletedExerciseId = null,
+            deletedDate = null
+        )
+    }
+}
+
+
+private fun invalidateCache(date: LocalDate) {
+    pageJobs[date]?.cancel()
+    loadGenerations.remove(date)
+    resolvedBackoffIds.keys.removeAll { it.date == date }
+    _state.update { current ->
+        val existing = current.pageCache[date]
+        if (existing != null) {
+            // Stale-While-Revalidate: behold exercises synlige, flag som loading
+            current.copy(pageCache = current.pageCache + (date to existing.copy(isLoading = true)))
+        } else {
+            current.copy(pageCache = current.pageCache - date)
+        }
+    }
+    loadPageForDate(date)
+}
+
+fun setBarbellWeight(weight: Double) {
+    viewModelScope.launch { userPrefsRepository.setBarbellWeight(weight) }
+}
+
+fun openSurvey() {
+    _state.update { it.copy(showSurvey = true) }
+}
+
+fun closeSurvey() {
+    _state.update { it.copy(showSurvey = false) }
+}
+
+// I ViewModel
+fun loadAllTemplateDays() {
+    viewModelScope.launch {
+        val allPrograms = trainingProgramRepository.getAllPrograms()
+        val result = allPrograms.associateWith { program ->
+            trainingProgramRepository.getWorkoutDaysForProgram(program.id)
+                .first()
+                .filter { !it.isRestDay }
+        }
+        _state.update { it.copy(availableTemplatesByProgram = result) }
+    }
+}
 
     fun finishWorkout(date: LocalDate, sleep: Int?, stress: Int?, fatigueRating: Int?) {
         viewModelScope.launch {
@@ -2034,11 +2166,42 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
                 val workout = page.workout ?: return@launch
                 val exercises = page.exercises
-                // Captures før enhver suspension
                 val sessionStartTime = _state.value.sessionStartTime
                 val periodization = _state.value.activeProgramPeriodization
 
-                loggingRepository.markWorkoutCompleteWithSurvey(workout.id, sleep, stress, fatigueRating)
+                // 1. Byg targetUpdates i RAM på Main — ingen I/O
+                val volumeMultiplier = periodization?.blockType?.volumeMultiplier?.toDouble() ?: 1.0
+                val targetUpdates = exercises.mapNotNull { exWithSets ->
+                    val strategy = exWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto
+                        ?: return@mapNotNull null
+                    val topSet = exWithSets.sets.find { it.setNumber == 1 && it.isCompleted }
+                        ?: return@mapNotNull null
+                    val topSetData = TopSetData(topSet.weight, topSet.reps, topSet.rpe ?: strategy.targetRpe)
+                    val nextTarget = ProgressionEngine.calculateNextSessionTarget(
+                        strategy = strategy,
+                        lastTopSet = topSetData,
+                        failureStreak = exWithSets.exercise.consecutiveFailures ?: 0,
+                        volumeMultiplier = volumeMultiplier
+                    )
+                    val isFailure = topSetData.reps < strategy.targetReps && topSetData.rpe >= strategy.targetRpe
+                    val newFailures = if (isFailure) (exWithSets.exercise.consecutiveFailures ?: 0) + 1 else 0
+                    LoggingRepository.TargetUpdate(
+                        plannedExerciseId = exWithSets.exercise.id,
+                        weight = nextTarget.weight,
+                        reps = nextTarget.reps,
+                        rpe = nextTarget.rpe,
+                        failures = newFailures
+                    )
+                }
+
+                // 2. Én atomisk transaktion — markér færdig + progression i samme DB-commit
+                loggingRepository.completeWorkoutAndProgressTargets(
+                    workoutId = workout.id,
+                    sleep = sleep,
+                    stress = stress,
+                    fatigueRating = fatigueRating,
+                    targetUpdates = targetUpdates
+                )
 
                 context.startService(Intent(context, WorkoutTimerService::class.java).apply {
                     action = "ACTION_SKIP"
@@ -2047,9 +2210,11 @@ class WorkoutSessionViewModel @Inject constructor(
                 _state.update { current ->
                     val p = current.pageCache[date] ?: return@update current
                     p.workout?.let { w ->
-                        current.copy(pageCache = current.pageCache + (date to p.copy(
-                            workout = w.copy(isCompleted = true)
-                        )))
+                        current.copy(
+                            pageCache = current.pageCache + (date to p.copy(
+                                workout = w.copy(isCompleted = true)
+                            ))
+                        )
                     } ?: current
                 }
 
@@ -2061,86 +2226,54 @@ class WorkoutSessionViewModel @Inject constructor(
                     it.copy(showSurvey = false, isSessionFinished = true, sessionSummary = summary)
                 }
 
-                launch(Dispatchers.IO) {
-                    val volumeMultiplier = periodization?.blockType?.volumeMultiplier?.toDouble() ?: 1.0
-                    exercises.forEach { exWithSets ->
-                        try {
-                            val strategy = exWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto
-                                ?: return@forEach
-                            val topSet = exWithSets.sets.find { it.setNumber == 1 && it.isCompleted }
-                                ?: return@forEach
-                            val topSetData = TopSetData(topSet.weight, topSet.reps, topSet.rpe ?: strategy.targetRpe)
-
-                            val nextTarget = ProgressionEngine.calculateNextSessionTarget(
-                                strategy = strategy,
-                                lastTopSet = topSetData,
-                                failureStreak = exWithSets.exercise.consecutiveFailures ?: 0,
-                                volumeMultiplier = volumeMultiplier
-                            )
-                            val newFailures = if (topSetData != null &&
-                                topSetData.reps < strategy.targetReps &&
-                                topSetData.rpe >= 9.5f
-                            ) (exWithSets.exercise.consecutiveFailures ?: 0) + 1 else 0
-
-
-                            loggingRepository.updateNextSessionTargets(
-                                exerciseId = exWithSets.exercise.exerciseId,
-                                weight = nextTarget.weight,
-                                reps = nextTarget.reps,
-                                rpe = nextTarget.rpe,
-                                failures = newFailures
-                            )
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to update targets for ${exWithSets.exercise.id}", e)
-                        }
-                    }
-                }
             } catch (e: Exception) {
                 Log.e(TAG, "Finish workout failed", e)
                 _state.update {
-                    it.copy(showSurvey = false, errorMessage = "Failed to save workout: ${e.localizedMessage}")
+                    it.copy(
+                        showSurvey = false,
+                        errorMessage = "Failed to save workout: ${e.localizedMessage}"
+                    )
                 }
             }
         }
     }
-    fun exportSessionData(date: LocalDate = _state.value.currentPageDate) {
-        viewModelScope.launch {
-            val pageState = _state.value.pageCache[date] ?: return@launch
-            val workout = pageState.workout ?: return@launch
-            val exercises = pageState.exercises
 
-            val csv = StringBuilder("Date,Exercise,Set,Weight,Reps,RPE,Volume,e1RM\n")
-            exercises.flatMap { it.sets }.forEach { s ->
-                val name = exercises.find { it.exercise.id == s.plannedExerciseId }?.template?.name ?: "Unknown"
-                csv.append("${workout.scheduledDate},$name,${s.setNumber},${s.weight},${s.reps},${s.rpe ?: ""},${s.volume},${s.estimated1RM}\n")
-            }
+fun exportSessionData(date: LocalDate = _state.value.currentPageDate) {
+    viewModelScope.launch {
+        val pageState = _state.value.pageCache[date] ?: return@launch
+        val workout = pageState.workout ?: return@launch
+        val exercises = pageState.exercises
 
-            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, csv.toString())
-            }
-            context.startActivity(Intent.createChooser(sendIntent, "Eksporter Træningsdata"))
+        val csv = StringBuilder("Date,Exercise,Set,Weight,Reps,RPE,Volume,e1RM\n")
+        exercises.flatMap { it.sets }.forEach { s ->
+            val name = exercises.find { it.exercise.id == s.plannedExerciseId }?.template?.name
+                ?: "Unknown"
+            csv.append("${workout.scheduledDate},$name,${s.setNumber},${s.weight},${s.reps},${s.rpe ?: ""},${s.volume},${s.estimated1RM}\n")
         }
+
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, csv.toString())
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "Eksporter Træningsdata"))
     }
+}
+
     private fun calculateLoadSuggestion(
         planned: PlannedExercise,
-        history: List<SetInput>
+        history: List<SetInput>,
+        parsedStrategy: ProgressionStrategy? = null // Modtager pre-parsed strategy
     ): Double? {
         val lastBestSet = history.maxByOrNull { it.estimated1RM } ?: return null
         val lastE1RM = lastBestSet.estimated1RM.takeIf { it > 0.0 } ?: return null
+
         val targetReps = if (planned.targetReps > 0) planned.targetReps else 8
         val targetRpe = planned.targetRpe ?: 8.0f
-        val targetRir = (10f - targetRpe).roundToInt().coerceAtLeast(0)
-        val effectiveReps = (targetReps + targetRir).coerceIn(1, 10)
 
-        // Hent increment fra strategien (hvis RpeAuto), ellers fallback til 2.5
-        val strategy = planned.progressionStrategyJson?.let {
-            runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull()
-        }
-        val increment = (strategy as? ProgressionStrategy.RpeAuto)?.smallestIncrementKg ?: 2.5f
+        val increment = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.smallestIncrementKg ?: 2.5f
 
-        val suggested = OneRMCalculator.estimateLoad(lastE1RM, effectiveReps)
-        return floor(suggested / increment) * increment   // ← dynamisk increment
+        val suggestedRaw = OneRMCalculator.estimateLoad(lastE1RM, targetReps, targetRpe)
+        return ProgressionEngine.floorToIncrement(suggestedRaw, increment)
     }
 
 

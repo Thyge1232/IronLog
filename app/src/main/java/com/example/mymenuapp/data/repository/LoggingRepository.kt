@@ -1,6 +1,7 @@
 package com.example.mymenuapp.data.repository
 
-import androidx.room.Transaction
+import androidx.room.withTransaction
+import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.local.PlannedExerciseWithSets
@@ -9,10 +10,10 @@ import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -21,69 +22,139 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 
-
-
-
 @Singleton
 class LoggingRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
     private val programDao: ProgramDao,
     private val exerciseDao: ExerciseDao,
-    @Named("ironlog_json") private val jsonParser: Json  // ← tilføj
+    private val db: AppDatabase,
+
+    @Named("ironlog_json") private val jsonParser: Json
 
 ) {
     // ═══════════════════════════════════════════════════════════
     // FLOW-BASEREDE QUERIES (Real-time UI updates)
     // ═══════════════════════════════════════════════════════════
-    @Transaction
     suspend fun migrateLegacyBackoffs() {
-        val exercises = workoutDao.getExercisesNeedingMigration()
-        if (exercises.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            db.withTransaction {
+                val exercises = workoutDao.getExercisesNeedingMigration()
+                if (exercises.isEmpty()) return@withTransaction
 
-        val templates = exerciseDao
-            .getExercisesByIds(exercises.map { it.exerciseId }.distinct())
-            .associateBy { it.id }
+                val templates = exerciseDao
+                    .getExercisesByIds(exercises.map { it.exerciseId }.distinct())
+                    .associateBy { it.id }
 
-        exercises.forEach { ex ->
-            val strategy = ProgressionStrategy.RpeAuto(
-                targetReps = ex.targetReps,
-                targetRpe = ex.targetRpe ?: 8f,
-                backoffPercentage = ex.backoffPercentage ?: 0.8f,
-                backoffSetCount = ex.backoffSetCount ?: 2,
-                smallestIncrementKg = templates[ex.exerciseId]?.preferredIncrementKg ?: 2.5f
+                exercises.forEach { ex ->
+                    val strategy = ProgressionStrategy.RpeAuto(
+                        targetReps = ex.targetReps,
+                        targetRpe = ex.targetRpe ?: 8f,
+                        backoffPercentage = ex.backoffPercentage ?: 0.8f,
+                        backoffSetCount = ex.backoffSetCount ?: 2,
+                        smallestIncrementKg = templates[ex.exerciseId]?.preferredIncrementKg ?: 2.5f
+                    )
+                    val json = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+                    workoutDao.updateProgressionStrategyJson(ex.id, json)
+                }
+            }
+        }
+    }
+
+    suspend fun swapExerciseInWorkout(
+        plannedExerciseId: Long,
+        newExerciseId: Long,
+        targetSets: Int = 3,
+        targetReps: Int = 8,
+        targetRpe: Float = 8.0f
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val currentEx = workoutDao.getPlannedExerciseById(plannedExerciseId) ?: return@withTransaction
+
+            workoutDao.deleteSetsByPlannedExercise(plannedExerciseId)
+
+            val updatedEx = currentEx.copy(
+                exerciseId = newExerciseId,
+                targetSets = targetSets,
+                targetReps = targetReps,
+                targetRpe = targetRpe,
+                nextSessionTargetWeight = null,
+                nextSessionTargetReps = null,
+                nextSessionTargetRpe = null,
+                consecutiveFailures = 0,
+                progressionStrategyJson = null
             )
-            val json = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
-            workoutDao.updateProgressionStrategyJson(ex.id, json)
+            workoutDao.updatePlannedExercise(updatedEx)
+
+            // 4. Indsæt friske, tomme sæt
+            val newSets = (1..targetSets).map { i ->
+                SetInput(
+                    plannedExerciseId = plannedExerciseId,
+                    setNumber = i,
+                    weight = 0.0,
+                    reps = targetReps,
+                    rpe = targetRpe,
+                    volume = 0.0,
+                    estimated1RM = 0.0,
+                    isCompleted = false,
+                    isAutoGenerated = false
+                )
+            }
+            workoutDao.insertSets(newSets)
+        }
+    }
+
+    suspend fun completeWorkoutAndProgressTargets(
+        workoutId: Long,
+        sleep: Int?,
+        stress: Int?,
+        fatigueRating: Int?,
+        targetUpdates: List<TargetUpdate>
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            workoutDao.markWorkoutCompleteWithSurvey(workoutId, sleep, stress, fatigueRating)
+            if (targetUpdates.isNotEmpty()) {
+                targetUpdates.forEach { update ->
+                    workoutDao.updateNextSessionTargets(
+                        plannedExerciseId = update.plannedExerciseId,
+                        weight = update.weight,
+                        reps = update.reps,
+                        rpe = update.rpe,
+                        failures = update.failures
+                    )
+                }
+            }
         }
     }
 
     suspend fun copyFullWorkout(sourceDate: LocalDate, targetDate: LocalDate): Result<Long> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val sourceWorkout = workoutDao.getWorkoutByDate(sourceDate)
-                    ?: throw IllegalStateException("No source workout for $sourceDate")
-                val sourceExercises = workoutDao.getExercisesWithSetsFlow(sourceWorkout.id).first()
-                val targetWorkoutId = createBlankSession(targetDate)
+                db.withTransaction {
+                    val sourceWorkout = workoutDao.getWorkoutByDate(sourceDate)
+                        ?: throw IllegalStateException("No source workout for $sourceDate")
+                    val sourceExercises = workoutDao.getExercisesWithSetsDirect(sourceWorkout.id)
 
-                val preparedExercises = sourceExercises.map { relation ->
-                    val preparedSets = relation.sets.map { set ->
-                        val metrics = SetMetricsCalculator.calculate(set.weight, set.reps)
-                        set.copy(id = 0L, isCompleted = false,
-                            volume = metrics.volume, estimated1RM = metrics.estimated1RM)
+                    val targetWorkoutId = createBlankSession(targetDate)
+                    workoutDao.deleteExercisesByWorkoutId(targetWorkoutId) // 🆕 Ryd før kopi
+
+                    val preparedExercises = sourceExercises.map { relation ->
+                        val preparedSets = relation.sets.map { set ->
+                            val metrics = SetMetricsCalculator.calculate(set.weight, set.reps, set.rpe)
+                            set.copy(id = 0L, isCompleted = false,
+                                volume = metrics.volume, estimated1RM = metrics.estimated1RM)
+                        }
+                        relation.copy(sets = preparedSets)
                     }
-                    relation.copy(sets = preparedSets)
-                }
 
-                workoutDao.copyWorkoutTransaction(
-                    sourceWorkoutId = sourceWorkout.id,
-                    targetWorkoutId = targetWorkoutId,
-                    exercises = preparedExercises
-                )
-                targetWorkoutId
+                    workoutDao.copyWorkoutTransaction(
+                        sourceWorkoutId = sourceWorkout.id,
+                        targetWorkoutId = targetWorkoutId,
+                        exercises = preparedExercises
+                    )
+                    targetWorkoutId
+                }
             }
         }
-
-    // I LoggingRepository
         suspend fun deleteExercise(plannedExerciseId: Long) {
         withContext(Dispatchers.IO) {
             workoutDao.softDeleteExercise(plannedExerciseId)
@@ -104,131 +175,156 @@ class LoggingRepository @Inject constructor(
         withContext(Dispatchers.IO) { workoutDao.getWorkoutByDate(date) }
 
     suspend fun getExercisesWithSetsSync(workoutId: Long): List<PlannedExerciseWithSets> =
-        withContext(Dispatchers.IO) { workoutDao.getExercisesWithSetsFlow(workoutId).first() }
-
-    suspend fun getExercisesForWorkout(workoutId: Long): List<PlannedExercise> =
-        withContext(Dispatchers.IO) { workoutDao.getExercisesForWorkoutDirect(workoutId) }
-
-    suspend fun getSetsForMultipleExercises(exerciseIds: List<Long>): List<SetInput> =
         withContext(Dispatchers.IO) {
-            if (exerciseIds.isEmpty()) emptyList()
-            else workoutDao.getSetsForMultipleExercises(exerciseIds)
+            // 🛠 FIX BUG 5: Fjernet .first() flow overhead
+            workoutDao.getExercisesWithSetsDirect(workoutId)
         }
-
 
     // ═══════════════════════════════════════════════════════════
     // WORKOUT CREATION (Fra program template)
     // ═══════════════════════════════════════════════════════════
-    // I din LoggingRepository klasse
-    suspend fun swapExercise(plannedExerciseId: Long, newExerciseId: Long) {
+
+    suspend fun updateNextSessionTargets(plannedExerciseId: Long, weight: Double, reps: Int, rpe: Float, failures: Int) {
         withContext(Dispatchers.IO) {
-            workoutDao.updateExerciseTemplate(plannedExerciseId, newExerciseId)
-        }
-    }
-    suspend fun clearProgressionStrategy(plannedExerciseId: Long) {
-        withContext(Dispatchers.IO) {
-            workoutDao.clearProgressionStrategy(plannedExerciseId)
+            workoutDao.updateNextSessionTargets(plannedExerciseId, weight, reps, rpe, failures)
         }
     }
 
-    suspend fun updateNextSessionTargets(exerciseId: Long, weight: Double, reps: Int, rpe: Float, failures: Int) {
-        withContext(Dispatchers.IO) {
-            workoutDao.updateNextSessionTargets(exerciseId, weight, reps, rpe, failures)
-        }
-    }
+
     suspend fun createSessionFromTemplate(
         templateDayId: Long,
         date: LocalDate,
         forceOverwrite: Boolean = false
     ): CreateSessionResult {
         return withContext(Dispatchers.IO) {
-            val existingWorkout = workoutDao.getWorkoutByDate(date)
-
-            if (existingWorkout != null) {
-                if (!forceOverwrite) {
-                    return@withContext CreateSessionResult.Conflict(existingWorkout.id)
+            db.withTransaction {
+                val existingWorkout = workoutDao.getWorkoutByDate(date)
+                if (existingWorkout != null) {
+                    if (!forceOverwrite) return@withTransaction CreateSessionResult.Conflict(existingWorkout.id)
+                    workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
+                    workoutDao.deleteWorkoutById(existingWorkout.id)
                 }
-                workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
-                workoutDao.deleteWorkoutById(existingWorkout.id)
-            }
 
-            // Opret ny workout og udfyld som før
-            val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
-            val slots = dayWithSlots.slots
+                val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
+                val slots = dayWithSlots.slots
 
-            val workoutId = workoutDao.insertPlannedWorkout(
-                PlannedWorkout(
-                    scheduledDate = date,
-                    programId = dayWithSlots.day.programId,
-                    dayId = templateDayId,
-                    dayType = dayWithSlots.day.name,
-                    isCompleted = false
-                )
-            )
-
-
-            val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
-
-            slots.forEach { slot ->
-                val peId = workoutDao.insertExercise(
-                    PlannedExercise(
-                        workoutId = workoutId,
-                        exerciseId = slot.exerciseId,
-                        order = slot.orderIndex,
-                        targetSets = slot.targetSets,
-                        targetReps = slot.targetReps,
-                        targetRpe = slot.targetRpe,
-                        targetWeight = slot.targetWeight,
-                        notes = slot.notes ?: "",
-                        // ===== ONLY COPY progressionStrategyJson =====
-                        progressionStrategyJson = slot.progressionStrategyJson
-                        // Do NOT copy backoffPercentage / backoffSetCount
+                val workoutId = workoutDao.insertPlannedWorkout(
+                    PlannedWorkout(
+                        scheduledDate = date,
+                        programId = dayWithSlots.day.programId,
+                        dayId = templateDayId,
+                        dayType = dayWithSlots.day.name,
+                        isCompleted = false
                     )
                 )
 
-                val historySets = if (lastWorkout != null) {
-                    workoutDao.getSetsByWorkoutAndExercise(lastWorkout.id, slot.exerciseId)
-                } else emptyList()
+                val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
+                val lastExercises = lastWorkout?.let {
+                    workoutDao.getExercisesForWorkoutDirect(it.id)
+                } ?: emptyList()
 
-                val setsToInsert = mutableListOf<SetInput>()
-                for (i in 1..slot.targetSets) {
-                    val historySet = historySets.getOrNull(i - 1)
-                    val finalWeight = historySet?.weight ?: slot.targetWeight ?: 0.0
-                    val finalReps = historySet?.reps ?: slot.targetReps
-                    val finalRpe = historySet?.rpe ?: slot.targetRpe
+                // BUG 6 FIX: occurrence-baseret matching i stedet for exerciseId + order.
+                // it.order i DB afspejler brugerens seneste reorder, ikke skabelonens orderIndex,
+                // så order-match ville fejle efter enhver reordering i en tidligere session.
+                // Occurrence-index matcher N'te forekomst af samme exerciseId i slots mod
+                // N'te forekomst i lastExercises (sorteret på order) — håndterer korrekt
+                // både reorder og duplikerede øvelser (fx Heavy Bench + Light Bench).
+                val exerciseOccurrenceCounters = mutableMapOf<Long, Int>()
+                val slotMatchedExercises: List<PlannedExercise?> = slots.map { slot ->
+                    val idx = exerciseOccurrenceCounters.getOrDefault(slot.exerciseId, 0)
+                    exerciseOccurrenceCounters[slot.exerciseId] = idx + 1
+                    lastExercises
+                        .filter { it.exerciseId == slot.exerciseId }
+                        .sortedBy { it.order }
+                        .getOrNull(idx)
+                }
 
-                    val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps)
-
-                    setsToInsert.add(
-                        SetInput(
-                            plannedExerciseId = peId,
-                            setNumber = i,
-                            weight = finalWeight,
-                            reps = finalReps,
-                            volume = metrics.volume,
-                            estimated1RM = metrics.estimated1RM,
-                            rpe = finalRpe,
-                            isCompleted = false
+                slots.forEachIndexed { slotIdx, slot ->
+                    val peId = workoutDao.insertExercise(
+                        PlannedExercise(
+                            workoutId = workoutId,
+                            exerciseId = slot.exerciseId,
+                            order = slot.orderIndex,
+                            targetSets = slot.targetSets,
+                            targetReps = slot.targetReps,
+                            targetRpe = slot.targetRpe,
+                            targetWeight = slot.targetWeight,
+                            notes = slot.notes ?: "",
+                            progressionStrategyJson = slot.progressionStrategyJson
                         )
                     )
-                }
-                workoutDao.insertSets(setsToInsert)
-            }
 
-            CreateSessionResult.Success(workoutId)
+                    val matchedLastExercise = slotMatchedExercises[slotIdx]
+
+                    val historySets = matchedLastExercise?.let {
+                        workoutDao.getSetsForExerciseDirect(it.id)
+                    } ?: emptyList()
+
+                    val progressionWeight = matchedLastExercise
+                        ?.nextSessionTargetWeight
+                        ?.takeIf { it > 0.0 }
+
+                    val strategy = slot.progressionStrategyJson?.takeIf { it.isNotBlank() }?.let { json ->
+                        runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
+                    }
+
+                    val setsToInsert = mutableListOf<SetInput>()
+                    for (i in 1..slot.targetSets) {
+                        val historySet = historySets.getOrNull(i - 1)
+
+                        val finalWeight = if (i == 1) {
+                            progressionWeight ?: historySet?.weight ?: slot.targetWeight ?: 0.0
+                        } else {
+                            if (progressionWeight != null && progressionWeight > 0.0 && strategy is ProgressionStrategy.RpeAuto) {
+                                val rawBackoff = progressionWeight * strategy.backoffPercentage
+                                ProgressionEngine.floorToIncrement(rawBackoff, strategy.smallestIncrementKg)
+                            } else {
+                                historySet?.weight ?: slot.targetWeight ?: 0.0
+                            }
+                        }
+
+                        val finalReps = if (i > 1 && strategy is ProgressionStrategy.RpeAuto) {
+                            strategy.targetReps
+                        } else {
+                            historySet?.reps ?: slot.targetReps
+                        }
+
+                        val finalRpe = if (i > 1 && strategy is ProgressionStrategy.RpeAuto) {
+                            (strategy.targetRpe - 2.0f).coerceAtLeast(7.0f)
+                        } else {
+                            historySet?.rpe ?: slot.targetRpe
+                        }
+
+                        val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps)
+
+                        setsToInsert.add(
+                            SetInput(
+                                plannedExerciseId = peId,
+                                setNumber = i,
+                                weight = finalWeight,
+                                reps = finalReps,
+                                rpe = finalRpe,
+                                volume = metrics.volume,
+                                estimated1RM = metrics.estimated1RM,
+                                isCompleted = false,
+                                isAutoGenerated = false
+                            )
+                        )
+                    }
+                    workoutDao.insertSets(setsToInsert)
+                }
+
+                CreateSessionResult.Success(workoutId)
+            }
         }
     }
+
 
     // ═══════════════════════════════════════════════════════════
     // MUTATIONS - Logning af træning
     // ═══════════════════════════════════════════════════════════
 
-    suspend fun updateSetAtomically(
-        setId: Long,
-        weight: Double,
-        reps: Int,
-        rpe: Float?
-    ) {
+    suspend fun updateSetAtomically(setId: Long, weight: Double, reps: Int, rpe: Float?) {
         withContext(Dispatchers.IO) {
             val metrics = SetMetricsCalculator.calculate(weight, reps)
             workoutDao.updateSetComplete(
@@ -238,6 +334,7 @@ class LoggingRepository @Inject constructor(
                 rpe = rpe,
                 volume = metrics.volume,
                 estimated1RM = metrics.estimated1RM,
+                isAutoGenerated = false, // 🆕 Manuel edit låser sættet
                 now = System.currentTimeMillis()
             )
         }
@@ -303,6 +400,24 @@ class LoggingRepository @Inject constructor(
         }
     }
 
+    // Tilføj denne data class øverst i filen (eller som inner class)
+
+
+    // Tilføj denne metode i LoggingRepository
+    suspend fun insertExerciseBatch(
+        items: List<Pair<PlannedExercise, List<SetInput>>>
+    ): List<InsertExerciseResult> = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            items.map { (exercise, sets) ->
+                val exId = workoutDao.insertExercise(exercise)
+                val setsWithExId = sets.map { it.copy(plannedExerciseId = exId) }
+                val setIds = workoutDao.insertSets(setsWithExId)
+                val setIdMap = sets.mapIndexed { idx, s -> s.setNumber to setIds[idx] }.toMap()
+                InsertExerciseResult(exId, setIdMap)
+            }
+        }
+    }
+
     // ═══════════════════════════════════════════════════════════
     // ANALYTICS & HISTORIK
     // ═══════════════════════════════════════════════════════════
@@ -343,15 +458,48 @@ class LoggingRepository @Inject constructor(
     }
     suspend fun insertExerciseAndSets(exercise: PlannedExercise, sets: List<SetInput>) {
         withContext(Dispatchers.IO) {
-            val newExerciseId = workoutDao.insertExercise(exercise)
-            workoutDao.insertSets(sets.map { it.copy(plannedExerciseId = newExerciseId) })
+            db.withTransaction {
+                val newExerciseId = workoutDao.insertExercise(exercise)
+                workoutDao.insertSets(sets.map { it.copy(plannedExerciseId = newExerciseId) })
+            }
         }
     }
+    // 🛠 FIX BUG 3: Data class til at holde batch-updates i hukommelsen
+    data class TargetUpdate(
+        val plannedExerciseId: Long,
+        val weight: Double,
+        val reps: Int,
+        val rpe: Float,
+        val failures: Int
+    )
+
+    suspend fun updateNextSessionTargetsBatch(updates: List<TargetUpdate>) {
+        withContext(Dispatchers.IO) {
+            db.withTransaction {
+                updates.forEach { update ->
+                    workoutDao.updateNextSessionTargets(
+                        update.plannedExerciseId,
+                        update.weight,
+                        update.reps,
+                        update.rpe,
+                        update.failures
+                    )
+                }
+            }
+        }
+    }
+
 
     sealed class CreateSessionResult {
         data class Success(val workoutId: Long) : CreateSessionResult()
         data class Conflict(val existingWorkoutId: Long) : CreateSessionResult()
     }
+    data class InsertExerciseResult(
+        val plannedExerciseId: Long,
+        val setIdMap: Map<Int, Long>   // key = setNumber (1‑baseret), value = rigtigt setId
+    )
+
 
 }
+
 

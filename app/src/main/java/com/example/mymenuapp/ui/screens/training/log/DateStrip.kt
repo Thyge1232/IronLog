@@ -32,14 +32,12 @@ import java.util.Locale
 
 @Composable
 fun DateStrip(
+    today: LocalDate,           // 🆕 reaktiv parameter
     selectedDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
-    visibleDatesCount: Int = 31  // +/- 15 dage fra i dag
 ) {
-// DateStrip.kt – udvidet vindue
-    val today = LocalDate.now()
-    val visibleDatesCount = 90  // dækker ca. 6 uger før/efter
+    val visibleDatesCount = 90
 
     val dates = remember(today) {
         (-visibleDatesCount/2..visibleDatesCount/2)

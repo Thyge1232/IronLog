@@ -15,7 +15,6 @@ import com.example.mymenuapp.domain.OneRMCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -106,16 +105,13 @@ class AnalyticsRepository @Inject constructor(
         start: LocalDate,
         end: LocalDate
     ): List<WorkoutAggregate> = withContext(Dispatchers.IO) {
-        val rows: List<WorkoutExerciseSetJoin> = analyticsDao.exportWorkoutDataFlow(
+        val rows = analyticsDao.getWorkoutDataDirect(
             start = start,
             end = end,
             today = LocalDate.now()
-        ).first()  // virker nu korrekt – returnerer hele listen på én gang
-
+        )
         val workoutMap = mutableMapOf<Long, WorkoutAggregate>()
-        // exerciseMap er lokal per workout via workoutId-prefix for at undgå cross-workout genbrug
-        val exerciseMap = mutableMapOf<String, ExerciseAggregate>()  // var Long, skal være String
-
+        val exerciseMap = mutableMapOf<String, ExerciseAggregate>()
         rows.forEach { row ->
             val workout = workoutMap.getOrPut(row.workoutId) {
                 WorkoutAggregate(

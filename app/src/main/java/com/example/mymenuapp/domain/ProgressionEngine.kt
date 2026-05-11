@@ -89,11 +89,15 @@ object ProgressionEngine {
         val hitTargetReps = reps >= strategy.targetReps
 
         val rawWeight = when {
-            underTargetReps && overTargetEffort && failureStreak >= 1 -> {
-                weight - strategy.smallestIncrementKg.toDouble()  // ← .toDouble()
+            overTargetEffort && underTargetReps -> {
+                if (failureStreak >= 1) {
+                    weight - strategy.smallestIncrementKg.toDouble()
+                } else {
+                    weight // Hold ved første fiasko
+                }
             }
             clearlyEasy && hitTargetReps -> {
-                weight + strategy.smallestIncrementKg.toDouble()  // ← .toDouble()
+                weight + strategy.smallestIncrementKg.toDouble()
             }
             else -> weight
         }

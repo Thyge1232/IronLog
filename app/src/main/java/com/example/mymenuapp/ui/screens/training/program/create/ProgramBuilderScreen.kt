@@ -88,6 +88,7 @@ import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -313,6 +314,7 @@ fun ProgramBuilderScreen(
                                     ExerciseGridRow(
                                         slot = slot,
                                         dayId = day.id,
+                                        jsonParser = viewModel.jsonParser, // <-- TILFØJET
                                         activeInput = uiState.activeInput,
                                         dragHandleModifier = Modifier.draggableHandle(),
                                         onCellTap = { field ->
@@ -569,6 +571,7 @@ fun TableHeader() {
 fun ExerciseGridRow(
     slot: ExerciseSlotDraft,
     dayId: Long,
+    jsonParser: Json, // <-- TILFØJET
     dragHandleModifier: Modifier = Modifier,
     activeInput: ActiveInputTarget?,
     onCellTap: (SlotField) -> Unit,
@@ -585,7 +588,7 @@ fun ExerciseGridRow(
 
 
     // Tjek om den er låst til Smart Defaults
-    val isSyncedToBlock = slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
+
 
     Column {
         Row(
@@ -808,11 +811,12 @@ fun ExerciseGridRow(
 
     if (showCustomConfig) {
         CustomProgressionBottomSheet(
+            jsonParser = jsonParser,
             initialJson = slot.progressionStrategyJson,
             slot = slot,
             onDismiss = { showCustomConfig = false },
             onSave = { newJson, newRpe ->
-                onSaveCustom(dayId, slot.id, newJson, newRpe)   // kalder med dag-id
+                onSaveCustom(dayId, slot.id, newJson, newRpe)
                 showCustomConfig = false
             }
         )

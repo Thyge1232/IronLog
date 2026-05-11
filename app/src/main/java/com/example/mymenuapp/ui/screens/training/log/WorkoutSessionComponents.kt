@@ -218,9 +218,11 @@ fun ExerciseGridCard(
             if (isExpanded) {
                 Spacer(modifier = Modifier.height(16.dp))
                 // Header Række
-                Row(modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp)
+                ) {
                     Text(
                         "SET",
                         Modifier.weight(0.15f),
@@ -266,7 +268,14 @@ fun ExerciseGridCard(
                         activeInput = activeInput,
                         barbellWeight = barbellWeight,
                         onToggleCompleted = { isCompleted -> onLogSet(set.id, isCompleted) },
-                        onUpdateSet = { weight, reps, rpe -> onUpdateSet(set.id, weight, reps, rpe) },
+                        onUpdateSet = { weight, reps, rpe ->
+                            onUpdateSet(
+                                set.id,
+                                weight,
+                                reps,
+                                rpe
+                            )
+                        },
                         onCellTap = onCellTap,
                         onChangeBarbell = onChangeBarbell,
                         onDelete = { onDeleteSet(set.id) }
@@ -370,7 +379,7 @@ fun UnifiedSetRow(
         label = "focusAlpha"
     )
     val focusBorderColor = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent
-    key(set.id) {
+    key(set.setNumber) {
         val dismissState = rememberSwipeToDismissBoxState(
             positionalThreshold = { with(density) { 80.dp.toPx() } }
         )
@@ -526,6 +535,7 @@ fun UnifiedSetRow(
         }
     }
 }
+
 @Composable
 fun SwipeAdjustCell(
     currentValue: Double,
@@ -584,7 +594,7 @@ fun SwipeAdjustCell(
                         lastStep = 0
                         isDragging = true
                     },
-                    onVerticalDrag  = { change, dragAmount -> // 👇 ÆNDRET HER: onVerticalDrag i stedet for onDrag
+                    onVerticalDrag = { change, dragAmount -> // 👇 ÆNDRET HER: onVerticalDrag i stedet for onDrag
                         change.consume()
                         totalDrag += dragAmount // 👇 ÆNDRET HER: Ingen .y, da dragAmount nu er en Float
                         val steps = (-totalDrag / dragStepThresholdPx).toInt()
@@ -625,8 +635,6 @@ fun SwipeAdjustCell(
         }
     }
 }
-
-
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -979,7 +987,9 @@ fun PostWorkoutSurveyDialog(
                 label = "Sleep Quality",
                 options = listOf(1, 2, 3, 4, 5),
                 selectedValue = sleep,
-                onValueChange = { sleep = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                onValueChange = {
+                    sleep = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
                 criticalCondition = { it <= 2 } // Rød hvis dårlig søvn
             )
 
@@ -987,7 +997,9 @@ fun PostWorkoutSurveyDialog(
                 label = "Life Stress",
                 options = listOf(1, 2, 3, 4, 5),
                 selectedValue = stress,
-                onValueChange = { stress = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                onValueChange = {
+                    stress = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
                 criticalCondition = { it >= 4 } // Rød hvis høj stress
             )
 
@@ -995,7 +1007,9 @@ fun PostWorkoutSurveyDialog(
                 label = "Session RPE",
                 options = listOf(6, 7, 8, 9, 10),
                 selectedValue = rpe,
-                onValueChange = { rpe = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                onValueChange = {
+                    rpe = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
                 criticalCondition = { it >= 9 } // Rød hvis RPE er 9 eller 10
             )
 
@@ -1108,7 +1122,6 @@ fun SegmentedGridRow(
 }
 
 
-
 @Composable
 fun VerticalGridDivider() {
     Box(
@@ -1126,5 +1139,3 @@ private fun formatRpe(rpe: Float): String =
 private fun formatWeight(weight: Double): String =
     if (weight % 1.0 == 0.0) weight.toInt().toString() else weight.toString()
 
-private fun formatDisplayValue(value: Double, step: Double): String =
-    if (step >= 1.0) value.toInt().toString() else "%.1f".format(Locale.US, value)

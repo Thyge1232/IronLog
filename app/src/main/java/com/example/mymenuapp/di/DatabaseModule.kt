@@ -59,9 +59,6 @@ object DatabaseModule {
     fun provideMuscleGroupTargetDao(database: AppDatabase): MuscleGroupTargetDao =
         database.muscleGroupTargetDao()
 
-    @Provides
-    @Singleton
-    fun providePeriodizationDao(database: AppDatabase) = database.periodizationDao()
 
     @Provides
     @Singleton
@@ -69,10 +66,10 @@ object DatabaseModule {
     fun provideJsonParser(): Json = Json {
         ignoreUnknownKeys = true
         isLenient = true
+        encodeDefaults = true // SSOT: Eksplicitte defaults forhindrer version-drift
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
                 subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
-                subclass(ProgressionStrategy.Linear::class, ProgressionStrategy.Linear.serializer())
             }
         }
     }

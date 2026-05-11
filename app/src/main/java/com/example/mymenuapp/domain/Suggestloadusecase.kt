@@ -2,7 +2,6 @@ package com.example.mymenuapp.domain
 
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import javax.inject.Inject
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 
@@ -34,30 +33,23 @@ class SuggestLoadUseCase @Inject constructor(
         val pr = workoutRepository.getPersonalRecordForExercise(exerciseId) ?: return null
         if (pr <= 0.0) return null
 
-        // Maks-progression cap: 10% over PR
         val maxWeight = pr * 1.10
 
-        val targetRir = (10f - targetRpe).roundToInt().coerceAtLeast(0)
-        val effectiveReps = (targetReps + targetRir).coerceIn(1, 10)
-
-        // Én afrunding — på den cappede basevægt
-        val baseWeightRaw = OneRMCalculator.estimateLoad(pr, effectiveReps).coerceAtMost(maxWeight)
+        // ✅ SSOT kald. Ingen manuel effectiveReps eller RIR-afrunding.
+        val baseWeightRaw = OneRMCalculator.estimateLoad(pr, targetReps, targetRpe).coerceAtMost(maxWeight)
         val baseWeight = ProgressionEngine.floorToIncrement(baseWeightRaw, incrementKg)
 
-        // Asymmetrisk readiness-justering
         val score = (readinessScore ?: 7).coerceIn(1, 10)
         val adjustmentFactor = when {
-            score > 7 -> (score - 7) * 0.01   // max +3% ved score 10
-            score < 7 -> (score - 7) * 0.02   // max -6% ved score 4
+            score > 7 -> (score - 7) * 0.01
+            score < 7 -> (score - 7) * 0.02
             else      -> 0.0
         }
 
-        // Én afrunding på den justerede vægt
         val adjustedWeight = ProgressionEngine.floorToIncrement(
             baseWeight * (1.0 + adjustmentFactor), incrementKg
         )
 
-        // Recency-baseret confidence (12 uger)
         val recentSessions = workoutRepository.getSessionCountForExerciseSince(
             exerciseId, java.time.LocalDate.now().minusWeeks(12)
         )

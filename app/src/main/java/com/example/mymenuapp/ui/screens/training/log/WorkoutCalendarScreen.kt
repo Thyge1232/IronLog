@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -39,9 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,11 +49,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,15 +73,14 @@ fun WorkoutCalendarScreen(
     initialDate: LocalDate,
     viewModel: WorkoutSessionViewModel,
     onNavigateToSwap: (Long) -> Unit,
-    modifier: Modifier = Modifier   // 🆕 Modtager padding fra IronLogScaffold
+    modifier: Modifier = Modifier
 ) {
-    val state by viewModel.state.collectAsState()
-    val timerState by viewModel.timerManager.timerState.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+
     val haptic = LocalHapticFeedback.current
-    val today by remember { derivedStateOf { LocalDate.now() } }
-    val activeInput by viewModel.activeInput.collectAsState()
+    val activeInput by viewModel.activeInput.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -88,23 +88,29 @@ fun WorkoutCalendarScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
 
-// ERSTAT linje 90-92
-    val initialPage = remember(initialDate) {
-        val daysDiff = ChronoUnit.DAYS.between(today, initialDate).toInt()
-        (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1).also { clamped ->
-            if (clamped != PAGER_CENTER + daysDiff)
-                Log.w("WorkoutCalendarScreen", "Date $initialDate clamped to page $clamped")
+    val today by viewModel.reactiveToday.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshToday()
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val anchorDate = remember { LocalDate.now() }
+
+    val initialPage = remember(initialDate) {
+        val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
+        (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)
     }
     val pagerState = rememberPagerState(initialPage = initialPage) { PAGER_PAGE_COUNT }
 
-    fun pageToDate(page: Int): LocalDate = today.plusDays((page - PAGER_CENTER).toLong())
+    fun pageToDate(page: Int): LocalDate = anchorDate.plusDays((page - PAGER_CENTER).toLong())
 
-    // 🆕 Beregn currentPageDate tidligt
     val currentPageDate = pageToDate(pagerState.currentPage)
-    val pageState = state.pageCache[currentPageDate] ?: WorkoutPageState.loading(currentPageDate)
-    val hasActiveWorkout =
-        pageState.workout != null && pageState.exercises.isNotEmpty() && pageState.workout?.isCompleted != true
+
 
 // Undo snackbar – behold denne
     LaunchedEffect(state.showUndoSnackbar) {
@@ -208,7 +214,7 @@ fun WorkoutCalendarScreen(
                 datePickerState.selectedDateMillis?.let { millis ->
                     val picked = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
                         .toLocalDate()
-                    val target = PAGER_CENTER + ChronoUnit.DAYS.between(today, picked).toInt()
+                    val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked).toInt()
                     scope.launch { pagerState.scrollToPage(target) }
                 }
                 showDatePicker = false
@@ -357,10 +363,10 @@ fun WorkoutCalendarScreen(
                 }
                 // DateStrip – altid synlig
                 DateStrip(
+                    today = today,              // 🆕 – allerede collectet øverst i composablen
                     selectedDate = pageToDate(pagerState.currentPage),
                     onDateSelected = { selectedDate ->
-                        val targetPage =
-                            PAGER_CENTER + ChronoUnit.DAYS.between(today, selectedDate).toInt()
+                        val targetPage = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
                         scope.launch { pagerState.animateScrollToPage(targetPage) }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -379,9 +385,9 @@ fun WorkoutCalendarScreen(
                     val pageIsToday = pageDate == today
                     val pageIsFuture = pageDate.isAfter(today)
 
-                    val displayMode = remember(ps.isLoading, ps.workout, pageIsFuture) {
+                    val displayMode = remember(ps.isLoading, ps.workout, ps.exercises.isEmpty(), pageIsFuture) {
                         when {
-                            ps.isLoading -> "LOADING"
+                            ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
                             ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
                             ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
                             else -> "ACTIVE"

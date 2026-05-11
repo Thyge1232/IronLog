@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.R
@@ -72,14 +73,12 @@ class WorkoutTimerService : Service() {
         // Lyt til timer-færdig → afspil lyd og stop servicen
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
-                if (isSoundEnabled && beepSoundId != 0) {
-                    Log.d("IronLog", "PLAY BEEP -> sampleId=$beepSoundId")
+                if (isSoundEnabled && isSoundLoaded && beepSoundId != 0) {
                     soundPool.play(beepSoundId, 1f, 1f, 1, 0, 1f)
                 }
-                // Vis "Time's up!" notifikation i 3 sekunder før stop
-                updateNotification(0) // 0 = færdig
+                updateNotification(0)
                 delay(3000)
-                stopSelf()
+                if (!timerManager.timerState.value.isRunning) stopSelf()
             }
         }
 
@@ -113,8 +112,10 @@ class WorkoutTimerService : Service() {
         timerJob?.cancel()
         timerJob = serviceScope.launch {
             while (timerManager.timerState.value.isRunning) {
-                delay(1000)
+                val start = SystemClock.elapsedRealtime()
                 timerManager.tick()
+                val elapsed = SystemClock.elapsedRealtime() - start
+                delay(maxOf(0L, 1000L - elapsed))
             }
         }
     }
@@ -162,12 +163,18 @@ class WorkoutTimerService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
     override fun onDestroy() {
-        super.onDestroy()
+        timerManager.stopTimer()
         stopForeground(STOP_FOREGROUND_REMOVE)
         serviceScope.cancel()
         soundPool.release()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        timerManager.stopTimer() // Sikrer cleanup ved swipe fra recents
+        super.onTaskRemoved(rootIntent)
     }
 }

@@ -245,7 +245,7 @@ fun ExerciseLibraryScreen(
                         }
                         items(
                             items = exercises,
-                            key = { it.exercise.id }
+                            key = { "${muscleGroup.name}_${it.exercise.id}" }
                         ) { meta ->
                             ExerciseLibraryRow(
                                 meta = meta,

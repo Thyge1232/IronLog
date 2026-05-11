@@ -1,11 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,13 +18,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import sh.calvin.reorderable.ReorderableItem
@@ -61,28 +61,45 @@ fun WorkoutSessionScreen(
     onDeleteExercise: (Long) -> Unit,
     onReorder: (List<ExerciseWithSets>) -> Unit
 ) {
-    val exercises = remember(pageState.exercises) {
-        pageState.exercises.toMutableStateList()
+    val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+
+    val exercises = remember(pageState.date) {
+        mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
-    val expandedStates = remember { mutableStateMapOf<Long, Boolean>() }
 
     val lazyListState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
         onMove = { from, to ->
+            // FIX: kun lokal mutation under drag — ingen VM-kald pr. frame
             exercises.add(to.index, exercises.removeAt(from.index))
-            onReorder(exercises.toList())
         }
     )
 
-    LaunchedEffect(activeInput) {
-        activeInput?.exerciseId?.let { activeExerciseId ->
-            val index = exercises.indexOfFirst { it.exercise.id == activeExerciseId }
-            if (index != -1) {
-                lazyListState.animateScrollToItem(
-                    index = index,
-                    scrollOffset = -100
-                )
+    // FIX: Kald onReorder én gang ved drag-end via isAnyItemDragging-transition
+    LaunchedEffect(reorderState) {
+        snapshotFlow { reorderState.isAnyItemDragging }
+            .distinctUntilChanged()
+            .drop(1) // spring initial false-emission over
+            .collect { isDragging ->
+                if (!isDragging) onReorder(exercises.toList())
+            }
+    }
+
+    LaunchedEffect(pageState.exercises) {
+        val newItems = pageState.exercises
+        if (exercises.size != newItems.size ||
+            exercises.indices.any { i -> exercises[i].clientId != newItems[i].clientId }
+        ) {
+            Snapshot.withMutableSnapshot {
+                exercises.clear()
+                exercises.addAll(newItems)
+            }
+        } else {
+            Snapshot.withMutableSnapshot {
+                newItems.forEachIndexed { i, item ->
+                    if (exercises[i] !== item) exercises[i] = item
+                }
             }
         }
     }
@@ -94,11 +111,24 @@ fun WorkoutSessionScreen(
     val density = LocalDensity.current
     val focusScrollOffsetPx = remember { with(density) { -150.dp.toPx().toInt() } }
 
+    LaunchedEffect(activeInput) {
+        val exerciseId = activeInput?.exerciseId ?: return@LaunchedEffect
+        val targetClientId = exercises.find { it.exercise.id == exerciseId }?.clientId
+        if (targetClientId != null && expandedStates[targetClientId] != true) {
+            expandedStates[targetClientId] = true
+        }
+        val index = exercises.indexOfFirst { it.exercise.id == exerciseId }
+        if (index != -1) {
+            lazyListState.animateScrollToItem(index = index, scrollOffset = -100)
+        }
+    }
+
     LaunchedEffect(activeFocusTarget) {
         val target = activeFocusTarget ?: return@LaunchedEffect
         if (activeInput != null) return@LaunchedEffect
-        if (expandedStates[target.exerciseId] != true) {
-            expandedStates[target.exerciseId] = true
+        val targetClientId = exercises.find { it.exercise.id == target.exerciseId }?.clientId
+        if (targetClientId != null && expandedStates[targetClientId] != true) {
+            expandedStates[targetClientId] = true
         }
         val index = withTimeoutOrNull(300L) {
             snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
@@ -108,19 +138,15 @@ fun WorkoutSessionScreen(
             lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
         }
     }
-    Column(modifier = Modifier.fillMaxSize()) {
 
-        AnimatedContent(
-            targetState = exercises.isEmpty(),
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "emptyContentTransition"
-        ) { isEmpty ->
-            if (isEmpty) {
-                EmptyWorkoutContent(
-                    date = pageState.date,
-                    onAction = onEmptyAction
-                )
-            } else {
+    Column(modifier = Modifier.fillMaxSize()) {
+        when {
+            pageState.exercises.isEmpty() && pageState.isLoading -> Box(Modifier.fillMaxSize())
+            pageState.exercises.isEmpty() -> EmptyWorkoutContent(
+                date = pageState.date,
+                onAction = onEmptyAction
+            )
+            else -> {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.weight(1f),
@@ -132,33 +158,30 @@ fun WorkoutSessionScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(exercises, key = { it.exercise.id }) { item ->
+                    items(exercises, key = { it.clientId }) { item ->
+                        val clientId = item.clientId
                         val exerciseId = item.exercise.id
-                        val isExpanded = expandedStates[exerciseId] ?: false
+                        val isExpanded = expandedStates[clientId] ?: false
 
-                        LaunchedEffect(activeInput) {
-                            if (activeInput?.exerciseId == exerciseId && !isExpanded) {
-                                expandedStates[exerciseId] = true
-                            }
-                        }
-
-                        ReorderableItem(reorderState, key = item.exercise.id) { isDragging ->
+                        ReorderableItem(reorderState, key = item.clientId) { isDragging ->
                             ExerciseGridCard(
                                 item = item,
                                 isExpanded = isExpanded,
-                                onToggleExpand = { expanded -> expandedStates[exerciseId] = expanded },
+                                onToggleExpand = { expanded ->
+                                    expandedStates[clientId] = expanded
+                                },
                                 activeInput = activeInput,
-                                activeFocusTarget = activeFocusTarget, // 🆕 TILFØJET HER
+                                activeFocusTarget = activeFocusTarget,
                                 onCellTap = onCellTap,
                                 barbellWeight = barbellWeight,
                                 onLogSet = onLogSet,
                                 onUpdateSet = onUpdateSet,
-                                onSwap = { onSwap(item.exercise.id) },
+                                onSwap = { onSwap(exerciseId) },
                                 onChangeBarbell = onChangeBarbell,
-                                onAddSet = { onAddSet(item.exercise.id) },
+                                onAddSet = { onAddSet(exerciseId) },
                                 onDeleteSet = onDeleteSet,
                                 onDeleteExercise = {
-                                    expandedStates.remove(exerciseId)
+                                    expandedStates.remove(clientId)
                                     onDeleteExercise(exerciseId)
                                 },
                                 dragHandle = {
@@ -177,11 +200,7 @@ fun WorkoutSessionScreen(
             }
         }
     }
-
 }
-
-
-
 
 @Composable
 private fun EmptyWorkoutContent(

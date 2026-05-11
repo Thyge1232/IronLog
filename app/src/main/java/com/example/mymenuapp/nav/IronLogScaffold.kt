@@ -39,7 +39,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -75,14 +75,18 @@ fun IronLogScaffold(navController: NavHostController) {
     } else null
 
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
-        .collectAsState(initial = true)
+        .collectAsStateWithLifecycle(initialValue = true)
 
-    val state by logViewModel?.state?.collectAsState() ?: remember { mutableStateOf(null) }
-    val timerState by logViewModel?.timerManager?.timerState?.collectAsState()
-        ?: remember { mutableStateOf(null) }
+    val state by (logViewModel?.state ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+
+    val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+
+    val today by (logViewModel?.reactiveToday ?: kotlinx.coroutines.flow.flowOf(LocalDate.now()))
+        .collectAsStateWithLifecycle(initialValue = LocalDate.now())
 
     val hasActiveWorkout = state?.let { st ->
-        val today = LocalDate.now()
         val page = st.pageCache[today]
         page != null && page.workout != null && page.exercises.isNotEmpty()
     } ?: false

@@ -102,9 +102,6 @@ class UserPreferencesRepository @Inject constructor(
 
 
 
-    suspend fun setHasSeenAiDisclaimer(hasSeen: Boolean) {
-        context.dataStore.edit { prefs -> prefs[HAS_SEEN_AI_DISCLAIMER_KEY] = hasSeen }
-    }
 
     suspend fun setBarbellWeight(weight: Double) {
         context.dataStore.edit { prefs -> prefs[BARBELL_WEIGHT_KEY] = weight }

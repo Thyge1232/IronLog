@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
@@ -46,20 +47,41 @@ class ExerciseLibraryViewModel @Inject constructor(
     val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
     private val _deleteConfirmId = MutableStateFlow<Long?>(null)
     val deleteConfirmId: StateFlow<Long?> = _deleteConfirmId.asStateFlow()
+    // 1. Interne cache-flows for rådata
+    private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+
+    // 2. Load data one-shot ved init (eller via en refresh-funktion)
+    init {
+        loadExercises()
+    }
+
+    fun loadExercises() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                _allExercises.value = exerciseRepository.getAllExercisesWithPerformance()
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to load exercises", e)
+            }
+        }
+    }
+
+    // 3. Reaktiv filtrering udelukkende i RAM via combine på StateFlows
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
-        exerciseRepository.getAllExercisesWithPerformance().flowOn(Dispatchers.IO),
+        _allExercises, // ✅ Nu et StateFlow, så combine virker!
         _searchQuery.debounce(300),
         _filterMuscle.debounce(150),
         _filterEquipmentType.debounce(150)
     ) { exercises, query, muscle, equip ->
-        val filtered = exercises.filter { meta ->
-            (query.isBlank() || meta.exercise.name.contains(query, ignoreCase = true)) &&
-                    (muscle == null || meta.exercise.primaryMuscles.contains(muscle)) &&
-                    (equip == null || meta.exercise.equipment == equip)
-        }.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-            .mapValues { (_, list) ->
-                list.sortedWith(compareBy({ it.exercise.name }, { it.exercise.brand ?: "" }))
+        val filtered = exercises
+            .filter { meta ->
+                (query.isBlank() || meta.exercise.name.contains(query, ignoreCase = true)) &&
+                        (muscle == null || meta.exercise.primaryMuscles.contains(muscle)) &&
+                        (equip == null || meta.exercise.equipment == equip)
             }
+            .distinctBy { it.exercise.id }
+            .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+            .mapValues { (_, list) -> list.sortedWith(compareBy({ it.exercise.name }, { it.exercise.brand ?: "" })) }
+
         ExerciseLibraryUiState(
             groupedExercises = filtered,
             searchQuery = query,
@@ -67,7 +89,7 @@ class ExerciseLibraryViewModel @Inject constructor(
             filterEquipmentType = equip,
             isLoading = false
         )
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(Dispatchers.Default) // ✅ Filtrering kører på Default thread, ikke Main
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),

@@ -21,10 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Named
 import kotlin.random.Random
 
 fun generateTempId() = Random.nextLong(Long.MIN_VALUE, -1L)
@@ -74,6 +76,7 @@ data class ExerciseSlotDraft(
 
 @HiltViewModel
 class ProgramBuilderViewModel @Inject constructor(
+    @Named("ironlog_json") private val json: Json,
     private val repository: ProgramRepository,
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository
@@ -88,7 +91,7 @@ class ProgramBuilderViewModel @Inject constructor(
     private val _invalidInputEvent = MutableSharedFlow<Unit>()
     val invalidInputEvent = _invalidInputEvent.asSharedFlow()
     private val _saveSuccess = MutableSharedFlow<Long>()
-
+    val jsonParser: Json = json
     private val _snackbarEvent = MutableSharedFlow<String>()
 
     fun resetForNewProgram() {
@@ -149,7 +152,7 @@ class ProgramBuilderViewModel @Inject constructor(
                         exerciseName = ex.name,
                         rpe = "%.1f".format(Locale.US, state.blockType.baseRpe),
                         progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
-                        progressionStrategyJson = createBlockDefaultJson("8", state.blockType)
+                        progressionStrategyJson = createBlockDefaultJson(json, "8", state.blockType) // ✅ RETTET
                     )
                 }
                 state.copy(
@@ -226,24 +229,18 @@ class ProgramBuilderViewModel @Inject constructor(
             val (newJson, newRpe) = when (preset) {
                 ProgressionPreset.BLOCK_DEFAULT -> {
                     val rpe = String.format(Locale.US, "%.1f", currentBlock.baseRpe)
-                    createBlockDefaultJson(slot.reps, currentBlock) to rpe
+                    createBlockDefaultJson(json, slot.reps, currentBlock) to rpe // ✅ RETTET
                 }
                 ProgressionPreset.HIT_STANDARD -> {
                     val rpe = String.format(Locale.US, "%.1f", 9.0f)
-                    createHitStandardJson(slot) to rpe
+                    createHitStandardJson(json, slot) to rpe // ✅ RETTET
                 }
                 ProgressionPreset.STRAIGHT_SETS -> {
                     val rpe = String.format(Locale.US, "%.1f", 8.0f)
-                    createStraightSetsJson(slot) to rpe
+                    createStraightSetsJson(json, slot) to rpe // ✅ RETTET
                 }
-                ProgressionPreset.NONE -> {
-                    // Fjern strategi, behold nuværende RPE
-                    null to slot.rpe
-                }
-                ProgressionPreset.CUSTOM -> {
-                    // Bevar eksisterende custom strategi
-                    slot.progressionStrategyJson to slot.rpe
-                }
+                ProgressionPreset.NONE -> { null to slot.rpe }
+                ProgressionPreset.CUSTOM -> { slot.progressionStrategyJson to slot.rpe }
             }
 
             slot.copy(
@@ -340,7 +337,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
                         slot.copy(
                             rpe = "%.1f".format(Locale.US, blockType.baseRpe),
-                            progressionStrategyJson = createBlockDefaultJson(slot.reps, blockType)
+                            progressionStrategyJson = createBlockDefaultJson(json, slot.reps, blockType) // ✅ RETTET
                         )
                     } else slot
                 })
@@ -394,9 +391,8 @@ class ProgramBuilderViewModel @Inject constructor(
                             rpe = slot.targetRpe?.toString() ?: "8.0",
                             progressionStrategyJson = slot.progressionStrategyJson,
                             progressionPreset = slot.progressionPreset?.let { presetString ->
-                                runCatching { ProgressionPreset.valueOf(presetString) }.getOrDefault(jsonToPreset(slot.progressionStrategyJson))
-                            } ?: jsonToPreset(slot.progressionStrategyJson)
-                        )
+                                runCatching { ProgressionPreset.valueOf(presetString) }.getOrDefault(jsonToPreset(json, slot.progressionStrategyJson)) // ✅ RETTET
+                            } ?: jsonToPreset(json, slot.progressionStrategyJson))
                     }
                     WorkoutDayDraft(
                         id = item.day.id,
@@ -503,31 +499,6 @@ class ProgramBuilderViewModel @Inject constructor(
         _uiState.update { it.copy(expandedDayId = if (it.expandedDayId == dayId) null else dayId) }
     }
 
-    fun onExerciseSelected(dayId: Long, exerciseId: Long) {
-        viewModelScope.launch {
-            val exercise = exerciseRepository.getExerciseById(exerciseId)
-            _uiState.update { state ->
-                val blockType = state.blockType
-                state.copy(
-                    days = state.days.map { day ->
-                        if (day.id == dayId) day.copy(
-                            exercises = day.exercises + ExerciseSlotDraft(
-                                exerciseId = exerciseId,
-                                exerciseName = exercise?.name ?: "Ukendt",
-                                rpe = "%.1f".format(Locale.US, blockType.baseRpe),
-                                progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
-                                progressionStrategyJson = createBlockDefaultJson("8", blockType)
-                            )
-                        )
-                        else day
-                    },
-                    isDirty = true,
-                    expandedDayId = dayId
-                )
-            }
-            triggerAutoSave()
-        }
-    }
 
     fun removeExerciseFromDay(dayId: Long, slotId: Long) {
         val slot = _uiState.value.days.find { it.id == dayId }?.exercises?.find { it.id == slotId }
@@ -544,40 +515,21 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
     private suspend fun generateProgressionJson(draft: ExerciseSlotDraft): String? {
-        // 1. Manuel kontrol (NONE) → ingen strategi
         if (draft.progressionPreset == ProgressionPreset.NONE) return null
+        if (draft.progressionPreset == ProgressionPreset.CUSTOM) return draft.progressionStrategyJson
 
-        // 2. Brugerdefineret strategi (CUSTOM) → bevar den eksisterende JSON
-        if (draft.progressionPreset == ProgressionPreset.CUSTOM) {
-            return draft.progressionStrategyJson
-        }
-
-        // 3. Standard presets – byg altid en frisk JSON baseret på de aktuelle tekstfelter
-        val reps = draft.reps.ifBlank { "8" }   // fallback hvis reps-feltet er tomt
+        val reps = draft.reps.ifBlank { "8" }
         return when (draft.progressionPreset) {
-            ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(draft)
-            ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(draft)
+            ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(json, draft) // ✅ RETTET
+            ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(json, draft) // ✅ RETTET
             ProgressionPreset.BLOCK_DEFAULT -> {
                 val currentBlock = _uiState.value.blockType
-                createBlockDefaultJson(reps, currentBlock)
+                createBlockDefaultJson(json, reps, currentBlock) // ✅ RETTET
             }
-            // Skulle der opstå et ukendt preset, gem intet (sikkerhedsnet)
             else -> null
         }
     }
 
-    fun undoLastDelete() {
-        val (dayId, slot) = lastDeletedExercise ?: return
-        lastDeletedExercise = null
-        _uiState.update { state ->
-            state.copy(days = state.days.map { day ->
-                if (day.id == dayId) day.copy(
-                    exercises = day.exercises + slot
-                ) else day
-            })
-        }
-        triggerAutoSave()
-    }
 
     private fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
         name.isNotBlank() && days.isNotEmpty()

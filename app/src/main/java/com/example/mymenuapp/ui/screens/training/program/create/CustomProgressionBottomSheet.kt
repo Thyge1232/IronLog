@@ -31,16 +31,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomProgressionBottomSheet(
+    jsonParser: Json,
     initialJson: String?,
     slot: ExerciseSlotDraft,
     onDismiss: () -> Unit,
     onSave: (newJson: String, newRpe: String) -> Unit
 ) {
-    // Hjælpefunktion til at oprette default strategi
     fun defaultStrategy() = ProgressionStrategy.RpeAuto(
         targetRpe = 9.0f,
         targetReps = 8,
@@ -61,7 +62,7 @@ fun CustomProgressionBottomSheet(
                 )
             } else {
                 try {
-                    progressionJsonEncoder.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
+                    jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
                         ?: defaultStrategy()
                 } catch (e: Exception) {
                     defaultStrategy()
@@ -150,7 +151,7 @@ fun CustomProgressionBottomSheet(
 
             Button(
                 onClick = {
-                    val newJson = progressionJsonEncoder.encodeToString<ProgressionStrategy>(strategy)
+                    val newJson = jsonParser.encodeToString<ProgressionStrategy>(strategy) // ✅ RETTET
                     onSave(newJson, strategy.targetRpe.toString())
                 },
                 modifier = Modifier.fillMaxWidth()
