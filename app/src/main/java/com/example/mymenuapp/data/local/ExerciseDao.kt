@@ -39,16 +39,16 @@ interface ExerciseDao {
             si.reps
         FROM set_inputs si
         JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-INNER JOIN (
-    SELECT pe2.exerciseId, MAX(si2.createdAt) as maxDate, MAX(si2.id) as maxId
-    FROM set_inputs si2
-    JOIN planned_exercises pe2 ON si2.plannedExerciseId = pe2.id
-    WHERE si2.isCompleted = 1 AND pe2.isDeleted = 0
-    GROUP BY pe2.exerciseId
-) grouped ON pe.exerciseId = grouped.exerciseId
-    AND si.createdAt = grouped.maxDate
-    AND si.id = grouped.maxId
         WHERE si.isCompleted = 1
+          AND pe.isDeleted = 0
+          AND si.id = (
+              SELECT MAX(si2.id)
+              FROM set_inputs si2
+              JOIN planned_exercises pe2 ON si2.plannedExerciseId = pe2.id
+              WHERE pe2.exerciseId = pe.exerciseId
+                AND si2.isCompleted = 1
+                AND pe2.isDeleted = 0
+          )
     ) latest ON e.id = latest.exerciseId
     WHERE e.isDeleted = 0
     ORDER BY e.name ASC

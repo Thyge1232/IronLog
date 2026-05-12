@@ -35,6 +35,8 @@ class TimerManager @Inject constructor() {
         } else if (current == 1) {
             stopTimer()
             _onTimerFinished.trySend(Unit)
+        } else {
+            stopTimer()
         }
     }
 

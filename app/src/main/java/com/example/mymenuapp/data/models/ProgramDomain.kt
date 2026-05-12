@@ -13,12 +13,10 @@ data class ProgramTemplate(
     val isDraft: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val isActive: Boolean = false,
-    val currentWeek: Int = 1,  // NY: Trænings-uge, IKKE kalender-uge
-
-    // NYE FELTER (nullable, så eksisterende rækker forbliver upåvirkede)
-    val blockType: String? = null,          // "Accumulation", "Intensification", "Peak", "Deload"
-    val mesoName: String? = null,           // "Meso 1 – Hypertrophy"
-    val progressionScheme: String? = null   // "Linear", "Double Progression", "RPE-based"
+    val currentWeek: Int = 1,
+    val blockType: String? = null,
+    val mesoName: String? = null,
+    val progressionScheme: String? = null
 )
 
 @Entity(

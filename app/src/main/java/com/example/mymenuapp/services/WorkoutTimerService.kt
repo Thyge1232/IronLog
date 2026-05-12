@@ -49,6 +49,12 @@ class WorkoutTimerService : Service() {
     override fun onCreate() {
         super.onCreate()
 
+        serviceScope.launch {
+            userPrefsRepository.userPreferencesFlow.collect { prefs ->
+                isSoundEnabled = prefs.isTimerSoundEnabled // FIX: collect prefs
+            }
+        }
+
         // ALARM-kanal for at trænge igennem lydløs
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -70,7 +76,6 @@ class WorkoutTimerService : Service() {
 
         createNotificationChannel()
 
-        // Lyt til timer-færdig → afspil lyd og stop servicen
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
                 if (isSoundEnabled && isSoundLoaded && beepSoundId != 0) {
@@ -99,7 +104,10 @@ class WorkoutTimerService : Service() {
                 startTimerLoop()
                 startForeground(NOTIFICATION_ID, buildNotification(seconds))
             }
-            "ACTION_ADD_30S" -> timerManager.addTime(30)
+            "ACTION_ADD_30S" -> {
+                timerManager.addTime(30)
+                startTimerLoop()
+            }
             "ACTION_SKIP" -> {
                 timerManager.stopTimer()
                 stopSelf()

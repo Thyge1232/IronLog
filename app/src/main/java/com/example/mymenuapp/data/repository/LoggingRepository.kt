@@ -85,7 +85,6 @@ class LoggingRepository @Inject constructor(
             )
             workoutDao.updatePlannedExercise(updatedEx)
 
-            // 4. Indsæt friske, tomme sæt
             val newSets = (1..targetSets).map { i ->
                 SetInput(
                     plannedExerciseId = plannedExerciseId,
@@ -176,20 +175,29 @@ class LoggingRepository @Inject constructor(
 
     suspend fun getExercisesWithSetsSync(workoutId: Long): List<PlannedExerciseWithSets> =
         withContext(Dispatchers.IO) {
-            // 🛠 FIX BUG 5: Fjernet .first() flow overhead
             workoutDao.getExercisesWithSetsDirect(workoutId)
         }
 
-    // ═══════════════════════════════════════════════════════════
-    // WORKOUT CREATION (Fra program template)
-    // ═══════════════════════════════════════════════════════════
-
-    suspend fun updateNextSessionTargets(plannedExerciseId: Long, weight: Double, reps: Int, rpe: Float, failures: Int) {
-        withContext(Dispatchers.IO) {
-            workoutDao.updateNextSessionTargets(plannedExerciseId, weight, reps, rpe, failures)
+    suspend fun createSessionFromScratch(
+        date: LocalDate,
+        batch: List<Pair<PlannedExercise, List<SetInput>>>
+    ): Long = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val workoutId = workoutDao.getWorkoutByDate(date)?.id
+                ?: workoutDao.insertPlannedWorkout(
+                    PlannedWorkout(
+                        scheduledDate = date,
+                        programId = 0,
+                        dayId = 0,
+                        dayType = null,
+                        isCompleted = false
+                    )
+                )
+            val batchWithWorkoutId = batch.map { (ex, sets) -> ex.copy(workoutId = workoutId) to sets }
+            insertExerciseBatch(batchWithWorkoutId)
+            workoutId
         }
     }
-
 
     suspend fun createSessionFromTemplate(
         templateDayId: Long,
@@ -197,6 +205,21 @@ class LoggingRepository @Inject constructor(
         forceOverwrite: Boolean = false
     ): CreateSessionResult {
         return withContext(Dispatchers.IO) {
+            val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
+            val slots = dayWithSlots.slots
+
+            val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
+            val lastExercises = lastWorkout?.let {
+                workoutDao.getExercisesForWorkoutDirect(it.id)
+            } ?: emptyList()
+
+            val parsedStrategies: Map<String, ProgressionStrategy?> = slots
+                .mapNotNull { it.progressionStrategyJson?.takeIf { j -> j.isNotBlank() } }
+                .distinct()
+                .associateWith { json ->
+                    runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
+                }
+
             db.withTransaction {
                 val existingWorkout = workoutDao.getWorkoutByDate(date)
                 if (existingWorkout != null) {
@@ -204,9 +227,6 @@ class LoggingRepository @Inject constructor(
                     workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
                     workoutDao.deleteWorkoutById(existingWorkout.id)
                 }
-
-                val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
-                val slots = dayWithSlots.slots
 
                 val workoutId = workoutDao.insertPlannedWorkout(
                     PlannedWorkout(
@@ -218,24 +238,13 @@ class LoggingRepository @Inject constructor(
                     )
                 )
 
-                val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
-                val lastExercises = lastWorkout?.let {
-                    workoutDao.getExercisesForWorkoutDirect(it.id)
-                } ?: emptyList()
-
-                // BUG 6 FIX: occurrence-baseret matching i stedet for exerciseId + order.
-                // it.order i DB afspejler brugerens seneste reorder, ikke skabelonens orderIndex,
-                // så order-match ville fejle efter enhver reordering i en tidligere session.
-                // Occurrence-index matcher N'te forekomst af samme exerciseId i slots mod
-                // N'te forekomst i lastExercises (sorteret på order) — håndterer korrekt
-                // både reorder og duplikerede øvelser (fx Heavy Bench + Light Bench).
                 val exerciseOccurrenceCounters = mutableMapOf<Long, Int>()
                 val slotMatchedExercises: List<PlannedExercise?> = slots.map { slot ->
                     val idx = exerciseOccurrenceCounters.getOrDefault(slot.exerciseId, 0)
                     exerciseOccurrenceCounters[slot.exerciseId] = idx + 1
                     lastExercises
                         .filter { it.exerciseId == slot.exerciseId }
-                        .sortedBy { it.order }
+                        .sortedBy { it.id }
                         .getOrNull(idx)
                 }
 
@@ -255,7 +264,6 @@ class LoggingRepository @Inject constructor(
                     )
 
                     val matchedLastExercise = slotMatchedExercises[slotIdx]
-
                     val historySets = matchedLastExercise?.let {
                         workoutDao.getSetsForExerciseDirect(it.id)
                     } ?: emptyList()
@@ -264,9 +272,7 @@ class LoggingRepository @Inject constructor(
                         ?.nextSessionTargetWeight
                         ?.takeIf { it > 0.0 }
 
-                    val strategy = slot.progressionStrategyJson?.takeIf { it.isNotBlank() }?.let { json ->
-                        runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
-                    }
+                    val strategy = slot.progressionStrategyJson?.let { parsedStrategies[it] }
 
                     val setsToInsert = mutableListOf<SetInput>()
                     for (i in 1..slot.targetSets) {
@@ -279,10 +285,15 @@ class LoggingRepository @Inject constructor(
                                 val rawBackoff = progressionWeight * strategy.backoffPercentage
                                 ProgressionEngine.floorToIncrement(rawBackoff, strategy.smallestIncrementKg)
                             } else {
-                                historySet?.weight ?: slot.targetWeight ?: 0.0
+                                val baseWeight = historySet?.weight ?: slot.targetWeight ?: 0.0
+                                if (strategy is ProgressionStrategy.RpeAuto && baseWeight > 0.0) {
+                                    val rawBackoff = baseWeight * strategy.backoffPercentage
+                                    ProgressionEngine.floorToIncrement(rawBackoff, strategy.smallestIncrementKg)
+                                } else {
+                                    baseWeight
+                                }
                             }
                         }
-
                         val finalReps = if (i > 1 && strategy is ProgressionStrategy.RpeAuto) {
                             strategy.targetReps
                         } else {
@@ -296,7 +307,6 @@ class LoggingRepository @Inject constructor(
                         }
 
                         val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps)
-
                         setsToInsert.add(
                             SetInput(
                                 plannedExerciseId = peId,
@@ -326,7 +336,7 @@ class LoggingRepository @Inject constructor(
 
     suspend fun updateSetAtomically(setId: Long, weight: Double, reps: Int, rpe: Float?) {
         withContext(Dispatchers.IO) {
-            val metrics = SetMetricsCalculator.calculate(weight, reps)
+            val metrics = SetMetricsCalculator.calculate(weight, reps, rpe) // FIX: rpe med
             workoutDao.updateSetComplete(
                 id = setId,
                 weight = weight,
@@ -334,7 +344,7 @@ class LoggingRepository @Inject constructor(
                 rpe = rpe,
                 volume = metrics.volume,
                 estimated1RM = metrics.estimated1RM,
-                isAutoGenerated = false, // 🆕 Manuel edit låser sættet
+                isAutoGenerated = false,
                 now = System.currentTimeMillis()
             )
         }
@@ -496,7 +506,7 @@ class LoggingRepository @Inject constructor(
     }
     data class InsertExerciseResult(
         val plannedExerciseId: Long,
-        val setIdMap: Map<Int, Long>   // key = setNumber (1‑baseret), value = rigtigt setId
+        val setIdMap: Map<Int, Long>
     )
 
 

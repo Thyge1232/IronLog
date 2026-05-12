@@ -1,0 +1,408 @@
+﻿================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\ProgressionEngine.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+import kotlin.math.ceil
+import kotlin.math.floor
+
+data class TopSetData(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float
+)
+
+data class NextSessionTarget(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float,
+    val backoffSets: List<BackoffSet> = emptyList()
+)
+
+data class BackoffSet(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float
+)
+
+object ProgressionEngine {
+
+    private const val MAX_TOTAL_SETS = 3
+
+
+    data class BackoffMetrics(val weight: Double, val reps: Int, val rpe: Float)
+
+    fun calculateNextSessionTarget(
+        strategy: ProgressionStrategy.RpeAuto,
+        lastTopSet: TopSetData?,
+        failureStreak: Int = 0,
+        volumeMultiplier: Double = 1.0
+    ): NextSessionTarget {
+        val targetWeight = calculateTargetWeight(strategy, lastTopSet, failureStreak)
+        val backoffSets = buildBackoffSets(targetWeight, strategy, strategy.targetRpe, volumeMultiplier)
+
+        return NextSessionTarget(
+            weight = targetWeight,
+            reps = strategy.targetReps,
+            rpe = strategy.targetRpe,
+            backoffSets = backoffSets
+        )
+    }
+    private fun computeBackoffCount(
+        strategy: ProgressionStrategy.RpeAuto,
+        volumeMultiplier: Double,
+        maxTotalSets: Int
+    ): Int {
+        val rawCount = if (volumeMultiplier < 1.0)
+            floor(strategy.backoffSetCount * volumeMultiplier).toInt()
+        else
+            ceil(strategy.backoffSetCount * volumeMultiplier).toInt()
+        return rawCount.coerceIn(0, maxTotalSets - 1)
+    }
+
+    fun calculatePreviewBackoffs(
+        topWeight: Double,
+        topRpe: Float,
+        strategy: ProgressionStrategy.RpeAuto,
+        volumeMultiplier: Double = 1.0,
+        maxTotalSets: Int = 20
+    ): List<BackoffMetrics> {
+        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
+            return emptyList()
+        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
+        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
+        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
+        return (0 until adjustedCount).map {
+            BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
+        }
+    }
+
+    private fun calculateTargetWeight(
+        strategy: ProgressionStrategy.RpeAuto,
+        lastTopSet: TopSetData?,
+        failureStreak: Int
+    ): Double {
+        if (lastTopSet == null) return 0.0
+
+        val (weight, reps, rpe) = lastTopSet
+        val underTargetReps = reps < strategy.targetReps
+        val overTargetEffort = rpe >= strategy.targetRpe
+        val clearlyEasy = rpe <= strategy.targetRpe - 0.25f
+        val hitTargetReps = reps >= strategy.targetReps
+
+        val rawWeight = when {
+            overTargetEffort && underTargetReps -> {
+                if (failureStreak >= 1) {
+                    weight - strategy.smallestIncrementKg.toDouble()
+                } else {
+                    weight // Hold ved første fiasko
+                }
+            }
+            clearlyEasy && hitTargetReps -> {
+                weight + strategy.smallestIncrementKg.toDouble()
+            }
+            else -> weight
+        }
+
+        return floorToIncrement(
+            rawWeight.coerceAtLeast(strategy.smallestIncrementKg.toDouble()),
+            strategy.smallestIncrementKg
+        )
+    }
+
+    private fun buildBackoffSets(
+        topWeight: Double,
+        strategy: ProgressionStrategy.RpeAuto,
+        topRpe: Float,
+        volumeMultiplier: Double,
+        maxTotalSets: Int = 20
+    ): List<BackoffSet> {
+        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
+            return emptyList()
+        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
+        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
+        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
+        return (0 until adjustedCount).map {
+            BackoffSet(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
+        }
+    }
+
+    fun floorToIncrement(value: Double, increment: Float): Double {
+        if (increment <= 0f) return value
+        val inc = increment.toDouble()
+        return floor((value + 1e-9) / inc) * inc
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\BlockType.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+enum class BlockType(
+    val displayName: String,
+    val baseRpe: Float,
+    val backoffPercent: Float,
+    val backoffSets: Int,
+    val volumeMultiplier: Float       // ← NY
+) {
+    ACCUMULATION("Accumulation", 8.0f, 0.85f, 3, 1.2f),
+    INTENSIFICATION("Intensification", 9.0f, 0.80f, 2, 1.0f),
+    PEAK("Peak", 9.5f, 0.90f, 1, 0.7f),
+    DELOAD("Deload", 7.0f, 0.0f, 0, 0.4f);
+
+    companion object {
+        fun fromString(value: String?): BlockType =
+            entries.find { it.name.equals(value, ignoreCase = true) } ?: INTENSIFICATION
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\OneRMCalculator.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+
+object OneRMCalculator {
+
+    fun estimate1RM(weight: Double, reps: Int, rpe: Float? = null): Double {
+        if (weight <= 0.0 || reps <= 0) return 0.0
+        if (reps == 1 && (rpe == null || rpe >= 10f)) return weight
+
+        val rpeAdjustment = if (rpe != null) (10.0 - rpe.coerceIn(1f, 10f)) else 0.0
+        val effectiveReps = (reps.toDouble() + rpeAdjustment).coerceIn(1.0, 15.0)
+
+        return weight / (1.0278 - 0.0278 * effectiveReps)
+    }
+
+    /**
+     * SSOT for inverse 1RM lookup.
+     * Håndterer RPE-justering internt med float-præcision.
+     * Uniform 15-cap sikrer konsistente forslag på tværs af alle call-sites.
+     */
+    fun estimateLoad(target1RM: Double, targetReps: Int, targetRpe: Float? = null): Double {
+        if (target1RM <= 0.0 || targetReps <= 0) return 0.0
+
+        val rpeAdjustment = if (targetRpe != null) (10.0 - targetRpe.coerceIn(1f, 10f)) else 0.0
+        val effectiveReps = (targetReps.toDouble() + rpeAdjustment).coerceIn(1.0, 15.0)
+
+        return target1RM * (1.0278 - 0.0278 * effectiveReps)
+    }
+}
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\SetMetricsCalculator.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+// ============================================================
+// SetMetricsCalculator.kt — opdaterede signaturer
+// ============================================================
+object SetMetricsCalculator {
+
+    fun estimatedOneRM(weight: Double, reps: Int, rpe: Float? = null): Double =
+        OneRMCalculator.estimate1RM(weight, reps, rpe)
+
+    fun volume(weight: Double, reps: Int): Double =
+        if (weight <= 0.0 || reps <= 0) 0.0 else weight * reps
+
+    data class Metrics(val volume: Double, val estimated1RM: Double)
+
+    fun calculate(weight: Double, reps: Int, rpe: Float? = null): Metrics =
+        Metrics(
+            volume = volume(weight, reps),
+            estimated1RM = estimatedOneRM(weight, reps, rpe)
+        )
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\TimerManager.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class TimerState(
+    val isRunning: Boolean = false,
+    val secondsRemaining: Int = 0
+)
+
+@Singleton
+class TimerManager @Inject constructor() {
+
+    private val _timerState = MutableStateFlow(TimerState())
+    val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
+
+    // Bug 18 FIX: Channel garanterer levering selv hvis collector er suspenderet
+    // da tryEmit på SharedFlow(extraBufferCapacity=1) kan droppe event ved slow subscriber
+    private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
+    val onTimerFinished = _onTimerFinished.receiveAsFlow()
+
+    fun startTimer(seconds: Int) {
+        _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
+    }
+
+    fun tick() {
+        val current = _timerState.value.secondsRemaining
+        if (current > 1) {
+            _timerState.value = _timerState.value.copy(secondsRemaining = current - 1)
+        } else if (current == 1) {
+            stopTimer()
+            _onTimerFinished.trySend(Unit)
+        } else {
+            stopTimer()
+        }
+    }
+
+    fun skipTimer() {
+        stopTimer()
+    }
+
+    fun addTime(seconds: Int) {
+        val current = _timerState.value.secondsRemaining
+        _timerState.value = _timerState.value.copy(secondsRemaining = current + seconds)
+    }
+
+    fun stopTimer() {
+        _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\HardSetConstants.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+import com.example.mymenuapp.data.models.SetInput
+
+object HardSetConstants {
+    fun isHardSet(set: SetInput): Boolean {
+        // Et sæt betragtes som "hårdt", hvis RPE >= 7.0 (svarende til RIR <= 3)
+        return set.isCompleted && (set.rpe ?: 0f) >= 7.0f
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\AnalyticsCalculator.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
+
+object AnalyticsCalculator {
+
+
+    // ✅ Centraliseret 1RM – RPE-justeret SSOT
+    fun calculateEstimated1RM(weight: Double, reps: Int, rpe: Float? = null): Double =
+        OneRMCalculator.estimate1RM(weight, reps, rpe)
+
+    // --- SOTA FATIGUE DETECTION ---
+    fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {
+        if (historicalE1RM <= 0) return FatigueStatus.NEUTRAL
+        val percentage = (currentE1RM / historicalE1RM)
+        return when {
+            percentage < 0.93 -> FatigueStatus.CRITICAL // Over 7% fald
+            percentage < 0.97 -> FatigueStatus.WARNING  // 3-7% fald
+            else -> FatigueStatus.NEUTRAL
+        }
+    }
+
+    enum class FatigueStatus { NEUTRAL, WARNING, CRITICAL }
+
+
+
+
+
+
+
+    data class SessionSummary(
+        val durationMinutes: Long,
+        val totalTonnage: Double,
+        val rpeCompliancePercent: Int,
+        val prsBroken: Int,
+        val topLiftName: String?,
+        val topLiftDelta: Double?
+    )
+
+    /**
+     * Calculates post-session performance snapshot for experienced lifters.
+     * Optimized for sub-100ms execution on mid-tier devices.
+     *
+     * @param exercises List of ExerciseWithSets with completed sets
+     * @param startTimeMillis Session start timestamp
+     * @return SessionSummary with key performance metrics
+     */
+    fun calculateSessionSummary(
+        exercises: List<ExerciseWithSets>,
+        startTimeMillis: Long
+    ): SessionSummary {
+        val durationMinutes = maxOf(1L, (System.currentTimeMillis() - startTimeMillis) / 60_000)
+
+        var totalTonnage = 0.0
+        var compliantSets = 0
+        var totalSetsWithRpe = 0
+        var prCount = 0
+        var bestDelta = -999.0
+        var bestLiftName: String? = null
+
+        exercises.forEach { item ->
+            // 1. Tonnage (completed sets only)
+            totalTonnage += item.sets
+                .filter { it.isCompleted }
+                .sumOf { it.volume }
+
+            // 2. RPE Compliance – tilpasset til HIT‑løftere (RPE 8–10)
+            val targetRpe = item.exercise.targetRpe ?: 8.0f
+            val allowedDeviation = if (targetRpe >= 9.0f) 0.5f else 1.0f
+
+            item.sets.filter { it.isCompleted && !it.isAutoGenerated }.forEach { set ->
+                if (set.rpe != null) {
+                    totalSetsWithRpe++
+                    val deviation = kotlin.math.abs(set.rpe - targetRpe)
+                    if (deviation <= allowedDeviation) compliantSets++
+                }
+            }
+            // 3. PR Tracking
+            if (item.isPrInSession) prCount++
+
+            // 4. Top Lift Delta (best e1RM improvement vs historical)
+            val sessionMaxE1RM = item.sets
+                .filter { it.isCompleted }
+                .maxOfOrNull { it.estimated1RM } ?: 0.0
+
+            if (sessionMaxE1RM > 0 && item.historicalBest1RM > 0) {
+                val delta = sessionMaxE1RM - item.historicalBest1RM
+                if (delta > bestDelta) {
+                    bestDelta = delta
+                    bestLiftName = item.template?.name
+                }
+            }
+        }
+
+
+        val compliancePercent = if (totalSetsWithRpe > 0) {
+            (compliantSets * 100) / totalSetsWithRpe
+        } else {
+            100
+        }
+
+        return SessionSummary(
+            durationMinutes = durationMinutes,
+            totalTonnage = totalTonnage,
+            rpeCompliancePercent = compliancePercent,
+            prsBroken = prCount,
+            topLiftName = bestLiftName,
+            topLiftDelta = if (bestDelta > -999.0) bestDelta else null
+        )
+    }
+}
+
