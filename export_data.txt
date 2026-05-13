@@ -3,19 +3,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\local\WorkoutDao.kt
 ================================================================================
 package com.example.mymenuapp.data.local
 
-import androidx.room.Dao
-import androidx.room.Embedded
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Relation
-import androidx.room.Transaction
-import androidx.room.Update
-import com.example.mymenuapp.data.models.PlannedExercise
-import com.example.mymenuapp.data.models.PlannedWorkout
-import com.example.mymenuapp.data.models.SetInput
-import kotlinx.coroutines.flow.Flow
-import java.time.LocalDate
 
 // ─────────────────────────────────────────────────────────
 // 1. RELATION POJO (Ligger KORREKT uden for selve DAO'en)
@@ -559,14 +546,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\local\ExerciseDao.kt
 ================================================================================
 package com.example.mymenuapp.data.local
 
-import androidx.room.Dao
-import androidx.room.Embedded
-import androidx.room.Ignore
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import com.example.mymenuapp.data.models.Exercise
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ExerciseDao {
@@ -650,11 +629,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\local\AnalyticsDao.kt
 ================================================================================
 package com.example.mymenuapp.data.local
 
-import androidx.room.ColumnInfo
-import androidx.room.Dao
-import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
-import java.time.LocalDate
 
 @Dao
 interface AnalyticsDao {
@@ -1048,12 +1022,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\local\MuscleGroupTargetDao.kt
 // data/local/MuscleGroupTargetDao.kt
 package com.example.mymenuapp.data.local
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import com.example.mymenuapp.data.models.MuscleGroupTarget
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MuscleGroupTargetDao {
@@ -1072,26 +1040,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\repository\LoggingRepository.k
 ================================================================================
 package com.example.mymenuapp.data.repository
 
-import androidx.room.withTransaction
-import com.example.mymenuapp.data.local.AppDatabase
-import com.example.mymenuapp.data.local.ExerciseDao
-import com.example.mymenuapp.data.local.ExerciseOrderUpdate
-import com.example.mymenuapp.data.local.PlannedExerciseWithSets
-import com.example.mymenuapp.data.local.ProgramDao
-import com.example.mymenuapp.data.local.WorkoutDao
-import com.example.mymenuapp.data.models.PlannedExercise
-import com.example.mymenuapp.data.models.PlannedWorkout
-import com.example.mymenuapp.data.models.SetInput
-import com.example.mymenuapp.domain.ProgressionEngine
-import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.domain.SetMetricsCalculator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.time.LocalDate
-import javax.inject.Inject
-import javax.inject.Named
-import javax.inject.Singleton
 
 
 @Singleton
@@ -1592,16 +1540,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\repository\TrainingProgramRepo
 ================================================================================
 package com.example.mymenuapp.data.repository
 
-import com.example.mymenuapp.data.local.ProgramDao
-import com.example.mymenuapp.data.models.Exercise
-import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class TrainingProgramRepository @Inject constructor(
@@ -1652,11 +1590,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\repository\ExerciseRepository.
 ================================================================================
 package com.example.mymenuapp.data.repository
 
-import com.example.mymenuapp.data.local.ExerciseDao
-import com.example.mymenuapp.data.models.Exercise
-import kotlinx.coroutines.flow.Flow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class ExerciseRepository @Inject constructor(
@@ -1700,24 +1633,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\repository\UserPreferencesRepo
 ================================================================================
 package com.example.mymenuapp.data.repository
 
-import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.doublePreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import java.time.LocalDate
-import javax.inject.Inject
-import javax.inject.Singleton
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
@@ -1814,14 +1729,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\models\MuscleGroupTargetReposi
 // data/repository/MuscleGroupTargetRepository.kt
 package com.example.mymenuapp.data.repository
 
-import com.example.mymenuapp.data.local.MuscleGroupTargetDao
-import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.data.models.MuscleGroupTarget
-import com.example.mymenuapp.data.models.getDefaultTarget
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class MuscleGroupTargetRepository @Inject constructor(
@@ -1855,27 +1762,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\repository\AnalyticsRepository
 ================================================================================
 package com.example.mymenuapp.data.repository
 
-import com.example.mymenuapp.data.local.AnalyticsChunk
-import com.example.mymenuapp.data.local.AnalyticsDao
-import com.example.mymenuapp.data.local.ExerciseAggregate
-import com.example.mymenuapp.data.local.FatigueTrendPoint
-import com.example.mymenuapp.data.local.PeriodSummaryStats
-import com.example.mymenuapp.data.local.WorkoutAggregate
-import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
-import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.data.models.PlannedExercise
-import com.example.mymenuapp.data.models.PlannedWorkout
-import com.example.mymenuapp.data.models.SetInput
-import com.example.mymenuapp.domain.OneRMCalculator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import javax.inject.Inject
-import javax.inject.Singleton
 
 
 data class Scored1RMPoint(
@@ -2314,34 +2200,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\local\AppDatabase.kt
 ================================================================================
 package com.example.mymenuapp.data.local
 
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
-import com.example.mymenuapp.data.local.migrations.MIGRATION_10_11
-import com.example.mymenuapp.data.local.migrations.MIGRATION_11_12
-import com.example.mymenuapp.data.local.migrations.MIGRATION_12_13
-import com.example.mymenuapp.data.local.migrations.MIGRATION_13_14
-import com.example.mymenuapp.data.local.migrations.MIGRATION_14_15
-import com.example.mymenuapp.data.local.migrations.MIGRATION_15_16
-import com.example.mymenuapp.data.local.migrations.MIGRATION_16_17
-import com.example.mymenuapp.data.local.migrations.MIGRATION_17_18
-import com.example.mymenuapp.data.local.migrations.MIGRATION_18_19
-import com.example.mymenuapp.data.local.migrations.MIGRATION_19_20
-import com.example.mymenuapp.data.local.migrations.MIGRATION_20_21
-import com.example.mymenuapp.data.local.migrations.MIGRATION_7_8
-import com.example.mymenuapp.data.local.migrations.MIGRATION_8_9
-import com.example.mymenuapp.data.local.migrations.MIGRATION_9_10
-import com.example.mymenuapp.data.models.DeloadModifier
-import com.example.mymenuapp.data.models.DeloadSuggestion
-import com.example.mymenuapp.data.models.Exercise
-import com.example.mymenuapp.data.models.ExerciseSlot
-import com.example.mymenuapp.data.models.MuscleGroupTarget
-import com.example.mymenuapp.data.models.PlannedExercise
-import com.example.mymenuapp.data.models.PlannedWorkout
-import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.RpeTrend
-import com.example.mymenuapp.data.models.SetInput
-import com.example.mymenuapp.data.models.WorkoutDayTemplate
 
 @Database(
     entities = [
@@ -2386,11 +2244,6 @@ FIL: app\src\main\java\com\example\mymenuapp\data\local\Converters.kt
 ================================================================================
 package com.example.mymenuapp.data.local
 
-import androidx.room.TypeConverter
-import com.example.mymenuapp.data.models.EquipmentType
-import com.example.mymenuapp.data.models.MuscleGroup
-import java.time.Instant
-import java.time.LocalDate
 
 class Converters {
 

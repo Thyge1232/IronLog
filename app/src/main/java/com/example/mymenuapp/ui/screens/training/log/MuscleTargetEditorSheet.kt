@@ -45,7 +45,6 @@ fun MuscleTargetEditorSheet(
 ) {
     val haptic = LocalHapticFeedback.current
 
-    // Local state holder baselines (redigerbare)
     val targetsState = remember {
         mutableStateMapOf<MuscleGroup, Int>().apply {
             MuscleGroup.entries.forEach { muscle ->

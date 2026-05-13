@@ -3,8 +3,6 @@ FIL: app\src\main\java\com\example\mymenuapp\domain\ProgressionEngine.kt
 ================================================================================
 package com.example.mymenuapp.domain
 
-import kotlin.math.ceil
-import kotlin.math.floor
 
 data class TopSetData(
     val weight: Double,
@@ -223,13 +221,6 @@ FIL: app\src\main\java\com\example\mymenuapp\domain\TimerManager.kt
 ================================================================================
 package com.example.mymenuapp.domain
 
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 data class TimerState(
     val isRunning: Boolean = false,
@@ -282,7 +273,6 @@ FIL: app\src\main\java\com\example\mymenuapp\domain\HardSetConstants.kt
 ================================================================================
 package com.example.mymenuapp.domain
 
-import com.example.mymenuapp.data.models.SetInput
 
 object HardSetConstants {
     fun isHardSet(set: SetInput): Boolean {
@@ -296,7 +286,6 @@ FIL: app\src\main\java\com\example\mymenuapp\domain\AnalyticsCalculator.kt
 ================================================================================
 package com.example.mymenuapp.domain
 
-import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 
 object AnalyticsCalculator {
 

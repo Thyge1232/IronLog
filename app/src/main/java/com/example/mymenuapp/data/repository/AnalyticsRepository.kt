@@ -1,5 +1,6 @@
 package com.example.mymenuapp.data.repository
 
+import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -50,7 +51,7 @@ enum class StagnationStatus {
     NO_DATA,
     INSUFFICIENT_DATA
 }
-
+@Immutable
 data class MuscleVolumeStats(
     val muscleGroup: MuscleGroup,
     val hardSets: Int,

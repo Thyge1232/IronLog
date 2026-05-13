@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,6 +54,8 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -60,14 +63,15 @@ import java.util.Locale
 const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
 
+@Immutable
 data class WorkoutPageState(
     val date: LocalDate,
     val isLoading: Boolean = true,
     val workout: com.example.mymenuapp.data.models.PlannedWorkout? = null,
-    val exercises: List<ExerciseWithSets> = emptyList(),
+    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(), // ← fix
     val totalVolume: Double = 0.0,
     val hasWorkout: Boolean = false,
-    val loadedAt: Long = 0L   // ← default 0 = tom state; sæt kun ved faktisk load
+    val loadedAt: Long = 0L
 ) {
     companion object {
         fun loading(date: LocalDate) = WorkoutPageState(date = date, isLoading = true, loadedAt = System.currentTimeMillis())

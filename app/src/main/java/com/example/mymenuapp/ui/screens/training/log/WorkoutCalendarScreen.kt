@@ -40,6 +40,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,7 @@ fun WorkoutCalendarScreen(
 
     val haptic = LocalHapticFeedback.current
     val activeInput by viewModel.activeInput.collectAsStateWithLifecycle()
+    val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle() // ← tilføj her
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -100,7 +102,7 @@ fun WorkoutCalendarScreen(
     }
 
     val anchorDate = remember { LocalDate.now() }
-
+    val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     val initialPage = remember(initialDate) {
         val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
         (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)
@@ -355,7 +357,7 @@ fun WorkoutCalendarScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(1.dp) // "Celle"-separation
                         ) {
-                            items(state.muscleVolumes) { vol ->
+                            items(muscleVolumes) { vol ->
                                 VolumeChip(vol)
                             }
                         }
@@ -381,7 +383,10 @@ fun WorkoutCalendarScreen(
                     beyondViewportPageCount = 2
                 ) { page ->
                     val pageDate = pageToDate(page)
-                    val ps = state.pageCache[pageDate] ?: WorkoutPageState.loading(pageDate)
+                    val ps by remember(pageDate) {
+                    derivedStateOf { state.pageCache[pageDate] ?: WorkoutPageState.loading(pageDate) }
+                }
+
                     val pageIsToday = pageDate == today
                     val pageIsFuture = pageDate.isAfter(today)
 
@@ -456,7 +461,7 @@ fun WorkoutCalendarScreen(
                                 WorkoutSessionScreen(
                                     pageState = ps,
                                     isToday = pageIsToday,
-                                    activeFocusTarget = state.activeFocusTarget,
+                                    activeFocusTarget = activeFocusTarget,
                                     activeInput = activeInput,
                                     onCellTap = { exId, setId, type, valStr ->
                                         viewModel.setActiveInput(exId, setId, type, valStr)

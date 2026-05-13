@@ -1,8 +1,9 @@
 package com.example.mymenuapp.data.models
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-
+@Immutable
 @Entity(tableName = "exercises")
 data class Exercise(
     @PrimaryKey val id: Long,
