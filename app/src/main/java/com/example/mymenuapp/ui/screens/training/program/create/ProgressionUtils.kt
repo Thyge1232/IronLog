@@ -77,11 +77,3 @@ fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
     }
 }
 
-fun buildSummaryText(strategy: ProgressionStrategy.RpeAuto): String {
-    return if (strategy.backoffSetCount == 0 || strategy.backoffPercentage <= 0f) {
-        "⚡ RPE ${strategy.targetRpe} · Straight Sets"
-    } else {
-        val backoffPercent = ((1 - strategy.backoffPercentage) * 100).toInt()
-        "⚡ RPE ${strategy.targetRpe} · ${strategy.backoffSetCount}×${strategy.targetReps} @ -$backoffPercent%"
-    }
-}

@@ -1,0 +1,924 @@
+﻿================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\log\WorkoutCalendarScreen.kt
+================================================================================
+package com.example.mymenuapp.ui.screens.training.log
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WorkoutCalendarScreen(
+    initialDate: LocalDate,
+    viewModel: WorkoutSessionViewModel,
+    onNavigateToSwap: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    val scope = rememberCoroutineScope()
+
+    val haptic = LocalHapticFeedback.current
+    val activeInput by viewModel.activeInput.collectAsStateWithLifecycle()
+    val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle() // ← tilføj her
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
+
+    val today by viewModel.reactiveToday.collectAsStateWithLifecycle()
+    val hiddenMuscleGroups by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshToday()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val anchorDate = remember { LocalDate.now() }
+    val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
+    val initialPage = remember(initialDate) {
+        val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
+        (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage) { PAGER_PAGE_COUNT }
+
+    fun pageToDate(page: Int): LocalDate = anchorDate.plusDays((page - PAGER_CENTER).toLong())
+
+    val currentPageDate = pageToDate(pagerState.currentPage)
+
+
+// Undo snackbar – behold denne
+    LaunchedEffect(state.showUndoSnackbar) {
+        if (state.showUndoSnackbar && state.deletedExerciseId != null) {
+            val result = snackbarHostState.showSnackbar(
+                message = "Exercise deleted",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            when (result) {
+                SnackbarResult.ActionPerformed -> viewModel.undoDeleteExercise()
+                SnackbarResult.Dismissed -> viewModel.dismissUndoSnackbar()
+            }
+        }
+    }
+
+// Fusioneret settledPage – behold kun denne
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
+            val current = pageToDate(page)
+            val ps = state.pageCache[current] ?: WorkoutPageState.loading(current)
+            val active =
+                ps.workout != null && ps.exercises.isNotEmpty() && ps.workout?.isCompleted != true
+            viewModel.setBottomNavVisible(!(active && current == today))
+            viewModel.clearActiveInput()
+            viewModel.setCurrentPageDate(current)   // ← NYT
+
+
+            val visibleDates = setOf(pageToDate(page - 1), current, pageToDate(page + 1))
+            viewModel.preloadDates(visibleDates)
+        }
+    }
+
+// Scroll til i dag – behold denne
+    LaunchedEffect(Unit) {
+        viewModel.scrollToToday.collect {
+            scope.launch { pagerState.animateScrollToPage(PAGER_CENTER) }
+        }
+    }
+
+    var showCopyDatePicker by remember { mutableStateOf(false) }
+    var copyTargetDate by remember { mutableStateOf<LocalDate?>(null) }
+    val copyDatePickerState = rememberDatePickerState()
+    var showTemplatePicker by remember { mutableStateOf(false) }
+    var templateTargetDate by remember { mutableStateOf<LocalDate?>(null) }
+    var showExercisePicker by remember { mutableStateOf(false) }
+    var exercisePickerTargetDate by remember { mutableStateOf<LocalDate?>(null) }
+
+    // Sheets og pickers
+    if (showExercisePicker) {
+        QuickExercisePickerSheet(
+            exercises = state.exercisePickerResults,
+            selectedIds = state.exercisePickerSelected,
+            searchQuery = state.exercisePickerQuery,
+            onSearchChange = { viewModel.filterExercisePicker(it) },
+            onToggle = { viewModel.toggleExercisePicker(it) },
+            onConfirm = {
+                exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
+                showExercisePicker = false
+            },
+            onDismiss = { showExercisePicker = false })
+    }
+    if (showTemplatePicker) {
+        TemplatePickerBottomSheet(
+            programsWithDays = state.availableTemplatesByProgram,
+            onDismiss = { showTemplatePicker = false },
+            onSelect = { day ->
+                viewModel.requestCreateWorkoutFromTemplate(
+                    templateDayId = day.id, date = currentPageDate
+                )
+                showTemplatePicker = false
+            })
+    }
+    if (showCopyDatePicker) {
+        DatePickerDialog(onDismissRequest = {
+            showCopyDatePicker = false
+            copyTargetDate = null
+        }, confirmButton = {
+            TextButton(onClick = {
+                copyDatePickerState.selectedDateMillis?.let { millis ->
+                    val sourceDate =
+                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                    copyTargetDate?.let { target ->
+                        viewModel.copyWorkoutFromDate(sourceDate, target)
+                    }
+                }
+                showCopyDatePicker = false
+                copyTargetDate = null
+            }) { Text("Kopiér") }
+        }, dismissButton = {
+            TextButton(onClick = {
+                showCopyDatePicker = false
+                copyTargetDate = null
+            }) { Text("Annuller") }
+        }) { DatePicker(state = copyDatePickerState) }
+    }
+    if (showDatePicker) {
+        DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { millis ->
+                    val picked =
+                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked).toInt()
+                    scope.launch { pagerState.scrollToPage(target) }
+                }
+                showDatePicker = false
+            }) { Text("Choose") }
+        }, dismissButton = {
+            TextButton(onClick = { showDatePicker = false }) { Text("Annuller") }
+        }) { DatePicker(state = datePickerState) }
+    }
+    if (state.showTargetEditor) {
+        MuscleTargetEditorSheet(
+            currentBaselines = state.muscleGroupTargetBaselines,
+            effectiveTargets = state.muscleGroupTargets,
+            hiddenMuscles = hiddenMuscleGroups, // 👈 NY: Passeres fra opsamlet state
+            activeBlock = state.activeProgramPeriodization?.blockType,
+            onDismiss = { viewModel.closeTargetEditor() },
+            onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
+            onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) } // 👈 NY: ViewModel funktion
+        )
+    }
+    if (state.showTemplateOverwriteDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelOverwriteWorkout() },
+            title = { Text("Workout already exists") },
+            text = { Text("There is already a workout on this date. Replacing it will delete all logged sets. Continue?") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmOverwriteWorkout() }) {
+                    Text("Replace", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelOverwriteWorkout() }) {
+                    Text("Keep existing")
+                }
+            })
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize()
+
+    ) {
+        SnackbarHost(
+            hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        if (state.isSessionFinished && state.sessionSummary != null) {
+            val sessionDate = pageToDate(pagerState.currentPage)
+            val sessionIsToday = sessionDate == today
+
+            PostSessionFlashScreen(
+                summary = state.sessionSummary!!,
+                isToday = sessionIsToday,
+                activePeriodization = state.activeProgramPeriodization,
+                onAdvanceWeek = { viewModel.advanceToNextWeek() },
+                onExport = { viewModel.exportSessionData() },
+                onDone = { viewModel.dismissSessionSummary() })
+        } else {
+            if (state.showSurvey) {
+                PostWorkoutSurveyDialog(
+                    onDismiss = { viewModel.closeSurvey() },
+                    onSubmit = { sleep, stress, rpe ->
+                        viewModel.finishWorkout(
+                            date = currentPageDate,
+                            sleep = sleep,
+                            stress = stress,
+                            fatigueRating = rpe
+                        )
+                    })
+            }
+
+            AnimatedVisibility(
+                visible = activeInput != null,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(10f),
+                enter = slideInVertically(initialOffsetY = { it }),
+                exit = slideOutVertically(targetOffsetY = { it })
+            ) {
+                activeInput?.let { input ->
+                    val contextStep = when (input.type) {
+                        AdjustType.WEIGHT -> "2.5"
+                        AdjustType.REPS -> "1"
+                        AdjustType.RPE -> "0.5"
+                    }
+                    CustomNumpad(
+                        config = NumpadConfig(
+                            decimalSeparatorEnabled = input.type != AdjustType.REPS,
+                            contextStepAdd = "+$contextStep",
+                            contextStepSub = "-$contextStep",
+                            showNextButton = true,
+                            showDoneButton = true,
+                            primaryColor = MaterialTheme.colorScheme.primary,
+                            onKeyPress = viewModel::onNumpadKey,               // ✅ matcher nu ViewModel
+                            onBackspace = viewModel::onNumpadBackspace,
+                            onContextAdd = viewModel::onContextAdd,
+                            onContextSub = viewModel::onContextSub,
+                            onNext = { viewModel.onNumpadNext(currentPageDate) }, // ✅ dato medsendes
+                            onDone = {
+                                viewModel.commitActiveInput(currentPageDate)
+                                viewModel.clearActiveInput()
+                            }), modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+            }
+
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Volume Header – vises kun når workout IKKE er aktiv
+                //if (!hasActiveWorkout) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                    shadowElevation = 1.dp
+                ) {
+                    Column {
+                        // Titel og Tune-knap (behold padding her for læsbarhed)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Weekly Volume",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                            IconButton(
+                                onClick = { viewModel.openTargetEditor() },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Tune,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        // SCROLLBAR (0 padding i siderne for edge-to-edge effekt)
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(1.dp) // "Celle"-separation
+                        ) {
+                            items(muscleVolumes) { vol ->
+                                VolumeChip(vol)
+                            }
+                        }
+                    }
+                }
+                // DateStrip – altid synlig
+                DateStrip(
+                    today = today,              // 🆕 – allerede collectet øverst i composablen
+                    selectedDate = pageToDate(pagerState.currentPage),
+                    onDateSelected = { selectedDate ->
+                        val targetPage =
+                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
+                        scope.launch { pagerState.animateScrollToPage(targetPage) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                    beyondViewportPageCount = 2
+                ) { page ->
+                    val pageDate = pageToDate(page)
+                    val ps by remember(pageDate) {
+                        derivedStateOf {
+                            state.pageCache[pageDate] ?: WorkoutPageState.loading(
+                                pageDate
+                            )
+                        }
+                    }
+
+                    val pageIsToday = pageDate == today
+                    val pageIsFuture = pageDate.isAfter(today)
+
+                    val displayMode =
+                        remember(ps.isLoading, ps.workout, ps.exercises.isEmpty(), pageIsFuture) {
+                            when {
+                                ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
+                                ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
+                                ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
+                                else -> "ACTIVE"
+                            }
+                        }
+
+                    AnimatedContent(
+                        targetState = displayMode,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "pageContent"
+                    ) { mode ->
+                        when (mode) {
+                            "LOADING" -> {
+                                Box(
+                                    Modifier.fillMaxSize(), contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+
+                            "PAST_EMPTY" -> {
+                                NoWorkoutContent(date = pageDate, isToday = pageIsToday, onStart = {
+                                    val templateId = state.nextDayTemplateId
+                                    if (templateId != null) {
+                                        viewModel.requestCreateWorkoutFromTemplate(
+                                            templateId, pageDate
+                                        )
+                                    } else {
+                                        exercisePickerTargetDate = pageDate
+                                        viewModel.loadExercisesForPicker()
+                                        showExercisePicker = true
+                                    }
+                                }, onImportFromProgram = {
+                                    templateTargetDate = pageDate
+                                    viewModel.loadAllTemplateDays()
+                                    showTemplatePicker = true
+                                }, onCopyFromHistory = {
+                                    copyTargetDate = pageDate
+                                    showCopyDatePicker = true
+                                })
+                            }
+
+                            "FUTURE_EMPTY" -> {
+                                val formattedDate =
+                                    pageDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+                                FutureEmptySessionScreen(
+                                    date = formattedDate,
+                                    programName = null,
+                                    onImportFromProgram = {
+                                        templateTargetDate = pageDate
+                                        viewModel.loadAllTemplateDays()
+                                        showTemplatePicker = true
+                                    },
+                                    onCopyFromHistory = {
+                                        copyTargetDate = pageDate
+                                        showCopyDatePicker = true
+                                    },
+                                    onBuildFromScratch = {
+                                        exercisePickerTargetDate = pageDate
+                                        viewModel.loadExercisesForPicker()
+                                        showExercisePicker = true
+                                    })
+                            }
+
+                            "ACTIVE" -> {
+                                WorkoutSessionScreen(
+                                    pageState = ps,
+                                    isToday = pageIsToday,
+                                    activeFocusTarget = activeFocusTarget,
+                                    activeInput = activeInput,
+                                    onCellTap = { exId, setId, type, valStr ->
+                                        viewModel.setActiveInput(exId, setId, type, valStr)
+                                    },
+                                    barbellWeight = state.barbellWeight,
+                                    restTimerDuration = state.restTimerDuration,
+                                    onEmptyAction = { action ->
+                                        when (action) {
+                                            is EmptyWorkoutAction.ImportTemplate -> {
+                                                templateTargetDate = action.date
+                                                viewModel.loadAllTemplateDays()
+                                                showTemplatePicker = true
+                                            }
+
+                                            is EmptyWorkoutAction.CopyHistory -> {
+                                                copyTargetDate = action.date
+                                                showCopyDatePicker = true
+                                            }
+
+                                            is EmptyWorkoutAction.BuildScratch -> {
+                                                exercisePickerTargetDate = action.date
+                                                viewModel.loadExercisesForPicker()
+                                                showExercisePicker = true
+                                            }
+                                        }
+                                    },
+                                    onLogSet = { setId, isCompleted ->
+                                        viewModel.toggleSetCompleted(
+                                            setId, isCompleted, pageDate
+                                        )
+                                        if (isCompleted) haptic.performHapticFeedback(
+                                            HapticFeedbackType.LongPress
+                                        )
+                                    },
+                                    onUpdateSet = { setId, weight, reps, rpe ->
+                                        viewModel.updateSetAtomically(
+                                            setId, weight, reps, rpe, pageDate
+                                        )
+                                    },
+                                    onSwap = { onNavigateToSwap(it) },
+                                    onChangeBarbell = { viewModel.setBarbellWeight(it) },
+                                    onAddSet = { viewModel.addSet(it, pageDate) },
+                                    onDeleteSet = { setId ->
+                                        viewModel.onDeleteSet(
+                                            setId, pageDate
+                                        )
+                                    },
+                                    onDeleteExercise = { id ->
+                                        viewModel.deleteExercise(
+                                            id, pageDate
+                                        )
+                                    },
+                                    onReorder = { exercises ->
+                                        viewModel.reorderExercises(
+                                            exercises, pageDate
+                                        )
+                                    })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\log\WorkoutSessionScreen.kt
+================================================================================
+package com.example.mymenuapp.ui.screens.training.log
+
+
+sealed interface EmptyWorkoutAction {
+    data class ImportTemplate(val date: LocalDate) : EmptyWorkoutAction
+    data class CopyHistory(val date: LocalDate) : EmptyWorkoutAction
+    data class BuildScratch(val date: LocalDate) : EmptyWorkoutAction
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WorkoutSessionScreen(
+    pageState: WorkoutPageState,
+    activeFocusTarget: FocusTarget?,
+    isToday: Boolean,
+    restTimerDuration: Int,
+    barbellWeight: Double,
+    activeInput: ActiveInputTarget?,
+    onCellTap: (Long, Long, AdjustType, String) -> Unit,
+    onEmptyAction: (EmptyWorkoutAction) -> Unit,
+    onLogSet: (Long, Boolean) -> Unit,
+    onUpdateSet: (setId: Long, weight: Double, reps: Int, rpe: Float?) -> Unit,
+    onSwap: (Long) -> Unit,
+    onChangeBarbell: (Double) -> Unit,
+    onAddSet: (Long) -> Unit,
+    onDeleteSet: (Long) -> Unit,
+    onDeleteExercise: (Long) -> Unit,
+    onReorder: (List<ExerciseWithSets>) -> Unit
+) {
+    val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+
+    val exercises = remember(pageState.date) {
+        mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
+    }
+
+    val lazyListState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(
+        lazyListState = lazyListState,
+        onMove = { from, to ->
+            // FIX: kun lokal mutation under drag — ingen VM-kald pr. frame
+            exercises.add(to.index, exercises.removeAt(from.index))
+        }
+    )
+
+    // FIX: Kald onReorder én gang ved drag-end via isAnyItemDragging-transition
+    LaunchedEffect(reorderState) {
+        snapshotFlow { reorderState.isAnyItemDragging }
+            .distinctUntilChanged()
+            .drop(1) // spring initial false-emission over
+            .collect { isDragging ->
+                if (!isDragging) onReorder(exercises.toList())
+            }
+    }
+
+    LaunchedEffect(pageState.exercises) {
+        val newItems = pageState.exercises
+        if (exercises.size != newItems.size ||
+            exercises.indices.any { i -> exercises[i].clientId != newItems[i].clientId }
+        ) {
+            Snapshot.withMutableSnapshot {
+                exercises.clear()
+                exercises.addAll(newItems)
+            }
+        } else {
+            Snapshot.withMutableSnapshot {
+                newItems.forEachIndexed { i, item ->
+                    if (exercises[i] !== item) exercises[i] = item
+                }
+            }
+        }
+    }
+
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = if (activeInput != null) {
+        if (imeBottom > 0.dp) imeBottom else 280.dp
+    } else 16.dp
+    val density = LocalDensity.current
+    val focusScrollOffsetPx = remember { with(density) { -150.dp.toPx().toInt() } }
+
+    LaunchedEffect(activeInput) {
+        val exerciseId = activeInput?.exerciseId ?: return@LaunchedEffect
+        val targetClientId = exercises.find { it.exercise.id == exerciseId }?.clientId
+        if (targetClientId != null && expandedStates[targetClientId] != true) {
+            expandedStates[targetClientId] = true
+        }
+        val index = exercises.indexOfFirst { it.exercise.id == exerciseId }
+        if (index != -1) {
+            lazyListState.animateScrollToItem(index = index, scrollOffset = -100)
+        }
+    }
+
+    LaunchedEffect(activeFocusTarget) {
+        val target = activeFocusTarget ?: return@LaunchedEffect
+        if (activeInput != null) return@LaunchedEffect
+        val targetClientId = exercises.find { it.exercise.id == target.exerciseId }?.clientId
+        if (targetClientId != null && expandedStates[targetClientId] != true) {
+            expandedStates[targetClientId] = true
+        }
+        val index = withTimeoutOrNull(300L) {
+            snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
+                .first { it != -1 }
+        }
+        if (index != null && !lazyListState.isScrollInProgress) {
+            lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        when {
+            pageState.exercises.isEmpty() && pageState.isLoading -> Box(Modifier.fillMaxSize())
+            pageState.exercises.isEmpty() -> EmptyWorkoutContent(
+                date = pageState.date,
+                onAction = onEmptyAction
+            )
+            else -> {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        bottom = bottomPadding,
+                        start = 8.dp,
+                        end = 8.dp,
+                        top = 2.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(exercises, key = { it.clientId }) { item ->
+                        val clientId = item.clientId
+                        val exerciseId = item.exercise.id
+                        val isExpanded = expandedStates[clientId] ?: false
+
+                        ReorderableItem(reorderState, key = item.clientId) { isDragging ->
+                            ExerciseGridCard(
+                                item = item,
+                                isExpanded = isExpanded,
+                                onToggleExpand = { expanded ->
+                                    expandedStates[clientId] = expanded
+                                },
+                                activeInput = activeInput,
+                                activeFocusTarget = activeFocusTarget,
+                                onCellTap = onCellTap,
+                                barbellWeight = barbellWeight,
+                                onLogSet = onLogSet,
+                                onUpdateSet = onUpdateSet,
+                                onSwap = { onSwap(exerciseId) },
+                                onChangeBarbell = onChangeBarbell,
+                                onAddSet = { onAddSet(exerciseId) },
+                                onDeleteSet = onDeleteSet,
+                                onDeleteExercise = {
+                                    expandedStates.remove(clientId)
+                                    onDeleteExercise(exerciseId)
+                                },
+                                dragHandle = {
+                                    Icon(
+                                        Icons.Default.DragHandle,
+                                        contentDescription = null,
+                                        modifier = Modifier.draggableHandle(),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                isDragging = isDragging
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyWorkoutContent(
+    date: LocalDate,
+    onAction: (EmptyWorkoutAction) -> Unit
+) {
+    EmptyStateLayout(
+        title = "Workout is empty",
+        subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+        primaryButtonText = "Add Exercise",
+        onPrimaryClick = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
+        secondaryButton1Text = "Copy from History",
+        onSecondary1Click = { onAction(EmptyWorkoutAction.CopyHistory(date)) },
+        secondaryButton2Text = "Import Template",
+        onSecondary2Click = { onAction(EmptyWorkoutAction.ImportTemplate(date)) }
+    )
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\nav\IronLogScaffold.kt
+================================================================================
+package com.example.mymenuapp.nav
+
+
+@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IronLogScaffold(navController: NavHostController) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+
+    val isOnLogScreen = currentDestination?.hasRoute(Screen.WorkoutUnified::class) == true
+
+    val logViewModel: WorkoutSessionViewModel? = if (isOnLogScreen) {
+        navBackStackEntry?.let { hiltViewModel<WorkoutSessionViewModel>(it) }
+    } else null
+
+    val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
+        .collectAsStateWithLifecycle(initialValue = true)
+
+    val state by (logViewModel?.state ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+
+    val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+
+    val today by (logViewModel?.reactiveToday ?: kotlinx.coroutines.flow.flowOf(LocalDate.now()))
+        .collectAsStateWithLifecycle(initialValue = LocalDate.now())
+
+    val hasActiveWorkout = state?.let { st ->
+        val page = st.pageCache[today]
+        page != null && page.workout != null && page.exercises.isNotEmpty()
+    } ?: false
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            if (isOnLogScreen && logViewModel != null) {
+                val today = LocalDate.now()
+                val periodization = state?.activeProgramPeriodization
+
+                TopAppBar(
+                    modifier = Modifier.height(50.dp),
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    title = {
+                        Column(
+                            modifier = Modifier.padding(top = 4.dp, bottom = 0.dp)
+                        ) {
+                            if (hasActiveWorkout) {
+                                Text(
+                                    "WORKOUT",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black,
+                                    lineHeight = 16.sp
+                                )
+                                if (periodization != null) {
+                                    Text(
+                                        text = "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekNumber})",
+                                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                            } else {
+                                Column(modifier = Modifier.padding(bottom = 0.dp)) {
+                                    if (periodization != null) {
+                                        Text(
+                                            periodization.programName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            lineHeight = 18.sp
+                                        )
+                                        Text(
+                                            text = "${periodization.blockType.displayName} · Wk ${periodization.weekNumber} · 🎯 RPE ${periodization.blockType.baseRpe}",
+                                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Text("WORKOUT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    actions = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            // 3. Aligner knapperne vertikalt så de ikke svæver for højt
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) {
+                            if (hasActiveWorkout) {
+                                timerState?.let { ts ->
+                                    TimerChip(
+                                        seconds = if (ts.isRunning) ts.secondsRemaining else -1,
+                                        isRunning = ts.isRunning,
+                                        onClick = {},
+                                        onDurationSelected = { seconds -> logViewModel.startRestTimer(seconds) },
+                                        onSkip = { logViewModel.timerManager.skipTimer() }
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { logViewModel.openSurvey() },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                                ) {
+                                    Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                }
+                            } else {
+                                IconButton(onClick = { logViewModel.requestScrollToToday() }) {
+                                    Icon(Icons.Default.Today, contentDescription = null)
+                                }
+                                IconButton(onClick = { /* Picker */ }) {
+                                    Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                                }
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+            }
+        },
+            bottomBar = {
+                if (showBottomBar) {
+                    NavigationBar {
+                        bottomNavItems.forEach { item ->
+                            val isSelected = currentDestination?.hierarchy?.any {
+                                it.hasRoute(item.graphClass)
+                            } == true
+
+                            NavigationBarItem(
+                                selected = isSelected,
+                                label = { Text(item.label) },
+                                icon = { Icon(item.icon, contentDescription = item.label) },
+                                onClick = {
+                                    if (isSelected) {
+                                        val isAtRoot =
+                                            currentDestination?.hasRoute(item.rootDestination) == true
+                                        if (!isAtRoot) {
+                                            navController.popBackStack(
+                                                item.rootDestination,
+                                                inclusive = false
+                                            )
+                                        } else {
+                                            logViewModel?.requestScrollToTop()
+                                        }
+                                    } else {
+                                        navController.navigate(item.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            floatingActionButton = { /* FAB fjernet */ }
+            ) { innerPadding ->
+            TrainingProgramNavHost(
+                navController = navController,
+                modifier = Modifier.padding(innerPadding)
+            )
+        }
+        }
+
+        @Composable
+        private fun TimerChip(
+            seconds: Int,
+            isRunning: Boolean,
+            onClick: () -> Unit,
+            onDurationSelected: (Int) -> Unit,
+            onSkip: () -> Unit
+        ) {
+            val displayText = if (seconds >= 0) {
+                val mins = seconds / 60
+                val secs = seconds % 60
+                String.format("%02d:%02d", mins, secs)
+            } else "--:--"
+
+            var showMenu by remember { mutableStateOf(false) }
+
+            Box {
+                Surface(
+                    onClick = { showMenu = true },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isRunning) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        if (isRunning) {
+                            val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+                            val scale by infiniteTransition.animateFloat(
+                                initialValue = 1f,
+                                targetValue = 1.3f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(800),
+                                    repeatMode = RepeatMode.Reverse
+                                ),
+                                label = "scale"
+                            )
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = displayText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    listOf(60, 90, 120, 180).forEach { sec ->
+                        DropdownMenuItem(
+                            text = { Text("${sec}s pause") },
+                            onClick = {
+                                onDurationSelected(sec)
+                                showMenu = false
+                            }
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Skip timer", color = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            onSkip()
+                            showMenu = false
+                        }
+                    )
+                }
+            }
+        }
+

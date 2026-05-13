@@ -23,7 +23,6 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.LoggingRepository.CreateSessionResult
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
-import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
@@ -222,8 +221,6 @@ class WorkoutSessionViewModel @Inject constructor(
     companion object {
         private const val MAX_PAGE_CACHE_SIZE = 30
         private const val TAG = "IronLog"
-
-
     }
 
     private val _reorderChannel =
