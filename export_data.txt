@@ -1641,7 +1641,8 @@ data class UserPreferences(
     val nextWorkoutIndex: Int,
     val hasSeenAiDisclaimer: Boolean,
     val barbellWeight: Double,
-    val isTimerSoundEnabled: Boolean = true
+    val isTimerSoundEnabled: Boolean = true,
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet() // 👈 Tilføjet
 )
 
 
@@ -1659,8 +1660,14 @@ class UserPreferencesRepository @Inject constructor(
     private val ANALYTICS_BASELINE_ACTIVE = booleanPreferencesKey("analytics_baseline_active")
     private val ANALYTICS_BASELINE_DATE = longPreferencesKey("analytics_baseline_date") // epoch day
 
+    private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
+
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
+        val hiddenSet = preferences[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
+        val hiddenMuscles = hiddenSet.mapNotNull {
+            runCatching { MuscleGroup.valueOf(it) }.getOrNull()
+        }.toSet()
         UserPreferences(
             startDate = dateString?.let { LocalDate.parse(it) },
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
@@ -1670,6 +1677,7 @@ class UserPreferencesRepository @Inject constructor(
 
 
         )
+
     }
 
     // Preferences Key
@@ -1677,6 +1685,17 @@ class UserPreferencesRepository @Inject constructor(
 
     fun getAiSelectedExercises(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+
+    suspend fun toggleMuscleVisibility(muscle: MuscleGroup) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
+            if (current.contains(muscle.name)) {
+                prefs[HIDDEN_MUSCLE_GROUPS_KEY] = current - muscle.name
+            } else {
+                prefs[HIDDEN_MUSCLE_GROUPS_KEY] = current + muscle.name
+            }
+        }
     }
 
     suspend fun saveAiSelectedExercises(ids: Set<Long>) {
@@ -1791,7 +1810,7 @@ enum class StagnationStatus {
     NO_DATA,
     INSUFFICIENT_DATA
 }
-
+@Immutable
 data class MuscleVolumeStats(
     val muscleGroup: MuscleGroup,
     val hardSets: Int,

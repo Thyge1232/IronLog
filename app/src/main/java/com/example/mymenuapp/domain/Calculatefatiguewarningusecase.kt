@@ -3,14 +3,6 @@ package com.example.mymenuapp.domain
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import javax.inject.Inject
 
-// FASE 2.2: Sammenligner sessionens højeste e1RM med historisk PR.
-// Returnerer FatigueWarning som UI bruger til border-farve på WorkoutUnifiedScreen.
-//
-// Grænseværdier (fra arkitekturdokument):
-//   3–7% fald  → WARNING  (orange border)
-//   >7% fald   → CRITICAL (rød border + advarselstekst)
-//   <3% fald   → NONE
-
 class CalculateFatigueWarningUseCase @Inject constructor(
     private val workoutRepository: WorkoutRepository
 ) {

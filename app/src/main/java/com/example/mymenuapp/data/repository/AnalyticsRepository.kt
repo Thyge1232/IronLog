@@ -24,12 +24,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 
-data class Scored1RMPoint(
-    val date: LocalDate,
-    val raw1RM: Double,
-    val smoothed1RM: Double,
-    val confidence: Float
-)
+
 
 data class PeriodComparison(
     val currentWorkouts: Int,
@@ -355,7 +350,6 @@ class AnalyticsRepository @Inject constructor(
 
             sets.forEach { set ->
                 val exercise = exerciseMap[set.exerciseId]
-                // Fallback: hvis muskelgrupper mangler, læg i CORE (undgå tomt heatmap)
                 val muscles = exercise?.primaryMuscles?.ifEmpty { listOf(MuscleGroup.CORE) }
                     ?: listOf(MuscleGroup.CORE)
 

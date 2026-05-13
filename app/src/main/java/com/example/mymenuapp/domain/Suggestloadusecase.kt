@@ -35,7 +35,6 @@ class SuggestLoadUseCase @Inject constructor(
 
         val maxWeight = pr * 1.10
 
-        // ✅ SSOT kald. Ingen manuel effectiveReps eller RIR-afrunding.
         val baseWeightRaw = OneRMCalculator.estimateLoad(pr, targetReps, targetRpe).coerceAtMost(maxWeight)
         val baseWeight = ProgressionEngine.floorToIncrement(baseWeightRaw, incrementKg)
 

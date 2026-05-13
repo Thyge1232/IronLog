@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.mymenuapp.data.models.MuscleGroup
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -26,7 +27,8 @@ data class UserPreferences(
     val nextWorkoutIndex: Int,
     val hasSeenAiDisclaimer: Boolean,
     val barbellWeight: Double,
-    val isTimerSoundEnabled: Boolean = true
+    val isTimerSoundEnabled: Boolean = true,
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet() // 👈 Tilføjet
 )
 
 
@@ -43,25 +45,43 @@ class UserPreferencesRepository @Inject constructor(
     private val BARBELL_WEIGHT_KEY = doublePreferencesKey("barbell_weight")
     private val ANALYTICS_BASELINE_ACTIVE = booleanPreferencesKey("analytics_baseline_active")
     private val ANALYTICS_BASELINE_DATE = longPreferencesKey("analytics_baseline_date") // epoch day
+    private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
+
+    private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
+        val hiddenSet = preferences[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
+        val hiddenMuscles = hiddenSet.mapNotNull {
+            runCatching { MuscleGroup.valueOf(it) }.getOrNull()
+        }.toSet()
+
         UserPreferences(
             startDate = dateString?.let { LocalDate.parse(it) },
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             barbellWeight = preferences[BARBELL_WEIGHT_KEY] ?: 20.0,
-            isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true   // <-- tilføj
-
-
+            isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
+            hiddenMuscleGroups = hiddenMuscles
         )
     }
 
     // Preferences Key
-    private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     fun getAiSelectedExercises(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+
+    suspend fun toggleMuscleVisibility(muscle: MuscleGroup) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
+            val newSet = if (current.contains(muscle.name)) {
+                current - muscle.name
+            } else {
+                current + muscle.name
+            }
+            prefs[HIDDEN_MUSCLE_GROUPS_KEY] = newSet
+        }
     }
 
     suspend fun saveAiSelectedExercises(ids: Set<Long>) {

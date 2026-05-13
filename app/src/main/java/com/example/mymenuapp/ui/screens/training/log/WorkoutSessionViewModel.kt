@@ -23,6 +23,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.LoggingRepository.CreateSessionResult
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
@@ -75,6 +76,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 data class MuscleVolume(
     val muscleGroup: MuscleGroup,
@@ -245,9 +247,12 @@ class WorkoutSessionViewModel @Inject constructor(
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
     private val _activeFocusTarget = MutableStateFlow<FocusTarget?>(null)
     val activeFocusTarget: StateFlow<FocusTarget?> = _activeFocusTarget.asStateFlow()
+    private val _muscleStats = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
+    private val _hiddenMuscleGroups = MutableStateFlow<Set<MuscleGroup>>(emptySet())
+    val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
+    private val _muscleVolumes = MutableStateFlow<ImmutableList<MuscleVolume>>(persistentListOf())
+    val muscleVolumes: StateFlow<ImmutableList<MuscleVolume>> = _muscleVolumes.asStateFlow()
 
-    private val _muscleVolumes = MutableStateFlow<List<MuscleVolume>>(emptyList())
-    val muscleVolumes: StateFlow<List<MuscleVolume>> = _muscleVolumes.asStateFlow()
     private val resolvedBackoffIds = ConcurrentHashMap<BackoffKey, Long>()
     private val pendingUpdates = ConcurrentHashMap<Long, DeferredSetUpdate>()
     private val pendingBackoffDeletes = ConcurrentHashMap.newKeySet<BackoffKey>()
@@ -373,8 +378,10 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefsRepository.userPreferencesFlow.collect { prefs ->
                 _state.update { it.copy(barbellWeight = prefs.barbellWeight) }
+                _hiddenMuscleGroups.value = prefs.hiddenMuscleGroups // 👈 Opdaterer separat flow
             }
         }
+
 
         viewModelScope.launch {
             val nextId = loggingRepository.getNextScheduledDayId()
@@ -413,31 +420,39 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            combine(
-                _state.map { it.currentPageDate.with(DayOfWeek.MONDAY) }.distinctUntilChanged(),
-                _state.map { it.muscleGroupTargets }.distinctUntilChanged(),
-                _state.map { it.muscleGroupTargetBaselines }.distinctUntilChanged()
-            ) { weekStart, targets, baselines -> Triple(weekStart, targets, baselines) }
-                .flatMapLatest { (weekStart, targets, baselines) ->
+            _state.map { it.currentPageDate.with(DayOfWeek.MONDAY) }
+                .distinctUntilChanged()
+                .flatMapLatest { weekStart ->
                     analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
-                        .map { stats ->
-                            val statsByMuscle = stats.associateBy { it.muscleGroup }
-                            val allMuscles = statsByMuscle.keys + targets.keys
-                            val isAuto = _state.value.activeProgramPeriodization
-                                ?.blockType?.volumeMultiplier?.let { it != 1.0f } ?: false
-                            allMuscles.map { muscle ->
-                                MuscleVolume(
-                                    muscleGroup = muscle,
-                                    hardSetsDone = statsByMuscle[muscle]?.hardSets ?: 0,
-                                    weeklyTarget = baselines[muscle] ?: getDefaultTarget(muscle), // ← baseline
-                                    isAutoAdjusted = isAuto
-                                )
-                            }.sortedByDescending { it.hardSetsDone }
-                        }
+                        .map { statsList -> statsList.associateBy({ it.muscleGroup }, { it.hardSets }) }
+                        .flowOn(Dispatchers.IO)
                 }
-                .collect { newVolumes ->
-            _muscleVolumes.value = newVolumes
+                .collect { statsMap -> _muscleStats.value = statsMap }
         }
+
+// UI-aggregator: 0-cost filtrering
+        viewModelScope.launch {
+            combine(
+                _muscleStats,
+                _state.map { it.muscleGroupTargets }.distinctUntilChanged(),
+                _state.map { it.activeProgramPeriodization?.blockType }.distinctUntilChanged(),
+                _hiddenMuscleGroups
+            ) { statsMap, targets, blockType, hidden ->
+                val isAuto = blockType?.volumeMultiplier?.let { it != 1.0f } ?: false
+
+                (statsMap.keys + targets.keys).toList()
+                    .filter { !hidden.contains(it) }
+                    .map { muscle ->
+                        MuscleVolume(
+                            muscleGroup = muscle,
+                            hardSetsDone = statsMap[muscle] ?: 0,
+                            weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
+                            isAutoAdjusted = isAuto
+                        )
+                    }.sortedByDescending { it.hardSetsDone }.toImmutableList()
+            }.collect { filteredVolumes ->
+                _muscleVolumes.value = filteredVolumes
+            }
         }
 
         viewModelScope.launch {
@@ -468,19 +483,20 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    fun toggleMuscleVisibility(muscle: MuscleGroup) {
+        viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
+    }
+
     private fun computeEffectiveTarget(
         muscle: MuscleGroup,
         blockType: BlockType?,
         baselineFromDb: Int?
     ): Int {
         val baseline = baselineFromDb ?: getDefaultTarget(muscle)
-
         val multiplier = blockType?.volumeMultiplier ?: 1.0f
 
-        val raw = baseline * multiplier
-        val rounded = if (raw % 2.0 >= 1.0) (raw + 1).toInt() else raw.toInt()
-
-        return rounded.coerceIn(2, 36)
+        // Korrekt matematisk afrunding (f.eks. 8 * 0.7 = 5.6 -> 6)
+        return (baseline * multiplier).roundToInt().coerceIn(2, 36)
     }
 
     fun setCurrentPageDate(date: LocalDate) {

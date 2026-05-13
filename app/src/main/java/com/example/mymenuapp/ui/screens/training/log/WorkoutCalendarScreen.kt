@@ -91,6 +91,7 @@ fun WorkoutCalendarScreen(
     val datePickerState = rememberDatePickerState()
 
     val today by viewModel.reactiveToday.collectAsStateWithLifecycle()
+    val hiddenMuscleGroups by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -102,6 +103,7 @@ fun WorkoutCalendarScreen(
     }
 
     val anchorDate = remember { LocalDate.now() }
+    val hiddenMuscles by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     val initialPage = remember(initialDate) {
         val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
@@ -132,18 +134,18 @@ fun WorkoutCalendarScreen(
 // Fusioneret settledPage – behold kun denne
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
-                val current = pageToDate(page)
-                val ps = state.pageCache[current] ?: WorkoutPageState.loading(current)
-                val active =
-                    ps.workout != null && ps.exercises.isNotEmpty() && ps.workout?.isCompleted != true
-                viewModel.setBottomNavVisible(!(active && current == today))
-                viewModel.clearActiveInput()
-                viewModel.setCurrentPageDate(current)   // ← NYT
+            val current = pageToDate(page)
+            val ps = state.pageCache[current] ?: WorkoutPageState.loading(current)
+            val active =
+                ps.workout != null && ps.exercises.isNotEmpty() && ps.workout?.isCompleted != true
+            viewModel.setBottomNavVisible(!(active && current == today))
+            viewModel.clearActiveInput()
+            viewModel.setCurrentPageDate(current)   // ← NYT
 
 
-                val visibleDates = setOf(pageToDate(page - 1), current, pageToDate(page + 1))
-                viewModel.preloadDates(visibleDates)
-            }
+            val visibleDates = setOf(pageToDate(page - 1), current, pageToDate(page + 1))
+            viewModel.preloadDates(visibleDates)
+        }
     }
 
 // Scroll til i dag – behold denne
@@ -181,8 +183,7 @@ fun WorkoutCalendarScreen(
             onDismiss = { showTemplatePicker = false },
             onSelect = { day ->
                 viewModel.requestCreateWorkoutFromTemplate(
-                    templateDayId = day.id,
-                    date = currentPageDate
+                    templateDayId = day.id, date = currentPageDate
                 )
                 showTemplatePicker = false
             })
@@ -194,8 +195,8 @@ fun WorkoutCalendarScreen(
         }, confirmButton = {
             TextButton(onClick = {
                 copyDatePickerState.selectedDateMillis?.let { millis ->
-                    val sourceDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-                        .toLocalDate()
+                    val sourceDate =
+                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
                     copyTargetDate?.let { target ->
                         viewModel.copyWorkoutFromDate(sourceDate, target)
                     }
@@ -214,8 +215,8 @@ fun WorkoutCalendarScreen(
         DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = {
             TextButton(onClick = {
                 datePickerState.selectedDateMillis?.let { millis ->
-                    val picked = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-                        .toLocalDate()
+                    val picked =
+                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
                     val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked).toInt()
                     scope.launch { pagerState.scrollToPage(target) }
                 }
@@ -227,11 +228,14 @@ fun WorkoutCalendarScreen(
     }
     if (state.showTargetEditor) {
         MuscleTargetEditorSheet(
-            currentBaselines = state.muscleGroupTargetBaselines,   // ← gemte baseline
-            effectiveTargets = state.muscleGroupTargets,           // ← viste mål
+            currentBaselines = state.muscleGroupTargetBaselines,
+            effectiveTargets = state.muscleGroupTargets,
+            hiddenMuscles = hiddenMuscles, // 👈 Send det opsamlede Set
             activeBlock = state.activeProgramPeriodization?.blockType,
             onDismiss = { viewModel.closeTargetEditor() },
-            onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) })
+            onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
+            onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) } // 👈 Direkte kald til VM
+        )
     }
     if (state.showTemplateOverwriteDialog) {
         AlertDialog(
@@ -313,7 +317,8 @@ fun WorkoutCalendarScreen(
                             onDone = {
                                 viewModel.commitActiveInput(currentPageDate)
                                 viewModel.clearActiveInput()
-                            }), modifier = Modifier.align(Alignment.BottomCenter))
+                            }), modifier = Modifier.align(Alignment.BottomCenter)
+                    )
                 }
             }
 
@@ -357,8 +362,8 @@ fun WorkoutCalendarScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(1.dp) // "Celle"-separation
                         ) {
-                            items(muscleVolumes) { vol ->
-                                VolumeChip(vol)
+                            items(muscleVolumes, key = { it.muscleGroup.name }) { vol ->
+                                VolumeChip(vol) // Din eksisterende chip
                             }
                         }
                     }
@@ -368,7 +373,8 @@ fun WorkoutCalendarScreen(
                     today = today,              // 🆕 – allerede collectet øverst i composablen
                     selectedDate = pageToDate(pagerState.currentPage),
                     onDateSelected = { selectedDate ->
-                        val targetPage = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
+                        val targetPage =
+                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
                         scope.launch { pagerState.animateScrollToPage(targetPage) }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -384,20 +390,25 @@ fun WorkoutCalendarScreen(
                 ) { page ->
                     val pageDate = pageToDate(page)
                     val ps by remember(pageDate) {
-                    derivedStateOf { state.pageCache[pageDate] ?: WorkoutPageState.loading(pageDate) }
-                }
+                        derivedStateOf {
+                            state.pageCache[pageDate] ?: WorkoutPageState.loading(
+                                pageDate
+                            )
+                        }
+                    }
 
                     val pageIsToday = pageDate == today
                     val pageIsFuture = pageDate.isAfter(today)
 
-                    val displayMode = remember(ps.isLoading, ps.workout, ps.exercises.isEmpty(), pageIsFuture) {
-                        when {
-                            ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
-                            ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
-                            ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
-                            else -> "ACTIVE"
+                    val displayMode =
+                        remember(ps.isLoading, ps.workout, ps.exercises.isEmpty(), pageIsFuture) {
+                            when {
+                                ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
+                                ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
+                                ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
+                                else -> "ACTIVE"
+                            }
                         }
-                    }
 
                     AnimatedContent(
                         targetState = displayMode,
@@ -417,7 +428,7 @@ fun WorkoutCalendarScreen(
                                 NoWorkoutContent(date = pageDate, isToday = pageIsToday, onStart = {
                                     val templateId = state.nextDayTemplateId
                                     if (templateId != null) {
-                                        viewModel.requestCreateWorkoutFromTemplate (
+                                        viewModel.requestCreateWorkoutFromTemplate(
                                             templateId, pageDate
                                         )
                                     } else {

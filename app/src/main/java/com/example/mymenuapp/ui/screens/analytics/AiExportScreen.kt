@@ -116,7 +116,6 @@ fun AiExportScreen(
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com"))
                     context.startActivity(intent)
                 }
-                // ... CSV håndteres af ViewModel direkte via Intent
                 else -> {}
             }
         }
