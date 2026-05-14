@@ -216,13 +216,12 @@ interface AnalyticsDao {
     WHERE pe.exerciseId IN (:exerciseIds)
       AND pw.scheduledDate BETWEEN :start AND :end
       AND s.isCompleted = 1
-      AND COALESCE(s.rpe, 9.0) >= 9
       AND pe.isDeleted = 0
     GROUP BY pw.scheduledDate, pe.exerciseId
     ORDER BY pw.scheduledDate ASC
-""")
+""") // ✅ FIX: "AND COALESCE(s.rpe, 9.0) >= 9" er SLETTET.
     suspend fun getExtended1RMTrendData(
-        exerciseIds: List<Long>,   // Room kræver List, ikke Set
+        exerciseIds: List<Long>,
         start: LocalDate,
         end: LocalDate
     ): List<ExerciseDateMax1RM>

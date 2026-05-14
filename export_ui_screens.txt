@@ -9,7 +9,7 @@ package com.example.mymenuapp.ui.screens.training.log
 fun WorkoutCalendarScreen(
     initialDate: LocalDate,
     viewModel: WorkoutSessionViewModel,
-    onNavigateToSwap: (Long) -> Unit,
+    onNavigateToSwap: (Long, LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -39,6 +39,7 @@ fun WorkoutCalendarScreen(
     }
 
     val anchorDate = remember { LocalDate.now() }
+    val hiddenMuscles by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     val initialPage = remember(initialDate) {
         val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
@@ -165,11 +166,11 @@ fun WorkoutCalendarScreen(
         MuscleTargetEditorSheet(
             currentBaselines = state.muscleGroupTargetBaselines,
             effectiveTargets = state.muscleGroupTargets,
-            hiddenMuscles = hiddenMuscleGroups, // 👈 NY: Passeres fra opsamlet state
+            hiddenMuscles = hiddenMuscles, // 👈 Send det opsamlede Set
             activeBlock = state.activeProgramPeriodization?.blockType,
             onDismiss = { viewModel.closeTargetEditor() },
             onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
-            onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) } // 👈 NY: ViewModel funktion
+            onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) } // 👈 Direkte kald til VM
         )
     }
     if (state.showTemplateOverwriteDialog) {
@@ -193,9 +194,7 @@ fun WorkoutCalendarScreen(
         modifier = modifier.fillMaxSize()
 
     ) {
-        SnackbarHost(
-            hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)
-        )
+
 
         if (state.isSessionFinished && state.sessionSummary != null) {
             val sessionDate = pageToDate(pagerState.currentPage)
@@ -297,8 +296,8 @@ fun WorkoutCalendarScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(1.dp) // "Celle"-separation
                         ) {
-                            items(muscleVolumes) { vol ->
-                                VolumeChip(vol)
+                            items(muscleVolumes, key = { it.muscleGroup.name }) { vol ->
+                                VolumeChip(vol) // Din eksisterende chip
                             }
                         }
                     }
@@ -447,7 +446,7 @@ fun WorkoutCalendarScreen(
                                             setId, weight, reps, rpe, pageDate
                                         )
                                     },
-                                    onSwap = { onNavigateToSwap(it) },
+                                    onSwap = { onNavigateToSwap(it, pageDate) },
                                     onChangeBarbell = { viewModel.setBarbellWeight(it) },
                                     onAddSet = { viewModel.addSet(it, pageDate) },
                                     onDeleteSet = { setId ->
@@ -464,13 +463,23 @@ fun WorkoutCalendarScreen(
                                         viewModel.reorderExercises(
                                             exercises, pageDate
                                         )
-                                    })
+                                    },
+                                    onAddExercise = {
+                                        exercisePickerTargetDate = pageDate
+                                        viewModel.loadExercisesForPicker()
+                                        showExercisePicker = true
+                                    },
+                                    )
                             }
                         }
                     }
                 }
             }
         }
+        SnackbarHost(
+            hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
     }
 }
 
@@ -506,7 +515,8 @@ fun WorkoutSessionScreen(
     onAddSet: (Long) -> Unit,
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
-    onReorder: (List<ExerciseWithSets>) -> Unit
+    onReorder: (List<ExerciseWithSets>) -> Unit,
+    onAddExercise: () -> Unit
 ) {
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -641,6 +651,24 @@ fun WorkoutSessionScreen(
                                 },
                                 isDragging = isDragging
                             )
+                        }
+                    }
+                    item(key = "add_exercise_button") {
+                        TextButton(
+                            onClick = onAddExercise,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add Exercise")
+
+
                         }
                     }
                 }

@@ -148,8 +148,6 @@ class WorkoutSessionViewModel @Inject constructor(
     companion object {
         private const val MAX_PAGE_CACHE_SIZE = 30
         private const val TAG = "IronLog"
-
-
     }
 
     private val _reorderChannel =
@@ -173,7 +171,7 @@ class WorkoutSessionViewModel @Inject constructor(
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
     private val _activeFocusTarget = MutableStateFlow<FocusTarget?>(null)
     val activeFocusTarget: StateFlow<FocusTarget?> = _activeFocusTarget.asStateFlow()
-
+    private val _muscleStats = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscleGroups = MutableStateFlow<Set<MuscleGroup>>(emptySet())
     val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
     private val _muscleVolumes = MutableStateFlow<ImmutableList<MuscleVolume>>(persistentListOf())
@@ -253,6 +251,8 @@ class WorkoutSessionViewModel @Inject constructor(
             context.startService(intent)
         }
     }
+
+
 
     val state: StateFlow<WorkoutSessionState> = _state.asStateFlow()
     private val pageJobs = ConcurrentHashMap<LocalDate, Job>()
@@ -346,29 +346,36 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            _state.map { it.currentPageDate.with(DayOfWeek.MONDAY) }
+                .distinctUntilChanged()
+                .flatMapLatest { weekStart ->
+                    analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+                        .map { statsList -> statsList.associateBy({ it.muscleGroup }, { it.hardSets }) }
+                        .flowOn(Dispatchers.IO)
+                }
+                .collect { statsMap -> _muscleStats.value = statsMap }
+        }
+
+// UI-aggregator: 0-cost filtrering
+        viewModelScope.launch {
             combine(
-                _state.map { it.currentPageDate.with(DayOfWeek.MONDAY) }.distinctUntilChanged(),
+                _muscleStats,
                 _state.map { it.muscleGroupTargets }.distinctUntilChanged(),
                 _state.map { it.activeProgramPeriodization?.blockType }.distinctUntilChanged(),
                 _hiddenMuscleGroups
-            ) { weekStart, targets, blockType, hidden ->
-                // Beregn volumen og filtrér de skjulte væk her (SSOT)
-                analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
-                    .map { stats ->
-                        val statsByMuscle = stats.associateBy { it.muscleGroup }
-                        val isAuto = blockType?.volumeMultiplier?.let { it != 1.0f } ?: false
+            ) { statsMap, targets, blockType, hidden ->
+                val isAuto = blockType?.volumeMultiplier?.let { it != 1.0f } ?: false
 
-                        (statsByMuscle.keys + targets.keys).toList()
-                            .filter { !hidden.contains(it) } // 👈 FILTRERING
-                            .map { muscle ->
-                                MuscleVolume(
-                                    muscleGroup = muscle,
-                                    hardSetsDone = statsByMuscle[muscle]?.hardSets ?: 0,
-                                    weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
-                                    isAutoAdjusted = isAuto
-                                )
-                            }.sortedByDescending { it.hardSetsDone }.toImmutableList()
-                    }.first()
+                (statsMap.keys + targets.keys).toList()
+                    .filter { !hidden.contains(it) }
+                    .map { muscle ->
+                        MuscleVolume(
+                            muscleGroup = muscle,
+                            hardSetsDone = statsMap[muscle] ?: 0,
+                            weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
+                            isAutoAdjusted = isAuto
+                        )
+                    }.sortedByDescending { it.hardSetsDone }.toImmutableList()
             }.collect { filteredVolumes ->
                 _muscleVolumes.value = filteredVolumes
             }
@@ -412,13 +419,10 @@ class WorkoutSessionViewModel @Inject constructor(
         baselineFromDb: Int?
     ): Int {
         val baseline = baselineFromDb ?: getDefaultTarget(muscle)
-
         val multiplier = blockType?.volumeMultiplier ?: 1.0f
 
-        val raw = baseline * multiplier
-        val rounded = if (raw % 2.0 >= 1.0) (raw + 1).toInt() else raw.toInt()
-
-        return rounded.coerceIn(2, 36)
+        // Korrekt matematisk afrunding (f.eks. 8 * 0.7 = 5.6 -> 6)
+        return (baseline * multiplier).roundToInt().coerceIn(2, 36)
     }
 
     fun setCurrentPageDate(date: LocalDate) {
@@ -967,10 +971,12 @@ class WorkoutSessionViewModel @Inject constructor(
                     if (workout == null) return@withContext WorkoutPageState.empty(date)
 
                     val exercisesWithSets = loggingRepository.getExercisesWithSetsSync(workout.id)
+                    Log.d(TAG, "LOAD_EXERCISES: ${exercisesWithSets.map { it.exercise.id to it.exercise.exerciseId }}")
+                    Log.d(TAG, "LOAD_EXERCISES: ${exercisesWithSets.map { "${it.exercise.id}->exerciseId=${it.exercise.exerciseId}" }}")
+
                     val exercises = exercisesWithSets.map { it.exercise }
                     val templateIds = exercises.map { it.exerciseId }.distinct()
 
-                    // Bug 3 fix: paralleliserede caches
                     val missingTplIds = templateIds.filter { it !in _templateCache.value }
                     val missingHistIds = templateIds.filter { it !in _historyCache.value }
                     val missingPrIds = templateIds.filter { it !in _prCache.value }
@@ -1100,6 +1106,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         loadedAt = System.currentTimeMillis()
                     )
                 }
+                Log.d(TAG, "LOAD_GEN_CHECK: date=$date thisId=$thisLoadId currentGen=${loadGenerations[date]?.get()}")
 
                 // ── 2. SUCCESS COMMIT ──
                 if (loadGenerations[date]?.get() == thisLoadId) {
@@ -2147,6 +2154,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
                 _templateCache.update { it + (newTemplateId to newTemplate) }
                 _muscleVolumeTrigger.tryEmit(Unit)
+                invalidateCache(date)
             } catch (e: Exception) {
                 Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
                 invalidateCache(date)
@@ -2186,7 +2194,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 _muscleVolumeTrigger.tryEmit(Unit)   // 🆕
 
             } catch (e: Exception) {
-                android.util.Log.e("IronLog", "Error deleting exercise", e)
+                Log.e("IronLog", "Error deleting exercise", e)
             }
         }
     }
@@ -2196,11 +2204,11 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             val exerciseId = _state.value.deletedExerciseId ?: return@launch
             val date = _state.value.deletedDate ?: return@launch // 🆕 Hent datoen
+            Log.d(TAG, "UNDO: exerciseId=$exerciseId date=$date")
 
             try {
                 loggingRepository.restoreExercise(exerciseId)
 
-                // Skjul snackbar og ryd op
                 _state.update {
                     it.copy(
                         deletedExerciseId = null,
@@ -2634,7 +2642,7 @@ class AnalyticsViewModel @Inject constructor(
                             scatterY,
                             trendX,
                             trendY,
-                            hasData = scatterY.isNotEmpty()
+                            hasData = scatterY.any { it > 0f }
                         )
                     }
             }

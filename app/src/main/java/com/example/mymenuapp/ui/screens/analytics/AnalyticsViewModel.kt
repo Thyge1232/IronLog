@@ -250,7 +250,7 @@ class AnalyticsViewModel @Inject constructor(
                             scatterY,
                             trendX,
                             trendY,
-                            hasData = scatterY.isNotEmpty()
+                            hasData = scatterY.any { it > 0f }
                         )
                     }
             }

@@ -148,7 +148,6 @@ class AiExportViewModel @Inject constructor(
     fun setSearchQuery(query: String) {
         _uiState.update { it.copy(exerciseSearchQuery = query) }
     }
-    // Opdateret onExerciseToggled (Uden double-trigger)
     fun onExerciseToggled(id: Long, selected: Boolean) {
         val currentIds = _uiState.value.config.strengthTrendExerciseIds.toMutableSet()
         if (selected) currentIds.add(id) else currentIds.remove(id)

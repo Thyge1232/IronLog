@@ -53,23 +53,21 @@ fun TrainingProgramNavHost(
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow<List<Long>?>("selected_exercises", null)
                     .collectLatest { ids ->
-                        Log.d("SwapDebug", "selected_exercises received: $ids")
                         if (ids.isNullOrEmpty()) return@collectLatest
                         savedStateHandle.remove<List<Long>>("selected_exercises")
                         val swapId = savedStateHandle.get<Long>("swapping_planned_id")
-                        Log.d("SwapDebug", "swapId=$swapId, routing to ${if (swapId != null && swapId != -1L) "confirmSwap" else "addExercises"}")
                         savedStateHandle.remove<Long>("swapping_planned_id")
 
-
                         if (swapId != null && swapId != -1L) {
-                            // Swap-mode: erstat én øvelse, bevar sæt
+                            val swapDateStr = savedStateHandle.get<String>("swapping_date")
+                            savedStateHandle.remove<String>("swapping_date")
+                            val swapDate = swapDateStr?.let { LocalDate.parse(it) } ?: LocalDate.now()
                             viewModel.confirmSwapFromLibrary(
                                 plannedExerciseId = swapId,
                                 newTemplateId = ids.first(),
-                                date = LocalDate.now()
+                                date = swapDate
                             )
                         } else {
-                            // Add-mode: tilføj øvelser til workout
                             viewModel.addExercisesToWorkout(ids, LocalDate.now())
                         }
                     }
@@ -78,9 +76,9 @@ fun TrainingProgramNavHost(
             WorkoutCalendarScreen(
                 initialDate = LocalDate.now(),
                 viewModel = viewModel,
-                onNavigateToSwap = { plannedExerciseId ->
-                    Log.d("SwapDebug", "onNavigateToSwap called: plannedExerciseId=$plannedExerciseId")
-                    backStackEntry.savedStateHandle.set("swapping_planned_id", plannedExerciseId)
+                onNavigateToSwap = { plannedExerciseId, date ->
+                    backStackEntry.savedStateHandle["swapping_planned_id"] = plannedExerciseId
+                    backStackEntry.savedStateHandle["swapping_date"] = date.toString()
                     navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                 }
             )

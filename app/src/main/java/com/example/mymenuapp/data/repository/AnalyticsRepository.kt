@@ -424,12 +424,8 @@ class AnalyticsRepository @Inject constructor(
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
-
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
-
-
-                // Deduplikér – behold kun det sæt pr. dag med højest faktisk 1RM
                 val deduped = dailySets
                     .groupBy { it.date }
                     .mapValues { (_, list) ->
@@ -437,13 +433,13 @@ class AnalyticsRepository @Inject constructor(
                     }
                     .values
                     .sortedBy { it.date }
-
-
                 deduped.map { raw ->
                     val rpe = raw.rpe ?: 9f
                     val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, rpe)
                     Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())
                 }
             }
-    }}
+            .flowOn(Dispatchers.IO)
+    }
+}
 

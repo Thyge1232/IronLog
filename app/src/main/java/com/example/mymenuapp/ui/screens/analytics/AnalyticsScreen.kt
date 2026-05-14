@@ -326,7 +326,6 @@ private fun BaselineControl(baselineActive: Boolean, onToggleBaseline: () -> Uni
 }
 // ==============================================================
 // AnalyticsScreen.kt – erstat kaldet til StrengthFatigueCard
-// med disse to separate kort
 // ==============================================================
 
 @Composable
@@ -356,17 +355,14 @@ private fun StrengthCard(
         periodDays <= 84 -> 14
         else -> 28
     }
-    // ✅ Dage, der SKAL have en label (ugentlig eller månedlig)
     val allowedDays = remember(isYearly, startDate, periodDays) {
         if (isYearly) {
-            // En label midt i hver måned (dag 15)
             (0..11).mapNotNull { i ->
                 val monthDate = startDate.plusMonths(i.toLong()).withDayOfMonth(15)
                 val offset = ChronoUnit.DAYS.between(startDate, monthDate).toInt()
                 if (offset in 0 until periodDays) offset else null
             }.toSet()
         } else {
-            // Hver mandag (dag 0, 7, 14, …)
             (0 until periodDays step 7).toSet()
         }
     }
@@ -380,6 +376,7 @@ private fun StrengthCard(
                 maxY + (maxY - minY) * 0.15
         }
     }
+
     val DEBUG_1RM = false
     if (DEBUG_1RM) Log.d(
         "IronLog/UI", "Allowed days for ${if (isYearly) "yearly" else "weekly"}: $allowedDays"
@@ -574,7 +571,6 @@ private fun VolumeCard(
     val isMonthly = uiState.selectedPeriod.weeks >= 52
     val periodDays = uiState.selectedPeriod.weeks * 7
 
-    // Generér de præcise x‑positioner for alle søjler i denne periode
     val manualTicks = remember(isMonthly, uiState.selectedPeriod.weeks) {
         if (isMonthly) {
             (0..11).map { it.toFloat() }               // 12 faste månedspositioner
@@ -583,7 +579,6 @@ private fun VolumeCard(
         }
     }
 
-    // Safe fallback under init
     val startDate = remember(uiState.selectedPeriod) {
         val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)

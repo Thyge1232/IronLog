@@ -1088,7 +1088,8 @@ class LoggingRepository @Inject constructor(
         targetRpe: Float = 8.0f
     ) = withContext(Dispatchers.IO) {
         db.withTransaction {
-            val currentEx = workoutDao.getPlannedExerciseById(plannedExerciseId) ?: return@withTransaction
+            val currentEx =
+                workoutDao.getPlannedExerciseById(plannedExerciseId) ?: return@withTransaction
 
             workoutDao.deleteSetsByPlannedExercise(plannedExerciseId)
 
@@ -1158,9 +1159,12 @@ class LoggingRepository @Inject constructor(
 
                     val preparedExercises = sourceExercises.map { relation ->
                         val preparedSets = relation.sets.map { set ->
-                            val metrics = SetMetricsCalculator.calculate(set.weight, set.reps, set.rpe)
-                            set.copy(id = 0L, isCompleted = false,
-                                volume = metrics.volume, estimated1RM = metrics.estimated1RM)
+                            val metrics =
+                                SetMetricsCalculator.calculate(set.weight, set.reps, set.rpe)
+                            set.copy(
+                                id = 0L, isCompleted = false,
+                                volume = metrics.volume, estimated1RM = metrics.estimated1RM
+                            )
                         }
                         relation.copy(sets = preparedSets)
                     }
@@ -1174,11 +1178,13 @@ class LoggingRepository @Inject constructor(
                 }
             }
         }
-        suspend fun deleteExercise(plannedExerciseId: Long) {
+
+    suspend fun deleteExercise(plannedExerciseId: Long) {
         withContext(Dispatchers.IO) {
             workoutDao.softDeleteExercise(plannedExerciseId)
         }
     }
+
     suspend fun restoreExercise(plannedExerciseId: Long) {
         withContext(Dispatchers.IO) {
             workoutDao.restoreDeletedExercise(plannedExerciseId)
@@ -1213,7 +1219,8 @@ class LoggingRepository @Inject constructor(
                         isCompleted = false
                     )
                 )
-            val batchWithWorkoutId = batch.map { (ex, sets) -> ex.copy(workoutId = workoutId) to sets }
+            val batchWithWorkoutId =
+                batch.map { (ex, sets) -> ex.copy(workoutId = workoutId) to sets }
             insertExerciseBatch(batchWithWorkoutId)
             workoutId
         }
@@ -1243,7 +1250,9 @@ class LoggingRepository @Inject constructor(
             db.withTransaction {
                 val existingWorkout = workoutDao.getWorkoutByDate(date)
                 if (existingWorkout != null) {
-                    if (!forceOverwrite) return@withTransaction CreateSessionResult.Conflict(existingWorkout.id)
+                    if (!forceOverwrite) return@withTransaction CreateSessionResult.Conflict(
+                        existingWorkout.id
+                    )
                     workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
                     workoutDao.deleteWorkoutById(existingWorkout.id)
                 }
@@ -1303,12 +1312,18 @@ class LoggingRepository @Inject constructor(
                         } else {
                             if (progressionWeight != null && progressionWeight > 0.0 && strategy is ProgressionStrategy.RpeAuto) {
                                 val rawBackoff = progressionWeight * strategy.backoffPercentage
-                                ProgressionEngine.floorToIncrement(rawBackoff, strategy.smallestIncrementKg)
+                                ProgressionEngine.floorToIncrement(
+                                    rawBackoff,
+                                    strategy.smallestIncrementKg
+                                )
                             } else {
                                 val baseWeight = historySet?.weight ?: slot.targetWeight ?: 0.0
                                 if (strategy is ProgressionStrategy.RpeAuto && baseWeight > 0.0) {
                                     val rawBackoff = baseWeight * strategy.backoffPercentage
-                                    ProgressionEngine.floorToIncrement(rawBackoff, strategy.smallestIncrementKg)
+                                    ProgressionEngine.floorToIncrement(
+                                        rawBackoff,
+                                        strategy.smallestIncrementKg
+                                    )
                                 } else {
                                     baseWeight
                                 }
@@ -1371,7 +1386,6 @@ class LoggingRepository @Inject constructor(
     }
 
 
-
     suspend fun updateExerciseOrders(updates: List<ExerciseOrderUpdate>) {
         withContext(Dispatchers.IO) {
             workoutDao.updateAllExerciseOrders(updates)
@@ -1392,6 +1406,7 @@ class LoggingRepository @Inject constructor(
             insertedIds.first()
         }
     }
+
     suspend fun markWorkoutCompleteWithSurvey(
         workoutId: Long,
         sleep: Int?,
@@ -1400,7 +1415,6 @@ class LoggingRepository @Inject constructor(
     ) = withContext(Dispatchers.IO) {
         workoutDao.markWorkoutCompleteWithSurvey(workoutId, sleep, stress, fatigueRating)
     }
-
 
 
     suspend fun updateSetCompleted(setId: Long, completed: Boolean) {
@@ -1486,6 +1500,7 @@ class LoggingRepository @Inject constructor(
             }
         }
     }
+
     suspend fun insertExerciseAndSets(exercise: PlannedExercise, sets: List<SetInput>) {
         withContext(Dispatchers.IO) {
             db.withTransaction {
@@ -1494,6 +1509,7 @@ class LoggingRepository @Inject constructor(
             }
         }
     }
+
     // 🛠 FIX BUG 3: Data class til at holde batch-updates i hukommelsen
     data class TargetUpdate(
         val plannedExerciseId: Long,
@@ -1524,6 +1540,7 @@ class LoggingRepository @Inject constructor(
         data class Success(val workoutId: Long) : CreateSessionResult()
         data class Conflict(val existingWorkoutId: Long) : CreateSessionResult()
     }
+
     data class InsertExerciseResult(
         val plannedExerciseId: Long,
         val setIdMap: Map<Int, Long>
@@ -1659,6 +1676,7 @@ class UserPreferencesRepository @Inject constructor(
     private val BARBELL_WEIGHT_KEY = doublePreferencesKey("barbell_weight")
     private val ANALYTICS_BASELINE_ACTIVE = booleanPreferencesKey("analytics_baseline_active")
     private val ANALYTICS_BASELINE_DATE = longPreferencesKey("analytics_baseline_date") // epoch day
+    private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
 
@@ -1668,20 +1686,18 @@ class UserPreferencesRepository @Inject constructor(
         val hiddenMuscles = hiddenSet.mapNotNull {
             runCatching { MuscleGroup.valueOf(it) }.getOrNull()
         }.toSet()
+
         UserPreferences(
             startDate = dateString?.let { LocalDate.parse(it) },
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             barbellWeight = preferences[BARBELL_WEIGHT_KEY] ?: 20.0,
-            isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true   // <-- tilføj
-
-
+            isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
+            hiddenMuscleGroups = hiddenMuscles
         )
-
     }
 
     // Preferences Key
-    private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     fun getAiSelectedExercises(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
@@ -1690,11 +1706,12 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun toggleMuscleVisibility(muscle: MuscleGroup) {
         context.dataStore.edit { prefs ->
             val current = prefs[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
-            if (current.contains(muscle.name)) {
-                prefs[HIDDEN_MUSCLE_GROUPS_KEY] = current - muscle.name
+            val newSet = if (current.contains(muscle.name)) {
+                current - muscle.name
             } else {
-                prefs[HIDDEN_MUSCLE_GROUPS_KEY] = current + muscle.name
+                current + muscle.name
             }
+            prefs[HIDDEN_MUSCLE_GROUPS_KEY] = newSet
         }
     }
 
@@ -1783,12 +1800,7 @@ package com.example.mymenuapp.data.repository
 
 
 
-data class Scored1RMPoint(
-    val date: LocalDate,
-    val raw1RM: Double,
-    val smoothed1RM: Double,
-    val confidence: Float
-)
+
 
 data class PeriodComparison(
     val currentWorkouts: Int,
@@ -2114,7 +2126,6 @@ class AnalyticsRepository @Inject constructor(
 
             sets.forEach { set ->
                 val exercise = exerciseMap[set.exerciseId]
-                // Fallback: hvis muskelgrupper mangler, læg i CORE (undgå tomt heatmap)
                 val muscles = exercise?.primaryMuscles?.ifEmpty { listOf(MuscleGroup.CORE) }
                     ?: listOf(MuscleGroup.CORE)
 

@@ -5,17 +5,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -59,7 +67,8 @@ fun WorkoutSessionScreen(
     onAddSet: (Long) -> Unit,
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
-    onReorder: (List<ExerciseWithSets>) -> Unit
+    onReorder: (List<ExerciseWithSets>) -> Unit,
+    onAddExercise: () -> Unit
 ) {
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -194,6 +203,24 @@ fun WorkoutSessionScreen(
                                 },
                                 isDragging = isDragging
                             )
+                        }
+                    }
+                    item(key = "add_exercise_button") {
+                        TextButton(
+                            onClick = onAddExercise,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add Exercise")
+
+
                         }
                     }
                 }

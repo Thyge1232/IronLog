@@ -325,6 +325,8 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+
+
     val state: StateFlow<WorkoutSessionState> = _state.asStateFlow()
     private val pageJobs = ConcurrentHashMap<LocalDate, Job>()
 
@@ -1042,10 +1044,12 @@ class WorkoutSessionViewModel @Inject constructor(
                     if (workout == null) return@withContext WorkoutPageState.empty(date)
 
                     val exercisesWithSets = loggingRepository.getExercisesWithSetsSync(workout.id)
+                    Log.d(TAG, "LOAD_EXERCISES: ${exercisesWithSets.map { it.exercise.id to it.exercise.exerciseId }}")
+                    Log.d(TAG, "LOAD_EXERCISES: ${exercisesWithSets.map { "${it.exercise.id}->exerciseId=${it.exercise.exerciseId}" }}")
+
                     val exercises = exercisesWithSets.map { it.exercise }
                     val templateIds = exercises.map { it.exerciseId }.distinct()
 
-                    // Bug 3 fix: paralleliserede caches
                     val missingTplIds = templateIds.filter { it !in _templateCache.value }
                     val missingHistIds = templateIds.filter { it !in _historyCache.value }
                     val missingPrIds = templateIds.filter { it !in _prCache.value }
@@ -1175,6 +1179,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         loadedAt = System.currentTimeMillis()
                     )
                 }
+                Log.d(TAG, "LOAD_GEN_CHECK: date=$date thisId=$thisLoadId currentGen=${loadGenerations[date]?.get()}")
 
                 // ── 2. SUCCESS COMMIT ──
                 if (loadGenerations[date]?.get() == thisLoadId) {
@@ -2222,6 +2227,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
                 _templateCache.update { it + (newTemplateId to newTemplate) }
                 _muscleVolumeTrigger.tryEmit(Unit)
+                invalidateCache(date)
             } catch (e: Exception) {
                 Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
                 invalidateCache(date)
@@ -2261,7 +2267,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 _muscleVolumeTrigger.tryEmit(Unit)   // 🆕
 
             } catch (e: Exception) {
-                android.util.Log.e("IronLog", "Error deleting exercise", e)
+                Log.e("IronLog", "Error deleting exercise", e)
             }
         }
     }
@@ -2271,11 +2277,11 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             val exerciseId = _state.value.deletedExerciseId ?: return@launch
             val date = _state.value.deletedDate ?: return@launch // 🆕 Hent datoen
+            Log.d(TAG, "UNDO: exerciseId=$exerciseId date=$date")
 
             try {
                 loggingRepository.restoreExercise(exerciseId)
 
-                // Skjul snackbar og ryd op
                 _state.update {
                     it.copy(
                         deletedExerciseId = null,

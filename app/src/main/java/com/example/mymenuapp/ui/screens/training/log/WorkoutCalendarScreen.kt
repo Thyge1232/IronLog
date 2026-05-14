@@ -73,7 +73,7 @@ import java.time.temporal.ChronoUnit
 fun WorkoutCalendarScreen(
     initialDate: LocalDate,
     viewModel: WorkoutSessionViewModel,
-    onNavigateToSwap: (Long) -> Unit,
+    onNavigateToSwap: (Long, LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -258,9 +258,7 @@ fun WorkoutCalendarScreen(
         modifier = modifier.fillMaxSize()
 
     ) {
-        SnackbarHost(
-            hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)
-        )
+
 
         if (state.isSessionFinished && state.sessionSummary != null) {
             val sessionDate = pageToDate(pagerState.currentPage)
@@ -512,7 +510,7 @@ fun WorkoutCalendarScreen(
                                             setId, weight, reps, rpe, pageDate
                                         )
                                     },
-                                    onSwap = { onNavigateToSwap(it) },
+                                    onSwap = { onNavigateToSwap(it, pageDate) },
                                     onChangeBarbell = { viewModel.setBarbellWeight(it) },
                                     onAddSet = { viewModel.addSet(it, pageDate) },
                                     onDeleteSet = { setId ->
@@ -529,13 +527,23 @@ fun WorkoutCalendarScreen(
                                         viewModel.reorderExercises(
                                             exercises, pageDate
                                         )
-                                    })
+                                    },
+                                    onAddExercise = {
+                                        exercisePickerTargetDate = pageDate
+                                        viewModel.loadExercisesForPicker()
+                                        showExercisePicker = true
+                                    },
+                                    )
                             }
                         }
                     }
                 }
             }
         }
+        SnackbarHost(
+            hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
     }
 }
 
