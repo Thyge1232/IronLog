@@ -190,7 +190,7 @@ class AnalyticsRepository @Inject constructor(
     fun getFatigueTrend(exerciseId: Long, weeks: Int): Flow<List<FatigueTrendPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getFatigueTrend(exerciseId, startDate)
-            .map { points -> points.map { it.copy(fatiguePercent = -it.fatiguePercent) } } // ← tilføj
+        // .map { points -> points.map { it.copy(fatiguePercent = -it.fatiguePercent) } } ← SLET
     }
 
 

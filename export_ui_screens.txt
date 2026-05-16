@@ -250,7 +250,6 @@ fun WorkoutCalendarScreen(
                             onNext = { viewModel.onNumpadNext(currentPageDate) }, // ✅ dato medsendes
                             onDone = {
                                 viewModel.commitActiveInput(currentPageDate)
-                                viewModel.clearActiveInput()
                             }), modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
@@ -545,20 +544,16 @@ fun WorkoutSessionScreen(
 
     LaunchedEffect(pageState.exercises) {
         val newItems = pageState.exercises
-        if (exercises.size != newItems.size ||
-            exercises.indices.any { i -> exercises[i].clientId != newItems[i].clientId }
-        ) {
+        val structuralChange = exercises.size != newItems.size ||
+                exercises.indices.any { i -> exercises[i].clientId != newItems[i].clientId }
+
+        if (structuralChange) {
             Snapshot.withMutableSnapshot {
                 exercises.clear()
                 exercises.addAll(newItems)
             }
-        } else {
-            Snapshot.withMutableSnapshot {
-                newItems.forEachIndexed { i, item ->
-                    if (exercises[i] !== item) exercises[i] = item
-                }
-            }
         }
+        // Item-level datasync fjernet — løses i pkt. 2 nedenfor
     }
 
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -616,13 +611,14 @@ fun WorkoutSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
-                        val clientId = item.clientId
-                        val exerciseId = item.exercise.id
+                        val currentItem = pageState.exercises.find { it.clientId == item.clientId } ?: item
+                        val clientId = currentItem.clientId
+                        val exerciseId = currentItem.exercise.id
                         val isExpanded = expandedStates[clientId] ?: false
 
                         ReorderableItem(reorderState, key = item.clientId) { isDragging ->
                             ExerciseGridCard(
-                                item = item,
+                                item = currentItem,
                                 isExpanded = isExpanded,
                                 onToggleExpand = { expanded ->
                                     expandedStates[clientId] = expanded

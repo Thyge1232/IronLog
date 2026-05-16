@@ -16,22 +16,19 @@ import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,18 +152,8 @@ class AnalyticsViewModel @Inject constructor(
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
     private val _isRefreshing = MutableStateFlow(false)
     private val _baselineActive = MutableStateFlow(false)
-    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    private val _usedFrequencies: StateFlow<List<Pair<Long, Int>>> =
-        _selectedPeriod
-            .debounce(300L)
-            .mapLatest { period ->
-                val end = LocalDate.now()
-                val start = end.minusWeeks(period.weeks.toLong())
-                withContext(Dispatchers.IO) {
-                    analyticsRepository.getExercisesUsedInPeriod(start, end)
-                }
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+
 
     init {
         // Opsætning af reaktive pipelines (disse lytter automatisk fremover)
@@ -418,38 +405,41 @@ class AnalyticsViewModel @Inject constructor(
             }
         }
     }
+
     private fun setupExerciseFilterFlow() {
-        combine(_allExercises, _usedFrequencies) { all, frequencies ->
-            val freqMap = frequencies.toMap()
-            all
-                .map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
-                .sortedByDescending { it.sessionCount }
-        }.onEach { enriched ->
-            val current = _selectedExercise.value
-
-            // 1. Fasthold den valgte øvelse – aldrig auto‑skift
-            val newSelection = when {
-                current != null && enriched.any { it.id == current } -> current
-                current != null -> current   // behold selv uden data i perioden
-                else -> enriched.firstOrNull()?.id
+        combine(_allExercises, _selectedPeriod) { all, period -> all to period }
+            .debounce(300L)
+            .flatMapLatest { (all, period) ->
+                val end = LocalDate.now()
+                val start = end.minusWeeks(period.weeks.toLong())
+                flow {
+                    val frequencies = withContext(Dispatchers.IO) {
+                        analyticsRepository.getExercisesUsedInPeriod(start, end)
+                    }
+                    emit(all to frequencies)
+                }
             }
+            .onEach { (all, frequencies) ->
+                val freqMap = frequencies.toMap()
+                val enriched = all
+                    .map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
+                    .sortedByDescending { it.sessionCount }
 
-            if (newSelection != _selectedExercise.value) {
-                _selectedExercise.value = newSelection
+                val current = _selectedExercise.value
+                val newSelection = when {
+                    current != null && enriched.any { it.id == current } -> current
+                    current != null -> current
+                    else -> enriched.firstOrNull()?.id
+                }
+                if (newSelection != _selectedExercise.value) {
+                    _selectedExercise.value = newSelection
+                }
+                val pickerList = enriched.filter { it.sessionCount > 0 || it.id == newSelection }
+                _uiState.update {
+                    it.copy(availableExercises = pickerList, selectedExerciseId = newSelection)
+                }
             }
-
-            // 2. Byg picker‑liste: KUN øvelser med data i perioden + den valgte
-            val pickerList = enriched.filter {
-                it.sessionCount > 0 || it.id == newSelection
-            }
-
-            _uiState.update {
-                it.copy(
-                    availableExercises = pickerList,
-                    selectedExerciseId = newSelection
-                )
-            }
-        }.launchIn(viewModelScope)
+            .launchIn(viewModelScope)
     }
 
     private fun beginLoading() {
