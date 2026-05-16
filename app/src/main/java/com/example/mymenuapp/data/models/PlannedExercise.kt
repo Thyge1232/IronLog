@@ -37,6 +37,11 @@ data class PlannedExercise(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
+    @ColumnInfo(name = "consecutive_failures", defaultValue = "0")
+    val consecutiveFailures: Int = 0,
+
+    @ColumnInfo(name = "progression_preset", defaultValue = "BLOCK_DEFAULT")
+    val progressionPreset: String? = null,
 
     // Progression & periodization
     val progressionStrategyJson: String? = null,
@@ -51,5 +56,4 @@ data class PlannedExercise(
     val nextSessionTargetWeight: Double? = null,
     val nextSessionTargetReps: Int? = null,
     val nextSessionTargetRpe: Float? = null,
-    val consecutiveFailures: Int? = 0
 )

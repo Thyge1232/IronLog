@@ -14,7 +14,6 @@ data class NextSessionTarget(
     val weight: Double,
     val reps: Int,
     val rpe: Float,
-    val backoffSets: List<BackoffSet> = emptyList()
 )
 
 data class BackoffSet(
@@ -34,16 +33,13 @@ object ProgressionEngine {
         strategy: ProgressionStrategy.RpeAuto,
         lastTopSet: TopSetData?,
         failureStreak: Int = 0,
-        volumeMultiplier: Double = 1.0
+        volumeMultiplier: Double = 1.0  // Beholdes i signaturen for backwards compat, bruges ikke
     ): NextSessionTarget {
         val targetWeight = calculateTargetWeight(strategy, lastTopSet, failureStreak)
-        val backoffSets = buildBackoffSets(targetWeight, strategy, strategy.targetRpe, volumeMultiplier)
-
         return NextSessionTarget(
             weight = targetWeight,
             reps = strategy.targetReps,
-            rpe = strategy.targetRpe,
-            backoffSets = backoffSets
+            rpe = strategy.targetRpe
         )
     }
     private fun computeBackoffCount(
@@ -55,7 +51,10 @@ object ProgressionEngine {
             floor(strategy.backoffSetCount * volumeMultiplier).toInt()
         else
             ceil(strategy.backoffSetCount * volumeMultiplier).toInt()
-        return rawCount.coerceIn(0, maxTotalSets - 1)
+        return rawCount.coerceIn(
+            if (strategy.backoffSetCount > 0) 1 else 0,
+            maxTotalSets - 1
+        )
     }
 
     fun calculatePreviewBackoffs(
@@ -109,23 +108,6 @@ object ProgressionEngine {
         )
     }
 
-    private fun buildBackoffSets(
-        topWeight: Double,
-        strategy: ProgressionStrategy.RpeAuto,
-        topRpe: Float,
-        volumeMultiplier: Double,
-        maxTotalSets: Int = 20
-    ): List<BackoffSet> {
-        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
-            return emptyList()
-        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
-        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
-        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
-        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
-        return (0 until adjustedCount).map {
-            BackoffSet(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
-        }
-    }
 
     fun floorToIncrement(value: Double, increment: Float): Double {
         if (increment <= 0f) return value
@@ -139,17 +121,58 @@ FIL: app\src\main\java\com\example\mymenuapp\domain\BlockType.kt
 ================================================================================
 package com.example.mymenuapp.domain
 
-enum class BlockType(
-    val displayName: String,
+/**
+ * Week-specific configuration for a training block.
+ * All values are deterministic and discrete per week — no interpolation.
+ */
+data class WeekConfig(
+    val volumeMultiplier: Float,
     val baseRpe: Float,
     val backoffPercent: Float,
-    val backoffSets: Int,
-    val volumeMultiplier: Float
-) {
-    ACCUMULATION("Accumulation", 8.0f, 0.85f, 3, 1.2f),
-    INTENSIFICATION("Intensification", 9.0f, 0.80f, 2, 0.9f),
-    PEAK("Peak", 9.5f, 0.90f, 1, 0.6f),
-    DELOAD("Deload", 7.0f, 0.0f, 0, 0.5f);
+    val backoffSets: Int
+)
+
+enum class BlockType(val displayName: String) {
+    ACCUMULATION("Accumulation") {
+        override fun weekConfig(week: Int): WeekConfig = when (week) {
+            1 -> WeekConfig(1.0f, 7.5f, 0.85f, 3)
+            2 -> WeekConfig(1.1f, 8.0f, 0.85f, 3)
+            3 -> WeekConfig(1.2f, 8.5f, 0.85f, 4)
+            4 -> WeekConfig(0.5f, 7.0f, 0.0f, 0)  // intra-block deload
+            else -> WeekConfig(1.0f, 8.0f, 0.85f, 3)
+        }
+    },
+    INTENSIFICATION("Intensification") {
+        override fun weekConfig(week: Int): WeekConfig = when (week) {
+            1 -> WeekConfig(0.9f, 8.5f, 0.80f, 2)
+            2 -> WeekConfig(0.85f, 9.0f, 0.80f, 2)
+            3 -> WeekConfig(0.8f, 9.5f, 0.80f, 1)
+            else -> WeekConfig(0.9f, 9.0f, 0.80f, 2)
+        }
+    },
+    PEAK("Peak") {
+        override fun weekConfig(week: Int): WeekConfig = when (week) {
+            1 -> WeekConfig(0.7f, 9.0f, 0.90f, 1)
+            2 -> WeekConfig(0.6f, 9.5f, 0.90f, 1)
+            3 -> WeekConfig(0.5f, 10.0f, 0.0f, 0)  // test week
+            else -> WeekConfig(0.6f, 9.5f, 0.90f, 1)
+        }
+    },
+    DELOAD("Deload") {
+        override fun weekConfig(week: Int): WeekConfig =
+            WeekConfig(0.5f, 7.0f, 0.0f, 0)
+    };
+
+    /**
+     * Returns the configuration for a specific week within this block.
+     * Week is 1-based. Values outside defined range fall back to week 1 defaults.
+     */
+    abstract fun weekConfig(week: Int): WeekConfig
+
+    /**
+     * Representative config for the block (week 1).
+     * Used in ProgramBuilder where week-specific context is not yet relevant.
+     */
 
     companion object {
         fun fromString(value: String?): BlockType =

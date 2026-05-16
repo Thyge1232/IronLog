@@ -314,7 +314,6 @@ fun WorkoutCalendarScreen(
                             onNext = { viewModel.onNumpadNext(currentPageDate) }, // ✅ dato medsendes
                             onDone = {
                                 viewModel.commitActiveInput(currentPageDate)
-                                viewModel.clearActiveInput()
                             }), modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }

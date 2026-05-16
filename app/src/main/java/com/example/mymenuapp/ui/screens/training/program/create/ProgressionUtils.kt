@@ -7,7 +7,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 enum class ProgressionPreset {
-    HIT_STANDARD, STRAIGHT_SETS, NONE, CUSTOM, BLOCK_DEFAULT
+    BLOCK_DEFAULT,
+    HIT_STANDARD,
+    STRAIGHT_SETS,
+    NONE,
+    CUSTOM
 }
 
 
@@ -24,16 +28,17 @@ private fun classifyRpeAuto(strategy: ProgressionStrategy.RpeAuto): ProgressionP
     }
 }
 
-fun createBlockDefaultJson(json: Json, repsString: String, blockType: BlockType): String {
+fun createBlockDefaultJsonForWeek(json: Json, reps: String, blockType: BlockType, weekInBlock: Int): String {
+    val config = blockType.weekConfig(weekInBlock)
     val strategy = ProgressionStrategy.RpeAuto(
-        targetRpe = blockType.baseRpe,
-        targetReps = repsString.toIntOrNull() ?: 8,
-        backoffPercentage = blockType.backoffPercent,
-        backoffSetCount = blockType.backoffSets,
-        smallestIncrementKg = 2.5f
+        targetReps = reps.toIntOrNull() ?: 8,
+        targetRpe = config.baseRpe,
+        backoffPercentage = config.backoffPercent,
+        backoffSetCount = config.backoffSets
     )
-    return json.encodeToString<ProgressionStrategy>(strategy)
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
 }
+
 
 fun jsonToPreset(jsonParser: Json, json: String?): ProgressionPreset {
     if (json.isNullOrEmpty()) return ProgressionPreset.NONE

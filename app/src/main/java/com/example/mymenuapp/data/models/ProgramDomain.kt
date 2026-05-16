@@ -5,18 +5,21 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.mymenuapp.domain.BlockType
 
 @Entity(tableName = "program_templates")
 data class ProgramTemplate(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val isDraft: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis(),
     val isActive: Boolean = false,
+    val isDraft: Boolean = true,
+    val blockType: String = BlockType.ACCUMULATION.name,
     val currentWeek: Int = 1,
-    val blockType: String? = null,
+    val weekInBlock: Int = 1,
     val mesoName: String? = null,
-    val progressionScheme: String? = null
+    val progressionScheme: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+
 )
 
 @Entity(
@@ -62,7 +65,7 @@ data class ExerciseSlot(
     val targetRpe: Float? = 8.0f,
     val notes: String? = null,
     val progressionStrategyJson: String? = null,
-    @ColumnInfo(name = "progression_preset")   // ← tilføj dette
+    @ColumnInfo(name = "progression_preset")
     val progressionPreset: String? = null
 
 )

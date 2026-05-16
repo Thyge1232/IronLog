@@ -36,7 +36,6 @@ class SuggestLoadUseCase @Inject constructor(
         val maxWeight = pr * 1.10
 
         val baseWeightRaw = OneRMCalculator.estimateLoad(pr, targetReps, targetRpe).coerceAtMost(maxWeight)
-        val baseWeight = ProgressionEngine.floorToIncrement(baseWeightRaw, incrementKg)
 
         val score = (readinessScore ?: 7).coerceIn(1, 10)
         val adjustmentFactor = when {
@@ -46,8 +45,10 @@ class SuggestLoadUseCase @Inject constructor(
         }
 
         val adjustedWeight = ProgressionEngine.floorToIncrement(
-            baseWeight * (1.0 + adjustmentFactor), incrementKg
+            baseWeightRaw * (1.0 + adjustmentFactor),
+            incrementKg
         )
+        val baseWeight = ProgressionEngine.floorToIncrement(baseWeightRaw, incrementKg)
 
         val recentSessions = workoutRepository.getSessionCountForExerciseSince(
             exerciseId, java.time.LocalDate.now().minusWeeks(12)

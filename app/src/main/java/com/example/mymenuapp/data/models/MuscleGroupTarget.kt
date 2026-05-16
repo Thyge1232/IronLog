@@ -1,4 +1,3 @@
-// data/models/MuscleGroupTarget.kt
 package com.example.mymenuapp.data.models
 
 import androidx.room.Entity
@@ -15,7 +14,7 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
     MuscleGroup.BACK, MuscleGroup.QUADS -> 16
     MuscleGroup.CHEST, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES -> 14
     MuscleGroup.SHOULDERS -> 12
-    MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.CALVES -> 8
-    MuscleGroup.CORE -> 6
-    MuscleGroup.FOREARMS -> 12
+    MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.CALVES -> 10
+    MuscleGroup.CORE -> 10
+    MuscleGroup.FOREARMS -> 8
 }

@@ -114,7 +114,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                 )
                                 if (periodization != null) {
                                     Text(
-                                        text = "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekNumber})",
+                                        text = "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekInBlock})",
                                         style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
@@ -132,7 +132,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                             lineHeight = 18.sp
                                         )
                                         Text(
-                                            text = "${periodization.blockType.displayName} · Wk ${periodization.weekNumber} · 🎯 RPE ${periodization.blockType.baseRpe}",
+                                            text = "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}",
                                             style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                                             color = MaterialTheme.colorScheme.primary
                                         )

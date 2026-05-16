@@ -59,12 +59,17 @@ interface AnalyticsDao {
       AND pw.scheduledDate >= :startDate
       AND pw.scheduledDate <= :endDate
       AND (:exerciseId IS NULL OR pe.exerciseId = :exerciseId)
-      AND (pw.scheduledDate < :today OR (pw.scheduledDate >= :today AND s.isCompleted = 1))
+      AND (pw.scheduledDate < :legacyCutoff OR s.isCompleted = 1)
       AND pe.isDeleted = 0
     GROUP BY periodStartDate
     ORDER BY periodStartDate ASC
     """)
-    fun getWeeklyVolumeTrends(startDate: LocalDate, endDate: LocalDate, exerciseId: Long?, today: LocalDate): Flow<List<AnalyticsChunk>>
+    fun getWeeklyVolumeTrends(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        exerciseId: Long?,
+        legacyCutoff: LocalDate
+    ): Flow<List<AnalyticsChunk>>
 
     @Query("""
     SELECT 
@@ -81,12 +86,17 @@ interface AnalyticsDao {
       AND pw.scheduledDate >= :startDate
       AND pw.scheduledDate <= :endDate
       AND (:exerciseId IS NULL OR pe.exerciseId = :exerciseId)
-      AND (pw.scheduledDate < :today OR (pw.scheduledDate >= :today AND s.isCompleted = 1))
+      AND (pw.scheduledDate < :legacyCutoff OR s.isCompleted = 1)
       AND pe.isDeleted = 0
     GROUP BY periodStartDate
     ORDER BY periodStartDate ASC
     """)
-    fun getMonthlyVolumeTrends(startDate: LocalDate, endDate: LocalDate, exerciseId: Long?, today: LocalDate): Flow<List<AnalyticsChunk>>
+    fun getMonthlyVolumeTrends(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        exerciseId: Long?,
+        legacyCutoff: LocalDate
+    ): Flow<List<AnalyticsChunk>>
 
     @Query("""
     SELECT 
@@ -250,7 +260,7 @@ interface AnalyticsDao {
         pe.nextSessionTargetWeight AS nextSessionTargetWeight,
         pe.nextSessionTargetReps AS nextSessionTargetReps,
         pe.nextSessionTargetRpe AS nextSessionTargetRpe,
-        pe.consecutiveFailures AS consecutiveFailures,
+        pe.consecutive_failures AS consecutiveFailures,
         si.id AS setId,
         si.setNumber AS setNumber,
         si.reps AS reps,
@@ -268,18 +278,17 @@ interface AnalyticsDao {
     LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId
     WHERE pw.scheduledDate BETWEEN :start AND :end
       AND (
-          pw.scheduledDate < :today
-          OR (pw.scheduledDate >= :today AND pw.isCompleted = 1)
+          pw.scheduledDate < :legacyCutoff
+          OR (pw.scheduledDate >= :legacyCutoff AND pw.isCompleted = 1)
       )
       AND (
-          pw.scheduledDate < :today
-          OR (pw.scheduledDate >= :today AND (si.id IS NULL OR si.isCompleted = 1))
+          pw.scheduledDate < :legacyCutoff
+          OR (pw.scheduledDate >= :legacyCutoff AND (si.id IS NULL OR si.isCompleted = 1))
       )
     ORDER BY pw.scheduledDate ASC, pe.`order` ASC, si.setNumber ASC
     """)
-    fun exportWorkoutDataFlow(start: LocalDate, end: LocalDate, today: LocalDate): Flow<List<WorkoutExerciseSetJoin>>
+    suspend fun getWorkoutDataDirect(start: LocalDate, end: LocalDate, legacyCutoff: LocalDate): List<WorkoutExerciseSetJoin>
 
-    // 🛠 FIX BUG 5: Ægte one-shot read for Analytics (Ingen InvalidationTracker overhead)
     @Query("""
     SELECT 
         pw.id AS workoutId,
@@ -304,7 +313,7 @@ interface AnalyticsDao {
         pe.nextSessionTargetWeight AS nextSessionTargetWeight,
         pe.nextSessionTargetReps AS nextSessionTargetReps,
         pe.nextSessionTargetRpe AS nextSessionTargetRpe,
-        pe.consecutiveFailures AS consecutiveFailures,
+        pe.consecutive_failures AS consecutiveFailures,
         si.id AS setId,
         si.setNumber AS setNumber,
         si.reps AS reps,
@@ -322,16 +331,16 @@ interface AnalyticsDao {
     LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId
     WHERE pw.scheduledDate BETWEEN :start AND :end
       AND (
-          pw.scheduledDate < :today
-          OR (pw.scheduledDate >= :today AND pw.isCompleted = 1)
+          pw.scheduledDate < :legacyCutoff
+          OR (pw.scheduledDate >= :legacyCutoff AND pw.isCompleted = 1)
       )
       AND (
-          pw.scheduledDate < :today
-          OR (pw.scheduledDate >= :today AND (si.id IS NULL OR si.isCompleted = 1))
+          pw.scheduledDate < :legacyCutoff
+          OR (pw.scheduledDate >= :legacyCutoff AND (si.id IS NULL OR si.isCompleted = 1))
       )
     ORDER BY pw.scheduledDate ASC, pe.`order` ASC, si.setNumber ASC
     """)
-    suspend fun getWorkoutDataDirect(start: LocalDate, end: LocalDate, today: LocalDate): List<WorkoutExerciseSetJoin>
+    fun exportWorkoutDataFlow(start: LocalDate, end: LocalDate, legacyCutoff: LocalDate): Flow<List<WorkoutExerciseSetJoin>>
 
 
     @Query("""

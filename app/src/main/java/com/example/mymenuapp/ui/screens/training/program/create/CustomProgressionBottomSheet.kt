@@ -105,10 +105,10 @@ fun CustomProgressionBottomSheet(
                 IconButton(
                     onClick = {
                         strategy = strategy.copy(
-                            backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(2)
+                            targetReps = (strategy.targetReps - 1).coerceAtLeast(1) // ✅ FIX
                         )
                     }
-                ) { Icon(Icons.Default.Add, null) }
+                ) { Icon(Icons.Default.Remove, null) } // ✅ FIX
                 Text(strategy.targetReps.toString(), style = MaterialTheme.typography.bodyLarge)
                 IconButton(
                     onClick = {
@@ -116,7 +116,6 @@ fun CustomProgressionBottomSheet(
                     }
                 ) { Icon(Icons.Default.Add, null) }
             }
-
             Spacer(modifier = Modifier.height(16.dp))
 
             Text("Backoff %", style = MaterialTheme.typography.labelSmall)

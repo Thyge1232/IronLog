@@ -1,4 +1,3 @@
-// File: com/example/mymenuapp/data/models/PeriodizationEntities.kt
 package com.example.mymenuapp.data.models
 
 import androidx.room.Entity

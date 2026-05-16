@@ -22,8 +22,15 @@ interface ProgramDao {
 
     @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
     fun getActiveProgramFlow(): Flow<ProgramTemplate?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProgram(program: ProgramTemplate): Long
+
+    @Query("UPDATE program_templates SET weekInBlock = :week WHERE id = :programId")
+    suspend fun updateWeekInBlock(programId: Long, week: Int)
+
+    @Query("UPDATE program_templates SET blockType = :blockType WHERE id = :programId")
+    suspend fun updateProgramBlockType(programId: Long, blockType: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkoutDay(day: WorkoutDayTemplate): Long
@@ -78,21 +85,27 @@ interface ProgramDao {
     suspend fun getSlotsForDaySync(dayId: Long): List<ExerciseSlot>
 
 
-
+    @Query("DELETE FROM workout_day_templates WHERE programId = :programId")
+    suspend fun deleteDaysByProgramId(programId: Long)
 
     @Transaction
     suspend fun saveFullProgram(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
     ): Long {
+        // 1. Indsæt program (genererer ID hvis nyt)
         val programId = insertProgram(program)
 
+        // 2. 🔥 DRÆB ZOMBIES MANUELT: Slet alle gamle dage for dette program.
+        // (Hvis slots har CASCADE til days, slettes de automatisk her.
+        // Hvis IKKE, skal du også lave en deleteExerciseSlotsByDayId).
+        deleteDaysByProgramId(programId)
+
+        // 3. Indsæt friske data
         daysWithSlots.forEach { (dayTemplate, slots) ->
-            val dayId = insertWorkoutDay(dayTemplate.copy(programId = programId))
-
-            val slotsWithCorrectId = slots.map { it.copy(workoutDayId = dayId) }
+            val dayId = insertWorkoutDay(dayTemplate.copy(id = 0, programId = programId))
+            val slotsWithCorrectId = slots.map { it.copy(id = 0, workoutDayId = dayId) }
             insertExerciseSlots(slotsWithCorrectId)
-
         }
         return programId
     }

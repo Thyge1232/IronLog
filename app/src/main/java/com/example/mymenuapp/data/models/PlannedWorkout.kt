@@ -24,8 +24,8 @@ data class PlannedWorkout(
     val dayType: String?,
     val isCompleted: Boolean = false,
 
-    val sleepQuality: Int? = null,       // 1-10
-    val lifeStress: Int? = null,         // 1-10
+    val sleepQuality: Int? = null,
+    val lifeStress: Int? = null,
 
 
     val sessionFatigueRating: Int? = null,

@@ -90,11 +90,12 @@ class AnalyticsRepository @Inject constructor(
     }
     fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {
         val endDate = LocalDate.now()
-        val today = LocalDate.now()
+        val importDateCutoff = LocalDate.of(2026, 4, 23)
+
         return if (weeks >= 52) {
-            analyticsDao.getMonthlyVolumeTrends(startDate, endDate, exerciseId, today)
+            analyticsDao.getMonthlyVolumeTrends(startDate, endDate, exerciseId, importDateCutoff)
         } else {
-            analyticsDao.getWeeklyVolumeTrends(startDate, endDate, exerciseId, today)
+            analyticsDao.getWeeklyVolumeTrends(startDate, endDate, exerciseId, importDateCutoff)
         }
     }
     suspend fun getCompletedWorkoutsAggregated(
@@ -104,7 +105,7 @@ class AnalyticsRepository @Inject constructor(
         val rows = analyticsDao.getWorkoutDataDirect(
             start = start,
             end = end,
-            today = LocalDate.now()
+            legacyCutoff = LocalDate.of(2026, 4, 23)
         )
         val workoutMap = mutableMapOf<Long, WorkoutAggregate>()
         val exerciseMap = mutableMapOf<String, ExerciseAggregate>()
@@ -128,7 +129,6 @@ class AnalyticsRepository @Inject constructor(
 
             val exerciseId = row.exerciseId ?: return@forEach
 
-            // Nøgle er workoutId + exerciseId for at forhindre cross-workout kollision
             val exerciseKey = "${row.workoutId}_$exerciseId"
             val exercise = exerciseMap.getOrPut(exerciseKey) {
                 ExerciseAggregate(
@@ -173,7 +173,6 @@ class AnalyticsRepository @Inject constructor(
             }
         }
 
-        // SQL garanterer allerede rækkefølge – sortedBy er redundant men beholdes som sikkerhedsnet
         workoutMap.values.map { w ->
             w.copy(exercises = w.exercises.sortedBy { it.exercise.order })
         }.sortedBy { it.workout.scheduledDate }
@@ -203,7 +202,6 @@ class AnalyticsRepository @Inject constructor(
     ): PeriodComparison {
         val now = LocalDate.now()
 
-        // Guard: baseline skal være i fortiden og mindst 14 dage gammel
         if (baselineDate.isAfter(now) || baselineDate.isAfter(now.minusDays(14))) {
             return comparePeriods(currentWeeks = 4, previousWeeks = 4)
         }
@@ -220,7 +218,6 @@ class AnalyticsRepository @Inject constructor(
         val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
         val oneRMChange = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
 
-        // Beregn stagnation FØR konstruktøren
         val stagnationLevel = evaluateStagnationStatus(
             volumeChange = volumeChange,
             oneRMChange = oneRMChange,
@@ -247,9 +244,9 @@ class AnalyticsRepository @Inject constructor(
     fun exportWorkoutDataFlow(
         start: LocalDate,
         end: LocalDate,
-        today: LocalDate = LocalDate.now()
+        legacyCutoff: LocalDate = LocalDate.of(2026, 4, 23) // 🚨 Din faktiske import dato
     ): Flow<List<WorkoutExerciseSetJoin>> {
-        return analyticsDao.exportWorkoutDataFlow(start, end, today)
+        return analyticsDao.exportWorkoutDataFlow(start, end, legacyCutoff)
     }
 
 
@@ -272,13 +269,11 @@ class AnalyticsRepository @Inject constructor(
             olderEnd = now.minusDays(14)
         )
 
-        // Verificér at vi har nok data
         if (recent == null || recent.recentAvg == null || recent.recentAvg == 0.0 || recent.sessionCount < 2)
             return StagnationStatus.INSUFFICIENT_DATA
         if (older == null || older == 0.0)
             return StagnationStatus.INSUFFICIENT_DATA
 
-        // Her er recent.recentAvg og older garanteret non‑null
         val percentChange = ((recent.recentAvg - older) / older) * 100
 
         return when {
@@ -288,10 +283,6 @@ class AnalyticsRepository @Inject constructor(
             else -> StagnationStatus.REGRESSING
         }
     }
-
-    // ═══════════════════════════════════════════════════════════
-    // PERIODE SAMMENLIGNING
-    // ═══════════════════════════════════════════════════════════
 
     suspend fun comparePeriods(
         currentWeeks: Int,
@@ -331,11 +322,6 @@ class AnalyticsRepository @Inject constructor(
             stagnationLevel = stagnationLevel
         )
     }
-
-
-    // ═══════════════════════════════════════════════════════════
-    // MUSCLE HEATMAP
-    // ═══════════════════════════════════════════════════════════
 
     fun getMuscleVolume(
         weekStart: LocalDate,

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.PlateCalculator
 import java.util.Locale
 
@@ -818,7 +820,74 @@ fun EmptyStateLayout(
         }
     }
 }
+@Composable
+private fun AdvanceWeekButton(
+    periodization: ProgramPeriodization?,
+    onAdvanceWeek: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (periodization == null) return
 
+    val isLastWeek = when (periodization.blockType) {
+        BlockType.ACCUMULATION -> periodization.weekInBlock == 4
+        BlockType.INTENSIFICATION -> periodization.weekInBlock == 3
+        BlockType.PEAK -> periodization.weekInBlock == 3
+        BlockType.DELOAD -> true
+    }
+
+    val buttonText = if (isLastWeek) {
+        when (periodization.blockType) {
+            BlockType.ACCUMULATION -> "Next Block: Intensification →"
+            BlockType.INTENSIFICATION -> "Next Block: Peak →"
+            BlockType.PEAK -> "Next Block: Deload →"
+            BlockType.DELOAD -> "New Mesocycle: Accumulation →"
+        }
+    } else {
+        "Next Week: ${periodization.blockType.displayName} Wk ${periodization.weekInBlock + 1} →"
+    }
+
+    val containerColor = if (isLastWeek)
+        MaterialTheme.colorScheme.secondaryContainer
+    else
+        MaterialTheme.colorScheme.primaryContainer
+
+    Surface(
+        onClick = onAdvanceWeek,
+        color = containerColor,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = buttonText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                if (!isLastWeek) {
+                    val nextConfig = periodization.blockType.weekConfig(periodization.weekInBlock + 1)
+                    Text(
+                        text = "RPE ${nextConfig.baseRpe} · Vol ${(nextConfig.volumeMultiplier * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
 @Composable
 fun PostSessionFlashScreen(
     summary: AnalyticsCalculator.SessionSummary,
@@ -853,6 +922,12 @@ fun PostSessionFlashScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
+            Spacer(modifier = Modifier.height(16.dp))
+            AdvanceWeekButton(
+                periodization = activePeriodization,
+                onAdvanceWeek = onAdvanceWeek
+            )
+
             Spacer(Modifier.height(32.dp))
 
             Card(
@@ -901,7 +976,7 @@ fun PostSessionFlashScreen(
                         .fillMaxWidth()
                         .padding(bottom = 16.dp)
                 ) {
-                    Text("🏁 Finish Week ${activePeriodization.weekNumber} → Week ${activePeriodization.weekNumber + 1}")
+                    Text("🏁 Finish Week ${activePeriodization.weekInBlock} → Week ${activePeriodization.weekInBlock + 1}")
                 }
             }
 

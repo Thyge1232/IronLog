@@ -10,6 +10,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionStrategy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,9 +37,8 @@ data class ProgramBuilderUiState(
     val blockType: BlockType = BlockType.ACCUMULATION,
     val mesoName: String = "",
     val progressionScheme: String = "RPE-based",
-    val showPeriodizationSheet: Boolean = false,// 🆕 Numpad focus
-
-    val originalIsActive: Boolean = false,   // 🆕
+    val showPeriodizationSheet: Boolean = false,
+    val originalIsActive: Boolean = false,
     val programName: String = "",
     val days: List<WorkoutDayDraft> = emptyList(),
     val expandedDayId: Long? = null,
@@ -50,11 +50,11 @@ data class ProgramBuilderUiState(
     val draftProgramId: Long? = null,
     val showDiscardDialog: Boolean = false,
     val lastSavedText: String = "",
-    val currentWeek: Int = 1
+    val currentWeek: Int = 1,      // ← macro week counter
+    val weekInBlock: Int = 1       // ← NEW: block-specific week
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
 }
-
 data class WorkoutDayDraft(
     val id: Long = generateTempId(),
     val name: String = "",
@@ -150,9 +150,9 @@ class ProgramBuilderViewModel @Inject constructor(
                     ExerciseSlotDraft(
                         exerciseId = id,
                         exerciseName = ex.name,
-                        rpe = "%.1f".format(Locale.US, state.blockType.baseRpe),
-                        progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
-                        progressionStrategyJson = createBlockDefaultJson(json, "8", state.blockType) // ✅ RETTET
+                        rpe = "%.1f".format(Locale.US, state.blockType.weekConfig(state.weekInBlock).baseRpe),
+                        progressionStrategyJson = createBlockDefaultJsonForWeek(json, "8", state.blockType, state.weekInBlock),
+                        progressionPreset = ProgressionPreset.BLOCK_DEFAULT // ✅ KRITEISK FIX
                     )
                 }
                 state.copy(
@@ -228,12 +228,13 @@ class ProgramBuilderViewModel @Inject constructor(
 
             val (newJson, newRpe) = when (preset) {
                 ProgressionPreset.BLOCK_DEFAULT -> {
-                    val rpe = String.format(Locale.US, "%.1f", currentBlock.baseRpe)
-                    createBlockDefaultJson(json, slot.reps, currentBlock) to rpe // ✅ RETTET
+                    val currentWeekInBlock = _uiState.value.weekInBlock
+                    val rpe = String.format(Locale.US, "%.1f", currentBlock.weekConfig(currentWeekInBlock).baseRpe)
+                    createBlockDefaultJsonForWeek(json, slot.reps, currentBlock, currentWeekInBlock) to rpe
                 }
                 ProgressionPreset.HIT_STANDARD -> {
                     val rpe = String.format(Locale.US, "%.1f", 9.0f)
-                    createHitStandardJson(json, slot) to rpe // ✅ RETTET
+                    createHitStandardJson(json, slot) to rpe
                 }
                 ProgressionPreset.STRAIGHT_SETS -> {
                     val rpe = String.format(Locale.US, "%.1f", 8.0f)
@@ -329,17 +330,23 @@ class ProgramBuilderViewModel @Inject constructor(
         blockType: BlockType,
         mesoName: String,
         progressionScheme: String,
-        currentWeek: Int
+        weekInBlock: Int
     ) {
         _uiState.update { state ->
+            val config = blockType.weekConfig(weekInBlock) // Hent uge-konfigurationen én gang
+
             val updatedDays = state.days.map { day ->
                 day.copy(exercises = day.exercises.map { slot ->
                     if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
+                        val newJson = createBlockDefaultJsonForWeek(json, slot.reps, blockType, weekInBlock)
+
                         slot.copy(
-                            rpe = "%.1f".format(Locale.US, blockType.baseRpe),
-                            progressionStrategyJson = createBlockDefaultJson(json, slot.reps, blockType) // ✅ RETTET
+                            rpe = "%.1f".format(Locale.US, config.baseRpe), // ✅ Synkront med JSON
+                            progressionStrategyJson = newJson
                         )
-                    } else slot
+                    } else {
+                        slot
+                    }
                 })
             }
 
@@ -350,18 +357,17 @@ class ProgramBuilderViewModel @Inject constructor(
                 showPeriodizationSheet = false,
                 isDirty = true,
                 days = updatedDays,
-                currentWeek = currentWeek   // ← NY – overskriver eksisterende
+                weekInBlock = weekInBlock
             )
         }
-        triggerAutoSave()
+        triggerAutoSave() // Gemmer nu den korrekte stat
     }
-
     fun applyCustomStrategy(dayId: Long, slotId: Long, json: String, rpe: String) {
         updateExerciseSlot(dayId, slotId) { slot ->
             slot.copy(
                 progressionStrategyJson = json,
                 rpe = rpe,
-                progressionPreset = ProgressionPreset.CUSTOM
+                progressionPreset = ProgressionPreset.CUSTOM // ✅ TILFØJET
             )
         }
     }
@@ -372,6 +378,11 @@ class ProgramBuilderViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             try {
                 val program = repository.getProgramById(programId) ?: return@launch
+
+                // ✅ UDTRÆK FØR MAPPING
+                val blockType = BlockType.fromString(program.blockType ?: "")
+                val weekInBlock = program.weekInBlock
+
                 val daysWithSlots =
                     trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
 
@@ -388,10 +399,11 @@ class ProgramBuilderViewModel @Inject constructor(
                             sets = slot.targetSets.toString(),
                             reps = slot.targetReps.toString(),
                             weight = slot.targetWeight?.toString() ?: "",
-                            rpe = slot.targetRpe?.toString() ?: "8.0",
+                            // ✅ FIX ANVENDT HER: Dynamisk fallback i stedet for hardcoded "8.0"
+                            rpe = slot.targetRpe?.toString() ?: "%.1f".format(Locale.US, blockType.weekConfig(weekInBlock).baseRpe),
                             progressionStrategyJson = slot.progressionStrategyJson,
                             progressionPreset = slot.progressionPreset?.let { presetString ->
-                                runCatching { ProgressionPreset.valueOf(presetString) }.getOrDefault(jsonToPreset(json, slot.progressionStrategyJson)) // ✅ RETTET
+                                runCatching { ProgressionPreset.valueOf(presetString) }.getOrDefault(jsonToPreset(json, slot.progressionStrategyJson))
                             } ?: jsonToPreset(json, slot.progressionStrategyJson))
                     }
                     WorkoutDayDraft(
@@ -411,11 +423,12 @@ class ProgramBuilderViewModel @Inject constructor(
                         isDirty = false,
                         canSave = evaluateCanSave(program.name, dayDrafts),
                         lastSavedText = if (program.isDraft) "Udkast indlæst" else "",
-                        originalIsActive = program?.isActive ?: false,
-                        blockType = BlockType.fromString(program.blockType ?: "") ?: BlockType.ACCUMULATION,
+                        originalIsActive = program.isActive,
                         mesoName = program.mesoName ?: "",
                         progressionScheme = program.progressionScheme ?: "RPE-based",
-                        currentWeek = program.currentWeek
+                        currentWeek = program.currentWeek,
+                        weekInBlock = weekInBlock,          // ✅ Bruger den udtrukne variabel
+                        blockType = blockType               // ✅ Bruger den udtrukne variabel
                     )
                 }
             } catch (e: Exception) {
@@ -524,7 +537,7 @@ class ProgramBuilderViewModel @Inject constructor(
             ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(json, draft) // ✅ RETTET
             ProgressionPreset.BLOCK_DEFAULT -> {
                 val currentBlock = _uiState.value.blockType
-                createBlockDefaultJson(json, reps, currentBlock) // ✅ RETTET
+                createBlockDefaultJsonForWeek(json, reps, currentBlock, _uiState.value.weekInBlock)  // ← FIXED
             }
             else -> null
         }
@@ -539,32 +552,43 @@ class ProgramBuilderViewModel @Inject constructor(
         val state = _uiState.value
         val daysWithSlots = state.days.mapIndexed { index, dayDraft ->
             WorkoutDayTemplate(
-                id = dayDraft.id,
+                id = 0,
                 programId = state.originalProgramId ?: state.draftProgramId ?: 0L,
                 name = dayDraft.name,
                 orderIndex = index
             ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
                 val jsonToSave = generateProgressionJson(exDraft)
                 Log.d("IronLog", "performSave: ${exDraft.exerciseName} -> $jsonToSave")
+
+                // SSOT: Strategy-JSON er master for RPE/Reps når den findes
+                val strategyRpe: Float?
+                val strategyReps: Int?
+                if (!jsonToSave.isNullOrEmpty()) {
+                    val strategy = runCatching {
+                        json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
+                    }.getOrNull()
+                    strategyRpe = strategy?.targetRpe
+                    strategyReps = strategy?.targetReps
+                } else {
+                    strategyRpe = null
+                    strategyReps = null
+                }
+
                 ExerciseSlot(
-                    id = if (exDraft.id < 0) 0L else exDraft.id,
-                    workoutDayId = dayDraft.id,
+                    id = 0,
+                    workoutDayId = 0,
                     exerciseId = exDraft.exerciseId,
                     orderIndex = slotIndex,
                     targetSets = exDraft.sets.toIntOrNull() ?: 3,
-                    targetReps = exDraft.reps.toIntOrNull() ?: 8,
-                    targetRpe = exDraft.rpe.toFloatOrNull() ?: 8.0f,
+                    targetReps = strategyReps ?: exDraft.reps.toIntOrNull() ?: 8,
+                    targetRpe = strategyRpe ?: exDraft.rpe.toFloatOrNull() ?: 8.0f,
                     targetWeight = exDraft.weight.toDoubleOrNull(),
                     notes = "",
                     progressionStrategyJson = jsonToSave,
-                    progressionPreset = exDraft.progressionPreset.name)   // NY
-
-
+                    progressionPreset = exDraft.progressionPreset.name
+                )
             }
         }
-
-
-
 
         val existingProgram = state.originalProgramId?.let { repository.getProgramById(it) }
 
@@ -572,8 +596,9 @@ class ProgramBuilderViewModel @Inject constructor(
             id = state.originalProgramId ?: state.draftProgramId ?: 0L,
             name = state.programName,
             isDraft = isDraft,
-            isActive = existingProgram?.isActive ?: false,          // 🆕 Bevar aktiv status
-            currentWeek = state.currentWeek,  // <-- BRUG STATE
+            isActive = existingProgram?.isActive ?: false,
+            currentWeek = state.currentWeek,
+            weekInBlock = state.weekInBlock,
             blockType = state.blockType.name,
             mesoName = state.mesoName,
             progressionScheme = state.progressionScheme

@@ -4,7 +4,6 @@ package com.example.mymenuapp.data.repository
 import com.example.mymenuapp.data.local.MuscleGroupTargetDao
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.MuscleGroupTarget
-import com.example.mymenuapp.data.models.getDefaultTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -32,7 +31,4 @@ class MuscleGroupTargetRepository @Inject constructor(
         dao.saveTargets(entities)
     }
 
-    suspend fun getTarget(muscleGroup: MuscleGroup): Int {
-        return dao.getTargetForGroup(muscleGroup.name) ?: getDefaultTarget(muscleGroup)
-    }
 }

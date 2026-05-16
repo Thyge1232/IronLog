@@ -126,6 +126,7 @@ fun ProgramBuilderScreen(
         }
     }
 
+
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
             val headerIdx = dayHeaderIndex(uiState.days, uiState.expandedDayId, target.dayId)
@@ -135,14 +136,6 @@ fun ProgramBuilderScreen(
         }
     }
 
-    LaunchedEffect(uiState.activeInput) {
-        uiState.activeInput?.let { target ->
-            val dayIndex = uiState.days.indexOfFirst { it.id == target.dayId }
-            if (dayIndex != -1) {
-                listState.animateScrollToItem(dayIndex * 2)
-            }
-        }
-    }
 
     val selectedIds: List<Long>? = navController.currentBackStackEntry
         ?.savedStateHandle?.get<List<Long>>("selected_exercises")
@@ -243,14 +236,13 @@ fun ProgramBuilderScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "🔄 ${uiState.blockType.displayName} (Wk ${uiState.currentWeek})",
+                                    text = "🔄 ${uiState.blockType.displayName} (Wk ${uiState.weekInBlock})",  // ← weekInBlock
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
-
                         Spacer(modifier = Modifier.width(8.dp))
 
                         Surface(
@@ -259,17 +251,19 @@ fun ProgramBuilderScreen(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.height(32.dp)
                         ) {
+                            val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "🎯 Base RPE ${uiState.blockType.baseRpe}",
+                                    text = "🎯 RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).toInt()}%",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
+
                         }
                     }
                 }
@@ -381,9 +375,10 @@ fun ProgramBuilderScreen(
                         programId = uiState.originalProgramId ?: 0L,
                         programName = uiState.programName,
                         blockType = uiState.blockType,
+                        weekInBlock = uiState.weekInBlock,
+                        currentWeek = uiState.currentWeek,
                         mesoName = uiState.mesoName,
-                        progressionScheme = uiState.progressionScheme,
-                        weekNumber = uiState.currentWeek
+                        progressionScheme = uiState.progressionScheme
                     ),
                     onDismiss = { viewModel.onPeriodizationDismiss() },
                     onSave = { blockType, mesoName, scheme, week ->
@@ -902,7 +897,7 @@ fun ProgramPeriodizationSheet(
     var selectedBlockType by remember { mutableStateOf(current.blockType) }
     var mesoName by remember { mutableStateOf(current.mesoName) }
     var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
-    var week by remember { mutableIntStateOf(current.weekNumber) }   // ← NY
+    var week by remember { mutableIntStateOf(current.weekInBlock) }
     val haptic = LocalHapticFeedback.current
 
     ModalBottomSheet(
@@ -926,7 +921,13 @@ fun ProgramPeriodizationSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Week Number", style = MaterialTheme.typography.bodyMedium)
+                Text("Week In Block", style = MaterialTheme.typography.bodyMedium)
+
+                Text(
+                    "Current macro week: ${current.currentWeek}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.weight(1f))
                 IconButton(
                     onClick = {
@@ -1028,15 +1029,25 @@ fun ProgramPeriodizationSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            val previewConfig = selectedBlockType.weekConfig(week)
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(
-                    text = "Target RPE for this block: ${selectedBlockType.baseRpe}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(12.dp)
-                )
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Week $week preview:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "RPE ${previewConfig.baseRpe} · " +
+                                "Vol ${(previewConfig.volumeMultiplier * 100).toInt()}% · " +
+                                "Backoffs: ${previewConfig.backoffSets}×${(previewConfig.backoffPercent * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
