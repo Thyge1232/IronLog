@@ -263,7 +263,9 @@ class WorkoutSessionViewModel @Inject constructor(
     val muscleVolumes: StateFlow<ImmutableList<MuscleVolume>> = _muscleVolumes.asStateFlow()
 
     private val resolvedBackoffIds = ConcurrentHashMap<BackoffKey, Long>()
+    private val inFlightSetIds = ConcurrentHashMap.newKeySet<Long>()
     private val pendingUpdates = ConcurrentHashMap<Long, DeferredSetUpdate>()
+
     private val pendingBackoffDeletes = ConcurrentHashMap.newKeySet<BackoffKey>()
     private fun getOrCreateClientId(exerciseId: Long): String =
         clientIdCache.getOrPut(exerciseId) { java.util.UUID.randomUUID().toString() }
@@ -876,36 +878,28 @@ class WorkoutSessionViewModel @Inject constructor(
                     invalidateCache(date)
                 }
             }
+        } else if (inFlightSetIds.contains(setId)) {
+            // ← NYT: regular set fra addSet er in-flight — deponér, lad addSet anvende det
+            pendingUpdates[setId] = DeferredSetUpdate(weight, reps, rpe)
+            // Ingen ghost-materialization — addSet konsumerer pendingUpdates[tempId] når INSERT er done
         } else {
+            // Backoff preview-sæt — ghost-materialization som før (uændret)
             viewModelScope.launch {
-                // Race-guard: putIfAbsent returnerer non-null hvis insert allerede in-flight
-                val sentinel = -2L
-                if (resolvedBackoffIds.putIfAbsent(
-                        BackoffKey(date, setId),
-                        sentinel
-                    ) != null
-                ) return@launch
-
+                if (resolvedBackoffIds.putIfAbsent(BackoffKey(date, setId), -2L) != null) return@launch
                 try {
                     val page = _state.value.pageCache[date] ?: run {
-                        resolvedBackoffIds.remove(BackoffKey(date, setId))
-                        return@launch
+                        resolvedBackoffIds.remove(BackoffKey(date, setId)); return@launch
                     }
-                    val exWithSet =
-                        page.exercises.find { it.sets.any { s -> s.id == setId } } ?: run {
-                            resolvedBackoffIds.remove(BackoffKey(date, setId))
-                            return@launch
-                        }
+                    val exWithSet = page.exercises.find { it.sets.any { s -> s.id == setId } } ?: run {
+                        resolvedBackoffIds.remove(BackoffKey(date, setId)); return@launch
+                    }
                     val targetSet = exWithSet.sets.find { it.id == setId } ?: run {
-                        resolvedBackoffIds.remove(BackoffKey(date, setId))
-                        return@launch
+                        resolvedBackoffIds.remove(BackoffKey(date, setId)); return@launch
                     }
-
                     val realId = loggingRepository.addSetToExerciseAndReturnId(
                         exWithSet.exercise.id, targetSet.copy(id = 0L)
                     )
                     resolvedBackoffIds[BackoffKey(date, setId)] = realId
-
                     _state.update { current ->
                         val p = current.pageCache[date] ?: return@update current
                         val updatedExercises = p.exercises.map { ex ->
@@ -1324,6 +1318,15 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun addExercisesToWorkout(exerciseIds: List<Long>, date: LocalDate) {
         viewModelScope.launch {
+            // ← NYT: pre-fetch manglende templates inden optimistic UI
+            val missingIds = exerciseIds.filter { it !in _templateCache.value }.toSet()
+            if (missingIds.isNotEmpty()) {
+                val fetched = withContext(Dispatchers.IO) {
+                    exerciseRepository.getExercisesByIds(missingIds).associateBy { it.id }
+                }
+                _templateCache.update { it + fetched }
+            }
+
             val workoutId = try {
                 loggingRepository.createBlankSession(date)
             } catch (e: Exception) {
@@ -1540,11 +1543,12 @@ class WorkoutSessionViewModel @Inject constructor(
         if (plannedExerciseId < 0) return
         viewModelScope.launch {
             val currentPage = _state.value.pageCache[date] ?: return@launch
-
             val tempId = nextTempId()
 
+            inFlightSetIds.add(tempId)
+
             val targetExercise = currentPage.exercises.find { it.exercise.id == plannedExerciseId }
-                ?: return@launch
+                ?: run { inFlightSetIds.remove(tempId); return@launch }
 
             val currentSets = targetExercise.sets
             val lastSet = currentSets.maxByOrNull { it.setNumber }
@@ -1562,7 +1566,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 isCompleted = false
             )
 
-            // 1. Optimistisk UI‑opdatering (tempId vises straks)
             _state.update { state ->
                 val page = state.pageCache[date] ?: return@update state
                 val updatedExercises = page.exercises.map { ex ->
@@ -1580,13 +1583,12 @@ class WorkoutSessionViewModel @Inject constructor(
                     plannedExerciseId,
                     newSet.copy(id = 0L)
                 )
-                pendingUpdates.remove(tempId)?.let { deferred ->
-                    loggingRepository.updateSetAtomically(
-                        realId,
-                        deferred.weight,
-                        deferred.reps,
-                        deferred.rpe
-                    )
+
+                // Snup deferred FØR in-flight fjernes — eliminerer race-vindue
+                val deferred = pendingUpdates.remove(tempId)
+                inFlightSetIds.remove(tempId)
+                deferred?.let {
+                    loggingRepository.updateSetAtomically(realId, it.weight, it.reps, it.rpe)
                 }
 
                 _state.update { current ->
@@ -1617,8 +1619,12 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
 
             } catch (e: CancellationException) {
+                inFlightSetIds.remove(tempId)
+                pendingUpdates.remove(tempId)
                 throw e
             } catch (e: Exception) {
+                inFlightSetIds.remove(tempId)
+                pendingUpdates.remove(tempId)
                 Log.e(TAG, "Error adding set", e)
                 invalidateCache(date)
             }
@@ -1633,7 +1639,7 @@ class WorkoutSessionViewModel @Inject constructor(
         val setNumber = startingSetNumber + index
         SetInput(
             // Deterministisk negativ ID: samme øvelse + samme sætnummer → samme ID altid
-            id = -(plannedExerciseId * 1000L + setNumber),
+            id = -(kotlin.math.abs(plannedExerciseId) * 1000L + setNumber),
             plannedExerciseId = plannedExerciseId,
             setNumber = setNumber,
             weight = m.weight,
@@ -1951,7 +1957,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     backoffsToPersist.addAll(metrics.mapIndexed { index, m ->
                         val setNumber = maxManualSet + 1 + index
                         SetInput(
-                            id = -(exercise.exercise.id * 1000L + setNumber),
+                            id = -(kotlin.math.abs(exercise.exercise.id) * 1000L + setNumber),
                             plannedExerciseId = exercise.exercise.id,
                             setNumber = setNumber,
                             weight = m.weight,

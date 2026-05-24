@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 @Immutable
 @Entity(tableName = "exercises")
 data class Exercise(
-    @PrimaryKey val id: Long,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val name: String,
     val primaryMuscles: List<MuscleGroup> = emptyList(),
     val secondaryMuscles: List<MuscleGroup> = emptyList(),

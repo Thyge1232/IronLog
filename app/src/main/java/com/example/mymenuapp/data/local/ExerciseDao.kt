@@ -20,12 +20,8 @@ interface ExerciseDao {
         @Ignore
         val hasLastPerformance: Boolean = lastWeight != null && lastReps != null    }
 
-    // ✅ O(N+M) scanning via MAX(createdAt) subquery.
-// Kompatibel med SQLite 3.22+ (API 28+). Ingen ROW_NUMBER() crash-risiko.
-// Sikrer at lastWeight og lastReps stammer fra det SAMME nyeste sæt.
-// I ExerciseDao.kt
 
-    // 🛠 FIX BUG 4: Fjern 'Flow' wrapperen og tilføj 'suspend'
+
     @Query("""
     SELECT
         e.*,
@@ -71,10 +67,11 @@ interface ExerciseDao {
     suspend fun getExercisesByIds(ids: Set<Long>): List<Exercise>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertExercise(exercise: Exercise)
-
+    suspend fun insertExercise(exercise: Exercise): Long  // Long, ikke Unit
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertExercises(exercises: List<Exercise>)
+    suspend fun insertExercises(exercises: List<Exercise>): List<Long>
+
+
 
     @Query("SELECT * FROM exercises WHERE isDeleted = 0 ORDER BY name ASC")
     fun getAllExercises(): Flow<List<Exercise>>

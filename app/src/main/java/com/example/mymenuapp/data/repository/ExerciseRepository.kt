@@ -27,8 +27,8 @@ class ExerciseRepository @Inject constructor(
         exerciseDao.insertExercises(exercises)
 
 
-    suspend fun insertOrUpdateExercise(exercise: Exercise) {
-        exerciseDao.insertExercise(exercise)
+    suspend fun insertOrUpdateExercise(exercise: Exercise): Long {
+        return exerciseDao.insertExercise(exercise)
     }
 
     suspend fun softDeleteExercise(id: Long) {

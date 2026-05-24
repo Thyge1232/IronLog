@@ -94,7 +94,8 @@ class EditExerciseViewModel @Inject constructor(
                     brand = state.brand.ifBlank { null },
                     preferredIncrementKg = state.preferredIncrementKg
                 )
-                exerciseRepository.insertOrUpdateExercise(exerciseToSave)
+                val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
+                if (currentExerciseId == -1L) currentExerciseId = savedId  // ← fang det auto-genererede ID
                 _uiState.update { it.copy(isSaved = true) }
             } catch (e: CancellationException) {
                 throw e
