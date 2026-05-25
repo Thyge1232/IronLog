@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -171,11 +172,13 @@ fun WorkoutCalendarScreen(
             searchQuery = state.exercisePickerQuery,
             onSearchChange = { viewModel.filterExercisePicker(it) },
             onToggle = { viewModel.toggleExercisePicker(it) },
+            onClearSelection = { viewModel.clearExercisePickerSelection() },
             onConfirm = {
                 exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
                 showExercisePicker = false
             },
-            onDismiss = { showExercisePicker = false })
+            onDismiss = { showExercisePicker = false }
+        )
     }
     if (showTemplatePicker) {
         TemplatePickerBottomSheet(
@@ -189,27 +192,26 @@ fun WorkoutCalendarScreen(
             })
     }
     if (showCopyDatePicker) {
-        DatePickerDialog(onDismissRequest = {
-            showCopyDatePicker = false
-            copyTargetDate = null
-        }, confirmButton = {
-            TextButton(onClick = {
-                copyDatePickerState.selectedDateMillis?.let { millis ->
-                    val sourceDate =
-                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
-                    copyTargetDate?.let { target ->
-                        viewModel.copyWorkoutFromDate(sourceDate, target)
-                    }
+        LaunchedEffect(Unit) {
+            viewModel.loadRecentCompletedSessions()
+        }
+
+        CopyHistoryBottomSheet(
+            sessions = state.recentCompletedSessions,
+            onSelect = { sourceDate ->
+                copyTargetDate?.let { target ->
+                    viewModel.copyWorkoutFromDate(sourceDate, target)
                 }
                 showCopyDatePicker = false
                 copyTargetDate = null
-            }) { Text("Kopiér") }
-        }, dismissButton = {
-            TextButton(onClick = {
+                viewModel.clearRecentCompletedSessions()
+            },
+            onDismiss = {
                 showCopyDatePicker = false
                 copyTargetDate = null
-            }) { Text("Annuller") }
-        }) { DatePicker(state = copyDatePickerState) }
+                viewModel.clearRecentCompletedSessions()
+            }
+        )
     }
     if (showDatePicker) {
         DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = {
@@ -299,6 +301,16 @@ fun WorkoutCalendarScreen(
                         AdjustType.REPS -> "1"
                         AdjustType.RPE -> "0.5"
                     }
+
+                    val currentPageDateState = rememberUpdatedState(currentPageDate)
+
+                    val onNextClick = remember(viewModel) {
+                        { viewModel.onNumpadNext(currentPageDateState.value) }
+                    }
+                    val onDoneClick = remember(viewModel) {
+                        { viewModel.commitActiveInput(currentPageDateState.value) }
+                    }
+
                     CustomNumpad(
                         config = NumpadConfig(
                             decimalSeparatorEnabled = input.type != AdjustType.REPS,
@@ -307,29 +319,28 @@ fun WorkoutCalendarScreen(
                             showNextButton = true,
                             showDoneButton = true,
                             primaryColor = MaterialTheme.colorScheme.primary,
-                            onKeyPress = viewModel::onNumpadKey,               // ✅ matcher nu ViewModel
+                            onKeyPress = viewModel::onNumpadKey,
                             onBackspace = viewModel::onNumpadBackspace,
                             onContextAdd = viewModel::onContextAdd,
                             onContextSub = viewModel::onContextSub,
-                            onNext = { viewModel.onNumpadNext(currentPageDate) }, // ✅ dato medsendes
-                            onDone = {
-                                viewModel.commitActiveInput(currentPageDate)
-                            }), modifier = Modifier.align(Alignment.BottomCenter)
+                            onNext = onNextClick,
+                            onDone = onDoneClick
+                        ),
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }
 
 
             Column(modifier = Modifier.fillMaxSize()) {
-                // Volume Header – vises kun når workout IKKE er aktiv
-                //if (!hasActiveWorkout) {
+
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxWidth(),
                     shadowElevation = 1.dp
                 ) {
                     Column {
-                        // Titel og Tune-knap (behold padding her for læsbarhed)
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -365,13 +376,12 @@ fun WorkoutCalendarScreen(
                         }
                     }
                 }
-                // DateStrip – altid synlig
                 DateStrip(
-                    today = today,              // 🆕 – allerede collectet øverst i composablen
+                    today = today,
                     selectedDate = pageToDate(pagerState.currentPage),
+                    completedDayTypes = state.completedDayTypes, // 🆕
                     onDateSelected = { selectedDate ->
-                        val targetPage =
-                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
+                        val targetPage = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
                         scope.launch { pagerState.animateScrollToPage(targetPage) }
                     },
                     modifier = Modifier.fillMaxWidth()

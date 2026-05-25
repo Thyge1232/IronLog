@@ -235,6 +235,16 @@ fun WorkoutCalendarScreen(
                         AdjustType.REPS -> "1"
                         AdjustType.RPE -> "0.5"
                     }
+
+                    val currentPageDateState = rememberUpdatedState(currentPageDate)
+
+                    val onNextClick = remember(viewModel) {
+                        { viewModel.onNumpadNext(currentPageDateState.value) }
+                    }
+                    val onDoneClick = remember(viewModel) {
+                        { viewModel.commitActiveInput(currentPageDateState.value) }
+                    }
+
                     CustomNumpad(
                         config = NumpadConfig(
                             decimalSeparatorEnabled = input.type != AdjustType.REPS,
@@ -243,29 +253,28 @@ fun WorkoutCalendarScreen(
                             showNextButton = true,
                             showDoneButton = true,
                             primaryColor = MaterialTheme.colorScheme.primary,
-                            onKeyPress = viewModel::onNumpadKey,               // ✅ matcher nu ViewModel
+                            onKeyPress = viewModel::onNumpadKey,
                             onBackspace = viewModel::onNumpadBackspace,
                             onContextAdd = viewModel::onContextAdd,
                             onContextSub = viewModel::onContextSub,
-                            onNext = { viewModel.onNumpadNext(currentPageDate) }, // ✅ dato medsendes
-                            onDone = {
-                                viewModel.commitActiveInput(currentPageDate)
-                            }), modifier = Modifier.align(Alignment.BottomCenter)
+                            onNext = onNextClick,
+                            onDone = onDoneClick
+                        ),
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }
 
 
             Column(modifier = Modifier.fillMaxSize()) {
-                // Volume Header – vises kun når workout IKKE er aktiv
-                //if (!hasActiveWorkout) {
+
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxWidth(),
                     shadowElevation = 1.dp
                 ) {
                     Column {
-                        // Titel og Tune-knap (behold padding her for læsbarhed)
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -702,12 +711,17 @@ package com.example.mymenuapp.nav
 fun IronLogScaffold(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val workoutEntry = remember(navBackStackEntry) {
+        runCatching {
+            navController.getBackStackEntry<Screen.WorkoutUnified>()
+        }.getOrNull()
+    }
 
-    val isOnLogScreen = currentDestination?.hasRoute(Screen.WorkoutUnified::class) == true
+    val logViewModel: WorkoutSessionViewModel? = workoutEntry?.let {
+        hiltViewModel<WorkoutSessionViewModel>(it)
+    }
 
-    val logViewModel: WorkoutSessionViewModel? = if (isOnLogScreen) {
-        navBackStackEntry?.let { hiltViewModel<WorkoutSessionViewModel>(it) }
-    } else null
+
 
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
         .collectAsStateWithLifecycle(initialValue = true)
@@ -729,10 +743,9 @@ fun IronLogScaffold(navController: NavHostController) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            if (isOnLogScreen && logViewModel != null) {
+            if (logViewModel != null) {
                 val today = LocalDate.now()
                 val periodization = state?.activeProgramPeriodization
-
                 TopAppBar(
                     modifier = Modifier.height(50.dp),
                     windowInsets = WindowInsets(0, 0, 0, 0),

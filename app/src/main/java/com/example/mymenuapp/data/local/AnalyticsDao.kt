@@ -10,39 +10,54 @@ import java.time.LocalDate
 interface AnalyticsDao {
 
     @Query("""
-    WITH historical_pr AS (
-        SELECT MAX(s.estimated1RM) as pr
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseId
-          AND pw.scheduledDate < :startDate
-          AND s.isCompleted = 1
-          AND pe.isDeleted = 0
-    )
-    SELECT 
-        date(pw.scheduledDate, 'weekday 1', '-7 days') as date,
-        MAX(s.estimated1RM) as sessionMax1RM,
-        COALESCE(hp.pr, MAX(s.estimated1RM)) as historicalPR,
-        CASE 
-            WHEN COALESCE(hp.pr, MAX(s.estimated1RM)) > 0 
-            THEN ((COALESCE(hp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM)) 
-                  / COALESCE(hp.pr, MAX(s.estimated1RM))) * 100.0
-            ELSE 0.0
-        END as fatiguePercent
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    JOIN planned_workouts pw ON pe.workoutId = pw.id
-    LEFT JOIN historical_pr hp ON 1=1  -- ✅ Sikrer scalar broadcast + NULL fallback ved tom historik
-    WHERE pe.exerciseId = :exerciseId
-      AND pw.scheduledDate >= :startDate
-      AND s.isCompleted = 1
-      AND pe.isDeleted = 0
-    GROUP BY date
-    ORDER BY date ASC
+WITH all_time_pr AS (
+    SELECT MAX(s2.estimated1RM) as pr
+    FROM set_inputs s2
+    JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
+    WHERE pe2.exerciseId = :exerciseId
+      AND s2.isCompleted = 1
+      AND pe2.isDeleted = 0
+)
+SELECT
+    date(pw.scheduledDate, 'weekday 1', '-7 days') as date,
+    MAX(s.estimated1RM) as sessionMax1RM,
+    COALESCE(atp.pr, MAX(s.estimated1RM)) as historicalPR,
+    CASE
+        WHEN COALESCE(atp.pr, MAX(s.estimated1RM)) > 0
+        THEN ((COALESCE(atp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM))
+        / COALESCE(atp.pr, MAX(s.estimated1RM))) * 100.0
+        ELSE 0.0
+    END as fatiguePercent
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+CROSS JOIN all_time_pr atp
+WHERE pe.exerciseId = :exerciseId
+AND pw.scheduledDate >= :startDate
+AND s.isCompleted = 1
+AND pe.isDeleted = 0
+GROUP BY date
+ORDER BY date ASC
 """)
     fun getFatigueTrend(exerciseId: Long, startDate: LocalDate): Flow<List<FatigueTrendPoint>>
 
+    // Tilføj i AnalyticsDao.kt
+    data class CompletedDayTypeEntry(
+        val scheduledDate: LocalDate,
+        val dayType: String
+    )
+
+    @Query("""
+    SELECT scheduledDate, dayType 
+    FROM planned_workouts 
+    WHERE isCompleted = 1 
+      AND scheduledDate BETWEEN :start AND :end
+      AND dayType IS NOT NULL
+""")
+    suspend fun getCompletedDayTypesInRange(
+        start: LocalDate,
+        end: LocalDate
+    ): List<CompletedDayTypeEntry>
 
     @Query("""
     SELECT 
@@ -344,30 +359,34 @@ interface AnalyticsDao {
 
 
     @Query("""
-    SELECT 
-        date(pw.scheduledDate) as date,
-        s.weight,
-        s.reps,
-        s.rpe
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
-    JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pe.exerciseId = :exerciseId
-      AND pw.scheduledDate >= :startDate
-      AND s.weight > 0
-      AND s.reps > 0
-      AND s.estimated1RM = (
-          SELECT MAX(s2.estimated1RM)
-          FROM set_inputs s2
-          JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
-          JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-          WHERE pe2.exerciseId = :exerciseId
-            AND date(pw2.scheduledDate) = date(pw.scheduledDate)
-            AND s2.isCompleted = 1
-      )
-    GROUP BY date(pw.scheduledDate)
-    ORDER BY date(pw.scheduledDate) ASC
-    """)
+SELECT
+    date(pw.scheduledDate) as date,
+    s.weight,
+    s.reps,
+    s.rpe
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+WHERE pe.exerciseId = :exerciseId
+  AND pw.scheduledDate >= :startDate
+  AND s.weight > 0
+  AND s.reps > 0
+  AND s.isCompleted = 1
+  AND s.id = (
+      SELECT s2.id
+      FROM set_inputs s2
+      JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
+      JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
+      WHERE pe2.exerciseId = :exerciseId
+        AND date(pw2.scheduledDate) = date(pw.scheduledDate)
+        AND s2.isCompleted = 1
+        AND s2.weight > 0
+        AND s2.reps > 0
+      ORDER BY s2.estimated1RM DESC, s2.setNumber DESC
+      LIMIT 1
+  )
+ORDER BY date(pw.scheduledDate) ASC
+""")
     fun getDailyTopSets(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
 }
     data class DailyRawSet(

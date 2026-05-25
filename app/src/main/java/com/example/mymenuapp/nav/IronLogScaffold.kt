@@ -68,11 +68,22 @@ fun IronLogScaffold(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val isOnLogScreen = currentDestination?.hasRoute(Screen.WorkoutUnified::class) == true
+    val isOnWorkoutGraph = currentDestination?.hierarchy?.any {
+        it.hasRoute(Screen.WorkoutUnified::class)
+    } == true
 
-    val logViewModel: WorkoutSessionViewModel? = if (isOnLogScreen) {
-        navBackStackEntry?.let { hiltViewModel<WorkoutSessionViewModel>(it) }
-    } else null
+    val workoutEntry = remember(navBackStackEntry) {
+        if (!isOnWorkoutGraph) return@remember null
+        runCatching {
+            navController.getBackStackEntry<Screen.WorkoutUnified>()
+        }.getOrNull()
+    }
+
+    val logViewModel: WorkoutSessionViewModel? = workoutEntry?.let {
+        hiltViewModel<WorkoutSessionViewModel>(it)
+    }
+
+
 
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
         .collectAsStateWithLifecycle(initialValue = true)
@@ -94,10 +105,9 @@ fun IronLogScaffold(navController: NavHostController) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            if (isOnLogScreen && logViewModel != null) {
+            if (logViewModel != null) {
                 val today = LocalDate.now()
                 val periodization = state?.activeProgramPeriodization
-
                 TopAppBar(
                     modifier = Modifier.height(50.dp),
                     windowInsets = WindowInsets(0, 0, 0, 0),

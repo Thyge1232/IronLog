@@ -7,12 +7,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
-import android.media.SoundPool
 import android.os.IBinder
 import android.os.SystemClock
-import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.example.mymenuapp.R
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimerManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,10 +33,8 @@ class WorkoutTimerService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var timerJob: Job? = null
 
-    private lateinit var soundPool: SoundPool
-    private var beepSoundId = 0
+    private var ringtone: android.media.Ringtone? = null
     private var isSoundEnabled = true
-    private var isSoundLoaded = false
 
     companion object {
         private const val NOTIFICATION_ID = 142
@@ -55,32 +50,27 @@ class WorkoutTimerService : Service() {
             }
         }
 
-        // ALARM-kanal for at trænge igennem lydløs
-        val attrs = AudioAttributes.Builder()
+
+
+        val alarmUri = android.media.RingtoneManager.getDefaultUri(
+            android.media.RingtoneManager.TYPE_ALARM
+        )
+        ringtone = android.media.RingtoneManager.getRingtone(this, alarmUri)
+        ringtone?.audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        soundPool = SoundPool.Builder()
-            .setMaxStreams(1)
-            .setAudioAttributes(attrs)
-            .build()
 
-        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0) {
-                Log.d("IronLog", "Lydfil loadet (ID: $sampleId)")
-                isSoundLoaded = true
-            }
-        }
-        beepSoundId = soundPool.load(this, R.raw.timer_beep, 1)
 
         createNotificationChannel()
 
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
-                if (isSoundEnabled && isSoundLoaded && beepSoundId != 0) {
-                    soundPool.play(beepSoundId, 1f, 1f, 1, 0, 1f)
+                if (isSoundEnabled) {
+                    ringtone?.play()
                 }
+
                 updateNotification(0)
                 delay(3000)
                 if (!timerManager.timerState.value.isRunning) stopSelf()
@@ -175,7 +165,7 @@ class WorkoutTimerService : Service() {
         timerManager.stopTimer()
         stopForeground(STOP_FOREGROUND_REMOVE)
         serviceScope.cancel()
-        soundPool.release()
+        ringtone?.stop()
         super.onDestroy()
     }
 

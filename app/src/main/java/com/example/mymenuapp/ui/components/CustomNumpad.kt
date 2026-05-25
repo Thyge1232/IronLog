@@ -14,13 +14,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Konfigurationsklasse til at styre knapper og adfærd
+@Immutable
 data class NumpadConfig(
     val decimalSeparatorEnabled: Boolean = true,       // Tillad "." knap
     val contextStepAdd: String? = null,                // f.eks. "+2.5" – vises kun hvis != null

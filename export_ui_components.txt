@@ -5,7 +5,7 @@ FIL: app\src\main\java\com\example\mymenuapp\ui\components\CustomNumpad.kt
 package com.example.mymenuapp.ui.components
 
 
-// Konfigurationsklasse til at styre knapper og adfærd
+@Immutable
 data class NumpadConfig(
     val decimalSeparatorEnabled: Boolean = true,       // Tillad "." knap
     val contextStepAdd: String? = null,                // f.eks. "+2.5" – vises kun hvis != null

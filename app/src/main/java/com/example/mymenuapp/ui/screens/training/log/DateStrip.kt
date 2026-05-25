@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -32,8 +33,9 @@ import java.util.Locale
 
 @Composable
 fun DateStrip(
-    today: LocalDate,           // 🆕 reaktiv parameter
+    today: LocalDate,
     selectedDate: LocalDate,
+    completedDayTypes: Map<LocalDate, String>, // 🆕
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -63,18 +65,16 @@ fun DateStrip(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp),
+            .height(48.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         contentPadding = PaddingValues(horizontal = 7.dp)
     ) {
         items(dates, key = { it.toString() }) { date ->
-            val isSelected = date == selectedDate
-            val isToday = date == today
-
             DateStripItem(
                 date = date,
-                isSelected = isSelected,
-                isToday = isToday,
+                isSelected = date == selectedDate,
+                isToday = date == today,
+                dayTypeLabel = completedDayTypes[date], // 🆕
                 onClick = { onDateSelected(date) }
             )
         }
@@ -86,6 +86,7 @@ private fun DateStripItem(
     date: LocalDate,
     isSelected: Boolean,
     isToday: Boolean,
+    dayTypeLabel: String?, // 🆕
     onClick: () -> Unit
 ) {
     val dayName = date.format(DateTimeFormatter.ofPattern("EEE", Locale("da", "DK")))
@@ -118,7 +119,17 @@ private fun DateStripItem(
                 else MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal
             )
-            if (isToday && !isSelected) {
+
+            // 🆕 DayType Label (Push/Pull/Legs)
+            if (dayTypeLabel != null && !isSelected) {
+                Text(
+                    text = dayTypeLabel.take(4).uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                    color = MaterialTheme.colorScheme.tertiary,
+                    maxLines = 1,
+                    lineHeight = 10.sp
+                )
+            } else if (isToday && !isSelected) {
                 Box(
                     Modifier
                         .size(4.dp)

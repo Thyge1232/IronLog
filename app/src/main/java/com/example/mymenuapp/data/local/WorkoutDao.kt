@@ -138,6 +138,22 @@ interface WorkoutDao {
     )
     suspend fun getLastCompletedWorkoutByDayId(dayId: Long): PlannedWorkout?
 
+    @Query("""
+    SELECT scheduledDate, dayType 
+    FROM planned_workouts 
+    WHERE isCompleted = 1 
+      AND scheduledDate BETWEEN :start AND :end
+      AND dayType IS NOT NULL
+""")
+    suspend fun getCompletedDayTypesInRange(
+        start: LocalDate,
+        end: LocalDate
+    ): List<DayTypeEntry>
+
+    data class DayTypeEntry(
+        val scheduledDate: LocalDate,
+        val dayType: String
+    )
 
     @Query(
         """
@@ -351,25 +367,28 @@ interface WorkoutDao {
     suspend fun updateNote(id: Long, note: String, now: Long)
 
     @Query("""
-    WITH latest_dates AS (
-        SELECT pe.exerciseId, MAX(pw.scheduledDate) as maxDate
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE s.isCompleted = 1 AND pe.isDeleted = 0
-        GROUP BY pe.exerciseId
-    )
-    SELECT s.*, pe.exerciseId as exerciseTemplateId
+WITH latest_dates AS (
+    SELECT pe.exerciseId, MAX(pw.scheduledDate) as maxDate
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
     JOIN planned_workouts pw ON pe.workoutId = pw.id
-    JOIN latest_dates ld ON pe.exerciseId = ld.exerciseId AND pw.scheduledDate = ld.maxDate
-    WHERE pe.exerciseId IN (:exerciseIds) 
-      AND s.isCompleted = 1 
+    WHERE s.isCompleted = 1 
       AND pe.isDeleted = 0
-    ORDER BY s.setNumber ASC
+      AND pe.exerciseId IN (:exerciseIds)
+      AND pw.scheduledDate < :currentDate
+    GROUP BY pe.exerciseId
+)
+SELECT s.*, pe.exerciseId as exerciseTemplateId
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+JOIN latest_dates ld ON pe.exerciseId = ld.exerciseId AND pw.scheduledDate = ld.maxDate
+WHERE pe.exerciseId IN (:exerciseIds)
+AND s.isCompleted = 1
+AND pe.isDeleted = 0
+ORDER BY s.setNumber ASC
 """)
-    suspend fun getHistoryForExercises(exerciseIds: List<Long>): List<SetInputWithTemplateId>
+    suspend fun getHistoryForExercises(exerciseIds: List<Long>, currentDate: LocalDate): List<SetInputWithTemplateId>
 
     data class SetInputWithTemplateId(
         @Embedded val setInput: SetInput,
@@ -439,16 +458,17 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT 
-            pe.exerciseId,
-            MAX(s.estimated1RM) as personalRecord
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        WHERE pe.exerciseId IN (:exerciseIds)
-          AND s.isCompleted = 1
-          AND s.estimated1RM > 0
-        GROUP BY pe.exerciseId
-    """
+SELECT
+pe.exerciseId,
+MAX(s.estimated1RM) as personalRecord
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+WHERE pe.exerciseId IN (:exerciseIds)
+AND s.isCompleted = 1
+AND s.estimated1RM > 0
+AND pe.isDeleted = 0
+GROUP BY pe.exerciseId
+"""
     )
     suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): List<ExercisePR>
 

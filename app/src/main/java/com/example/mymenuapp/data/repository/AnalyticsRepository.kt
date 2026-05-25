@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.local.ExerciseAggregate
 import com.example.mymenuapp.data.local.FatigueTrendPoint
 import com.example.mymenuapp.data.local.PeriodSummaryStats
 import com.example.mymenuapp.data.local.WorkoutAggregate
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -87,6 +88,14 @@ class AnalyticsRepository @Inject constructor(
                 -> StagnationStatus.SLOWING
             else -> StagnationStatus.PLATEAU
         }
+    }
+
+    suspend fun getCompletedDayTypesInRange(
+        start: LocalDate,
+        end: LocalDate
+    ): Map<LocalDate, String> = withContext(Dispatchers.IO) {
+        analyticsDao.getCompletedDayTypesInRange(start, end)
+            .associate { it.scheduledDate to it.dayType }
     }
     fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {
         val endDate = LocalDate.now()
@@ -412,14 +421,8 @@ class AnalyticsRepository @Inject constructor(
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
-                val deduped = dailySets
-                    .groupBy { it.date }
-                    .mapValues { (_, list) ->
-                        list.maxByOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe ?: 9f) }!!
-                    }
-                    .values
-                    .sortedBy { it.date }
-                deduped.map { raw ->
+                // SQL garanterer nu én række pr. dag, ingen Kotlin deduplikering nødvendig
+                dailySets.map { raw ->
                     val rpe = raw.rpe ?: 9f
                     val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, rpe)
                     Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())

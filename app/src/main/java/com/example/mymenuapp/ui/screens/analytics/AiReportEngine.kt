@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-// ✅ FJERNEDE: import androidx.compose.material3.DatePickerDefaults.dateFormatter
 import android.util.Log
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
