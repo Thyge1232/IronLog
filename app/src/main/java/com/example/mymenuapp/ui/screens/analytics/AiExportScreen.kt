@@ -5,6 +5,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -84,7 +88,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+
+// ✅ OPTIMERING: Cache enum entries for at undgå GC-tryk ved recomposition
+private val COACHING_FOCUSES = AiCoachingFocus.entries
+private val GRANULARITIES = Granularity.entries
+private val METRIC_TYPES = MetricType.entries
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -94,12 +102,11 @@ fun AiExportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+
     var showAdvanced by remember { mutableStateOf(false) }
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
-    var fullPreviewText by remember { mutableStateOf("") }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
 
-    // Event Handling (Share / Copy)
+    // ✅ FIX: Context-Leak & Robust Intent Handling
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -113,7 +120,9 @@ fun AiExportScreen(
                 is ExportEvent.CopyAndOpenChatGpt -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com"))
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com")).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                     context.startActivity(intent)
                 }
                 else -> {}
@@ -138,7 +147,11 @@ fun AiExportScreen(
                         }
                     }
                 )
-                if (uiState.isLoading) {
+                AnimatedVisibility(
+                    visible = uiState.isLoading,
+                    enter = fadeIn(animationSpec = tween(150)),
+                    exit = fadeOut(animationSpec = tween(150))
+                ) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -185,7 +198,7 @@ fun AiExportScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Analysis Focus", style = MaterialTheme.typography.labelMedium)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(AiCoachingFocus.values()) { focus ->
+                        items(COACHING_FOCUSES) { focus ->
                             FilterChip(
                                 selected = uiState.config.focus == focus,
                                 onClick = { viewModel.onFocusChanged(focus) },
@@ -196,7 +209,7 @@ fun AiExportScreen(
                 }
             }
 
-            // 3. Trend Exercises (Den nye ryddelige sektion)
+            // 3. Trend Exercises
             if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
                 item {
                     TrendExerciseSection(
@@ -208,7 +221,7 @@ fun AiExportScreen(
                 }
             }
 
-            // 4. Advanced Options (Foldbart kort)
+            // 4. Advanced Options
             item {
                 AdvancedOptionsToggle(
                     expanded = showAdvanced,
@@ -231,10 +244,7 @@ fun AiExportScreen(
                 TokenAndPreviewSection(
                     tokenCount = uiState.tokenCount,
                     previewText = if (uiState.config.outputMode == OutputMode.PROMPT) uiState.generatedPrompt else uiState.generatedCsv,
-                    onShowFull = {
-                        fullPreviewText = it
-                        showFullPrompt = true
-                    }
+                    onShowFull = { showFullPrompt = true }
                 )
             }
         }
@@ -253,17 +263,41 @@ fun AiExportScreen(
         )
     }
 
+    // ✅ FIX: Inline ModalBottomSheet for at undgå 'title' parameter fejl og sikre animationer
     if (showFullPrompt) {
-        FullPreviewSheet(
-            title = if (uiState.config.outputMode == OutputMode.CSV) "Full CSV" else "Full AI Prompt",
-            text = fullPreviewText,
-            onDismiss = { showFullPrompt = false }
-        )
+        ModalBottomSheet(
+            onDismissRequest = { showFullPrompt = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Text(
+                    text = if (uiState.config.outputMode == OutputMode.CSV) "Full CSV" else "Full AI Prompt",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(12.dp))
+                SelectionContainer {
+                    Text(
+                        text = if (uiState.config.outputMode == OutputMode.PROMPT) uiState.generatedPrompt else uiState.generatedCsv,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
     }
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
-// SUB-KOMPONENTER (Organiseret for læsbarhed)
+// SUB-KOMPONENTER
 // ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -458,7 +492,8 @@ private fun AiExportExercisePickerSheet(
         }
     }
 }
-// ─── Badges (kopieret fra AnalyticsScreen – holdes synkroniseret) ───
+
+// ─── Badges ───
 
 @Composable
 private fun MetaBadges(
@@ -534,7 +569,7 @@ private fun AdvancedOptionsContent(
         Column {
             Text("Data Granularity", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Granularity.values().forEach { gran ->
+                GRANULARITIES.forEach { gran ->
                     FilterChip(
                         selected = config.granularity == gran,
                         onClick = { onGranularityChange(gran) },
@@ -547,7 +582,7 @@ private fun AdvancedOptionsContent(
         Column {
             Text("Include Metrics", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricType.values().forEach { metric ->
+                METRIC_TYPES.forEach { metric ->
                     FilterChip(
                         selected = metric in config.includedMetrics,
                         onClick = { onMetricToggle(metric) },
@@ -563,7 +598,7 @@ private fun AdvancedOptionsContent(
 private fun TokenAndPreviewSection(
     tokenCount: Int,
     previewText: String,
-    onShowFull: (String) -> Unit
+    onShowFull: () -> Unit
 ) {
     val tokenColor = when {
         tokenCount > 3500 -> MaterialTheme.colorScheme.error
@@ -589,7 +624,7 @@ private fun TokenAndPreviewSection(
             Column(modifier = Modifier.padding(12.dp)) {
                 SelectionContainer {
                     Text(
-                        text = previewText,
+                        text = previewText.take(500) + if (previewText.length > 500) "..." else "",
                         modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 200.dp),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
@@ -598,7 +633,7 @@ private fun TokenAndPreviewSection(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                TextButton(onClick = { onShowFull(previewText) }, modifier = Modifier.align(Alignment.End)) {
+                TextButton(onClick = onShowFull, modifier = Modifier.align(Alignment.End)) {
                     Text("Show full preview")
                 }
             }
@@ -633,12 +668,16 @@ private fun BottomExportActions(
 
 @Composable
 private fun PeriodPresetsRow(currentRange: Pair<LocalDate, LocalDate>?, onSelect: (LocalDate, LocalDate) -> Unit) {
-    val presets = listOf(
-        "7 dage" to (LocalDate.now().minusDays(7) to LocalDate.now()),
-        "4 uger" to (LocalDate.now().minusWeeks(4) to LocalDate.now()),
-        "12 uger" to (LocalDate.now().minusWeeks(12) to LocalDate.now()),
-        "YTD" to (LocalDate.now().withDayOfYear(1) to LocalDate.now()),
-    )
+    val presets = remember {
+        val now = LocalDate.now()
+        listOf(
+            "7 dage" to (now.minusDays(7) to now),
+            "4 uger" to (now.minusWeeks(4) to now),
+            "12 uger" to (now.minusWeeks(12) to now),
+            "YTD" to (now.withDayOfYear(1) to now),
+        )
+    }
+
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(presets) { (label, range) ->
             FilterChip(
@@ -646,25 +685,6 @@ private fun PeriodPresetsRow(currentRange: Pair<LocalDate, LocalDate>?, onSelect
                 onClick = { onSelect(range.first, range.second) },
                 label = { Text(label) }
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FullPreviewSheet(title: String, text: String, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(16.dp).padding(bottom = 24.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            SelectionContainer {
-                Text(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp
-                )
-            }
         }
     }
 }

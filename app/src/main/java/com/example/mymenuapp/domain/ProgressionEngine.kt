@@ -80,24 +80,41 @@ object ProgressionEngine {
         failureStreak: Int
     ): Double {
         if (lastTopSet == null) return 0.0
-
         val (weight, reps, rpe) = lastTopSet
+
         val underTargetReps = reps < strategy.targetReps
-        val overTargetEffort = rpe >= strategy.targetRpe
-        val clearlyEasy = rpe <= strategy.targetRpe - 0.25f
+        // Tillad 0.25 tolerance over target RPE før vi blokerer progression
+        val overTargetEffort = rpe > strategy.targetRpe + 0.25f
+        val hitTargetRpeOrLower = rpe <= strategy.targetRpe
         val hitTargetReps = reps >= strategy.targetReps
 
+        // Ekstremt overshoot: Ramte reps, men gravede alt for dybt (RPE 9.5+ eller >1.0 over target)
+        val severeOvershoot = hitTargetReps && (rpe >= 9.5f || rpe > strategy.targetRpe + 1.0f)
+
         val rawWeight = when {
-            overTargetEffort && underTargetReps -> {
+            // 1. Fiasko: Missede reps OG for høj RPE (Allerede eksisterende logik)
+            underTargetReps && overTargetEffort -> {
                 if (failureStreak >= 1) {
                     weight - strategy.smallestIncrementKg.toDouble()
                 } else {
                     weight // Hold ved første fiasko
                 }
             }
-            clearlyEasy && hitTargetReps -> {
+            // 2. Farligt overshoot: Ramte reps, men RPE er ekstremt høj.
+            // Sænk vægten for at beskytte CNS og genoprette RPE-styring.
+            severeOvershoot -> {
+                weight - strategy.smallestIncrementKg.toDouble()
+            }
+            // 3. Mildt overshoot: Ramte reps, men RPE er over tolerance.
+            // Hold vægten (bloker progression, indtil løfteren adapterer).
+            hitTargetReps && overTargetEffort -> {
+                weight
+            }
+            // 4. Success: Ramte reps OG holdt RPE inden for target (eller lavere). Øg vægten.
+            hitTargetReps && hitTargetRpeOrLower -> {
                 weight + strategy.smallestIncrementKg.toDouble()
             }
+            // 5. Fallback (f.eks. missede reps, men RPE er lav - teknisk fejl eller pacing problem).
             else -> weight
         }
 
