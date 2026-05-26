@@ -10,34 +10,34 @@ import java.time.LocalDate
 interface AnalyticsDao {
 
     @Query("""
-WITH all_time_pr AS (
-    SELECT MAX(s2.estimated1RM) as pr
-    FROM set_inputs s2
-    JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
-    WHERE pe2.exerciseId = :exerciseId
-      AND s2.isCompleted = 1
-      AND pe2.isDeleted = 0
-)
-SELECT
-    date(pw.scheduledDate, 'weekday 1', '-7 days') as date,
-    MAX(s.estimated1RM) as sessionMax1RM,
-    COALESCE(atp.pr, MAX(s.estimated1RM)) as historicalPR,
-    CASE
-        WHEN COALESCE(atp.pr, MAX(s.estimated1RM)) > 0
-        THEN ((COALESCE(atp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM))
-        / COALESCE(atp.pr, MAX(s.estimated1RM))) * 100.0
-        ELSE 0.0
-    END as fatiguePercent
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-JOIN planned_workouts pw ON pe.workoutId = pw.id
-CROSS JOIN all_time_pr atp
-WHERE pe.exerciseId = :exerciseId
-AND pw.scheduledDate >= :startDate
-AND s.isCompleted = 1
-AND pe.isDeleted = 0
-GROUP BY date
-ORDER BY date ASC
+    WITH all_time_pr AS (
+        SELECT MAX(s2.estimated1RM) as pr
+        FROM set_inputs s2
+        JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
+        WHERE pe2.exerciseId = :exerciseId
+          AND s2.isCompleted = 1
+          AND pe2.isDeleted = 0
+    )
+    SELECT
+        pw.scheduledDate as date,
+        MAX(s.estimated1RM) as sessionMax1RM,
+        COALESCE(atp.pr, MAX(s.estimated1RM)) as historicalPR,
+        CASE
+            WHEN COALESCE(atp.pr, MAX(s.estimated1RM)) > 0
+            THEN ((COALESCE(atp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM))
+                  / COALESCE(atp.pr, MAX(s.estimated1RM))) * 100.0
+            ELSE 0.0
+        END as fatiguePercent
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pw.id = pe.workoutId
+    CROSS JOIN all_time_pr atp
+    WHERE pe.exerciseId = :exerciseId
+      AND pw.scheduledDate >= :startDate
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
+    GROUP BY pw.scheduledDate
+    ORDER BY pw.scheduledDate ASC
 """)
     fun getFatigueTrend(exerciseId: Long, startDate: LocalDate): Flow<List<FatigueTrendPoint>>
 
@@ -58,6 +58,22 @@ ORDER BY date ASC
         start: LocalDate,
         end: LocalDate
     ): List<CompletedDayTypeEntry>
+
+    @Query("""
+    SELECT SUM(s.volume) 
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId = :exerciseId 
+      AND pw.scheduledDate BETWEEN :start AND :end
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
+""")
+    suspend fun getVolumeForExerciseInRange(
+        exerciseId: Long,
+        start: LocalDate,
+        end: LocalDate
+    ): Double?
 
     @Query("""
     SELECT 

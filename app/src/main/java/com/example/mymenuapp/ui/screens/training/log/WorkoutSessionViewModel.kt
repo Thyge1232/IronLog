@@ -130,6 +130,7 @@ data class FocusTarget(
 )
 
 data class WorkoutSessionState(
+    val isDeletingWorkout: Boolean = false,
     val recentCompletedSessions: List<PlannedWorkout> = emptyList(),
     val completedDayTypes: Map<LocalDate, String> = emptyMap(),
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
@@ -2066,7 +2067,31 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
     }
+    // Tilføj efter deleteExercise funktionen (linje ~1350)
+    fun deleteWorkout(date: LocalDate) {
+        viewModelScope.launch {
+            _state.update { it.copy(isDeletingWorkout = true) }
+            val workoutId = _state.value.pageCache[date]?.workout?.id ?: run {
+                _state.update { it.copy(isDeletingWorkout = false) }
+                return@launch
+            }
 
+            // Optimistic UI: Ryd pageCache
+            _state.update { current ->
+                current.copy(pageCache = current.pageCache + (date to WorkoutPageState.empty(date)))
+            }
+            _muscleVolumeTrigger.tryEmit(Unit)
+
+            try {
+                loggingRepository.deleteWorkoutCascade(workoutId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Delete workout failed", e)
+                invalidateCache(date)  // Rollback
+            } finally {
+                _state.update { it.copy(isDeletingWorkout = false) }
+            }
+        }
+    }
     fun confirmSwapFromLibrary(plannedExerciseId: Long, newTemplateId: Long, date: LocalDate) {
         viewModelScope.launch {
             val newTemplate = _templateCache.value[newTemplateId]

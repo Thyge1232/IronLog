@@ -7,7 +7,6 @@ import com.example.mymenuapp.data.local.ExerciseAggregate
 import com.example.mymenuapp.data.local.FatigueTrendPoint
 import com.example.mymenuapp.data.local.PeriodSummaryStats
 import com.example.mymenuapp.data.local.WorkoutAggregate
-import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -23,8 +22,6 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
-
-
 
 
 data class PeriodComparison(
@@ -199,7 +196,6 @@ class AnalyticsRepository @Inject constructor(
     fun getFatigueTrend(exerciseId: Long, weeks: Int): Flow<List<FatigueTrendPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getFatigueTrend(exerciseId, startDate)
-        // .map { points -> points.map { it.copy(fatiguePercent = -it.fatiguePercent) } } ← SLET
     }
 
 
@@ -268,29 +264,39 @@ class AnalyticsRepository @Inject constructor(
 
     suspend fun detectStagnation(exerciseId: Long): StagnationStatus {
         val now = LocalDate.now()
+        val recentStart = now.minusDays(14)
+        val olderStart = now.minusDays(42)
+        val olderEnd = now.minusDays(14)
+
+        // 1RM-trend (eksisterende DAO-kald via repo)
         val recent = analyticsDao.getRecentPerformance(
             exerciseId = exerciseId,
-            recentStart = now.minusDays(14)
+            recentStart = recentStart
         )
-        val older = analyticsDao.getOlderPerformance(
-            exerciseId = exerciseId,
-            olderStart = now.minusDays(42),
-            olderEnd = now.minusDays(14)
-        )
-
         if (recent == null || recent.recentAvg == null || recent.recentAvg == 0.0 || recent.sessionCount < 2)
             return StagnationStatus.INSUFFICIENT_DATA
-        if (older == null || older == 0.0)
-            return StagnationStatus.INSUFFICIENT_DATA
 
-        val percentChange = ((recent.recentAvg - older) / older) * 100
+        val older = analyticsDao.getOlderPerformance(
+            exerciseId = exerciseId,
+            olderStart = olderStart,
+            olderEnd = olderEnd
+        ) ?: return StagnationStatus.INSUFFICIENT_DATA
 
-        return when {
-            percentChange > 2.5 -> StagnationStatus.PROGRESSING
-            percentChange > -2.5 -> StagnationStatus.PLATEAU
-            percentChange > -7.0 -> StagnationStatus.SLOWING
-            else -> StagnationStatus.REGRESSING
-        }
+        val oneRMChange = (((recent.recentAvg - older) / older) * 100).toFloat()
+
+        // Exercise-specifik volume-trend (NYT DAO-kald via repo)
+        val recentVolume = analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0
+        val olderVolume = analyticsDao.getVolumeForExerciseInRange(exerciseId, olderStart, olderEnd) ?: 0.0
+
+        val volumeChange = calculatePercentChange(recentVolume, olderVolume)
+
+        // Genbrug SSOT-evalueringslogik med exercise-specifikke data
+        return evaluateStagnationStatus(
+            volumeChange = volumeChange,
+            oneRMChange = oneRMChange,
+            currentWorkouts = recent.sessionCount,
+            previousWorkouts = 1
+        )
     }
 
     suspend fun comparePeriods(

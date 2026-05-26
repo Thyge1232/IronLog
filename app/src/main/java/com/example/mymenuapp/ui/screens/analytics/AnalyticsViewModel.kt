@@ -152,7 +152,9 @@ class AnalyticsViewModel @Inject constructor(
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
     private val _isRefreshing = MutableStateFlow(false)
     private val _baselineActive = MutableStateFlow(false)
-
+    private val _heatmapWeekStart = MutableStateFlow(
+        LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    )
 
 
     init {
@@ -192,36 +194,59 @@ class AnalyticsViewModel @Inject constructor(
             if (sel.exerciseId == null) {
                 flowOf(OneRMPlotData(emptyList(), emptyList(), emptyList(), emptyList(), false))
             } else {
-                val totalWeeks = sel.period.weeks + 4
+                val totalWeeks = sel.period.weeks + 26
                 val warmupStart = sel.startDate.minusWeeks(4)
 
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, totalWeeks)
                     .map { points ->
-                        val alpha = if (sel.period.weeks >= 52) 0.10f else 0.30f
-                        val periodDays = (sel.period.weeks * 7).toFloat()
+                    val alpha = if (sel.period.weeks >= 52) 0.10f else 0.30f
+                    val isYearly = sel.period.weeks >= 52
 
-                        var ema: Float? = null
+                    val periodDays = if (isYearly) {
+                        ChronoUnit.DAYS.between(
+                            sel.startDate,
+                            LocalDate.now().plusMonths(1).withDayOfMonth(1)
+                        ).toFloat()
+                    } else {
+                        (sel.period.weeks * 7).toFloat()
+                    }
 
-                        // Varm EMA op med data FØR synlig periode
-                        points.filter { it.date >= warmupStart && it.date < sel.startDate }
+                    // Adaptiv warmup (uændret)
+                    val minWarmupSessions = 8
+                    val prePeriodPoints = points.filter { it.date < sel.startDate }.sortedBy { it.date }
+                    val effectiveWarmupStart = if (prePeriodPoints.size >= minWarmupSessions) {
+                        prePeriodPoints.takeLast(minWarmupSessions).first().date
+                    } else {
+                        val extendedStart = sel.startDate.minusWeeks(26)
+                        points.filter { it.date >= extendedStart && it.date < sel.startDate }
                             .sortedBy { it.date }
-                            .forEach { point ->
-                                ema = if (ema == null) point.raw1RM
-                                else alpha * point.raw1RM + (1f - alpha) * ema!!
+                            .let { extended ->
+                                if (extended.size >= minWarmupSessions)
+                                    extended.takeLast(minWarmupSessions).first().date
+                                else
+                                    extended.firstOrNull()?.date ?: sel.startDate.minusWeeks(4)
                             }
+                    }
 
-                        val scatterX = mutableListOf<Float>()
-                        val scatterY = mutableListOf<Float>()
-                        val trendX = mutableListOf<Float>()
-                        val trendY = mutableListOf<Float>()
+                    var ema: Float? = null
+                    points.filter { it.date >= effectiveWarmupStart && it.date < sel.startDate }
+                        .sortedBy { it.date }
+                        .forEach { point ->
+                            ema = if (ema == null) point.raw1RM
+                            else alpha * point.raw1RM + (1f - alpha) * ema!!
+                        }
 
-                        // Plot kun synlig periode
+                    val scatterX = mutableListOf<Float>()
+                    val scatterY = mutableListOf<Float>()
+                    val trendX = mutableListOf<Float>()
+                    val trendY = mutableListOf<Float>()
+
                         points.filter { it.date >= sel.startDate }
                             .sortedBy { it.date }
                             .forEach { point ->
-                                val dayIdx =
-                                    ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
+                                val dayIdx = ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
                                 if (dayIdx !in 0f..periodDays) return@forEach
+
 
                                 scatterX.add(dayIdx)
                                 scatterY.add(point.raw1RM)
@@ -232,14 +257,8 @@ class AnalyticsViewModel @Inject constructor(
                                 trendY.add(ema!!)
                             }
 
-                        OneRMPlotData(
-                            scatterX,
-                            scatterY,
-                            trendX,
-                            trendY,
-                            hasData = scatterY.any { it > 0f }
-                        )
-                    }
+                    OneRMPlotData(scatterX, scatterY, trendX, trendY, hasData = scatterY.any { it > 0f })
+                }
             }
         }.onEach { plotData ->
             android.util.Log.d("IronLog/1RM", "hasData=${plotData.hasData} scatter=${plotData.scatterX.size} trend=${plotData.trendX.size}")
@@ -275,9 +294,13 @@ class AnalyticsViewModel @Inject constructor(
             else analyticsRepository.getFatigueTrend(sel.exerciseId, sel.period.weeks)
         }.map { points ->
             val period = _selectedPeriod.value
-            val startDate = LocalDate.now()
-                .minusWeeks(period.weeks.toLong())
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val startDate = if (period.weeks >= 52) {
+                LocalDate.now().minusWeeks(period.weeks.toLong()).withDayOfMonth(1)
+            } else {
+                LocalDate.now()
+                    .minusWeeks(period.weeks.toLong())
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            }
             val isYearly = period.weeks >= 52
             val periodDays = (period.weeks * 7).toFloat()
 
@@ -293,21 +316,21 @@ class AnalyticsViewModel @Inject constructor(
                 val currentMonth = YearMonth.now()
                 for (i in 11 downTo 0) {
                     val targetMonth = currentMonth.minusMonths(i.toLong())
-                    val value = monthlyAvg[targetMonth] // ingen fallback
+                    val value = monthlyAvg[targetMonth]
                     if (value != null) {
                         xs.add((11 - i).toFloat())
                         ys.add(value)
                     }
-                    // manglende måned → intet punkt → Vico bryder linjen
                 }
             } else {
                 points.filter { !it.date.isBefore(startDate) }
                     .sortedBy { it.date }
                     .forEach { point ->
                         val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
-                        if (dayIndex !in 0f..periodDays) return@forEach
-                        xs.add(dayIndex)
-                        ys.add(point.fatiguePercent.toFloat())
+                        if (dayIndex in 0f..periodDays) {
+                            xs.add(dayIndex)
+                            ys.add(point.fatiguePercent.toFloat())
+                        }
                     }
             }
             FatiguePlotData(xs, ys, hasData = ys.isNotEmpty())
@@ -320,6 +343,7 @@ class AnalyticsViewModel @Inject constructor(
                     _kpiData.update { it.copy(fatiguePercent = plotData.ys.last()) }
                 } else {
                     fatigueModelProducer.runTransaction { lineSeries { } }
+                    _kpiData.update { it.copy(fatiguePercent = 0f) }
                 }
                 _uiState.update { it.copy(hasFatigueData = plotData.hasData) }
                 _fatigueReady.value = true
@@ -346,7 +370,7 @@ class AnalyticsViewModel @Inject constructor(
 
                     if (isMonthly) {
                         var current = sel.startDate
-                        val end = LocalDate.now().withDayOfMonth(1)
+                        val end = LocalDate.now().plusMonths(1).withDayOfMonth(1)
                         var idx = 0
                         while (!current.isAfter(end)) {
                             xs.add(idx.toFloat())
@@ -369,7 +393,7 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }.flowOn(Dispatchers.Default)
         }.onEach { plot ->
-            android.util.Log.d("IronLog/Volume", "hasData=${plot.hasData} xs=${plot.xs.size} ys=${plot.ys.size}")
+            Log.d("IronLog/Volume", "hasData=${plot.hasData} xs=${plot.xs.size} ys=${plot.ys.size}")
             volumeModelProducer.runTransaction {
                 columnSeries { series(x = plot.xs, y = plot.ys) }
             }
@@ -455,12 +479,14 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     // ─── Heatmap: kun indeværende uge, reaktiv ───
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupMuscleHeatmapFlow() {
-        val today = LocalDate.now()
-        val thisWeekStart = today.minusDays(today.dayOfWeek.value.toLong() - 1)
-
-        analyticsRepository.getMuscleVolume(thisWeekStart)
-            .flowOn(Dispatchers.IO)
+        _heatmapWeekStart
+            // .distinctUntilChanged() ← FJERNET: StateFlow er allerede distinct
+            .flatMapLatest { weekStart ->
+                analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+                    .flowOn(Dispatchers.IO)
+            }
             .onEach { muscleStats ->
                 val entries = muscleStats.map { stat ->
                     MuscleHeatmapEntry(
@@ -473,11 +499,24 @@ class AnalyticsViewModel @Inject constructor(
                         }
                     )
                 }
+                val currentWeekStart = LocalDate.now()
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 _uiState.update {
-                    it.copy(muscleHeatmap = entries, muscleHeatmapIsCurrentWeek = true)
+                    it.copy(
+                        muscleHeatmap = entries,
+                        muscleHeatmapIsCurrentWeek = _heatmapWeekStart.value == currentWeekStart
+                    )
                 }
             }
             .launchIn(viewModelScope)
+    }
+
+    fun refreshHeatmapWeek() {
+        val newWeekStart = LocalDate.now()
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        if (_heatmapWeekStart.value != newWeekStart) {
+            _heatmapWeekStart.value = newWeekStart
+        }
     }
 
     private fun loadBaselinePreference() {
@@ -542,14 +581,13 @@ class AnalyticsViewModel @Inject constructor(
 
 
 
-                _kpiData.update {
-                    AnalyticsKpiData(
+                _kpiData.update { current ->
+                    current.copy(
                         volumeChangePercent = comparison.volumeChange,
                         oneRMChangeKg = comparison.oneRMChange,
-                        workoutCount = comparison.currentWorkouts,
+                        workoutCount = comparison.currentWorkouts
                     )
                 }
-
                 _uiState.update {
                     it.copy(
                         workoutCount = comparison.currentWorkouts,

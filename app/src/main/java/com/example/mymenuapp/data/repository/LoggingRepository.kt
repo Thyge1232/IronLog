@@ -445,6 +445,12 @@ class LoggingRepository @Inject constructor(
         }
     }
 
+    suspend fun deleteWorkoutCascade(workoutId: Long) {
+        withContext(Dispatchers.IO) {
+            workoutDao.deleteWorkoutCascade(workoutId)
+        }
+    }
+
 
     // ═══════════════════════════════════════════════════════════
     // MUTATIONS - Logning af træning

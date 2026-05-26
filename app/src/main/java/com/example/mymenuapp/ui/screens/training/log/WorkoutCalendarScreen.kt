@@ -254,6 +254,7 @@ fun WorkoutCalendarScreen(
                     Text("Keep existing")
                 }
             })
+
     }
 
     Box(
@@ -542,6 +543,7 @@ fun WorkoutCalendarScreen(
                                         viewModel.loadExercisesForPicker()
                                         showExercisePicker = true
                                     },
+                                    onDeleteWorkout = { viewModel.deleteWorkout(pageDate) }
                                     )
                             }
                         }

@@ -277,7 +277,7 @@ fun QuickExercisePickerSheet(
                                 text = when {
                                     searchQuery.isNotBlank() -> "No matches in ${muscleGroup.name.replace("_", " ")}"
                                     selectedEquipment != null -> {
-                                        val equip = selectedEquipment // ✅ Local val for safe access
+                                        val equip = selectedEquipment
                                         "No ${equip?.name?.replace("_", " ")?.lowercase()} exercises in this group"
                                     }
                                     else -> "No exercises in this group"

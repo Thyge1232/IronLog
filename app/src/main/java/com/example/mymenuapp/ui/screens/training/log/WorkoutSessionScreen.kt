@@ -19,16 +19,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -68,9 +74,11 @@ fun WorkoutSessionScreen(
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
     onReorder: (List<ExerciseWithSets>) -> Unit,
-    onAddExercise: () -> Unit
+    onAddExercise: () -> Unit,
+    onDeleteWorkout: () -> Unit,
 ) {
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
@@ -151,6 +159,7 @@ fun WorkoutSessionScreen(
                 date = pageState.date,
                 onAction = onEmptyAction
             )
+
             else -> {
                 LazyColumn(
                     state = lazyListState,
@@ -164,7 +173,8 @@ fun WorkoutSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
-                        val currentItem = pageState.exercises.find { it.clientId == item.clientId } ?: item
+                        val currentItem =
+                            pageState.exercises.find { it.clientId == item.clientId } ?: item
                         val clientId = currentItem.clientId
                         val exerciseId = currentItem.exercise.id
                         val isExpanded = expandedStates[clientId] ?: false
@@ -220,11 +230,65 @@ fun WorkoutSessionScreen(
 
                         }
                     }
+                    if (pageState.workout != null && !pageState.workout.isCompleted) item(key = "delete_workout_button") {
+                        TextButton(
+                            onClick = { showDeleteDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteSweep,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Delete Workout")
+                        }
+                    }
                 }
+
             }
         }
     }
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete this workout?") },
+            text = {
+                Text(
+                    if (isToday)
+                        "This will permanently delete all exercises and logged sets for today. This action cannot be undone."
+                    else
+                        "This will remove the planned workout for this date. This action cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteWorkout()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
+
+
 
 @Composable
 private fun EmptyWorkoutContent(

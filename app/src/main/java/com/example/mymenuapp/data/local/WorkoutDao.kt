@@ -248,6 +248,16 @@ interface WorkoutDao {
     @Query("DELETE FROM planned_exercises WHERE workoutId = :workoutId")
     suspend fun deleteExercisesByWorkoutId(workoutId: Long)
 
+    @Query("DELETE FROM set_inputs WHERE plannedExerciseId IN (SELECT id FROM planned_exercises WHERE workoutId = :workoutId)")
+    suspend fun deleteAllSetsForWorkout(workoutId: Long)
+
+    @Transaction
+    suspend fun deleteWorkoutCascade(workoutId: Long) {
+        deleteAllSetsForWorkout(workoutId)
+        deleteExercisesByWorkoutId(workoutId)
+        deleteWorkoutById(workoutId)
+    }
+
 
     @Query("SELECT * FROM set_inputs WHERE id = :setId")
     suspend fun getSetById(setId: Long): SetInput?
