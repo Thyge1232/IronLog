@@ -18,14 +18,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -44,8 +48,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -113,19 +118,18 @@ fun ProgramBuilderScreen(
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
 
-    // Sætter Reorderable op på ROD-niveauet (Sikker drag-and-drop)
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
         val toId = to.key as? Long ?: return@rememberReorderableLazyListState
         viewModel.reorderExerciseByKey(fromId, toId)
     }
+
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(Unit) {
         viewModel.invalidInputEvent.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
-
 
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
@@ -135,7 +139,6 @@ fun ProgramBuilderScreen(
             }
         }
     }
-
 
     val selectedIds: List<Long>? = navController.currentBackStackEntry
         ?.savedStateHandle?.get<List<Long>>("selected_exercises")
@@ -150,6 +153,43 @@ fun ProgramBuilderScreen(
         }
     }
 
+    // 🚨 DATATAB-GUARD: Discard Dialog (Placeret på rod-niveau for z-index sikkerhed)
+    if (uiState.showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDiscard() },
+            title = { Text("Discard Changes?", fontWeight = FontWeight.Bold) },
+            text = { Text("You have unsaved changes. Are you sure you want to leave?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.confirmDiscard()
+                    onBack()
+                }) {
+                    Text("DISCARD", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDiscard() }) { Text("KEEP EDITING") }
+            }
+        )
+    }
+
+    // 🚨 SLET-DAG DIALOG (Placeret på rod-niveau)
+    if (deleteConfirmDayId != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDeleteDay() },
+            title = { Text("Delete Day?") },
+            text = { Text("All exercises in this day will be removed.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmDeleteDay() }) {
+                    Text("DELETE", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDeleteDay() }) { Text("CANCEL") }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -159,7 +199,10 @@ fun ProgramBuilderScreen(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
+                // 🚨 DATATAB-GUARD: Back-knap intercepter isDirty
+                IconButton(onClick = {
+                    if (uiState.isDirty) viewModel.requestDiscard() else onBack()
+                }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -175,7 +218,6 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-
                 }
                 Button(
                     onClick = { viewModel.saveProgramFinal() },
@@ -193,7 +235,6 @@ fun ProgramBuilderScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
 
-            // 🚀 DEN FLADE LAZYCOLUMN (No jank!)
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -217,53 +258,35 @@ fun ProgramBuilderScreen(
                     )
                 }
 
-                // 2. COMMAND CENTER (Periodization Chips)
+                // 2. COMMAND CENTER (Konsolideret til én Surface)
                 item(key = "periodization_chips") {
-                    Row(
+                    val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
+                    Surface(
+                        onClick = { viewModel.onPeriodizationEditClick() },
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                            .height(48.dp)
                     ) {
-                        Surface(
-                            onClick = { viewModel.onPeriodizationEditClick() },
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(32.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "🔄 ${uiState.blockType.displayName} (Wk ${uiState.weekInBlock})",  // ← weekInBlock
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Surface(
-                            onClick = { viewModel.onPeriodizationEditClick() },
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "🎯 RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
+                            Text(
+                                text = "🔄 ${uiState.blockType.displayName} (Wk ${uiState.weekInBlock})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "🎯 RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -284,7 +307,8 @@ fun ProgramBuilderScreen(
                                 )
                                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
                             },
-                            onRemoveDay = { viewModel.requestDeleteDay(day.id) }                        )
+                            onRemoveDay = { viewModel.requestDeleteDay(day.id) }
+                        )
                     }
 
                     if (uiState.expandedDayId == day.id) {
@@ -292,8 +316,25 @@ fun ProgramBuilderScreen(
                             TableHeader()
                         }
 
-                        // LØFTET UD AF NESTED LISTE!
+                        // ✅ STABILE LAMBDA'ER: Forhindrer unødig recomposition af ExerciseGridRow
                         items(day.exercises, key = { it.id }) { slot ->
+                            val onCellTap = remember(day.id, slot.id) { { field: SlotField ->
+                                focusManager.clearFocus()
+                                viewModel.onCellTapped(day.id, slot.id, field)
+                            } }
+                            val onSwipeStep = remember(day.id, slot.id) { { field: SlotField, delta: Int ->
+                                viewModel.onSwipeStep(day.id, slot.id, field, delta)
+                            } }
+                            val onUpdatePreset = remember(day.id, slot.id) { { preset: ProgressionPreset ->
+                                viewModel.applyPreset(day.id, slot.id, preset)
+                            } }
+                            val onRemove = remember(day.id, slot.id) { {
+                                viewModel.removeExerciseFromDay(day.id, slot.id)
+                            } }
+                            val onSaveCustom = remember(day.id, slot.id) { { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
+                                viewModel.applyCustomStrategy(dayId, slotId, newJson, newRpe, newReps, newIncrement)
+                            } }
+
                             ReorderableItem(reorderableState, key = slot.id) { isDragging ->
                                 val elevation by animateDpAsState(
                                     if (isDragging) 4.dp else 0.dp,
@@ -308,44 +349,15 @@ fun ProgramBuilderScreen(
                                     ExerciseGridRow(
                                         slot = slot,
                                         dayId = day.id,
-                                        jsonParser = viewModel.jsonParser, // <-- TILFØJET
+                                        jsonParser = viewModel.jsonParser,
                                         activeInput = uiState.activeInput,
                                         dragHandleModifier = Modifier.draggableHandle(),
-                                        onCellTap = { field ->
-                                            focusManager.clearFocus()
-                                            viewModel.onCellTapped(day.id, slot.id, field)
-                                        },
-                                        onSwipeStep = { field, delta ->
-                                            viewModel.onSwipeStep(
-                                                day.id,
-                                                slot.id,
-                                                field,
-                                                delta
-                                            )
-                                        },
-                                        onUpdatePreset = { preset ->
-                                            viewModel.applyPreset(
-                                                day.id,
-                                                slot.id,
-                                                preset
-                                            )
-                                        },
-                                        onRemove = {
-                                            viewModel.removeExerciseFromDay(
-                                                day.id,
-                                                slot.id
-                                            )
-                                        },
-                                        onSaveCustom = { dayId, slotId, newJson, newRpe ->
-                                            viewModel.applyCustomStrategy(
-                                                dayId,
-                                                slotId,
-                                                newJson,
-                                                newRpe
-                                            )
-                                        })
-
-
+                                        onCellTap = onCellTap,
+                                        onSwipeStep = onSwipeStep,
+                                        onUpdatePreset = onUpdatePreset,
+                                        onRemove = onRemove,
+                                        onSaveCustom = onSaveCustom
+                                    )
                                 }
                             }
                         }
@@ -384,24 +396,8 @@ fun ProgramBuilderScreen(
                     onSave = { blockType, mesoName, scheme, week ->
                         viewModel.updatePeriodization(blockType, mesoName, scheme, week)
                     }
-
                 )
             }
-            if (deleteConfirmDayId != null) {
-            AlertDialog(
-                onDismissRequest = { viewModel.cancelDeleteDay() },
-                title = { Text("Delete Day?") },
-                text = { Text("All exercises in this day will be removed.") },
-                confirmButton = {
-                    TextButton(onClick = { viewModel.confirmDeleteDay() }) {
-                        Text("DELETE", color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { viewModel.cancelDeleteDay() }) { Text("CANCEL") }
-                }
-            )
-        }
 
             // 6. NUMPAD
             AnimatedVisibility(
@@ -440,7 +436,6 @@ fun ProgramBuilderScreen(
 
 // ─── Underkomponenter ───────────────────────────────────────────────────────
 
-// Øverst i filen, udenfor alle composables
 private fun dayHeaderIndex(
     days: List<WorkoutDayDraft>,
     expandedDayId: Long?,
@@ -449,7 +444,6 @@ private fun dayHeaderIndex(
     var index = 0
     index++ // program_name_input
     index++ // periodization_chips
-
     for (day in days) {
         if (day.id == targetDayId) return index
         index++ // stickyHeader
@@ -508,12 +502,13 @@ fun DayHeader(
     }
 }
 
-private val DragZoneWidth = 40.dp
+// ✅ OPTIMEREDE KOLONNEBREDDER: Frigiver 24.dp til øvelsesnavnet
+private val DragZoneWidth = 24.dp
 private val SetsColWidth = 40.dp
 private val RepsColWidth = 40.dp
 private val KgColWidth = 48.dp
 private val RpeColWidth = 40.dp
-private val ActionZoneWidth = 40.dp
+private val ActionZoneWidth = 32.dp
 
 @Composable
 fun TableHeader() {
@@ -525,7 +520,6 @@ fun TableHeader() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(modifier = Modifier.width(DragZoneWidth))
-
         Text(
             "EXERCISE",
             modifier = Modifier.weight(1f),
@@ -566,24 +560,20 @@ fun TableHeader() {
 fun ExerciseGridRow(
     slot: ExerciseSlotDraft,
     dayId: Long,
-    jsonParser: Json, // <-- TILFØJET
+    jsonParser: Json,
     dragHandleModifier: Modifier = Modifier,
     activeInput: ActiveInputTarget?,
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
     onRemove: () -> Unit,
-    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String) -> Unit
+    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit // ✅ Opdateret signatur
 ) {
     val isFocused = activeInput?.slotId == slot.id
     val focusField = activeInput?.field
     var showMenu by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-
-
-    // Tjek om den er låst til Smart Defaults
-
 
     Column {
         Row(
@@ -632,8 +622,6 @@ fun ExerciseGridRow(
                 overflow = TextOverflow.Ellipsis
             )
 
-
-
             // INPUT CELLS
             GridCell(
                 value = slot.sets,
@@ -671,16 +659,14 @@ fun ExerciseGridRow(
                     val preset = slot.progressionPreset
                     val hasJson = slot.progressionStrategyJson != null
 
-                    // Bestem ikon ud fra preset (alle har blå farve)
                     val (icon, tintColor) = when {
                         preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.HIT_STANDARD  -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
+                        preset == ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
                         preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.NONE          -> Icons.Default.Circle to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.CUSTOM        -> Icons.Default.Settings to MaterialTheme.colorScheme.primary
-                        // Fallback når intet preset er sat endnu: det blå lyn vises
+                        preset == ProgressionPreset.NONE -> Icons.Default.Circle to MaterialTheme.colorScheme.primary
+                        preset == ProgressionPreset.CUSTOM -> Icons.Default.Settings to MaterialTheme.colorScheme.primary
                         hasJson -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
-                        else    -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
+                        else -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
                     }
 
                     Icon(
@@ -698,85 +684,37 @@ fun ExerciseGridRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    // 🔗 Sync to Block
                     DropdownMenuItem(
                         text = { Text("Sync to Block") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Link,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        onClick = {
-                            onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false
-                        }
+                        leadingIcon = { Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary) },
+                        onClick = { onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false }
                     )
-                    // ⚡ HIT
                     DropdownMenuItem(
                         text = { Text("HIT (RPE 9 + Backoffs)") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.FlashOn,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        onClick = {
-                            onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
-                        }
+                        leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = MaterialTheme.colorScheme.primary) },
+                        onClick = { onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false }
                     )
-                    // ➖ Straight Sets
                     DropdownMenuItem(
                         text = { Text("Straight Sets (RPE 8)") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Remove,      // minus‑ikon
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        onClick = {
-                            onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false
-                        }
+                        leadingIcon = { Icon(Icons.Default.Remove, null, tint = MaterialTheme.colorScheme.primary) },
+                        onClick = { onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false }
                     )
-                    // ⭕ None
                     DropdownMenuItem(
                         text = { Text("None (Manual)") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Circle,       // cirkel
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
+                        leadingIcon = { Icon(Icons.Default.Circle, null, tint = MaterialTheme.colorScheme.primary) },
                         onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false }
                     )
-                    // ⚙️ Custom
                     DropdownMenuItem(
                         text = { Text("Custom…") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Settings,     // tandhjul
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
+                        leadingIcon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
                         onClick = { showCustomConfig = true; showMenu = false }
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    // 🗑️ Delete
                     DropdownMenuItem(
                         text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = { showDeleteConfirm = true; showMenu = false }                    )
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                        onClick = { showDeleteConfirm = true; showMenu = false }
+                    )
                 }
             }
         }
@@ -785,11 +723,12 @@ fun ExerciseGridRow(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         )
     }
+
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete Exercise", fontWeight = FontWeight.Bold) },
-            text = { Text("${slot.exerciseName}  Is going to be deleted. Are you sure?") },
+            text = { Text("${slot.exerciseName} Is going to be deleted. Are you sure?") },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
@@ -810,8 +749,8 @@ fun ExerciseGridRow(
             initialJson = slot.progressionStrategyJson,
             slot = slot,
             onDismiss = { showCustomConfig = false },
-            onSave = { newJson, newRpe ->
-                onSaveCustom(dayId, slot.id, newJson, newRpe)
+            onSave = { newJson, newRpe, newReps, newIncrement ->
+                onSaveCustom(dayId, slot.id, newJson, newRpe, newReps, newIncrement)
                 showCustomConfig = false
             }
         )
@@ -869,9 +808,7 @@ fun GridCell(
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
-                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                    alpha = 0.5f
-                )
+                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 else MaterialTheme.colorScheme.onSurface
             )
         )
@@ -907,77 +844,53 @@ fun ProgramPeriodizationSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState()) // 🆕 Gør hele arket scrollbart
+                .navigationBarsPadding()              // 🆕 Skubber bunden op over gesture-baren
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
+            // ── HEADER ──
             Text(
                 "Edit Training Block",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                "Macro Cycle Week ${current.currentWeek}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
 
-            // ── Week Number ──
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Week In Block", style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(24.dp))
 
+            // ── BLOCK TYPE (CHIPS I STEDET FOR DROPDOWN) ──
+            SectionCard {
                 Text(
-                    "Current macro week: ${current.currentWeek}",
+                    "BLOCK TYPE",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.weight(1f))
-                IconButton(
-                    onClick = {
-                        week = (week - 1).coerceAtLeast(1)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                ) { Icon(Icons.Default.Remove, null) }
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = week.toString(),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
-
-                IconButton(
-                    onClick = {
-                        week = (week + 1).coerceAtLeast(1)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                ) { Icon(Icons.Default.Add, null) }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            var blockExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = blockExpanded,
-                onExpandedChange = { blockExpanded = it }
-            ) {
-                OutlinedTextField(
-                    value = selectedBlockType.displayName,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Block Type") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = blockExpanded) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor()
-                )
-                ExposedDropdownMenu(
-                    expanded = blockExpanded,
-                    onDismissRequest = { blockExpanded = false }
-                ) {
-                    BlockType.entries.forEach { type ->
-                        DropdownMenuItem(
-                            text = { Text(type.displayName) },
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(BlockType.entries.toList()) { type ->
+                        FilterChip(
+                            selected = selectedBlockType == type,
                             onClick = {
                                 selectedBlockType = type
-                                blockExpanded = false
-                            }
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            label = {
+                                Text(
+                                    type.displayName,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
                 }
@@ -985,43 +898,60 @@ fun ProgramPeriodizationSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
-                value = mesoName,
-                onValueChange = { mesoName = it },
-                label = { Text("Block Name") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+            // ── WEEK IN BLOCK (STEPPER) ──
+            StepperCard(
+                label = "WEEK IN BLOCK",
+                value = week.toString(),
+                onDecrease = {
+                    week = (week - 1).coerceAtLeast(1)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onIncrease = {
+                    week = (week + 1).coerceAtLeast(1)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val schemes = listOf("Linear", "Double Progression", "RPE-based", "Wave Loading")
-            var schemeExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = schemeExpanded,
-                onExpandedChange = { schemeExpanded = it }
-            ) {
+            // ── BLOCK NAME ──
+            SectionCard {
                 OutlinedTextField(
-                    value = progressionScheme,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Progression Model") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schemeExpanded) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor()
+                    value = mesoName,
+                    onValueChange = { mesoName = it },
+                    label = { Text("Block Name (Optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
                 )
-                ExposedDropdownMenu(
-                    expanded = schemeExpanded,
-                    onDismissRequest = { schemeExpanded = false }
-                ) {
-                    schemes.forEach { scheme ->
-                        DropdownMenuItem(
-                            text = { Text(scheme) },
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── PROGRESSION SCHEME (CHIPS) ──
+            SectionCard {
+                Text(
+                    "PROGRESSION MODEL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                val schemes = listOf("Linear", "Double Progression", "RPE-based", "Wave Loading")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(schemes) { scheme ->
+                        FilterChip(
+                            selected = progressionScheme == scheme,
                             onClick = {
                                 progressionScheme = scheme
-                                schemeExpanded = false
-                            }
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            label = { Text(scheme, fontWeight = FontWeight.Medium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
                 }
@@ -1029,46 +959,198 @@ fun ProgramPeriodizationSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // ── LIVE PREVIEW ──
             val previewConfig = selectedBlockType.weekConfig(week)
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(8.dp)
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Week $week preview:",
+                        "WEEK $week PREVIEW",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "RPE ${previewConfig.baseRpe} · " +
-                                "Vol ${(previewConfig.volumeMultiplier * 100).toInt()}% · " +
-                                "Backoffs: ${previewConfig.backoffSets}×${(previewConfig.backoffPercent * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodyMedium
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Target RPE
+                    PreviewRow(
+                        label = "Target RPE",
+                        value = "%.1f".format(previewConfig.baseRpe),
+                        isPrimary = true
                     )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    )
+
+                    // Volume Multiplier
+                    PreviewRow(
+                        label = "Volume",
+                        value = "${(previewConfig.volumeMultiplier * 100).toInt()}%",
+                        isPrimary = false
+                    )
+
+                    if (previewConfig.backoffSets > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        )
+
+                        // Backoff Strategy
+                        PreviewRow(
+                            label = "Backoffs",
+                            value = "${previewConfig.backoffSets} × -${((1 - previewConfig.backoffPercent) * 100).toInt()}%",
+                            isPrimary = false
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // ── ACTION BUTTONS ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text("Cancel")
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("CANCEL", fontWeight = FontWeight.Bold)
                 }
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSave(selectedBlockType, mesoName, progressionScheme, week)
-                        onDismiss()
                     },
-                    modifier = Modifier.weight(1f)
-                ) { Text("Save") }
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
+                }
             }
+        }
+    }
+}
+
+// ─── UNDERKOMPONENTER (Samme design-sprog som Custom Progression) ───────────
+
+@Composable
+private fun SectionCard(content: @Composable () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun StepperCard(
+    label: String,
+    value: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
             Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StepperButton(Icons.Default.Remove, onDecrease)
+                StepperButton(Icons.Default.Add, onIncrease)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepperButton(icon: ImageVector, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.size(48.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewRow(
+    label: String,
+    value: String,
+    isPrimary: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+            color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+
+        Surface(
+            color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(6.dp)
+        ) {
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            )
         }
     }
 }

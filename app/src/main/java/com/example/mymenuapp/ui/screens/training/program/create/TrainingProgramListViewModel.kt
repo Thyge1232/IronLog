@@ -57,7 +57,28 @@ class TrainingProgramListViewModel @Inject constructor(
     fun onEvent(event: TrainingProgramListEvent) {
         when (event) {
             is TrainingProgramListEvent.OnActivateProgram -> {
-                viewModelScope.launch { repository.activateProgram(event.programId) }
+                _uiState.update { state ->
+                    state.copy(
+                        programs = state.programs.map { summary ->
+                            val shouldBeActive = summary.program.id == event.programId
+                            if (summary.program.isActive == shouldBeActive) {
+                                summary // Ingen ændring, spar allocation og undgå unødig recomposition
+                            } else {
+                                summary.copy(program = summary.program.copy(isActive = shouldBeActive))
+                            }
+                        }
+                    )
+                }
+
+                viewModelScope.launch {
+                    try {
+                        repository.activateProgram(event.programId)
+                    } catch (e: Exception) {
+                        _effect.send(TrainingProgramListEffect.ShowError(
+                            "Failed to activate program. Check storage."
+                        ))
+                    }
+                }
             }
             is TrainingProgramListEvent.OnEditProgram -> {
                 viewModelScope.launch {
@@ -69,7 +90,18 @@ class TrainingProgramListViewModel @Inject constructor(
             }
             is TrainingProgramListEvent.OnConfirmDeleteProgram -> {
                 viewModelScope.launch {
-                    repository.deleteProgram(event.programId)
+                    val isTargetActive = _uiState.value.programs.any {
+                        it.program.id == event.programId && it.program.isActive
+                    }
+
+                    if (isTargetActive) {
+                        _effect.send(TrainingProgramListEffect.ShowError(
+                            "Cannot delete the active program. Activate another program first."
+                        ))
+                    } else {
+                        repository.deleteProgram(event.programId)
+                    }
+
                     _uiState.update { it.copy(showDeleteConfirmForId = null) }
                 }
             }

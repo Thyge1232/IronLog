@@ -69,7 +69,6 @@ fun TrainingProgramListScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 
-    // Håndter one‑shot effekter
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
@@ -83,7 +82,6 @@ fun TrainingProgramListScreen(
         }
     }
 
-    // Slet‑bekræftelsesdialog
     if (uiState.showDeleteConfirmForId != null) {
         AlertDialog(
             onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) },
