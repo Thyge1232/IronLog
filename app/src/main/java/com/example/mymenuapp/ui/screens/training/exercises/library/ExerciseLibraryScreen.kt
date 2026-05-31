@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,9 +57,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -68,6 +73,7 @@ fun ExerciseLibraryScreen(
     onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
     isSwapMode: Boolean = false,
+    isBatchAddMode: Boolean = false,
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -77,72 +83,61 @@ fun ExerciseLibraryScreen(
     val listState = rememberLazyListState()
     val deleteConfirmId by viewModel.deleteConfirmId.collectAsState()
 
-    LaunchedEffect(Unit) {
-        if (isSwapMode) viewModel.toggleSelectionMode(true)
+    // 🆕 BUG FIX: Lifecycle observer sikrer at biblioteket genindlæses ved tilbage-navigation
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.loadExercises()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(isSwapMode, isBatchAddMode) {
+        if (isSwapMode || isBatchAddMode) viewModel.toggleSelectionMode(true)
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
                 if (selectionMode) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = {
-                            if (isSwapMode) onBack()
+                    CompactIndustrialTopBar(
+                        title = if (isSwapMode) "SELECT TO SWAP" else "${selectedIds.size} SELECTED",
+                        onBack = {
+                            if (isSwapMode || isBatchAddMode) onBack()
                             else viewModel.toggleSelectionMode(false)
-                        }) {
-                            Icon(Icons.Default.Close, null)
-                        }
-                        Text(
-                            text = if (isSwapMode) "Select exercise to swap in" else "${selectedIds.size} selected",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(
-                            onClick = {
-                                onBatchAdd(selectedIds.toList())
-                                viewModel.toggleSelectionMode(false)
-                            },
-                            enabled = selectedIds.isNotEmpty()
-                        ) {
-                            if (isSwapMode) {
-                                Icon(
-                                    Icons.Default.SwapHoriz,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("SWAP")
-                            } else {
-                                Text("ADD (${selectedIds.size})")
+                        },
+                        actions = {
+                            TextButton(
+                                onClick = {
+                                    onBatchAdd(selectedIds.toList())
+                                    viewModel.toggleSelectionMode(false)
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) {
+                                if (isSwapMode) {
+                                    Icon(Icons.Default.SwapHoriz, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("SWAP", fontWeight = FontWeight.ExtraBold)
+                                } else {
+                                    Text("ADD (${selectedIds.size})", fontWeight = FontWeight.ExtraBold)
+                                }
                             }
                         }
-                    }
+                    )
                 } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+                    CompactIndustrialTopBar(
+                        title = "EXERCISE LIBRARY",
+                        onBack = onBack,
+                        actions = {
+                            IconButton(onClick = onAddExerciseClick, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            }
                         }
-                        Text(
-                            text = "Exercise Library",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = onAddExerciseClick) {
-                            Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
+                    )
                 }
 
                 OutlinedTextField(
@@ -151,7 +146,7 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
-                    placeholder = { Text("Search exercises...") },
+                    placeholder = { Text("Search exercises, brands, equipment...") },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
@@ -199,6 +194,8 @@ fun ExerciseLibraryScreen(
                         )
                     }
                 }
+
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     ) { innerPadding ->
@@ -259,23 +256,24 @@ fun ExerciseLibraryScreen(
                                 },
                                 onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                 onLongClick = {
-                                    if (!selectionMode && !isSwapMode) {
+                                    if (!selectionMode && !isSwapMode && !isBatchAddMode) {
                                         viewModel.startSelectionWithItem(meta.exercise.id)
                                     }
                                 },
                                 onClick = {
                                     when {
                                         isSwapMode -> {
-                                            // Single-tap direkte confirm i swap-mode
                                             viewModel.toggleExerciseSelection(
                                                 id = meta.exercise.id,
                                                 isSwapMode = true
                                             )
                                         }
-                                        selectionMode -> viewModel.toggleExerciseSelection(
-                                            id = meta.exercise.id,
-                                            isSwapMode = false
-                                        )
+                                        isBatchAddMode || selectionMode -> {
+                                            viewModel.toggleExerciseSelection(
+                                                id = meta.exercise.id,
+                                                isSwapMode = false
+                                            )
+                                        }
                                         else -> onExerciseClick(meta.exercise.id)
                                     }
                                 }
@@ -413,7 +411,6 @@ fun ExerciseLibraryRow(
                 Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
             }
         }
-
     }
 
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)

@@ -38,6 +38,7 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
@@ -139,7 +140,6 @@ class AnalyticsViewModel @Inject constructor(
     val volumeModelProducer = CartesianChartModelProducer()
     val oneRMModelProducer = CartesianChartModelProducer()
     val fatigueModelProducer = CartesianChartModelProducer()
-    private val _loadingJobs = MutableStateFlow(0)
     private val _volumeReady = MutableStateFlow(false)
     private val _oneRMReady = MutableStateFlow(false)
     private val _fatigueReady = MutableStateFlow(false)
@@ -466,19 +466,8 @@ class AnalyticsViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
-    private fun beginLoading() {
-        _loadingJobs.update { it + 1 }
-        _uiState.update { it.copy(isLoading = true) }
-    }
 
-    private fun endLoading() {
-        _loadingJobs.update { (it - 1).coerceAtLeast(0) }
-        if (_loadingJobs.value == 0) {
-            _uiState.update { it.copy(isLoading = false) }
-        }
-    }
 
-    // ─── Heatmap: kun indeværende uge, reaktiv ───
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupMuscleHeatmapFlow() {
         _heatmapWeekStart
@@ -598,6 +587,8 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _uiState.update {
                 it.copy(errorMessage = "Failed to calculate insights: ${e.message}")

@@ -540,16 +540,14 @@ fun WorkoutSessionScreen(
     val reorderState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
         onMove = { from, to ->
-            // FIX: kun lokal mutation under drag — ingen VM-kald pr. frame
             exercises.add(to.index, exercises.removeAt(from.index))
         }
     )
 
-    // FIX: Kald onReorder én gang ved drag-end via isAnyItemDragging-transition
     LaunchedEffect(reorderState) {
         snapshotFlow { reorderState.isAnyItemDragging }
             .distinctUntilChanged()
-            .drop(1) // spring initial false-emission over
+            .drop(1)
             .collect { isDragging ->
                 if (!isDragging) onReorder(exercises.toList())
             }
@@ -566,7 +564,6 @@ fun WorkoutSessionScreen(
                 exercises.addAll(newItems)
             }
         }
-        // Item-level datasync fjernet — løses i pkt. 2 nedenfor
     }
 
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()

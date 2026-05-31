@@ -3,32 +3,33 @@ package com.example.mymenuapp.nav
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlin.reflect.KClass
 
 sealed class BottomNavDestination(
-    val route: Any,                     // Destination / Graph der navigeres til
-    val graphClass: KClass<*>,          // Bruges til at tjekke om vi er i denne fane (selected)
-    val rootDestination: KClass<*>,     // Bruges til at tjekke om vi er på startskærmen (root)
+    val route: Any,
+    val graphClass: KClass<*>,
+    val rootDestination: KClass<*>,
     val icon: ImageVector,
     val label: String
 ) {
-    data object Log : BottomNavDestination(
-        route = Screen.WorkoutUnified,
-        graphClass = Screen.WorkoutUnified::class,
-        rootDestination = Screen.WorkoutUnified::class,
-        icon = Icons.Default.FitnessCenter,
-        label = "LOG"
+    data object Ai : BottomNavDestination(
+        route = Screen.AiExport(programId = -1L),
+        graphClass = Screen.AiExport::class,
+        rootDestination = Screen.AiExport::class,
+        icon = Icons.Default.Build,
+        label = "AI"
     )
 
-    data object Programs : BottomNavDestination(
-        route = Screen.ProgramList,
-        graphClass = Screen.ProgramList::class,
-        rootDestination = Screen.ProgramList::class,
-        icon = Icons.AutoMirrored.Filled.MenuBook,
-        label = "PROGRAMS"
+    data object Library : BottomNavDestination(
+        route = Screen.ExerciseLibrary(isSelectionMode = false),
+        graphClass = Screen.ExerciseLibrary::class,
+        rootDestination = Screen.ExerciseLibrary::class,
+        icon = Icons.Default.Search,
+        label = "LIBRARY"
     )
 
     data object Analytics : BottomNavDestination(
@@ -39,18 +40,29 @@ sealed class BottomNavDestination(
         label = "ANALYTICS"
     )
 
-    data object More : BottomNavDestination(
-        route = Screen.More ,
-        graphClass = Screen.More ::class,
-        rootDestination = Screen.More::class,
-        icon = Icons.Default.MoreHoriz,
-        label = "MORE"
+    data object Programs : BottomNavDestination(
+        route = Screen.ProgramList,
+        graphClass = Screen.ProgramList::class,
+        rootDestination = Screen.ProgramList::class,
+        icon = Icons.AutoMirrored.Filled.MenuBook,
+        label = "PROGRAMS"
+    )
+
+    data object Log : BottomNavDestination(
+        route = Screen.WorkoutUnified,
+        graphClass = Screen.WorkoutUnified::class,
+        rootDestination = Screen.WorkoutUnified::class,
+        icon = Icons.Default.FitnessCenter,
+        label = "LOG"
     )
 }
 
 val bottomNavItems = listOf(
+    BottomNavDestination.Ai,
+    BottomNavDestination.Analytics,
     BottomNavDestination.Log,
     BottomNavDestination.Programs,
-    BottomNavDestination.Analytics,
-    BottomNavDestination.More
+    BottomNavDestination.Library
+
+
 )

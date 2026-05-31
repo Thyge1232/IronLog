@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,25 +107,15 @@ fun TrainingProgramListScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+            CompactIndustrialTopBar(
+                title = "MY PROGRAMS",
+                onBack = onBack,
+                actions = {
+                    IconButton(onClick = onCreateNewProgram, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    }
                 }
-                Text(
-                    text = "My Programs",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onCreateNewProgram) {
-                    Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
-                }
-            }
+            )
         }
     ) { innerPadding ->
         if (uiState.isLoading) {
@@ -240,7 +231,7 @@ fun ProgramRow(
             val blockType = summary.program.blockType?.let { BlockType.fromString(it) }
             if (blockType != null) {
                 Text(
-                    text = "Week ${summary.program.currentWeek} • ${blockType.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                    text = "${blockType.displayName} · Wk ${summary.program.weekInBlock}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -86,10 +86,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
@@ -193,44 +195,27 @@ fun ProgramBuilderScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 🚨 DATATAB-GUARD: Back-knap intercepter isDirty
-                IconButton(onClick = {
-                    if (uiState.isDirty) viewModel.requestDiscard() else onBack()
-                }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Program Builder",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (uiState.lastSavedText.isNotEmpty()) {
-                        Text(
-                            uiState.lastSavedText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+            CompactIndustrialTopBar(
+                title = "PROGRAM BUILDER",
+                subtitle = uiState.lastSavedText.ifEmpty { null },
+                onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() },
+                actions = {
+                    Button(
+                        onClick = { viewModel.saveProgramFinal() },
+                        enabled = uiState.canSave && !uiState.isSaving,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        if (uiState.isSaving) CircularProgressIndicator(
+                            Modifier.size(16.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
                         )
+                        else Text("SAVE", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                     }
+                    Spacer(Modifier.width(8.dp))
                 }
-                Button(
-                    onClick = { viewModel.saveProgramFinal() },
-                    enabled = uiState.canSave && !uiState.isSaving,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    if (uiState.isSaving) CircularProgressIndicator(
-                        Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    else Text("SAVE", fontWeight = FontWeight.ExtraBold)
-                }
-            }
+            )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {

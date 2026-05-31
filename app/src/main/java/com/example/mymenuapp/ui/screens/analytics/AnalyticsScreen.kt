@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
@@ -72,6 +71,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.theme.ChartLine
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
@@ -126,31 +126,22 @@ fun AnalyticsScreen(
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            CompactIndustrialTopBar(
+                title = "ANALYTICS",
+                onBack = onBack,
+                actions = {
+                    IconButton(onClick = { viewModel.onEvent(AnalyticsEvent.Refresh) }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = { /* Export */ }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.FileDownload, contentDescription = "Export data", modifier = Modifier.size(20.dp))
+                    }
                 }
-                Text(
-                    text = "Analytics",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { viewModel.onEvent(AnalyticsEvent.Refresh) }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                }
-                IconButton(onClick = { /* Export */ }) {
-                    Icon(Icons.Default.FileDownload, contentDescription = "Export data")
-                }
-            }
-        }) { innerPadding ->
+            )
+        }
+    ) { innerPadding ->
         if (uiState.isLoading) {
             Box(
                 modifier = Modifier

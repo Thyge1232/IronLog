@@ -5,9 +5,6 @@ import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 object AnalyticsCalculator {
 
 
-    // ✅ Centraliseret 1RM – RPE-justeret SSOT
-    fun calculateEstimated1RM(weight: Double, reps: Int, rpe: Float? = null): Double =
-        OneRMCalculator.estimate1RM(weight, reps, rpe)
 
     // --- SOTA FATIGUE DETECTION ---
     fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {
@@ -50,8 +47,11 @@ object AnalyticsCalculator {
         exercises: List<ExerciseWithSets>,
         startTimeMillis: Long
     ): SessionSummary {
-        val durationMinutes = maxOf(1L, (System.currentTimeMillis() - startTimeMillis) / 60_000)
-
+        val durationMinutes = if (startTimeMillis <= 0L) {
+            0L
+        } else {
+            maxOf(1L, (System.currentTimeMillis() - startTimeMillis) / 60_000)
+        }
         var totalTonnage = 0.0
         var compliantSets = 0
         var totalSetsWithRpe = 0

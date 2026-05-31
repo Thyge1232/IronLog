@@ -36,60 +36,75 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     private val _filterMuscle = MutableStateFlow<MuscleGroup?>(null)
     private val _filterEquipmentType = MutableStateFlow<EquipmentType?>(null)
 
-    // Multi‑select state
     private val _selectionMode = MutableStateFlow(false)
     val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
 
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
+
     private val _deleteConfirmId = MutableStateFlow<Long?>(null)
     val deleteConfirmId: StateFlow<Long?> = _deleteConfirmId.asStateFlow()
-    // 1. Interne cache-flows for rådata
+
     private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
 
-    // 2. Load data one-shot ved init (eller via en refresh-funktion)
+    // 🆕 BUG FIX: Eksplicit flag der først sættes efter Room har returneret data.
+    private val _hasInitialLoadCompleted = MutableStateFlow(false)
+
     init {
         loadExercises()
     }
 
+    // 🆕 BUG FIX: Funktionen er nu public og idempotent.
+    // UI'et kalder denne via LaunchedEffect bundet til Lifecycle.Event.ON_RESUME.
     fun loadExercises() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 _allExercises.value = exerciseRepository.getAllExercisesWithPerformance()
+                _hasInitialLoadCompleted.value = true
             } catch (e: Exception) {
                 Log.e("ExerciseLibrary", "Failed to load exercises", e)
+                _hasInitialLoadCompleted.value = true
             }
         }
     }
 
-    // 3. Reaktiv filtrering udelukkende i RAM via combine på StateFlows
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
-        _allExercises, // ✅ Nu et StateFlow, så combine virker!
+        _allExercises,
         _searchQuery.debounce(300),
-        _filterMuscle.debounce(150),
-        _filterEquipmentType.debounce(150)
-    ) { exercises, query, muscle, equip ->
+        _filterMuscle,       // 🆕 BUG FIX: Fjernet .debounce(150) for instant reaktion
+        _filterEquipmentType, // 🆕 BUG FIX: Fjernet .debounce(150) for instant reaktion
+        _hasInitialLoadCompleted
+    ) { exercises, query, muscle, equip, hasLoaded ->
         val filtered = exercises
             .filter { meta ->
-                (query.isBlank() || meta.exercise.name.contains(query, ignoreCase = true)) &&
-                        (muscle == null || meta.exercise.primaryMuscles.contains(muscle)) &&
-                        (equip == null || meta.exercise.equipment == equip)
+                // 🆕 BUG FIX: Udvidet søgning der matcher på Name, Brand OG Equipment.
+                val matchesSearch = query.isBlank() || run {
+                    val q = query.trim()
+                    meta.exercise.name.contains(q, ignoreCase = true) ||
+                            meta.exercise.brand?.contains(q, ignoreCase = true) == true ||
+                            meta.exercise.equipment?.name?.contains(q, ignoreCase = true) == true
+                }
+                val matchesMuscle = muscle == null || meta.exercise.primaryMuscles.contains(muscle)
+                val matchesEquip = equip == null || meta.exercise.equipment == equip
+
+                matchesSearch && matchesMuscle && matchesEquip
             }
             .distinctBy { it.exercise.id }
             .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-            .mapValues { (_, list) -> list.sortedWith(compareBy({ it.exercise.name }, { it.exercise.brand ?: "" })) }
+            .mapValues { (_, list) -> list.sortedWith(compareBy({ it.exercise.name }, { it.exercise.brand ?: " " })) }
 
         ExerciseLibraryUiState(
             groupedExercises = filtered,
             searchQuery = query,
             filterMuscle = muscle,
             filterEquipmentType = equip,
-            isLoading = false
+            isLoading = !hasLoaded
         )
-    }.flowOn(Dispatchers.Default) // ✅ Filtrering kører på Default thread, ikke Main
+    }.flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -108,7 +123,10 @@ class ExerciseLibraryViewModel @Inject constructor(
     fun confirmDelete() {
         val id = _deleteConfirmId.value ?: return
         _deleteConfirmId.value = null
-        viewModelScope.launch { exerciseRepository.softDeleteExercise(id) }
+        viewModelScope.launch {
+            exerciseRepository.softDeleteExercise(id)
+            loadExercises() // 🆕 BUG FIX: Genindlæs efter sletning for at opdatere UI med det samme
+        }
     }
 
     fun cancelDelete() {
@@ -135,13 +153,10 @@ class ExerciseLibraryViewModel @Inject constructor(
     fun toggleExerciseSelection(id: Long, isSwapMode: Boolean = false) {
         _selectedIds.update { current ->
             when {
-                isSwapMode    -> setOf(id)          // enkelt valg, ingen afmarkering
+                isSwapMode    -> setOf(id)
                 id in current -> current - id
                 else          -> current + id
             }
         }
     }
-
-
-
 }

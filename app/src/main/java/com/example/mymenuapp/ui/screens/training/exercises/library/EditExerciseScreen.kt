@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,13 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -30,8 +27,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.FlowRow
-
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,14 +41,19 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
+// 🆕 OPTIMERING: Statisk lagring af presets (GC-aflastning)
+private val INCREMENT_PRESETS = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f).toImmutableList()
 
 // List of common brands for chips
 val brandPresets = listOf(
     "Hammer Strength", "Watson", "Prime", "Arsenal",
     "Rogue", "Technogym", "Matrix", "Cybex", "Eleiko",
     "Nautilus", "Life Fitness", "Precor", "Other"
-)
+).toImmutableList()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,29 +67,17 @@ fun EditExerciseScreen(
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) { if (uiState.isSaved) onBack() }
 
-    val canSave = uiState.name.isNotBlank() && uiState.primaryMuscle != null
+    val canSave = uiState.name.isNotBlank() && uiState.primaryMuscle != null && !uiState.isSaving
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-                }
-                Text(
-                    text = if (exerciseId == -1L) "CREATE EXERCISE" else "EDIT EXERCISE",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                // Knappen i topbaren kan fjernes, da den ligger i bottomBar
-            }
-        },
+            CompactIndustrialTopBar(
+                title = if (exerciseId == -1L) "CREATE EXERCISE" else "EDIT EXERCISE",
+                onBack = onBack
+            )
+        }
+        ,
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -137,16 +125,18 @@ fun EditExerciseScreen(
                             unfocusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
+
                 }
+
+
 
                 // Primær muskelgruppe
                 item {
                     SectionHeader("PRIMARY MUSCLE")
                     FlowChipGroup(
-                        items = MuscleGroup.values().toList(),
+                        items = MuscleGroup.entries.toImmutableList(),
                         selected = setOfNotNull(uiState.primaryMuscle),
-                        onSelect = { muscle -> viewModel.setPrimaryMuscle(muscle) },
-                        isMultiSelect = false
+                        onSelect = { muscle -> viewModel.setPrimaryMuscle(muscle) }
                     )
                 }
 
@@ -154,10 +144,9 @@ fun EditExerciseScreen(
                 item {
                     SectionHeader("SECONDARY MUSCLES")
                     FlowChipGroup(
-                        items = MuscleGroup.values().filter { it != uiState.primaryMuscle },
+                        items = MuscleGroup.entries.filter { it != uiState.primaryMuscle }.toImmutableList(),
                         selected = uiState.secondaryMuscles,
-                        onSelect = { muscle -> viewModel.toggleSecondaryMuscle(muscle) },
-                        isMultiSelect = true
+                        onSelect = { muscle -> viewModel.toggleSecondaryMuscle(muscle) }
                     )
                 }
 
@@ -165,10 +154,9 @@ fun EditExerciseScreen(
                 item {
                     SectionHeader("EQUIPMENT")
                     FlowChipGroup(
-                        items = EquipmentType.values().toList(),
+                        items = EquipmentType.entries.toImmutableList(),
                         selected = setOfNotNull(uiState.equipment),
-                        onSelect = { equip -> viewModel.setEquipment(equip) },
-                        isMultiSelect = false
+                        onSelect = { equip -> viewModel.setEquipment(equip) }
                     )
                 }
 
@@ -181,8 +169,7 @@ fun EditExerciseScreen(
                             FlowChipGroup(
                                 items = brandPresets,
                                 selected = setOfNotNull(uiState.brand.takeIf { it.isNotBlank() }),
-                                onSelect = { brand -> viewModel.setBrand(brand) },
-                                isMultiSelect = false
+                                onSelect = { brand -> viewModel.setBrand(brand) }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
@@ -228,21 +215,19 @@ fun SectionHeader(title: String) {
     )
 }
 
-
-
+// 🆕 OPTIMERING: ImmutableList tvinger Compose til at genkende listen som stabil (Stopper tastatur-tøven)
 @Composable
 fun <T> FlowChipGroup(
-    items: List<T>,
+    items: ImmutableList<T>,
     selected: Set<T>,
-    onSelect: (T) -> Unit,
-    isMultiSelect: Boolean // Denne parameter er unødvendig og kan fjernes
+    onSelect: (T) -> Unit
 ) {
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start), // Erstatter mainAxisSpacing
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top)      // Erstatter crossAxisSpacing
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top)
     ) {
         items.forEach { item ->
             val isSelected = selected.contains(item)
@@ -279,13 +264,12 @@ fun PowerChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun IncrementSelector(value: Float, onValueChange: (Float) -> Unit) {
-    val increments = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f)
-    val hasPresetMatch = increments.any { kotlin.math.abs(value - it) < 0.001f }
+    val hasPresetMatch = INCREMENT_PRESETS.any { kotlin.math.abs(value - it) < 0.001f }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        increments.forEach { inc ->
+        INCREMENT_PRESETS.forEach { inc ->
             PowerChip(
                 text = "${inc}kg",
                 isSelected = kotlin.math.abs(value - inc) < 0.001f,
@@ -293,7 +277,18 @@ fun IncrementSelector(value: Float, onValueChange: (Float) -> Unit) {
             )
         }
         if (!hasPresetMatch) {
-            PowerChip(text = "${value}kg", isSelected = true, onClick = {})
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                shape = RoundedCornerShape(4.dp)
+            ) {
+                Text(
+                    text = "${value}kg".uppercase(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
         }
     }
 }

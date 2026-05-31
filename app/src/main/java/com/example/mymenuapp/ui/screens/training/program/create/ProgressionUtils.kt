@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import android.util.Log
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionStrategy
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 enum class ProgressionPreset {
@@ -85,7 +84,8 @@ fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
         backoffSetCount = 2,
         smallestIncrementKg = slot.preferredIncrementKg
     )
-    return json.encodeToString(strategy).also { Log.d("IronLog", "createHitStandardJson: $it") }
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
+        .also { Log.d("IronLog", "createHitStandardJson: $it") }
 }
 
 fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
@@ -94,8 +94,9 @@ fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
         targetReps = slot.reps.toIntOrNull() ?: 8,
         backoffPercentage = 0.0f,
         backoffSetCount = 0,
-        smallestIncrementKg = slot.preferredIncrementKg // 🆕
+        smallestIncrementKg = slot.preferredIncrementKg
     )
-    return json.encodeToString(strategy).also { Log.d("IronLog", "createStraightSetsJson: $it") }
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
+        .also { Log.d("IronLog", "createStraightSetsJson: $it") }
 }
 

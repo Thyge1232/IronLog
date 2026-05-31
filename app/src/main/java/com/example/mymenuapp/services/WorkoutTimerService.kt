@@ -110,10 +110,14 @@ class WorkoutTimerService : Service() {
         timerJob?.cancel()
         timerJob = serviceScope.launch {
             while (timerManager.timerState.value.isRunning) {
-                val start = SystemClock.elapsedRealtime()
                 timerManager.tick()
-                val elapsed = SystemClock.elapsedRealtime() - start
-                delay(maxOf(0L, 1000L - elapsed))
+
+                val now = SystemClock.elapsedRealtime()
+                val remainingMs = timerManager.deadline - now
+                if (remainingMs <= 0) break
+
+                val msUntilNextSecond = remainingMs % 1000L
+                delay(if (msUntilNextSecond == 0L) 1000L else msUntilNextSecond)
             }
         }
     }

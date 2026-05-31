@@ -20,6 +20,9 @@ class TimerManager @Inject constructor() {
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
 
+    val deadline: Long get() = deadlineElapsedMs
+
+
     private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
     val onTimerFinished = _onTimerFinished.receiveAsFlow()
 

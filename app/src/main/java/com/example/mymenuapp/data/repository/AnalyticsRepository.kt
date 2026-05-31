@@ -427,9 +427,8 @@ class AnalyticsRepository @Inject constructor(
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
-                // SQL garanterer nu én række pr. dag, ingen Kotlin deduplikering nødvendig
                 dailySets.map { raw ->
-                    val rpe = raw.rpe ?: 9f
+                    val rpe = raw.rpe ?: 8.0f
                     val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, rpe)
                     Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())
                 }

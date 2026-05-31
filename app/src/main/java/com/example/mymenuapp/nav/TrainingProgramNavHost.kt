@@ -61,7 +61,8 @@ fun TrainingProgramNavHost(
                         if (swapId != null && swapId != -1L) {
                             val swapDateStr = savedStateHandle.get<String>("swapping_date")
                             savedStateHandle.remove<String>("swapping_date")
-                            val swapDate = swapDateStr?.let { LocalDate.parse(it) } ?: LocalDate.now()
+                            val swapDate =
+                                swapDateStr?.let { LocalDate.parse(it) } ?: LocalDate.now()
                             viewModel.confirmSwapFromLibrary(
                                 plannedExerciseId = swapId,
                                 newTemplateId = ids.first(),
@@ -128,26 +129,21 @@ fun TrainingProgramNavHost(
             AiExportScreen(onBack = { navController.popBackStack() })
         }
 
-        // ── MORE ─────────────────────────────────────────────────────────────
-        composable<Screen.More> {
-            val snackbarHostState = remember { SnackbarHostState() }
-            Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { paddingValues ->
-                MoreScreen(
-                    modifier = Modifier.padding(paddingValues),
-                    onNavigateToLibrary = {
-                        navController.navigate(Screen.ExerciseLibrary(isSelectionMode = false))
-                    },
-                    onNavigateToSettings = { navController.navigate(Screen.Settings) },
-                    onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
-                )
-            }
-        }
+
 
         // ── EXERCISE LIBRARY ─────────────────────────────────────────────────
         composable<Screen.ExerciseLibrary> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ExerciseLibrary>()
+
+            val isSwapMode = navController.previousBackStackEntry
+                ?.savedStateHandle
+                ?.contains("swapping_planned_id") == true
+
+            val isBatchAddMode = route.isSelectionMode && !isSwapMode
+
             ExerciseLibraryScreen(
-                isSwapMode = route.isSelectionMode,
+                isSwapMode = isSwapMode,
+                isBatchAddMode = isBatchAddMode,
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {
@@ -155,13 +151,18 @@ fun TrainingProgramNavHost(
                     }
                 },
                 onBatchAdd = { selectedIds ->
-                    Log.d("SwapDebug", "onBatchAdd called: $selectedIds, isSelectionMode=${route.isSelectionMode}")
+                    Log.d(
+                        "SwapDebug",
+                        "onBatchAdd called: $selectedIds, isSwapMode=$isSwapMode"
+                    )
                     if (route.isSelectionMode) {
-                        navController.previousBackStackEntry?.savedStateHandle?.set("selected_exercises", selectedIds)
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "selected_exercises",
+                            selectedIds
+                        )
                         Log.d("SwapDebug", "set selected_exercises on previousBackStackEntry")
                         navController.popBackStack()
                     }
-
                 },
                 onAddExerciseClick = {
                     navController.navigate(Screen.EditExercise(exerciseId = -1L))

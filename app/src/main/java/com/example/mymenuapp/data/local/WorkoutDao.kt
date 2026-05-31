@@ -449,37 +449,35 @@ ORDER BY s.setNumber ASC
     @Query("SELECT * FROM planned_workouts WHERE isCompleted = 1 ORDER BY scheduledDate DESC LIMIT :limit")
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
-    @Query(
-        """
-        SELECT 
-            pw.scheduledDate as date,
-            MAX(s.estimated1RM) as max1RM
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseTemplateId 
-          AND s.isCompleted = 1
-          AND s.estimated1RM > 0
-        GROUP BY pw.scheduledDate
-        ORDER BY pw.scheduledDate ASC
-    """
-    )
+    @Query("""
+    SELECT
+        pw.scheduledDate as date,
+        MAX(s.estimated1RM) as max1RM
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId = :exerciseTemplateId
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND s.rpe IS NOT NULL
+    GROUP BY pw.scheduledDate
+    ORDER BY pw.scheduledDate ASC
+""")
     fun get1RMProgressionForExercise(exerciseTemplateId: Long): Flow<List<DailyMax1RM>>
 
-    @Query(
-        """
-SELECT
-pe.exerciseId,
-MAX(s.estimated1RM) as personalRecord
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-WHERE pe.exerciseId IN (:exerciseIds)
-AND s.isCompleted = 1
-AND s.estimated1RM > 0
-AND pe.isDeleted = 0
-GROUP BY pe.exerciseId
-"""
-    )
+    @Query("""
+    SELECT
+        pe.exerciseId,
+        MAX(s.estimated1RM) as personalRecord
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    WHERE pe.exerciseId IN (:exerciseIds)
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND s.rpe IS NOT NULL
+    AND pe.isDeleted = 0
+    GROUP BY pe.exerciseId
+""")
     suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): List<ExercisePR>
 
     @Query(
@@ -498,14 +496,15 @@ GROUP BY pe.exerciseId
     suspend fun getSummaryStatsInRange(startDate: LocalDate, endDate: LocalDate): SummaryStats?
 
 
-    @Query(
-        """
-        SELECT MAX(s.estimated1RM)
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        WHERE pe.exerciseId = :exerciseId AND s.isCompleted = 1
-    """
-    )
+    @Query("""
+    SELECT MAX(s.estimated1RM)
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    WHERE pe.exerciseId = :exerciseId 
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND s.rpe IS NOT NULL
+""")
     suspend fun getPersonalRecordForExercise(exerciseId: Long): Double?
 
     @Query(

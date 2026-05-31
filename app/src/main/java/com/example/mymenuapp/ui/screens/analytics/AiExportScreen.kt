@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -66,7 +65,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import java.time.LocalDate
 
 // ✅ OPTIMERING: Cache enum entries for at undgå GC-tryk ved recomposition
@@ -134,16 +133,12 @@ fun AiExportScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text("AI Coach Studio", fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                        }
-                    },
+                CompactIndustrialTopBar(
+                    title = "AI COACH STUDIO",
+                    onBack = onBack,
                     actions = {
-                        IconButton(onClick = { /* Settings */ }) {
-                            Icon(Icons.Default.Settings, "Settings")
+                        IconButton(onClick = { /* Settings */ }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Settings, "Settings", modifier = Modifier.size(20.dp))
                         }
                     }
                 )
@@ -155,7 +150,8 @@ fun AiExportScreen(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
-        },
+        }
+        ,
         bottomBar = {
             BottomExportActions(
                 isLoading = uiState.isLoading,
