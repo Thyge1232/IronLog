@@ -539,44 +539,36 @@ package com.example.mymenuapp.data.local
 
 @Dao
 interface ExerciseDao {
-
     data class ExerciseWithMeta(
-        @Embedded val exercise: Exercise,
+        @androidx.room.Embedded val exercise: Exercise,
         val lastWeight: Double?,
         val lastReps: Int?
     ) {
         @Ignore
-        val hasLastPerformance: Boolean = lastWeight != null && lastReps != null    }
-
-
+        val hasLastPerformance: Boolean = lastWeight != null && lastReps != null
+    }
 
     @Query("""
-    SELECT
-        e.*,
-        latest.weight as lastWeight,
-        latest.reps as lastReps
-    FROM exercises e
-    LEFT JOIN (
-        SELECT
-            pe.exerciseId,
-            si.weight,
-            si.reps
-        FROM set_inputs si
-        JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-        WHERE si.isCompleted = 1
-          AND pe.isDeleted = 0
-          AND si.createdAt = (
-              SELECT MAX(si2.createdAt)
-              FROM set_inputs si2
-              JOIN planned_exercises pe2 ON si2.plannedExerciseId = pe2.id
-              WHERE pe2.exerciseId = pe.exerciseId
-                AND si2.isCompleted = 1
-                AND pe2.isDeleted = 0
-          )
-    ) latest ON e.id = latest.exerciseId
-    WHERE e.isDeleted = 0
-    ORDER BY e.name ASC
-""")
+        SELECT 
+            e.*,
+            latest.weight as lastWeight,
+            latest.reps as lastReps
+        FROM exercises e
+        LEFT JOIN (
+            SELECT 
+                pe.exerciseId,
+                si.weight,
+                si.reps,
+                MAX(si.createdAt) as maxCreatedAt
+            FROM set_inputs si
+            JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
+            WHERE si.isCompleted = 1
+            AND pe.isDeleted = 0
+            GROUP BY pe.exerciseId
+        ) latest ON e.id = latest.exerciseId
+        WHERE e.isDeleted = 0
+        ORDER BY e.name ASC
+    """)
     suspend fun getAllExercisesWithLastPerformance(): List<ExerciseWithMeta>
 
     @Query("SELECT * FROM exercises WHERE id = :id")
@@ -595,11 +587,10 @@ interface ExerciseDao {
     suspend fun getExercisesByIds(ids: Set<Long>): List<Exercise>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertExercise(exercise: Exercise): Long  // Long, ikke Unit
+    suspend fun insertExercise(exercise: Exercise): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercises(exercises: List<Exercise>): List<Long>
-
-
 
     @Query("SELECT * FROM exercises WHERE isDeleted = 0 ORDER BY name ASC")
     fun getAllExercises(): Flow<List<Exercise>>
@@ -2411,50 +2402,46 @@ package com.example.mymenuapp.data.local
 
 
 class Converters {
-
-    // --- LocalDate ↔ String ---
     @TypeConverter
     fun fromLocalDate(date: LocalDate?): String? = date?.toString()
-
     @TypeConverter
-    fun toLocalDate(dateString: String?): LocalDate? =
-        dateString?.let { LocalDate.parse(it) }
+    fun toLocalDate(dateString: String?): LocalDate? = dateString?.let { LocalDate.parse(it) }
 
-    // --- Instant ↔ Long ---
     @TypeConverter
     fun fromInstant(instant: Instant?): Long? = instant?.toEpochMilli()
+    @TypeConverter
+    fun toInstant(millis: Long?): Instant? = millis?.let { Instant.ofEpochMilli(it) }
 
     @TypeConverter
-    fun toInstant(millis: Long?): Instant? =
-        millis?.let { Instant.ofEpochMilli(it) }
-
-    // --- List<String> ↔ String ---
+    fun fromStringList(list: List<String>?): String? = list?.joinToString(separator = "||")
     @TypeConverter
-    fun fromStringList(list: List<String>?): String? =
-        list?.joinToString(separator = "||")
+    fun toStringList(value: String?): List<String> = value?.split("||") ?: emptyList()
 
     @TypeConverter
-    fun toStringList(value: String?): List<String> =
-        value?.split("||") ?: emptyList()
-
-    // --- List<MuscleGroup> ↔ String ---
-    @TypeConverter
-    fun fromMuscleGroupList(muscles: List<MuscleGroup>): String =
-        muscles.joinToString(",") { it.name }
-
+    fun fromMuscleGroupList(muscles: List<MuscleGroup>): String = muscles.joinToString(",") { it.name }
     @TypeConverter
     fun toMuscleGroupList(value: String): List<MuscleGroup> {
         if (value.isBlank()) return emptyList()
         return value.split(",").map { MuscleGroup.valueOf(it.trim()) }
     }
 
-    // --- EquipmentType ↔ String ---
     @TypeConverter
     fun fromEquipmentType(type: EquipmentType?): String? = type?.name
+    @TypeConverter
+    fun toEquipmentType(value: String?): EquipmentType? = value?.let { EquipmentType.valueOf(it) }
 
     @TypeConverter
-    fun toEquipmentType(value: String?): EquipmentType? =
-        value?.let { EquipmentType.valueOf(it) }
+    fun fromImmutableStringList(list: ImmutableList<String>?): String? = list?.joinToString(separator = "||")
+    @TypeConverter
+    fun toImmutableStringList(value: String?): ImmutableList<String> = value?.split("||")?.toImmutableList() ?: persistentListOf()
+
+    @TypeConverter
+    fun fromImmutableMuscleGroupList(muscles: ImmutableList<MuscleGroup>): String = muscles.joinToString(",") { it.name }
+    @TypeConverter
+    fun toImmutableMuscleGroupList(value: String): ImmutableList<MuscleGroup> {
+        if (value.isBlank()) return persistentListOf()
+        return value.split(",").map { MuscleGroup.valueOf(it.trim()) }.toImmutableList()
+    }
 }
 
 ================================================================================
@@ -2612,6 +2599,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.foundation.layout)
     implementation(libs.androidx.compose.ui.text)
+    implementation(libs.androidx.ui.text)
 
 
     // Room Database

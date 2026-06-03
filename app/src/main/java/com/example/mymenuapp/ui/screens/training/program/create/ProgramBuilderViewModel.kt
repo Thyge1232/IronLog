@@ -318,11 +318,14 @@ class ProgramBuilderViewModel @Inject constructor(
         weekInBlock: Int
     ) {
         _uiState.update { state ->
-            val config = blockType.weekConfig(weekInBlock)
+            // 🛡️ FIX: Server-side validering mod BlockType.maxWeeks
+            val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
+
+            val config = blockType.weekConfig(safeWeekInBlock)
             val updatedDays = state.days.map { day ->
                 day.copy(exercises = day.exercises.map { slot ->
                     if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
-                        val newJson = createBlockDefaultJsonForWeek(json, slot.reps, blockType, weekInBlock, slot.preferredIncrementKg)
+                        val newJson = createBlockDefaultJsonForWeek(json, slot.reps, blockType, safeWeekInBlock, slot.preferredIncrementKg)
                         slot.copy(
                             rpe = "%.1f".format(Locale.US, config.baseRpe),
                             progressionStrategyJson = newJson
@@ -337,7 +340,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 showPeriodizationSheet = false,
                 isDirty = true,
                 days = updatedDays,
-                weekInBlock = weekInBlock
+                weekInBlock = safeWeekInBlock
             )
         }
         triggerAutoSave()
@@ -620,3 +623,4 @@ class ProgramBuilderViewModel @Inject constructor(
         // View'et skal kalde onBack() efter denne
     }
 }
+

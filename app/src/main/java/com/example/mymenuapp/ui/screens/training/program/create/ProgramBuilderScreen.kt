@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
@@ -822,6 +821,11 @@ fun ProgramPeriodizationSheet(
     var week by remember { mutableIntStateOf(current.weekInBlock) }
     val haptic = LocalHapticFeedback.current
 
+    // 🛡️ FIX: Auto-clamp week, hvis brugeren skifter til en block med lavere maxWeeks
+    LaunchedEffect(selectedBlockType) {
+        week = week.coerceIn(1, selectedBlockType.maxWeeks)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
@@ -829,8 +833,8 @@ fun ProgramPeriodizationSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()) // 🆕 Gør hele arket scrollbart
-                .navigationBarsPadding()              // 🆕 Skubber bunden op over gesture-baren
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
             // ── HEADER ──
@@ -892,7 +896,8 @@ fun ProgramPeriodizationSheet(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
                 onIncrease = {
-                    week = (week + 1).coerceAtLeast(1)
+                    // 🛡️ FIX: Dynamisk loft baseret på den valgte BlockType
+                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
                 modifier = Modifier.fillMaxWidth()

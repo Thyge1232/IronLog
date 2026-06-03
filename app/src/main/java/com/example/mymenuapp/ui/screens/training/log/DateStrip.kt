@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,23 +31,24 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+// 🚀 PERFORMANCE FIX: Cacher formatter på top-niveau for at undgå allocation pr. item
+private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale("da", "DK"))
+
 @Composable
 fun DateStrip(
     today: LocalDate,
     selectedDate: LocalDate,
-    completedDayTypes: Map<LocalDate, String>, // 🆕
+    completedDayTypes: Map<LocalDate, String>,
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val visibleDatesCount = 90
 
     val dates = remember(today) {
-        (-visibleDatesCount/2..visibleDatesCount/2)
+        (-visibleDatesCount / 2..visibleDatesCount / 2)
             .map { today.plusDays(it.toLong()) }
             .distinct()
     }
-
-
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -66,15 +67,16 @@ fun DateStrip(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        contentPadding = PaddingValues(horizontal = 7.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp), // Strammere "tape" look
+        contentPadding = PaddingValues(horizontal = 8.dp)
     ) {
-        items(dates, key = { it.toString() }) { date ->
+        // 🚀 PERFORMANCE FIX: Zero-allocation Long key i stedet for String
+        items(dates, key = { it.toEpochDay() }) { date ->
             DateStripItem(
                 date = date,
                 isSelected = date == selectedDate,
                 isToday = date == today,
-                dayTypeLabel = completedDayTypes[date], // 🆕
+                dayTypeLabel = completedDayTypes[date],
                 onClick = { onDateSelected(date) }
             )
         }
@@ -86,55 +88,76 @@ private fun DateStripItem(
     date: LocalDate,
     isSelected: Boolean,
     isToday: Boolean,
-    dayTypeLabel: String?, // 🆕
+    dayTypeLabel: String?,
     onClick: () -> Unit
 ) {
-    val dayName = date.format(DateTimeFormatter.ofPattern("EEE", Locale("da", "DK")))
+    val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
     val dayNum = date.dayOfMonth.toString()
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        shape = RoundedCornerShape(2.dp), // 🏭 INDUSTRIAL UX: Skarpe, let affasede kanter
+        color = Color.Transparent,
         modifier = Modifier
             .width(72.dp)
             .height(48.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = dayName.take(3),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-            )
-            Text(
-                text = dayNum,
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                else if (isToday) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal
-            )
-
-            // 🆕 DayType Label (Push/Pull/Legs)
-            if (dayTypeLabel != null && !isSelected) {
-                Text(
-                    text = dayTypeLabel.take(4).uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                    color = MaterialTheme.colorScheme.tertiary,
-                    maxLines = 1,
-                    lineHeight = 10.sp
-                )
-            } else if (isToday && !isSelected) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Selected Indicator: Tung bundlinje
+            if (isSelected) {
                 Box(
-                    Modifier
-                        .size(4.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.primary)
                 )
+            }
+
+            // Today Indicator: Subtil toplinje
+            if (isToday && !isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = dayName.take(3).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.5.sp
+                )
+                Text(
+                    text = dayNum,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                    else if (isToday) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (isSelected || isToday) FontWeight.Black else FontWeight.Bold,
+                    lineHeight = 16.sp
+                )
+
+                if (dayTypeLabel != null && !isSelected) {
+                    Text(
+                        text = dayTypeLabel.take(4).uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

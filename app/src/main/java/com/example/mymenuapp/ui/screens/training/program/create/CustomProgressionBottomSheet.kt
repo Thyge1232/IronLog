@@ -58,7 +58,6 @@ fun CustomProgressionBottomSheet(
         smallestIncrementKg = slot.preferredIncrementKg
     )
 
-    // ✅ KEYED STATE: Sikrer isolation pr. øvelse
     var strategy by remember(slot.id, initialJson) {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {

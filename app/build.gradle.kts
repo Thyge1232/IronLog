@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.foundation.layout)
     implementation(libs.androidx.compose.ui.text)
+    implementation(libs.androidx.ui.text)
 
 
     // Room Database
