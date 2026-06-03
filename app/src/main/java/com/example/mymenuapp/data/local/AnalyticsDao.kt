@@ -376,33 +376,33 @@ ORDER BY pw.scheduledDate ASC
 
 
     @Query("""
-SELECT
-    date(pw.scheduledDate) as date,
-    s.weight,
-    s.reps,
-    s.rpe
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
-JOIN planned_workouts pw ON pe.workoutId = pw.id
-WHERE pe.exerciseId = :exerciseId
-  AND pw.scheduledDate >= :startDate
-  AND s.weight > 0
-  AND s.reps > 0
-  AND s.isCompleted = 1
-  AND s.id = (
-      SELECT s2.id
-      FROM set_inputs s2
-      JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
-      JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-      WHERE pe2.exerciseId = :exerciseId
-        AND date(pw2.scheduledDate) = date(pw.scheduledDate)
+    SELECT
+        pw.scheduledDate as date,
+        s.weight,
+        s.reps,
+        s.rpe
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId = :exerciseId
+    AND pw.scheduledDate >= :startDate
+    AND s.weight > 0
+    AND s.reps > 0
+    AND s.isCompleted = 1
+    AND s.id = (
+        SELECT s2.id
+        FROM set_inputs s2
+        JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
+        JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
+        WHERE pe2.exerciseId = :exerciseId
+        AND pw2.scheduledDate = pw.scheduledDate  -- ✅ Direkte streng-sammenligning (SARGable)
         AND s2.isCompleted = 1
         AND s2.weight > 0
         AND s2.reps > 0
-      ORDER BY s2.estimated1RM DESC, s2.setNumber DESC
-      LIMIT 1
-  )
-ORDER BY date(pw.scheduledDate) ASC
+        ORDER BY s2.estimated1RM DESC, s2.setNumber DESC
+        LIMIT 1
+    )
+    ORDER BY pw.scheduledDate ASC
 """)
     fun getDailyTopSets(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
 }

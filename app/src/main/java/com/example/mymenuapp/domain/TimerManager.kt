@@ -1,11 +1,16 @@
 package com.example.mymenuapp.domain
 
 import android.os.SystemClock
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,20 +21,41 @@ data class TimerState(
 )
 
 @Singleton
-class TimerManager @Inject constructor() {
+class TimerManager @Inject constructor(
+    private val userPrefsRepository: UserPreferencesRepository
+) {
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
-
     val deadline: Long get() = deadlineElapsedMs.get()
-
     private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
     val onTimerFinished = _onTimerFinished.receiveAsFlow()
-
     private val deadlineElapsedMs = AtomicLong(0L)
 
+    init {
+        CoroutineScope(Dispatchers.IO).launch {
+            val savedDeadline = userPrefsRepository.getTimerDeadline().first()
+            if (savedDeadline != null && savedDeadline > System.currentTimeMillis()) {
+                val remainingMs = savedDeadline - System.currentTimeMillis()
+                val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
+
+                val realtimeDeadline = SystemClock.elapsedRealtime() + remainingMs
+                deadlineElapsedMs.set(realtimeDeadline)
+                _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
+            } else if (savedDeadline != null) {
+                userPrefsRepository.clearTimerDeadline()
+            }
+        }
+    }
+
     fun startTimer(seconds: Int) {
-        deadlineElapsedMs.set(SystemClock.elapsedRealtime() + seconds * 1000L)
+        val newRealtimeDeadline = SystemClock.elapsedRealtime() + seconds * 1000L
+        deadlineElapsedMs.set(newRealtimeDeadline)
         _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
+
+        val wallClockDeadline = System.currentTimeMillis() + seconds * 1000L
+        CoroutineScope(Dispatchers.IO).launch {
+            userPrefsRepository.saveTimerDeadline(wallClockDeadline)
+        }
     }
 
     fun tick() {
@@ -54,10 +80,18 @@ class TimerManager @Inject constructor() {
             secondsRemaining = newRemaining,
             isRunning = true
         )
+
+        val newWallClockDeadline = System.currentTimeMillis() + newRemaining * 1000L
+        CoroutineScope(Dispatchers.IO).launch {
+            userPrefsRepository.saveTimerDeadline(newWallClockDeadline)
+        }
     }
 
     fun stopTimer() {
         _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
+        CoroutineScope(Dispatchers.IO).launch {
+            userPrefsRepository.clearTimerDeadline()
+        }
     }
 
     fun skipTimer() = stopTimer()

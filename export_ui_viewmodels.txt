@@ -203,28 +203,7 @@ class WorkoutSessionViewModel @Inject constructor(
         private const val TAG = "IronLog"
     }
 
-    private fun WorkoutSessionState.copyPageCache(
-        date: LocalDate,
-        updater: (WorkoutPageState?) -> WorkoutPageState
-    ): WorkoutSessionState {
-        val current = pageCache[date]
-        val updated = updater(current)
-        val persistentCache = pageCache as PersistentMap<LocalDate, WorkoutPageState>
-        return copy(pageCache = persistentCache.put(date, updated))
-    }
 
-    private fun WorkoutSessionState.updateExerciseInPage(
-        date: LocalDate,
-        exerciseId: Long,
-        updater: (ExerciseWithSets) -> ExerciseWithSets
-    ): WorkoutSessionState {
-        val page = pageCache[date] ?: return this
-        val exIndex = page.exercises.indexOfFirst { it.exercise.id == exerciseId }
-        if (exIndex == -1) return this
-        val persistentList = page.exercises as PersistentList<ExerciseWithSets>
-        val updatedExercises = persistentList.set(exIndex, updater(page.exercises[exIndex]))
-        return copyPageCache(date) { page?.copy(exercises = updatedExercises) ?: page }
-    }
 
     private val _reorderChannel =
         Channel<Pair<LocalDate, List<ExerciseOrderUpdate>>>(Channel.UNLIMITED)

@@ -58,10 +58,12 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
-import java.time.LocalDate
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,30 +104,18 @@ fun IronLogScaffold(navController: NavHostController) {
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
         .collectAsStateWithLifecycle(initialValue = true)
 
-    val state by (logViewModel?.state ?: flowOf(null))
-        .collectAsStateWithLifecycle(initialValue = null)
-
-    val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(null))
-        .collectAsStateWithLifecycle(initialValue = null)
-
-    val today by (logViewModel?.reactiveToday ?: kotlinx.coroutines.flow.flowOf(LocalDate.now()))
-        .collectAsStateWithLifecycle(initialValue = LocalDate.now())
-
-    val hasActiveWorkout = state?.let { st ->
-        val page = st.pageCache[today]
-        page != null && page.workout != null && page.exercises.isNotEmpty()
-    } ?: false
+    val scaffoldState by (logViewModel?.scaffoldUiState ?: flowOf(ScaffoldUiState()))
+        .collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (logViewModel != null) {
-                val periodization = state?.activeProgramPeriodization
-
-                val topTitle = if (hasActiveWorkout || periodization == null) "WORKOUT" else periodization.programName
-                val topSubtitle = if (hasActiveWorkout && periodization != null) {
+                val periodization = scaffoldState.activeProgramPeriodization
+                val topTitle = if (scaffoldState.hasActiveWorkout || periodization == null) "WORKOUT" else periodization.programName
+                val topSubtitle = if (scaffoldState.hasActiveWorkout && periodization != null) {
                     "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekInBlock})"
-                } else if (!hasActiveWorkout && periodization != null) {
+                } else if (!scaffoldState.hasActiveWorkout && periodization != null) {
                     "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
                 } else null
 
@@ -133,37 +123,19 @@ fun IronLogScaffold(navController: NavHostController) {
                     title = topTitle,
                     subtitle = topSubtitle,
                     actions = {
-                        // Target Editor (Tune) - Altid synlig uanset workout-status
-                        IconButton(
-                            onClick = { logViewModel?.openTargetEditor() },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Tune,
-                                contentDescription = "Edit Targets",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        IconButton(onClick = { logViewModel.openTargetEditor() }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Tune, contentDescription = "Edit Targets", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-
-                        if (hasActiveWorkout) {
-                            timerState?.let { ts ->
-                                TimerChip(
-                                    seconds = if (ts.isRunning) ts.secondsRemaining else -1,
-                                    isRunning = ts.isRunning,
-                                    onClick = {},
-                                    onDurationSelected = onTimerDurationSelected,
-                                    onSkip = onTimerSkip
-                                )
-                            }
-                            TextButton(
-                                onClick = onFinishClick,
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                            ) {
+                        if (scaffoldState.hasActiveWorkout) {
+                            TimerChip(
+                                timerStateFlow = logViewModel.timerManager.timerState,
+                                onDurationSelected = onTimerDurationSelected,
+                                onSkip = onTimerSkip
+                            )
+                            TextButton(onClick = onFinishClick, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)) {
                                 Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             }
                         } else {
-                            // "Today" knappen bevares til hurtig navigation, når der ikke er en aktiv workout
                             IconButton(onClick = onTodayClick, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(20.dp))
                             }
@@ -172,6 +144,7 @@ fun IronLogScaffold(navController: NavHostController) {
                 )
             }
         },
+
 
         bottomBar = {
             if (showBottomBar) {
@@ -215,7 +188,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         contentDescription = item.label,
                                         modifier = Modifier.size(28.dp)
                                     )
-                                    if (item == BottomNavDestination.Log && hasActiveWorkout && !isSelected) {
+                                    if (item == BottomNavDestination.Log && scaffoldState.hasActiveWorkout && !isSelected) {
                                         Box(
                                             modifier = Modifier
                                                 .size(8.dp)
@@ -267,12 +240,14 @@ fun IronLogScaffold(navController: NavHostController) {
 
 @Composable
 private fun TimerChip(
-    seconds: Int,
-    isRunning: Boolean,
-    onClick: () -> Unit,
+    timerStateFlow: StateFlow<TimerState>,
     onDurationSelected: (Int) -> Unit,
     onSkip: () -> Unit
 ) {
+    val timerState by timerStateFlow.collectAsStateWithLifecycle()
+    val seconds = if (timerState.isRunning) timerState.secondsRemaining else -1
+    val isRunning = timerState.isRunning
+
     val displayText = if (seconds >= 0) {
         val mins = seconds / 60
         val secs = seconds % 60

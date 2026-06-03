@@ -38,7 +38,9 @@ class UserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val TIMER_SOUND_ENABLED_KEY = booleanPreferencesKey("timer_sound_enabled")
-
+    private val TIMER_DEADLINE_KEY = longPreferencesKey("timer_deadline_ms")
+    private val SESSION_START_TIME_KEY = longPreferencesKey("session_start_time_ms")
+    private val SESSION_START_DATE_KEY = stringPreferencesKey("session_start_date")
     private val START_DATE_KEY = stringPreferencesKey("program_start_date")
     private val NEXT_WORKOUT_INDEX_KEY = intPreferencesKey("next_workout_index")
     private val HAS_SEEN_AI_DISCLAIMER_KEY = booleanPreferencesKey("has_seen_ai_disclaimer")
@@ -66,8 +68,43 @@ class UserPreferencesRepository @Inject constructor(
         )
     }
 
-    // Preferences Key
+    suspend fun saveSessionStart(timeMillis: Long, date: LocalDate) {
+        context.dataStore.edit { prefs ->
+            prefs[SESSION_START_TIME_KEY] = timeMillis
+            prefs[SESSION_START_DATE_KEY] = date.toString()
+        }
+    }
 
+    fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = context.dataStore.data.map { prefs ->
+        val time = prefs[SESSION_START_TIME_KEY]
+        val dateStr = prefs[SESSION_START_DATE_KEY]
+        if (time != null && dateStr != null) {
+            runCatching { time to LocalDate.parse(dateStr) }.getOrNull()
+        } else null
+    }
+
+    suspend fun clearSessionStart() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(SESSION_START_TIME_KEY)
+            prefs.remove(SESSION_START_DATE_KEY)
+        }
+    }
+
+    suspend fun saveTimerDeadline(deadlineMs: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[TIMER_DEADLINE_KEY] = deadlineMs
+        }
+    }
+
+    fun getTimerDeadline(): Flow<Long?> = context.dataStore.data.map { prefs ->
+        prefs[TIMER_DEADLINE_KEY]
+    }
+
+    suspend fun clearTimerDeadline() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(TIMER_DEADLINE_KEY)
+        }
+    }
     fun getAiSelectedExercises(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }

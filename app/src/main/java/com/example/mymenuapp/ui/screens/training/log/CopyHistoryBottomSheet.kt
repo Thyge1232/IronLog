@@ -106,7 +106,7 @@ fun CopyHistoryBottomSheet(
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(
+                                     modifier = Modifier.padding(
                                         horizontal = 12.dp,
                                         vertical = 8.dp
                                     )

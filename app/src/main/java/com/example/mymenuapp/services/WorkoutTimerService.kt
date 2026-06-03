@@ -96,6 +96,7 @@ class WorkoutTimerService : Service() {
             }
             "ACTION_ADD_30S" -> {
                 timerManager.addTime(30)
+                ringtone?.stop() // ✅ FIX: Stop alarm FØR timer genstarter
                 startTimerLoop()
             }
             "ACTION_SKIP" -> {
