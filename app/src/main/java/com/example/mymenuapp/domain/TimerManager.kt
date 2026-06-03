@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,27 +17,24 @@ data class TimerState(
 
 @Singleton
 class TimerManager @Inject constructor() {
-
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
 
-    val deadline: Long get() = deadlineElapsedMs
-
+    val deadline: Long get() = deadlineElapsedMs.get()
 
     private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
     val onTimerFinished = _onTimerFinished.receiveAsFlow()
 
-    // Absolut deadline i SystemClock.elapsedRealtime() millisekunder
-    private var deadlineElapsedMs: Long = 0L
+    private val deadlineElapsedMs = AtomicLong(0L)
 
     fun startTimer(seconds: Int) {
-        deadlineElapsedMs = SystemClock.elapsedRealtime() + seconds * 1000L
+        deadlineElapsedMs.set(SystemClock.elapsedRealtime() + seconds * 1000L)
         _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
     }
 
     fun tick() {
         if (!_timerState.value.isRunning) return
-        val remaining = ((deadlineElapsedMs - SystemClock.elapsedRealtime()) / 1000L)
+        val remaining = ((deadlineElapsedMs.get() - SystemClock.elapsedRealtime()) / 1000L)
             .toInt()
             .coerceAtLeast(0)
         if (remaining > 0) {
@@ -48,8 +46,8 @@ class TimerManager @Inject constructor() {
     }
 
     fun addTime(seconds: Int) {
-        deadlineElapsedMs += seconds * 1000L
-        val newRemaining = ((deadlineElapsedMs - SystemClock.elapsedRealtime()) / 1000L)
+        deadlineElapsedMs.addAndGet(seconds * 1000L)
+        val newRemaining = ((deadlineElapsedMs.get() - SystemClock.elapsedRealtime()) / 1000L)
             .toInt()
             .coerceAtLeast(0)
         _timerState.value = _timerState.value.copy(

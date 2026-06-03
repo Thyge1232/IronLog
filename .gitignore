@@ -39,8 +39,7 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 gradle-app.setting
 !gradle-wrapper.properties
-gradlew
-gradlew.bat
+
 
 # ========================
 # Local configuration files (secrets)

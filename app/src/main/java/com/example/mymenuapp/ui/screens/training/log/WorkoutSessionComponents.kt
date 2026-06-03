@@ -87,30 +87,25 @@ enum class AdjustType { WEIGHT, REPS, RPE }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseGridCard(
-    item: ExerciseWithSets,
-    activeFocusTarget: FocusTarget?,
-    isExpanded: Boolean,
-    onToggleExpand: (Boolean) -> Unit,
-    activeInput: ActiveInputTarget?,
-    onCellTap: (Long, Long, AdjustType, String) -> Unit,
-    barbellWeight: Double,
-    onLogSet: (Long, Boolean) -> Unit,
-    onUpdateSet: (setId: Long, weight: Double, reps: Int, rpe: Float?) -> Unit,
-    onSwap: () -> Unit,
-    isDragging: Boolean = false,
-    onChangeBarbell: (Double) -> Unit,
-    onAddSet: () -> Unit,
-    onDeleteSet: (Long) -> Unit,
-    onDeleteExercise: () -> Unit,
+    item: ExerciseWithSets, activeFocusTarget: FocusTarget?, isExpanded: Boolean,
+    onToggleExpand: (Boolean) -> Unit, activeInput: ActiveInputTarget?,
+    onCellTap: (Long, Long, AdjustType, String) -> Unit, barbellWeight: Double,
+    onLogSet: (Long, Boolean) -> Unit, onUpdateSet: (setId: Long, weight: Double, reps: Int, rpe: Float?) -> Unit,
+    onSwap: () -> Unit, isDragging: Boolean = false, onChangeBarbell: (Double) -> Unit,
+    onAddSet: () -> Unit, onDeleteSet: (Long) -> Unit, onDeleteExercise: () -> Unit,
     dragHandle: (@Composable () -> Unit)? = null
 ) {
     var showDeleteExerciseDialog by remember { mutableStateOf(false) }
 
+    // Memoized callbacks
+    val onToggleCompletedMemo = remember(item.exercise.id) { { setId: Long, completed: Boolean -> onLogSet(setId, completed) } }
+    val onUpdateSetMemo = remember(item.exercise.id) { { setId: Long, w: Double, r: Int, rpe: Float? -> onUpdateSet(setId, w, r, rpe) } }
+    val onCellTapMemo = remember(item.exercise.id) { { setId: Long, type: AdjustType, valStr: String -> onCellTap(item.exercise.id, setId, type, valStr) } }
+
     val borderColor = when (item.fatigueStatus) {
         AnalyticsCalculator.FatigueStatus.CRITICAL -> MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
         AnalyticsCalculator.FatigueStatus.WARNING -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
-        else -> if (isDragging) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-        else MaterialTheme.colorScheme.outlineVariant
+        else -> if (isDragging) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outlineVariant
     }
 
     if (showDeleteExerciseDialog) {
@@ -118,186 +113,67 @@ fun ExerciseGridCard(
             onDismissRequest = { showDeleteExerciseDialog = false },
             title = { Text("Delete exercise?") },
             text = { Text("All sets will be deleted.") },
-            confirmButton = {
-                TextButton(onClick = { onDeleteExercise(); showDeleteExerciseDialog = false }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteExerciseDialog = false }) { Text("Cancel") }
-            }
+            confirmButton = { TextButton(onClick = { onDeleteExercise(); showDeleteExerciseDialog = false }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { showDeleteExerciseDialog = false }) { Text("Cancel") } }
         )
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 0.dp, vertical = 2.dp)  // 🆕 Kun vertikal padding
-            .border(1.dp, borderColor, MaterialTheme.shapes.large),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.surface
-        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 2.dp).border(1.dp, borderColor, MaterialTheme.shapes.large),
+        colors = CardDefaults.cardColors(containerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface),
         shape = MaterialTheme.shapes.large
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 dragHandle?.invoke()
-
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = if (dragHandle != null) 8.dp else 0.dp)
-                        .combinedClickable(
-                            onClick = { onToggleExpand(!isExpanded) },
-                            onLongClick = { showDeleteExerciseDialog = true }
-                        )
+                    modifier = Modifier.weight(1f).padding(start = if (dragHandle != null) 8.dp else 0.dp)
+                        .combinedClickable(onClick = { onToggleExpand(!isExpanded) }, onLongClick = { showDeleteExerciseDialog = true })
                         .padding(vertical = 2.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = item.template?.name ?: "Exercise",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        Text(text = item.template?.name ?: "Exercise", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                         item.template?.brand?.takeIf { it.isNotBlank() }?.let { brand ->
-                            Text(
-                                text = " · $brand",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Text(text = " · $brand", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    item.targetDisplay?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
+                    item.targetDisplay?.let { Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp)) }
                 }
                 if (!isExpanded && item.sets.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
-
-                        // Vi viser alle sæt, inklusiv auto-genererede
+                    Column(modifier = Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
                         item.sets.forEach { set ->
-                            Box(
-                                modifier = Modifier
-                                    .width(32.dp)
-                                    .height(2.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(
-                                        if (set.isCompleted)
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
-                                        else
-                                            MaterialTheme.colorScheme.primary
-                                    )
-                            )
+                            Box(modifier = Modifier.width(32.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (set.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary))
                         }
                     }
                 }
-
-                IconButton(onClick = onSwap) {
-                    Icon(
-                        Icons.Default.SwapHoriz,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                IconButton(onClick = onSwap) { Icon(Icons.Default.SwapHoriz, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-
             if (isExpanded) {
                 Spacer(modifier = Modifier.height(16.dp))
-                // Header Række
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp)
-                ) {
-                    Text(
-                        "SET",
-                        Modifier.weight(0.15f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "KG",
-                        Modifier.weight(0.35f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "REPS",
-                        Modifier.weight(0.25f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "RPE",
-                        Modifier.weight(0.25f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Text("SET", Modifier.weight(0.15f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("KG", Modifier.weight(0.35f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("REPS", Modifier.weight(0.25f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("RPE", Modifier.weight(0.25f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
-
                 Spacer(modifier = Modifier.height(8.dp))
-
-
                 item.sets.forEach { set ->
-                    // 👇 Beregn isFocused her, hvor 'set' findes, og brug 'activeFocusTarget' direkte med ?.
-                    val isFocused = activeFocusTarget?.exerciseId == item.exercise.id &&
-                            activeFocusTarget?.setNumber == set.setNumber
-
-                    UnifiedSetRow(
-                        exerciseId = item.exercise.id,
-                        set = set,
-                        isFocused = isFocused, // 🆕 Sendes til row
-                        activeInput = activeInput,
-                        barbellWeight = barbellWeight,
-                        onToggleCompleted = { isCompleted -> onLogSet(set.id, isCompleted) },
-                        onUpdateSet = { weight, reps, rpe ->
-                            onUpdateSet(
-                                set.id,
-                                weight,
-                                reps,
-                                rpe
-                            )
-                        },
-                        onCellTap = onCellTap,
-                        onChangeBarbell = onChangeBarbell,
-                        onDelete = { onDeleteSet(set.id) }
-                    )
+                    key(set.id) {
+                        val isFocused = activeFocusTarget?.exerciseId == item.exercise.id && activeFocusTarget?.setNumber == set.setNumber
+                        UnifiedSetRow(
+                            exerciseId = item.exercise.id, set = set, isFocused = isFocused, activeInput = activeInput,
+                            barbellWeight = barbellWeight,
+                            onToggleCompleted = { completed -> onToggleCompletedMemo(set.id, completed) },
+                            onUpdateSet = { w, r, rpe -> onUpdateSetMemo(set.id, w, r, rpe) },
+                            onCellTap = { type, valStr -> onCellTapMemo(set.id, type, valStr) },
+                            onChangeBarbell = onChangeBarbell, onDelete = { onDeleteSet(set.id) }
+                        )
+                    }
                 }
-
                 Button(
-                    onClick = onAddSet,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("ADD SET")
-                }
+                    onClick = onAddSet, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.primary)
+                ) { Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ADD SET") }
             }
         }
     }
@@ -306,232 +182,101 @@ fun ExerciseGridCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnifiedSetRow(
-    exerciseId: Long,
-    isFocused: Boolean = false,
-    set: SetInput,
-    barbellWeight: Double,
-    activeInput: ActiveInputTarget?,
-    onToggleCompleted: (Boolean) -> Unit,
+    exerciseId: Long, isFocused: Boolean = false, set: SetInput, barbellWeight: Double,
+    activeInput: ActiveInputTarget?, onToggleCompleted: (Boolean) -> Unit,
     onUpdateSet: (weight: Double, reps: Int, rpe: Float?) -> Unit,
-    onCellTap: (Long, Long, AdjustType, String) -> Unit,
-    onChangeBarbell: (Double) -> Unit,
-    onDelete: () -> Unit,
-    targetWeight: Double? = null,
-    targetReps: Int? = null,
-    targetRpe: Float? = null
+    onCellTap: (AdjustType, String) -> Unit, onChangeBarbell: (Double) -> Unit,
+    onDelete: () -> Unit, targetWeight: Double? = null, targetReps: Int? = null, targetRpe: Float? = null
 ) {
-    var localWeight by remember { mutableDoubleStateOf(set.weight) }
-    var localReps by remember { mutableIntStateOf(set.reps) }
-    var localRpe by remember { mutableStateOf(set.rpe) }
     var isDragging by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-
-
-    LaunchedEffect(set.weight, set.reps, set.rpe) {
-        if (!isDragging) {
-            localWeight = set.weight
-            localReps = set.reps
-            localRpe = set.rpe
+    val weightDisplay by remember(activeInput, set) {
+        androidx.compose.runtime.derivedStateOf {
+            if (activeInput?.setId == set.id && activeInput.type == AdjustType.WEIGHT) activeInput.currentValue.ifEmpty { formatWeight(set.weight) } else formatWeight(set.weight)
+        }
+    }
+    val repsDisplay by remember(activeInput, set) {
+        androidx.compose.runtime.derivedStateOf {
+            if (activeInput?.setId == set.id && activeInput.type == AdjustType.REPS) activeInput.currentValue.ifEmpty { set.reps.toString() } else set.reps.toString()
+        }
+    }
+    val rpeDisplay by remember(activeInput, set) {
+        androidx.compose.runtime.derivedStateOf {
+            if (activeInput?.setId == set.id && activeInput.type == AdjustType.RPE) activeInput.currentValue.ifEmpty { set.rpe?.let { formatRpe(it) } ?: "-" } else set.rpe?.let { formatRpe(it) } ?: "-"
         }
     }
 
-    fun commitChanges() {
-        isDragging = false
-        onUpdateSet(localWeight, localReps, localRpe)
-    }
+    fun commitChanges(weight: Double, reps: Int, rpe: Float?) { isDragging = false; onUpdateSet(weight, reps, rpe) }
 
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
-
     val isCompleted = set.isCompleted
-    val rowAlpha by animateFloatAsState(
-        targetValue = if (isCompleted) 0.3f else 1f,
-        label = "rowAlpha"
-    )
+    val rowAlpha by animateFloatAsState(targetValue = if (isCompleted) 0.3f else 1f, label = "rowAlpha")
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete set?") },
-            text = { Text("This action cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete()
-                    showDeleteConfirm = false
-                }) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
-            }
+            title = { Text("Delete set?") }, text = { Text("This action cannot be undone.") },
+            confirmButton = { TextButton(onClick = { onDelete(); showDeleteConfirm = false }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } }
         )
     }
     var pulseActive by remember(isFocused) { mutableStateOf(isFocused) }
-    LaunchedEffect(isFocused) {
-        if (isFocused) {
-            kotlinx.coroutines.delay(2000) // Pulser i 2 sekunder
-            pulseActive = false
-        }
-    }
-
-    val focusAlpha by animateFloatAsState(
-        targetValue = if (pulseActive) 0.15f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(1000), // Blød fade out
-        label = "focusAlpha"
-    )
+    LaunchedEffect(isFocused) { if (isFocused) { kotlinx.coroutines.delay(2000); pulseActive = false } }
+    val focusAlpha by animateFloatAsState(targetValue = if (pulseActive) 0.15f else 0f, animationSpec = androidx.compose.animation.core.tween(1000), label = "focusAlpha")
     val focusBorderColor = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent
-    key(set.setNumber) {
-        val dismissState = rememberSwipeToDismissBoxState(
-            positionalThreshold = { with(density) { 80.dp.toPx() } }
-        )
 
-
+    key(set.id) {
+        val dismissState = rememberSwipeToDismissBoxState(positionalThreshold = { with(density) { 80.dp.toPx() } })
         LaunchedEffect(dismissState.currentValue) {
             when (dismissState.currentValue) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleCompleted(true)   // Højre = complete
-                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                }
-
-                SwipeToDismissBoxValue.EndToStart -> {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleCompleted(false)  // Venstre = undo
-                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                }
-
-                else -> { /* ignore */
-                }
+                SwipeToDismissBoxValue.StartToEnd -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleCompleted(true); dismissState.snapTo(SwipeToDismissBoxValue.Settled) }
+                SwipeToDismissBoxValue.EndToStart -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleCompleted(false); dismissState.snapTo(SwipeToDismissBoxValue.Settled) }
+                else -> {}
             }
         }
-
-        SwipeToDismissBox(
-            state = dismissState,
-            enableDismissFromStartToEnd = true,
-            enableDismissFromEndToStart = true,
-            backgroundContent = { /* 🆕 HELT TOM – ingen farve/ikon */ }
-        ) {
+        SwipeToDismissBox(state = dismissState, enableDismissFromStartToEnd = true, enableDismissFromEndToStart = true, backgroundContent = { }) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .alpha(rowAlpha)
-                    .background(Color.Transparent)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(rowAlpha).background(Color.Transparent)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = focusAlpha))
-                    .border(2.dp, focusBorderColor, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 2.dp) // Sikrer border ikke æder content-space
-                    .drawBehind {
-                        drawLine(
-                            color = outlineColor.copy(alpha = 0.3f),
-                            start = Offset(0f, size.height),
-                            end = Offset(size.width, size.height),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    },
+                    .border(2.dp, focusBorderColor, RoundedCornerShape(8.dp)).padding(horizontal = 2.dp)
+                    .drawBehind { drawLine(color = outlineColor.copy(alpha = 0.3f), start = Offset(0f, size.height), end = Offset(size.width, size.height), strokeWidth = 1.dp.toPx()) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // --- SET NUMMER ---
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(0.15f)
-                        .fillMaxHeight()
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onLongPress = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    showDeleteConfirm = true
-                                }
-                            )
-                        }
+                    modifier = Modifier.weight(0.15f).fillMaxHeight().pointerInput(Unit) { detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showDeleteConfirm = true }) }
                 ) {
-                    Text(
-                        text = "${set.setNumber}",
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                    )
+                    Text(text = "${set.setNumber}", textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                 }
-
                 VerticalGridDivider()
-
-                // --- VÆGT ---
-                val weightDisplay =
-                    if (activeInput?.setId == set.id && activeInput.type == AdjustType.WEIGHT) {
-                        activeInput.currentValue.ifEmpty { formatWeight(localWeight) }
-                    } else formatWeight(localWeight)
-
                 SwipeAdjustCell(
-                    currentValue = localWeight,
-                    displayValue = weightDisplay,
+                    currentValue = set.weight, displayValue = weightDisplay,
                     isActive = activeInput?.setId == set.id && activeInput.type == AdjustType.WEIGHT,
-                    isCompleted = isCompleted,
-                    modifier = Modifier.weight(0.35f),
-                    step = 2.5,
-                    targetValue = targetWeight,
-                    onValueChange = { new -> isDragging = true; localWeight = new },
-                    onCommit = { commitChanges() },
-                    onTap = {
-                        onCellTap(
-                            exerciseId,
-                            set.id,
-                            AdjustType.WEIGHT,
-                            formatWeight(localWeight)
-                        )
-                    }
+                    isCompleted = isCompleted, modifier = Modifier.weight(0.35f), step = 2.5, targetValue = targetWeight,
+                    onValueChange = { new -> isDragging = true },
+                    onCommit = { commitChanges(set.weight, set.reps, set.rpe) },
+                    onTap = { onCellTap(AdjustType.WEIGHT, formatWeight(set.weight)) }
                 )
-
                 VerticalGridDivider()
-
-                // --- REPS ---
-                val repsDisplay =
-                    if (activeInput?.setId == set.id && activeInput.type == AdjustType.REPS) {
-                        activeInput.currentValue.ifEmpty { localReps.toString() }
-                    } else localReps.toString()
-
                 SwipeAdjustCell(
-                    currentValue = localReps.toDouble(),
-                    displayValue = repsDisplay,
+                    currentValue = set.reps.toDouble(), displayValue = repsDisplay,
                     isActive = activeInput?.setId == set.id && activeInput.type == AdjustType.REPS,
-                    isCompleted = isCompleted,
-                    modifier = Modifier.weight(0.25f),
-                    step = 1.0,
-                    targetValue = targetReps?.toDouble(),
-                    onValueChange = { new -> isDragging = true; localReps = new.toInt() },
-                    onCommit = { commitChanges() },
-                    onTap = { onCellTap(exerciseId, set.id, AdjustType.REPS, localReps.toString()) }
+                    isCompleted = isCompleted, modifier = Modifier.weight(0.25f), step = 1.0, targetValue = targetReps?.toDouble(),
+                    onValueChange = { new -> isDragging = true },
+                    onCommit = { commitChanges(set.weight, set.reps, set.rpe) },
+                    onTap = { onCellTap(AdjustType.REPS, set.reps.toString()) }
                 )
-
                 VerticalGridDivider()
-
-                // --- RPE ---
-                val rpeDisplay = when {
-                    activeInput?.setId == set.id && activeInput.type == AdjustType.RPE -> {
-                        activeInput.currentValue.ifEmpty { localRpe?.let { formatRpe(it) } ?: "-" }
-                    }
-
-                    else -> localRpe?.let { formatRpe(it) } ?: "-"
-                }
-
                 SwipeAdjustCell(
-                    currentValue = localRpe?.toDouble() ?: 0.0,
-                    displayValue = rpeDisplay,
+                    currentValue = set.rpe?.toDouble() ?: 0.0, displayValue = rpeDisplay,
                     isActive = activeInput?.setId == set.id && activeInput.type == AdjustType.RPE,
-                    isCompleted = isCompleted,
-                    modifier = Modifier.weight(0.25f),
-                    step = 0.5,
-                    targetValue = targetRpe?.toDouble(),
-                    onValueChange = { new -> isDragging = true; localRpe = new.toFloat() },
-                    onCommit = { commitChanges() },
-                    onTap = {
-                        onCellTap(
-                            exerciseId,
-                            set.id,
-                            AdjustType.RPE,
-                            localRpe?.let { formatRpe(it) } ?: "")
-                    }
+                    isCompleted = isCompleted, modifier = Modifier.weight(0.25f), step = 0.5, targetValue = targetRpe?.toDouble(),
+                    onValueChange = { new -> isDragging = true },
+                    onCommit = { commitChanges(set.weight, set.reps, set.rpe) },
+                    onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
                 )
             }
         }
@@ -540,73 +285,49 @@ fun UnifiedSetRow(
 
 @Composable
 fun SwipeAdjustCell(
-    currentValue: Double,
-    displayValue: String,
-    isActive: Boolean,
-    isCompleted: Boolean,
-    modifier: Modifier = Modifier,
-    step: Double = 1.0,
-    targetValue: Double? = null,
-    minValue: Double = 0.0,
-    maxValue: Double = Double.MAX_VALUE,
-    onValueChange: (Double) -> Unit,
-    onCommit: () -> Unit,
-    onTap: () -> Unit,
-    onLongPress: (() -> Unit)? = null
+    currentValue: Double, displayValue: String, isActive: Boolean, isCompleted: Boolean,
+    modifier: Modifier = Modifier, step: Double = 1.0, targetValue: Double? = null,
+    minValue: Double = 0.0, maxValue: Double = Double.MAX_VALUE,
+    onValueChange: (Double) -> Unit, onCommit: () -> Unit, onTap: () -> Unit, onLongPress: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
     var rememberedValue by remember { mutableDoubleStateOf(currentValue) }
-
     var dragStartValue by remember { mutableDoubleStateOf(currentValue) }
     var totalDrag by remember { mutableFloatStateOf(0f) }
     var lastStep by remember { mutableIntStateOf(0) }
-
-    val showPlaceholder = currentValue == 0.0 && targetValue != null && !isCompleted
     var isDragging by remember { mutableStateOf(false) }
 
-    LaunchedEffect(currentValue) {
-        if (!isDragging) rememberedValue = currentValue
+    // FIX: showPlaceholder deaktiveres under drag
+    val showPlaceholder = !isDragging && currentValue == 0.0 && targetValue != null && !isCompleted
+
+    LaunchedEffect(currentValue) { if (!isDragging) rememberedValue = currentValue }
+
+    // FIX: Beregn displayText baseret på drag-state
+    val displayText = when {
+        showPlaceholder -> formatWeight(targetValue!!)
+        isDragging -> formatWeight(rememberedValue)
+        else -> displayValue
     }
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxHeight()
+        modifier = modifier.fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            // Samlet håndtering – undgår konflikt mellem to pointerInput-modifiers
             .pointerInput(isCompleted, isActive) {
                 if (isCompleted) return@pointerInput
-
-                // Tap-gesture med long press (virker altid på ikke-fuldførte celler)
-                detectTapGestures(
-                    onTap = { onTap() },
-                    onLongPress = { onLongPress?.invoke() }
-                )
+                detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress?.invoke() })
             }
             .pointerInput(isActive, isCompleted) {
-                // Vertikal drag KUN når cellen er aktiv (efter tap)
                 if (isCompleted) return@pointerInput
-
                 detectVerticalDragGestures(
-                    onDragStart = {
-                        dragStartValue = rememberedValue
-                        totalDrag = 0f
-                        lastStep = 0
-                        isDragging = true
-                    },
-                    onVerticalDrag = { change, dragAmount -> // 👇 ÆNDRET HER: onVerticalDrag i stedet for onDrag
-                        change.consume()
-                        totalDrag += dragAmount // 👇 ÆNDRET HER: Ingen .y, da dragAmount nu er en Float
+                    onDragStart = { dragStartValue = rememberedValue; totalDrag = 0f; lastStep = 0; isDragging = true },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume(); totalDrag += dragAmount
                         val steps = (-totalDrag / dragStepThresholdPx).toInt()
                         val newValue = (dragStartValue + steps * step).coerceIn(minValue, maxValue)
-                        if (steps != lastStep) {
-                            lastStep = steps
-                            rememberedValue = newValue
-                            onValueChange(newValue)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
+                        if (steps != lastStep) { lastStep = steps; rememberedValue = newValue; onValueChange(newValue); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                     },
                     onDragEnd = { isDragging = false; onCommit() },
                     onDragCancel = { isDragging = false; onCommit() }
@@ -615,109 +336,44 @@ fun SwipeAdjustCell(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (showPlaceholder) formatWeight(targetValue!!) else displayValue,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
-                ),
+                text = displayText,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum", fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold),
                 color = when {
                     showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
                     isCompleted -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )
-            if (isActive) {
-                Box(
-                    Modifier
-                        .width(20.dp)
-                        .height(2.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp))
-                )
-            }
+            if (isActive) { Box(Modifier.width(20.dp).height(2.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp))) }
         }
     }
 }
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlateCalculatorBottomSheet(
-    targetWeight: Double,
-    currentBarbell: Double,
-    onDismiss: () -> Unit,
-    onChangeBarbell: (Double) -> Unit,
-    onApplyWeight: (Double) -> Unit
-
-) {
-    val calc = remember(targetWeight, currentBarbell) {
-        PlateCalculator.calculate(
-            targetWeight,
-            currentBarbell
-        )
-    }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                "Plate Math",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                "${targetWeight} kg",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+fun PlateCalculatorBottomSheet(targetWeight: Double, currentBarbell: Double, onDismiss: () -> Unit, onChangeBarbell: (Double) -> Unit, onApplyWeight: (Double) -> Unit) {
+    val calc = remember(targetWeight, currentBarbell) { PlateCalculator.calculate(targetWeight, currentBarbell) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Plate Math", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text("${targetWeight} kg", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row { calc.platesPerSide.forEach { PlateVisual(it) } }
-                Box(
-                    Modifier
-                        .width(60.dp)
-                        .height(20.dp)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(4.dp)
-                        ), Alignment.Center
-                ) {
-                    Text(
-                        "${currentBarbell}kg",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Box(Modifier.width(60.dp).height(20.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)), Alignment.Center) {
+                    Text("${currentBarbell}kg", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row { calc.platesPerSide.reversed().forEach { PlateVisual(it) } }
             }
             Spacer(Modifier.height(32.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15.0, 20.0, 25.0).forEach {
-                    FilterChip(
-                        selected = currentBarbell == it,
-                        onClick = { onChangeBarbell(it) },
-                        label = { Text("${it}kg") })
-                }
+                listOf(15.0, 20.0, 25.0).forEach { FilterChip(selected = currentBarbell == it, onClick = { onChangeBarbell(it) }, label = { Text("${it}kg") }) }
             }
             Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = {
-                    onApplyWeight(targetWeight)
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Apply ${targetWeight}kg")
-            }
+            Button(onClick = { onApplyWeight(targetWeight); onDismiss() }, modifier = Modifier.fillMaxWidth()) { Text("Apply ${targetWeight}kg") }
         }
     }
 }
-
 
 @Composable
 fun PlateVisual(weight: Double) {
@@ -727,114 +383,31 @@ fun PlateVisual(weight: Double) {
         15.0 -> Triple(Color(0xFFFFB300), 80.dp, 14.dp)
         else -> Triple(Color.Gray, 40.dp, 8.dp)
     }
-    Box(
-        Modifier
-            .padding(horizontal = 1.dp)
-            .height(h)
-            .width(w)
-            .background(color, RoundedCornerShape(2.dp))
-            .border(1.dp, Color.Black.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
-    )
+    Box(Modifier.padding(horizontal = 1.dp).height(h).width(w).background(color, RoundedCornerShape(2.dp)).border(1.dp, Color.Black.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
 }
 
 @Composable
-fun EmptyStateLayout(
-    title: String,
-    subtitle: String?,
-    primaryButtonText: String,
-    onPrimaryClick: () -> Unit,
-    secondaryButton1Text: String,
-    onSecondary1Click: () -> Unit,
-    secondaryButton2Text: String,
-    onSecondary2Click: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.FitnessCenter,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        )
+fun EmptyStateLayout(title: String, subtitle: String?, primaryButtonText: String, onPrimaryClick: () -> Unit, secondaryButton1Text: String, onSecondary1Click: () -> Unit, secondaryButton2Text: String, onSecondary2Click: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(imageVector = Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        if (subtitle != null) { Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Spacer(modifier = Modifier.height(32.dp))
-
-        // Primær knap
-        Button(
-            onClick = onPrimaryClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            Icon(Icons.Default.Add, null)
-            Spacer(Modifier.width(8.dp))
-            Text(primaryButtonText, fontWeight = FontWeight.Bold)
+        Button(onClick = onPrimaryClick, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
+            Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text(primaryButtonText, fontWeight = FontWeight.Bold)
         }
-
         Spacer(modifier = Modifier.height(12.dp))
-
-        // Sekundær 1 (Copy from History)
-        OutlinedButton(
-            onClick = onSecondary1Click,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-        ) {
-            Icon(Icons.Default.Refresh, null)
-            Spacer(Modifier.width(8.dp))
-            Text(secondaryButton1Text)
-        }
-
+        OutlinedButton(onClick = onSecondary1Click, modifier = Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text(secondaryButton1Text) }
         Spacer(modifier = Modifier.height(12.dp))
-
-        // Sekundær 2 (Import from Templates)
-        OutlinedButton(
-            onClick = onSecondary2Click,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.List, null)
-            Spacer(Modifier.width(8.dp))
-            Text(secondaryButton2Text)
-        }
+        OutlinedButton(onClick = onSecondary2Click, modifier = Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.AutoMirrored.Filled.List, null); Spacer(Modifier.width(8.dp)); Text(secondaryButton2Text) }
     }
 }
+
 @Composable
-private fun AdvanceWeekButton(
-    periodization: ProgramPeriodization?,
-    onAdvanceWeek: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun AdvanceWeekButton(periodization: ProgramPeriodization?, onAdvanceWeek: () -> Unit, modifier: Modifier = Modifier) {
     if (periodization == null) return
-
-    val isLastWeek = when (periodization.blockType) {
-        BlockType.ACCUMULATION -> periodization.weekInBlock == 4
-        BlockType.INTENSIFICATION -> periodization.weekInBlock == 3
-        BlockType.PEAK -> periodization.weekInBlock == 3
-        BlockType.DELOAD -> true
-    }
-
+    val isLastWeek = when (periodization.blockType) { BlockType.ACCUMULATION -> periodization.weekInBlock == 4; BlockType.INTENSIFICATION -> periodization.weekInBlock == 3; BlockType.PEAK -> periodization.weekInBlock == 3; BlockType.DELOAD -> true }
     val buttonText = if (isLastWeek) {
         when (periodization.blockType) {
             BlockType.ACCUMULATION -> "Next Block: Intensification →"
@@ -842,164 +415,42 @@ private fun AdvanceWeekButton(
             BlockType.PEAK -> "Next Block: Deload →"
             BlockType.DELOAD -> "New Mesocycle: Accumulation →"
         }
-    } else {
-        "Next Week: ${periodization.blockType.displayName} Wk ${periodization.weekInBlock + 1} →"
-    }
-
-    val containerColor = if (isLastWeek)
-        MaterialTheme.colorScheme.secondaryContainer
-    else
-        MaterialTheme.colorScheme.primaryContainer
-
-    Surface(
-        onClick = onAdvanceWeek,
-        color = containerColor,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+    } else "Next Week: ${periodization.blockType.displayName} Wk ${periodization.weekInBlock + 1} →"
+    val containerColor = if (isLastWeek) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer
+    Surface(onClick = onAdvanceWeek, color = containerColor, shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth().height(48.dp)) {
+        Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text(
-                    text = buttonText,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                if (!isLastWeek) {
-                    val nextConfig = periodization.blockType.weekConfig(periodization.weekInBlock + 1)
-                    Text(
-                        text = "RPE ${nextConfig.baseRpe} · Vol ${(nextConfig.volumeMultiplier * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
-                }
+                Text(text = buttonText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                if (!isLastWeek) { val nextConfig = periodization.blockType.weekConfig(periodization.weekInBlock + 1); Text(text = "RPE ${nextConfig.baseRpe} · Vol ${(nextConfig.volumeMultiplier * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)) }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 }
+
 @Composable
-fun PostSessionFlashScreen(
-    summary: AnalyticsCalculator.SessionSummary,
-    isToday: Boolean,
-    activePeriodization: ProgramPeriodization?,
-    onAdvanceWeek: () -> Unit,
-    onExport: () -> Unit,
-    onDone: () -> Unit
-) {
+fun PostSessionFlashScreen(summary: AnalyticsCalculator.SessionSummary, isToday: Boolean, activePeriodization: ProgramPeriodization?, onAdvanceWeek: () -> Unit, onExport: () -> Unit, onDone: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                Icons.Default.LocalFireDepartment,
-                null,
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(80.dp)
-            )
-            Text(
-                "Workout Completed!",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                "⏱️ ${summary.durationMinutes} min  ·  🏋️ ${summary.totalTonnage.toInt()} kg",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+        Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.LocalFireDepartment, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(80.dp))
+            Text("Workout Completed!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onBackground)
+            Text("⏱️ ${summary.durationMinutes} min  ·  🏋️ ${summary.totalTonnage.toInt()} kg", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(16.dp))
-            AdvanceWeekButton(
-                periodization = activePeriodization,
-                onAdvanceWeek = onAdvanceWeek
-            )
-
+            AdvanceWeekButton(periodization = activePeriodization, onAdvanceWeek = onAdvanceWeek)
             Spacer(Modifier.height(32.dp))
-
-            Card(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            Card(Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "STRENGTH",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (summary.prsBroken > 0) {
-                        Text(
-                            "👑 ${summary.prsBroken} new PRs!",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    summary.topLiftName?.let {
-                        Text(
-                            "$it: +${
-                                String.format(
-                                    Locale.US,
-                                    "%.1f",
-                                    summary.topLiftDelta
-                                )
-                            } kg e1RM",
-                            color = Color(0xFF16A34A),
-                            fontWeight = FontWeight.Medium
-                        )
-
-                    }
+                    Text("STRENGTH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (summary.prsBroken > 0) { Text("👑 ${summary.prsBroken} new PRs!", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) }
+                    summary.topLiftName?.let { Text("$it: +${String.format(Locale.US, "%.1f", summary.topLiftDelta)} kg e1RM", color = Color(0xFF16A34A), fontWeight = FontWeight.Medium) }
                 }
             }
-
-            // 🆕 Uge‑avancement knap (kun i dag og hvis periodisering findes)
             if (isToday && activePeriodization != null) {
-                TextButton(
-                    onClick = onAdvanceWeek,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                ) {
-                    Text("🏁 Finish Week ${activePeriodization.weekInBlock} → Week ${activePeriodization.weekInBlock + 1}")
-                }
+                TextButton(onClick = onAdvanceWeek, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) { Text("🏁 Finish Week ${activePeriodization.weekInBlock} → Week ${activePeriodization.weekInBlock + 1}") }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onExport,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                ) {
-                    Text("CSV")
-                }
-                Button(
-                    onClick = onDone,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                ) {
-                    Text("DONE")
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f).height(56.dp)) { Text("CSV") }
+                Button(onClick = onDone, modifier = Modifier.weight(1f).height(56.dp)) { Text("DONE") }
             }
         }
     }
@@ -1007,210 +458,58 @@ fun PostSessionFlashScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostWorkoutSurveyDialog(
-    onDismiss: () -> Unit,
-    onSubmit: (Int?, Int?, Int?) -> Unit
-) {
+fun PostWorkoutSurveyDialog(onDismiss: () -> Unit, onSubmit: (Int?, Int?, Int?) -> Unit) {
     val haptic = LocalHapticFeedback.current
-
-    // Optimerede domæne-skalaer for erfarne løftere
-    var sleep by remember { mutableIntStateOf(3) }  // Skala: 1-5
-    var stress by remember { mutableIntStateOf(3) } // Skala: 1-5
-    var rpe by remember { mutableIntStateOf(8) }    // Skala: 6-10
+    var sleep by remember { mutableIntStateOf(3) }
+    var stress by remember { mutableIntStateOf(3) }
+    var rpe by remember { mutableIntStateOf(8) }
     var showCancelDialog by remember { mutableStateOf(false) }
-
     if (showCancelDialog) {
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
-            title = { Text("Discard survey?") },
-            text = { Text("Your answers will be lost and the workout will remain active.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showCancelDialog = false
-                    onDismiss()
-                }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCancelDialog = false }) { Text("Keep editing") }
-            }
+            title = { Text("Discard survey?") }, text = { Text("Your answers will be lost and the workout will remain active.") },
+            confirmButton = { TextButton(onClick = { showCancelDialog = false; onDismiss() }) { Text("Discard", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { showCancelDialog = false }) { Text("Keep editing") } }
         )
     }
-
-    ModalBottomSheet(
-        onDismissRequest = { /* bevidst tom – kun Cancel kan lukke */ },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = null,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                "SESSION METRICS",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.sp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
+    ModalBottomSheet(onDismissRequest = { }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("SESSION METRICS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(24.dp))
-
-            SegmentedGridRow(
-                label = "Sleep Quality",
-                options = listOf(1, 2, 3, 4, 5),
-                selectedValue = sleep,
-                onValueChange = {
-                    sleep = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                criticalCondition = { it <= 2 } // Rød hvis dårlig søvn
-            )
-
-            SegmentedGridRow(
-                label = "Life Stress",
-                options = listOf(1, 2, 3, 4, 5),
-                selectedValue = stress,
-                onValueChange = {
-                    stress = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                criticalCondition = { it >= 4 } // Rød hvis høj stress
-            )
-
-            SegmentedGridRow(
-                label = "Session RPE",
-                options = listOf(6, 7, 8, 9, 10),
-                selectedValue = rpe,
-                onValueChange = {
-                    rpe = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                criticalCondition = { it >= 9 } // Rød hvis RPE er 9 eller 10
-            )
-
+            SegmentedGridRow(label = "Sleep Quality", options = listOf(1, 2, 3, 4, 5), selectedValue = sleep, onValueChange = { sleep = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, criticalCondition = { it <= 2 })
+            SegmentedGridRow(label = "Life Stress", options = listOf(1, 2, 3, 4, 5), selectedValue = stress, onValueChange = { stress = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, criticalCondition = { it >= 4 })
+            SegmentedGridRow(label = "Session RPE", options = listOf(6, 7, 8, 9, 10), selectedValue = rpe, onValueChange = { rpe = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, criticalCondition = { it >= 9 })
             Spacer(Modifier.height(40.dp))
-
-            Button(
-                onClick = { onSubmit(sleep, stress, rpe) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text("SAVE & FINISH", fontWeight = FontWeight.Bold)
-            }
-
+            Button(onClick = { onSubmit(sleep, stress, rpe) }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = MaterialTheme.shapes.medium) { Text("SAVE & FINISH", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(8.dp))
-
-            OutlinedButton(
-                onClick = { showCancelDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            OutlinedButton(onClick = { showCancelDialog = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 @Composable
-fun SegmentedGridRow(
-    label: String,
-    options: List<Int>,
-    selectedValue: Int,
-    onValueChange: (Int) -> Unit,
-    criticalCondition: (Int) -> Boolean = { false }
-) {
+fun SegmentedGridRow(label: String, options: List<Int>, selectedValue: Int, onValueChange: (Int) -> Unit, criticalCondition: (Int) -> Boolean = { false }) {
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp)
-    ) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp) // Touch target sikret
-                .border(1.dp, outlineColor, RoundedCornerShape(6.dp))
-                .clip(RoundedCornerShape(6.dp))
-        ) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text(text = label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 6.dp, start = 4.dp))
+        Row(modifier = Modifier.fillMaxWidth().height(48.dp).border(1.dp, outlineColor, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))) {
             options.forEachIndexed { index, option ->
                 val isSelected = selectedValue == option
                 val isCritical = criticalCondition(option)
-
-                // Baggrund og tekstfarve baseret på domæne-logik (fatigue warning)
-                val bgColor = when {
-                    isSelected && isCritical -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
-                    isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                    else -> Color.Transparent
-                }
-
-                val textColor = when {
-                    isSelected && isCritical -> MaterialTheme.colorScheme.error
-                    isSelected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-
+                val bgColor = when { isSelected && isCritical -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f); isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f); else -> Color.Transparent }
+                val textColor = when { isSelected && isCritical -> MaterialTheme.colorScheme.error; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant }
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(bgColor)
-                        .clickable { onValueChange(option) }
-                        .drawBehind {
-                            // Tegn vertical dividers imellem celler, ligesom i et grid
-                            if (index < options.size - 1) {
-                                drawLine(
-                                    color = outlineColor,
-                                    start = Offset(size.width, 0f),
-                                    end = Offset(size.width, size.height),
-                                    strokeWidth = 1.dp.toPx()
-                                )
-                            }
-                        },
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(bgColor).clickable { onValueChange(option) }
+                        .drawBehind { if (index < options.size - 1) { drawLine(color = outlineColor, start = Offset(size.width, 0f), end = Offset(size.width, size.height), strokeWidth = 1.dp.toPx()) } },
                     contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = option.toString(),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
-                        ),
-                        color = textColor
-                    )
-                }
+                ) { Text(text = option.toString(), style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum", fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium), color = textColor) }
             }
         }
     }
 }
 
-
 @Composable
-fun VerticalGridDivider() {
-    Box(
-        Modifier
-            .width(1.dp)
-            .height(24.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-    )
-}
+fun VerticalGridDivider() { Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))) }
 
-// 🆕 RENSEDE HJÆLPEFUNKTIONER (Kun ét sæt i bunden af filen)
-private fun formatRpe(rpe: Float): String =
-    if (rpe % 1.0f == 0.0f) rpe.toInt().toString() else "%.1f".format(Locale.US, rpe)
-
-private fun formatWeight(weight: Double): String =
-    if (weight % 1.0 == 0.0) weight.toInt().toString() else weight.toString()
-
+private fun formatRpe(rpe: Float): String = if (rpe % 1.0f == 0.0f) rpe.toInt().toString() else "%.1f".format(Locale.US, rpe)
+private fun formatWeight(weight: Double): String = if (weight % 1.0 == 0.0) weight.toInt().toString() else weight.toString()

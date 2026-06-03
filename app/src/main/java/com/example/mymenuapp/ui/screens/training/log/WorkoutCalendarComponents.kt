@@ -1,32 +1,22 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DividerDefaults
@@ -37,25 +27,25 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.mymenuapp.data.models.Exercise
-import com.example.mymenuapp.data.models.MuscleGroup
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -63,208 +53,108 @@ import java.util.Locale
 const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
 
-@Immutable
-data class WorkoutPageState(
-    val date: LocalDate,
-    val isLoading: Boolean = true,
-    val workout: com.example.mymenuapp.data.models.PlannedWorkout? = null,
-    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(), // ← fix
-    val totalVolume: Double = 0.0,
-    val hasWorkout: Boolean = false,
-    val loadedAt: Long = 0L
-) {
-    companion object {
-        fun loading(date: LocalDate) = WorkoutPageState(date = date, isLoading = true, loadedAt = System.currentTimeMillis())
-        fun empty(date: LocalDate) = WorkoutPageState(
-            date = date,
-            isLoading = false,
-            loadedAt = System.currentTimeMillis()
-        )    }
-}
+
+
+
 
 @Composable
-fun NoWorkoutContent(
-    date: LocalDate,
-    isToday: Boolean,
-    onStart: () -> Unit,
-    onImportFromProgram: () -> Unit,
-    onCopyFromHistory: () -> Unit
-) {
+fun NoWorkoutContent(date: LocalDate, isToday: Boolean, onStart: () -> Unit, onImportFromProgram: () -> Unit, onCopyFromHistory: () -> Unit) {
     val formatter = DateTimeFormatter.ofPattern("EEE d. MMM", Locale("da", "DK"))
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = if (isToday) "No workout planned" else "Rest day",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+    Column(modifier = Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = if (isToday) "No workout planned" else "Rest day", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (isToday) "Start a session or import a plan"
-            else date.format(formatter),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Text(text = if (isToday) "Start a session or import a plan" else date.format(formatter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(32.dp))
-
         if (isToday) {
-            Button(
-                onClick = onStart,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text("START NEXT WORKOUT", fontWeight = FontWeight.Bold)
-            }
-
+            Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("START NEXT WORKOUT", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onCopyFromHistory,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                Icon(Icons.Default.Refresh, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Copy from History")
-            }
-
+            OutlinedButton(onClick = onCopyFromHistory, modifier = Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Copy from History") }
             Spacer(Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onImportFromProgram,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.List, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Import from Templates")
-            }
+            OutlinedButton(onClick = onImportFromProgram, modifier = Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.AutoMirrored.Filled.List, null); Spacer(Modifier.width(8.dp)); Text("Import from Templates") }
         }
     }
 }
-@Composable
-fun VolumeChip(vol: MuscleVolume) {
-    val progress = if (vol.weeklyTarget > 0)
-        vol.hardSetsDone.toFloat() / vol.weeklyTarget.toFloat()
-    else 0f
 
-    Column(
-        modifier = Modifier.padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+@Composable
+fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
+    val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
+    if (muscleVolumes.isEmpty()) return
+
+    val displayVolumes = remember(muscleVolumes) { muscleVolumes.take(5) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            vol.muscleGroup.name.take(3).uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        LinearProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
-            modifier = Modifier.width(40.dp).height(2.dp),
-            color = if (progress >= 1f) Color(0xFF16A34A) else MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${vol.hardSetsDone}/${vol.weeklyTarget}",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (vol.isAutoAdjusted) {
-                // Lille blå prik som indikerer dynamisk justering
-                Box(
+        displayVolumes.forEach { vol ->
+            val target = vol.weeklyTarget
+            val done = vol.hardSetsDone
+            val progress = if (target > 0) done.toFloat() / target else 0f
+
+            val color = when {
+                progress < 0.6f || progress > 1.3f -> MaterialTheme.colorScheme.error
+                progress < 0.8f || progress > 1.1f -> Color(0xFFF59E0B)
+                else -> MaterialTheme.colorScheme.primary
+            }
+
+            val label = if (target > 0) {
+                "${vol.muscleGroup.name.take(3).uppercase()} $done/$target"
+            } else {
+                vol.muscleGroup.name.take(3).uppercase()
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black,
+                    color = color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip
+                )
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
                     modifier = Modifier
-                        .padding(start = 2.dp)
-                        .size(3.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary,
-                            CircleShape
-                        )
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = color,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
                 )
             }
         }
     }
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TemplatePickerBottomSheet(
-    programsWithDays: Map<ProgramTemplate, List<WorkoutDayTemplate>>,
+    programsWithDays: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
     onDismiss: () -> Unit,
     onSelect: (WorkoutDayTemplate) -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 32.dp)
-        ) {
-            Text(
-                "Vælg træningsdag",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+            Text("Vælg træningsdag", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
             programsWithDays.forEach { (program, days) ->
                 if (days.isEmpty()) return@forEach
-
-                Text(
-                    text = program.name.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
-                )
-
+                Text(text = program.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
                 days.forEach { day ->
-                    Surface(
-                        onClick = { onSelect(day); onDismiss() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = day.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
+                    Surface(onClick = { onSelect(day); onDismiss() }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = day.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    thickness = DividerDefaults.Thickness,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = DividerDefaults.Thickness, color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }

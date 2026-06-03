@@ -8,6 +8,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+
 @Immutable
 @Entity(
     tableName = "planned_exercises",
@@ -33,7 +34,6 @@ data class PlannedExercise(
     val targetReps: Int,
     val targetWeight: Double? = null,
     val notes: String? = null,
-    val cues: List<String>? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,

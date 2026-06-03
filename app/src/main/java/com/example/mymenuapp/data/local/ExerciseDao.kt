@@ -1,7 +1,6 @@
 package com.example.mymenuapp.data.local
 
 import androidx.room.Dao
-import androidx.room.Embedded
 import androidx.room.Ignore
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -11,44 +10,36 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ExerciseDao {
-
     data class ExerciseWithMeta(
-        @Embedded val exercise: Exercise,
+        @androidx.room.Embedded val exercise: Exercise,
         val lastWeight: Double?,
         val lastReps: Int?
     ) {
         @Ignore
-        val hasLastPerformance: Boolean = lastWeight != null && lastReps != null    }
-
-
+        val hasLastPerformance: Boolean = lastWeight != null && lastReps != null
+    }
 
     @Query("""
-    SELECT
-        e.*,
-        latest.weight as lastWeight,
-        latest.reps as lastReps
-    FROM exercises e
-    LEFT JOIN (
-        SELECT
-            pe.exerciseId,
-            si.weight,
-            si.reps
-        FROM set_inputs si
-        JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-        WHERE si.isCompleted = 1
-          AND pe.isDeleted = 0
-          AND si.createdAt = (
-              SELECT MAX(si2.createdAt)
-              FROM set_inputs si2
-              JOIN planned_exercises pe2 ON si2.plannedExerciseId = pe2.id
-              WHERE pe2.exerciseId = pe.exerciseId
-                AND si2.isCompleted = 1
-                AND pe2.isDeleted = 0
-          )
-    ) latest ON e.id = latest.exerciseId
-    WHERE e.isDeleted = 0
-    ORDER BY e.name ASC
-""")
+        SELECT 
+            e.*,
+            latest.weight as lastWeight,
+            latest.reps as lastReps
+        FROM exercises e
+        LEFT JOIN (
+            SELECT 
+                pe.exerciseId,
+                si.weight,
+                si.reps,
+                MAX(si.createdAt) as maxCreatedAt
+            FROM set_inputs si
+            JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
+            WHERE si.isCompleted = 1
+            AND pe.isDeleted = 0
+            GROUP BY pe.exerciseId
+        ) latest ON e.id = latest.exerciseId
+        WHERE e.isDeleted = 0
+        ORDER BY e.name ASC
+    """)
     suspend fun getAllExercisesWithLastPerformance(): List<ExerciseWithMeta>
 
     @Query("SELECT * FROM exercises WHERE id = :id")
@@ -67,11 +58,10 @@ interface ExerciseDao {
     suspend fun getExercisesByIds(ids: Set<Long>): List<Exercise>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertExercise(exercise: Exercise): Long  // Long, ikke Unit
+    suspend fun insertExercise(exercise: Exercise): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercises(exercises: List<Exercise>): List<Long>
-
-
 
     @Query("SELECT * FROM exercises WHERE isDeleted = 0 ORDER BY name ASC")
     fun getAllExercises(): Flow<List<Exercise>>

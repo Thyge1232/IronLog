@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -85,6 +85,20 @@ fun IronLogScaffold(navController: NavHostController) {
         hiltViewModel<WorkoutSessionViewModel>(it)
     }
 
+    val onTimerDurationSelected = remember(logViewModel) {
+        { seconds: Int -> logViewModel?.startRestTimer(seconds) ?: Unit }
+    }
+    val onTimerSkip = remember(logViewModel) {
+        { logViewModel?.timerManager?.skipTimer() ?: Unit }
+    }
+    val onFinishClick = remember(logViewModel) {
+        { logViewModel?.openSurvey() ?: Unit }
+    }
+    val onTodayClick = remember(logViewModel) {
+        { logViewModel?.requestScrollToToday() ?: Unit }
+    }
+
+
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
         .collectAsStateWithLifecycle(initialValue = true)
 
@@ -119,28 +133,39 @@ fun IronLogScaffold(navController: NavHostController) {
                     title = topTitle,
                     subtitle = topSubtitle,
                     actions = {
+                        // Target Editor (Tune) - Altid synlig uanset workout-status
+                        IconButton(
+                            onClick = { logViewModel?.openTargetEditor() },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Tune,
+                                contentDescription = "Edit Targets",
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
                         if (hasActiveWorkout) {
                             timerState?.let { ts ->
                                 TimerChip(
                                     seconds = if (ts.isRunning) ts.secondsRemaining else -1,
                                     isRunning = ts.isRunning,
                                     onClick = {},
-                                    onDurationSelected = { seconds -> logViewModel.startRestTimer(seconds) },
-                                    onSkip = { logViewModel.timerManager.skipTimer() }
+                                    onDurationSelected = onTimerDurationSelected,
+                                    onSkip = onTimerSkip
                                 )
                             }
                             TextButton(
-                                onClick = { logViewModel.openSurvey() },
+                                onClick = onFinishClick,
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             }
                         } else {
-                            IconButton(onClick = { logViewModel.requestScrollToToday() }, modifier = Modifier.size(40.dp)) {
+                            // "Today" knappen bevares til hurtig navigation, når der ikke er en aktiv workout
+                            IconButton(onClick = onTodayClick, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(20.dp))
-                            }
-                            IconButton(onClick = { /* Picker */ }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -153,7 +178,6 @@ fun IronLogScaffold(navController: NavHostController) {
                 val density = LocalDensity.current
                 val indicatorHeightPx = with(density) { 3.dp.toPx() }
 
-                // 👈 HENT FARVER I COMPOSABLE SCOPE
                 val primaryColor = MaterialTheme.colorScheme.primary
                 val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
 
@@ -197,7 +221,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                                 .size(8.dp)
                                                 .align(Alignment.TopEnd)
                                                 .offset(x = 6.dp, y = (-2).dp)
-                                                .background(primaryColor, CircleShape) // 👈 CACHET FARVE
+                                                .background(primaryColor, CircleShape)
                                         )
                                     }
                                 }
@@ -213,16 +237,15 @@ fun IronLogScaffold(navController: NavHostController) {
                             },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = Color.Transparent,
-                                selectedIconColor = primaryColor, // 👈 CACHET FARVE
-                                selectedTextColor = primaryColor, // 👈 CACHET FARVE
+                                selectedIconColor = primaryColor,
+                                selectedTextColor = primaryColor,
                                 unselectedIconColor = unselectedColor,
                                 unselectedTextColor = unselectedColor
                             ),
                             modifier = Modifier.drawBehind {
-                                // 🏋️ "BARBELL" INDICATOR
                                 if (isSelected) {
                                     drawRect(
-                                        color = primaryColor, // 👈 BRUG DEN CACHED FARVE (DrawScope safe)
+                                        color = primaryColor,
                                         topLeft = Offset.Zero,
                                         size = Size(size.width, indicatorHeightPx)
                                     )

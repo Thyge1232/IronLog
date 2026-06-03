@@ -1121,8 +1121,6 @@ fun IronLogScaffold(navController: NavHostController) {
         hiltViewModel<WorkoutSessionViewModel>(it)
     }
 
-
-
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
         .collectAsStateWithLifecycle(initialValue = true)
 
@@ -1144,218 +1142,220 @@ fun IronLogScaffold(navController: NavHostController) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (logViewModel != null) {
-                val today = LocalDate.now()
                 val periodization = state?.activeProgramPeriodization
-                TopAppBar(
-                    modifier = Modifier.height(50.dp),
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    title = {
-                        Column(
-                            modifier = Modifier.padding(top = 4.dp, bottom = 0.dp)
-                        ) {
-                            if (hasActiveWorkout) {
-                                Text(
-                                    "WORKOUT",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black,
-                                    lineHeight = 16.sp
-                                )
-                                if (periodization != null) {
-                                    Text(
-                                        text = "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekInBlock})",
-                                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
 
-                            } else {
-                                Column(modifier = Modifier.padding(bottom = 0.dp)) {
-                                    if (periodization != null) {
-                                        Text(
-                                            periodization.programName,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            lineHeight = 18.sp
-                                        )
-                                        Text(
-                                            text = "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}",
-                                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    } else {
-                                        Text("WORKOUT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    },
+                val topTitle = if (hasActiveWorkout || periodization == null) "WORKOUT" else periodization.programName
+                val topSubtitle = if (hasActiveWorkout && periodization != null) {
+                    "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekInBlock})"
+                } else if (!hasActiveWorkout && periodization != null) {
+                    "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
+                } else null
+
+                CompactIndustrialTopBar(
+                    title = topTitle,
+                    subtitle = topSubtitle,
                     actions = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            // 3. Aligner knapperne vertikalt så de ikke svæver for højt
-                            modifier = Modifier.padding(top = 8.dp)
-                        ) {
-                            if (hasActiveWorkout) {
-                                timerState?.let { ts ->
-                                    TimerChip(
-                                        seconds = if (ts.isRunning) ts.secondsRemaining else -1,
-                                        isRunning = ts.isRunning,
-                                        onClick = {},
-                                        onDurationSelected = { seconds -> logViewModel.startRestTimer(seconds) },
-                                        onSkip = { logViewModel.timerManager.skipTimer() }
-                                    )
-                                }
-                                TextButton(
-                                    onClick = { logViewModel.openSurvey() },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                                ) {
-                                    Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                }
-                            } else {
-                                IconButton(onClick = { logViewModel.requestScrollToToday() }) {
-                                    Icon(Icons.Default.Today, contentDescription = null)
-                                }
-                                IconButton(onClick = { /* Picker */ }) {
-                                    Icon(Icons.Default.CalendarMonth, contentDescription = null)
-                                }
+                        if (hasActiveWorkout) {
+                            timerState?.let { ts ->
+                                TimerChip(
+                                    seconds = if (ts.isRunning) ts.secondsRemaining else -1,
+                                    isRunning = ts.isRunning,
+                                    onClick = {},
+                                    onDurationSelected = { seconds -> logViewModel.startRestTimer(seconds) },
+                                    onSkip = { logViewModel.timerManager.skipTimer() }
+                                )
+                            }
+                            TextButton(
+                                onClick = { logViewModel.openSurvey() },
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                            ) {
+                                Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            }
+                        } else {
+                            IconButton(onClick = { logViewModel.requestScrollToToday() }, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(onClick = { /* Picker */ }, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(20.dp))
                             }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface
-                    )
+                    }
                 )
             }
         },
-            bottomBar = {
-                if (showBottomBar) {
-                    NavigationBar {
-                        bottomNavItems.forEach { item ->
-                            val isSelected = currentDestination?.hierarchy?.any {
-                                it.hasRoute(item.graphClass)
-                            } == true
 
-                            NavigationBarItem(
-                                selected = isSelected,
-                                label = { Text(item.label) },
-                                icon = { Icon(item.icon, contentDescription = item.label) },
-                                onClick = {
-                                    if (isSelected) {
-                                        val isAtRoot =
-                                            currentDestination?.hasRoute(item.rootDestination) == true
-                                        if (!isAtRoot) {
-                                            navController.popBackStack(
-                                                item.rootDestination,
-                                                inclusive = false
-                                            )
-                                        } else {
-                                            logViewModel?.requestScrollToTop()
-                                        }
+        bottomBar = {
+            if (showBottomBar) {
+                val density = LocalDensity.current
+                val indicatorHeightPx = with(density) { 3.dp.toPx() }
+
+                // 👈 HENT FARVER I COMPOSABLE SCOPE
+                val primaryColor = MaterialTheme.colorScheme.primary
+                val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    bottomNavItems.forEach { item ->
+                        val isSelected = currentDestination?.hierarchy?.any {
+                            it.hasRoute(item.graphClass)
+                        } == true
+
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (isSelected) {
+                                    val isAtRoot = currentDestination?.hasRoute(item.rootDestination) == true
+                                    if (!isAtRoot) {
+                                        navController.popBackStack(item.rootDestination, inclusive = false)
                                     } else {
-                                        navController.navigate(item.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                        logViewModel?.requestScrollToTop()
+                                    }
+                                } else {
+                                    navController.navigate(item.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
                                 }
-                            )
-                        }
-                    }
-                }
-            },
-            floatingActionButton = { /* FAB fjernet */ }
-            ) { innerPadding ->
-            TrainingProgramNavHost(
-                navController = navController,
-                modifier = Modifier.padding(innerPadding)
-            )
-        }
-        }
-
-        @Composable
-        private fun TimerChip(
-            seconds: Int,
-            isRunning: Boolean,
-            onClick: () -> Unit,
-            onDurationSelected: (Int) -> Unit,
-            onSkip: () -> Unit
-        ) {
-            val displayText = if (seconds >= 0) {
-                val mins = seconds / 60
-                val secs = seconds % 60
-                String.format("%02d:%02d", mins, secs)
-            } else "--:--"
-
-            var showMenu by remember { mutableStateOf(false) }
-
-            Box {
-                Surface(
-                    onClick = { showMenu = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isRunning) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.padding(end = 8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        if (isRunning) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-                            val scale by infiniteTransition.animateFloat(
-                                initialValue = 1f,
-                                targetValue = 1.3f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(800),
-                                    repeatMode = RepeatMode.Reverse
-                                ),
-                                label = "scale"
-                            )
-                            Box(
-                                Modifier
-                                    .size(8.dp)
-                                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(
-                            text = displayText,
-                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
-                ) {
-                    listOf(60, 90, 120, 180).forEach { sec ->
-                        DropdownMenuItem(
-                            text = { Text("${sec}s pause") },
-                            onClick = {
-                                onDurationSelected(sec)
-                                showMenu = false
+                            },
+                            icon = {
+                                Box {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = item.label,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                    if (item == BottomNavDestination.Log && hasActiveWorkout && !isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 6.dp, y = (-2).dp)
+                                                .background(primaryColor, CircleShape) // 👈 CACHET FARVE
+                                        )
+                                    }
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = item.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color.Transparent,
+                                selectedIconColor = primaryColor, // 👈 CACHET FARVE
+                                selectedTextColor = primaryColor, // 👈 CACHET FARVE
+                                unselectedIconColor = unselectedColor,
+                                unselectedTextColor = unselectedColor
+                            ),
+                            modifier = Modifier.drawBehind {
+                                // 🏋️ "BARBELL" INDICATOR
+                                if (isSelected) {
+                                    drawRect(
+                                        color = primaryColor, // 👈 BRUG DEN CACHED FARVE (DrawScope safe)
+                                        topLeft = Offset.Zero,
+                                        size = Size(size.width, indicatorHeightPx)
+                                    )
+                                }
                             }
                         )
                     }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Skip timer", color = MaterialTheme.colorScheme.error) },
-                        onClick = {
-                            onSkip()
-                            showMenu = false
-                        }
-                    )
                 }
             }
+        },
+        floatingActionButton = { /* FAB fjernet */ }
+    ) { innerPadding ->
+        TrainingProgramNavHost(
+            navController = navController,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
+}
+
+@Composable
+private fun TimerChip(
+    seconds: Int,
+    isRunning: Boolean,
+    onClick: () -> Unit,
+    onDurationSelected: (Int) -> Unit,
+    onSkip: () -> Unit
+) {
+    val displayText = if (seconds >= 0) {
+        val mins = seconds / 60
+        val secs = seconds % 60
+        String.format("%02d:%02d", mins, secs)
+    } else "--:--"
+
+    var showMenu by remember { mutableStateOf(false) }
+
+    Box {
+        Surface(
+            onClick = { showMenu = true },
+            shape = RoundedCornerShape(16.dp),
+            color = if (isRunning) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.padding(end = 8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                if (isRunning) {
+                    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+                    val scale by infiniteTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 1.3f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(800),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "scale"
+                    )
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = displayText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
         }
+
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
+            listOf(60, 90, 120, 180).forEach { sec ->
+                DropdownMenuItem(
+                    text = { Text("${sec}s pause") },
+                    onClick = {
+                        onDurationSelected(sec)
+                        showMenu = false
+                    }
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Skip timer", color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    onSkip()
+                    showMenu = false
+                }
+            )
+        }
+    }
+}
 

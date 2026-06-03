@@ -24,9 +24,6 @@ data class BackoffSet(
 
 object ProgressionEngine {
 
-    private const val MAX_TOTAL_SETS = 3
-
-
     data class BackoffMetrics(val weight: Double, val reps: Int, val rpe: Float)
 
     fun calculateNextSessionTarget(
@@ -89,17 +86,14 @@ object ProgressionEngine {
         val hitTargetReps = reps >= strategy.targetReps
 
         val rawWeight = when {
-            // 1. Fiasko: Missede reps OG for høj RPE.
-            // Sænk kun hvis løfteren har fejlet gentagne gange (failureStreak >= 1).
             underTargetReps && overTargetEffort -> {
                 if (failureStreak >= 1) {
                     weight - strategy.smallestIncrementKg.toDouble()
                 } else {
-                    weight // Hold ved første fiasko (giv chance for adaptation/dårlig dag)
+                    weight
                 }
             }
 
-            // 2. Success: Ramte reps OG holdt RPE inden for target (eller lavere). Øg vægten.
             hitTargetReps && hitTargetRpeOrLower -> {
                 weight + strategy.smallestIncrementKg.toDouble()
             }
@@ -307,7 +301,7 @@ package com.example.mymenuapp.domain
 
 object HardSetConstants {
     fun isHardSet(set: SetInput): Boolean {
-        return set.isCompleted && (set.rpe ?: 0f) >= 7.0f
+        return set.isCompleted && (set.rpe ?: 8.0f) >= 7.0f
     }
 }
 
@@ -320,9 +314,6 @@ package com.example.mymenuapp.domain
 object AnalyticsCalculator {
 
 
-    // ✅ Centraliseret 1RM – RPE-justeret SSOT
-    fun calculateEstimated1RM(weight: Double, reps: Int, rpe: Float? = null): Double =
-        OneRMCalculator.estimate1RM(weight, reps, rpe)
 
     // --- SOTA FATIGUE DETECTION ---
     fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {

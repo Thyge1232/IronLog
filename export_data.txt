@@ -439,37 +439,35 @@ ORDER BY s.setNumber ASC
     @Query("SELECT * FROM planned_workouts WHERE isCompleted = 1 ORDER BY scheduledDate DESC LIMIT :limit")
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
-    @Query(
-        """
-        SELECT 
-            pw.scheduledDate as date,
-            MAX(s.estimated1RM) as max1RM
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseTemplateId 
-          AND s.isCompleted = 1
-          AND s.estimated1RM > 0
-        GROUP BY pw.scheduledDate
-        ORDER BY pw.scheduledDate ASC
-    """
-    )
+    @Query("""
+    SELECT
+        pw.scheduledDate as date,
+        MAX(s.estimated1RM) as max1RM
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId = :exerciseTemplateId
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND s.rpe IS NOT NULL
+    GROUP BY pw.scheduledDate
+    ORDER BY pw.scheduledDate ASC
+""")
     fun get1RMProgressionForExercise(exerciseTemplateId: Long): Flow<List<DailyMax1RM>>
 
-    @Query(
-        """
-SELECT
-pe.exerciseId,
-MAX(s.estimated1RM) as personalRecord
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-WHERE pe.exerciseId IN (:exerciseIds)
-AND s.isCompleted = 1
-AND s.estimated1RM > 0
-AND pe.isDeleted = 0
-GROUP BY pe.exerciseId
-"""
-    )
+    @Query("""
+    SELECT
+        pe.exerciseId,
+        MAX(s.estimated1RM) as personalRecord
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    WHERE pe.exerciseId IN (:exerciseIds)
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND s.rpe IS NOT NULL
+    AND pe.isDeleted = 0
+    GROUP BY pe.exerciseId
+""")
     suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): List<ExercisePR>
 
     @Query(
@@ -488,14 +486,15 @@ GROUP BY pe.exerciseId
     suspend fun getSummaryStatsInRange(startDate: LocalDate, endDate: LocalDate): SummaryStats?
 
 
-    @Query(
-        """
-        SELECT MAX(s.estimated1RM)
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        WHERE pe.exerciseId = :exerciseId AND s.isCompleted = 1
-    """
-    )
+    @Query("""
+    SELECT MAX(s.estimated1RM)
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    WHERE pe.exerciseId = :exerciseId 
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND s.rpe IS NOT NULL
+""")
     suspend fun getPersonalRecordForExercise(exerciseId: Long): Double?
 
     @Query(
@@ -622,14 +621,15 @@ package com.example.mymenuapp.data.local
 interface AnalyticsDao {
 
     @Query("""
-    WITH all_time_pr AS (
-        SELECT MAX(s2.estimated1RM) as pr
-        FROM set_inputs s2
-        JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
-        WHERE pe2.exerciseId = :exerciseId
-          AND s2.isCompleted = 1
-          AND pe2.isDeleted = 0
-    )
+WITH all_time_pr AS (
+    SELECT MAX(s2.estimated1RM) as pr
+    FROM set_inputs s2
+    JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
+    WHERE pe2.exerciseId = :exerciseId
+    AND s2.isCompleted = 1
+    AND s2.rpe IS NOT NULL
+    AND pe2.isDeleted = 0
+)
     SELECT
         pw.scheduledDate as date,
         MAX(s.estimated1RM) as sessionMax1RM,
@@ -747,37 +747,37 @@ interface AnalyticsDao {
         AVG(avgRpe) as avgFatigueIndicator,
         COUNT(*) as sessionCount
     FROM (
-        SELECT 
-            pw.scheduledDate,
-            MAX(s.estimated1RM) as peak1RM,
-            AVG(s.rpe) as avgRpe
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseId
-          AND s.isCompleted = 1
-          AND pw.scheduledDate >= :recentStart
-          AND pe.isDeleted = 0
-        GROUP BY pw.scheduledDate
+        SELECT
+    pw.scheduledDate,
+    MAX(s.estimated1RM) as peak1RM,
+    AVG(s.rpe) as avgRpe
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+WHERE pe.exerciseId = :exerciseId
+AND s.isCompleted = 1
+AND pw.scheduledDate >= :recentStart
+AND pe.isDeleted = 0
+GROUP BY pw.scheduledDate
     )
     """)
     suspend fun getRecentPerformance(exerciseId: Long, recentStart: LocalDate): StagnationMetrics?
 
     @Query("""
     SELECT AVG(peak1RM) as olderAvg
-    FROM (
-        SELECT 
-            pw.scheduledDate,
-            MAX(s.estimated1RM) as peak1RM
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseId
-          AND s.isCompleted = 1
-          AND pw.scheduledDate BETWEEN :olderStart AND :olderEnd
-          AND pe.isDeleted = 0
-        GROUP BY pw.scheduledDate
-    )
+FROM (
+    SELECT
+        pw.scheduledDate,
+        MAX(s.estimated1RM) as peak1RM
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId = :exerciseId
+    AND s.isCompleted = 1
+    AND pw.scheduledDate BETWEEN :olderStart AND :olderEnd
+    AND pe.isDeleted = 0
+    GROUP BY pw.scheduledDate
+)
     """)
     suspend fun getOlderPerformance(exerciseId: Long, olderStart: LocalDate, olderEnd: LocalDate): Double?
 
@@ -860,19 +860,19 @@ interface AnalyticsDao {
     // Returnerer e1RM per dag per øvelse for de valgte id'er i et givet vindue
     @Query("""
     SELECT
-        pw.scheduledDate AS date,
-        pe.exerciseId,
-        MAX(s.estimated1RM) AS maxE1RM
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pe.exerciseId IN (:exerciseIds)
-      AND pw.scheduledDate BETWEEN :start AND :end
-      AND s.isCompleted = 1
-      AND pe.isDeleted = 0
-    GROUP BY pw.scheduledDate, pe.exerciseId
-    ORDER BY pw.scheduledDate ASC
-""") // ✅ FIX: "AND COALESCE(s.rpe, 9.0) >= 9" er SLETTET.
+    pw.scheduledDate AS date,
+    pe.exerciseId,
+    MAX(s.estimated1RM) AS maxE1RM
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+WHERE pe.exerciseId IN (:exerciseIds)
+AND pw.scheduledDate BETWEEN :start AND :end
+AND s.isCompleted = 1
+AND pe.isDeleted = 0
+GROUP BY pw.scheduledDate, pe.exerciseId
+ORDER BY pw.scheduledDate ASC
+""")
     suspend fun getExtended1RMTrendData(
         exerciseIds: List<Long>,
         start: LocalDate,
@@ -1044,8 +1044,9 @@ data class SetForMuscleStats(
     val rpe: Float?,
     val isAutoGenerated: Boolean
 ) {
-    val isHardSet: Boolean get() = (rpe ?: 0f) >= 7.0f && !isAutoGenerated
+    val isHardSet: Boolean get() = (rpe ?: 8.0f) >= 7.0f && !isAutoGenerated
 }
+
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\data\local\MuscleGroupTargetDao.kt
@@ -2344,9 +2345,8 @@ class AnalyticsRepository @Inject constructor(
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
-                // SQL garanterer nu én række pr. dag, ingen Kotlin deduplikering nødvendig
                 dailySets.map { raw ->
-                    val rpe = raw.rpe ?: 9f
+                    val rpe = raw.rpe ?: 8.0f
                     val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, rpe)
                     Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())
                 }
@@ -2377,7 +2377,7 @@ package com.example.mymenuapp.data.local
         DeloadSuggestion::class,
         DeloadModifier::class
     ],
-    version = 25,
+    version = 29,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -2395,7 +2395,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
             MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
             MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
-            MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25
+            MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_26_27, MIGRATION_27_28,
+            MIGRATION_28_29
 
         )
     }

@@ -3,52 +3,51 @@ package com.example.mymenuapp.data.local
 import androidx.room.TypeConverter
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
 
 class Converters {
-
-    // --- LocalDate ↔ String ---
     @TypeConverter
     fun fromLocalDate(date: LocalDate?): String? = date?.toString()
-
     @TypeConverter
-    fun toLocalDate(dateString: String?): LocalDate? =
-        dateString?.let { LocalDate.parse(it) }
+    fun toLocalDate(dateString: String?): LocalDate? = dateString?.let { LocalDate.parse(it) }
 
-    // --- Instant ↔ Long ---
     @TypeConverter
     fun fromInstant(instant: Instant?): Long? = instant?.toEpochMilli()
+    @TypeConverter
+    fun toInstant(millis: Long?): Instant? = millis?.let { Instant.ofEpochMilli(it) }
 
     @TypeConverter
-    fun toInstant(millis: Long?): Instant? =
-        millis?.let { Instant.ofEpochMilli(it) }
-
-    // --- List<String> ↔ String ---
+    fun fromStringList(list: List<String>?): String? = list?.joinToString(separator = "||")
     @TypeConverter
-    fun fromStringList(list: List<String>?): String? =
-        list?.joinToString(separator = "||")
+    fun toStringList(value: String?): List<String> = value?.split("||") ?: emptyList()
 
     @TypeConverter
-    fun toStringList(value: String?): List<String> =
-        value?.split("||") ?: emptyList()
-
-    // --- List<MuscleGroup> ↔ String ---
-    @TypeConverter
-    fun fromMuscleGroupList(muscles: List<MuscleGroup>): String =
-        muscles.joinToString(",") { it.name }
-
+    fun fromMuscleGroupList(muscles: List<MuscleGroup>): String = muscles.joinToString(",") { it.name }
     @TypeConverter
     fun toMuscleGroupList(value: String): List<MuscleGroup> {
         if (value.isBlank()) return emptyList()
         return value.split(",").map { MuscleGroup.valueOf(it.trim()) }
     }
 
-    // --- EquipmentType ↔ String ---
     @TypeConverter
     fun fromEquipmentType(type: EquipmentType?): String? = type?.name
+    @TypeConverter
+    fun toEquipmentType(value: String?): EquipmentType? = value?.let { EquipmentType.valueOf(it) }
 
     @TypeConverter
-    fun toEquipmentType(value: String?): EquipmentType? =
-        value?.let { EquipmentType.valueOf(it) }
+    fun fromImmutableStringList(list: ImmutableList<String>?): String? = list?.joinToString(separator = "||")
+    @TypeConverter
+    fun toImmutableStringList(value: String?): ImmutableList<String> = value?.split("||")?.toImmutableList() ?: persistentListOf()
+
+    @TypeConverter
+    fun fromImmutableMuscleGroupList(muscles: ImmutableList<MuscleGroup>): String = muscles.joinToString(",") { it.name }
+    @TypeConverter
+    fun toImmutableMuscleGroupList(value: String): ImmutableList<MuscleGroup> {
+        if (value.isBlank()) return persistentListOf()
+        return value.split(",").map { MuscleGroup.valueOf(it.trim()) }.toImmutableList()
+    }
 }

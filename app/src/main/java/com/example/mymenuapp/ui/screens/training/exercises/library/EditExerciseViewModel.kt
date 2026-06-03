@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,44 +26,36 @@ data class EditExerciseUiState(
     val preferredIncrementKg: Float = 2.5f,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
-    val isSaving: Boolean = false,         // 🆕 BUG FIX: Guard mod spam-klik
-    val originalIsCustom: Boolean = true   // 🆕 BUG FIX: Bevarer original isCustom status
+    val isSaving: Boolean = false,
+    val originalIsCustom: Boolean = true
 )
 
 @HiltViewModel
 class EditExerciseViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(EditExerciseUiState())
     val uiState: StateFlow<EditExerciseUiState> = _uiState.asStateFlow()
-
     private var currentExerciseId: Long = -1L
 
     fun loadExercise(exerciseId: Long) {
         currentExerciseId = exerciseId
-        if (exerciseId == -1L) {
-            _uiState.value = EditExerciseUiState(isLoading = false, originalIsCustom = true)
-            return
-        }
+        if (exerciseId == -1L) { _uiState.value = EditExerciseUiState(isLoading = false, originalIsCustom = true); return }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val exercise = exerciseRepository.getExerciseById(exerciseId)
             _uiState.update {
                 if (exercise != null) {
                     it.copy(
-                        isLoading = false,
-                        name = exercise.name,
+                        isLoading = false, name = exercise.name,
                         primaryMuscle = exercise.primaryMuscles.firstOrNull(),
                         secondaryMuscles = exercise.secondaryMuscles.toSet(),
                         equipment = exercise.equipment,
                         brand = exercise.brand ?: "",
                         preferredIncrementKg = exercise.preferredIncrementKg,
-                        originalIsCustom = exercise.isCustom // 🆕 Lås original isCustom fast i memory
+                        originalIsCustom = exercise.isCustom
                     )
-                } else {
-                    it.copy(isLoading = false, errorMessage = "Exercise not found")
-                }
+                } else it.copy(isLoading = false, errorMessage = "Exercise not found")
             }
         }
     }
@@ -71,12 +64,7 @@ class EditExerciseViewModel @Inject constructor(
     fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update { it.copy(primaryMuscle = muscle) }
     fun setEquipment(type: EquipmentType?) = _uiState.update { it.copy(equipment = type) }
     fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.uppercase()) }
-
-    // 🆕 BUG FIX: Validering af increment. Mindste tilladte værdi er 0.5kg.
-    // Forhindrer ProgressionEngine.floorToIncrement i at returnere rå, umulige vægte (f.eks. 42.314kg).
-    fun setPreferredIncrement(increment: Float) = _uiState.update {
-        it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f))
-    }
+    fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f)) }
 
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->
@@ -88,20 +76,15 @@ class EditExerciseViewModel @Inject constructor(
 
     fun saveExercise() {
         val state = _uiState.value
-        // 🆕 BUG FIX: Guard mod spam-klik og ugyldig data
         if (state.isSaving || state.name.isBlank() || state.primaryMuscle == null) return
-
         _uiState.update { it.copy(errorMessage = null, isSaving = true) }
-
         viewModelScope.launch {
             try {
                 val exerciseToSave = Exercise(
                     id = if (currentExerciseId == -1L) 0L else currentExerciseId,
                     name = state.name.trim(),
-                    primaryMuscles = listOf(state.primaryMuscle),
-                    secondaryMuscles = state.secondaryMuscles.toList(),
-                    // 🆕 BUG FIX: Nye øvelser er altid custom.
-                    // Eksisterende øvelser bevarer deres originale isCustom flag.
+                    primaryMuscles = listOfNotNull(state.primaryMuscle).toImmutableList(),
+                    secondaryMuscles = state.secondaryMuscles.toList().toImmutableList(),
                     isCustom = if (currentExerciseId == -1L) true else state.originalIsCustom,
                     equipment = state.equipment,
                     brand = state.brand.ifBlank { null },
@@ -110,13 +93,9 @@ class EditExerciseViewModel @Inject constructor(
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
                 if (currentExerciseId == -1L) currentExerciseId = savedId
                 _uiState.update { it.copy(isSaved = true) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Failed to save: ${e.message}") }
-            } finally {
-                _uiState.update { it.copy(isSaving = false) }
-            }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _uiState.update { it.copy(errorMessage = "Failed to save: ${e.message}") } }
+            finally { _uiState.update { it.copy(isSaving = false) } }
         }
     }
 }
