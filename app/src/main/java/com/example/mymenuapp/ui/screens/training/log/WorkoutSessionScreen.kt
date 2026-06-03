@@ -267,24 +267,6 @@ fun WorkoutSessionScreen(
     }
 }
 
-@Composable
-fun ActiveCellText(
-    flow: StateFlow<ActiveInputTarget?>,
-    setId: Long,
-    type: AdjustType,
-    fallback: String,
-    modifier: Modifier = Modifier,
-    style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified // ✅ Compose Color
-) {
-    val input by flow.collectAsStateWithLifecycle()
-    val text = if (input?.setId == setId && input?.type == type) {
-        input?.currentValue?.ifEmpty { fallback } ?: fallback
-    } else {
-        fallback
-    }
-    Text(text = text, style = style, color = color, modifier = modifier, maxLines = 1)
-}
 
 @Composable
 private fun EmptyWorkoutContent(

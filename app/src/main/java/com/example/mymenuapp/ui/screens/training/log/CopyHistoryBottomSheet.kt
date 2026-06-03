@@ -95,7 +95,6 @@ fun CopyHistoryBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     sectioned.forEach { (header, items) ->
-                        // ✅ FIX 1: @OptIn(ExperimentalFoundationApi::class) dækker stickyHeader
                         stickyHeader(key = header) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surface,
