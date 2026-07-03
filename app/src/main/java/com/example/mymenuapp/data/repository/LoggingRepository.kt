@@ -618,6 +618,48 @@ class LoggingRepository @Inject constructor(
         val failures: Int
     )
 
+    // ✅ NY DTO: Transporterer færdigberegne slot-opdateringer fra ViewModel
+    data class SlotUpdate(
+        val slotId: Long,
+        val targetWeight: Double?
+    )
+
+    suspend fun completeWorkoutAndProgressTargets(
+        workoutId: Long,
+        sleep: Int?,
+        stress: Int?,
+        fatigueRating: Int?,
+        targetUpdates: List<TargetUpdate>,
+        slotUpdates: List<SlotUpdate> = emptyList()  // ✅ NY PARAMETER
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            workoutDao.markWorkoutCompleteWithSurvey(workoutId, sleep, stress, fatigueRating)
+
+            // 1. Opdatér planned_exercises (eksisterende logik)
+            if (targetUpdates.isNotEmpty()) {
+                targetUpdates.forEach { update ->
+                    workoutDao.updateNextSessionTargets(
+                        plannedExerciseId = update.plannedExerciseId,
+                        weight = update.weight,
+                        reps = update.reps,
+                        rpe = update.rpe,
+                        failures = update.failures
+                    )
+                }
+            }
+
+            // ✅ 2. Opdatér exercise_slots via direkte SQL (NY auto-sync logik)
+            if (slotUpdates.isNotEmpty()) {
+                slotUpdates.forEach { slotUpdate ->
+                    programDao.updateSlotWeightDirect(
+                        slotId = slotUpdate.slotId,
+                        weight = slotUpdate.targetWeight
+                    )
+                }
+            }
+        }
+    }
+
     suspend fun updateNextSessionTargetsBatch(updates: List<TargetUpdate>) {
         withContext(Dispatchers.IO) {
             db.withTransaction {

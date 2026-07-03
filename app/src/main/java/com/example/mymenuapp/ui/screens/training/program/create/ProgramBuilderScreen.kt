@@ -58,7 +58,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +75,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -119,6 +126,9 @@ fun ProgramBuilderScreen(
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
         val toId = to.key as? Long ?: return@rememberReorderableLazyListState
@@ -129,6 +139,26 @@ fun ProgramBuilderScreen(
     LaunchedEffect(Unit) {
         viewModel.invalidInputEvent.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.saveSuccess.collect { savedId ->
+            val result = snackbarHostState.showSnackbar(
+                message = "Program saved successfully",
+                actionLabel = "BACK TO PROGRAMS",
+                duration = SnackbarDuration.Short
+            )
+            when (result) {
+                SnackbarResult.ActionPerformed -> {
+                    // Navigér tilbage til program-oversigt
+                    onBack()
+                }
+
+                SnackbarResult.Dismissed -> {
+                    // Brugeren blev i editoren — intet at gøre
+                }
+            }
         }
     }
 
@@ -154,7 +184,6 @@ fun ProgramBuilderScreen(
         }
     }
 
-    // 🚨 DATATAB-GUARD: Discard Dialog (Placeret på rod-niveau for z-index sikkerhed)
     if (uiState.showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.cancelDiscard() },
@@ -165,7 +194,11 @@ fun ProgramBuilderScreen(
                     viewModel.confirmDiscard()
                     onBack()
                 }) {
-                    Text("DISCARD", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "DISCARD",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -174,7 +207,6 @@ fun ProgramBuilderScreen(
         )
     }
 
-    // 🚨 SLET-DAG DIALOG (Placeret på rod-niveau)
     if (deleteConfirmDayId != null) {
         AlertDialog(
             onDismissRequest = { viewModel.cancelDeleteDay() },
@@ -215,6 +247,20 @@ fun ProgramBuilderScreen(
                     Spacer(Modifier.width(8.dp))
                 }
             )
+        },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionColor = MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
@@ -274,6 +320,34 @@ fun ProgramBuilderScreen(
                         }
                     }
                 }
+                item(key = "auto_sync_toggle") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auto-sync targets",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Update program weights after each workout",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = uiState.autoSyncTargets,
+                            onCheckedChange = { enabled ->
+                                viewModel.onToggleAutoSync(enabled)
+                            }
+                        )
+                    }
+                }
 
                 // 3. FLAD ITERATION AF DAGE OG ØVELSER
                 uiState.days.forEach { day ->
@@ -302,22 +376,39 @@ fun ProgramBuilderScreen(
 
                         // ✅ STABILE LAMBDA'ER: Forhindrer unødig recomposition af ExerciseGridRow
                         items(day.exercises, key = { it.id }) { slot ->
-                            val onCellTap = remember(day.id, slot.id) { { field: SlotField ->
-                                focusManager.clearFocus()
-                                viewModel.onCellTapped(day.id, slot.id, field)
-                            } }
-                            val onSwipeStep = remember(day.id, slot.id) { { field: SlotField, delta: Int ->
-                                viewModel.onSwipeStep(day.id, slot.id, field, delta)
-                            } }
-                            val onUpdatePreset = remember(day.id, slot.id) { { preset: ProgressionPreset ->
-                                viewModel.applyPreset(day.id, slot.id, preset)
-                            } }
-                            val onRemove = remember(day.id, slot.id) { {
-                                viewModel.removeExerciseFromDay(day.id, slot.id)
-                            } }
-                            val onSaveCustom = remember(day.id, slot.id) { { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
-                                viewModel.applyCustomStrategy(dayId, slotId, newJson, newRpe, newReps, newIncrement)
-                            } }
+                            val onCellTap = remember(day.id, slot.id) {
+                                { field: SlotField ->
+                                    focusManager.clearFocus()
+                                    viewModel.onCellTapped(day.id, slot.id, field)
+                                }
+                            }
+                            val onSwipeStep = remember(day.id, slot.id) {
+                                { field: SlotField, delta: Int ->
+                                    viewModel.onSwipeStep(day.id, slot.id, field, delta)
+                                }
+                            }
+                            val onUpdatePreset = remember(day.id, slot.id) {
+                                { preset: ProgressionPreset ->
+                                    viewModel.applyPreset(day.id, slot.id, preset)
+                                }
+                            }
+                            val onRemove = remember(day.id, slot.id) {
+                                {
+                                    viewModel.removeExerciseFromDay(day.id, slot.id)
+                                }
+                            }
+                            val onSaveCustom = remember(day.id, slot.id) {
+                                { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
+                                    viewModel.applyCustomStrategy(
+                                        dayId,
+                                        slotId,
+                                        newJson,
+                                        newRpe,
+                                        newReps,
+                                        newIncrement
+                                    )
+                                }
+                            }
 
                             ReorderableItem(reorderableState, key = slot.id) { isDragging ->
                                 val elevation by animateDpAsState(
@@ -670,33 +761,76 @@ fun ExerciseGridRow(
                     )
                     DropdownMenuItem(
                         text = { Text("Sync to Block") },
-                        leadingIcon = { Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary) },
-                        onClick = { onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false }
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Link,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text("HIT (RPE 9 + Backoffs)") },
-                        leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = MaterialTheme.colorScheme.primary) },
-                        onClick = { onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false }
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.FlashOn,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text("Straight Sets (RPE 8)") },
-                        leadingIcon = { Icon(Icons.Default.Remove, null, tint = MaterialTheme.colorScheme.primary) },
-                        onClick = { onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false }
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Remove,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text("None (Manual)") },
-                        leadingIcon = { Icon(Icons.Default.Circle, null, tint = MaterialTheme.colorScheme.primary) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Circle,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
                         onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false }
                     )
                     DropdownMenuItem(
                         text = { Text("Custom…") },
-                        leadingIcon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Settings,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
                         onClick = { showCustomConfig = true; showMenu = false }
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     DropdownMenuItem(
                         text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
                         onClick = { showDeleteConfirm = true; showMenu = false }
                     )
                 }
@@ -718,7 +852,11 @@ fun ExerciseGridRow(
                     showDeleteConfirm = false
                     onRemove()
                 }) {
-                    Text("SLET", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "SLET",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -1109,6 +1247,7 @@ private fun StepperButton(icon: ImageVector, onClick: () -> Unit) {
         }
     }
 }
+
 
 @Composable
 private fun PreviewRow(

@@ -53,7 +53,8 @@ data class ProgramBuilderUiState(
     val showDiscardDialog: Boolean = false,
     val lastSavedText: String = "",
     val currentWeek: Int = 1,
-    val weekInBlock: Int = 1
+    val weekInBlock: Int = 1,
+    val autoSyncTargets: Boolean = false
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
 }
@@ -97,7 +98,9 @@ class ProgramBuilderViewModel @Inject constructor(
     private val _invalidInputEvent = MutableSharedFlow<Unit>()
     val invalidInputEvent = _invalidInputEvent.asSharedFlow()
 
-    private val _saveSuccess = MutableSharedFlow<Long>()
+    private val _saveSuccess = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val saveSuccess = _saveSuccess.asSharedFlow()  // ✅ NY: Expose til UI
+
     val jsonParser: Json = json
     private val _snackbarEvent = MutableSharedFlow<String>()
 
@@ -191,6 +194,10 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
+    }
+    fun onToggleAutoSync(enabled: Boolean) {
+        _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
+        triggerAutoSave()
     }
 
     fun onNumpadInput(value: String) {
@@ -417,7 +424,8 @@ class ProgramBuilderViewModel @Inject constructor(
                         progressionScheme = program.progressionScheme ?: "RPE-based",
                         currentWeek = program.currentWeek,
                         weekInBlock = weekInBlock,
-                        blockType = blockType
+                        blockType = blockType,
+                        autoSyncTargets = program.autoSyncTargets
                     )
                 }
             } catch (e: Exception) {
@@ -577,7 +585,8 @@ class ProgramBuilderViewModel @Inject constructor(
             weekInBlock = state.weekInBlock,
             blockType = state.blockType.name,
             mesoName = state.mesoName,
-            progressionScheme = state.progressionScheme
+            progressionScheme = state.progressionScheme,
+            autoSyncTargets = state.autoSyncTargets
         )
 
         val savedId = repository.saveFullProgram(program, daysWithSlots)

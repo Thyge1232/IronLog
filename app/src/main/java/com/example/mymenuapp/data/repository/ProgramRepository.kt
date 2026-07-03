@@ -4,7 +4,9 @@ import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,6 +32,20 @@ class ProgramRepository @Inject constructor(
 
     suspend fun updateProgram(program: ProgramTemplate) {
         programDao.updateProgram(program)
+    }
+
+
+
+    suspend fun getSlotsForDay(dayId: Long): List<ExerciseSlot> =
+        withContext(Dispatchers.IO) {
+            programDao.getSlotsForDaySync(dayId) // Bruger din eksisterende DAO-metode
+        }
+
+    suspend fun updateAutoSyncToggle(programId: Long, enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            programDao.updateAutoSyncToggleDirect(programId, enabled)
+        }
+
     }
 
 

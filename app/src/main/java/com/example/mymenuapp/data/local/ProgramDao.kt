@@ -205,29 +205,23 @@ interface ProgramDao {
     ) {
         updateProgram(program)
 
-        // 1. Hent eksisterende dage fra DB
         val currentDays = getDaysForProgramSync(program.id)
         val currentDayIds = currentDays.map { it.id }.toSet()
 
-        // Positive IDs er eksisterende dage, negative er nye kladder
         val incomingDayIds = daysWithSlots.map { it.first.id }.filter { it > 0 }.toSet()
 
-        // 2. Slet dage der er i DB, men fjernet fra Draft
         val daysToDelete = currentDayIds - incomingDayIds
         daysToDelete.forEach { deleteDayById(it) }
 
-        // 3. Diff (Insert/Update) for hver dag
         daysWithSlots.forEachIndexed { dayIndex, (dayTemplate, slots) ->
             val dayIdToUse = if (dayTemplate.id > 0) {
                 // Findes allerede -> Opdater
                 updateDay(dayTemplate.copy(programId = program.id, orderIndex = dayIndex))
                 dayTemplate.id
             } else {
-                // Nyt ID (var negativt i draft) -> Indsæt med id = 0 for at auto-genere
                 insertDay(dayTemplate.copy(id = 0, programId = program.id, orderIndex = dayIndex))
             }
 
-            // 4. Samme Diff-logik for ExerciseSlots
             val currentSlots = getSlotsForDaySync(dayIdToUse)
             val currentSlotIds = currentSlots.map { it.id }.toSet()
             val incomingSlotIds = slots.map { it.id }.filter { it > 0 }.toSet()
@@ -259,5 +253,18 @@ interface ProgramDao {
 
     @Query("SELECT * FROM planned_workouts WHERE programId = :programId AND isCompleted = 1 ORDER BY scheduledDate DESC LIMIT 1")
     suspend fun getLastCompletedWorkoutForProgram(programId: Long): PlannedWorkout?
+
+// ═══════════════════════════════════════════════════════════
+    // AUTO-SYNC TARGETS (Optimerede direkte UPDATE queries)
+    // ═══════════════════════════════════════════════════════════
+
+
+
+    @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE id = :slotId")
+    suspend fun updateSlotWeightDirect(slotId: Long, weight: Double?)
+
+    @Query("UPDATE program_templates SET auto_sync_targets = :enabled WHERE id = :programId")
+    suspend fun updateAutoSyncToggleDirect(programId: Long, enabled: Boolean)
+
 }
 
