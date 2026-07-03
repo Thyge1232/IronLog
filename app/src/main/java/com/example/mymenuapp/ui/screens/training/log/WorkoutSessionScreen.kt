@@ -130,6 +130,10 @@ fun WorkoutSessionScreen(
         with(density) { -(numpadHeight + 40.dp).toPx().toInt() } // +40dp buffer for header
     }
 
+    val exerciseLookup = remember(pageState.exercises) {
+        pageState.exercises.associateBy { it.clientId }
+    }
+
     // ✅ FIX: Scroll kun når activeInput ændres, med dynamisk offset
     LaunchedEffect(activeInput) {
         val exerciseId = activeInput?.exerciseId ?: return@LaunchedEffect
@@ -180,7 +184,7 @@ fun WorkoutSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
-                        val currentItem = pageState.exercises.find { it.clientId == item.clientId } ?: item
+                        val currentItem = exerciseLookup[item.clientId] ?: item
                         val clientId = currentItem.clientId
                         val exerciseId = currentItem.exercise.id
                         val isExpanded = expandedStates[clientId] ?: false

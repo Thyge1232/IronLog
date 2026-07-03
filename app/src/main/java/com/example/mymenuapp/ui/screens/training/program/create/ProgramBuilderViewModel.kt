@@ -202,7 +202,8 @@ class ProgramBuilderViewModel @Inject constructor(
                 SlotField.REPS   -> slot.reps
                 SlotField.RPE    -> slot.rpe
             }
-            val candidate = current + value
+            val isPresetValue = current.isEmpty() || current == "0" || current == "0.0"
+            val candidate = if (isPresetValue) value else current + value
             val isValid = when (target.field) {
                 SlotField.SETS, SlotField.REPS -> candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
                 SlotField.WEIGHT, SlotField.RPE -> candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "."
@@ -547,17 +548,16 @@ class ProgramBuilderViewModel @Inject constructor(
                     strategyReps = null
                 }
 
-                // 🚀 BUG 3 FIX: Bevar slot ID'er
                 val slotIdToSave = if (exDraft.id < 0) 0L else exDraft.id
 
                 ExerciseSlot(
                     id = slotIdToSave,
-                    workoutDayId = 0, // Repository mapper dette korrekt under transaktionen
+                    workoutDayId = 0,
                     exerciseId = exDraft.exerciseId,
                     orderIndex = slotIndex,
                     targetSets = exDraft.sets.toIntOrNull() ?: 3,
-                    targetReps = strategyReps ?: exDraft.reps.toIntOrNull() ?: 8,
-                    targetRpe = strategyRpe ?: exDraft.rpe.toFloatOrNull() ?: 8.0f,
+                    targetReps = exDraft.reps.toIntOrNull() ?: strategyReps ?: 8,
+                    targetRpe = exDraft.rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
                     targetWeight = exDraft.weight.toDoubleOrNull(),
                     notes = "",
                     progressionStrategyJson = jsonToSave,

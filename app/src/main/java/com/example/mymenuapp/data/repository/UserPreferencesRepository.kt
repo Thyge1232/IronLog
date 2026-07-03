@@ -68,28 +68,26 @@ class UserPreferencesRepository @Inject constructor(
         )
     }
 
-    suspend fun saveSessionStart(timeMillis: Long, date: LocalDate) {
+    suspend fun saveSessionStart(time: Long, date: LocalDate) {
         context.dataStore.edit { prefs ->
-            prefs[SESSION_START_TIME_KEY] = timeMillis
+            prefs[SESSION_START_TIME_KEY] = time
             prefs[SESSION_START_DATE_KEY] = date.toString()
         }
     }
 
     fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = context.dataStore.data.map { prefs ->
         val time = prefs[SESSION_START_TIME_KEY]
-        val dateStr = prefs[SESSION_START_DATE_KEY]
-        if (time != null && dateStr != null) {
-            runCatching { time to LocalDate.parse(dateStr) }.getOrNull()
+        val dateString = prefs[SESSION_START_DATE_KEY]
+        if (time != null && dateString != null) {
+            time to LocalDate.parse(dateString)
         } else null
     }
-
     suspend fun clearSessionStart() {
         context.dataStore.edit { prefs ->
             prefs.remove(SESSION_START_TIME_KEY)
             prefs.remove(SESSION_START_DATE_KEY)
         }
     }
-
     suspend fun saveTimerDeadline(deadlineMs: Long) {
         context.dataStore.edit { prefs ->
             prefs[TIMER_DEADLINE_KEY] = deadlineMs

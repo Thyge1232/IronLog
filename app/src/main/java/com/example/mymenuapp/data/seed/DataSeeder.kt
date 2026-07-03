@@ -17,10 +17,13 @@ class DataSeeder @Inject constructor(
             exerciseRepository.seedExercises(ExerciseSeedData.allTemplates)
         }
 
-        // 2. Seed alle træningsprogrammer
-        if (programRepository.allPrograms.first().isEmpty()) {
-            // Vi looper igennem listen fra ProgramSeedData
-            ProgramSeedData.allPreMadePrograms.forEach { (program, daysWithSlots) ->
+        // 2. Seed programmer der mangler (tjek på navn)
+        val existingNames = programRepository.allPrograms.first()
+            .map { it.name }
+            .toSet()
+
+        ProgramSeedData.allPreMadePrograms.forEach { (program, daysWithSlots) ->
+            if (program.name !in existingNames) {
                 programRepository.saveFullProgram(program, daysWithSlots)
             }
         }

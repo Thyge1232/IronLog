@@ -50,7 +50,7 @@ private val INCREMENT_PRESETS = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f).toImmutabl
 
 // List of common brands for chips
 val brandPresets = listOf(
-    "Hammer Strength", "Watson", "Prime", "Arsenal",
+    "Hammer Strength", "Watson", "Prime", "Gym80",
     "Rogue", "Technogym", "Matrix", "Cybex", "Eleiko",
     "Nautilus", "Life Fitness", "Precor", "Other"
 ).toImmutableList()
