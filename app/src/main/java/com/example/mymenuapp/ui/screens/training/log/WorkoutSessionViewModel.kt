@@ -2733,6 +2733,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         ex.exercise to ex.sets.find { it.setNumber == 1 && it.isCompleted }
                     }
                 }
+
                 val (targetUpdates, slotUpdates) = withContext(Dispatchers.IO) {
                     val activeProgram = periodization?.programId?.let { programId ->
                         programRepository.getProgramById(programId)
@@ -2746,7 +2747,6 @@ class WorkoutSessionViewModel @Inject constructor(
                         emptyList()
                     }
 
-                    // Gruppér slots pr. exerciseId, sorteret efter orderIndex
                     val slotsByExercise = templateSlots
                         .groupBy { it.exerciseId }
                         .mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
@@ -2795,7 +2795,6 @@ class WorkoutSessionViewModel @Inject constructor(
                         val oldFailures = exercise.consecutiveFailures ?: 0
                         val newFailures = if (isFailure) oldFailures + 1 else 0
 
-                        // Beregn nextTarget ÉN gang (DRY — bruges til både instans og slot)
                         val nextTarget = ProgressionEngine.calculateNextSessionTarget(
                             strategy = adjustedStrategy,
                             lastTopSet = topSetData,
@@ -2803,7 +2802,6 @@ class WorkoutSessionViewModel @Inject constructor(
                             volumeMultiplier = 1.0
                         )
 
-                        // 1. Tilføj til targetUpdates (planned_exercises)
                         localTargetUpdates.add(
                             LoggingRepository.TargetUpdate(
                                 plannedExerciseId = exercise.id,
@@ -2814,7 +2812,6 @@ class WorkoutSessionViewModel @Inject constructor(
                             )
                         )
 
-                        // 2. Match og tilføj til slotUpdates (exercise_slots) hvis auto-sync aktiv
                         if (isAutoSyncEnabled && nextTarget.weight > 0.0) {
                             val occurrence = occurrenceCounters
                                 .getOrDefault(exercise.exerciseId, 0)
@@ -2837,7 +2834,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     Pair(localTargetUpdates, localSlotUpdates)
                 }
 
-                // Atomisk persistens — alt i én transaction
                 loggingRepository.completeWorkoutAndProgressTargets(
                     workoutId = workout.id,
                     sleep = sleep,

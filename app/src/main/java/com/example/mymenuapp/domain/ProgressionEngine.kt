@@ -32,12 +32,9 @@ object ProgressionEngine {
         volumeMultiplier: Double = 1.0  // Beholdes i signaturen for backwards compat, bruges ikke
     ): NextSessionTarget {
         val targetWeight = calculateTargetWeight(strategy, lastTopSet, failureStreak)
-        return NextSessionTarget(
-            weight = targetWeight,
-            reps = strategy.targetReps,
-            rpe = strategy.targetRpe
-        )
+        return NextSessionTarget(weight = targetWeight, reps = strategy.targetReps, rpe = strategy.targetRpe)
     }
+
     private fun computeBackoffCount(
         strategy: ProgressionStrategy.RpeAuto,
         volumeMultiplier: Double,

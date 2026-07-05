@@ -1,4 +1,3 @@
-// File: com/example/mymenuapp/domain/ProgressionStrategy.kt
 package com.example.mymenuapp.domain
 
 import kotlinx.serialization.SerialName

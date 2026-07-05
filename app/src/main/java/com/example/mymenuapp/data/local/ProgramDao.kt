@@ -85,8 +85,6 @@ interface ProgramDao {
     suspend fun getSlotsForDaySync(dayId: Long): List<ExerciseSlot>
 
 
-    @Query("DELETE FROM workout_day_templates WHERE programId = :programId")
-    suspend fun deleteDaysByProgramId(programId: Long)
 
     @Transaction
     suspend fun saveFullProgram(
@@ -258,13 +256,17 @@ interface ProgramDao {
     // AUTO-SYNC TARGETS (Optimerede direkte UPDATE queries)
     // ═══════════════════════════════════════════════════════════
 
-
-
     @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE id = :slotId")
     suspend fun updateSlotWeightDirect(slotId: Long, weight: Double?)
 
     @Query("UPDATE program_templates SET auto_sync_targets = :enabled WHERE id = :programId")
     suspend fun updateAutoSyncToggleDirect(programId: Long, enabled: Boolean)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSlots(slots: List<ExerciseSlot>): List<Long>
+
+    @Query("DELETE FROM workout_day_templates WHERE programId = :programId")
+    suspend fun deleteDaysByProgramId(programId: Long)
 
 }
 

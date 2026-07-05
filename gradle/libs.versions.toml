@@ -27,6 +27,7 @@ uiGraphics = "1.10.6"
 foundationLayout = "1.10.6"
 uiText = "1.11.0"
 uiTextVersion = "1.11.2"
+runtimeAnnotation = "1.11.4"
 
 [libraries]
 # Compose BOM (Styrer ALLE compose versioner)
@@ -66,6 +67,7 @@ androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics", ve
 androidx-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
 androidx-compose-ui-text = { group = "androidx.compose.ui", name = "ui-text", version.ref = "uiText" }
 androidx-ui-text = { group = "androidx.compose.ui", name = "ui-text", version.ref = "uiTextVersion" }
+androidx-compose-runtime-annotation = { group = "androidx.compose.runtime", name = "runtime-annotation", version.ref = "runtimeAnnotation" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
