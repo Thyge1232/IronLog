@@ -47,7 +47,6 @@ fun DateStrip(
     val dates = remember(today) {
         (-visibleDatesCount / 2..visibleDatesCount / 2)
             .map { today.plusDays(it.toLong()) }
-            .distinct()
     }
 
     val listState = rememberLazyListState()

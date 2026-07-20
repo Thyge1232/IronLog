@@ -1,341 +1,12 @@
-﻿================================================================================
-FIL: app\src\main\java\com\example\mymenuapp\domain\ProgressionEngine.kt
-================================================================================
-package com.example.mymenuapp.domain
-
-
-data class TopSetData(
-    val weight: Double,
-    val reps: Int,
-    val rpe: Float
-)
-
-data class NextSessionTarget(
-    val weight: Double,
-    val reps: Int,
-    val rpe: Float,
-)
-
-data class BackoffSet(
-    val weight: Double,
-    val reps: Int,
-    val rpe: Float
-)
-
-object ProgressionEngine {
-
-    data class BackoffMetrics(val weight: Double, val reps: Int, val rpe: Float)
-
-    fun calculateNextSessionTarget(
-        strategy: ProgressionStrategy.RpeAuto,
-        lastTopSet: TopSetData?,
-        failureStreak: Int = 0,
-        volumeMultiplier: Double = 1.0  // Beholdes i signaturen for backwards compat, bruges ikke
-    ): NextSessionTarget {
-        val targetWeight = calculateTargetWeight(strategy, lastTopSet, failureStreak)
-        return NextSessionTarget(
-            weight = targetWeight,
-            reps = strategy.targetReps,
-            rpe = strategy.targetRpe
-        )
-    }
-    private fun computeBackoffCount(
-        strategy: ProgressionStrategy.RpeAuto,
-        volumeMultiplier: Double,
-        maxTotalSets: Int
-    ): Int {
-        val rawCount = if (volumeMultiplier < 1.0)
-            floor(strategy.backoffSetCount * volumeMultiplier).toInt()
-        else
-            ceil(strategy.backoffSetCount * volumeMultiplier).toInt()
-        return rawCount.coerceIn(
-            if (strategy.backoffSetCount > 0) 1 else 0,
-            maxTotalSets - 1
-        )
-    }
-
-    fun calculatePreviewBackoffs(
-        topWeight: Double,
-        topRpe: Float,
-        strategy: ProgressionStrategy.RpeAuto,
-        volumeMultiplier: Double = 1.0,
-        maxTotalSets: Int = 20
-    ): List<BackoffMetrics> {
-        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
-            return emptyList()
-        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
-        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
-        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
-        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
-        return (0 until adjustedCount).map {
-            BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
-        }
-    }
-
-    private fun calculateTargetWeight(
-        strategy: ProgressionStrategy.RpeAuto,
-        lastTopSet: TopSetData?,
-        failureStreak: Int
-    ): Double {
-        if (lastTopSet == null) return 0.0
-        val (weight, reps, rpe) = lastTopSet
-
-        val underTargetReps = reps < strategy.targetReps
-        val overTargetEffort = rpe > strategy.targetRpe + 0.25f
-        val hitTargetRpeOrLower = rpe <= strategy.targetRpe
-        val hitTargetReps = reps >= strategy.targetReps
-
-        val rawWeight = when {
-            underTargetReps && overTargetEffort -> {
-                if (failureStreak >= 1) {
-                    weight - strategy.smallestIncrementKg.toDouble()
-                } else {
-                    weight
-                }
-            }
-
-            hitTargetReps && hitTargetRpeOrLower -> {
-                weight + strategy.smallestIncrementKg.toDouble()
-            }
-
-
-            hitTargetReps && overTargetEffort -> {
-                weight
-            }
-
-            else -> weight
-        }
-
-        return floorToIncrement(
-            rawWeight.coerceAtLeast(strategy.smallestIncrementKg.toDouble()),
-            strategy.smallestIncrementKg
-        )
-    }
-
-
-    fun floorToIncrement(value: Double, increment: Float): Double {
-        if (increment <= 0f) return value
-        val inc = increment.toDouble()
-        return floor((value + 1e-9) / inc) * inc
-    }
-}
-
-================================================================================
-FIL: app\src\main\java\com\example\mymenuapp\domain\BlockType.kt
-================================================================================
-package com.example.mymenuapp.domain
-
-data class WeekConfig(
-    val volumeMultiplier: Float,
-    val baseRpe: Float,
-    val backoffPercent: Float,
-    val backoffSets: Int
-)
-
-enum class BlockType(val displayName: String) {
-    ACCUMULATION("Accumulation") {
-        override val maxWeeks = 4
-        override fun weekConfig(week: Int): WeekConfig = when (week) {
-            1 -> WeekConfig(1.00f, 7.0f, 0.80f, 2)
-            2 -> WeekConfig(1.15f, 7.5f, 0.80f, 2)
-            3 -> WeekConfig(1.25f, 8.5f, 0.80f, 3)  // RPE tilbage til 8.5 for "effective reps"
-            4 -> WeekConfig(0.60f, 7.0f, 0.0f, 0)   // Deload
-            else -> WeekConfig(1.00f, 7.0f, 0.80f, 2)
-        }
-    },
-    INTENSIFICATION("Intensification") {
-        override val maxWeeks = 3
-        override fun weekConfig(week: Int): WeekConfig = when (week) {
-            1 -> WeekConfig(0.85f, 8.0f, 0.75f, 1)
-            2 -> WeekConfig(0.80f, 8.5f, 0.75f, 1)
-            3 -> WeekConfig(0.75f, 9.0f, 0.0f, 0)   // Fjernet backoff for ren Overreach
-            else -> WeekConfig(0.85f, 8.0f, 0.75f, 1)
-        }
-    },
-    PEAK("Peak") {
-        override val maxWeeks = 3
-        override fun weekConfig(week: Int): WeekConfig = when (week) {
-            1 -> WeekConfig(0.60f, 8.5f, 0.0f, 0)
-            2 -> WeekConfig(0.50f, 9.0f, 0.0f, 0)   // Monotont fald i volumen
-            3 -> WeekConfig(0.35f, 9.5f, 0.0f, 0)   // Absolut minimum volumen til test
-            else -> WeekConfig(0.60f, 8.5f, 0.0f, 0)
-        }
-    },
-    DELOAD("Deload") {
-        override val maxWeeks = 1
-        override fun weekConfig(week: Int): WeekConfig = WeekConfig(0.50f, 7.0f, 0.0f, 0)
-    };
-
-    abstract val maxWeeks: Int
-    abstract fun weekConfig(week: Int): WeekConfig
-
-    companion object {
-        fun fromString(value: String?): BlockType =
-            entries.find { it.name.equals(value, ignoreCase = true) } ?: INTENSIFICATION
-    }
-}
-
-================================================================================
-FIL: app\src\main\java\com\example\mymenuapp\domain\OneRMCalculator.kt
-================================================================================
-package com.example.mymenuapp.domain
-
-
-object OneRMCalculator {
-
-    fun estimate1RM(weight: Double, reps: Int, rpe: Float? = null): Double {
-        if (weight <= 0.0 || reps <= 0) return 0.0
-        if (reps == 1 && (rpe == null || rpe >= 10f)) return weight
-
-        val rpeAdjustment = if (rpe != null) (10.0 - rpe.coerceIn(1f, 10f)) else 0.0
-        val effectiveReps = (reps.toDouble() + rpeAdjustment).coerceIn(1.0, 15.0)
-
-        return weight / (1.0278 - 0.0278 * effectiveReps)
-    }
-
-    /**
-     * SSOT for inverse 1RM lookup.
-     * Håndterer RPE-justering internt med float-præcision.
-     * Uniform 15-cap sikrer konsistente forslag på tværs af alle call-sites.
-     */
-    fun estimateLoad(target1RM: Double, targetReps: Int, targetRpe: Float? = null): Double {
-        if (target1RM <= 0.0 || targetReps <= 0) return 0.0
-
-        val rpeAdjustment = if (targetRpe != null) (10.0 - targetRpe.coerceIn(1f, 10f)) else 0.0
-        val effectiveReps = (targetReps.toDouble() + rpeAdjustment).coerceIn(1.0, 15.0)
-
-        return target1RM * (1.0278 - 0.0278 * effectiveReps)
-    }
-}
-
-
-================================================================================
-FIL: app\src\main\java\com\example\mymenuapp\domain\SetMetricsCalculator.kt
-================================================================================
-package com.example.mymenuapp.domain
-
-// ============================================================
-// SetMetricsCalculator.kt — opdaterede signaturer
-// ============================================================
-object SetMetricsCalculator {
-
-    fun estimatedOneRM(weight: Double, reps: Int, rpe: Float? = null): Double =
-        OneRMCalculator.estimate1RM(weight, reps, rpe)
-
-    fun volume(weight: Double, reps: Int): Double =
-        if (weight <= 0.0 || reps <= 0) 0.0 else weight * reps
-
-    data class Metrics(val volume: Double, val estimated1RM: Double)
-
-    fun calculate(weight: Double, reps: Int, rpe: Float? = null): Metrics =
-        Metrics(
-            volume = volume(weight, reps),
-            estimated1RM = estimatedOneRM(weight, reps, rpe)
-        )
-}
-
-================================================================================
-FIL: app\src\main\java\com\example\mymenuapp\domain\TimerManager.kt
-================================================================================
-package com.example.mymenuapp.domain
-
-
-data class TimerState(
-    val isRunning: Boolean = false,
-    val secondsRemaining: Int = 0
-)
-
-@Singleton
-class TimerManager @Inject constructor(
-    private val userPrefsRepository: UserPreferencesRepository
-) {
-    private val _timerState = MutableStateFlow(TimerState())
-    val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
-    val deadline: Long get() = deadlineElapsedMs.get()
-    private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
-    val onTimerFinished = _onTimerFinished.receiveAsFlow()
-    private val deadlineElapsedMs = AtomicLong(0L)
-
-    init {
-        CoroutineScope(Dispatchers.IO).launch {
-            val savedDeadline = userPrefsRepository.getTimerDeadline().first()
-            if (savedDeadline != null && savedDeadline > System.currentTimeMillis()) {
-                val remainingMs = savedDeadline - System.currentTimeMillis()
-                val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
-
-                val realtimeDeadline = SystemClock.elapsedRealtime() + remainingMs
-                deadlineElapsedMs.set(realtimeDeadline)
-                _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
-            } else if (savedDeadline != null) {
-                userPrefsRepository.clearTimerDeadline()
-            }
-        }
-    }
-
-    fun startTimer(seconds: Int) {
-        val newRealtimeDeadline = SystemClock.elapsedRealtime() + seconds * 1000L
-        deadlineElapsedMs.set(newRealtimeDeadline)
-        _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
-
-        val wallClockDeadline = System.currentTimeMillis() + seconds * 1000L
-        CoroutineScope(Dispatchers.IO).launch {
-            userPrefsRepository.saveTimerDeadline(wallClockDeadline)
-        }
-    }
-
-    fun tick() {
-        if (!_timerState.value.isRunning) return
-        val remaining = ((deadlineElapsedMs.get() - SystemClock.elapsedRealtime()) / 1000L)
-            .toInt()
-            .coerceAtLeast(0)
-        if (remaining > 0) {
-            _timerState.value = _timerState.value.copy(secondsRemaining = remaining)
-        } else {
-            stopTimer()
-            _onTimerFinished.trySend(Unit)
-        }
-    }
-
-    fun addTime(seconds: Int) {
-        deadlineElapsedMs.addAndGet(seconds * 1000L)
-        val newRemaining = ((deadlineElapsedMs.get() - SystemClock.elapsedRealtime()) / 1000L)
-            .toInt()
-            .coerceAtLeast(0)
-        _timerState.value = _timerState.value.copy(
-            secondsRemaining = newRemaining,
-            isRunning = true
-        )
-
-        val newWallClockDeadline = System.currentTimeMillis() + newRemaining * 1000L
-        CoroutineScope(Dispatchers.IO).launch {
-            userPrefsRepository.saveTimerDeadline(newWallClockDeadline)
-        }
-    }
-
-    fun stopTimer() {
-        _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
-        CoroutineScope(Dispatchers.IO).launch {
-            userPrefsRepository.clearTimerDeadline()
-        }
-    }
-
-    fun skipTimer() = stopTimer()
-}
-
-================================================================================
-FIL: app\src\main\java\com\example\mymenuapp\domain\HardSetConstants.kt
-================================================================================
-package com.example.mymenuapp.domain
-
-
-object HardSetConstants {
-    fun isHardSet(set: SetInput): Boolean {
-        return set.isCompleted && (set.rpe ?: 8.0f) >= 7.0f
-    }
-}
+﻿################################################################################
+# MAPPE: domain
+# BESKRIVELSE: Ren forretningslogik. ProgressionEngine, calculators, TimerManager. Ingen Android-dependencies.
+# FILER: 11
+################################################################################
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\domain\AnalyticsCalculator.kt
+DEPENDENCIES: com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 ================================================================================
 package com.example.mymenuapp.domain
 
@@ -450,5 +121,522 @@ object AnalyticsCalculator {
             topLiftDelta = if (bestDelta > -999.0) bestDelta else null
         )
     }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\BlockType.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+data class WeekConfig(
+    val volumeMultiplier: Float,
+    val baseRpe: Float,
+    val backoffPercent: Float,
+    val backoffSets: Int
+)
+
+enum class BlockType(val displayName: String) {
+    ACCUMULATION("Accumulation") {
+        override val maxWeeks = 4
+        override fun weekConfig(week: Int): WeekConfig = when (week) {
+            1 -> WeekConfig(1.00f, 7.0f, 0.80f, 2)
+            2 -> WeekConfig(1.15f, 7.5f, 0.80f, 2)
+            3 -> WeekConfig(1.25f, 8.5f, 0.80f, 3)  // RPE tilbage til 8.5 for "effective reps"
+            4 -> WeekConfig(0.60f, 7.0f, 0.0f, 0)   // Deload
+            else -> WeekConfig(1.00f, 7.0f, 0.80f, 2)
+        }
+    },
+    INTENSIFICATION("Intensification") {
+        override val maxWeeks = 3
+        override fun weekConfig(week: Int): WeekConfig = when (week) {
+            1 -> WeekConfig(0.85f, 8.0f, 0.75f, 1)
+            2 -> WeekConfig(0.80f, 8.5f, 0.75f, 1)
+            3 -> WeekConfig(0.75f, 9.0f, 0.0f, 0)   // Fjernet backoff for ren Overreach
+            else -> WeekConfig(0.85f, 8.0f, 0.75f, 1)
+        }
+    },
+    PEAK("Peak") {
+        override val maxWeeks = 3
+        override fun weekConfig(week: Int): WeekConfig = when (week) {
+            1 -> WeekConfig(0.60f, 8.5f, 0.0f, 0)
+            2 -> WeekConfig(0.50f, 9.0f, 0.0f, 0)   // Monotont fald i volumen
+            3 -> WeekConfig(0.35f, 9.5f, 0.0f, 0)   // Absolut minimum volumen til test
+            else -> WeekConfig(0.60f, 8.5f, 0.0f, 0)
+        }
+    },
+    DELOAD("Deload") {
+        override val maxWeeks = 1
+        override fun weekConfig(week: Int): WeekConfig = WeekConfig(0.50f, 7.0f, 0.0f, 0)
+    };
+
+    abstract val maxWeeks: Int
+    abstract fun weekConfig(week: Int): WeekConfig
+
+    companion object {
+        fun fromString(value: String?): BlockType =
+            entries.find { it.name.equals(value, ignoreCase = true) } ?: INTENSIFICATION
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\Calculatefatiguewarningusecase.kt
+DEPENDENCIES: com.example.mymenuapp.data.repository.WorkoutRepository
+================================================================================
+package com.example.mymenuapp.domain
+
+
+class CalculateFatigueWarningUseCase @Inject constructor(
+    private val workoutRepository: WorkoutRepository
+) {
+    sealed class Result {
+        data object None : Result()
+        data class Warning(val dropPercent: Double) : Result()
+        data class Critical(val dropPercent: Double) : Result()
+    }
+
+    suspend operator fun invoke(workoutId: Long, exerciseId: Long): Result {
+        val pr = workoutRepository.getPersonalRecordForExercise(exerciseId)
+            ?: return Result.None // Ingen historik — ingen advarsel
+
+        val sessionMax = workoutRepository.getSessionMaxE1RM(workoutId, exerciseId)
+            ?: return Result.None // Ingen gennemførte sæt endnu i sessionen
+
+        if (pr <= 0.0) return Result.None
+
+        val dropPercent = ((pr - sessionMax) / pr) * 100.0
+
+        return when {
+            dropPercent > 7.0  -> Result.Critical(dropPercent)
+            dropPercent >= 3.0 -> Result.Warning(dropPercent)
+            else               -> Result.None
+        }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\HardSetConstants.kt
+DEPENDENCIES: com.example.mymenuapp.data.models.SetInput
+================================================================================
+package com.example.mymenuapp.domain
+
+
+object HardSetConstants {
+    fun isHardSet(set: SetInput): Boolean {
+        return set.isCompleted && (set.rpe ?: 8.0f) >= 7.0f
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\OneRMCalculator.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+
+object OneRMCalculator {
+
+    fun estimate1RM(weight: Double, reps: Int, rpe: Float? = null): Double {
+        if (weight <= 0.0 || reps <= 0) return 0.0
+        if (reps == 1 && (rpe == null || rpe >= 10f)) return weight
+
+        val rpeAdjustment = if (rpe != null) (10.0 - rpe.coerceIn(1f, 10f)) else 0.0
+        val effectiveReps = (reps.toDouble() + rpeAdjustment).coerceIn(1.0, 15.0)
+
+        return weight / (1.0278 - 0.0278 * effectiveReps)
+    }
+
+    /**
+     * SSOT for inverse 1RM lookup.
+     * Håndterer RPE-justering internt med float-præcision.
+     * Uniform 15-cap sikrer konsistente forslag på tværs af alle call-sites.
+     */
+    fun estimateLoad(target1RM: Double, targetReps: Int, targetRpe: Float? = null): Double {
+        if (target1RM <= 0.0 || targetReps <= 0) return 0.0
+
+        val rpeAdjustment = if (targetRpe != null) (10.0 - targetRpe.coerceIn(1f, 10f)) else 0.0
+        val effectiveReps = (targetReps.toDouble() + rpeAdjustment).coerceIn(1.0, 15.0)
+
+        return target1RM * (1.0278 - 0.0278 * effectiveReps)
+    }
+}
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\PlateCalculator.kt
+DEPENDENCIES: com.example.mymenuapp.data.local.AppDatabase
+================================================================================
+package com.example.mymenuapp.domain
+
+
+object PlateCalculator {
+    // Standard olympiske skiver (i kg)
+    private val PLATES = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 1.0, 0.5)
+
+    data class PlateResult(
+        val barbellWeight: Double,
+        val platesPerSide: List<Double>,
+        val totalWeight: Double,
+        val remainder: Double // Hvis det ikke går præcist op
+    )
+
+    fun calculate(targetWeight: Double, barbellWeight: Double): PlateResult {
+        if (targetWeight <= barbellWeight) {
+            return PlateResult(barbellWeight, emptyList(), barbellWeight, targetWeight - barbellWeight)
+        }
+
+        val weightToDistribute = targetWeight - barbellWeight
+        val targetPerSide = weightToDistribute / 2.0
+
+        val plates = mutableListOf<Double>()
+        var remainingPerSide = targetPerSide
+
+        for (plate in PLATES) {
+            while (remainingPerSide >= plate - 0.01) { // Lidt tolerance for float-math
+                plates.add(plate)
+                remainingPerSide -= plate
+            }
+        }
+
+        val actualTotal = barbellWeight + (plates.sum() * 2)
+
+        return PlateResult(
+            barbellWeight = barbellWeight,
+            platesPerSide = plates,
+            totalWeight = actualTotal,
+            remainder = targetWeight - actualTotal
+        )
+    }
+}
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\ProgressionEngine.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+
+data class TopSetData(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float
+)
+
+data class NextSessionTarget(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float,
+)
+
+data class BackoffSet(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float
+)
+
+object ProgressionEngine {
+
+    data class BackoffMetrics(val weight: Double, val reps: Int, val rpe: Float)
+
+    fun calculateNextSessionTarget(
+        strategy: ProgressionStrategy.RpeAuto,
+        lastTopSet: TopSetData?,
+        failureStreak: Int = 0,
+        volumeMultiplier: Double = 1.0  // Beholdes i signaturen for backwards compat, bruges ikke
+    ): NextSessionTarget {
+        val targetWeight = calculateTargetWeight(strategy, lastTopSet, failureStreak)
+        return NextSessionTarget(weight = targetWeight, reps = strategy.targetReps, rpe = strategy.targetRpe)
+    }
+
+    private fun computeBackoffCount(
+        strategy: ProgressionStrategy.RpeAuto,
+        volumeMultiplier: Double,
+        maxTotalSets: Int
+    ): Int {
+        val rawCount = if (volumeMultiplier < 1.0)
+            floor(strategy.backoffSetCount * volumeMultiplier).toInt()
+        else
+            ceil(strategy.backoffSetCount * volumeMultiplier).toInt()
+        return rawCount.coerceIn(
+            if (strategy.backoffSetCount > 0) 1 else 0,
+            maxTotalSets - 1
+        )
+    }
+
+    fun calculatePreviewBackoffs(
+        topWeight: Double,
+        topRpe: Float,
+        strategy: ProgressionStrategy.RpeAuto,
+        volumeMultiplier: Double = 1.0,
+        maxTotalSets: Int = 20
+    ): List<BackoffMetrics> {
+        if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
+            return emptyList()
+        val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
+        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
+        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
+        return (0 until adjustedCount).map {
+            BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
+        }
+    }
+
+    private fun calculateTargetWeight(
+        strategy: ProgressionStrategy.RpeAuto,
+        lastTopSet: TopSetData?,
+        failureStreak: Int
+    ): Double {
+        if (lastTopSet == null) return 0.0
+        val (weight, reps, rpe) = lastTopSet
+
+        val underTargetReps = reps < strategy.targetReps
+        val overTargetEffort = rpe > strategy.targetRpe + 0.25f
+        val hitTargetRpeOrLower = rpe <= strategy.targetRpe
+        val hitTargetReps = reps >= strategy.targetReps
+
+        val rawWeight = when {
+            underTargetReps && overTargetEffort -> {
+                if (failureStreak >= 1) {
+                    weight - strategy.smallestIncrementKg.toDouble()
+                } else {
+                    weight
+                }
+            }
+
+            hitTargetReps && hitTargetRpeOrLower -> {
+                weight + strategy.smallestIncrementKg.toDouble()
+            }
+
+
+            hitTargetReps && overTargetEffort -> {
+                weight
+            }
+
+            else -> weight
+        }
+
+        return floorToIncrement(
+            rawWeight.coerceAtLeast(strategy.smallestIncrementKg.toDouble()),
+            strategy.smallestIncrementKg
+        )
+    }
+
+
+    fun floorToIncrement(value: Double, increment: Float): Double {
+        if (increment <= 0f) return value
+        val inc = increment.toDouble()
+        return floor((value + 1e-9) / inc) * inc
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\ProgressionStrategy.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+
+@Serializable
+sealed interface ProgressionStrategy {
+
+    @Serializable
+    @SerialName("RpeAuto")
+    data class RpeAuto(
+        val targetRpe: Float = 8.0f,
+        val targetReps: Int = 8,
+        val backoffPercentage: Float = 0.85f,
+        val backoffSetCount: Int = 2,
+        val smallestIncrementKg: Float = 2.5f
+    ) : ProgressionStrategy
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\SetMetricsCalculator.kt
+================================================================================
+package com.example.mymenuapp.domain
+
+// ============================================================
+// SetMetricsCalculator.kt — opdaterede signaturer
+// ============================================================
+object SetMetricsCalculator {
+
+    fun estimatedOneRM(weight: Double, reps: Int, rpe: Float? = null): Double =
+        OneRMCalculator.estimate1RM(weight, reps, rpe)
+
+    fun volume(weight: Double, reps: Int): Double =
+        if (weight <= 0.0 || reps <= 0) 0.0 else weight * reps
+
+    data class Metrics(val volume: Double, val estimated1RM: Double)
+
+    fun calculate(weight: Double, reps: Int, rpe: Float? = null): Metrics =
+        Metrics(
+            volume = volume(weight, reps),
+            estimated1RM = estimatedOneRM(weight, reps, rpe)
+        )
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\Suggestloadusecase.kt
+DEPENDENCIES: com.example.mymenuapp.data.repository.WorkoutRepository
+================================================================================
+package com.example.mymenuapp.domain
+
+
+
+
+class SuggestLoadUseCase @Inject constructor(
+    private val workoutRepository: WorkoutRepository
+) {
+    enum class Confidence { HIGH, MEDIUM, LOW }
+
+    data class Result(
+        val suggestedWeight: Double,
+        val baseWeight: Double,
+        val readinessAdjustmentPercent: Double,
+        val confidence: Confidence,
+        val reason: String
+    )
+
+    suspend operator fun invoke(
+        exerciseId: Long,
+        targetReps: Int,
+        targetRpe: Float,
+        readinessScore: Int? = null,
+        incrementKg: Float = 2.5f
+    ): Result? {
+        require(targetReps > 0) { "targetReps must be > 0" }
+        require(targetRpe in 1f..10f) { "targetRpe must be in 1..10" }
+        require(incrementKg > 0f) { "incrementKg must be > 0" }
+
+        val pr = workoutRepository.getPersonalRecordForExercise(exerciseId) ?: return null
+        if (pr <= 0.0) return null
+
+        val maxWeight = pr * 1.10
+
+        val baseWeightRaw = OneRMCalculator.estimateLoad(pr, targetReps, targetRpe).coerceAtMost(maxWeight)
+
+        val score = (readinessScore ?: 7).coerceIn(1, 10)
+        val adjustmentFactor = when {
+            score > 7 -> (score - 7) * 0.01
+            score < 7 -> (score - 7) * 0.02
+            else      -> 0.0
+        }
+
+        val adjustedWeight = ProgressionEngine.floorToIncrement(
+            baseWeightRaw * (1.0 + adjustmentFactor),
+            incrementKg
+        )
+        val baseWeight = ProgressionEngine.floorToIncrement(baseWeightRaw, incrementKg)
+
+        val recentSessions = workoutRepository.getSessionCountForExerciseSince(
+            exerciseId, java.time.LocalDate.now().minusWeeks(12)
+        )
+        val confidence = when {
+            recentSessions >= 5 -> Confidence.HIGH
+            recentSessions >= 2 -> Confidence.MEDIUM
+            else                -> Confidence.LOW
+        }
+
+        val reason = when (confidence) {
+            Confidence.HIGH   -> "Stærk algoritme baseret på $recentSessions seneste sessioner."
+            Confidence.MEDIUM -> "Baseret på $recentSessions sessioner inden for 3 måneder. Føl efter."
+            Confidence.LOW    -> "Kun $recentSessions sessioner fundet. Start konservativt."
+        }
+
+        return Result(
+            suggestedWeight = adjustedWeight,
+            baseWeight = baseWeight,
+            readinessAdjustmentPercent = (adjustmentFactor * 1000.0).roundToInt() / 10.0,
+            confidence = confidence,
+            reason = reason
+        )
+    }
+}
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\domain\TimerManager.kt
+DEPENDENCIES: com.example.mymenuapp.data.repository.UserPreferencesRepository
+================================================================================
+package com.example.mymenuapp.domain
+
+
+data class TimerState(
+    val isRunning: Boolean = false,
+    val secondsRemaining: Int = 0
+)
+
+@Singleton
+class TimerManager @Inject constructor(
+    private val userPrefsRepository: UserPreferencesRepository
+) {
+    private val _timerState = MutableStateFlow(TimerState())
+    val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
+    val deadline: Long get() = deadlineElapsedMs.get()
+    private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
+    val onTimerFinished = _onTimerFinished.receiveAsFlow()
+    private val deadlineElapsedMs = AtomicLong(0L)
+
+    init {
+        CoroutineScope(Dispatchers.IO).launch {
+            val savedDeadline = userPrefsRepository.getTimerDeadline().first()
+            if (savedDeadline != null && savedDeadline > System.currentTimeMillis()) {
+                val remainingMs = savedDeadline - System.currentTimeMillis()
+                val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
+
+                val realtimeDeadline = SystemClock.elapsedRealtime() + remainingMs
+                deadlineElapsedMs.set(realtimeDeadline)
+                _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
+            } else if (savedDeadline != null) {
+                userPrefsRepository.clearTimerDeadline()
+            }
+        }
+    }
+
+    fun startTimer(seconds: Int) {
+        val newRealtimeDeadline = SystemClock.elapsedRealtime() + seconds * 1000L
+        deadlineElapsedMs.set(newRealtimeDeadline)
+        _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
+
+        val wallClockDeadline = System.currentTimeMillis() + seconds * 1000L
+        CoroutineScope(Dispatchers.IO).launch {
+            userPrefsRepository.saveTimerDeadline(wallClockDeadline)
+        }
+    }
+
+    fun tick() {
+        if (!_timerState.value.isRunning) return
+        val remaining = ((deadlineElapsedMs.get() - SystemClock.elapsedRealtime()) / 1000L)
+            .toInt()
+            .coerceAtLeast(0)
+        if (remaining > 0) {
+            _timerState.value = _timerState.value.copy(secondsRemaining = remaining)
+        } else {
+            stopTimer()
+            _onTimerFinished.trySend(Unit)
+        }
+    }
+
+    fun addTime(seconds: Int) {
+        deadlineElapsedMs.addAndGet(seconds * 1000L)
+        val newRemaining = ((deadlineElapsedMs.get() - SystemClock.elapsedRealtime()) / 1000L)
+            .toInt()
+            .coerceAtLeast(0)
+        _timerState.value = _timerState.value.copy(
+            secondsRemaining = newRemaining,
+            isRunning = true
+        )
+
+        val newWallClockDeadline = System.currentTimeMillis() + newRemaining * 1000L
+        CoroutineScope(Dispatchers.IO).launch {
+            userPrefsRepository.saveTimerDeadline(newWallClockDeadline)
+        }
+    }
+
+    fun stopTimer() {
+        _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
+        CoroutineScope(Dispatchers.IO).launch {
+            userPrefsRepository.clearTimerDeadline()
+        }
+    }
+
+    fun skipTimer() = stopTimer()
 }
 

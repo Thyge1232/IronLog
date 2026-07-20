@@ -102,28 +102,6 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    suspend fun completeWorkoutAndProgressTargets(
-        workoutId: Long,
-        sleep: Int?,
-        stress: Int?,
-        fatigueRating: Int?,
-        targetUpdates: List<TargetUpdate>
-    ) = withContext(Dispatchers.IO) {
-        db.withTransaction {
-            workoutDao.markWorkoutCompleteWithSurvey(workoutId, sleep, stress, fatigueRating)
-            if (targetUpdates.isNotEmpty()) {
-                targetUpdates.forEach { update ->
-                    workoutDao.updateNextSessionTargets(
-                        plannedExerciseId = update.plannedExerciseId,
-                        weight = update.weight,
-                        reps = update.reps,
-                        rpe = update.rpe,
-                        failures = update.failures
-                    )
-                }
-            }
-        }
-    }
 
     suspend fun copyFullWorkout(sourceDate: LocalDate, targetDate: LocalDate): Result<Long> =
         withContext(Dispatchers.IO) {
@@ -505,14 +483,6 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    suspend fun markWorkoutCompleteWithSurvey(
-        workoutId: Long,
-        sleep: Int?,
-        stress: Int?,
-        fatigueRating: Int?
-    ) = withContext(Dispatchers.IO) {
-        workoutDao.markWorkoutCompleteWithSurvey(workoutId, sleep, stress, fatigueRating)
-    }
 
 
     suspend fun updateSetCompleted(setId: Long, completed: Boolean) {
@@ -600,14 +570,6 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    suspend fun insertExerciseAndSets(exercise: PlannedExercise, sets: List<SetInput>) {
-        withContext(Dispatchers.IO) {
-            db.withTransaction {
-                val newExerciseId = workoutDao.insertExercise(exercise)
-                workoutDao.insertSets(sets.map { it.copy(plannedExerciseId = newExerciseId) })
-            }
-        }
-    }
 
     // 🛠 FIX BUG 3: Data class til at holde batch-updates i hukommelsen
     data class TargetUpdate(
@@ -660,21 +622,6 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    suspend fun updateNextSessionTargetsBatch(updates: List<TargetUpdate>) {
-        withContext(Dispatchers.IO) {
-            db.withTransaction {
-                updates.forEach { update ->
-                    workoutDao.updateNextSessionTargets(
-                        update.plannedExerciseId,
-                        update.weight,
-                        update.reps,
-                        update.rpe,
-                        update.failures
-                    )
-                }
-            }
-        }
-    }
 
 
     sealed class CreateSessionResult {

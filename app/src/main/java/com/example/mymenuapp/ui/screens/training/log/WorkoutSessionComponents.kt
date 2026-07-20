@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -304,7 +305,8 @@ fun UnifiedSetRow(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val outlineColorDim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-
+    val weightText = remember(set.weight) { formatWeight(set.weight) }
+    val rpeText = remember(set.rpe) { set.rpe?.let { formatRpe(it) } ?: "-" }
     val isCompleted = set.isCompleted
     val rowAlpha by animateFloatAsState(
         targetValue = if (isCompleted) 0.4f else 1f,
@@ -383,29 +385,29 @@ fun UnifiedSetRow(
                     activeInputFlow = activeInputFlow,
                     setId = set.id,
                     adjustType = AdjustType.WEIGHT,
-                    fallbackText = formatWeight(set.weight),
+                    fallbackText = weightText,
                     isCompleted = isCompleted,
                     modifier = Modifier.weight(0.35f),
                     step = 2.5,
                     targetValue = targetWeight,
                     onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
-                    onTap = { onCellTap(AdjustType.WEIGHT, formatWeight(set.weight)) }
+                    onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
                 )
 
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
 
                 SwipeAdjustCell(
-                    currentValue = set.reps.toDouble(),
+                    currentValue = set.rpe?.toDouble() ?: 0.0,
                     activeInputFlow = activeInputFlow,
                     setId = set.id,
                     adjustType = AdjustType.REPS,
-                    fallbackText = set.reps.toString(),
+                    fallbackText = rpeText,
                     isCompleted = isCompleted,
                     modifier = Modifier.weight(0.25f),
                     step = 1.0,
                     targetValue = targetReps?.toDouble(),
                     onCommit = { newValue -> onUpdateSet(set.weight, newValue.toInt(), set.rpe) },
-                    onTap = { onCellTap(AdjustType.REPS, set.reps.toString()) }
+                    onTap = { onCellTap(AdjustType.RPE, rpeText) }
                 )
 
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
@@ -747,39 +749,16 @@ fun PostSessionFlashScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ── 2. KPI STRIP ──
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item {
-                    KpiBlock(
-                        label = "DURATION",
-                        value = summary.durationMinutes.toString(),
-                        unit = "MIN"
-                    )
-                }
-                item {
-                    KpiBlock(
-                        label = "VOLUME",
-                        value = summary.totalTonnage.toInt().toString(),
-                        unit = "KG"
-                    )
-                }
-                item {
-                    KpiBlock(
-                        label = "RPE MATCH",
-                        value = summary.rpeCompliancePercent.toString(),
-                        unit = "%"
-                    )
-                }
-                item {
-                    KpiBlock(
-                        label = "PRs",
-                        value = summary.prsBroken.toString(),
-                        unit = "",
-                        highlight = summary.prsBroken > 0
-                    )
-                }
+                KpiBlock(label = "DURATION", value = summary.durationMinutes.toString(), unit = "MIN")
+                KpiBlock(label = "VOLUME", value = summary.totalTonnage.toInt().toString(), unit = "KG")
+                KpiBlock(label = "RPE MATCH", value = summary.rpeCompliancePercent.toString(), unit = "%")
+                KpiBlock(label = "PRs", value = summary.prsBroken.toString(), unit = "", highlight = summary.prsBroken > 0)
             }
 
             Spacer(modifier = Modifier.height(24.dp))

@@ -342,17 +342,13 @@ class AnalyticsRepository @Inject constructor(
         weekStart: LocalDate,
         weekEnd: LocalDate = weekStart.plusDays(6)
     ): Flow<List<MuscleVolumeStats>> {
-        return combine(
-            analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd),
-            exerciseRepository.allExercises
-        ) { sets, exercises ->
-            val exerciseMap = exercises.associateBy { it.id }
+        // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
+        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd).map { sets ->
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
 
             sets.forEach { set ->
-                val exercise = exerciseMap[set.exerciseId]
-                val muscles = exercise?.primaryMuscles?.ifEmpty { listOf(MuscleGroup.CORE) }
-                    ?: listOf(MuscleGroup.CORE)
+                // Brug musklerne direkte fra SQL resultatsættet
+                val muscles = set.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
 
                 muscles.forEach { muscle ->
                     val current = accumulator.getOrDefault(muscle, MuscleStatsAccumulator())

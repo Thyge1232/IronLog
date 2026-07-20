@@ -97,7 +97,7 @@ fun WorkoutCalendarScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val anchorDate = remember { LocalDate.now() }
+    val anchorDate = remember(today) { today }
     val initialPage = remember(initialDate) {
         val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
         (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)

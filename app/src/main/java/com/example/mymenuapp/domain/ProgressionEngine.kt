@@ -1,6 +1,5 @@
 package com.example.mymenuapp.domain
 
-import kotlin.math.ceil
 import kotlin.math.floor
 
 data class TopSetData(
@@ -37,14 +36,10 @@ object ProgressionEngine {
 
     private fun computeBackoffCount(
         strategy: ProgressionStrategy.RpeAuto,
-        volumeMultiplier: Double,
+        @Suppress("UNUSED_PARAMETER") volumeMultiplier: Double,
         maxTotalSets: Int
     ): Int {
-        val rawCount = if (volumeMultiplier < 1.0)
-            floor(strategy.backoffSetCount * volumeMultiplier).toInt()
-        else
-            ceil(strategy.backoffSetCount * volumeMultiplier).toInt()
-        return rawCount.coerceIn(
+        return strategy.backoffSetCount.coerceIn(
             if (strategy.backoffSetCount > 0) 1 else 0,
             maxTotalSets - 1
         )
@@ -55,12 +50,17 @@ object ProgressionEngine {
         topRpe: Float,
         strategy: ProgressionStrategy.RpeAuto,
         volumeMultiplier: Double = 1.0,
-        maxTotalSets: Int = 20
+        maxTotalSets: Int = 20,
+        isCustomStrategy: Boolean = false
     ): List<BackoffMetrics> {
         if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
             return emptyList()
         val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
-        val adjustedCount = computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        val adjustedCount = if (isCustomStrategy) {
+            strategy.backoffSetCount.coerceIn(1, maxTotalSets - 1)
+        } else {
+            computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
+        }
         val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
         val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
         return (0 until adjustedCount).map {

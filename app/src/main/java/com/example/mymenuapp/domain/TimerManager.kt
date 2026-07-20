@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ data class TimerState(
 class TimerManager @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository
 ) {
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
     val deadline: Long get() = deadlineElapsedMs.get()
@@ -32,7 +34,7 @@ class TimerManager @Inject constructor(
     private val deadlineElapsedMs = AtomicLong(0L)
 
     init {
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             val savedDeadline = userPrefsRepository.getTimerDeadline().first()
             if (savedDeadline != null && savedDeadline > System.currentTimeMillis()) {
                 val remainingMs = savedDeadline - System.currentTimeMillis()
@@ -53,7 +55,7 @@ class TimerManager @Inject constructor(
         _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
 
         val wallClockDeadline = System.currentTimeMillis() + seconds * 1000L
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             userPrefsRepository.saveTimerDeadline(wallClockDeadline)
         }
     }
@@ -82,14 +84,14 @@ class TimerManager @Inject constructor(
         )
 
         val newWallClockDeadline = System.currentTimeMillis() + newRemaining * 1000L
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             userPrefsRepository.saveTimerDeadline(newWallClockDeadline)
         }
     }
 
     fun stopTimer() {
         _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             userPrefsRepository.clearTimerDeadline()
         }
     }

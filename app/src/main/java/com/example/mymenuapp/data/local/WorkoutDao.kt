@@ -34,6 +34,7 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercise(exercise: PlannedExercise): Long
 
+
     @Query("UPDATE planned_exercises SET progressionStrategyJson = NULL WHERE id = :id")
     suspend fun clearProgressionStrategy(id: Long)
     @Query("SELECT * FROM planned_exercises WHERE progressionStrategyJson IS NULL AND backoffPercentage IS NOT NULL")

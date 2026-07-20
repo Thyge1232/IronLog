@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -113,8 +115,11 @@ fun CustomProgressionBottomSheet(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f)) { rpe ->
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f).forEach { rpe ->
                         FilterChip(
                             selected = strategy.targetRpe == rpe,
                             onClick = { strategy = strategy.copy(targetRpe = rpe) },
@@ -172,8 +177,11 @@ fun CustomProgressionBottomSheet(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f)) { pct ->
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f).forEach { pct ->
                         FilterChip(
                             selected = strategy.backoffPercentage == pct,
                             // ✅ EKSPPLICIT NAVNGIVNING: Undgår compiler-fejl

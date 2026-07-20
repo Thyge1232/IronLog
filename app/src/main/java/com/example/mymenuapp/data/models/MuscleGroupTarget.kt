@@ -11,10 +11,9 @@ data class MuscleGroupTarget(
 )
 
 fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
-    MuscleGroup.BACK, MuscleGroup.QUADS -> 16
-    MuscleGroup.CHEST, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES -> 14
-    MuscleGroup.SHOULDERS -> 12
-    MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.CALVES -> 10
-    MuscleGroup.CORE -> 10
-    MuscleGroup.FOREARMS -> 8
+    MuscleGroup.BACK, MuscleGroup.QUADS -> 14
+    MuscleGroup.CHEST, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES -> 12
+    MuscleGroup.SHOULDERS -> 10
+    MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.CALVES, MuscleGroup.CORE -> 8
+    MuscleGroup.FOREARMS -> 6
 }

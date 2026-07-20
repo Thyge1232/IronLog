@@ -11,8 +11,6 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -36,13 +34,10 @@ class WorkoutTimerService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var timerJob: Job? = null
-    private var mediaPlayer: MediaPlayer? = null
 
-    // ✅ EKSPlicit STATE-TRACKING: Garanterer at start() kun kaldes når player er PREPARED
-    private var isPrepared = false
     private var isSoundEnabled = true
 
-    // ✅ AUDIO FOCUS: Pause musik automatisk når alarmen går i gang
+    // ✅ AUDIO FOCUS: Muter musik kortvarigt ved timer-udløb (ingen alarm-lyd)
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
@@ -50,36 +45,31 @@ class WorkoutTimerService : Service() {
     companion object {
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
+        private const val MUTE_DURATION_MS = 2500L
     }
 
     override fun onCreate() {
         super.onCreate()
 
-        // ✅ INITIALISER AUDIO MANAGER
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-        // Lyd-indstilling fra prefs
         serviceScope.launch {
             userPrefsRepository.userPreferencesFlow.collect { prefs ->
                 isSoundEnabled = prefs.isTimerSoundEnabled
             }
         }
 
-        // ✅ INITIALISER MEDIA PLAYER MED autoPlay=false (vi styrer start manuelt)
-        setupMediaPlayer(autoPlay = false)
         createNotificationChannel()
 
-        // ✅ TIMER-FINISHED COLLECTOR: Sikker afspilning via isPrepared-flag + AudioFocus
+        // ✅ TIMER-FINISHED: Muter musik kortvarigt via audio focus — INGEN alarm-lyd
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
                 if (isSoundEnabled) {
-                    // ✅ REQUEST AUDIO FOCUS FØR start (pauser musik)
                     if (requestAudioFocus()) {
-                        if (isPrepared && mediaPlayer?.isPlaying == false) {
-                            mediaPlayer?.seekTo(0)
-                            mediaPlayer?.start()
-                        } else {
-                            setupMediaPlayer(autoPlay = true)
+                        // ✅ Genoptag musik automatisk efter kort pause
+                        serviceScope.launch {
+                            delay(MUTE_DURATION_MS)
+                            abandonAudioFocus()
                         }
                     }
                 }
@@ -89,7 +79,7 @@ class WorkoutTimerService : Service() {
             }
         }
 
-        // ✅ NOTIFICATION OPDATERING: Real-time countdown
+        // ✅ NOTIFICATION: Real-time countdown (uændret)
         serviceScope.launch {
             timerManager.timerState.collect { state ->
                 if (state.isRunning) {
@@ -99,7 +89,7 @@ class WorkoutTimerService : Service() {
         }
     }
 
-    // ✅ AUDIO FOCUS: Request eksklusiv kontrol (pauser Spotify/YouTube/etc.)
+    // ✅ AUDIO FOCUS: Request transient kontrol (pauser/ducker musik)
     private fun requestAudioFocus(): Boolean {
         if (hasAudioFocus) return true
 
@@ -113,19 +103,15 @@ class WorkoutTimerService : Service() {
             .setOnAudioFocusChangeListener { focusChange ->
                 when (focusChange) {
                     AudioManager.AUDIOFOCUS_LOSS -> {
-                        // Permanent tab (f.eks. opkald) - stop alarmen helt
-                        stopAlarmSound()
+                        // Permanent tab (f.eks. opkald) — stop timeren
+                        abandonAudioFocus()
                         timerManager.stopTimer()
                     }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                        // Midlertidigt tab - pause alarmen
-                        mediaPlayer?.pause()
+                        // Midlertidigt tab — intet at gøre (vi afspiller ikke lyd)
                     }
                     AudioManager.AUDIOFOCUS_GAIN -> {
-                        // Generhvervet focus - genoptag hvis den var pauset
-                        if (isPrepared && mediaPlayer?.isPlaying == false) {
-                            mediaPlayer?.start()
-                        }
+                        // Generhvervet focus — intet at gøre
                     }
                 }
             }
@@ -137,7 +123,7 @@ class WorkoutTimerService : Service() {
         return hasAudioFocus
     }
 
-    // ✅ AUDIO FOCUS: Frigiv kontrol (genoptager musik)
+    // ✅ AUDIO FOCUS: Frigiv kontrol (musik genoptager)
     private fun abandonAudioFocus() {
         if (!hasAudioFocus) return
         audioFocusRequest?.let { request ->
@@ -145,62 +131,6 @@ class WorkoutTimerService : Service() {
         }
         hasAudioFocus = false
         audioFocusRequest = null
-    }
-
-    // ✅ CENTRALISERET SETUP: autoPlay-parameter styrer om lyden starter automatisk
-    private fun setupMediaPlayer(autoPlay: Boolean) {
-        try {
-            // Cleanup eksisterende instans
-            mediaPlayer?.apply {
-                if (isPlaying) stop()
-                release()
-            }
-            mediaPlayer = null
-            isPrepared = false
-
-            // Fallback til notification hvis TYPE_ALARM mangler (emulator/custom ROM)
-            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: return
-
-            mediaPlayer = MediaPlayer().apply {
-                // ✅ USAGE_ALARM: Tvinger lyd igennem DND/lydløs
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(this@WorkoutTimerService, alarmUri)
-                isLooping = true
-
-                // ✅ ON_PREPARED: Garanterer at start() kun kaldes når buffer er klar
-                setOnPreparedListener { player ->
-                    isPrepared = true
-                    if (autoPlay) {
-                        // ✅ REQUEST AUDIO FOCUS FØR start (hvis ikke allerede requestet)
-                        if (requestAudioFocus()) {
-                            player.seekTo(0)
-                            player.start()
-                        }
-                    }
-                }
-
-                // ✅ ON_ERROR: Fang native fejl og forhindre crash
-                setOnErrorListener { _, _, _ ->
-                    isPrepared = false
-                    true // Returner true for at markere fejlen som håndteret
-                }
-
-                // ✅ ASYNKRON PREPARE: Blokerer ikke main thread
-                prepareAsync()
-            }
-        } catch (e: Exception) {
-            // Cleanup ved fejl i setup
-            mediaPlayer?.release()
-            mediaPlayer = null
-            isPrepared = false
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -215,33 +145,17 @@ class WorkoutTimerService : Service() {
                 }
             }
             "ACTION_ADD_30S" -> {
-                stopAlarmSound()
                 abandonAudioFocus()
                 timerManager.addTime(30)
                 startTimerLoop()
             }
             "ACTION_SKIP" -> {
-                stopAlarmSound()
                 abandonAudioFocus()
                 timerManager.stopTimer()
                 stopSelf()
             }
         }
         return START_NOT_STICKY
-    }
-
-    // ✅ SIKKER STOP: Pause + seekTo(0) for at nulstille uden at release()
-    private fun stopAlarmSound() {
-        try {
-            mediaPlayer?.let { player ->
-                if (player.isPlaying) {
-                    player.pause()
-                    player.seekTo(0)
-                }
-            }
-        } catch (e: Exception) {
-            // Ignorer fejl ved stop for at undgå crash i UI-tråden
-        }
     }
 
     private fun startTimerLoop() {
@@ -303,17 +217,7 @@ class WorkoutTimerService : Service() {
         timerManager.stopTimer()
         stopForeground(STOP_FOREGROUND_REMOVE)
         serviceScope.cancel()
-
-        // ✅ ABANDON AUDIO FOCUS (genoptager musik)
         abandonAudioFocus()
-
-        // ✅ RELEASE: Forhindrer memory leak og ghost-audio
-        mediaPlayer?.apply {
-            if (isPlaying) stop()
-            release()
-        }
-        mediaPlayer = null
-        isPrepared = false
         super.onDestroy()
     }
 
@@ -321,7 +225,6 @@ class WorkoutTimerService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         timerManager.stopTimer()
-        stopAlarmSound()
         abandonAudioFocus()
         super.onTaskRemoved(rootIntent)
     }

@@ -622,11 +622,16 @@ class ProgramBuilderViewModel @Inject constructor(
         )
 
         val (savedProgramId, generatedIds) = withContext(NonCancellable) {
-            repository.saveFullProgram(program, daysWithSlots)
-        }
-
-        if (isDraft && stateAtSave.draftProgramId == null) {
-            _uiState.update { it.copy(draftProgramId = savedProgramId) }
+            val result = repository.saveFullProgram(program, daysWithSlots)
+            // ✅ FIX: draftProgramId opdateres INDE i NonCancellable — overlever cancellation
+            // ✅ Conditional update mod AKTUEL state (ikke stale snapshot)
+            if (isDraft) {
+                _uiState.update { current ->
+                    if (current.draftProgramId == null) current.copy(draftProgramId = result.first)
+                    else current
+                }
+            }
+            result
         }
 
         val dayIdMap = mutableMapOf<Long, Long>()

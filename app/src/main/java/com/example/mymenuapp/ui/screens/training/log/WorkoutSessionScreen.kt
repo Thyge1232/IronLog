@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,8 +58,8 @@ sealed interface EmptyWorkoutAction {
 @Composable
 fun WorkoutSessionScreen(
     pageState: WorkoutPageState,
-    activeInputFlow: StateFlow<ActiveInputTarget?>, // ✅ KUN Flow, ingen duplikat
-    activeFocusTarget: FocusTarget?, // ✅ TILFØJET: Manglende parameter
+    activeInputFlow: StateFlow<ActiveInputTarget?>,
+    activeFocusTarget: FocusTarget?,
     isToday: Boolean,
     restTimerDuration: Int,
     barbellWeight: Double,
@@ -84,7 +82,6 @@ fun WorkoutSessionScreen(
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
-    // ✅ OBSERVER FLOW LOKALT - kun denne composable ser den ændrede værdi
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
 
     val lazyListState = rememberLazyListState()
@@ -104,7 +101,7 @@ fun WorkoutSessionScreen(
             }
     }
 
-    LaunchedEffect(pageState.exercises, reorderState.isAnyItemDragging) { // ✅ Tilføj isDragging som key
+    LaunchedEffect(pageState.exercises, reorderState.isAnyItemDragging) {
         val newItems = pageState.exercises
         val structuralChange = exercises.size != newItems.size ||
                 exercises.indices.any { i -> exercises[i].clientId != newItems[i].clientId }
@@ -117,24 +114,17 @@ fun WorkoutSessionScreen(
         }
     }
 
-    // ✅ DYNAMISK PADDING: Beregn numpad-højde korrekt
-    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-    val numpadHeight = 280.dp // Din CustomNumpad højde
-    val bottomPadding = if (activeInput != null) {
-        if (imeBottom > 0.dp) imeBottom else numpadHeight
-    } else 16.dp
+    val numpadHeight = 280.dp
 
-    // ✅ DYNAMISK SCROLL-OFFSET: Brug density til at beregne offset baseret på numpad-højde
     val density = LocalDensity.current
     val focusScrollOffsetPx = remember(numpadHeight, density) {
-        with(density) { -(numpadHeight + 40.dp).toPx().toInt() } // +40dp buffer for header
+        with(density) { -(numpadHeight + 40.dp).toPx().toInt() }
     }
 
     val exerciseLookup = remember(pageState.exercises) {
         pageState.exercises.associateBy { it.clientId }
     }
 
-    // ✅ FIX: Scroll kun når activeInput ændres, med dynamisk offset
     LaunchedEffect(activeInput) {
         val exerciseId = activeInput?.exerciseId ?: return@LaunchedEffect
         val targetClientId = exercises.find { it.exercise.id == exerciseId }?.clientId
@@ -143,7 +133,6 @@ fun WorkoutSessionScreen(
         }
         val index = exercises.indexOfFirst { it.exercise.id == exerciseId }
         if (index != -1) {
-            // ✅ Brug det dynamisk beregnede offset i stedet for hårdkodet -100
             lazyListState.animateScrollToItem(index = index, scrollOffset = focusScrollOffsetPx)
         }
     }
@@ -173,14 +162,12 @@ fun WorkoutSessionScreen(
             )
             else -> {
                 LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .imePadding() // 🔥 Nativ layout-fase håndtering af IME (0% jank)
+                        .padding(bottom = if (activeInput != null) numpadHeight else 16.dp), // Custom numpad offset
                     state = lazyListState,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(
-                        bottom = bottomPadding, // ✅ Dynamisk padding baseret på numpad/IME
-                        start = 8.dp,
-                        end = 8.dp,
-                        top = 2.dp
-                    ),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
@@ -194,8 +181,8 @@ fun WorkoutSessionScreen(
                                 item = currentItem,
                                 isExpanded = isExpanded,
                                 onToggleExpand = { expanded -> expandedStates[clientId] = expanded },
-                                activeInputFlow = activeInputFlow, // ✅ Send Flow, ikke snapshot
-                                activeFocusTarget = activeFocusTarget, // ✅ Nu tilgængelig
+                                activeInputFlow = activeInputFlow,
+                                activeFocusTarget = activeFocusTarget,
                                 onCellTap = onCellTap,
                                 barbellWeight = barbellWeight,
                                 onLogSet = onLogSet,
