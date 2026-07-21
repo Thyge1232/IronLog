@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
@@ -112,12 +113,23 @@ fun IronLogScaffold(navController: NavHostController) {
         topBar = {
             if (logViewModel != null) {
                 val periodization = scaffoldState.activeProgramPeriodization
-                val topTitle = if (scaffoldState.hasActiveWorkout || periodization == null) "WORKOUT" else periodization.programName
-                val topSubtitle = if (scaffoldState.hasActiveWorkout && periodization != null) {
-                    "${periodization.programName} · ${periodization.blockType.displayName} (Wk ${periodization.weekInBlock})"
-                } else if (!scaffoldState.hasActiveWorkout && periodization != null) {
-                    "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
-                } else null
+
+                val topTitle: String
+                val topSubtitle: String?
+                when {
+                    periodization == null -> {
+                        topTitle = "WORKOUT"
+                        topSubtitle = null
+                    }
+                    scaffoldState.hasActiveWorkout -> {
+                        topTitle = periodization.programName
+                        topSubtitle = "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}"
+                    }
+                    else -> {
+                        topTitle = periodization.programName
+                        topSubtitle = "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
+                    }
+                }
 
                 CompactIndustrialTopBar(
                     title = topTitle,
@@ -217,9 +229,10 @@ fun IronLogScaffold(navController: NavHostController) {
                             ),
                             modifier = Modifier.drawBehind {
                                 if (isSelected) {
+
                                     drawRect(
                                         color = primaryColor,
-                                        topLeft = Offset.Zero,
+                                        topLeft = Offset(0f, size.height - indicatorHeightPx),
                                         size = Size(size.width, indicatorHeightPx)
                                     )
                                 }
@@ -284,6 +297,15 @@ private fun TimerChip(
                             .size(8.dp)
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                } else {
+
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.width(6.dp))
                 }

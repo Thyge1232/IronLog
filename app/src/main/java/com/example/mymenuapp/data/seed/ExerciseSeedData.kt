@@ -286,7 +286,7 @@ object ExerciseSeedData {
         preferredIncrementKg = 2.5f
     )
     val hammerstengthmachineLateralRaise = Exercise(
-        id = 62L, name = "Machine Lateral Raise",
+        id = 129L, name = "Machine Lateral Raise",
         primaryMuscles = listOf(MuscleGroup.SHOULDERS),
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,

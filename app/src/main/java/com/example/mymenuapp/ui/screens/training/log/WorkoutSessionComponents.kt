@@ -32,6 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -109,7 +111,8 @@ fun ExerciseGridCard(
     onAddSet: () -> Unit,
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: () -> Unit,
-    dragHandle: (@Composable () -> Unit)? = null
+    dragHandle: (@Composable () -> Unit)? = null,
+    isReadOnly: Boolean = false
 ) {
     var showDeleteExerciseDialog by remember { mutableStateOf(false) }
 
@@ -129,6 +132,11 @@ fun ExerciseGridCard(
 
     val containerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface
     val headerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val collapsedPreview = remember(item.sets) {
+        item.sets.filter { it.isCompleted }
+            .joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
+            .ifEmpty { null }
+    }
 
     if (showDeleteExerciseDialog) {
         AlertDialog(
@@ -151,6 +159,7 @@ fun ExerciseGridCard(
             .fillMaxWidth()
             .background(containerColor)
     ) {
+        // ═══ HEADER ROW ═══
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -158,7 +167,7 @@ fun ExerciseGridCard(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .combinedClickable(
                     onClick = { onToggleExpand(!isExpanded) },
-                    onLongClick = { showDeleteExerciseDialog = true }
+                    onLongClick = { if (!isReadOnly) showDeleteExerciseDialog = true }
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -195,8 +204,24 @@ fun ExerciseGridCard(
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
+                if (!isExpanded) {
+                    collapsedPreview?.let { preview ->
+                        Text(
+                            text = preview,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
             }
 
+            // ✅ dots + swap INDE i header-Row (efter navn-Column)
             if (!isExpanded && item.sets.isNotEmpty()) {
                 val dotSize = 4.dp
                 val spacing = 2.dp
@@ -223,15 +248,18 @@ fun ExerciseGridCard(
                 }
             }
 
-            IconButton(onClick = onSwap, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Default.SwapHoriz,
-                    contentDescription = "Swap",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (!isReadOnly) {
+                IconButton(onClick = onSwap, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        Icons.Default.SwapHoriz,
+                        contentDescription = "Swap",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
+        // ✅ expanded-indhold INDE i yderste Column
         if (isExpanded) {
             Column(
                 modifier = Modifier
@@ -263,24 +291,28 @@ fun ExerciseGridCard(
                             onUpdateSet = { w, r, rpe -> onUpdateSetMemo(set.id, w, r, rpe) },
                             onCellTap = { type, valStr -> onCellTapMemo(set.id, type, valStr) },
                             onChangeBarbell = onChangeBarbell,
-                            onDelete = { onDeleteSet(set.id) }
+                            onDelete = { onDeleteSet(set.id) },
+                            isReadOnly = isReadOnly
                         )
                     }
                 }
 
-                Button(
-                    onClick = onAddSet,
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("ADD SET", fontWeight = FontWeight.Bold)
+                if (!isReadOnly) {
+                    Button(
+                        onClick = onAddSet,
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("ADD SET", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
-    }
+    } // ✅ yderste Column lukkes HER
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnifiedSetRow(
@@ -296,7 +328,8 @@ fun UnifiedSetRow(
     onDelete: () -> Unit,
     targetWeight: Double? = null,
     targetReps: Int? = null,
-    targetRpe: Float? = null
+    targetRpe: Float? = null,
+    isReadOnly: Boolean = false
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -306,6 +339,7 @@ fun UnifiedSetRow(
     val weightText = remember(set.weight) { formatWeight(set.weight) }
     val repsText = remember(set.reps) { set.reps.toString() }
     val rpeText = remember(set.rpe) { set.rpe?.let { formatRpe(it) } ?: "-" }
+
     val isCompleted = set.isCompleted
     val rowAlpha by animateFloatAsState(
         targetValue = if (isCompleted) 0.4f else 1f,
@@ -345,8 +379,29 @@ fun UnifiedSetRow(
 
         SwipeToDismissBox(
             state = dismissState,
-            backgroundContent = { },
-            enableDismissFromStartToEnd = true,
+            backgroundContent = {
+                val direction = dismissState.targetValue
+
+                if (direction != SwipeToDismissBoxValue.Settled) {
+                    val bgColor = if (direction == SwipeToDismissBoxValue.EndToStart)
+                        MaterialTheme.colorScheme.error else Color(0xFF16A34A)
+                    val icon = if (direction == SwipeToDismissBoxValue.EndToStart)
+                        Icons.Default.Close else Icons.Default.Check
+                    val alignment = if (direction == SwipeToDismissBoxValue.EndToStart)
+                        Alignment.CenterEnd else Alignment.CenterStart
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(bgColor)
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = alignment
+                    ) {
+                        Icon(icon, contentDescription = null, tint = Color.White)
+                    }
+                }
+            },
+
+            enableDismissFromStartToEnd = !isReadOnly,
             enableDismissFromEndToStart = true
         ) {
             Row(
@@ -363,7 +418,8 @@ fun UnifiedSetRow(
                     modifier = Modifier
                         .weight(0.15f)
                         .fillMaxHeight()
-                        .pointerInput(Unit) {
+                        .pointerInput(isReadOnly) {
+                            if (isReadOnly) return@pointerInput
                             detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showDeleteConfirm = true })
                         }
                 ) {
@@ -378,7 +434,6 @@ fun UnifiedSetRow(
 
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
 
-                // 🚀 STATELESS INTEGRATION: Direkte event-aflevering ved drag-end
                 SwipeAdjustCell(
                     currentValue = set.weight,
                     activeInputFlow = activeInputFlow,
@@ -406,6 +461,7 @@ fun UnifiedSetRow(
                     step = 1.0,
                     targetValue = targetReps?.toDouble(),
                     onCommit = { newValue -> onUpdateSet(set.weight, newValue.toInt(), set.rpe) },
+                    isReadOnly = isReadOnly,
                     onTap = { onCellTap(AdjustType.REPS, repsText) }
                 )
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
@@ -421,6 +477,7 @@ fun UnifiedSetRow(
                     step = 0.5,
                     targetValue = targetRpe?.toDouble(),
                     onCommit = { newValue -> onUpdateSet(set.weight, set.reps, newValue.toFloat()) },
+                    isReadOnly = isReadOnly,
                     onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
                 )
             }
@@ -443,7 +500,8 @@ fun SwipeAdjustCell(
     maxValue: Double = Double.MAX_VALUE,
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    isReadOnly: Boolean = false
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
@@ -485,15 +543,15 @@ fun SwipeAdjustCell(
         modifier = modifier
             .fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent)
-            .pointerInput(isCompleted) {
-                if (isCompleted) return@pointerInput
+            .pointerInput(isCompleted, isReadOnly) {
+                if (isCompleted || isReadOnly) return@pointerInput
                 detectTapGestures(
                     onTap = { currentOnTap() },
                     onLongPress = { currentOnLongPress?.invoke() }
                 )
             }
-            .pointerInput(isCompleted) {
-                if (isCompleted) return@pointerInput
+            .pointerInput(isCompleted, isReadOnly) {
+                if (isCompleted || isReadOnly) return@pointerInput
                 detectVerticalDragGestures(
                     onDragStart = {
                         dragStartValue = rememberedValue; totalDrag = 0f; lastStep = 0; isDragging = true

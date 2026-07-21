@@ -95,6 +95,8 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation(libs.kotlinx.serialization.json)
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation(libs.androidx.compose.remote.creation.core)
+    implementation(libs.androidx.compose.runtime.saveable)
 
     // Room Database
     val roomVersion = "2.6.1"

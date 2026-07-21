@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,21 +19,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// 🚀 PERFORMANCE FIX: Cacher formatter på top-niveau for at undgå allocation pr. item
-private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale("da", "DK"))
+private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
 @Composable
 fun DateStrip(
@@ -43,41 +45,59 @@ fun DateStrip(
     modifier: Modifier = Modifier,
 ) {
     val visibleDatesCount = 90
-
     val dates = remember(today) {
         (-visibleDatesCount / 2..visibleDatesCount / 2)
             .map { today.plusDays(it.toLong()) }
     }
+    val density = LocalDensity.current
+    val initialIndex = remember(dates, selectedDate) {
+        dates.indexOfFirst { it == selectedDate }
+            .takeIf { it != -1 } ?: (dates.size / 2)
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    var isFirst by remember { mutableStateOf(true) }
 
-    val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
+    // Vi beholder BoxWithConstraints for at få viewport-bredden synkront og undgå 1-frame "flash"
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
 
-    LaunchedEffect(selectedDate) {
-        val index = dates.indexOfFirst { it == selectedDate }
-        if (index != -1) {
-            coroutineScope.launch {
-                listState.animateScrollToItem(index)
+        val viewportWidthPx = with(density) { maxWidth.toPx() }.toInt()
+        val itemWidthPx = with(density) { 72.dp.toPx() }.toInt()
+        val paddingPx = with(density) { 16.dp.toPx() }.toInt() // Din contentPadding fra LazyRow
+
+        // Center-kalkulation. Vi trækker paddingPx fra, fordi scrollToItem offsets udregnes FRA paddingens start.
+        val centerOffset = (viewportWidthPx - itemWidthPx) / 2
+        val targetOffset = (centerOffset - paddingPx).coerceAtLeast(0)
+
+        LaunchedEffect(selectedDate, targetOffset) {
+            val index = dates.indexOfFirst { it == selectedDate }
+            if (index != -1) {
+                // MAGIEN: Vi bruger et minus for at placere targetOffset pixels plads TIL VENSTRE for itemet.
+                if (isFirst) {
+                    listState.scrollToItem(index, -targetOffset)
+                    isFirst = false
+                } else {
+                    listState.animateScrollToItem(index, -targetOffset)
+                }
             }
         }
-    }
 
-    LazyRow(
-        state = listState,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp), // Strammere "tape" look
-        contentPadding = PaddingValues(horizontal = 8.dp)
-    ) {
-        // 🚀 PERFORMANCE FIX: Zero-allocation Long key i stedet for String
-        items(dates, key = { it.toEpochDay() }) { date ->
-            DateStripItem(
-                date = date,
-                isSelected = date == selectedDate,
-                isToday = date == today,
-                dayTypeLabel = completedDayTypes[date],
-                onClick = { onDateSelected(date) }
-            )
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp)
+        ) {
+            items(dates, key = { it.toEpochDay() }) { date ->
+                DateStripItem(
+                    date = date,
+                    isSelected = date == selectedDate,
+                    isToday = date == today,
+                    dayTypeLabel = completedDayTypes[date],
+                    onClick = { onDateSelected(date) }
+                )
+            }
         }
     }
 }
@@ -95,14 +115,13 @@ private fun DateStripItem(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(2.dp), // 🏭 INDUSTRIAL UX: Skarpe, let affasede kanter
+        shape = RoundedCornerShape(2.dp),
         color = Color.Transparent,
         modifier = Modifier
             .width(72.dp)
             .height(48.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Selected Indicator: Tung bundlinje
             if (isSelected) {
                 Box(
                     modifier = Modifier
@@ -112,8 +131,6 @@ private fun DateStripItem(
                         .background(MaterialTheme.colorScheme.primary)
                 )
             }
-
-            // Today Indicator: Subtil toplinje
             if (isToday && !isSelected) {
                 Box(
                     modifier = Modifier
@@ -146,7 +163,6 @@ private fun DateStripItem(
                     fontWeight = if (isSelected || isToday) FontWeight.Black else FontWeight.Bold,
                     lineHeight = 16.sp
                 )
-
                 if (dayTypeLabel != null && !isSelected) {
                     Text(
                         text = dayTypeLabel.take(4).uppercase(),

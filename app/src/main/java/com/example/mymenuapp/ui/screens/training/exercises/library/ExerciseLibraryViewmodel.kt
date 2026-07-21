@@ -54,9 +54,6 @@ class ExerciseLibraryViewModel @Inject constructor(
     // 🆕 BUG FIX: Eksplicit flag der først sættes efter Room har returneret data.
     private val _hasInitialLoadCompleted = MutableStateFlow(false)
 
-    init {
-        loadExercises()
-    }
 
     // 🆕 BUG FIX: Funktionen er nu public og idempotent.
     // UI'et kalder denne via LaunchedEffect bundet til Lifecycle.Event.ON_RESUME.

@@ -15,7 +15,6 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.OneRMCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -377,6 +376,10 @@ class AnalyticsRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             analyticsDao.getCompletedWorkoutDatesInRange(start, end)
         }
+
+    suspend fun getActualPR(exerciseId: Long): Double? = withContext(Dispatchers.IO) {
+        analyticsDao.getActualPRWithFallback(exerciseId)
+    }
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())

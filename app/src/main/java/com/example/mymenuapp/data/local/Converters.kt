@@ -30,7 +30,9 @@ class Converters {
     @TypeConverter
     fun toMuscleGroupList(value: String): List<MuscleGroup> {
         if (value.isBlank()) return emptyList()
-        return value.split(",").map { MuscleGroup.valueOf(it.trim()) }
+        return value.split(",").mapNotNull {
+            runCatching { MuscleGroup.valueOf(it.trim()) }.getOrNull()
+        }
     }
 
     @TypeConverter
@@ -48,6 +50,8 @@ class Converters {
     @TypeConverter
     fun toImmutableMuscleGroupList(value: String): ImmutableList<MuscleGroup> {
         if (value.isBlank()) return persistentListOf()
-        return value.split(",").map { MuscleGroup.valueOf(it.trim()) }.toImmutableList()
+        return value.split(",").mapNotNull {
+            runCatching { MuscleGroup.valueOf(it.trim()) }.getOrNull()
+        }.toImmutableList()
     }
 }

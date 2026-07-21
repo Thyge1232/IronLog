@@ -377,6 +377,29 @@ ORDER BY pw.scheduledDate ASC
     """)
     fun exportWorkoutDataFlow(start: LocalDate, end: LocalDate, legacyCutoff: LocalDate): Flow<List<WorkoutExerciseSetJoin>>
 
+    @Query("""
+    SELECT COALESCE(
+        (SELECT MAX(s.weight) FROM set_inputs s
+         JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+         WHERE pe.exerciseId = :exerciseId
+           AND s.isCompleted = 1
+           AND s.reps = 1
+           AND pe.isDeleted = 0),
+        (SELECT MAX(s.weight) FROM set_inputs s
+         JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+         WHERE pe.exerciseId = :exerciseId
+           AND s.isCompleted = 1
+           AND s.reps = 2
+           AND pe.isDeleted = 0),
+        (SELECT MAX(s.weight) FROM set_inputs s
+         JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+         WHERE pe.exerciseId = :exerciseId
+           AND s.isCompleted = 1
+           AND s.reps = 3
+           AND pe.isDeleted = 0)
+    )
+""")
+    suspend fun getActualPRWithFallback(exerciseId: Long): Double?
 
     @Query("""
     SELECT

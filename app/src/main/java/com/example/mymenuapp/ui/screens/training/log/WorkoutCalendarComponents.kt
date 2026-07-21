@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
@@ -59,7 +61,7 @@ const val PAGER_CENTER = 1000
 
 @Composable
 fun NoWorkoutContent(date: LocalDate, isToday: Boolean, onStart: () -> Unit, onImportFromProgram: () -> Unit, onCopyFromHistory: () -> Unit) {
-    val formatter = DateTimeFormatter.ofPattern("EEE d. MMM", Locale("da", "DK"))
+    val formatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
     Column(modifier = Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = if (isToday) "No workout planned" else "Rest day", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
@@ -80,54 +82,75 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     if (muscleVolumes.isEmpty()) return
 
-    val displayVolumes = remember(muscleVolumes) { muscleVolumes.take(5) }
+    val scrollState = rememberScrollState()
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(vertical = 6.dp)
     ) {
-        displayVolumes.forEach { vol ->
-            val target = vol.weeklyTarget
-            val done = vol.hardSetsDone
-            val progress = if (target > 0) done.toFloat() / target else 0f
+        val count = muscleVolumes.size
+        val spacing = 8.dp
+        val innerPadding = 16.dp
+        val available = maxWidth - (innerPadding * 2)
+        val minItemWidth = 64.dp
 
-            val color = when {
-                progress < 0.6f || progress > 1.3f -> MaterialTheme.colorScheme.error
-                progress < 0.8f || progress > 1.1f -> Color(0xFFF59E0B)
-                else -> MaterialTheme.colorScheme.primary
-            }
+        val fitsWithoutScroll = count > 0 &&
+                (count * minItemWidth + (count - 1) * spacing) <= available
+        val itemWidth = if (fitsWithoutScroll) {
+            (available - (count - 1) * spacing) / count.toFloat()
+        } else {
+            minItemWidth
+        }
 
-            val label = if (target > 0) {
-                "${vol.muscleGroup.name.take(3).uppercase()} $done/$target"
-            } else {
-                vol.muscleGroup.name.take(3).uppercase()
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (!fitsWithoutScroll) Modifier.horizontalScroll(scrollState) else Modifier)
+                .padding(horizontal = innerPadding),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            muscleVolumes.forEach { vol ->
+                val target = vol.weeklyTarget
+                val done = vol.hardSetsDone
+                val progress = if (target > 0) done.toFloat() / target else 0f
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Black,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip
-                )
-                LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = color,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
-                )
+                val color = when {
+                    progress < 0.6f -> MaterialTheme.colorScheme.error
+                    progress < 0.8f -> Color(0xFFF59E0B)
+                    progress <= 1.1f -> MaterialTheme.colorScheme.primary
+                    progress <= 1.3f -> Color(0xFFF59E0B)
+                    else -> MaterialTheme.colorScheme.tertiary
+                }
+                val label = if (target > 0) {
+                    "${vol.muscleGroup.name.take(3).uppercase()} $done/$target"
+                } else {
+                    vol.muscleGroup.name.take(3).uppercase()
+                }
+                Column(
+                    modifier = Modifier.width(itemWidth),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = color,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                    )
+                }
             }
         }
     }
@@ -142,7 +165,7 @@ fun TemplatePickerBottomSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
-            Text("Vælg træningsdag", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+            Text("Select Training Day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
             programsWithDays.forEach { (program, days) ->
                 if (days.isEmpty()) return@forEach
                 Text(text = program.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))

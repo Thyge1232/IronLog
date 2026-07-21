@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -103,8 +104,10 @@ fun WorkoutCalendarScreen(
         (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)
     }
     val pagerState = rememberPagerState(initialPage = initialPage) { PAGER_PAGE_COUNT }
+    val pageToDate = remember(anchorDate) {
+        { page: Int -> anchorDate.plusDays((page - PAGER_CENTER).toLong()) }
+    }
 
-    fun pageToDate(page: Int): LocalDate = anchorDate.plusDays((page - PAGER_CENTER).toLong())
     val currentPageDateState = rememberUpdatedState(uiMeta.currentPageDate)
 
     LaunchedEffect(uiMeta.showUndoSnackbar) {
@@ -139,12 +142,12 @@ fun WorkoutCalendarScreen(
         viewModel.scrollToToday.collect { scope.launch { pagerState.animateScrollToPage(PAGER_CENTER) } }
     }
 
-    var showCopyDatePicker by remember { mutableStateOf(false) }
+    var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
     var copyTargetDate by remember { mutableStateOf<LocalDate?>(null) }
     val copyDatePickerState = rememberDatePickerState()
-    var showTemplatePicker by remember { mutableStateOf(false) }
+    var showTemplatePicker by rememberSaveable { mutableStateOf(false) }
     var templateTargetDate by remember { mutableStateOf<LocalDate?>(null) }
-    var showExercisePicker by remember { mutableStateOf(false) }
+    var showExercisePicker by rememberSaveable { mutableStateOf(false) }
     var exercisePickerTargetDate by remember { mutableStateOf<LocalDate?>(null) }
 
     if (showExercisePicker) {
@@ -207,9 +210,7 @@ fun WorkoutCalendarScreen(
                 }) { Text("Choose") }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showDatePicker = false
-                }) { Text("Annuller") }
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
             }
         ) { DatePicker(state = datePickerState) }
     }
@@ -287,9 +288,7 @@ fun WorkoutCalendarScreen(
                 )
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
+                    modifier = Modifier.weight(1f),
                     beyondViewportPageCount = 2
                 ) { page ->
                     val pageDate = pageToDate(page)

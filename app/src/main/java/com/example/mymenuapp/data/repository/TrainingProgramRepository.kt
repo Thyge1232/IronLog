@@ -36,10 +36,6 @@ class TrainingProgramRepository @Inject constructor(
     suspend fun activateProgram(programId: Long) =
         programDao.activateProgram(programId)
 
-    suspend fun getFirstProgram(): ProgramTemplate? {
-        val programs = programDao.getAllPrograms().first()
-        return programs.firstOrNull { it.isActive } ?: programs.firstOrNull()
-    }
     suspend fun deleteProgram(programId: Long) {
         programDao.deleteProgramById(programId)
     }

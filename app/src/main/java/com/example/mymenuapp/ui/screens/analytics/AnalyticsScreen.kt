@@ -76,6 +76,7 @@ import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
 import com.patrykandpatrick.vico.compose.cartesian.layer.continuous
+import com.patrykandpatrick.vico.compose.cartesian.layer.dashed
 import com.patrykandpatrick.vico.compose.cartesian.layer.point
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
@@ -123,6 +124,8 @@ fun AnalyticsScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
+    val selectedExerciseName = uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
+
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -200,29 +203,27 @@ fun AnalyticsScreen(
                 StrengthCard(
                     uiState = uiState,
                     strengthModelProducer = viewModel.oneRMModelProducer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                    exerciseName = selectedExerciseName,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
             item {
                 FatigueCard(
                     uiState = uiState,
                     fatigueModelProducer = viewModel.fatigueModelProducer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                    exerciseName = selectedExerciseName,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
             item {
                 VolumeCard(
                     uiState = uiState,
                     volumeModelProducer = viewModel.volumeModelProducer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                    exerciseName = selectedExerciseName,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
+
         }
     }
 }
@@ -313,12 +314,14 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
     }
 
 
-    @Composable
-    private fun StrengthCard(
-        uiState: AnalyticsUiState,
-        strengthModelProducer: CartesianChartModelProducer,
-        modifier: Modifier = Modifier
-    ) {
+@Composable
+private fun StrengthCard(
+    uiState: AnalyticsUiState,
+    strengthModelProducer: CartesianChartModelProducer,
+    exerciseName: String? = null,
+    modifier: Modifier = Modifier
+) {
+
         if (!uiState.hasOneRMData) {
             EmptyChartPlaceholder("No strength data for selected exercise & period", modifier)
             return
@@ -408,11 +411,27 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("Estimated 1RM (kg)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (exerciseName != null) "Estimated 1RM — $exerciseName" else "Estimated 1RM (kg)",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                // Legend
+                Row(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LegendItem(color = ChartLine.copy(alpha = 0.6f), text = "Session")
+                    LegendItem(color = ChartLine, text = "EMA Trend")
+                    if (uiState.historicalPR != null && uiState.historicalPR!! > 0) {
+                        LegendItem(color = Color(0xFF16A34A), text = "PR")
+                    }
+                }
                 CartesianChartHost(
                     chart = rememberCartesianChart(
                         rememberLineCartesianLayer(
                             lineProvider = series(
+                                // Series 0: Scatter points
                                 LineCartesianLayer.rememberLine(
                                     fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
                                     pointProvider = LineCartesianLayer.PointProvider.single(
@@ -425,9 +444,19 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
                                         )
                                     )
                                 ),
+                                // Series 1: EMA trend
                                 LineCartesianLayer.rememberLine(
                                     fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
                                     stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+                                ),
+                                // Series 2: PR reference (dashed green)
+                                LineCartesianLayer.rememberLine(
+                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF16A34A).copy(alpha = 0.6f))),
+                                    stroke = LineCartesianLayer.LineStroke.dashed(
+                                        thickness = 1.5.dp,
+                                        dashLength = 4.dp,
+                                        gapLength = 4.dp
+                                    )
                                 )
                             ),
                             rangeProvider = rangeProvider
@@ -447,12 +476,13 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
         }
     }
 
-    @Composable
-    private fun FatigueCard(
-        uiState: AnalyticsUiState,
-        fatigueModelProducer: CartesianChartModelProducer,
-        modifier: Modifier = Modifier
-    ) {
+@Composable
+private fun FatigueCard(
+    uiState: AnalyticsUiState,
+    fatigueModelProducer: CartesianChartModelProducer,
+    exerciseName: String? = null,
+    modifier: Modifier = Modifier
+) {
         if (!uiState.hasFatigueData) {
             EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
             return
@@ -508,12 +538,16 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
                     }
                 } else {
                     val date = startDate.plusDays(value.toLong())
-                    "${date.dayOfMonth}/${date.monthValue}"
+                    val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                    val startYear = startDate.year
+                    val currentYear = date.year
+                    if (currentYear != startYear) "$currentYear-W$weekNum"
+                    else "W$weekNum"
                 }
             },
             itemPlacer = remember(isYearly, periodDays) {
                 HorizontalAxis.ItemPlacer.aligned(
-                    spacing = { if (isYearly) 1 else maxOf(7, (periodDays / 4)) },
+                    spacing = { if (isYearly) 1 else 7 },
                     addExtremeLabelPadding = true
                 )
             }
@@ -528,14 +562,42 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("Fatigue (%)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (exerciseName != null) "Fatigue — $exerciseName" else "Fatigue (%)",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Distance from all-time PR",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
                 CartesianChartHost(
                     chart = rememberCartesianChart(
                         rememberLineCartesianLayer(
                             lineProvider = series(
+                                // Series 0: Fatigue data
                                 LineCartesianLayer.rememberLine(
                                     fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
                                     stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+                                ),
+                                // Series 1: Warning threshold (3%)
+                                LineCartesianLayer.rememberLine(
+                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFEAB308).copy(alpha = 0.5f))),
+                                    stroke = LineCartesianLayer.LineStroke.dashed(
+                                        thickness = 1.dp,
+                                        dashLength = 4.dp,
+                                        gapLength = 4.dp
+                                    )
+                                ),
+                                // Series 2: Critical threshold (7%)
+                                LineCartesianLayer.rememberLine(
+                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFE53935).copy(alpha = 0.5f))),
+                                    stroke = LineCartesianLayer.LineStroke.dashed(
+                                        thickness = 1.dp,
+                                        dashLength = 4.dp,
+                                        gapLength = 4.dp
+                                    )
                                 )
                             ),
                             rangeProvider = rangeProvider
@@ -556,12 +618,13 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
         }
     }
 
-    @Composable
-    private fun VolumeCard(
-        uiState: AnalyticsUiState,
-        volumeModelProducer: CartesianChartModelProducer,
-        modifier: Modifier = Modifier
-    ) {
+@Composable
+private fun VolumeCard(
+    uiState: AnalyticsUiState,
+    volumeModelProducer: CartesianChartModelProducer,
+    exerciseName: String? = null,
+    modifier: Modifier = Modifier
+) {
         val isMonthly = uiState.selectedPeriod.weeks >= 52
         val periodDays = uiState.selectedPeriod.weeks * 7
 
@@ -629,9 +692,15 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = "Volume",
+                    text = if (exerciseName != null) "Volume — $exerciseName" else "Volume",
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Text(
+                    text = "Weekly tonnage (completed sets)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
                 CartesianChartHost(
                     chart = rememberCartesianChart(

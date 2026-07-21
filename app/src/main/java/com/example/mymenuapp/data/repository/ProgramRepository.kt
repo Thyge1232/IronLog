@@ -17,25 +17,21 @@ import javax.inject.Singleton
 @Singleton
 class ProgramRepository @Inject constructor(
     private val programDao: ProgramDao,
-    private val db: AppDatabase // ✅ INJECTER AppDatabase for withTransaction
+    private val db: AppDatabase
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
-    // Vi retter funktionen til at returnere de genererede ID'er race-frit
     suspend fun saveFullProgram(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
     ): Pair<Long, List<Pair<Long, List<Long>>>> = withContext(Dispatchers.IO) {
         db.withTransaction {
-            // 1. Upsert program (Brug @Insert(onConflict = REPLACE) i ProgramDao)
             val programId = programDao.insertProgram(program)
 
-            // 2. Slet gamle dage/slots (hvis det rediteres et eksisterende program)
             if (program.id > 0) {
                 programDao.deleteDaysByProgramId(programId)
             }
 
-            // 3. Insert dage og slots, saml ID'er
             val resultIds = daysWithSlots.map { (day, slots) ->
                 val dayId = programDao.insertDay(day.copy(programId = programId))
                 val slotIds = if (slots.isEmpty()) emptyList()
@@ -64,9 +60,4 @@ class ProgramRepository @Inject constructor(
             programDao.getSlotsForDaySync(dayId)
         }
 
-    suspend fun updateAutoSyncToggle(programId: Long, enabled: Boolean) {
-        withContext(Dispatchers.IO) {
-            programDao.updateAutoSyncToggleDirect(programId, enabled)
-        }
-    }
 }
