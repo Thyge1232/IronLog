@@ -7,7 +7,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToInt
 
 @Singleton
 class AiReportEngine @Inject constructor() {
@@ -36,10 +35,7 @@ class AiReportEngine @Inject constructor() {
     ): Pair<String, Int> {
         val builder = StringBuilder()
 
-        // 1. SYSTEM INSTRUCTIONS
-        builder.appendLine("### SYSTEM INSTRUCTIONS\nYou are a world-class strength coach. Analyze provided data strictly. Treat (est. RPE9) as historical approximations.\n")
 
-        // 2. PROGRAM CONTEXT
         // PROGRAM CONTEXT (udvidet med split)
         if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
             builder.appendLine("### ACTIVE PROGRAM")
@@ -57,6 +53,13 @@ class AiReportEngine @Inject constructor() {
         if (weeklyVolume.isNotEmpty() && MetricType.VOLUME in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Hard Sets vs Targets)")
             builder.appendLine("> Weighted: Primary (1.0), Secondary (0.5)")
+            if (muscleTargets.isNotEmpty()) {
+                val targetStr = muscleTargets.entries
+                    .filter { it.value > 0 }
+                    .sortedByDescending { it.value }
+                    .joinToString(", ") { "${it.key}: ${it.value} sets" }
+                builder.appendLine("> Weekly Targets: $targetStr")
+            }
             weeklyVolume.toSortedMap().forEach { (key, data) ->
                 val year = key / 100
                 val week = key % 100
@@ -74,58 +77,69 @@ class AiReportEngine @Inject constructor() {
 
         // 4. TRAINING LOG
         val globalMaxMap = calculateGlobalMax(workouts)
-        builder.appendLine("### TRAINING LOG")
-        workouts.forEach { w ->
-            val hasCompletedWork = w.exercises.any { it.sets.any { s -> s.isCompleted } }
-            if (!hasCompletedWork) return@forEach
+        if (config.granularity != Granularity.INSIGHT) {
+            builder.appendLine("### TRAINING LOG")
+            workouts.forEach { w ->
+                val hasCompletedWork = w.exercises.any { it.sets.any { s -> s.isCompleted } }
+                if (!hasCompletedWork) return@forEach
 
-            builder.appendLine("## ${w.workout.scheduledDate.format(dateFormatter)}")
+                builder.appendLine("## ${w.workout.scheduledDate.format(dateFormatter)}")
 
-            // Conditional Recovery Info
-            if (MetricType.RECOVERY in config.includedMetrics) {
-                val parts = listOfNotNull(
-                    w.workout.sleepQuality?.let { "Sleep: $it/5" },
-                    w.workout.lifeStress?.let { "Stress: $it/5" },
-                    w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" }
-                )
-                if (parts.isNotEmpty()) {
-                    builder.appendLine(" > Recovery: ${parts.joinToString(", ")}")
-                } else {
-                    // ✅ FIX: Eksplicit advarsel så AI'en ikke antager normal recovery
-                    builder.appendLine(" > Recovery: NOT LOGGED (apply caution to volume/intensity recommendations)")
-                }
-            }
-
-            w.exercises.forEach { ex ->
-                val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
-                val validSets = ex.sets.filter {
-                    it.isCompleted && (it.weight >= (exMax * 0.4) || it.weight == 0.0 || exMax < 15.0)
-                }
-
-                if (validSets.isNotEmpty()) {
-                    builder.append("- ${ex.exerciseName}: ")
-                    val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
-                    val setStrings = grouped.map { (key, list) ->
-                        val (weight, reps, rpe) = key
-
-                        val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
-
-                        val e1rmStr = when {
-                            rpe != null -> " (e1RM: ${e1rm.fmt()})"
-                            reps in 5..12 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
-                            else -> "" // Ingen e1RM visning for very high reps eller 1-rep max uden RPE
-                        }
-
-                        val prefix = if (list.size > 1) "${list.size}x " else ""
-
-                        val rpeDisplay = rpe?.fmt() ?: "N/A"
-                        "$prefix${weight.fmt()}kg×$reps @$rpeDisplay$e1rmStr"
+                // Conditional Recovery Info
+                if (MetricType.RECOVERY in config.includedMetrics) {
+                    val parts = listOfNotNull(
+                        w.workout.sleepQuality?.let { "Sleep: $it/5" },
+                        w.workout.lifeStress?.let { "Stress: $it/5" },
+                        w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" }
+                    )
+                    if (parts.isNotEmpty()) {
+                        builder.appendLine(" > Recovery: ${parts.joinToString(", ")}")
+                    } else {
+                        // ✅ FIX: Eksplicit advarsel så AI'en ikke antager normal recovery
+                        builder.appendLine(" > Recovery: NOT LOGGED (apply caution to volume/intensity recommendations)")
                     }
-                    builder.append(setStrings.joinToString(", "))
-                    builder.appendLine()
                 }
+
+                w.exercises.forEach { ex ->
+                    val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
+                    val validSets = ex.sets.filter {
+                        it.isCompleted && (it.weight >= (exMax * 0.4) || it.weight == 0.0 || exMax < 15.0)
+                    }
+
+                    if (validSets.isNotEmpty()) {
+                        builder.append("- ${ex.exerciseName}: ")
+                        val setStrings = if (config.granularity == Granularity.RAW) {
+                            validSets.map { set ->
+                                val e1rm = OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
+                                val e1rmStr = when {
+                                    set.rpe != null -> " (e1RM: ${e1rm.fmt()})"
+                                    set.reps in 5..12 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
+                                    else -> ""
+                                }
+                                val rpeDisplay = set.rpe?.fmt() ?: "N/A"
+                                "${set.weight.fmt()}kg×${set.reps} @$rpeDisplay$e1rmStr"
+                            }
+                        } else {
+                            val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
+                            grouped.map { (key, list) ->
+                                val (weight, reps, rpe) = key
+                                val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
+                                val e1rmStr = when {
+                                    rpe != null -> " (e1RM: ${e1rm.fmt()})"
+                                    reps in 5..12 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
+                                    else -> ""
+                                }
+                                val prefix = if (list.size > 1) "${list.size}x " else ""
+                                val rpeDisplay = rpe?.fmt() ?: "N/A"
+                                "$prefix${weight.fmt()}kg×$reps @$rpeDisplay$e1rmStr"
+                            }
+                        }
+                        builder.append(setStrings.joinToString(", "))
+                        builder.appendLine()
+                    }
+                }
+                builder.appendLine()
             }
-            builder.appendLine()
         }
         Log.d("AiReport", "Strength trend IDs: ${config.strengthTrendExerciseIds}")
         // 5. STRENGTH TRENDS

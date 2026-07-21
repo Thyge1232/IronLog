@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -86,7 +85,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
-import com.example.mymenuapp.domain.BlockType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
@@ -306,6 +304,7 @@ fun UnifiedSetRow(
     val haptic = LocalHapticFeedback.current
     val outlineColorDim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
     val weightText = remember(set.weight) { formatWeight(set.weight) }
+    val repsText = remember(set.reps) { set.reps.toString() }
     val rpeText = remember(set.rpe) { set.rpe?.let { formatRpe(it) } ?: "-" }
     val isCompleted = set.isCompleted
     val rowAlpha by animateFloatAsState(
@@ -397,19 +396,18 @@ fun UnifiedSetRow(
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
 
                 SwipeAdjustCell(
-                    currentValue = set.rpe?.toDouble() ?: 0.0,
+                    currentValue = set.reps.toDouble(),
                     activeInputFlow = activeInputFlow,
                     setId = set.id,
                     adjustType = AdjustType.REPS,
-                    fallbackText = rpeText,
+                    fallbackText = repsText,
                     isCompleted = isCompleted,
                     modifier = Modifier.weight(0.25f),
                     step = 1.0,
                     targetValue = targetReps?.toDouble(),
                     onCommit = { newValue -> onUpdateSet(set.weight, newValue.toInt(), set.rpe) },
-                    onTap = { onCellTap(AdjustType.RPE, rpeText) }
+                    onTap = { onCellTap(AdjustType.REPS, repsText) }
                 )
-
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
 
                 SwipeAdjustCell(
@@ -443,7 +441,7 @@ fun SwipeAdjustCell(
     targetValue: Double? = null,
     minValue: Double = 0.0,
     maxValue: Double = Double.MAX_VALUE,
-    onCommit: (Double) -> Unit, // 🚀 ÆNDRET: Sender final værdi ved slip
+    onCommit: (Double) -> Unit,
     onTap: () -> Unit,
     onLongPress: (() -> Unit)? = null
 ) {
@@ -469,7 +467,6 @@ fun SwipeAdjustCell(
 
     LaunchedEffect(currentValue) { if (!isDragging) rememberedValue = currentValue }
 
-    // 🚀 FIX: Korrekt formatering baseret på AdjustType (ikke kun formatWeight)
     val displayText = when {
         showPlaceholder -> if (adjustType == AdjustType.WEIGHT) formatWeight(targetValue!!) else targetValue!!.toInt().toString()
         isDragging -> when (adjustType) {
@@ -481,7 +478,6 @@ fun SwipeAdjustCell(
         else -> fallbackText
     }
 
-    // 🚀 DOMAIN RULE: Hårdt loft på RPE = 10.0
     val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
 
     Box(
@@ -617,63 +613,6 @@ fun EmptyStateLayout(
     }
 }
 
-@Composable
-private fun AdvanceWeekButton(
-    periodization: ProgramPeriodization?,
-    onAdvanceWeek: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    if (periodization == null) return
-    val isLastWeek = when (periodization.blockType) {
-        BlockType.ACCUMULATION -> periodization.weekInBlock == 4; BlockType.INTENSIFICATION -> periodization.weekInBlock == 3; BlockType.PEAK -> periodization.weekInBlock == 3; BlockType.DELOAD -> true
-    }
-    val buttonText = if (isLastWeek) {
-        when (periodization.blockType) {
-            BlockType.ACCUMULATION -> "Next Block: Intensification →"
-            BlockType.INTENSIFICATION -> "Next Block: Peak →"
-            BlockType.PEAK -> "Next Block: Deload →"
-            BlockType.DELOAD -> "New Mesocycle: Accumulation →"
-        }
-    } else "Next Week: ${periodization.blockType.displayName} Wk ${periodization.weekInBlock + 1} →"
-    val containerColor =
-        if (isLastWeek) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer
-    Surface(
-        onClick = onAdvanceWeek,
-        color = containerColor,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = buttonText,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                if (!isLastWeek) {
-                    val nextConfig =
-                        periodization.blockType.weekConfig(periodization.weekInBlock + 1); Text(
-                        text = "RPE ${nextConfig.baseRpe} · Vol ${(nextConfig.volumeMultiplier * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
-    }
-}
 
 
 @OptIn(ExperimentalMaterial3Api::class)

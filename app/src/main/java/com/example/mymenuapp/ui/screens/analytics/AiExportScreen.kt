@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -68,7 +69,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import java.time.LocalDate
 
@@ -99,13 +100,12 @@ fun AiExportScreen(
     onBack: () -> Unit,
     viewModel: AiExportViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var showAdvanced by remember { mutableStateOf(false) }
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
 
-    // ✅ FIX: Context-Leak & Robust Intent Handling
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -259,7 +259,31 @@ fun AiExportScreen(
         )
     }
 
-    // ✅ FIX: Inline ModalBottomSheet for at undgå 'title' parameter fejl og sikre animationer
+    if (uiState.showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissPrivacyDialog() },
+            title = { Text("Data Privacy", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Your training data (sets, weights, RPE, recovery metrics) will be " +
+                            "formatted into a text prompt and shared with an external AI service. " +
+                            "No data leaves your device until you explicitly share it."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.acceptPrivacy() }) {
+                    Text("Accept & Continue", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissPrivacyDialog() }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+
     if (showFullPrompt) {
         ModalBottomSheet(
             onDismissRequest = { showFullPrompt = false },
@@ -406,8 +430,10 @@ private fun AiExportExercisePickerSheet(
             }
 
             // Filtered list
-            val filtered = uiState.availableExercises.filter {
-                it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
+            val filtered = remember(uiState.availableExercises, uiState.exerciseSearchQuery) {
+                uiState.availableExercises.filter {
+                    it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
+                }
             }
 
             if (filtered.isEmpty()) {
@@ -618,9 +644,12 @@ private fun TokenAndPreviewSection(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
+                val truncatedPreview = remember(previewText) {
+                    previewText.take(500) + if (previewText.length > 500) "..." else ""
+                }
                 SelectionContainer {
                     Text(
-                        text = previewText.take(500) + if (previewText.length > 500) "..." else "",
+                        text = truncatedPreview,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 200.dp),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
@@ -664,13 +693,13 @@ private fun BottomExportActions(
 
 @Composable
 private fun PeriodPresetsRow(currentRange: Pair<LocalDate, LocalDate>?, onSelect: (LocalDate, LocalDate) -> Unit) {
-    val presets = remember {
-        val now = LocalDate.now()
+    val today = LocalDate.now()
+    val presets = remember(today) {
         listOf(
-            "7 dage" to (now.minusDays(7) to now),
-            "4 uger" to (now.minusWeeks(4) to now),
-            "12 uger" to (now.minusWeeks(12) to now),
-            "YTD" to (now.withDayOfYear(1) to now),
+            "7 days" to (today.minusDays(7) to today),
+            "4 weeks" to (today.minusWeeks(4) to today),
+            "12 weeks" to (today.minusWeeks(12) to today),
+            "YTD" to (today.withDayOfYear(1) to today),
         )
     }
 

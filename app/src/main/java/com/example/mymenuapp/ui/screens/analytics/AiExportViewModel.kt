@@ -22,6 +22,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,15 +58,6 @@ data class ExerciseWithSetsManual(
     val sets: List<SetInput>
 )
 
-private data class LoadDataResult(
-    val workoutsForUi: List<WorkoutWithExercisesAndSetsManual>,
-    val availableOptions: List<ExerciseOption>,
-    val weeklyVolume: Map<Int, WeeklyVolumeData>,
-    val extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>?,
-    val extendedFrequencyWeeks: Map<Int, List<LocalDate>>,
-    val programContext: AiReportEngine.ActiveProgramContext?,
-    val validSavedIds: Set<Long>
-)
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
@@ -114,15 +106,17 @@ class AiExportViewModel @Inject constructor(
 
 
     init {
-        // 1. Kør første load synkront for at undgå 400ms forsinkelse ved koldstart
+        viewModelScope.launch {
+            val prefs = userPrefsRepository.userPreferencesFlow.first()
+            _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
+        }
         loadData(getDefaultDateRange())
 
-        // 2. Overvåg fremtidige ændringer
         viewModelScope.launch {
             _uiState
                 .map { it.config.dateRange }
                 .distinctUntilChanged()
-                .drop(1) // ✅ FIX: Ignorerer den første emission (null/default), som allerede er loadet ovenfor
+                .drop(1)
                 .debounce(400)
                 .collect { range ->
                     loadData(range ?: getDefaultDateRange())
@@ -204,10 +198,19 @@ class AiExportViewModel @Inject constructor(
             try {
                 // Room-kald kører allerede på IO dispatcher internt
                 val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(range.first, range.second)
-
                 val allBaseIds = aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
-                val exerciseLookup = exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id }
 
+                val now = LocalDate.now()
+                val frequencyEnd = range.second
+                val frequencyStart = minOf(range.first, now.minusWeeks(8))
+
+                val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
+                val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
+                val frequencyDeferred = async(Dispatchers.IO) { analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd) }
+                val activeProgramDeferred = async(Dispatchers.IO) { trainingProgramRepository.getActiveProgramFlow().first() }
+                val baselineTargetsDeferred = async(Dispatchers.IO) { targetRepository.getAllTargetsFlow().first() }
+
+                val exerciseLookup = exerciseLookupDeferred.await()
                 val sessionCountMap = mutableMapOf<Long, Int>()
                 aggregates.forEach { w ->
                     w.exercises.map { it.exercise.exerciseId }.distinct().forEach { id ->
@@ -270,20 +273,15 @@ class AiExportViewModel @Inject constructor(
                     }
                 }
 
-                val savedIds = userPrefsRepository.getAiSelectedExercises().first()
+                val savedIds = savedIdsDeferred.await()
                 val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
-                val now = LocalDate.now()
                 val trendStart = minOf(range.first, now.minusWeeks(4))
-
                 val extendedTrendData = if (validSavedIds.isNotEmpty()) {
                     analyticsRepository.getExtended1RMTrendData(validSavedIds, trendStart, range.second)
                 } else null
+                latestExtendedTrendData = extendedTrendData
 
-                val frequencyEnd = range.second
-                val frequencyStart = minOf(range.first, now.minusWeeks(8))
-                val extendedFrequencyDays = withContext(Dispatchers.IO) {
-                    analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd)
-                }
+                val extendedFrequencyDays = frequencyDeferred.await()
 
                 // ✅ FIX 2: Pad missing weeks to prevent statistical bias (De "Forsvundne Uger")
                 val groupedDays = extendedFrequencyDays.groupBy { d ->
@@ -302,9 +300,7 @@ class AiExportViewModel @Inject constructor(
                 }
                 cachedFrequencyData = paddedFrequencyWeeks
 
-                val activeProgram = withContext(Dispatchers.IO) {
-                    trainingProgramRepository.getActiveProgramFlow().first()
-                }
+                val activeProgram = activeProgramDeferred.await()
                 val programContext = activeProgram?.let { program ->
                     val splitDesc = cachedSplitDescription?.takeIf { cachedSplitProgramId == program.id }
                         ?: run {
@@ -327,10 +323,7 @@ class AiExportViewModel @Inject constructor(
                     )
                 }
 
-                // ✅ FIX 1: Hent og beregn effektive volumen-targets (Kontekst-blindhed)
-                val baselineTargets = withContext(Dispatchers.IO) {
-                    targetRepository.getAllTargetsFlow().first()
-                }
+                val baselineTargets = baselineTargetsDeferred.await()
                 val volumeMultiplier = programContext?.blockType?.weekConfig(programContext.week)?.volumeMultiplier ?: 1.0f
                 val effectiveTargets = com.example.mymenuapp.data.models.MuscleGroup.entries.associateWith { muscle ->
                     val baseline = baselineTargets[muscle] ?: 12 // Fallback default
@@ -347,12 +340,6 @@ class AiExportViewModel @Inject constructor(
                     isLoading = false
                 )}
 
-                // Sync kun config hvis der er en reel ændring
-                val currentIds = _uiState.value.config.strengthTrendExerciseIds
-                if (currentIds != validSavedIds && validSavedIds.isNotEmpty()) {
-                    updateConfig { it.copy(strengthTrendExerciseIds = validSavedIds) }
-                }
-
                 scheduleGeneration()
             } catch (e: CancellationException) {
                 throw e
@@ -367,31 +354,29 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
     // CSV GENERERING – STREAMING TIL FIL (OOM‑SIKKER)
     // ----------------------------------------------------------------------
-    private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File {
+    private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(Dispatchers.IO) {
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
         val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
             .associate { it.id to it.name }
-
         val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
             writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,painLevel,painLocation,note\n")
             allRows.forEach { row -> writer.write(buildCsvLine(row, nameMap)) }
         }
-        return csvFile
+        csvFile
     }
-    // Ikke længere suspend — kun map-opslag
     private fun buildCsvLine(row: WorkoutExerciseSetJoin, nameMap: Map<Long, String>): String {
         val exerciseName = nameMap[row.baseExerciseId] ?: "Ex${row.baseExerciseId}"
         return buildString {
             append("${row.scheduledDate},")
             append(escapeCsv(exerciseName)); append(',')
-            append("${row.setNumber},")
-            append("${row.weight},")
-            append("${row.reps},")
+            append("${row.setNumber ?: ""},")
+            append("${row.weight ?: ""},")
+            append("${row.reps ?: ""},")
             append("${row.rpe ?: ""},")
-            append("${row.estimated1RM},")
-            append("${row.volume},")
+            append("${row.estimated1RM ?: ""},")
+            append("${row.volume ?: ""},")
             append("${row.sleepQuality ?: ""},")
             append("${row.lifeStress ?: ""},")
             append("${row.sessionFatigueRating ?: ""},")
@@ -464,29 +449,26 @@ class AiExportViewModel @Inject constructor(
 
 
     fun onShareCsvClicked() = guardPrivacy {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            try {
-                val config = _uiState.value.config
-                val range = config.dateRange ?: getDefaultDateRange()
-                val csvFile = generateCsvToFile(range.first, range.second)
-
-                val uri = FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    csvFile
-                )
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/csv"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Export CSV"))
-            } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = e.message, isLoading = false) }
-            } finally {
-                _uiState.update { it.copy(isLoading = false) }
+        _uiState.update { it.copy(isLoading = true) }
+        try {
+            val config = _uiState.value.config
+            val range = config.dateRange ?: getDefaultDateRange()
+            val csvFile = generateCsvToFile(range.first, range.second)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                csvFile
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            context.startActivity(Intent.createChooser(shareIntent, "Export CSV"))
+        } catch (e: Exception) {
+            _uiState.update { it.copy(errorMessage = e.message, isLoading = false) }
+        } finally {
+            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
@@ -526,8 +508,16 @@ class AiExportViewModel @Inject constructor(
         updateConfig { it.copy(outputMode = mode) }
     }
 
-    // ----------------------------------------------------------------------
-    // PRIVACY DIALOG
-    // ----------------------------------------------------------------------
 
+    fun acceptPrivacy() {
+        _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false) }
+        viewModelScope.launch {
+            userPrefsRepository.setHasSeenAiDisclaimer(true)
+        }
+    }
+
+    fun dismissPrivacyDialog() {
+        _uiState.update { it.copy(showPrivacyDialog = false) }
+    }
 }
+

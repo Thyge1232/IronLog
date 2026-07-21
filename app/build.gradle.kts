@@ -55,20 +55,29 @@ kotlin {
     }
 }
 
+configurations.all {
+    resolutionStrategy {
+        force("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+        force("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+        force("androidx.lifecycle:lifecycle-common:2.8.7")
+        force("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7")
+        force("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    }
+}
+
 dependencies {
-    // BOM - Denne styrer versionerne for alle compose-biblioteker
+    // BOM
     implementation(platform(libs.androidx.compose.bom))
-// I build.gradle.kts
-     implementation("sh.calvin.reorderable:reorderable:3.0.0")
+
+    // Eksterne libs
+    implementation("sh.calvin.reorderable:reorderable:3.0.0")
     implementation("com.patrykandpatrick.vico:compose:2.1.3")
     implementation("com.patrykandpatrick.vico:core:2.1.3")
     implementation("com.patrykandpatrick.vico:compose-m3:2.1.3")
     implementation("com.google.accompanist:accompanist-systemuicontroller:0.34.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
 
-
-
-
-    // Core & UI
+    // Core & UI (Ryddet op for duplikerede libs.* og strings)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -80,19 +89,12 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.runtime)
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
     // Data & Serialization
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.foundation.layout)
-    implementation(libs.androidx.compose.ui.text)
-    implementation(libs.androidx.ui.text)
-    implementation(libs.androidx.compose.runtime.annotation)
-    implementation(libs.androidx.foundation)
-
+    implementation("androidx.appcompat:appcompat:1.7.0")
 
     // Room Database
     val roomVersion = "2.6.1"
@@ -105,7 +107,6 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
     // Testing & Debug
     testImplementation(libs.junit)

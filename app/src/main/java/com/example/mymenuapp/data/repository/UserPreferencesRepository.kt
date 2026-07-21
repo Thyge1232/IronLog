@@ -125,8 +125,10 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun setTimerSoundEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[TIMER_SOUND_ENABLED_KEY] = enabled }
+    suspend fun setHasSeenAiDisclaimer(seen: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[HAS_SEEN_AI_DISCLAIMER_KEY] = seen
+        }
     }
 
 
