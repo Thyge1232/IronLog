@@ -46,7 +46,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -89,7 +88,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import java.time.LocalDate
 
-// ✅ OPTIMERING: Cache enum entries for at undgå GC-tryk ved recomposition
 private val COACHING_FOCUSES = AiCoachingFocus.entries
 private val GRANULARITIES = Granularity.entries
 private val METRIC_TYPES = MetricType.entries
@@ -103,7 +101,7 @@ fun AiExportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var showAdvanced by remember { mutableStateOf(false) }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -135,12 +133,7 @@ fun AiExportScreen(
             Column {
                 CompactIndustrialTopBar(
                     title = "AI COACH STUDIO",
-                    onBack = onBack,
-                    actions = {
-                        IconButton(onClick = { /* Settings */ }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Default.Settings, "Settings", modifier = Modifier.size(20.dp))
-                        }
-                    }
+                    onBack = onBack
                 )
                 AnimatedVisibility(
                     visible = uiState.isLoading,
@@ -169,19 +162,6 @@ fun AiExportScreen(
             // 1. Output Mode & Period
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = uiState.config.outputMode == OutputMode.PROMPT,
-                            onClick = { viewModel.setOutputMode(OutputMode.PROMPT) },
-                            label = { Text("Prompt") }
-                        )
-                        FilterChip(
-                            selected = uiState.config.outputMode == OutputMode.CSV,
-                            onClick = { viewModel.setOutputMode(OutputMode.CSV) },
-                            label = { Text("CSV") }
-                        )
-                    }
-
                     Text("Period", style = MaterialTheme.typography.labelMedium)
                     PeriodPresetsRow(uiState.config.dateRange) { start, end ->
                         viewModel.setCustomDateRange(start, end)
@@ -230,7 +210,8 @@ fun AiExportScreen(
                     AdvancedOptionsContent(
                         config = uiState.config,
                         onGranularityChange = { viewModel.setGranularity(it) },
-                        onMetricToggle = { viewModel.toggleMetric(it) }
+                        onMetricToggle = { viewModel.toggleMetric(it) },
+                        onLocaleChange = { viewModel.setLocale(it) }
                     )
                 }
             }
@@ -239,7 +220,7 @@ fun AiExportScreen(
             item {
                 TokenAndPreviewSection(
                     tokenCount = uiState.tokenCount,
-                    previewText = if (uiState.config.outputMode == OutputMode.PROMPT) uiState.generatedPrompt else uiState.generatedCsv,
+                    previewText = uiState.generatedPrompt,
                     onShowFull = { showFullPrompt = true }
                 )
             }
@@ -296,14 +277,14 @@ fun AiExportScreen(
                     .padding(bottom = 24.dp)
             ) {
                 Text(
-                    text = if (uiState.config.outputMode == OutputMode.CSV) "Full CSV" else "Full AI Prompt",
+                    text = "Full AI Prompt",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(12.dp))
                 SelectionContainer {
                     Text(
-                        text = if (uiState.config.outputMode == OutputMode.PROMPT) uiState.generatedPrompt else uiState.generatedCsv,
+                        text = uiState.generatedPrompt,
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
@@ -327,7 +308,9 @@ private fun TrendExerciseSection(
     onManageClick: () -> Unit,
     onRemove: (Long) -> Unit
 ) {
-    val selectedEx = availableExercises.filter { it.id in selectedIds }
+    val selectedEx = remember(availableExercises, selectedIds) {
+        availableExercises.filter { it.id in selectedIds }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -585,9 +568,22 @@ private fun AdvancedOptionsToggle(expanded: Boolean, onToggle: () -> Unit) {
 private fun AdvancedOptionsContent(
     config: ExportConfig,
     onGranularityChange: (Granularity) -> Unit,
-    onMetricToggle: (MetricType) -> Unit
+    onMetricToggle: (MetricType) -> Unit,
+    onLocaleChange: (PromptLocale) -> Unit
 ) {
     Column(modifier = Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column {
+            Text("Response Language", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PromptLocale.entries.forEach { locale ->
+                    FilterChip(
+                        selected = config.locale == locale,
+                        onClick = { onLocaleChange(locale) },
+                        label = { Text(locale.name) }
+                    )
+                }
+            }
+        }
         Column {
             Text("Data Granularity", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -684,8 +680,8 @@ private fun BottomExportActions(
             Button(onClick = onChatGpt, enabled = !isLoading, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.OpenInBrowser, null); Spacer(Modifier.width(4.dp)); Text("ChatGPT")
             }
-            IconButton(onClick = onCsv, enabled = !isLoading) {
-                Icon(Icons.Default.FileDownload, null)
+            OutlinedButton(onClick = onCsv, enabled = !isLoading, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(4.dp)); Text("CSV")
             }
         }
     }

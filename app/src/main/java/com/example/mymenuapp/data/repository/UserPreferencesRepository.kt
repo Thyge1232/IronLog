@@ -45,8 +45,6 @@ class UserPreferencesRepository @Inject constructor(
     private val NEXT_WORKOUT_INDEX_KEY = intPreferencesKey("next_workout_index")
     private val HAS_SEEN_AI_DISCLAIMER_KEY = booleanPreferencesKey("has_seen_ai_disclaimer")
     private val BARBELL_WEIGHT_KEY = doublePreferencesKey("barbell_weight")
-    private val ANALYTICS_BASELINE_ACTIVE = booleanPreferencesKey("analytics_baseline_active")
-    private val ANALYTICS_BASELINE_DATE = longPreferencesKey("analytics_baseline_date") // epoch day
     private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
@@ -132,29 +130,12 @@ class UserPreferencesRepository @Inject constructor(
     }
 
 
-    fun analyticsBaselineActive(): Flow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[ANALYTICS_BASELINE_ACTIVE] ?: false
-    }
-
-    suspend fun setAnalyticsBaselineActive(active: Boolean) {
-        context.dataStore.edit { prefs ->
-            prefs[ANALYTICS_BASELINE_ACTIVE] = active
-            if (active && prefs[ANALYTICS_BASELINE_DATE] == null) {
-                prefs[ANALYTICS_BASELINE_DATE] = LocalDate.now().toEpochDay()
-            }
-            // Fjern IKKE datoen ved deaktivering
-        }
-    }
 
 
 
 
 
-    suspend fun getAnalyticsBaselineDate(): LocalDate? =
-        context.dataStore.data
-            .map { it[ANALYTICS_BASELINE_DATE] }
-            .first()
-            ?.let { LocalDate.ofEpochDay(it) }
+
 
 
 

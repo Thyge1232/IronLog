@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
@@ -61,7 +62,6 @@ data class ExerciseWithSetsManual(
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
-    data class ShareCsv(val csvContent: String) : ExportEvent()
 }
 
 data class AiExportUiState(
@@ -74,7 +74,6 @@ data class AiExportUiState(
     val config: ExportConfig = ExportConfig(),
     val workouts: List<WorkoutWithExercisesAndSetsManual> = emptyList(),
     val generatedPrompt: String = "",
-    val generatedCsv: String = "",
     val tokenCount: Int = 0,
     val showPrivacyDialog: Boolean = false,
     val hasAcceptedPrivacy: Boolean = false,
@@ -110,7 +109,9 @@ class AiExportViewModel @Inject constructor(
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
         }
-        loadData(getDefaultDateRange())
+        val defaultRange = getDefaultDateRange()
+        _uiState.update { it.copy(config = it.config.copy(dateRange = defaultRange)) }
+        loadData(defaultRange)
 
         viewModelScope.launch {
             _uiState
@@ -326,7 +327,7 @@ class AiExportViewModel @Inject constructor(
                 val baselineTargets = baselineTargetsDeferred.await()
                 val volumeMultiplier = programContext?.blockType?.weekConfig(programContext.week)?.volumeMultiplier ?: 1.0f
                 val effectiveTargets = com.example.mymenuapp.data.models.MuscleGroup.entries.associateWith { muscle ->
-                    val baseline = baselineTargets[muscle] ?: 12 // Fallback default
+                    val baseline = baselineTargets[muscle] ?: getDefaultTarget(muscle)
                     (baseline * volumeMultiplier).roundToInt().coerceIn(2, 36)
                 }
 
@@ -336,7 +337,7 @@ class AiExportViewModel @Inject constructor(
                     weeklyVolumeSummary = weeklyVolume,
                     activeProgramContext = programContext,
                     muscleTargets = effectiveTargets, // ✅ Sendes med til UI state
-                    config = it.config.copy(strengthTrendExerciseIds = validSavedIds),
+                    config = it.config.copy(strengthTrendExerciseIds = validSavedIds, dateRange = range),
                     isLoading = false
                 )}
 
@@ -351,9 +352,7 @@ class AiExportViewModel @Inject constructor(
     }
 
 
-    // ----------------------------------------------------------------------
-    // CSV GENERERING – STREAMING TIL FIL (OOM‑SIKKER)
-    // ----------------------------------------------------------------------
+
     private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(Dispatchers.IO) {
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
         val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
@@ -396,8 +395,7 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    // PROMPT GENERERING (debounced)
-    // ----------------------------------------------------------------------
+
     private fun scheduleGeneration() {
         generateJob?.cancel()
         generateJob = viewModelScope.launch(Dispatchers.Default) {
@@ -407,7 +405,6 @@ class AiExportViewModel @Inject constructor(
                 val currentState = _uiState.value
                 if (currentState.workouts.isNotEmpty()) {
                     val extendedDataSnapshot = latestExtendedTrendData
-
                     val (prompt, tokens) = promptEngine.generatePrompt(
                         workouts = currentState.workouts,
                         config = currentState.config,
@@ -416,27 +413,21 @@ class AiExportViewModel @Inject constructor(
                         extendedTrendData = extendedDataSnapshot,
                         muscleTargets = currentState.muscleTargets
                     )
-
-                    _uiState.update { it.copy(
-                        generatedPrompt = prompt,
-                        tokenCount = tokens,
-                        isGenerating = false
-                    )}
+                    _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
+                } else {
+                    _uiState.update { it.copy(generatedPrompt = "", tokenCount = 0) }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("AiExport", "Prompt generation failed", e)
-                _uiState.update { it.copy(
-                    errorMessage = "Prompt generation failed: ${e.message}",
-                    isGenerating = false
-                )}
+                _uiState.update { it.copy(errorMessage = "Prompt generation failed: ${e.message}") }
+            } finally {
+                _uiState.update { it.copy(isGenerating = false) }
             }
         }
     }
-    // ----------------------------------------------------------------------
-    // EXPORT HANDLERS
-    // ----------------------------------------------------------------------
+
     fun onSharePromptClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
         _events.tryEmit(ExportEvent.SharePrompt(prompt))
@@ -504,9 +495,11 @@ class AiExportViewModel @Inject constructor(
         updateConfig { it.copy(granularity = granularity) }
     }
 
-    fun setOutputMode(mode: OutputMode) {
-        updateConfig { it.copy(outputMode = mode) }
+    fun setLocale(locale: PromptLocale) {
+        updateConfig { it.copy(locale = locale) }
     }
+
+
 
 
     fun acceptPrivacy() {

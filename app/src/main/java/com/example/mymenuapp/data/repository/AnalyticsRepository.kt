@@ -201,47 +201,6 @@ class AnalyticsRepository @Inject constructor(
 
 
 
-    suspend fun compareToBaseline(
-        baselineDate: LocalDate,
-        exerciseId: Long? = null
-    ): PeriodComparison {
-        val now = LocalDate.now()
-
-        if (baselineDate.isAfter(now) || baselineDate.isAfter(now.minusDays(14))) {
-            return comparePeriods(currentWeeks = 4, previousWeeks = 4)
-        }
-
-        val baselineDuration = 4L  // uger – fast vindue
-        val current = analyticsDao.getPeriodSummary(baselineDate, now)
-            ?: PeriodSummaryStats.zero()
-        val previousStart = baselineDate.minusWeeks(baselineDuration)
-        val previous = analyticsDao.getPeriodSummary(previousStart, baselineDate)
-            ?: PeriodSummaryStats.zero()
-
-        val currentWorkouts = current.workoutCount
-        val previousWorkouts = previous.workoutCount
-        val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
-        val oneRMChange = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
-
-        val stagnationLevel = evaluateStagnationStatus(
-            volumeChange = volumeChange,
-            oneRMChange = oneRMChange,
-            currentWorkouts = currentWorkouts,
-            previousWorkouts = previousWorkouts
-        )
-
-        return PeriodComparison(
-            currentWorkouts = currentWorkouts,
-            previousWorkouts = previousWorkouts,
-            currentVolume = current.totalVolume,
-            previousVolume = previous.totalVolume,
-            volumeChange = volumeChange,
-            frequencyChange = calculatePercentChange(currentWorkouts, previousWorkouts),
-            intensityChange = calculatePercentChange(current.highIntensitySets, previous.highIntensitySets),
-            oneRMChange = oneRMChange,
-            stagnationLevel = stagnationLevel
-        )
-    }
 
 
 

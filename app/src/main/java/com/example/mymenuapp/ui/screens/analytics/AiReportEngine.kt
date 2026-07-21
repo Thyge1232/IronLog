@@ -190,7 +190,7 @@ class AiReportEngine @Inject constructor() {
         }
         builder.appendLine("### TASK\n${config.focus.specificQuestion}")
         val prompt = builder.toString()
-        return prompt to (prompt.length / 3.0).toInt()
+        return prompt to (prompt.length / 4.0).toInt()
 
 
     }
@@ -226,7 +226,7 @@ class AiReportEngine @Inject constructor() {
             buildTrendFromWorkouts(workouts, ids).mapValuesTo(mutableMapOf()) { (_, v) -> v.toList() }
 
         if (!extendedData.isNullOrEmpty()) {
-            extendedData.filterKeys { it in ids }.forEach { (id, points) ->
+            extendedData.filterKeys { ids.isEmpty() || it in ids }.forEach { (id, points) ->
                 fallbackData[id] = points
             }
         }
@@ -277,7 +277,6 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine()
     }
 
-    // Hjælpefunktion til at tjekke om der findes et sæt med faktisk RPE for en given øvelse på en given dato
     private fun isRpeLoggedForExerciseOnDate(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         exerciseId: Long,

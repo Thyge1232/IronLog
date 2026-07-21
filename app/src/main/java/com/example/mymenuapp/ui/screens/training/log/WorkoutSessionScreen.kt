@@ -164,7 +164,7 @@ fun WorkoutSessionScreen(
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .imePadding() // 🔥 Nativ layout-fase håndtering af IME (0% jank)
+                        .imePadding()
                         .padding(bottom = if (activeInput != null) numpadHeight else 16.dp), // Custom numpad offset
                     state = lazyListState,
                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 2.dp),
