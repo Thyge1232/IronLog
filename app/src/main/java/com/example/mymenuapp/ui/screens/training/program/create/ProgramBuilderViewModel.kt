@@ -28,17 +28,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
-import kotlin.random.Random
+import kotlin.math.roundToInt
 
-fun generateTempId() = Random.nextLong(Long.MIN_VALUE, -1L)
+// ─── TEMP ID GENERATOR ──────────────────────────────────────────────────────
+private val tempIdCounter = AtomicLong(-1L)
+fun generateTempId(): Long = tempIdCounter.getAndDecrement()
 
+// ─── UI STATE ───────────────────────────────────────────────────────────────
 data class ProgramBuilderUiState(
     val activeInput: ActiveInputTarget? = null,
     val blockType: BlockType = BlockType.ACCUMULATION,
@@ -85,6 +91,7 @@ data class ExerciseSlotDraft(
     val preferredIncrementKg: Float = 2.5f
 )
 
+// ─── VIEWMODEL ──────────────────────────────────────────────────────────────
 @HiltViewModel
 class ProgramBuilderViewModel @Inject constructor(
     @Named("ironlog_json") private val json: Json,
@@ -102,6 +109,9 @@ class ProgramBuilderViewModel @Inject constructor(
     private var autoSaveJob: Job? = null
     private var lastDeletedExercise: Pair<Long, ExerciseSlotDraft>? = null
 
+    // ✅ FIX 4: Mutex forhindrer race mellem triggerAutoSave() og saveProgramFinal()
+    private val saveMutex = Mutex()
+
     private val _invalidInputEvent = MutableSharedFlow<Unit>()
     val invalidInputEvent = _invalidInputEvent.asSharedFlow()
 
@@ -109,13 +119,18 @@ class ProgramBuilderViewModel @Inject constructor(
     val saveSuccess = _saveSuccess.asSharedFlow()
 
     val jsonParser: Json = json
-    private val _snackbarEvent = MutableSharedFlow<String>()
 
+    // ✅ FIX: Eksponer snackbarEvent public (var kun private før)
+    private val _snackbarEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val snackbarEvent = _snackbarEvent.asSharedFlow()
+
+    // ─── RESET ──────────────────────────────────────────────────────────────
     fun resetForNewProgram() {
         autoSaveJob?.cancel()
         _uiState.value = ProgramBuilderUiState()
     }
 
+    // ─── REORDER ────────────────────────────────────────────────────────────
     fun reorderExerciseByKey(fromSlotId: Long, toSlotId: Long) {
         if (fromSlotId == toSlotId) return
         _uiState.update { state ->
@@ -138,14 +153,22 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
-    fun requestDeleteDay(dayId: Long) { _deleteConfirmDayId.value = dayId }
+    // ─── DELETE DAY ─────────────────────────────────────────────────────────
+    fun requestDeleteDay(dayId: Long) {
+        _deleteConfirmDayId.value = dayId
+    }
+
     fun confirmDeleteDay() {
         val id = _deleteConfirmDayId.value ?: return
         _deleteConfirmDayId.value = null
         removeDay(id)
     }
-    fun cancelDeleteDay() { _deleteConfirmDayId.value = null }
 
+    fun cancelDeleteDay() {
+        _deleteConfirmDayId.value = null
+    }
+
+    // ─── BATCH ADD EXERCISES ────────────────────────────────────────────────
     fun onExercisesBatchSelected(dayId: Long, exerciseIds: List<Long>) {
         viewModelScope.launch {
             val exercises = exerciseRepository.getExercisesByIds(exerciseIds.toSet())
@@ -157,25 +180,28 @@ class ProgramBuilderViewModel @Inject constructor(
                     ExerciseSlotDraft(
                         exerciseId = id,
                         exerciseName = ex.name,
-                        rpe = "%.1f".format(Locale.US, state.blockType.weekConfig(state.weekInBlock).baseRpe),
-                        progressionStrategyJson = createBlockDefaultJsonForWeek(json, "8", state.blockType, state.weekInBlock, ex.preferredIncrementKg),
+                        rpe = "%.1f".format(
+                            Locale.US,
+                            state.blockType.weekConfig(state.weekInBlock).baseRpe
+                        ),
+                        progressionStrategyJson = createBlockDefaultJsonForWeek(
+                            json, "8", state.blockType, state.weekInBlock, ex.preferredIncrementKg
+                        ),
                         progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
                         preferredIncrementKg = ex.preferredIncrementKg
                     )
                 }
                 val updatedDays = state.days.map { day ->
-                    if (day.id == dayId) day.copy(exercises = (day.exercises + newSlots).toImmutableList()) else day
+                    if (day.id == dayId) day.copy(exercises = (day.exercises + newSlots).toImmutableList())
+                    else day
                 }.toImmutableList()
-                state.copy(
-                    days = updatedDays,
-                    isDirty = true,
-                    expandedDayId = dayId
-                )
+                state.copy(days = updatedDays, isDirty = true, expandedDayId = dayId)
             }
             triggerAutoSave()
         }
     }
 
+    // ─── AUTO-SAVE ──────────────────────────────────────────────────────────
     private fun triggerAutoSave() {
         if (!_uiState.value.canSave) return
         if (_uiState.value.originalProgramId != null) return
@@ -196,9 +222,12 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
+    // ─── CELL TAP / NUMPAD ──────────────────────────────────────────────────
     fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
+        // ✅ isFirstKeystroke = true (default): Første tastetryk erstatter cellens værdi
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
     }
+
     fun onToggleAutoSync(enabled: Boolean) {
         _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
         triggerAutoSave()
@@ -206,25 +235,36 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun onNumpadInput(value: String) {
         val target = _uiState.value.activeInput ?: return
-        updateExerciseSlot(target.dayId, target.slotId) { slot ->
+
+        // ✅ FIX 2: autoSave = false — undgå autosave på hvert tastetryk
+        updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { slot ->
             val current = when (target.field) {
                 SlotField.WEIGHT -> slot.weight
                 SlotField.SETS   -> slot.sets
                 SlotField.REPS   -> slot.reps
                 SlotField.RPE    -> slot.rpe
             }
-            val isPresetValue = current.isEmpty() || current == "0" || current == "0.0"
-            val candidate = if (isPresetValue) value else current + value
+
+            // ✅ FIX 1: isFirstKeystroke → første tast erstatter, efterfølgende appender
+            val candidate = if (target.isFirstKeystroke) value else current + value
+
             val isValid = when (target.field) {
-                SlotField.SETS, SlotField.REPS -> candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
-                SlotField.WEIGHT, SlotField.RPE -> candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "."
+                SlotField.SETS, SlotField.REPS ->
+                    candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
+                SlotField.WEIGHT ->
+                    candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "."
+                SlotField.RPE ->
+                    candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "." &&
+                            (candidate.toFloatOrNull() ?: 0f) in 0f..10f
             }
 
             if (isValid) {
-                val shouldShiftToCustom = (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
-                        slot.progressionPreset != ProgressionPreset.NONE &&
-                        slot.progressionPreset != ProgressionPreset.CUSTOM
-                val updatedPreset = if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
+                val shouldShiftToCustom =
+                    (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
+                            slot.progressionPreset != ProgressionPreset.NONE &&
+                            slot.progressionPreset != ProgressionPreset.CUSTOM
+                val updatedPreset =
+                    if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
 
                 when (target.field) {
                     SlotField.WEIGHT -> slot.copy(weight = candidate, progressionPreset = updatedPreset)
@@ -237,44 +277,22 @@ class ProgramBuilderViewModel @Inject constructor(
                 slot
             }
         }
-    }
 
-    fun applyPreset(dayId: Long, slotId: Long, preset: ProgressionPreset) {
-        updateExerciseSlot(dayId, slotId) { slot ->
-            val currentBlock = _uiState.value.blockType
-            val (newJson, newRpe) = when (preset) {
-                ProgressionPreset.BLOCK_DEFAULT -> {
-                    val currentWeekInBlock = _uiState.value.weekInBlock
-                    val rpe = String.format(Locale.US, "%.1f", currentBlock.weekConfig(currentWeekInBlock).baseRpe)
-                    createBlockDefaultJsonForWeek(json, slot.reps, currentBlock, currentWeekInBlock, slot.preferredIncrementKg) to rpe
-                }
-                ProgressionPreset.HIT_STANDARD -> {
-                    val rpe = String.format(Locale.US, "%.1f", 9.0f)
-                    createHitStandardJson(json, slot) to rpe
-                }
-                ProgressionPreset.STRAIGHT_SETS -> {
-                    val rpe = String.format(Locale.US, "%.1f", 8.0f)
-                    createStraightSetsJson(json, slot) to rpe
-                }
-                ProgressionPreset.NONE -> { null to slot.rpe }
-                ProgressionPreset.CUSTOM -> { slot.progressionStrategyJson to slot.rpe }
-            }
-            slot.copy(
-                progressionPreset = preset,
-                progressionStrategyJson = newJson,
-                rpe = newRpe
-            )
+        // ✅ Efter første tastetryk: skift til append-mode
+        if (target.isFirstKeystroke) {
+            _uiState.update { it.copy(activeInput = it.activeInput?.copy(isFirstKeystroke = false)) }
         }
-        triggerAutoSave()
     }
 
     fun onNumpadBackspace() {
         val target = _uiState.value.activeInput ?: return
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
-            val shouldShiftToCustom = (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
-                    slot.progressionPreset != ProgressionPreset.NONE &&
-                    slot.progressionPreset != ProgressionPreset.CUSTOM
-            val updatedPreset = if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
+            val shouldShiftToCustom =
+                (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
+                        slot.progressionPreset != ProgressionPreset.NONE &&
+                        slot.progressionPreset != ProgressionPreset.CUSTOM
+            val updatedPreset =
+                if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
 
             when (target.field) {
                 SlotField.WEIGHT -> slot.copy(weight = slot.weight.dropLast(1))
@@ -285,17 +303,27 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    fun onNumpadDone() { _uiState.update { it.copy(activeInput = null) } }
+    fun onNumpadDone() {
+        _uiState.update { it.copy(activeInput = null) }
+    }
 
     fun onNumpadNext() {
         val current = _uiState.value.activeInput ?: return
         val fields = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
         val nextIndex = (fields.indexOf(current.field) + 1) % fields.size
-        _uiState.update { it.copy(activeInput = current.copy(field = fields[nextIndex])) }
+        _uiState.update {
+            it.copy(
+                activeInput = current.copy(
+                    field = fields[nextIndex],
+                    isFirstKeystroke = true  // ✅ Næste felt starter med "erstat"-adfærd
+                )
+            )
+        }
     }
 
     fun onNumpadContextAdd(target: ActiveInputTarget) { applyStep(target, +1) }
     fun onNumpadContextSub(target: ActiveInputTarget) { applyStep(target, -1) }
+
     fun onSwipeStep(dayId: Long, slotId: Long, field: SlotField, multiplier: Int) {
         applyStep(ActiveInputTarget(dayId, slotId, field), multiplier)
     }
@@ -309,10 +337,12 @@ class ProgramBuilderViewModel @Inject constructor(
         } * multiplier
 
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
-            val shouldShiftToCustom = (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
-                    slot.progressionPreset != ProgressionPreset.NONE &&
-                    slot.progressionPreset != ProgressionPreset.CUSTOM
-            val updatedPreset = if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
+            val shouldShiftToCustom =
+                (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
+                        slot.progressionPreset != ProgressionPreset.NONE &&
+                        slot.progressionPreset != ProgressionPreset.CUSTOM
+            val updatedPreset =
+                if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
 
             when (target.field) {
                 SlotField.SETS -> {
@@ -321,23 +351,73 @@ class ProgramBuilderViewModel @Inject constructor(
                 }
                 SlotField.REPS -> {
                     val current = slot.reps.toFloatOrNull() ?: 0f
-                    slot.copy(reps = (current + step).toInt().coerceAtLeast(1).toString(), progressionPreset = updatedPreset)
+                    slot.copy(
+                        reps = (current + step).toInt().coerceAtLeast(1).toString(),
+                        progressionPreset = updatedPreset
+                    )
                 }
                 SlotField.WEIGHT -> {
                     val current = slot.weight.toFloatOrNull() ?: 0f
-                    slot.copy(weight = (current + step).coerceAtLeast(0f).toString())
+                    // ✅ FIX: Rounding forhindrer float-drift (f.eks. 82.49999 → 82.5)
+                    val newWeight = (current + step).coerceAtLeast(0f)
+                    val rounded = (newWeight * 100).roundToInt() / 100f
+                    slot.copy(weight = rounded.toString())
                 }
                 SlotField.RPE -> {
                     val current = slot.rpe.toFloatOrNull() ?: 8.0f
                     val newRpe = (current + step).coerceIn(0f, 10f)
-                    slot.copy(rpe = "%.1f".format(Locale.US, newRpe), progressionPreset = updatedPreset)
+                    slot.copy(
+                        rpe = "%.1f".format(Locale.US, newRpe),
+                        progressionPreset = updatedPreset
+                    )
                 }
             }
         }
     }
 
-    fun onPeriodizationEditClick() { _uiState.update { it.copy(showPeriodizationSheet = true) } }
-    fun onPeriodizationDismiss() { _uiState.update { it.copy(showPeriodizationSheet = false) } }
+    // ─── PRESETS ────────────────────────────────────────────────────────────
+    fun applyPreset(dayId: Long, slotId: Long, preset: ProgressionPreset) {
+        updateExerciseSlot(dayId, slotId) { slot ->
+            val currentBlock = _uiState.value.blockType
+            val (newJson, newRpe) = when (preset) {
+                ProgressionPreset.BLOCK_DEFAULT -> {
+                    val currentWeekInBlock = _uiState.value.weekInBlock
+                    val rpe = String.format(
+                        Locale.US, "%.1f",
+                        currentBlock.weekConfig(currentWeekInBlock).baseRpe
+                    )
+                    createBlockDefaultJsonForWeek(
+                        json, slot.reps, currentBlock, currentWeekInBlock, slot.preferredIncrementKg
+                    ) to rpe
+                }
+                ProgressionPreset.HIT_STANDARD -> {
+                    val rpe = String.format(Locale.US, "%.1f", 9.0f)
+                    createHitStandardJson(json, slot) to rpe
+                }
+                ProgressionPreset.STRAIGHT_SETS -> {
+                    val rpe = String.format(Locale.US, "%.1f", 8.0f)
+                    createStraightSetsJson(json, slot) to rpe
+                }
+                ProgressionPreset.NONE   -> null to slot.rpe
+                ProgressionPreset.CUSTOM -> slot.progressionStrategyJson to slot.rpe
+            }
+            slot.copy(
+                progressionPreset = preset,
+                progressionStrategyJson = newJson,
+                rpe = newRpe
+            )
+        }
+        triggerAutoSave()
+    }
+
+    // ─── PERIODIZATION ──────────────────────────────────────────────────────
+    fun onPeriodizationEditClick() {
+        _uiState.update { it.copy(showPeriodizationSheet = true) }
+    }
+
+    fun onPeriodizationDismiss() {
+        _uiState.update { it.copy(showPeriodizationSheet = false) }
+    }
 
     fun updatePeriodization(
         blockType: BlockType,
@@ -347,12 +427,13 @@ class ProgramBuilderViewModel @Inject constructor(
     ) {
         _uiState.update { state ->
             val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
-
             val config = blockType.weekConfig(safeWeekInBlock)
             val updatedDays = state.days.map { day ->
                 day.copy(exercises = day.exercises.map { slot ->
                     if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
-                        val newJson = createBlockDefaultJsonForWeek(json, slot.reps, blockType, safeWeekInBlock, slot.preferredIncrementKg)
+                        val newJson = createBlockDefaultJsonForWeek(
+                            json, slot.reps, blockType, safeWeekInBlock, slot.preferredIncrementKg
+                        )
                         slot.copy(
                             rpe = "%.1f".format(Locale.US, config.baseRpe),
                             progressionStrategyJson = newJson
@@ -373,7 +454,10 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
-    fun applyCustomStrategy(dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) {
+    fun applyCustomStrategy(
+        dayId: Long, slotId: Long,
+        json: String, rpe: String, reps: String, increment: Float
+    ) {
         updateExerciseSlot(dayId, slotId) { slot ->
             slot.copy(
                 progressionStrategyJson = json,
@@ -386,20 +470,25 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
+    // ─── LOAD PROGRAM ───────────────────────────────────────────────────────
     fun loadProgram(programId: Long) {
-        if (_uiState.value.originalProgramId == programId || _uiState.value.draftProgramId == programId) return
+        if (_uiState.value.originalProgramId == programId ||
+            _uiState.value.draftProgramId == programId
+        ) return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
                 val program = repository.getProgramById(programId) ?: return@launch
-
                 val blockType = BlockType.fromString(program.blockType ?: "")
                 val weekInBlock = program.weekInBlock
 
-                val daysWithSlots = trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
-
-                val allExerciseIds = daysWithSlots.flatMap { it.slots.map { s -> s.exerciseId } }.toSet()
-                val exerciseMap = exerciseRepository.getExercisesByIds(allExerciseIds).associateBy { it.id }
+                val daysWithSlots =
+                    trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
+                val allExerciseIds =
+                    daysWithSlots.flatMap { it.slots.map { s -> s.exerciseId } }.toSet()
+                val exerciseMap =
+                    exerciseRepository.getExercisesByIds(allExerciseIds).associateBy { it.id }
 
                 val dayDrafts = daysWithSlots.map { item ->
                     val exerciseDrafts = item.slots.map { slot ->
@@ -411,10 +500,15 @@ class ProgramBuilderViewModel @Inject constructor(
                             sets = slot.targetSets.toString(),
                             reps = slot.targetReps.toString(),
                             weight = slot.targetWeight?.toString() ?: "",
-                            rpe = slot.targetRpe?.toString() ?: "%.1f".format(Locale.US, blockType.weekConfig(weekInBlock).baseRpe),
+                            rpe = slot.targetRpe?.toString() ?: "%.1f".format(
+                                Locale.US, blockType.weekConfig(weekInBlock).baseRpe
+                            ),
                             progressionStrategyJson = slot.progressionStrategyJson,
                             progressionPreset = slot.progressionPreset?.let { presetString ->
-                                runCatching { ProgressionPreset.valueOf(presetString) }.getOrDefault(jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock))
+                                runCatching { ProgressionPreset.valueOf(presetString) }
+                                    .getOrDefault(
+                                        jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock)
+                                    )
                             } ?: jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock),
                             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f
                         )
@@ -451,7 +545,14 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    fun updateExerciseSlot(dayId: Long, slotId: Long, update: (ExerciseSlotDraft) -> ExerciseSlotDraft) {
+    // ─── SLOT UPDATE (med autoSave-kontrol) ─────────────────────────────────
+    // ✅ FIX 2: Ny `autoSave` parameter — onNumpadInput kalder med false
+    fun updateExerciseSlot(
+        dayId: Long,
+        slotId: Long,
+        autoSave: Boolean = true,
+        update: (ExerciseSlotDraft) -> ExerciseSlotDraft
+    ) {
         _uiState.update { state ->
             state.copy(
                 isDirty = true,
@@ -463,12 +564,17 @@ class ProgramBuilderViewModel @Inject constructor(
                 }.toImmutableList()
             )
         }
-        triggerAutoSave()
+        if (autoSave) triggerAutoSave()
     }
 
+    // ─── PROGRAM NAME / DAYS ────────────────────────────────────────────────
     fun onProgramNameChange(newName: String) {
         _uiState.update {
-            it.copy(programName = newName, isDirty = true, canSave = evaluateCanSave(newName, it.days))
+            it.copy(
+                programName = newName,
+                isDirty = true,
+                canSave = evaluateCanSave(newName, it.days)
+            )
         }
         triggerAutoSave()
     }
@@ -502,7 +608,11 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun updateDayName(dayId: Long, newName: String) {
         _uiState.update { state ->
-            state.copy(days = state.days.map { if (it.id == dayId) it.copy(name = newName) else it }.toImmutableList(), isDirty = true)
+            state.copy(
+                days = state.days.map { if (it.id == dayId) it.copy(name = newName) else it }
+                    .toImmutableList(),
+                isDirty = true
+            )
         }
         triggerAutoSave()
     }
@@ -512,48 +622,55 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun removeExerciseFromDay(dayId: Long, slotId: Long) {
-        val slot = _uiState.value.days.find { it.id == dayId }?.exercises?.find { it.id == slotId } ?: return
+        val slot = _uiState.value.days.find { it.id == dayId }
+            ?.exercises?.find { it.id == slotId } ?: return
         lastDeletedExercise = Pair(dayId, slot)
         _uiState.update { state ->
-            state.copy(days = state.days.map { day ->
-                if (day.id == dayId) day.copy(exercises = day.exercises.filter { it.id != slotId }.toImmutableList()) else day
-            }.toImmutableList(), isDirty = true)
+            state.copy(
+                days = state.days.map { day ->
+                    if (day.id == dayId) day.copy(
+                        exercises = day.exercises.filter { it.id != slotId }.toImmutableList()
+                    ) else day
+                }.toImmutableList(),
+                isDirty = true
+            )
         }
         viewModelScope.launch { _snackbarEvent.emit("Slettet: ${slot.exerciseName}") }
         triggerAutoSave()
     }
 
+    // ─── PROGRESSION JSON ───────────────────────────────────────────────────
     private fun syncCustomStrategyJson(draft: ExerciseSlotDraft): String? {
         val currentJson = draft.progressionStrategyJson ?: return null
         return try {
-            val strategy = json.decodeFromString<ProgressionStrategy>(currentJson) as? ProgressionStrategy.RpeAuto
-                ?: return currentJson
-
+            val strategy =
+                json.decodeFromString<ProgressionStrategy>(currentJson) as? ProgressionStrategy.RpeAuto
+                    ?: return currentJson
             val syncedStrategy = strategy.copy(
                 targetReps = draft.reps.toIntOrNull() ?: strategy.targetReps,
                 targetRpe = draft.rpe.toFloatOrNull() ?: strategy.targetRpe
             )
             json.encodeToString(ProgressionStrategy.serializer(), syncedStrategy)
         } catch (e: Exception) {
-            Log.e("IronLog", "Failed to sync custom strategy JSON. Falling back to unsynced JSON.", e)
+            Log.e("IronLog", "Failed to sync custom strategy JSON.", e)
             currentJson
         }
     }
 
     private suspend fun generateProgressionJson(draft: ExerciseSlotDraft): String? {
         if (draft.progressionPreset == ProgressionPreset.NONE) return null
-
         if (draft.progressionPreset == ProgressionPreset.CUSTOM) {
             return syncCustomStrategyJson(draft)
         }
-
         val reps = draft.reps.ifBlank { "8" }
         return when (draft.progressionPreset) {
             ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(json, draft)
             ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(json, draft)
             ProgressionPreset.BLOCK_DEFAULT -> {
                 val currentBlock = _uiState.value.blockType
-                createBlockDefaultJsonForWeek(json, reps, currentBlock, _uiState.value.weekInBlock, draft.preferredIncrementKg)
+                createBlockDefaultJsonForWeek(
+                    json, reps, currentBlock, _uiState.value.weekInBlock, draft.preferredIncrementKg
+                )
             }
             else -> null
         }
@@ -562,108 +679,111 @@ class ProgramBuilderViewModel @Inject constructor(
     private fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
         name.isNotBlank() && days.isNotEmpty()
 
-    private suspend fun performSave(isDraft: Boolean): Long = withContext(Dispatchers.IO) {
-        val stateAtSave = _uiState.value
 
-        val daysWithSlots = stateAtSave.days.mapIndexed { index, dayDraft ->
-            val dayIdToSave = if (dayDraft.id < 0) 0L else dayDraft.id
-            WorkoutDayTemplate(
-                id = dayIdToSave,
-                programId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
-                name = dayDraft.name,
-                orderIndex = index
-            ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
-                val jsonToSave = generateProgressionJson(exDraft)
 
-                val strategyRpe: Float?
-                val strategyReps: Int?
-                if (!jsonToSave.isNullOrEmpty()) {
-                    val strategy = runCatching {
-                        json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
-                    }.getOrNull()
-                    strategyRpe = strategy?.targetRpe
-                    strategyReps = strategy?.targetReps
-                } else {
-                    strategyRpe = null
-                    strategyReps = null
-                }
+    private suspend fun performSave(isDraft: Boolean): Long = saveMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val stateAtSave = _uiState.value
 
-                val slotIdToSave = if (exDraft.id < 0) 0L else exDraft.id
+            val daysWithSlots = stateAtSave.days.mapIndexed { index, dayDraft ->
+                val dayIdToSave = if (dayDraft.id < 0) 0L else dayDraft.id
+                WorkoutDayTemplate(
+                    id = dayIdToSave,
+                    programId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
+                    name = dayDraft.name,
+                    orderIndex = index
+                ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
+                    val jsonToSave = generateProgressionJson(exDraft)
 
-                ExerciseSlot(
-                    id = slotIdToSave,
-                    workoutDayId = 0,
-                    exerciseId = exDraft.exerciseId,
-                    orderIndex = slotIndex,
-                    targetSets = exDraft.sets.toIntOrNull() ?: 3,
-                    targetReps = exDraft.reps.toIntOrNull() ?: strategyReps ?: 8,
-                    targetRpe = exDraft.rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
-                    targetWeight = exDraft.weight.toDoubleOrNull(),
-                    notes = "",
-                    progressionStrategyJson = jsonToSave,
-                    progressionPreset = exDraft.progressionPreset.name
-                )
-            }
-        }
+                    val strategyRpe: Float?
+                    val strategyReps: Int?
+                    if (!jsonToSave.isNullOrEmpty()) {
+                        val strategy = runCatching {
+                            json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
+                        }.getOrNull()
+                        strategyRpe = strategy?.targetRpe
+                        strategyReps = strategy?.targetReps
+                    } else {
+                        strategyRpe = null
+                        strategyReps = null
+                    }
 
-        val existingProgram = stateAtSave.originalProgramId?.let { repository.getProgramById(it) }
+                    val slotIdToSave = if (exDraft.id < 0) 0L else exDraft.id
 
-        val program = ProgramTemplate(
-            id = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
-            name = stateAtSave.programName,
-            isDraft = isDraft,
-            isActive = existingProgram?.isActive ?: false,
-            currentWeek = stateAtSave.currentWeek,
-            weekInBlock = stateAtSave.weekInBlock,
-            blockType = stateAtSave.blockType.name,
-            mesoName = stateAtSave.mesoName,
-            progressionScheme = stateAtSave.progressionScheme,
-            autoSyncTargets = stateAtSave.autoSyncTargets
-        )
-
-        val (savedProgramId, generatedIds) = withContext(NonCancellable) {
-            val result = repository.saveFullProgram(program, daysWithSlots)
-            // ✅ FIX: draftProgramId opdateres INDE i NonCancellable — overlever cancellation
-            // ✅ Conditional update mod AKTUEL state (ikke stale snapshot)
-            if (isDraft) {
-                _uiState.update { current ->
-                    if (current.draftProgramId == null) current.copy(draftProgramId = result.first)
-                    else current
-                }
-            }
-            result
-        }
-
-        val dayIdMap = mutableMapOf<Long, Long>()
-        val slotIdMap = mutableMapOf<Long, Long>()
-
-        stateAtSave.days.forEachIndexed { dIndex, draftDay ->
-            val realDayId = generatedIds[dIndex].first
-            if (draftDay.id < 0) dayIdMap[draftDay.id] = realDayId
-
-            draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
-                val realSlotId = generatedIds[dIndex].second.getOrNull(sIndex) ?: 0L
-                if (draftSlot.id < 0) slotIdMap[draftSlot.id] = realSlotId
-            }
-        }
-
-        if (dayIdMap.isNotEmpty() || slotIdMap.isNotEmpty()) {
-            _uiState.update { currentState ->
-                val updatedDays = currentState.days.map { liveDay ->
-                    val mappedDayId = dayIdMap[liveDay.id] ?: liveDay.id
-                    liveDay.copy(
-                        id = mappedDayId,
-                        exercises = liveDay.exercises.map { liveSlot ->
-                            val mappedSlotId = slotIdMap[liveSlot.id] ?: liveSlot.id
-                            liveSlot.copy(id = mappedSlotId)
-                        }.toImmutableList()
+                    ExerciseSlot(
+                        id = slotIdToSave,
+                        workoutDayId = 0,
+                        exerciseId = exDraft.exerciseId,
+                        orderIndex = slotIndex,
+                        targetSets = exDraft.sets.toIntOrNull() ?: 3,
+                        targetReps = exDraft.reps.toIntOrNull() ?: strategyReps ?: 8,
+                        targetRpe = exDraft.rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
+                        targetWeight = exDraft.weight.toDoubleOrNull(),
+                        notes = "",
+                        progressionStrategyJson = jsonToSave,
+                        progressionPreset = exDraft.progressionPreset.name
                     )
-                }.toImmutableList()
-                currentState.copy(days = updatedDays)
+                }
             }
-        }
 
-        savedProgramId
+            val existingProgram =
+                stateAtSave.originalProgramId?.let { repository.getProgramById(it) }
+
+            val program = ProgramTemplate(
+                id = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
+                name = stateAtSave.programName,
+                isDraft = isDraft,
+                isActive = existingProgram?.isActive ?: stateAtSave.originalIsActive,
+                currentWeek = stateAtSave.currentWeek,
+                weekInBlock = stateAtSave.weekInBlock,
+                blockType = stateAtSave.blockType.name,
+                mesoName = stateAtSave.mesoName,
+                progressionScheme = stateAtSave.progressionScheme,
+                autoSyncTargets = stateAtSave.autoSyncTargets
+            )
+
+            val (savedProgramId, generatedIds) = withContext(NonCancellable) {
+                val result = repository.saveFullProgram(program, daysWithSlots)
+                if (isDraft) {
+                    _uiState.update { current ->
+                        if (current.draftProgramId == null) current.copy(draftProgramId = result.first)
+                        else current
+                    }
+                }
+                result
+            }
+
+            val dayIdMap = mutableMapOf<Long, Long>()
+            val slotIdMap = mutableMapOf<Long, Long>()
+
+            stateAtSave.days.forEachIndexed { dIndex, draftDay ->
+                val realDayId = generatedIds[dIndex].first
+                if (draftDay.id < 0) dayIdMap[draftDay.id] = realDayId
+
+                draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
+                    val realSlotId = generatedIds[dIndex].second.getOrNull(sIndex) ?: 0L
+                    if (draftSlot.id < 0) slotIdMap[draftSlot.id] = realSlotId
+                }
+            }
+
+            if (dayIdMap.isNotEmpty() || slotIdMap.isNotEmpty()) {
+                _uiState.update { currentState ->
+                    val updatedDays = currentState.days.map { liveDay ->
+                        val mappedDayId = dayIdMap[liveDay.id] ?: liveDay.id
+                        liveDay.copy(
+                            id = mappedDayId,
+                            exercises = liveDay.exercises.map { liveSlot ->
+                                val mappedSlotId = slotIdMap[liveSlot.id] ?: liveSlot.id
+                                liveSlot.copy(id = mappedSlotId)
+                            }.toImmutableList()
+                        )
+                    }.toImmutableList()
+                    currentState.copy(days = updatedDays)
+                }
+            }
+
+            savedProgramId
+        }
     }
 
     fun saveProgramFinal() {
@@ -672,18 +792,16 @@ class ProgramBuilderViewModel @Inject constructor(
             _uiState.update { it.copy(isSaving = true) }
             try {
                 autoSaveJob?.cancel()
-                val stateBeforeSave = _uiState.value
                 val savedId = performSave(isDraft = false)
 
                 _uiState.update { current ->
-                    val currentData = current.copy(activeInput = null, isSaving = false, lastSavedText = "", isLoading = false)
-                    val beforeData = stateBeforeSave.copy(activeInput = null, isSaving = false, lastSavedText = "", isLoading = false)
-
-                    if (currentData == beforeData) {
-                        current.copy(isSaving = false, isDirty = false, originalProgramId = savedId, draftProgramId = null)
-                    } else {
-                        current.copy(isSaving = false, originalProgramId = savedId, draftProgramId = null)
-                    }
+                    current.copy(
+                        isSaving = false,
+                        isDirty = false,
+                        originalProgramId = savedId,
+                        draftProgramId = null,
+                        lastSavedText = ""
+                    )
                 }
                 _saveSuccess.emit(savedId)
             } catch (e: Exception) {
@@ -692,8 +810,15 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    fun requestDiscard() { _uiState.update { it.copy(showDiscardDialog = true) } }
-    fun cancelDiscard() { _uiState.update { it.copy(showDiscardDialog = false) } }
+    // ─── DISCARD ────────────────────────────────────────────────────────────
+    fun requestDiscard() {
+        _uiState.update { it.copy(showDiscardDialog = true) }
+    }
+
+    fun cancelDiscard() {
+        _uiState.update { it.copy(showDiscardDialog = false) }
+    }
+
     fun confirmDiscard() {
         autoSaveJob?.cancel()
         _uiState.update { it.copy(showDiscardDialog = false) }

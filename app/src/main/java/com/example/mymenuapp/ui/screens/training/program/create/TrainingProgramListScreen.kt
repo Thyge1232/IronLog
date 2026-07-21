@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -66,7 +67,7 @@ fun TrainingProgramListScreen(
     onCreateNewProgram: () -> Unit,
     viewModel: TrainingProgramListViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 

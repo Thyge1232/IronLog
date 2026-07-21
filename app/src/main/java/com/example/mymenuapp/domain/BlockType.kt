@@ -61,6 +61,6 @@ enum class BlockType(val displayName: String) {
 
     companion object {
         fun fromString(value: String?): BlockType =
-            entries.find { it.name.equals(value, ignoreCase = true) } ?: INTENSIFICATION
+            entries.find { it.name.equals(value, ignoreCase = true) } ?: ACCUMULATION
     }
 }

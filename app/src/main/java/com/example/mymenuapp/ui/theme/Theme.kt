@@ -40,7 +40,7 @@ val PureWhite = Color(0xFFFFFFFF)
 // RET DISSE TRE LINJER I DIN Theme.kt:
 val OffWhite = Color(0xFFF3F4F6)       // Gør appens globale baggrund lidt mere grå
 val SurfaceVariantLight = Color(0xFFFFFFFF) // Sørg for at alle kort er 100% kridhvide
-val LightGray = Color(0xFFD1D5DB)      // Gør border-rammerne en tand mørkere gråval LightGray = Color(0xFFE5E7EB)
+val LightGray = Color(0xFFD1D5DB)      // Gør border-rammerne en tand mørkere grå
 val MediumGray = Color(0xFF9CA3AF)
 val DarkGray = Color(0xFF4B5563)
 val Charcoal = Color(0xFF111827)

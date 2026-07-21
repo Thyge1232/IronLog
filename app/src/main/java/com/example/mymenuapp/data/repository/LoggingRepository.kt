@@ -384,15 +384,12 @@ class LoggingRepository @Inject constructor(
 
                     val strategy = slot.progressionStrategyJson?.let { parsedStrategies[it] }
 
-                    // ✅ FIX: Bestem antal sæt der skal skrives til DB baseret på preset-type
                     val hasBackoffs = strategy is ProgressionStrategy.RpeAuto
                             && strategy.backoffPercentage > 0f
                             && strategy.backoffSetCount > 0
 
-// Straight Sets: Alle sæt i DB. Backoffs: Kun sæt 1 i DB (resten er ViewModel ghost sets)
                     val setsToGenerate = if (hasBackoffs) 1 else slot.targetSets
 
-// ✅ FIX: Beregn baseWeight én gang — dette er den vægt alle sæt i loopet skal bruge
                     val topHistorySet = historySets.firstOrNull()
                     val baseWeight = progressionWeight?.takeIf { it > 0.0 }
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }

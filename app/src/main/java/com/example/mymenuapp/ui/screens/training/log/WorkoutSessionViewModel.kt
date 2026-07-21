@@ -2148,8 +2148,7 @@ class WorkoutSessionViewModel @Inject constructor(
         isCompleted: Boolean,
         activeFocusTarget: FocusTarget?,
         volumeMultiplier: Double,
-        findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?,
-        idGenerator: () -> Long
+        findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?
     ): ToggleMutation {
         val exIndex = page.exercises.indexOfFirst { ex -> ex.sets.any { it.id == setId } }
         if (exIndex == -1) return ToggleMutation(
@@ -2347,7 +2346,6 @@ class WorkoutSessionViewModel @Inject constructor(
                         _activeFocusTarget.value,
                         getVolumeMultiplier(),
                         ::findNextTarget,
-                        ::nextTempId
                     )
                     _state.update { state ->
                         val freshPage = state.pageCache[date] ?: return@update state

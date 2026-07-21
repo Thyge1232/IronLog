@@ -580,7 +580,6 @@ class AnalyticsViewModel @Inject constructor(
                 _selectedExercise.value = event.exerciseId
                 _uiState.update { it.copy(selectedExerciseId = event.exerciseId) }
             }
-
             is AnalyticsEvent.SelectPeriod -> {
                 _selectedPeriod.value = event.period
                 _uiState.update {
@@ -589,9 +588,10 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
             }
-
-
-            else -> {}
+            is AnalyticsEvent.Refresh -> {
+                _refreshTrigger.update { it + 1 }
+                refreshHeatmapWeek()
+            }
         }
     }
 

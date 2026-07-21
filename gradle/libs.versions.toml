@@ -33,6 +33,7 @@ appcompat = "1.7.1"
 lifecycleRuntimeCompose = "2.11.0"
 remoteCreationCore = "1.0.0-alpha15"
 runtimeSaveable = "1.11.4"
+runtimeSavedInstanceState = "1.0.0-alpha11"
 
 [libraries]
 # Compose BOM (Styrer ALLE compose versioner)
@@ -78,6 +79,7 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeCompose" }
 androidx-compose-remote-creation-core = { group = "androidx.compose.remote", name = "remote-creation-core", version.ref = "remoteCreationCore" }
 androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
+androidx-compose-runtime-saved-instance-state = { group = "androidx.compose.runtime", name = "runtime-saved-instance-state", version.ref = "runtimeSavedInstanceState" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

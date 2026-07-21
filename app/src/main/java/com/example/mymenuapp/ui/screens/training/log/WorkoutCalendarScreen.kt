@@ -144,7 +144,6 @@ fun WorkoutCalendarScreen(
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
     var copyTargetDate by remember { mutableStateOf<LocalDate?>(null) }
-    val copyDatePickerState = rememberDatePickerState()
     var showTemplatePicker by rememberSaveable { mutableStateOf(false) }
     var templateTargetDate by remember { mutableStateOf<LocalDate?>(null) }
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }

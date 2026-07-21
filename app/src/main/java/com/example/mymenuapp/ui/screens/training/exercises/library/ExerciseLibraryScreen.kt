@@ -186,7 +186,7 @@ fun ExerciseLibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
-                    items(EquipmentType.entries.toTypedArray()) { equip ->
+                    items(EquipmentType.entries.toList()) { equip ->
                         FilterChip(
                             selected = uiState.filterEquipmentType == equip,
                             onClick = { viewModel.setEquipmentTypeFilter(equip) },

@@ -97,6 +97,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation(libs.androidx.compose.remote.creation.core)
     implementation(libs.androidx.compose.runtime.saveable)
+    implementation(libs.androidx.compose.runtime.saved.instance.state)
 
     // Room Database
     val roomVersion = "2.6.1"

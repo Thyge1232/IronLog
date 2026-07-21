@@ -312,14 +312,12 @@ class AiReportEngine @Inject constructor() {
             builder.appendLine("⚠ WARNING: Low RPE compliance. e1RM estimates are unreliable for sets without RPE.")
         }
 
-        dateRange?.let { (start, end) ->
-            // ✅ FIX C: Beregn totalWeeks som antallet af unikke ISO-uger i rangen,
-            // ikke ChronoUnit.WEEKS (som tæller 7-dags perioder og ignorerer uge-grænser).
-            val totalWeeks = dateRange.let { (start, end) ->
-                val startWeek = start.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
-                        start.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                val endWeek = end.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
-                        end.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        dateRange?.let { (rangeStart, rangeEnd) ->
+            val totalWeeks = run {
+                val startWeek = rangeStart.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
+                        rangeStart.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                val endWeek = rangeEnd.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
+                        rangeEnd.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
                 (endWeek - startWeek).coerceAtLeast(1) + 1
             }
             val weeksWithData = workouts

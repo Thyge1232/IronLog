@@ -77,7 +77,7 @@ fun IronLogScaffold(navController: NavHostController) {
         it.hasRoute(Screen.WorkoutUnified::class)
     } == true
 
-    val workoutEntry = remember(navBackStackEntry) {
+    val workoutEntry = remember(navBackStackEntry, isOnWorkoutGraph) {
         if (!isOnWorkoutGraph) return@remember null
         runCatching {
             navController.getBackStackEntry<Screen.WorkoutUnified>()

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +60,20 @@ fun CustomProgressionBottomSheet(
         smallestIncrementKg = slot.preferredIncrementKg
     )
 
-    var strategy by remember(slot.id, initialJson) {
+    val rpeAutoSaver = remember(jsonParser) {
+        Saver<ProgressionStrategy.RpeAuto, String>(
+            save = { strategyToSave ->
+                jsonParser.encodeToString(ProgressionStrategy.serializer(), strategyToSave)
+            },
+            restore = { jsonString ->
+                runCatching {
+                    jsonParser.decodeFromString(ProgressionStrategy.serializer(), jsonString) as? ProgressionStrategy.RpeAuto
+                }.getOrNull()
+            }
+        )
+    }
+
+    var strategy by rememberSaveable(slot.id, initialJson, stateSaver = rpeAutoSaver) {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {
                 ProgressionStrategy.RpeAuto(

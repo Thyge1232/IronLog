@@ -68,14 +68,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
@@ -107,10 +109,12 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 enum class SlotField { WEIGHT, SETS, REPS, RPE }
 
+@Immutable
 data class ActiveInputTarget(
     val dayId: Long,
     val slotId: Long,
-    val field: SlotField
+    val field: SlotField,
+    val isFirstKeystroke: Boolean = true
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -121,13 +125,12 @@ fun ProgramBuilderScreen(
     navController: NavController,
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
@@ -159,6 +162,12 @@ fun ProgramBuilderScreen(
                     // Brugeren blev i editoren — intet at gøre
                 }
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.snackbarEvent.collect { message ->
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -272,20 +281,33 @@ fun ProgramBuilderScreen(
             ) {
                 // 1. PROGRAM NAVN
                 item(key = "program_name_input") {
-                    OutlinedTextField(
-                        value = uiState.programName,
-                        onValueChange = viewModel::onProgramNameChange,
-                        placeholder = { Text("Program Name") },
-                        textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent
-                        ),
-                        singleLine = true
-                    )
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.programName,
+                            onValueChange = viewModel::onProgramNameChange,
+                            placeholder = { Text("Program Name") },
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
+                            ),
+                            singleLine = true
+                        )
+                        // ✅ Valideringsfeedback
+                        if (uiState.programName.isBlank() && uiState.isDirty) {
+                            Text(
+                                text = "Program name required",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                            )
+                        }
+                    }
                 }
 
                 // 2. COMMAND CENTER (Konsolideret til én Surface)
@@ -374,7 +396,6 @@ fun ProgramBuilderScreen(
                             TableHeader()
                         }
 
-                        // ✅ STABILE LAMBDA'ER: Forhindrer unødig recomposition af ExerciseGridRow
                         items(day.exercises, key = { it.id }) { slot ->
                             val onCellTap = remember(day.id, slot.id) {
                                 { field: SlotField ->
@@ -410,6 +431,12 @@ fun ProgramBuilderScreen(
                                 }
                             }
 
+                            val isFocused by remember(slot.id) {
+                                derivedStateOf { uiState.activeInput?.slotId == slot.id }
+                            }
+                            val focusField by remember(slot.id) {
+                                derivedStateOf { uiState.activeInput?.takeIf { it.slotId == slot.id }?.field }
+                            }
                             ReorderableItem(reorderableState, key = slot.id) { isDragging ->
                                 val elevation by animateDpAsState(
                                     if (isDragging) 4.dp else 0.dp,
@@ -425,8 +452,9 @@ fun ProgramBuilderScreen(
                                         slot = slot,
                                         dayId = day.id,
                                         jsonParser = viewModel.jsonParser,
-                                        activeInput = uiState.activeInput,
                                         dragHandleModifier = Modifier.draggableHandle(),
+                                        isFocused = isFocused,
+                                        focusField = focusField,
                                         onCellTap = onCellTap,
                                         onSwipeStep = onSwipeStep,
                                         onUpdatePreset = onUpdatePreset,
@@ -451,6 +479,16 @@ fun ProgramBuilderScreen(
                         Icon(Icons.Default.Add, null)
                         Spacer(Modifier.width(8.dp))
                         Text("ADD TRAINING DAY")
+                    }
+                }
+                item(key = "validation_feedback") {
+                    if (uiState.days.isEmpty() && uiState.isDirty) {
+                        Text(
+                            text = "Add at least one training day",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }
@@ -519,10 +557,10 @@ private fun dayHeaderIndex(
     var index = 0
     index++ // program_name_input
     index++ // periodization_chips
+    index++ // auto_sync_toggle  ← TILFØJET
     for (day in days) {
         if (day.id == targetDayId) return index
         index++ // stickyHeader
-
         if (expandedDayId == day.id) {
             index++ // TableHeader
             index += day.exercises.size
@@ -637,15 +675,14 @@ fun ExerciseGridRow(
     dayId: Long,
     jsonParser: Json,
     dragHandleModifier: Modifier = Modifier,
-    activeInput: ActiveInputTarget?,
+    isFocused: Boolean,
+    focusField: SlotField?,
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
     onRemove: () -> Unit,
-    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit // ✅ Opdateret signatur
+    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit
 ) {
-    val isFocused = activeInput?.slotId == slot.id
-    val focusField = activeInput?.field
     var showMenu by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -734,22 +771,22 @@ fun ExerciseGridRow(
                     val preset = slot.progressionPreset
                     val hasJson = slot.progressionStrategyJson != null
 
-                    val (icon, tintColor) = when {
-                        preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.NONE -> Icons.Default.Circle to MaterialTheme.colorScheme.primary
-                        preset == ProgressionPreset.CUSTOM -> Icons.Default.Settings to MaterialTheme.colorScheme.primary
-                        hasJson -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
-                        else -> Icons.Default.FlashOn to MaterialTheme.colorScheme.primary
+                    val icon = when {
+                        preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
+                        preset == ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
+                        preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
+                        preset == ProgressionPreset.NONE -> Icons.Default.Circle
+                        preset == ProgressionPreset.CUSTOM -> Icons.Default.Settings
+                        hasJson -> Icons.Default.FlashOn
+                        else -> Icons.Default.FlashOn
                     }
-
                     Icon(
                         imageVector = icon,
                         contentDescription = "Progression",
-                        tint = tintColor,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
+
                 }
 
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {

@@ -536,7 +536,7 @@ object ExerciseSeedData {
     )
 
     val watsonHackSquat = Exercise(
-        id = 16L, name = "Hack Squat",
+        id = 130L, name = "Hack Squat",
         primaryMuscles = listOf(MuscleGroup.QUADS),
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
@@ -1073,7 +1073,7 @@ object ExerciseSeedData {
         preferredIncrementKg = 2.5f
     )
     val legPressPrecor = Exercise(
-        12L, name = "45 Leg Press",
+        id = 12L, name = "45 Leg Press",  // ✅ Eksplicit navngivning
         primaryMuscles = listOf(MuscleGroup.QUADS),
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES),
         equipment = EquipmentType.MACHINE,

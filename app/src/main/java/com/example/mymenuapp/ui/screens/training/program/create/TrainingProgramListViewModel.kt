@@ -57,23 +57,25 @@ class TrainingProgramListViewModel @Inject constructor(
     fun onEvent(event: TrainingProgramListEvent) {
         when (event) {
             is TrainingProgramListEvent.OnActivateProgram -> {
+                val previousPrograms = _uiState.value.programs  // ← Snapshot til rollback
                 _uiState.update { state ->
                     state.copy(
                         programs = state.programs.map { summary ->
                             val shouldBeActive = summary.program.id == event.programId
                             if (summary.program.isActive == shouldBeActive) {
-                                summary // Ingen ændring, spar allocation og undgå unødig recomposition
+                                summary
                             } else {
                                 summary.copy(program = summary.program.copy(isActive = shouldBeActive))
                             }
                         }
                     )
                 }
-
                 viewModelScope.launch {
                     try {
                         repository.activateProgram(event.programId)
                     } catch (e: Exception) {
+                        // ✅ Rollback til pre-optimistic state
+                        _uiState.update { it.copy(programs = previousPrograms) }
                         _effect.send(TrainingProgramListEffect.ShowError(
                             "Failed to activate program. Check storage."
                         ))
@@ -99,9 +101,14 @@ class TrainingProgramListViewModel @Inject constructor(
                             "Cannot delete the active program. Activate another program first."
                         ))
                     } else {
-                        repository.deleteProgram(event.programId)
+                        try {
+                            repository.deleteProgram(event.programId)
+                        } catch (e: Exception) {
+                            _effect.send(TrainingProgramListEffect.ShowError(
+                                "Failed to delete program. Check storage."
+                            ))
+                        }
                     }
-
                     _uiState.update { it.copy(showDeleteConfirmForId = null) }
                 }
             }
