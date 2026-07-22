@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,17 +39,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,7 +91,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import java.time.LocalDate
 
-private val COACHING_FOCUSES = AiCoachingFocus.entries
 private val GRANULARITIES = Granularity.entries
 private val METRIC_TYPES = MetricType.entries
 
@@ -112,7 +114,10 @@ fun AiExportScreen(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, event.prompt)
                     }
-                    context.startActivity(Intent.createChooser(intent, "Share AI Prompt"))
+                    val chooser = Intent.createChooser(intent, "Share AI Prompt").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(chooser)
                 }
                 is ExportEvent.CopyAndOpenChatGpt -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -122,7 +127,14 @@ fun AiExportScreen(
                     }
                     context.startActivity(intent)
                 }
-                else -> {}
+                is ExportEvent.CopyAndOpenGemini -> { // ✅ Håndtering af Gemini deep-link
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }
             }
         }
     }
@@ -133,7 +145,21 @@ fun AiExportScreen(
             Column {
                 CompactIndustrialTopBar(
                     title = "AI COACH STUDIO",
-                    onBack = onBack
+                    subtitle = "Export structured data for ChatGPT & LLMs",
+                    onBack = onBack,
+                    actions = {
+                        IconButton(
+                            onClick = { viewModel.onShareCsvClicked() },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.FileDownload,
+                                contentDescription = "Export CSV",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 )
                 AnimatedVisibility(
                     visible = uiState.isLoading,
@@ -143,14 +169,13 @@ fun AiExportScreen(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
-        }
-        ,
+        },
         bottomBar = {
             BottomExportActions(
                 isLoading = uiState.isLoading,
                 onShare = { viewModel.onSharePromptClicked() },
                 onChatGpt = { viewModel.onOpenInChatGptClicked() },
-                onCsv = { viewModel.onShareCsvClicked() }
+                onGemini = { viewModel.onOpenInGeminiClicked() }
             )
         }
     ) { innerPadding ->
@@ -169,21 +194,6 @@ fun AiExportScreen(
                 }
             }
 
-            // 2. Focus Selection
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Analysis Focus", style = MaterialTheme.typography.labelMedium)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(COACHING_FOCUSES) { focus ->
-                            FilterChip(
-                                selected = uiState.config.focus == focus,
-                                onClick = { viewModel.onFocusChanged(focus) },
-                                label = { Text(focus.name) }
-                            )
-                        }
-                    }
-                }
-            }
 
             // 3. Trend Exercises
             if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
@@ -301,6 +311,7 @@ fun AiExportScreen(
 // SUB-KOMPONENTER
 // ────────────────────────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrendExerciseSection(
     selectedIds: Set<Long>,
@@ -323,25 +334,21 @@ private fun TrendExerciseSection(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             if (selectedIds.isEmpty()) {
                 Text("All exercises included", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             } else {
-                selectedEx.take(3).forEach { ex ->
+                selectedEx.forEach { ex ->
                     AssistChip(
                         onClick = { onRemove(ex.id) },
-                        label = { Text(ex.name, maxLines = 1) },
+                        label = { Text(ex.name) },
                         trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(14.dp)) }
                     )
-                }
-                if (selectedEx.size > 3) {
-                    TextButton(onClick = onManageClick) {
-                        Text("+${selectedEx.size - 3} more", style = MaterialTheme.typography.labelSmall)
-                    }
                 }
             }
         }
@@ -584,7 +591,7 @@ private fun AdvancedOptionsContent(
                 }
             }
         }
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Data Granularity", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GRANULARITIES.forEach { gran ->
@@ -595,8 +602,17 @@ private fun AdvancedOptionsContent(
                     )
                 }
             }
+            val granularityHelp = when (config.granularity) {
+                Granularity.INSIGHT -> "Weekly averages & high-level trends only (fewest tokens)"
+                Granularity.SUMMARY -> "Grouped working sets per session (recommended)"
+                Granularity.RAW -> "Every single set logged with e1RM (highest detail)"
+            }
+            Text(
+                text = granularityHelp,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-
         Column {
             Text("Include Metrics", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -635,27 +651,40 @@ private fun TokenAndPreviewSection(
         )
 
         Card(
+            onClick = onShowFull,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 val truncatedPreview = remember(previewText) {
-                    previewText.take(500) + if (previewText.length > 500) "..." else ""
+                    previewText.take(400) + if (previewText.length > 400) "..." else ""
                 }
-                SelectionContainer {
+                Text(
+                    text = truncatedPreview,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = truncatedPreview,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 200.dp),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        maxLines = 10,
-                        overflow = TextOverflow.Ellipsis
+                        "Tap card to view full prompt",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                }
-                TextButton(onClick = onShowFull, modifier = Modifier.align(Alignment.End)) {
-                    Text("Show full preview")
+                    Icon(
+                        Icons.Default.OpenInFull,
+                        contentDescription = "Expand",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -667,21 +696,52 @@ private fun BottomExportActions(
     isLoading: Boolean,
     onShare: () -> Unit,
     onChatGpt: () -> Unit,
-    onCsv: () -> Unit
+    onGemini: () -> Unit
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = onShare, enabled = !isLoading, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Share, null); Spacer(Modifier.width(4.dp)); Text("Share")
+            OutlinedButton(
+                onClick = onShare,
+                enabled = !isLoading,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Share", fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
-            Button(onClick = onChatGpt, enabled = !isLoading, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.OpenInBrowser, null); Spacer(Modifier.width(4.dp)); Text("ChatGPT")
+            Button(
+                onClick = onGemini,
+                enabled = !isLoading,
+                modifier = Modifier
+                    .weight(1.2f)
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+            ) {
+                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Gemini", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
             }
-            OutlinedButton(onClick = onCsv, enabled = !isLoading, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(4.dp)); Text("CSV")
+            Button(
+                onClick = onChatGpt,
+                enabled = !isLoading,
+                modifier = Modifier
+                    .weight(1.2f)
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ChatGPT", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
             }
         }
     }

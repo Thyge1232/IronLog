@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -135,25 +137,60 @@ fun IronLogScaffold(navController: NavHostController) {
                     title = topTitle,
                     subtitle = topSubtitle,
                     actions = {
-                        IconButton(onClick = { logViewModel.openTargetEditor() }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Default.Tune, contentDescription = "Edit Targets", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(onClick = { logViewModel.openTargetEditor() }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.Tune, contentDescription = "Edit Targets", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (scaffoldState.hasActiveWorkout) {
+                            var showTopMenu by remember { mutableStateOf(false) }
                             TimerChip(
                                 timerStateFlow = logViewModel.timerManager.timerState,
                                 onDurationSelected = onTimerDurationSelected,
                                 onSkip = onTimerSkip
                             )
-                            TextButton(onClick = onFinishClick, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)) {
-                                Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            TextButton(
+                                onClick = onFinishClick,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                            ) {
+                                Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             }
-                        } else {
-                            IconButton(onClick = onTodayClick, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Box {
+                                IconButton(
+                                    onClick = { showTopMenu = true },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        contentDescription = "More options",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showTopMenu,
+                                    onDismissRequest = { showTopMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Workout", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showTopMenu = false
+                                            logViewModel.deleteWorkout(scaffoldState.activeProgramPeriodization?.let { logViewModel.uiMetaFlow.value.currentPageDate } ?: java.time.LocalDate.now())
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 )
+
             }
         },
 
@@ -275,11 +312,11 @@ private fun TimerChip(
             shape = RoundedCornerShape(16.dp),
             color = if (isRunning) MaterialTheme.colorScheme.primaryContainer
             else MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.padding(end = 8.dp)
+            modifier = Modifier.padding(end = 4.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 if (isRunning) {
                     val infiniteTransition = rememberInfiniteTransition(label = "pulse")

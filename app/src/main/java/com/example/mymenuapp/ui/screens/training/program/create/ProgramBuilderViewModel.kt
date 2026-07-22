@@ -48,7 +48,6 @@ fun generateTempId(): Long = tempIdCounter.getAndDecrement()
 data class ProgramBuilderUiState(
     val activeInput: ActiveInputTarget? = null,
     val blockType: BlockType = BlockType.ACCUMULATION,
-    val mesoName: String = "",
     val progressionScheme: String = "RPE-based",
     val showPeriodizationSheet: Boolean = false,
     val originalIsActive: Boolean = false,
@@ -358,10 +357,9 @@ class ProgramBuilderViewModel @Inject constructor(
                 }
                 SlotField.WEIGHT -> {
                     val current = slot.weight.toFloatOrNull() ?: 0f
-                    // ✅ FIX: Rounding forhindrer float-drift (f.eks. 82.49999 → 82.5)
                     val newWeight = (current + step).coerceAtLeast(0f)
                     val rounded = (newWeight * 100).roundToInt() / 100f
-                    slot.copy(weight = rounded.toString())
+                    slot.copy(weight = fmtWeight(rounded.toDouble()))
                 }
                 SlotField.RPE -> {
                     val current = slot.rpe.toFloatOrNull() ?: 8.0f
@@ -421,7 +419,6 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun updatePeriodization(
         blockType: BlockType,
-        mesoName: String,
         progressionScheme: String,
         weekInBlock: Int
     ) {
@@ -443,7 +440,6 @@ class ProgramBuilderViewModel @Inject constructor(
             }.toImmutableList()
             state.copy(
                 blockType = blockType,
-                mesoName = mesoName,
                 progressionScheme = progressionScheme,
                 showPeriodizationSheet = false,
                 isDirty = true,
@@ -499,7 +495,7 @@ class ProgramBuilderViewModel @Inject constructor(
                             exerciseName = exercise?.name ?: "Unknown",
                             sets = slot.targetSets.toString(),
                             reps = slot.targetReps.toString(),
-                            weight = slot.targetWeight?.toString() ?: "",
+                            weight = slot.targetWeight?.let { fmtWeight(it) } ?: "",
                             rpe = slot.targetRpe?.toString() ?: "%.1f".format(
                                 Locale.US, blockType.weekConfig(weekInBlock).baseRpe
                             ),
@@ -531,7 +527,6 @@ class ProgramBuilderViewModel @Inject constructor(
                         canSave = evaluateCanSave(program.name, dayDrafts),
                         lastSavedText = if (program.isDraft) "Udkast indlæst" else "",
                         originalIsActive = program.isActive,
-                        mesoName = program.mesoName ?: "",
                         progressionScheme = program.progressionScheme ?: "RPE-based",
                         currentWeek = program.currentWeek,
                         weekInBlock = weekInBlock,
@@ -679,6 +674,9 @@ class ProgramBuilderViewModel @Inject constructor(
     private fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
         name.isNotBlank() && days.isNotEmpty()
 
+    private fun fmtWeight(v: Double): String =
+        if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+
 
 
     private suspend fun performSave(isDraft: Boolean): Long = saveMutex.withLock {
@@ -737,7 +735,6 @@ class ProgramBuilderViewModel @Inject constructor(
                 currentWeek = stateAtSave.currentWeek,
                 weekInBlock = stateAtSave.weekInBlock,
                 blockType = stateAtSave.blockType.name,
-                mesoName = stateAtSave.mesoName,
                 progressionScheme = stateAtSave.progressionScheme,
                 autoSyncTargets = stateAtSave.autoSyncTargets
             )

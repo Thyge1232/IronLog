@@ -10,8 +10,8 @@ import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.StagnationStatus
-import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.BlockType
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
@@ -41,6 +41,7 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
@@ -120,7 +121,8 @@ private data class SelectionInfo(
 class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
     private val exerciseRepository: ExerciseRepository,
-    private val targetRepository: MuscleGroupTargetRepository
+    private val targetRepository: MuscleGroupTargetRepository,
+    private val trainingProgramRepository: TrainingProgramRepository
 ) : ViewModel() {
 
 
@@ -155,8 +157,21 @@ class AnalyticsViewModel @Inject constructor(
         setupOneRMChartFlow()
         setupFatigueChartFlow()
         viewModelScope.launch {
-            targetRepository.getAllTargetsFlow().collect { targets ->
-                _muscleTargets.value = targets
+            combine(
+                targetRepository.getAllTargetsFlow(),
+                trainingProgramRepository.getActiveProgramFlow()
+            ) { baselineMap, program ->
+                val multiplier = program?.let {
+                    BlockType.fromString(it.blockType)
+                        .weekConfig(it.weekInBlock.coerceAtLeast(1))
+                        .volumeMultiplier
+                } ?: 1.0f
+                MuscleGroup.entries.associateWith { muscle ->
+                    val baseline = baselineMap[muscle] ?: getDefaultTarget(muscle)
+                    (baseline * multiplier).roundToInt().coerceIn(2, 36)
+                }
+            }.collect { effectiveTargets ->
+                _muscleTargets.value = effectiveTargets
             }
         }
     }
@@ -240,13 +255,15 @@ class AnalyticsViewModel @Inject constructor(
                                 trendY.add(ema!!)
                             }
 
+                        val scatterMax = scatterY.maxOrNull()?.toDouble() ?: 0.0
+                        val effectivePR = maxOf(actualPR ?: 0.0, scatterMax).takeIf { it > 0.0 }
                         OneRMPlotData(
                             scatterX,
                             scatterY,
                             trendX,
                             trendY,
                             hasData = scatterY.any { it > 0f },
-                            historicalPR = actualPR
+                            historicalPR = effectivePR
                         )
                     }
             }.onEach { plotData ->
@@ -518,9 +535,17 @@ class AnalyticsViewModel @Inject constructor(
     ) {
         try {
             withContext(Dispatchers.IO) {
-                val comparison = analyticsRepository.comparePeriods(
-                    currentWeeks = period.weeks, previousWeeks = period.weeks
-                )
+                val comparison = if (exerciseId != null) {
+                    analyticsRepository.comparePeriodsForExercise(
+                        exerciseId = exerciseId,
+                        currentWeeks = period.weeks,
+                        previousWeeks = period.weeks
+                    )
+                } else {
+                    analyticsRepository.comparePeriods(
+                        currentWeeks = period.weeks, previousWeeks = period.weeks
+                    )
+                }
 
 
                 val stagnation = exerciseId?.let { id ->

@@ -62,6 +62,7 @@ data class ExerciseWithSetsManual(
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
+    data class CopyAndOpenGemini(val prompt: String) : ExportEvent() // ✅ Gemini event tilføjet
 }
 
 data class AiExportUiState(
@@ -127,6 +128,11 @@ class AiExportViewModel @Inject constructor(
 
     private var cachedSplitDescription: String? = null
     private var cachedSplitProgramId: Long? = null
+
+    fun onOpenInGeminiClicked() = guardPrivacy {
+        val prompt = _uiState.value.generatedPrompt
+        _events.tryEmit(ExportEvent.CopyAndOpenGemini(prompt))
+    }
 
 
     private fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {
@@ -455,7 +461,11 @@ class AiExportViewModel @Inject constructor(
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(shareIntent, "Export CSV"))
+            val chooserIntent = Intent.createChooser(shareIntent, "Export CSV").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooserIntent)
+
         } catch (e: Exception) {
             _uiState.update { it.copy(errorMessage = e.message, isLoading = false) }
         } finally {
@@ -476,9 +486,6 @@ class AiExportViewModel @Inject constructor(
         updateConfig { it.copy(dateRange = start to end) }
     }
 
-    fun onFocusChanged(focus: AiCoachingFocus) {
-        updateConfig { it.copy(focus = focus) }
-    }
 
     fun toggleMetric(metric: MetricType) {
         updateConfig { config ->

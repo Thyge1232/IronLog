@@ -264,14 +264,14 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 KpiTile(
-                    label = "Vol Δ (all)", value = volText, color = when {
+                    label = "Vol Δ", value = volText, color = when {
                         kpiData.volumeChangePercent > 5 -> Color(0xFF16A34A)
                         kpiData.volumeChangePercent < -5 -> Color(0xFFE53935)
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
                 KpiTile(
-                    label = "1RM Δ (all)", value = oneRMText, color = when {
+                    label = "1RM Δ", value = oneRMText, color = when {
                         kpiData.oneRMChangeKg > 0 -> Color(0xFF16A34A)
                         kpiData.oneRMChangeKg < 0 -> Color(0xFFE53935)
                         else -> MaterialTheme.colorScheme.onSurface
@@ -412,7 +412,7 @@ private fun StrengthCard(
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = if (exerciseName != null) "Estimated 1RM — $exerciseName" else "Estimated 1RM (kg)",
+                    text = "Estimated 1RM (kg)",
                     style = MaterialTheme.typography.titleMedium
                 )
                 // Legend
@@ -563,7 +563,7 @@ private fun FatigueCard(
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = if (exerciseName != null) "Fatigue — $exerciseName" else "Fatigue (%)",
+                    text = "Fatigue (%)",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
@@ -641,10 +641,11 @@ private fun VolumeCard(
 
         val labelColor = MaterialTheme.colorScheme.onSurface
 
-        val rangeProvider = remember(isMonthly, periodDays, startDate) {
-            CartesianLayerRangeProvider.fixed(
-                minX = 0.0,
-                maxX = if (isMonthly) {
+    val rangeProvider = remember(isMonthly, periodDays, startDate) {
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+                if (isMonthly) {
                     ChronoUnit.MONTHS.between(
                         startDate.withDayOfMonth(1),
                         LocalDate.now().withDayOfMonth(1)
@@ -652,10 +653,15 @@ private fun VolumeCard(
                 } else {
                     (periodDays - 1).toDouble()
                 }
-            )
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
+                val span = if (maxY == minY) maxY.coerceAtLeast(1.0) else (maxY - minY)
+                return maxY + span * 0.15
+            }
         }
+    }
 
-        val forcedSpacing = 1
+    val forcedSpacing = 1
 
         val bottomAxis = HorizontalAxis.rememberBottom(
             label = rememberTextComponent(color = labelColor, textSize = 10.sp),
@@ -692,7 +698,7 @@ private fun VolumeCard(
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = if (exerciseName != null) "Volume — $exerciseName" else "Volume",
+                    text = "Volume",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
@@ -814,7 +820,15 @@ private fun VolumeCard(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Last 2 weeks",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Surface(
                     shape = MaterialTheme.shapes.small, color = statusColor.copy(alpha = 0.12f)

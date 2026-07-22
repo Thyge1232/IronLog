@@ -47,8 +47,7 @@ fun jsonToPreset(
     blockType: BlockType,
     weekInBlock: Int
 ): ProgressionPreset {
-    if (json.isNullOrEmpty()) return ProgressionPreset.NONE
-
+    if (json.isNullOrEmpty()) return ProgressionPreset.HIT_STANDARD  // ✅ Konsistent med ExerciseSlotDraft default
     val strategy = try {
         jsonParser.decodeFromString<ProgressionStrategy>(json)
     } catch (e: Exception) {
@@ -56,7 +55,6 @@ fun jsonToPreset(
             jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(json)
         }.getOrNull() ?: return ProgressionPreset.CUSTOM
     }
-
     return when (strategy) {
         is ProgressionStrategy.RpeAuto -> classifyRpeAuto(strategy, blockType, weekInBlock)
     }
@@ -85,7 +83,6 @@ fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
         smallestIncrementKg = slot.preferredIncrementKg
     )
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
-        .also { Log.d("IronLog", "createHitStandardJson: $it") }
 }
 
 fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
@@ -97,6 +94,5 @@ fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
         smallestIncrementKg = slot.preferredIncrementKg
     )
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
-        .also { Log.d("IronLog", "createStraightSetsJson: $it") }
 }
 

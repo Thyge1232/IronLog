@@ -6,15 +6,12 @@ import java.time.LocalDate
 
 enum class PromptLocale { EN, DA }
 enum class Granularity { INSIGHT, SUMMARY, RAW }
-enum class MetricType { VOLUME, STRENGTH_TREND, RECOVERY, PAIN_NOTES, PROGRAM_CTX }
+enum class MetricType { VOLUME, STRENGTH_TREND, RECOVERY, PROGRAM_CTX }
 
 data class ExportConfig(
     val strengthTrendExerciseIds: Set<Long> = emptySet(),
     val locale: PromptLocale = PromptLocale.EN,
-    val granularity: Granularity = Granularity.SUMMARY,
-    val focus: AiCoachingFocus = AiCoachingFocus.STRENGTH,
-    val includedMetrics: Set<MetricType> = setOf(
-        MetricType.VOLUME, MetricType.STRENGTH_TREND, MetricType.PROGRAM_CTX
-    ),
+    val granularity: Granularity = Granularity.RAW, // ✅ Standard er nu RAW
+    val includedMetrics: Set<MetricType> = MetricType.entries.toSet(), // ✅ Alle metrics som standard
     val dateRange: Pair<LocalDate, LocalDate>? = null
 )

@@ -17,11 +17,27 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.example.mymenuapp.R
+
+
+
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold)
+)
+
+val DataFontFamily = FontFamily(
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
+)
 
 // ═════════════════════════════════════════════════════════════════
 // COLOR TOKENS
@@ -35,12 +51,13 @@ val GraphiteLight = Color(0xFF4B5563)
 val GraphiteDark = Color(0xFF1F2937)
 val SignalOrange = Color(0xFFF97316)
 val SignalRed = Color(0xFFDC2626)
+val SignalRedDark = Color(0xFFF87171)
 val SignalGreen = Color(0xFF16A34A)
 val PureWhite = Color(0xFFFFFFFF)
-// RET DISSE TRE LINJER I DIN Theme.kt:
-val OffWhite = Color(0xFFF3F4F6)       // Gør appens globale baggrund lidt mere grå
-val SurfaceVariantLight = Color(0xFFFFFFFF) // Sørg for at alle kort er 100% kridhvide
-val LightGray = Color(0xFFD1D5DB)      // Gør border-rammerne en tand mørkere grå
+
+val OffWhite = Color(0xFFF3F4F6)
+val SurfaceVariantLight = Color(0xFFF3F4F6)
+val LightGray = Color(0xFFD1D5DB)
 val MediumGray = Color(0xFF9CA3AF)
 val DarkGray = Color(0xFF4B5563)
 val Charcoal = Color(0xFF111827)
@@ -55,15 +72,17 @@ val ChartLine = Color(0xFFF97316)
 private val LightColorScheme = lightColorScheme(
     primary = SteelBlue,
     onPrimary = PureWhite,
-    primaryContainer = Color(0xFFDBEAFE),  // Lys blå tint
-    onPrimaryContainer = SteelBlueDark,    // Mørk blå tekst
+    primaryContainer = Color(0xFFDBEAFE),
+    onPrimaryContainer = SteelBlueDark,
     secondary = Graphite,
     onSecondary = PureWhite,
     secondaryContainer = GraphiteLight,
     onSecondaryContainer = PureWhite,
     tertiary = SignalOrange,
     onTertiary = PureWhite,
-    background = OffWhite,
+    tertiaryContainer = Color(0xFFFFEDD5),
+    onTertiaryContainer = Color(0xFFC2410C),
+    background = Color(0xFFE5E7EB),
     onBackground = Charcoal,
     surface = SurfaceLight,
     onSurface = Charcoal,
@@ -83,85 +102,110 @@ private val DarkColorScheme = darkColorScheme(
     primaryContainer = Color(0xFF1E3A5F),
     onPrimaryContainer = Color(0xFFBFDBFE),
     secondary = GraphiteLight,
-    onSecondary = Charcoal,
+    onSecondary = PureWhite,
+    secondaryContainer = GraphiteDark,
+    onSecondaryContainer = PureWhite,
+    tertiary = SignalOrange,
+    onTertiary = PureWhite,
+    tertiaryContainer = Color(0xFF7C2D12),
+    onTertiaryContainer = Color(0xFFFFEDD5),
     background = Color(0xFF0F0F0F),
     onBackground = OffWhite,
     surface = Color(0xFF1A1A1A),
     onSurface = OffWhite,
     surfaceVariant = Color(0xFF262626),
     onSurfaceVariant = MediumGray,
+    error = SignalRedDark,
+    onError = Color(0xFF450A0A),
     outline = Graphite,
+    outlineVariant = GraphiteDark,
+    inverseSurface = OffWhite,
+    inverseOnSurface = Charcoal,
 )
 
 // ═════════════════════════════════════════════════════════════════
-// TYPOGRAPHY
+// TYPOGRAPHY CONFIGURATION
 // ═════════════════════════════════════════════════════════════════
 
 private val IronLogTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 48.sp,
         lineHeight = 56.sp,
         letterSpacing = (-0.5).sp
     ),
     displayMedium = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
         letterSpacing = (-0.25).sp
     ),
     headlineLarge = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 32.sp
     ),
     headlineMedium = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 28.sp
     ),
     titleLarge = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
     titleSmall = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodyLarge = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp
+        lineHeight = 24.sp,
+        fontFeatureSettings = "tnum"
     ),
     bodyMedium = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     labelLarge = TextStyle(
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     labelMedium = TextStyle(
+        fontFamily = DataFontFamily, // JetBrains Mono til tal og tags
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
+        fontFamily = DataFontFamily, // JetBrains Mono til sæt/kg/reps/timer
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum"
     )
 )
 
@@ -198,8 +242,9 @@ fun IronLogTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.background.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            window.statusBarColor = colorScheme.surface.toArgb()
+            WindowCompat.getInsetsController(window, view)
+                .isAppearanceLightStatusBars = !darkTheme
         }
     }
 

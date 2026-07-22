@@ -117,7 +117,7 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 val progress = if (target > 0) done.toFloat() / target else 0f
 
                 val color = when {
-                    progress < 0.6f -> MaterialTheme.colorScheme.error
+                    progress < 0.6f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     progress < 0.8f -> Color(0xFFF59E0B)
                     progress <= 1.1f -> MaterialTheme.colorScheme.primary
                     progress <= 1.3f -> Color(0xFFF59E0B)
@@ -135,7 +135,7 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.Black,
                         color = color,
                         maxLines = 1,

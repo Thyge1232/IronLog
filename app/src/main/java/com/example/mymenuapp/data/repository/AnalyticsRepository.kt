@@ -76,12 +76,12 @@ class AnalyticsRepository @Inject constructor(
         if (previousWorkouts == 0 && currentWorkouts == 0) return StagnationStatus.NO_DATA
         if (previousWorkouts == 0 || currentWorkouts == 0) return StagnationStatus.INSUFFICIENT_DATA
         return when {
-            volumeChange > PROGRESSING_VOLUME_THRESHOLD || oneRMChange > PROGRESSING_1RM_THRESHOLD
-                -> StagnationStatus.PROGRESSING
             volumeChange < REGRESSING_VOLUME_THRESHOLD || oneRMChange < REGRESSING_1RM_THRESHOLD
                 -> StagnationStatus.REGRESSING
             volumeChange < SLOWING_VOLUME_THRESHOLD || oneRMChange < SLOWING_1RM_THRESHOLD
                 -> StagnationStatus.SLOWING
+            volumeChange > PROGRESSING_VOLUME_THRESHOLD || oneRMChange > PROGRESSING_1RM_THRESHOLD
+                -> StagnationStatus.PROGRESSING
             else -> StagnationStatus.PLATEAU
         }
     }
@@ -192,6 +192,42 @@ class AnalyticsRepository @Inject constructor(
         analyticsDao.getExerciseFrequenciesInPeriod(start, end)
             .map { it.exerciseId to it.sessionCount }
     }
+    // Tilføj i AnalyticsRepository.kt (øvelsesspecifik sammenligning, periode-responsiv):
+    suspend fun comparePeriodsForExercise(
+        exerciseId: Long,
+        currentWeeks: Int,
+        previousWeeks: Int = 0
+    ): PeriodComparison {
+        val now = LocalDate.now()
+        val prevWeeks = if (previousWeeks == 0) currentWeeks else previousWeeks
+        val currentStart = now.minusWeeks(currentWeeks.toLong())
+        val previousStart = now.minusWeeks((currentWeeks + prevWeeks).toLong())
+        val previousEnd = now.minusWeeks(currentWeeks.toLong())
+        val current = analyticsDao.getPeriodSummaryForExercise(exerciseId, currentStart, now)
+            ?: PeriodSummaryStats.zero()
+        val previous = analyticsDao.getPeriodSummaryForExercise(exerciseId, previousStart, previousEnd)
+            ?: PeriodSummaryStats.zero()
+        val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
+        val oneRMChangeKg = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
+        val oneRMChangePct = calculatePercentChange(current.peak1RM ?: 0.0, previous.peak1RM ?: 0.0)
+        val stagnationLevel = evaluateStagnationStatus(
+            volumeChange = volumeChange,
+            oneRMChange = oneRMChangePct,
+            currentWorkouts = current.workoutCount,
+            previousWorkouts = previous.workoutCount
+        )
+        return PeriodComparison(
+            currentWorkouts = current.workoutCount,
+            previousWorkouts = previous.workoutCount,
+            currentVolume = current.totalVolume,
+            previousVolume = previous.totalVolume,
+            volumeChange = volumeChange,
+            frequencyChange = calculatePercentChange(current.workoutCount, previous.workoutCount),
+            intensityChange = calculatePercentChange(current.highIntensitySets, previous.highIntensitySets),
+            oneRMChange = oneRMChangeKg,
+            stagnationLevel = stagnationLevel
+        )
+    }
     fun getFatigueTrend(exerciseId: Long, weeks: Int): Flow<List<FatigueTrendPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getFatigueTrend(exerciseId, startDate)
@@ -242,13 +278,11 @@ class AnalyticsRepository @Inject constructor(
 
         val oneRMChange = (((recent.recentAvg - older) / older) * 100).toFloat()
 
-        // Exercise-specifik volume-trend (NYT DAO-kald via repo)
-        val recentVolume = analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0
-        val olderVolume = analyticsDao.getVolumeForExerciseInRange(exerciseId, olderStart, olderEnd) ?: 0.0
+        val recentWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0) / 2.0
+        val olderWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, olderStart, olderEnd) ?: 0.0) / 4.0
 
-        val volumeChange = calculatePercentChange(recentVolume, olderVolume)
+        val volumeChange = calculatePercentChange(recentWeeklyVolume, olderWeeklyVolume)
 
-        // Genbrug SSOT-evalueringslogik med exercise-specifikke data
         return evaluateStagnationStatus(
             volumeChange = volumeChange,
             oneRMChange = oneRMChange,
@@ -274,15 +308,14 @@ class AnalyticsRepository @Inject constructor(
             ?: PeriodSummaryStats.zero()
 
         val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
-        val oneRMChange = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
-
+        val oneRMChangeKg = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)      // til KPI (absolut)
+        val oneRMChangePct = calculatePercentChange(current.peak1RM ?: 0.0, previous.peak1RM ?: 0.0) // til stagnation
         val stagnationLevel = evaluateStagnationStatus(
             volumeChange = volumeChange,
-            oneRMChange = oneRMChange,
+            oneRMChange = oneRMChangePct,
             currentWorkouts = current.workoutCount,
             previousWorkouts = previous.workoutCount
         )
-
         return PeriodComparison(
             currentWorkouts = current.workoutCount,
             previousWorkouts = previous.workoutCount,
@@ -291,7 +324,7 @@ class AnalyticsRepository @Inject constructor(
             volumeChange = volumeChange,
             frequencyChange = calculatePercentChange(current.workoutCount, previous.workoutCount),
             intensityChange = calculatePercentChange(current.highIntensitySets, previous.highIntensitySets),
-            oneRMChange = oneRMChange,
+            oneRMChange = oneRMChangeKg,
             stagnationLevel = stagnationLevel
         )
     }
@@ -378,7 +411,7 @@ class AnalyticsRepository @Inject constructor(
         }
 
     suspend fun getActualPR(exerciseId: Long): Double? = withContext(Dispatchers.IO) {
-        analyticsDao.getActualPRWithFallback(exerciseId)
+        analyticsDao.getMaxEstimated1RM(exerciseId)   // e1RM, ikke rå vægt
     }
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
@@ -386,8 +419,8 @@ class AnalyticsRepository @Inject constructor(
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
                 dailySets.map { raw ->
-                    val rpe = raw.rpe ?: 8.0f
-                    val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, rpe)
+                    val e1rm = if (raw.estimated1RM > 0.0) raw.estimated1RM
+                    else OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe ?: 8.0f)
                     Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())
                 }
             }

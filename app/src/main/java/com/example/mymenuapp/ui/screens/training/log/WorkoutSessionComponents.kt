@@ -384,11 +384,21 @@ fun UnifiedSetRow(
 
                 if (direction != SwipeToDismissBoxValue.Settled) {
                     val bgColor = if (direction == SwipeToDismissBoxValue.EndToStart)
-                        MaterialTheme.colorScheme.error else Color(0xFF16A34A)
+                        MaterialTheme.colorScheme.surfaceVariant
+                    else
+                        MaterialTheme.colorScheme.primaryContainer
+
                     val icon = if (direction == SwipeToDismissBoxValue.EndToStart)
                         Icons.Default.Close else Icons.Default.Check
+
+                    val iconTint = if (direction == SwipeToDismissBoxValue.EndToStart)
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    else
+                        MaterialTheme.colorScheme.onPrimaryContainer
+
                     val alignment = if (direction == SwipeToDismissBoxValue.EndToStart)
                         Alignment.CenterEnd else Alignment.CenterStart
+
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -396,14 +406,15 @@ fun UnifiedSetRow(
                             .padding(horizontal = 20.dp),
                         contentAlignment = alignment
                     ) {
-                        Icon(icon, contentDescription = null, tint = Color.White)
+                        Icon(icon, contentDescription = null, tint = iconTint)
                     }
                 }
             },
 
             enableDismissFromStartToEnd = !isReadOnly,
-            enableDismissFromEndToStart = true
-        ) {
+            enableDismissFromEndToStart = !isReadOnly
+        )
+        {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

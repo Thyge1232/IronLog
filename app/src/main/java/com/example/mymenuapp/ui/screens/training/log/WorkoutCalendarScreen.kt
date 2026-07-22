@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
@@ -62,6 +61,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -401,20 +401,16 @@ fun WorkoutCalendarScreen(
                             )
 
                             "FUTURE_EMPTY" -> FutureEmptySessionScreen(
-                                date = pageDate.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+                                date = pageDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)), // ✅ Tvungen Locale.ENGLISH
                                 programName = null,
                                 onImportFromProgram = {
-                                    templateTargetDate =
-                                        pageDate; viewModel.loadAllTemplateDays(); showTemplatePicker =
-                                    true
+                                    templateTargetDate = pageDate; viewModel.loadAllTemplateDays(); showTemplatePicker = true
                                 },
                                 onCopyFromHistory = {
                                     copyTargetDate = pageDate; showCopyDatePicker = true
                                 },
                                 onBuildFromScratch = {
-                                    exercisePickerTargetDate =
-                                        pageDate; viewModel.loadExercisesForPicker(); showExercisePicker =
-                                    true
+                                    exercisePickerTargetDate = pageDate; viewModel.loadExercisesForPicker(); showExercisePicker = true
                                 }
                             )
 

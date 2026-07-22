@@ -188,7 +188,6 @@ class AiReportEngine @Inject constructor() {
             }
             builder.appendLine()
         }
-        builder.appendLine("### TASK\n${config.focus.specificQuestion}")
         val prompt = builder.toString()
         return prompt to (prompt.length / 4.0).toInt()
 

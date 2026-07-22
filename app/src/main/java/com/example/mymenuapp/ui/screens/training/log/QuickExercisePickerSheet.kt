@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,11 +41,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,12 +70,26 @@ fun QuickExercisePickerSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // ✅ Lokalt synkront UI state – sikrer at teksten aldrig nulstilles under asynkron DB-filtrering
+    var localQuery by rememberSaveable { mutableStateOf(searchQuery) }
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery != localQuery) {
+            localQuery = searchQuery
+        }
+    }
+
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
     val pagerState = rememberPagerState(pageCount = { tabs.size })
     val coroutineScope = rememberCoroutineScope()
     var selectedEquipment by remember { mutableStateOf<EquipmentType?>(null) }
 
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { selectedEquipment = null } }
+    LaunchedEffect(tabs) {
+        if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
+            pagerState.scrollToPage(0)
+        }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
@@ -86,9 +101,26 @@ fun QuickExercisePickerSheet(
                     }
                 }
                 OutlinedTextField(
-                    value = searchQuery, onValueChange = onSearchChange, placeholder = { Text("Search exercises...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, singleLine = true,
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    value = localQuery,
+                    onValueChange = { newQuery ->
+                        localQuery = newQuery
+                        onSearchChange(newQuery)
+                    },
+                    placeholder = { Text("Search exercises...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (localQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                localQuery = ""
+                                onSearchChange("")
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                 )
             }
             if (tabs.isNotEmpty()) {
@@ -130,10 +162,11 @@ fun QuickExercisePickerSheet(
                     ) {
                         FilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.primary))
                         availableEquipment.forEach { equip ->
+                            val label = equip.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() } // ✅ Ensartet Title Case
                             FilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = { selectedEquipment = if (selectedEquipment == equip) null else equip },
-                                label = { Text(text = equip.name.replace("_", " "), style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+                                label = { Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.primary)
                             )
                         }
@@ -147,7 +180,7 @@ fun QuickExercisePickerSheet(
                 }
             } else {
                 HorizontalPager(state = pagerState, modifier = Modifier.weight(1f, fill = false)) { page ->
-                    val muscleGroup = tabs[page]
+                    val muscleGroup = tabs.getOrNull(page) ?: return@HorizontalPager // ✅ Safe bounds-access
                     val allExercises = exercises[muscleGroup] ?: emptyList<Exercise>()
                     val filteredExercises = remember(allExercises, selectedEquipment) {
                         val equipFilter = selectedEquipment

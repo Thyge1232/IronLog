@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -64,14 +65,12 @@ fun DateStrip(
         val itemWidthPx = with(density) { 72.dp.toPx() }.toInt()
         val paddingPx = with(density) { 16.dp.toPx() }.toInt() // Din contentPadding fra LazyRow
 
-        // Center-kalkulation. Vi trækker paddingPx fra, fordi scrollToItem offsets udregnes FRA paddingens start.
         val centerOffset = (viewportWidthPx - itemWidthPx) / 2
         val targetOffset = (centerOffset - paddingPx).coerceAtLeast(0)
 
         LaunchedEffect(selectedDate, targetOffset) {
             val index = dates.indexOfFirst { it == selectedDate }
             if (index != -1) {
-                // MAGIEN: Vi bruger et minus for at placere targetOffset pixels plads TIL VENSTRE for itemet.
                 if (isFirst) {
                     listState.scrollToItem(index, -targetOffset)
                     isFirst = false
@@ -165,12 +164,13 @@ private fun DateStripItem(
                 )
                 if (dayTypeLabel != null && !isSelected) {
                     Text(
-                        text = dayTypeLabel.take(4).uppercase(),
+                        text = dayTypeLabel.take(5).uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         lineHeight = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

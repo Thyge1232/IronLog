@@ -220,19 +220,6 @@ fun WorkoutSessionScreen(
                             }
                         }
                     }
-                    if (pageState.workout != null && !pageState.workout.isCompleted) item(key = "delete_workout_button") {
-
-
-                        TextButton(
-                            onClick = { showDeleteDialog = true },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Delete Workout")
-                        }
-                    }
                 }
             }
         }

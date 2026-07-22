@@ -272,7 +272,6 @@ data class ProgramPeriodization(
     val blockType: BlockType,
     val weekInBlock: Int,
     val currentWeek: Int,
-    val mesoName: String,
     val progressionScheme: String
 ) {
     val weekConfig: WeekConfig get() = blockType.weekConfig(weekInBlock)
@@ -671,7 +670,7 @@ class WorkoutSessionViewModel @Inject constructor(
             trainingProgramRepository.getActiveProgramFlow()
                 .catch { e -> Log.e(TAG, "ActiveProgram flow crashed", e) }.flowOn(Dispatchers.IO)
                 .distinctUntilChanged { old, new ->
-                    old?.name == new?.name && old?.blockType == new?.blockType && old?.currentWeek == new?.currentWeek && old?.weekInBlock == new?.weekInBlock && old?.mesoName == new?.mesoName
+                    old?.name == new?.name && old?.blockType == new?.blockType && old?.currentWeek == new?.currentWeek && old?.weekInBlock == new?.weekInBlock
                 }.collect { program ->
                     val periodization = program?.let {
                         ProgramPeriodization(
@@ -680,7 +679,6 @@ class WorkoutSessionViewModel @Inject constructor(
                             blockType = BlockType.fromString(it.blockType),
                             weekInBlock = it.weekInBlock.coerceAtLeast(1),
                             currentWeek = it.currentWeek,
-                            mesoName = it.mesoName ?: it.name,
                             progressionScheme = it.progressionScheme ?: "RPE-based"
                         )
                     }
@@ -2075,10 +2073,12 @@ class WorkoutSessionViewModel @Inject constructor(
     fun filterExercisePicker(query: String) {
         viewModelScope.launch {
             exerciseRepository.allExercises.first().let { all ->
-                val filtered = if (query.isBlank()) all else all.filter {
-                    it.name.contains(
-                        query, ignoreCase = true
-                    )
+                val q = query.trim()
+                val filtered = if (q.isBlank()) all else all.filter { ex ->
+                    ex.name.contains(q, ignoreCase = true) ||
+                            ex.brand?.contains(q, ignoreCase = true) == true ||
+                            ex.equipment?.name?.contains(q, ignoreCase = true) == true ||
+                            ex.primaryMuscles.any { it.name.contains(q, ignoreCase = true) }
                 }
                 val grouped =
                     filtered.groupBy { it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }

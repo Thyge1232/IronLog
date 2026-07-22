@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,8 +41,27 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val RPE_PRESETS = persistentListOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f)
+private val BACKOFF_PRESETS = persistentListOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f)
+
+private val RpeAutoSaver = listSaver<ProgressionStrategy.RpeAuto, Any>(
+    save = { listOf(it.targetRpe, it.targetReps, it.backoffPercentage, it.backoffSetCount, it.smallestIncrementKg) },
+    restore = { list ->
+        ProgressionStrategy.RpeAuto(
+            targetRpe = list[0] as Float,
+            targetReps = list[1] as Int,
+            backoffPercentage = list[2] as Float,
+            backoffSetCount = list[3] as Int,
+            smallestIncrementKg = list[4] as Float
+        )
+    }
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,7 +93,7 @@ fun CustomProgressionBottomSheet(
         )
     }
 
-    var strategy by rememberSaveable(slot.id, initialJson, stateSaver = rpeAutoSaver) {
+    var strategy by rememberSaveable(slot.id, initialJson, stateSaver = RpeAutoSaver) {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {
                 ProgressionStrategy.RpeAuto(
@@ -129,20 +149,22 @@ fun CustomProgressionBottomSheet(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f).forEach { rpe ->
+                    RPE_PRESETS.forEach { rpe ->
                         FilterChip(
                             selected = strategy.targetRpe == rpe,
                             onClick = { strategy = strategy.copy(targetRpe = rpe) },
                             label = {
                                 Text(
-                                    "%.1f".format(rpe),
+                                    "%.1f".format(Locale.US, rpe),
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace
                                 )
-                            },
+                                    },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
@@ -165,7 +187,8 @@ fun CustomProgressionBottomSheet(
                     value = strategy.targetReps.toString(),
                     onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
                     onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    decreaseEnabled = strategy.targetReps > 1
                 )
 
                 // Backoff Sets Stepper
@@ -174,7 +197,9 @@ fun CustomProgressionBottomSheet(
                     value = strategy.backoffSetCount.toString(),
                     onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(0)) },
                     onIncrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5)) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    decreaseEnabled = strategy.backoffSetCount > 0,
+                    increaseEnabled = strategy.backoffSetCount < 5
                 )
             }
 
@@ -191,17 +216,18 @@ fun CustomProgressionBottomSheet(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f).forEach { pct ->
+                    BACKOFF_PRESETS.forEach { pct ->
                         FilterChip(
                             selected = strategy.backoffPercentage == pct,
-                            // ✅ EKSPPLICIT NAVNGIVNING: Undgår compiler-fejl
                             onClick = { strategy = strategy.copy(backoffPercentage = pct) },
                             label = {
                                 Text(
-                                    "-${((1 - pct) * 100).toInt()}%",
+                                    "-${((1 - pct) * 100).roundToInt()}%",
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace
                                 )
@@ -236,7 +262,7 @@ fun CustomProgressionBottomSheet(
                     PreviewRow(
                         label = "Top Set",
                         volume = "1 × ${strategy.targetReps}",
-                        detail = "RPE ${"%.1f".format(strategy.targetRpe)}",
+                        detail = "RPE ${"%.1f".format(Locale.US, strategy.targetRpe)}",
                         isPrimary = true
                     )
 
@@ -245,10 +271,11 @@ fun CustomProgressionBottomSheet(
                             modifier = Modifier.padding(vertical = 8.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                         )
+                        val backoffRpe = (strategy.targetRpe - 2.0f).coerceAtLeast(7.0f)
                         PreviewRow(
                             label = "Backoffs",
                             volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
-                            detail = "-${((1 - strategy.backoffPercentage) * 100).toInt()}% Load",
+                            detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% · RPE ${"%.1f".format(Locale.US, backoffRpe)}",
                             isPrimary = false
                         )
                     }
@@ -300,7 +327,9 @@ private fun StepperCard(
     value: String,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    decreaseEnabled: Boolean = true,
+    increaseEnabled: Boolean = true
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -330,17 +359,18 @@ private fun StepperCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StepperButton(Icons.Default.Remove, onDecrease)
-                StepperButton(Icons.Default.Add, onIncrease)
+                StepperButton(Icons.Default.Remove, onDecrease, enabled = decreaseEnabled)  // ✅
+                StepperButton(Icons.Default.Add, onIncrease, enabled = increaseEnabled)      // ✅
             }
         }
     }
 }
 
 @Composable
-private fun StepperButton(icon: ImageVector, onClick: () -> Unit) {
+private fun StepperButton(icon: ImageVector, onClick: () -> Unit, enabled: Boolean = true) {
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = Modifier.size(48.dp)
@@ -349,7 +379,8 @@ private fun StepperButton(icon: ImageVector, onClick: () -> Unit) {
             Icon(
                 icon,
                 null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f),
                 modifier = Modifier.size(24.dp)
             )
         }
