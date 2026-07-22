@@ -11,7 +11,7 @@ fun FutureEmptySessionScreen(
     onBuildFromScratch: () -> Unit
 ) {
     val title = "No session planned"
-    val subtitle = if (programName != null) "Rest day for $programName" else date
+    val subtitle = if (programName != null) "$programName · $date" else date
 
     EmptyStateLayout(
         title = title,

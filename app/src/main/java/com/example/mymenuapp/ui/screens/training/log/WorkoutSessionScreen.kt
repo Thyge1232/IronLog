@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -77,6 +76,7 @@ fun WorkoutSessionScreen(
 ) {
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showSwipeHint by remember { mutableStateOf(true) }
 
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
@@ -161,6 +161,10 @@ fun WorkoutSessionScreen(
                 onAction = onEmptyAction
             )
             else -> {
+                SwipeHintBanner(
+                    visible = showSwipeHint && pageState.exercises.any { ex -> ex.sets.any { !it.isCompleted } },
+                    onDismiss = { showSwipeHint = false }
+                )
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)

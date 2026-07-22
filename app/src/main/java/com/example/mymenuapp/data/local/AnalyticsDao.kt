@@ -82,11 +82,10 @@ SELECT peak FROM session_peaks ORDER BY peak DESC LIMIT 3
     )
 
     @Query("""
-    SELECT scheduledDate, dayType 
-    FROM planned_workouts 
-    WHERE isCompleted = 1 
-      AND scheduledDate BETWEEN :start AND :end
-      AND dayType IS NOT NULL
+SELECT scheduledDate, dayType
+FROM planned_workouts
+WHERE dayType IS NOT NULL
+AND scheduledDate BETWEEN :start AND :end
 """)
     suspend fun getCompletedDayTypesInRange(
         start: LocalDate,

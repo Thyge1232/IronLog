@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -109,6 +110,7 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val scaffoldState by (logViewModel?.scaffoldUiState ?: flowOf(ScaffoldUiState()))
         .collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
+    var showTopBarMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -136,12 +138,9 @@ fun IronLogScaffold(navController: NavHostController) {
                 CompactIndustrialTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
+// Efter (Tune konsolideret i MoreVert; Today genindført; én ubetinget state; korrekt dato):
                     actions = {
-                        IconButton(onClick = { logViewModel.openTargetEditor() }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Tune, contentDescription = "Edit Targets", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
                         if (scaffoldState.hasActiveWorkout) {
-                            var showTopMenu by remember { mutableStateOf(false) }
                             TimerChip(
                                 timerStateFlow = logViewModel.timerManager.timerState,
                                 onDurationSelected = onTimerDurationSelected,
@@ -154,35 +153,29 @@ fun IronLogScaffold(navController: NavHostController) {
                             ) {
                                 Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             }
-                            Box {
-                                IconButton(
-                                    onClick = { showTopMenu = true },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.MoreVert,
-                                        contentDescription = "More options",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showTopMenu,
-                                    onDismissRequest = { showTopMenu = false }
-                                ) {
+                        } else {
+                            IconButton(onClick = onTodayClick, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Today, contentDescription = "Jump to today", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        // D1: Tune + sekundære handlinger samles i MoreVert → frigiver 36dp til programnavnet
+                        Box {
+                            IconButton(onClick = { showTopBarMenu = true }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            }
+                            DropdownMenu(expanded = showTopBarMenu, onDismissRequest = { showTopBarMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit Targets") },
+                                    leadingIcon = { Icon(Icons.Default.Tune, null, modifier = Modifier.size(18.dp)) },
+                                    onClick = { showTopBarMenu = false; logViewModel.openTargetEditor() }
+                                )
+                                if (scaffoldState.hasActiveWorkout) {
                                     DropdownMenuItem(
                                         text = { Text("Delete Workout", color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
+                                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
                                         onClick = {
-                                            showTopMenu = false
-                                            logViewModel.deleteWorkout(scaffoldState.activeProgramPeriodization?.let { logViewModel.uiMetaFlow.value.currentPageDate } ?: java.time.LocalDate.now())
+                                            showTopBarMenu = false
+                                            logViewModel.deleteWorkout(logViewModel.uiMetaFlow.value.currentPageDate)
                                         }
                                     )
                                 }
