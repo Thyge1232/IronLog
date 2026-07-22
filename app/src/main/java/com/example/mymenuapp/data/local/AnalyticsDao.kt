@@ -37,45 +37,46 @@ AND pe.isDeleted = 0
 
     @Query("""
 WITH session_peaks AS (
-SELECT MAX(s2.estimated1RM) as peak
-FROM set_inputs s2
-JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
-JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-WHERE pe2.exerciseId = :exerciseId
-AND s2.isCompleted = 1
-AND s2.estimated1RM > 0
-AND pe2.isDeleted = 0
-GROUP BY pw2.scheduledDate
+    SELECT MAX(s2.estimated1RM) as peak
+    FROM set_inputs s2
+    JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
+    JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
+    WHERE pe2.exerciseId = :exerciseId
+      AND s2.isCompleted = 1
+      AND s2.estimated1RM > 0
+      AND pe2.isDeleted = 0
+      AND (s2.rpe IS NULL OR s2.rpe >= 7.5)
+    GROUP BY pw2.scheduledDate
 ),
 all_time_pr AS (
-SELECT AVG(peak) as pr FROM (
-SELECT peak FROM session_peaks ORDER BY peak DESC LIMIT 3
+    SELECT AVG(peak) as pr FROM (
+        SELECT peak FROM session_peaks ORDER BY peak DESC LIMIT 3
+    )
 )
-)
-    SELECT
-        pw.scheduledDate as date,
-        MAX(s.estimated1RM) as sessionMax1RM,
-        COALESCE(atp.pr, MAX(s.estimated1RM)) as historicalPR,
-        CASE
-            WHEN COALESCE(atp.pr, MAX(s.estimated1RM)) > 0
-            THEN ((COALESCE(atp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM))
-                  / COALESCE(atp.pr, MAX(s.estimated1RM))) * 100.0
-            ELSE 0.0
-        END as fatiguePercent
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    JOIN planned_workouts pw ON pw.id = pe.workoutId
-    CROSS JOIN all_time_pr atp
-    WHERE pe.exerciseId = :exerciseId
-      AND pw.scheduledDate >= :startDate
-      AND s.isCompleted = 1
-      AND pe.isDeleted = 0
-    GROUP BY pw.scheduledDate
-    ORDER BY pw.scheduledDate ASC
+SELECT
+    pw.scheduledDate as date,
+    MAX(s.estimated1RM) as sessionMax1RM,
+    COALESCE(atp.pr, MAX(s.estimated1RM)) as historicalPR,
+    CASE
+        WHEN COALESCE(atp.pr, MAX(s.estimated1RM)) > 0
+        THEN ((COALESCE(atp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM))
+              / COALESCE(atp.pr, MAX(s.estimated1RM))) * 100.0
+        ELSE 0.0
+    END as fatiguePercent
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pw.id = pe.workoutId
+CROSS JOIN all_time_pr atp
+WHERE pe.exerciseId = :exerciseId
+  AND pw.scheduledDate >= :startDate
+  AND s.isCompleted = 1
+  AND pe.isDeleted = 0
+  AND (s.rpe IS NULL OR s.rpe >= 7.5)
+GROUP BY pw.scheduledDate
+ORDER BY pw.scheduledDate ASC
 """)
     fun getFatigueTrend(exerciseId: Long, startDate: LocalDate): Flow<List<FatigueTrendPoint>>
 
-    // Tilføj i AnalyticsDao.kt
     data class CompletedDayTypeEntry(
         val scheduledDate: LocalDate,
         val dayType: String
@@ -431,6 +432,31 @@ ORDER BY pw.scheduledDate ASC
     )
 """)
     suspend fun getActualPRWithFallback(exerciseId: Long): Double?
+
+    data class RepMaxCandidate(
+        val reps: Int,
+        val maxWeight: Double,
+        val rpe: Float?,
+        val maxE1RM: Double
+    )
+
+    @Query("""
+SELECT 
+    s.reps, 
+    MAX(s.weight) as maxWeight, 
+    s.rpe,
+    MAX(s.estimated1RM) as maxE1RM
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+WHERE pe.exerciseId = :exerciseId
+  AND s.isCompleted = 1
+  AND s.weight > 0
+  AND s.reps > 0
+  AND pe.isDeleted = 0
+GROUP BY s.reps
+ORDER BY s.reps ASC
+""")
+    suspend fun getRepMaxCandidates(exerciseId: Long): List<RepMaxCandidate>
 
     @Query("""
 SELECT MAX(s.estimated1RM)

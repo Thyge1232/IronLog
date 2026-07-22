@@ -63,6 +63,7 @@ sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
     data class CopyAndOpenGemini(val prompt: String) : ExportEvent() // ✅ Gemini event tilføjet
+    data class ShowInfo(val message: String) : ExportEvent()   // #3
 }
 
 data class AiExportUiState(
@@ -81,8 +82,10 @@ data class AiExportUiState(
     val errorMessage: String? = null,
     val activeProgramContext: AiReportEngine.ActiveProgramContext? = null,
     val isExercisePickerVisible: Boolean = false,
-    val exerciseSearchQuery: String = ""
+    val exerciseSearchQuery: String = "",
+    val orphanExerciseNames: Map<Long, String> = emptyMap()
 )
+
 
 @HiltViewModel
 class AiExportViewModel @Inject constructor(
@@ -120,8 +123,9 @@ class AiExportViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(400)
+// Efter:
                 .collect { range ->
-                    loadData(range ?: getDefaultDateRange())
+                    loadData(range ?: getDefaultDateRange(), isUserInitiated = true)   // #3
                 }
         }
     }
@@ -198,7 +202,7 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
     // DATA LOADING (til prompt – aggregat)
     // ----------------------------------------------------------------------
-    private fun loadData(range: Pair<LocalDate, LocalDate>) {
+    private fun loadData(range: Pair<LocalDate, LocalDate>, isUserInitiated: Boolean = false) {   // #3
         fetchJob?.cancel()
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -227,15 +231,26 @@ class AiExportViewModel @Inject constructor(
 
                 val availableOptions = aggregates
                     .flatMap { it.exercises }
-                    .distinctBy { it.exercise.exerciseId }
-                    .map { exAgg ->
-                        val ex = exerciseLookup[exAgg.exercise.exerciseId]
+                    .map { it.exercise.exerciseId }
+                    .distinct()
+                    .mapNotNull { exId ->
+                        val ex = exerciseLookup[exId] ?: return@mapNotNull null
                         ExerciseOption(
-                            id = exAgg.exercise.exerciseId,
-                            name = ex?.name ?: "Exercise",
-                            sessionCount = sessionCountMap[exAgg.exercise.exerciseId] ?: 0,
-                            equipment = ex?.equipment?.name,
-                            brand = ex?.brand
+                            id = exId,
+                            name = ex.name,
+                            sessionCount = sessionCountMap[exId] ?: 0,
+                            equipment = ex.equipment?.name,
+                            brand = ex.brand
+                        )
+                    }
+                    .groupBy { Triple(it.name, it.equipment, it.brand) }
+                    .map { (_, group) ->
+                        ExerciseOption(
+                            id = group.maxByOrNull { it.sessionCount }?.id ?: group.first().id,
+                            name = group.first().name,
+                            sessionCount = group.sumOf { it.sessionCount },
+                            equipment = group.first().equipment,
+                            brand = group.first().brand
                         )
                     }
                     .sortedBy { it.name }
@@ -280,9 +295,18 @@ class AiExportViewModel @Inject constructor(
                     }
                 }
 
+// Efter:
                 val savedIds = savedIdsDeferred.await()
                 val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
+                val availableIdSet = availableOptions.map { it.id }.toSet()
+                val orphanIds = savedIds - availableIdSet
+                val orphanNames = if (orphanIds.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        exerciseRepository.getExercisesByIds(orphanIds).associate { it.id to it.name }
+                    }
+                } else emptyMap()
                 val trendStart = minOf(range.first, now.minusWeeks(4))
+
                 val extendedTrendData = if (validSavedIds.isNotEmpty()) {
                     analyticsRepository.getExtended1RMTrendData(validSavedIds, trendStart, range.second)
                 } else null
@@ -337,15 +361,23 @@ class AiExportViewModel @Inject constructor(
                     (baseline * volumeMultiplier).roundToInt().coerceIn(2, 36)
                 }
 
+                val droppedTrendCount = savedIds.size - validSavedIds.size
+// Efter:
                 _uiState.update { it.copy(
                     workouts = workoutsForUi,
                     availableExercises = availableOptions,
                     weeklyVolumeSummary = weeklyVolume,
                     activeProgramContext = programContext,
                     muscleTargets = effectiveTargets, // ✅ Sendes med til UI state
-                    config = it.config.copy(strengthTrendExerciseIds = validSavedIds, dateRange = range),
+                    orphanExerciseNames = orphanNames,   // A
+                    config = it.config.copy(strengthTrendExerciseIds = savedIds, dateRange = range),
                     isLoading = false
                 )}
+                if (isUserInitiated && droppedTrendCount > 0) {
+                    _events.tryEmit(
+                        ExportEvent.ShowInfo("$droppedTrendCount trend exercise(s) have no data in this period — still selected, remove via ×")   // A: ærlig tekst (valgene BEVARES)
+                    )
+                }
 
                 scheduleGeneration()
             } catch (e: CancellationException) {

@@ -255,8 +255,7 @@ class AnalyticsViewModel @Inject constructor(
                                 trendY.add(ema!!)
                             }
 
-                        val scatterMax = scatterY.maxOrNull()?.toDouble() ?: 0.0
-                        val effectivePR = maxOf(actualPR ?: 0.0, scatterMax).takeIf { it > 0.0 }
+                        val effectivePR = (actualPR ?: scatterY.maxOrNull()?.toDouble())?.takeIf { it > 0.0 }
                         OneRMPlotData(
                             scatterX,
                             scatterY,
@@ -306,20 +305,37 @@ class AnalyticsViewModel @Inject constructor(
 
         selectionFlow.flatMapLatest { sel ->
             if (sel.exerciseId == null) flowOf(emptyList<FatigueTrendPoint>() to sel)
-            else analyticsRepository.getFatigueTrend(sel.exerciseId, sel.period.weeks)
+            else analyticsRepository.getFatigueTrend(sel.exerciseId, sel.period.weeks + 12) // 12 ugers opvarmning
                 .map { points -> points to sel }
         }.map { (points, sel) ->
             val startDate = sel.startDate
             val isYearly = sel.period.weeks >= 52
             val periodDays = (sel.period.weeks * 7).toFloat()
 
+            val alpha = 0.12f
+            var emaFatigue: Float? = null
+
+            val smoothedPoints = points.sortedBy { it.date }.map { point ->
+                val rawFatigue = point.fatiguePercent.toFloat().coerceAtLeast(0f)
+                emaFatigue = if (emaFatigue == null) {
+                    rawFatigue
+                } else {
+                    val targetEma = alpha * rawFatigue + (1f - alpha) * emaFatigue!!
+                    val delta = targetEma - emaFatigue!!
+                    val clampedDelta = delta.coerceIn(-2.0f, 2.0f) // Max +-2% ændring pr. session
+                    emaFatigue!! + clampedDelta
+                }
+                point to emaFatigue!!
+            }
+
             val xs = mutableListOf<Float>()
             val ys = mutableListOf<Float>()
 
             if (isYearly) {
-                val monthlyAvg = points.filter { !it.date.isBefore(startDate) }
-                    .groupBy { YearMonth.from(it.date) }
-                    .mapValues { (_, pts) -> pts.map { it.fatiguePercent }.average().toFloat() }
+                val monthlyAvg = smoothedPoints
+                    .filter { (pt, _) -> !pt.date.isBefore(startDate) }
+                    .groupBy { (pt, _) -> YearMonth.from(pt.date) }
+                    .mapValues { (_, pts) -> pts.map { it.second }.average().toFloat() }
 
                 val currentMonth = YearMonth.now()
                 for (i in 11 downTo 0) {
@@ -331,12 +347,13 @@ class AnalyticsViewModel @Inject constructor(
                     }
                 }
             } else {
-                points.filter { !it.date.isBefore(startDate) }.sortedBy { it.date }
-                    .forEach { point ->
+                smoothedPoints
+                    .filter { (pt, _) -> !pt.date.isBefore(startDate) }
+                    .forEach { (point, smoothedVal) ->
                         val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
                         if (dayIndex in 0f..periodDays) {
                             xs.add(dayIndex)
-                            ys.add(point.fatiguePercent.toFloat())
+                            ys.add(smoothedVal)
                         }
                     }
             }
@@ -344,24 +361,25 @@ class AnalyticsViewModel @Inject constructor(
                 xs,
                 ys,
                 hasData = ys.isNotEmpty(),
-                historicalPR = points.maxOfOrNull { it.historicalPR })
+                historicalPR = points.maxOfOrNull { it.historicalPR }
+            )
         }.flowOn(Dispatchers.Default).onEach { plotData ->
-                if (plotData.hasData) {
-                    val maxX = plotData.xs.maxOrNull() ?: 0f
-                    fatigueModelProducer.runTransaction {
-                        lineSeries {
-                            series(x = plotData.xs, y = plotData.ys)
-                            series(listOf(0f, maxX), listOf(3f, 3f))
-                            series(listOf(0f, maxX), listOf(7f, 7f))
-                        }
+            if (plotData.hasData) {
+                val maxX = plotData.xs.maxOrNull() ?: 0f
+                fatigueModelProducer.runTransaction {
+                    lineSeries {
+                        series(x = plotData.xs, y = plotData.ys)
+                        series(listOf(0f, maxX), listOf(3f, 3f))
+                        series(listOf(0f, maxX), listOf(7f, 7f))
                     }
-                    _kpiData.update { it.copy(fatiguePercent = plotData.ys.last()) }
-                } else {
-                    fatigueModelProducer.runTransaction { lineSeries { } }
-                    _kpiData.update { it.copy(fatiguePercent = 0f) }
                 }
-                _uiState.update { it.copy(hasFatigueData = plotData.hasData) }
-            }.launchIn(viewModelScope)
+                _kpiData.update { it.copy(fatiguePercent = plotData.ys.last()) }
+            } else {
+                fatigueModelProducer.runTransaction { lineSeries { } }
+                _kpiData.update { it.copy(fatiguePercent = 0f) }
+            }
+            _uiState.update { it.copy(hasFatigueData = plotData.hasData) }
+        }.launchIn(viewModelScope)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

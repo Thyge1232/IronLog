@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,12 +33,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -55,8 +56,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,12 +69,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,21 +85,48 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.theme.SignalGreen
+import com.example.mymenuapp.ui.theme.SignalOrange
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 private val GRANULARITIES = Granularity.entries
 private val METRIC_TYPES = MetricType.entries
+
+private fun Modifier.scrollAwareFade(
+    color: Color,
+    canLeft: Boolean,
+    canRight: Boolean,
+    fraction: Float = 0.07f
+): Modifier = drawWithContent {
+    drawContent()
+    val w = size.width.toFloat()
+    val fadePx = w * fraction
+    if (fadePx > 0f && canLeft) {
+        drawRect(Brush.horizontalGradient(0f to color, 1f to Color.Transparent, startX = 0f, endX = fadePx))
+    }
+    if (fadePx > 0f && canRight) {
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to color, startX = w - fadePx, endX = w))
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -102,9 +136,14 @@ fun AiExportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
+    var showCustomRange by rememberSaveable { mutableStateOf(false) }
+    val todayForPresets = LocalDate.now()
+    val presetRanges = remember(todayForPresets) { periodPresets(todayForPresets).map { it.second } }
+    val isPresetRange = uiState.config.dateRange?.let { it in presetRanges } ?: false
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -127,6 +166,7 @@ fun AiExportScreen(
                     }
                     context.startActivity(intent)
                 }
+// Efter:
                 is ExportEvent.CopyAndOpenGemini -> { // ✅ Håndtering af Gemini deep-link
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
@@ -135,8 +175,10 @@ fun AiExportScreen(
                     }
                     context.startActivity(intent)
                 }
+                is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)   // #3
             }
         }
+
     }
 
     Scaffold(
@@ -171,24 +213,31 @@ fun AiExportScreen(
             }
         },
         bottomBar = {
-            BottomExportActions(
-                isLoading = uiState.isLoading,
-                onShare = { viewModel.onSharePromptClicked() },
-                onChatGpt = { viewModel.onOpenInChatGptClicked() },
-                onGemini = { viewModel.onOpenInGeminiClicked() }
-            )
+            Column {
+                TokenTierBar(tokenCount = uiState.tokenCount)   // #1 + #2
+                BottomExportActions(
+                    isLoading = uiState.isLoading,
+                    onShare = { viewModel.onSharePromptClicked() },
+                    onChatGpt = { viewModel.onOpenInChatGptClicked() },
+                    onGemini = { viewModel.onOpenInGeminiClicked() }
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // 1. Output Mode & Period
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Period", style = MaterialTheme.typography.labelMedium)
-                    PeriodPresetsRow(uiState.config.dateRange) { start, end ->
+// Efter:
+                    PeriodPresetsRow(
+                        currentRange = uiState.config.dateRange,
+                        onCustomClick = { showCustomRange = true }
+                    ) { start, end ->
                         viewModel.setCustomDateRange(start, end)
                     }
                 }
@@ -198,9 +247,11 @@ fun AiExportScreen(
             // 3. Trend Exercises
             if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
                 item {
+// Efter:
                     TrendExerciseSection(
                         selectedIds = uiState.config.strengthTrendExerciseIds,
                         availableExercises = uiState.availableExercises,
+                        orphanNames = uiState.orphanExerciseNames,   // A
                         onManageClick = { viewModel.toggleExercisePicker(true) },
                         onRemove = { viewModel.onExerciseToggled(it, false) }
                     )
@@ -228,8 +279,7 @@ fun AiExportScreen(
 
             // 5. Token Count & Preview
             item {
-                TokenAndPreviewSection(
-                    tokenCount = uiState.tokenCount,
+                PromptPreviewCard(
                     previewText = uiState.generatedPrompt,
                     onShowFull = { showFullPrompt = true }
                 )
@@ -305,24 +355,138 @@ fun AiExportScreen(
             }
         }
     }
+    if (showCustomRange) {
+        CustomDateRangeSheet(
+            initialRange = uiState.config.dateRange,
+            isPresetRange = isPresetRange,
+            onConfirm = { from, to ->
+                viewModel.setCustomDateRange(from, to)
+                showCustomRange = false
+            },
+            onDismiss = { showCustomRange = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomDateRangeSheet(
+    initialRange: Pair<LocalDate, LocalDate>?,
+    isPresetRange: Boolean,
+    onConfirm: (LocalDate, LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val today = remember { LocalDate.now() }
+    val zone = remember { ZoneId.systemDefault() }
+    val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
+    // Pre-fill: initialRange kun hvis det er en custom (ikke-preset) range
+    val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
+        if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
+    }
+    val initFromMs = remember(initFrom, zone) { initFrom.atStartOfDay(zone).toInstant().toEpochMilli() }
+    val initToMs = remember(initTo, zone) { initTo.atStartOfDay(zone).toInstant().toEpochMilli() }
+    // K4: picker-states top-level (ubetinget) i sheet-scope
+    val fromState = rememberDatePickerState(initialSelectedDateMillis = initFromMs)
+    val toState = rememberDatePickerState(initialSelectedDateMillis = initToMs)
+    var showFromPicker by remember { mutableStateOf(false) }
+    var showToPicker by remember { mutableStateOf(false) }
+
+    val fromLocal = remember(fromState.selectedDateMillis, zone) {
+        fromState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    }
+    val toLocal = remember(toState.selectedDateMillis, zone) {
+        toState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    }
+    val fromFuture = fromLocal != null && fromLocal.isAfter(today)
+    val toFuture = toLocal != null && toLocal.isAfter(today)
+    val orderInvalid = fromLocal != null && toLocal != null && !fromLocal.isBefore(toLocal)
+    val rangeValid = fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
+    val dayCount = if (fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal))
+        ChronoUnit.DAYS.between(fromLocal, toLocal).toInt() + 1 else 0
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Custom Date Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            DateFieldRow("FROM", fromLocal, dateFmt) { showFromPicker = true }
+            if (fromFuture) Text("Start date cannot be in the future", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            DateFieldRow("TO", toLocal, dateFmt) { showToPicker = true }
+            when {
+                toFuture -> Text("End date cannot be in the future", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                orderInvalid -> Text("End date must be after start date", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) { Text("CANCEL") }
+                Button(
+                    onClick = { if (rangeValid && fromLocal != null && toLocal != null) onConfirm(fromLocal, toLocal) },
+                    enabled = rangeValid,
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) { Text(if (rangeValid) "APPLY · $dayCount days" else "APPLY") }
+            }
+        }
+    }
+
+    if (showFromPicker) {
+        DatePickerDialog(
+            onDismissRequest = { showFromPicker = false },
+            confirmButton = { TextButton(onClick = { showFromPicker = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { showFromPicker = false }) { Text("Cancel") } }
+        ) { DatePicker(state = fromState) }
+    }
+    if (showToPicker) {
+        DatePickerDialog(
+            onDismissRequest = { showToPicker = false },
+            confirmButton = { TextButton(onClick = { showToPicker = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { showToPicker = false }) { Text("Cancel") } }
+        ) { DatePicker(state = toState) }
+    }
+}
+
+@Composable
+private fun DateFieldRow(label: String, date: LocalDate?, formatter: DateTimeFormatter, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(date?.format(formatter) ?: "Select date", style = MaterialTheme.typography.bodyMedium, color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
+    }
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
 // SUB-KOMPONENTER
 // ────────────────────────────────────────────────────────────────────────────────
 
+// Efter:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrendExerciseSection(
     selectedIds: Set<Long>,
     availableExercises: List<ExerciseOption>,
+    orphanNames: Map<Long, String>,                 // A
     onManageClick: () -> Unit,
     onRemove: (Long) -> Unit
 ) {
-    val selectedEx = remember(availableExercises, selectedIds) {
-        availableExercises.filter { it.id in selectedIds }
+    // A: iterér selectedIds (ikke intersection) → orphans bliver synlige + fjernbare
+    val chips = remember(availableExercises, selectedIds, orphanNames) {
+        val avail = availableExercises.associateBy { it.id }
+        val known = availableExercises
+            .filter { it.id in selectedIds }
+            .map { Triple(it.id, it.name, false) }
+        val orphans = (selectedIds - avail.keys).sorted()
+            .map { id -> Triple(id, orphanNames[id] ?: "Exercise $id", true) }
+        known + orphans
     }
-
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Trend Exercises", style = MaterialTheme.typography.labelMedium)
@@ -333,7 +497,6 @@ private fun TrendExerciseSection(
                 Text("Manage", style = MaterialTheme.typography.labelSmall)
             }
         }
-
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -343,10 +506,22 @@ private fun TrendExerciseSection(
             if (selectedIds.isEmpty()) {
                 Text("All exercises included", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             } else {
-                selectedEx.forEach { ex ->
+                chips.forEach { (id, name, isOrphan) ->
                     AssistChip(
-                        onClick = { onRemove(ex.id) },
-                        label = { Text(ex.name) },
+                        onClick = { onRemove(id) },
+                        label = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (isOrphan) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "no data",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    )
+                                }
+                            }
+                        },
                         trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(14.dp)) }
                     )
                 }
@@ -461,7 +636,7 @@ private fun AiExportExercisePickerSheet(
                                     MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.outlineVariant
                             ),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            modifier = Modifier.fillMaxWidth().height(64.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -520,7 +695,7 @@ private fun MetaBadges(
         if (!brand.isNullOrEmpty()) {
             Badge(
                 label = brand.uppercase(),
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
             )
         }
     }
@@ -555,6 +730,7 @@ private fun equipmentShortCode(equipment: String): String = when (equipment) {
     else -> equipment.take(3).uppercase()
 }
 
+// Efter:
 @Composable
 private fun AdvancedOptionsToggle(expanded: Boolean, onToggle: () -> Unit) {
     Card(
@@ -565,7 +741,14 @@ private fun AdvancedOptionsToggle(expanded: Boolean, onToggle: () -> Unit) {
         Row(Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             Spacer(Modifier.width(8.dp))
-            Text("Advanced Options (Metrics & Granularity)", style = MaterialTheme.typography.labelMedium)
+            Column(modifier = Modifier.weight(1f)) {                       // B: weight(1f) = stabil bredde, ingen mid-word wrap
+                Text("Advanced Options", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Metrics & Granularity",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -628,64 +811,105 @@ private fun AdvancedOptionsContent(
     }
 }
 
+// Efter: (#1 footer-strip + #2 kalibrerede, handlingsbare tiers)
 @Composable
-private fun TokenAndPreviewSection(
-    tokenCount: Int,
+private fun TokenTierBar(tokenCount: Int) {
+    val formattedTokens = remember(tokenCount) {
+        String.format(Locale.US, "%,d", tokenCount)
+    }
+    val (tierLabel, tierColor, tierBg) = when {
+        tokenCount > 128_000 -> Triple(
+            "Exceeds ChatGPT · use Gemini",
+            SignalOrange,
+            SignalOrange.copy(alpha = 0.15f)
+
+        )
+        tokenCount > 8_000 -> Triple(
+            "Extended Context (GPT-4o / Gemini)",
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+        )
+        else -> Triple(
+            "Universal (Fits all LLMs)",
+            SignalGreen,
+            SignalGreen.copy(alpha = 0.15f)
+        )
+    }
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column {
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$formattedTokens tokens",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Surface(color = tierBg, shape = RoundedCornerShape(4.dp)) {
+                    Text(
+                        text = tierLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        ),
+                        color = tierColor,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromptPreviewCard(
     previewText: String,
     onShowFull: () -> Unit
 ) {
-    val tokenColor = when {
-        tokenCount > 3500 -> MaterialTheme.colorScheme.error
-        tokenCount > 2800 -> MaterialTheme.colorScheme.tertiary
-        else -> Color(0xFF16A34A)
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "$tokenCount / 4000 tokens",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.End,
-            color = tokenColor,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold
-        )
-
-        Card(
-            onClick = onShowFull,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                val truncatedPreview = remember(previewText) {
-                    previewText.take(400) + if (previewText.length > 400) "..." else ""
-                }
+    Card(
+        onClick = onShowFull,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            val truncatedPreview = remember(previewText) {
+                previewText.take(400) + if (previewText.length > 400) "..." else ""
+            }
+            Text(
+                text = truncatedPreview,
+                modifier = Modifier.fillMaxWidth(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = truncatedPreview,
-                    modifier = Modifier.fillMaxWidth(),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Tap card to view full prompt",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Tap card to view full prompt",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        Icons.Default.OpenInFull,
-                        contentDescription = "Expand",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Icon(
+                    Icons.Default.OpenInFull,
+                    contentDescription = "Expand",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }
@@ -698,74 +922,119 @@ private fun BottomExportActions(
     onChatGpt: () -> Unit,
     onGemini: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
-                onClick = onShare,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onShare()
+                },
                 enabled = !isLoading,
+                contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .height(48.dp),
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Share", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Share", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
             }
             Button(
-                onClick = onGemini,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onGemini()
+                },
                 enabled = !isLoading,
+                contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
-                    .weight(1.2f)
-                    .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .weight(1.1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
             ) {
-                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Gemini", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                Text("Gemini", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, maxLines = 1)
             }
             Button(
-                onClick = onChatGpt,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onChatGpt()
+                },
                 enabled = !isLoading,
+                contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
-                    .weight(1.2f)
-                    .height(52.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .weight(1.1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(10.dp)
             ) {
-                Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("ChatGPT", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                Text(
+                    text = "ChatGPT",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
 }
 
-@Composable
-private fun PeriodPresetsRow(currentRange: Pair<LocalDate, LocalDate>?, onSelect: (LocalDate, LocalDate) -> Unit) {
-    val today = LocalDate.now()
-    val presets = remember(today) {
-        listOf(
-            "7 days" to (today.minusDays(7) to today),
-            "4 weeks" to (today.minusWeeks(4) to today),
-            "12 weeks" to (today.minusWeeks(12) to today),
-            "YTD" to (today.withDayOfYear(1) to today),
-        )
-    }
+private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> = listOf(
+    "7 days" to (today.minusDays(7) to today),
+    "4 weeks" to (today.minusWeeks(4) to today),
+    "12 weeks" to (today.minusWeeks(12) to today),
+    "YTD" to (today.withDayOfYear(1) to today),
+)
 
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(presets) { (label, range) ->
-            FilterChip(
-                selected = currentRange == range,
-                onClick = { onSelect(range.first, range.second) },
-                label = { Text(label) }
-            )
+@Composable
+private fun PeriodPresetsRow(
+    currentRange: Pair<LocalDate, LocalDate>?,
+    onCustomClick: () -> Unit,
+    onSelect: (LocalDate, LocalDate) -> Unit
+) {
+    val today = LocalDate.now()
+    val presets = remember(today) { periodPresets(today) }
+    val isCustom = currentRange != null && presets.none { it.second == currentRange }
+    val listState = rememberLazyListState()
+    val canLeft by remember { derivedStateOf { listState.canScrollBackward } }
+    val canRight by remember { derivedStateOf { listState.canScrollForward } }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .scrollAwareFade(MaterialTheme.colorScheme.background, canLeft, canRight),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 8.dp)
+        ) {
+            items(presets, key = { it.first }) { (label, range) ->
+                FilterChip(
+                    selected = !isCustom && currentRange == range,
+                    onClick = { onSelect(range.first, range.second) },
+                    label = { Text(label) }
+                )
+            }
         }
+        FilterChip(
+            selected = isCustom,
+            onClick = onCustomClick,
+            leadingIcon = { Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp)) },
+            label = { Text("Custom") },
+            modifier = Modifier.padding(end = 16.dp)
+        )
     }
 }

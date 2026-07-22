@@ -22,7 +22,7 @@ fun CompactIndustrialTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -45,7 +45,7 @@ fun CompactIndustrialTopBar(
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.5.sp
                         ),
-                        maxLines = 1,
+                        maxLines = 2,                 // D1: wrap til 2 linjer ved trange actions
                         overflow = TextOverflow.Ellipsis
                     )
                     if (subtitle != null) {

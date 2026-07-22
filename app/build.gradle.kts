@@ -99,6 +99,8 @@ dependencies {
     implementation(libs.androidx.compose.runtime.saveable)
     implementation(libs.androidx.compose.runtime.saved.instance.state)
     implementation(libs.androidx.compose.animation)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.material3)
 
     // Room Database
     val roomVersion = "2.6.1"

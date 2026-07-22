@@ -48,6 +48,7 @@ class UserPreferencesRepository @Inject constructor(
     private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
+    private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
@@ -143,5 +144,15 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setBarbellWeight(weight: Double) {
         context.dataStore.edit { prefs -> prefs[BARBELL_WEIGHT_KEY] = weight }
+    }
+    fun getFavoriteExerciseIds(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
+        prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+    suspend fun toggleFavoriteExercise(id: Long) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[FAVORITE_EXERCISES_KEY] ?: emptySet()
+            val key = id.toString()
+            prefs[FAVORITE_EXERCISES_KEY] = if (current.contains(key)) current - key else current + key
+        }
     }
 }

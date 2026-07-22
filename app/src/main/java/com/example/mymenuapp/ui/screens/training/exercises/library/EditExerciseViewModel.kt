@@ -27,7 +27,9 @@ data class EditExerciseUiState(
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
     val isSaving: Boolean = false,
-    val originalIsCustom: Boolean = true
+    val originalIsCustom: Boolean = true,
+    val isDirty: Boolean = false,            // P1-1
+    val showDiscardDialog: Boolean = false   // P1-1
 )
 
 @HiltViewModel
@@ -46,31 +48,52 @@ class EditExerciseViewModel @Inject constructor(
             val exercise = exerciseRepository.getExerciseById(exerciseId)
             _uiState.update {
                 if (exercise != null) {
+                    val primary = exercise.primaryMuscles.firstOrNull()
                     it.copy(
                         isLoading = false, name = exercise.name,
-                        primaryMuscle = exercise.primaryMuscles.firstOrNull(),
-                        secondaryMuscles = exercise.secondaryMuscles.toSet(),
+                        primaryMuscle = primary,
+                        secondaryMuscles = exercise.secondaryMuscles.filter { it != primary }.toSet(),  // P1-3: healer korrupt DB-data
                         equipment = exercise.equipment,
                         brand = exercise.brand ?: "",
                         preferredIncrementKg = exercise.preferredIncrementKg,
-                        originalIsCustom = exercise.isCustom
+                        originalIsCustom = exercise.isCustom,
+                        isDirty = false, showDiscardDialog = false
                     )
                 } else it.copy(isLoading = false, errorMessage = "Exercise not found")
             }
         }
     }
 
-    fun updateName(name: String) = _uiState.update { it.copy(name = name) }
-    fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update { it.copy(primaryMuscle = muscle) }
-    fun setEquipment(type: EquipmentType?) = _uiState.update { it.copy(equipment = type) }
-    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.uppercase()) }
-    fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f)) }
+    fun updateName(name: String) = _uiState.update { it.copy(name = name, isDirty = true) }
+    fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update {
+        it.copy(
+            primaryMuscle = muscle,
+            secondaryMuscles = it.secondaryMuscles - muscle,  // P1-3: rens duplikat live
+            isDirty = true
+        )
+    }
+    fun requestDiscard() {
+        if (_uiState.value.isDirty) _uiState.update { it.copy(showDiscardDialog = true) }
+    }
 
+    fun cancelDiscard() { _uiState.update { it.copy(showDiscardDialog = false) } }
+    fun confirmDiscard() { _uiState.update { it.copy(showDiscardDialog = false, isDirty = false) } }
+
+    fun setEquipment(type: EquipmentType?) = _uiState.update {
+        val newInc = when {
+            type == EquipmentType.BODYWEIGHT -> 0f            // P3-11: meningsløst med increment
+            it.preferredIncrementKg == 0f -> 2.5f             // P3-11: heal når skift væk fra BW
+            else -> it.preferredIncrementKg
+        }
+        it.copy(equipment = type, preferredIncrementKg = newInc, isDirty = true)
+    }
+    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.uppercase(), isDirty = true) }
+    fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f), isDirty = true) }
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->
             val current = state.secondaryMuscles.toMutableSet()
             if (current.contains(muscle)) current.remove(muscle) else current.add(muscle)
-            state.copy(secondaryMuscles = current)
+            state.copy(secondaryMuscles = current, isDirty = true)
         }
     }
 
@@ -84,7 +107,7 @@ class EditExerciseViewModel @Inject constructor(
                     id = if (currentExerciseId == -1L) 0L else currentExerciseId,
                     name = state.name.trim(),
                     primaryMuscles = listOfNotNull(state.primaryMuscle).toImmutableList(),
-                    secondaryMuscles = state.secondaryMuscles.toList().toImmutableList(),
+                    secondaryMuscles = state.secondaryMuscles.filter { it != state.primaryMuscle }.toImmutableList(),
                     isCustom = if (currentExerciseId == -1L) true else state.originalIsCustom,
                     equipment = state.equipment,
                     brand = state.brand.ifBlank { null },

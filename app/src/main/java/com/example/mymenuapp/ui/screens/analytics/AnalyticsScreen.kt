@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,6 +71,9 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.theme.ChartLine
+import com.example.mymenuapp.ui.theme.SignalGreen
+import com.example.mymenuapp.ui.theme.SignalOrange
+import com.example.mymenuapp.ui.theme.SteelBlue
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
@@ -265,30 +267,23 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
             ) {
                 KpiTile(
                     label = "Vol Δ", value = volText, color = when {
-                        kpiData.volumeChangePercent > 5 -> Color(0xFF16A34A)
-                        kpiData.volumeChangePercent < -5 -> Color(0xFFE53935)
+                        kpiData.volumeChangePercent > 5 -> SignalGreen
+                        kpiData.volumeChangePercent < -5 -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
                 KpiTile(
                     label = "1RM Δ", value = oneRMText, color = when {
-                        kpiData.oneRMChangeKg > 0 -> Color(0xFF16A34A)
-                        kpiData.oneRMChangeKg < 0 -> Color(0xFFE53935)
+                        kpiData.oneRMChangeKg > 0 -> SignalGreen
+                        kpiData.oneRMChangeKg < 0 -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
                 KpiTile(
-                    label = "Sessions",
-                    value = kpiData.workoutCount.toString(),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                KpiTile(
-                    label = "Fatigue",
-                    value = fatigueText,
-                    color = when {
-                        kpiData.fatiguePercent > 7f -> Color(0xFFE53935)
-                        kpiData.fatiguePercent > 3f -> Color(0xFFEAB308)
-                        else -> Color(0xFF16A34A)
+                    label = "Fatigue", value = fatigueText, color = when {
+                        kpiData.fatiguePercent > 7f -> SignalOrange
+                        kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
+                        else -> SignalGreen
                     }
                 )
             }
@@ -363,7 +358,7 @@ private fun StrengthCard(
                     (minY - (maxY - minY) * 0.15).coerceAtLeast(0.0)
 
                 override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
-                    maxY + (maxY - minY) * 0.15
+                    maxY + (maxY - minY) * 0.25
             }
         }
 
@@ -590,9 +585,8 @@ private fun FatigueCard(
                                         gapLength = 4.dp
                                     )
                                 ),
-                                // Series 2: Critical threshold (7%)
                                 LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFE53935).copy(alpha = 0.5f))),
+                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFF59E0B).copy(alpha = 0.7f))),
                                     stroke = LineCartesianLayer.LineStroke.dashed(
                                         thickness = 1.dp,
                                         dashLength = 4.dp,
@@ -655,8 +649,8 @@ private fun VolumeCard(
                 }
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
-                val span = if (maxY == minY) maxY.coerceAtLeast(1.0) else (maxY - minY)
-                return maxY + span * 0.15
+                val maxVal = if (maxY <= 0.0) 1000.0 else maxY
+                return maxVal * 1.15
             }
         }
     }
@@ -806,10 +800,10 @@ private fun VolumeCard(
         stagnationStatus: StagnationStatus, motivationalText: String, modifier: Modifier = Modifier
     ) {
         val (statusColor, statusIcon) = when (stagnationStatus) {
-            StagnationStatus.PROGRESSING -> Color(0xFF16A34A) to Icons.AutoMirrored.Filled.TrendingUp
-            StagnationStatus.PLATEAU -> MaterialTheme.colorScheme.tertiary to Icons.AutoMirrored.Filled.TrendingFlat
-            StagnationStatus.SLOWING -> MaterialTheme.colorScheme.tertiary to Icons.AutoMirrored.Filled.TrendingFlat
-            StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
+            StagnationStatus.PROGRESSING -> SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
+            StagnationStatus.PLATEAU -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
+            StagnationStatus.SLOWING -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
+            StagnationStatus.REGRESSING -> SignalOrange to Icons.AutoMirrored.Filled.TrendingDown
             else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
         }
 
@@ -1022,7 +1016,7 @@ private fun VolumeCard(
                                 ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
+                                    .height(64.dp)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(
@@ -1171,16 +1165,16 @@ private fun VolumeCard(
         }
     }
 
-    private fun heatColor(intensity: Float, emptyColor: Color): Color {
-        val low = Color(0xFF1565C0)
-        val mid = Color(0xFF43A047)
-        val high = Color(0xFFE53935)
-        return when {
-            intensity <= 0f -> emptyColor
-            intensity < 0.5f -> lerp(low, mid, intensity * 2f)
-            else -> lerp(mid, high, (intensity - 0.5f) * 2f)
-        }
+private fun heatColor(intensity: Float, emptyColor: Color): Color {
+    val low = SteelBlue
+    val mid = SignalGreen
+    val high = SignalOrange
+    return when {
+        intensity <= 0f -> emptyColor
+        intensity < 0.5f -> lerp(low, mid, intensity * 2f)
+        else -> lerp(mid, high, (intensity - 0.5f) * 2f)
     }
+}
 
     private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
         MuscleGroup.CHEST -> "Chest"; MuscleGroup.BACK -> "Back"; MuscleGroup.QUADS -> "Quads"

@@ -7,8 +7,10 @@ import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,13 +28,17 @@ data class ExerciseLibraryUiState(
     val searchQuery: String = "",
     val isLoading: Boolean = true,
     val filterMuscle: MuscleGroup? = null,
-    val filterEquipmentType: EquipmentType? = null
+    val filterEquipmentType: EquipmentType? = null,
+    val favoriteIds: Set<Long> = emptySet()   // P4-13
 )
 
 @HiltViewModel
 class ExerciseLibraryViewModel @Inject constructor(
-    private val exerciseRepository: ExerciseRepository
+    private val exerciseRepository: ExerciseRepository,
+    private val userPrefsRepository: UserPreferencesRepository   // P4-13
 ) : ViewModel() {
+    private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())   // P4-13
+
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -50,13 +56,20 @@ class ExerciseLibraryViewModel @Inject constructor(
     val deleteConfirmId: StateFlow<Long?> = _deleteConfirmId.asStateFlow()
 
     private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+    init {
+        viewModelScope.launch {   // P4-13
+            userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
+        }
+    }
+    fun toggleFavorite(id: Long) {   // P4-13
+        viewModelScope.launch { userPrefsRepository.toggleFavoriteExercise(id) }
+    }
 
     // 🆕 BUG FIX: Eksplicit flag der først sættes efter Room har returneret data.
     private val _hasInitialLoadCompleted = MutableStateFlow(false)
 
 
-    // 🆕 BUG FIX: Funktionen er nu public og idempotent.
-    // UI'et kalder denne via LaunchedEffect bundet til Lifecycle.Event.ON_RESUME.
+
     fun loadExercises() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -69,16 +82,15 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
-    val uiState: StateFlow<ExerciseLibraryUiState> = combine(
+    private val baseUiState: Flow<ExerciseLibraryUiState> = combine(
         _allExercises,
         _searchQuery.debounce(300),
-        _filterMuscle,       // 🆕 BUG FIX: Fjernet .debounce(150) for instant reaktion
-        _filterEquipmentType, // 🆕 BUG FIX: Fjernet .debounce(150) for instant reaktion
+        _filterMuscle,
+        _filterEquipmentType,
         _hasInitialLoadCompleted
     ) { exercises, query, muscle, equip, hasLoaded ->
         val filtered = exercises
             .filter { meta ->
-                // 🆕 BUG FIX: Udvidet søgning der matcher på Name, Brand OG Equipment.
                 val matchesSearch = query.isBlank() || run {
                     val q = query.trim()
                     meta.exercise.name.contains(q, ignoreCase = true) ||
@@ -87,24 +99,30 @@ class ExerciseLibraryViewModel @Inject constructor(
                 }
                 val matchesMuscle = muscle == null || meta.exercise.primaryMuscles.contains(muscle)
                 val matchesEquip = equip == null || meta.exercise.equipment == equip
-
                 matchesSearch && matchesMuscle && matchesEquip
             }
             .distinctBy { it.exercise.id }
             .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
             .mapValues { (_, list) -> list.sortedWith(compareBy({ it.exercise.name }, { it.exercise.brand ?: " " })) }
-
         ExerciseLibraryUiState(
-            groupedExercises = filtered,
-            searchQuery = query,
-            filterMuscle = muscle,
-            filterEquipmentType = equip,
-            isLoading = !hasLoaded
+            groupedExercises = filtered, searchQuery = query,
+            filterMuscle = muscle, filterEquipmentType = equip, isLoading = !hasLoaded
         )
-    }.flowOn(Dispatchers.Default)
+    }
+    val uiState: StateFlow<ExerciseLibraryUiState> = baseUiState
+        .combine(_favoriteIds) { base, fav ->   // P4-13: favoritter øverst pr. gruppe
+            val resorted = base.groupedExercises.mapValues { (_, list) ->
+                list.sortedWith(
+                    compareByDescending<ExerciseWithMeta> { it.exercise.id in fav }
+                        .thenBy { it.exercise.name }
+                        .thenBy { it.exercise.brand ?: " " }
+                )
+            }
+            base.copy(groupedExercises = resorted, favoriteIds = fav)
+        }
+        .flowOn(Dispatchers.Default)
         .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000),
             initialValue = ExerciseLibraryUiState(isLoading = true)
         )
 

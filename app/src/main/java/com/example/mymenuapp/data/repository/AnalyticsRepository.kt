@@ -411,7 +411,21 @@ class AnalyticsRepository @Inject constructor(
         }
 
     suspend fun getActualPR(exerciseId: Long): Double? = withContext(Dispatchers.IO) {
-        analyticsDao.getMaxEstimated1RM(exerciseId)   // e1RM, ikke rå vægt
+        val candidates = analyticsDao.getRepMaxCandidates(exerciseId)
+        if (candidates.isEmpty()) return@withContext null
+
+        candidates.find { it.reps == 1 }?.let { candidate ->
+            if (candidate.maxWeight > 0.0) return@withContext candidate.maxWeight
+        }
+
+        for (r in 2..5) {
+            candidates.find { it.reps == r }?.let { candidate ->
+                val e1rm = OneRMCalculator.estimate1RM(candidate.maxWeight, candidate.reps, candidate.rpe)
+                if (e1rm > 0.0) return@withContext e1rm
+            }
+        }
+
+        analyticsDao.getMaxEstimated1RM(exerciseId)
     }
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
