@@ -29,7 +29,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -133,7 +133,11 @@ fun QuickExercisePickerSheet(
                 )
             }
             if (tabs.isNotEmpty()) {
-                Surface(tonalElevation = 1.dp, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -177,14 +181,15 @@ fun QuickExercisePickerSheet(
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.primary))
+// Efter — All
+                        FilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) }, colors = ironLogChipColors())
                         availableEquipment.forEach { equip ->
                             val label = equip.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() } // ✅ Ensartet Title Case
                             FilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = { selectedEquipment = if (selectedEquipment == equip) null else equip },
                                 label = { Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.primary)
+                                colors = ironLogChipColors()
                             )
                         }
                     }

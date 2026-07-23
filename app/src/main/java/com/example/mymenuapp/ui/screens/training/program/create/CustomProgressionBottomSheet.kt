@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -155,23 +155,21 @@ fun CustomProgressionBottomSheet(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                    RPE_PRESETS.forEach { rpe ->
-                        FilterChip(
-                            selected = strategy.targetRpe == rpe,
-                            onClick = { strategy = strategy.copy(targetRpe = rpe) },
-                            label = {
-                                Text(
-                                    "%.1f".format(Locale.US, rpe),
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = DataFontFamily
-                                )
-                                    },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
+// Efter — RPE
+                        RPE_PRESETS.forEach { rpe ->
+                            FilterChip(
+                                selected = strategy.targetRpe == rpe,
+                                onClick = { strategy = strategy.copy(targetRpe = rpe) },
+                                label = {
+                                    Text(
+                                        "%.1f".format(Locale.US, rpe),
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = DataFontFamily
+                                    )
+                                },
+                                colors = ironLogChipColors()
                             )
-                        )
-                    }
+                        }
                 }
             }
 
@@ -227,6 +225,7 @@ fun CustomProgressionBottomSheet(
                             .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+// Efter — backoff
                         BACKOFF_PRESETS.forEach { pct ->
                             FilterChip(
                                 selected = strategy.backoffPercentage == pct,
@@ -238,10 +237,7 @@ fun CustomProgressionBottomSheet(
                                         fontFamily = DataFontFamily
                                     )
                                 },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary
-                                )
+                                colors = ironLogChipColors()
                             )
                         }
                     }
@@ -309,12 +305,6 @@ fun CustomProgressionBottomSheet(
         }
     }
 }
-
-// ─── UNDERKOMPONENTER ───────────────────────────────────────────────────────
-
-
-
-
 @Composable
 private fun PreviewRow(
     label: String,

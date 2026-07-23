@@ -51,7 +51,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,9 +105,12 @@ import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.NumpadConfig
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
@@ -387,7 +389,7 @@ internal fun Modifier.horizontalFadeEdges(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    text = "🎯 RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).toInt()}%",
+                                    text = "🎯 RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
@@ -683,12 +685,12 @@ internal fun Modifier.horizontalFadeEdges(
         }
     }
 
-    private val DragZoneWidth = 30.dp
-    private val SetsColWidth = 36.dp
-    private val RepsColWidth = 36.dp
-    private val KgColWidth = 44.dp
-    private val RpeColWidth = 38.dp
-    private val ActionZoneWidth = 36.dp
+private val DragZoneWidth = 30.dp
+private val SetsColWidth = 32.dp
+private val RepsColWidth = 32.dp
+private val KgColWidth = 44.dp
+private val RpeColWidth = 34.dp
+private val ActionZoneWidth = 36.dp
 
     @Composable
     fun TableHeader() {
@@ -760,7 +762,7 @@ internal fun Modifier.horizontalFadeEdges(
                     .fillMaxWidth()
                     .height(SecondaryActionHeight)
                     .background(
-                        if (isFocused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+                        if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
                         else Color.Transparent
                     )
                     .padding(horizontal = 8.dp),
@@ -834,32 +836,52 @@ internal fun Modifier.horizontalFadeEdges(
                 )
 
                 Box(Modifier.width(ActionZoneWidth), contentAlignment = Alignment.Center) {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
-                        val preset = slot.progressionPreset
-                        val hasJson = slot.progressionStrategyJson != null
-
-                        val icon = when {
-                            preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
-                            preset == ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
-                            preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
-                            preset == ProgressionPreset.NONE -> Icons.Default.Circle
-                            preset == ProgressionPreset.CUSTOM -> Icons.Default.Settings
-                            hasJson -> Icons.Default.FlashOn
-                            else -> Icons.Default.FlashOn
-                        }
+                    val preset = slot.progressionPreset
+                    val hasJson = slot.progressionStrategyJson != null
+                    val icon = when {
+                        preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
+                        preset == ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
+                        preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
+                        preset == ProgressionPreset.NONE -> Icons.Default.Circle
+                        preset == ProgressionPreset.CUSTOM -> Icons.Default.Settings
+                        hasJson -> Icons.Default.FlashOn
+                        else -> Icons.Default.FlashOn
+                    }
+                    val presetLabel = when (preset) {
+                        ProgressionPreset.BLOCK_DEFAULT -> "SYNC"
+                        ProgressionPreset.HIT_STANDARD -> "HIT"
+                        ProgressionPreset.STRAIGHT_SETS -> "STD"
+                        ProgressionPreset.NONE -> "MAN"
+                        ProgressionPreset.CUSTOM -> "CUS"
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(CellHeight)
+                            .clickable { showMenu = true }
+                    ) {
                         Icon(
                             imageVector = icon,
-                            contentDescription = "Progression",
+                            contentDescription = "Progression: $presetLabel",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = presetLabel,
+                            style = IronLogLabelMicro,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
                     }
-
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+
                         Text(
                             "Progression Strategy",
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -947,7 +969,7 @@ internal fun Modifier.horizontalFadeEdges(
             }
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.outlineVariant
             )
         }
 
@@ -1008,7 +1030,7 @@ internal fun Modifier.horizontalFadeEdges(
             modifier = modifier
                 .height(CellHeight)
                 .background(
-                    if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                    if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
                     else Color.Transparent,
                     MaterialTheme.shapes.small
                 )
@@ -1120,10 +1142,7 @@ fun ProgramPeriodizationSheet(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             },
                             label = { Text(type.displayName, fontWeight = FontWeight.Bold) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
-                            )
+                            colors = ironLogChipColors()
                         )
                     }
                 }
@@ -1204,7 +1223,7 @@ fun ProgramPeriodizationSheet(
                     )
                     PreviewRow(
                         label = "Volume",
-                        value = "${(previewConfig.volumeMultiplier * 100).toInt()}%",
+                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
                         isPrimary = false
                     )
                     if (previewConfig.backoffSets > 0) {

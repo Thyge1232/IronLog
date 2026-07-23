@@ -98,7 +98,7 @@ fun CopyHistoryBottomSheet(
                     sectioned.forEach { (header, items) ->
                         stickyHeader(key = header) {
                             Surface(
-                                color = MaterialTheme.colorScheme.surface,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 tonalElevation = 1.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {

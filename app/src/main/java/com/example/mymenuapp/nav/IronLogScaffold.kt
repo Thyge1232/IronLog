@@ -138,7 +138,6 @@ fun IronLogScaffold(navController: NavHostController) {
                 CompactIndustrialTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
-// Efter (Tune konsolideret i MoreVert; Today genindført; én ubetinget state; korrekt dato):
                     actions = {
                         if (scaffoldState.hasActiveWorkout) {
                             TimerChip(

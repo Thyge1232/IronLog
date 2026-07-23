@@ -28,8 +28,8 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -70,9 +69,12 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.theme.ChartLine
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
@@ -140,16 +142,14 @@ fun AnalyticsScreen(
                 title = "ANALYTICS",
                 onBack = onBack,
                 actions = {
-                    IconButton(
+                    Button(
                         onClick = { viewModel.onEvent(AnalyticsEvent.Refresh) },
-                        modifier = Modifier.size(40.dp)
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = "Refresh",
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Text("REFRESH", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                     }
+                    Spacer(Modifier.width(8.dp))
                 }
             )
         }
@@ -166,7 +166,7 @@ fun AnalyticsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = ScreenPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PeriodSelector(
@@ -240,7 +240,7 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = ScreenPadding),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -314,44 +314,23 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
     }
 }
 
-private enum class TrendDirection { UP, DOWN, FLAT }
 
 @Composable
 private fun KpiTile(
     label: String,
     value: String,
     color: Color,
-    trend: TrendDirection = TrendDirection.FLAT
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            val trendIcon = when (trend) {
-                TrendDirection.UP -> Icons.AutoMirrored.Filled.TrendingUp
-                TrendDirection.DOWN -> Icons.AutoMirrored.Filled.TrendingDown
-                TrendDirection.FLAT -> null
-            }
-            if (trendIcon != null) {
-                Icon(
-                    imageVector = trendIcon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(2.dp))
-            }
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
-                color = color
-            )
-        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = DataFontFamily,
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Bold
+            ),
+            color = color
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -414,7 +393,8 @@ private fun StrengthCard(
         }
 
         val bottomAxis = HorizontalAxis.rememberBottom(
-            label = rememberTextComponent(color = labelColor, textSize = 10.sp),
+// Efter (erstat alle 3 forekomster)
+            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
             valueFormatter = { _, value, _ ->
                 val date = startDate.plusDays(value.toLong())
                 if (isYearly) {
@@ -571,7 +551,8 @@ private fun FatigueCard(
         }
 
         val bottomAxis = HorizontalAxis.rememberBottom(
-            label = rememberTextComponent(color = labelColor, textSize = 10.sp),
+// Efter (erstat alle 3 forekomster)
+            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
             valueFormatter = { _, value, _ ->
                 if (isYearly) {
                     val date = startDate.plusMonths(value.toLong())
@@ -709,7 +690,7 @@ private fun VolumeCard(
     val forcedSpacing = 1
 
         val bottomAxis = HorizontalAxis.rememberBottom(
-            label = rememberTextComponent(color = labelColor, textSize = 10.sp),
+            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
             valueFormatter = { _, value, _ ->
                 if (isMonthly) {
                     val date = startDate.plusMonths(value.toLong())
@@ -915,7 +896,8 @@ private fun VolumeCard(
                 FilterChip(
                     selected = selected == period,
                     onClick = { onSelect(period) },
-                    label = { Text(label) })
+                    label = { Text(label) },
+                    colors = ironLogChipColors())
             }
         }
     }
@@ -995,7 +977,7 @@ private fun VolumeCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding)
+                    .padding(horizontal = SheetPadding)
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

@@ -1,8 +1,22 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 6
+# FILER: 7
 ################################################################################
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\ChipColors.kt
+================================================================================
+// Efter (korrigeret)
+package com.example.mymenuapp.ui.components
+
+
+@Composable
+internal fun ironLogChipColors(): SelectableChipColors =
+    FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.primary
+    )
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\CompactIndustrialTopBar.kt
@@ -67,6 +81,7 @@ fun CompactIndustrialTopBar(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\CustomNumpad.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.PrimaryActionHeight
 ================================================================================
 
 package com.example.mymenuapp.ui.components
@@ -142,17 +157,18 @@ fun CustomNumpad(
                 modifier = Modifier.weight(0.25f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+// Efter
                 if (config.contextStepAdd != null) {
                     NumpadButton(
                         text = config.contextStepAdd,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = MaterialTheme.colorScheme.secondaryContainer
                     ) { config.onContextAdd?.invoke() }
                 }
                 if (config.contextStepSub != null) {
                     NumpadButton(
                         text = config.contextStepSub,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = if (config.primaryColor == Color.Unspecified)
                             MaterialTheme.colorScheme.primary
                         else
@@ -162,14 +178,14 @@ fun CustomNumpad(
                 if (config.showNextButton) {
                     NumpadButton(
                         text = "NEXT",
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = MaterialTheme.colorScheme.primaryContainer
                     ) { config.onNext?.invoke() }
                 }
                 if (config.showDoneButton) {
                     NumpadButton(
                         text = "DONE",
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = config.primaryColor
                     ) { config.onDone?.invoke() }
                 }
@@ -187,10 +203,12 @@ fun NumpadButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+// Efter
     Surface(
         onClick = onClick,
-        modifier = modifier.height(56.dp),
-        shape = MaterialTheme.shapes.medium,        color = bgColor,
+        modifier = modifier.height(PrimaryActionHeight),
+        shape = MaterialTheme.shapes.medium,
+        color = bgColor,
         enabled = enabled,
         tonalElevation = 2.dp
     ) {

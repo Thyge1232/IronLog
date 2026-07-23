@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Search
@@ -84,8 +83,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -97,7 +94,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.components.ironLogAssistChipColors
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -174,20 +174,16 @@ fun AiExportScreen(
             Column {
                 CompactIndustrialTopBar(
                     title = "AI COACH STUDIO",
-                    subtitle = "Export structured data for ChatGPT & LLMs",
                     onBack = onBack,
                     actions = {
-                        IconButton(
+                        Button(
                             onClick = { viewModel.onShareCsvClicked() },
-                            modifier = Modifier.size(40.dp)
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            Icon(
-                                Icons.Default.FileDownload,
-                                contentDescription = "Export CSV",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Text("EXPORT CSV", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                         }
+                        Spacer(Modifier.width(8.dp))
                     }
                 )
                 AnimatedVisibility(
@@ -214,13 +210,11 @@ fun AiExportScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(start = ScreenPadding, top = ScreenPadding, end = ScreenPadding, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Output Mode & Period
+            // 1. Period Selection Container
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Period", style = MaterialTheme.typography.labelMedium)
-// Efter:
+                IndustrialSectionCard(title = "PERIOD") {
                     PeriodPresetsRow(
                         currentRange = uiState.config.dateRange,
                         onCustomClick = { showCustomRange = true }
@@ -230,51 +224,74 @@ fun AiExportScreen(
                 }
             }
 
-
-            // 3. Trend Exercises
+            // 2. Trend Exercises Container
+// 2. Trend Exercises Container
             if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
                 item {
-// Efter:
-                    TrendExerciseSection(
-                        selectedIds = uiState.config.strengthTrendExerciseIds,
-                        availableExercises = uiState.availableExercises,
-                        orphanNames = uiState.orphanExerciseNames,   // A
-                        onManageClick = { viewModel.toggleExercisePicker(true) },
-                        onRemove = { viewModel.onExerciseToggled(it, false) }
-                    )
+                    IndustrialSectionCard(
+                        title = "TREND EXERCISES",
+                        trailing = {
+                            TextButton(
+                                onClick = { viewModel.toggleExercisePicker(true) },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Manage", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    ) {
+                        TrendExerciseSection(
+                            selectedIds = uiState.config.strengthTrendExerciseIds,
+                            availableExercises = uiState.availableExercises,
+                            orphanNames = uiState.orphanExerciseNames,
+                            onRemove = { viewModel.onExerciseToggled(it, false)
+                            }
+                        )
+                    }
                 }
             }
 
-            // 4. Advanced Options
             item {
-                AdvancedOptionsToggle(
-                    expanded = showAdvanced,
-                    onToggle = { showAdvanced = !showAdvanced }
-                )
-            }
-
-            if (showAdvanced) {
-                item {
-                    AdvancedOptionsContent(
-                        config = uiState.config,
-                        onGranularityChange = { viewModel.setGranularity(it) },
-                        onMetricToggle = { viewModel.toggleMetric(it) },
-                        onLocaleChange = { viewModel.setLocale(it) }
-                    )
+                IndustrialSectionCard(
+                    title = "ADVANCED OPTIONS",
+                    onHeaderClick = { showAdvanced = !showAdvanced },
+                    trailing = {
+                        IconButton(
+                            onClick = { showAdvanced = !showAdvanced },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = if (showAdvanced) "Collapse" else "Expand",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                ) {
+                    AnimatedVisibility(visible = showAdvanced) {
+                        Column(modifier = Modifier.padding(top = 8.dp)) {
+                            AdvancedOptionsContent(
+                                config = uiState.config,
+                                onGranularityChange = { viewModel.setGranularity(it) },
+                                onMetricToggle = { viewModel.toggleMetric(it) },
+                                onLocaleChange = { viewModel.setLocale(it) }
+                            )
+                        }
+                    }
                 }
             }
 
-            // 5. Token Count & Preview
             item {
-                PromptPreviewCard(
-                    previewText = uiState.generatedPrompt,
-                    onShowFull = { showFullPrompt = true }
-                )
+                IndustrialSectionCard(title = "PROMPT PREVIEW") {
+                    PromptPreviewCard(
+                        previewText = uiState.generatedPrompt,
+                        onShowFull = { showFullPrompt = true }
+                    )
+                }
             }
         }
     }
-
-    // --- BOTTOM SHEETS ---
 
     if (uiState.isExercisePickerVisible) {
         AiExportExercisePickerSheet(
@@ -311,7 +328,6 @@ fun AiExportScreen(
         )
     }
 
-
     if (showFullPrompt) {
         ModalBottomSheet(
             onDismissRequest = { showFullPrompt = false },
@@ -320,7 +336,7 @@ fun AiExportScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(horizontal = SheetPadding, vertical = 16.dp)
                     .padding(bottom = 24.dp)
             ) {
                 Text(
@@ -366,13 +382,11 @@ private fun CustomDateRangeSheet(
     val today = remember { LocalDate.now() }
     val zone = remember { ZoneId.systemDefault() }
     val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
-    // Pre-fill: initialRange kun hvis det er en custom (ikke-preset) range
     val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
         if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
     }
     val initFromMs = remember(initFrom, zone) { initFrom.atStartOfDay(zone).toInstant().toEpochMilli() }
     val initToMs = remember(initTo, zone) { initTo.atStartOfDay(zone).toInstant().toEpochMilli() }
-    // K4: picker-states top-level (ubetinget) i sheet-scope
     val fromState = rememberDatePickerState(initialSelectedDateMillis = initFromMs)
     val toState = rememberDatePickerState(initialSelectedDateMillis = initToMs)
     var showFromPicker by remember { mutableStateOf(false) }
@@ -451,21 +465,15 @@ private fun DateFieldRow(label: String, date: LocalDate?, formatter: DateTimeFor
     }
 }
 
-// ────────────────────────────────────────────────────────────────────────────────
-// SUB-KOMPONENTER
-// ────────────────────────────────────────────────────────────────────────────────
 
-// Efter:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrendExerciseSection(
     selectedIds: Set<Long>,
     availableExercises: List<ExerciseOption>,
-    orphanNames: Map<Long, String>,                 // A
-    onManageClick: () -> Unit,
+    orphanNames: Map<Long, String>,
     onRemove: (Long) -> Unit
 ) {
-    // A: iterér selectedIds (ikke intersection) → orphans bliver synlige + fjernbare
     val chips = remember(availableExercises, selectedIds, orphanNames) {
         val avail = availableExercises.associateBy { it.id }
         val known = availableExercises
@@ -475,44 +483,37 @@ private fun TrendExerciseSection(
             .map { id -> Triple(id, orphanNames[id] ?: "Exercise $id", true) }
         known + orphans
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Trend Exercises", style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onManageClick) {
-                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Manage", style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.CenterVertically
-        ) {
-            if (selectedIds.isEmpty()) {
-                Text("All exercises included", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-            } else {
-                chips.forEach { (id, name, isOrphan) ->
-                    AssistChip(
-                        onClick = { onRemove(id) },
-                        label = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (isOrphan) {
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        "no data",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                    )
-                                }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        if (selectedIds.isEmpty()) {
+            Text(
+                "All exercises included",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            chips.forEach { (id, name, isOrphan) ->
+                AssistChip(
+                    onClick = { onRemove(id) },
+                    label = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (isOrphan) {
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "no data",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
                             }
-                        },
-                        trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(14.dp)) }
-                    )
-                }
+                        }
+                    },
+                    trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(14.dp)) },
+                    colors = ironLogAssistChipColors()                )
             }
         }
     }
@@ -536,161 +537,139 @@ private fun AiExportExercisePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = SheetPadding)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Select Exercises",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${uiState.availableExercises.size} available",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
 
-            // Search field
-            OutlinedTextField(
-                value = uiState.exerciseSearchQuery,
-                onValueChange = onSearch,
-                placeholder = { Text("Search…") },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = {
-                    if (uiState.exerciseSearchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearch("") }) {
-                            Icon(Icons.Default.Close, null)
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Quick‑actions
-            Row(modifier = Modifier.padding(vertical = 4.dp)) {
-                TextButton(onClick = onSelectActive) { Text("Select Active") }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClearAll) { Text("Clear All") }
-            }
-
-            // Filtered list
-            val filtered = remember(uiState.availableExercises, uiState.exerciseSearchQuery) {
-                uiState.availableExercises.filter {
-                    it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
-                }
-            }
-
-            if (filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(80.dp),
-                    contentAlignment = Alignment.Center
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (uiState.exerciseSearchQuery.isBlank()) "No exercises in this period"
-                        else "No match for \"${uiState.exerciseSearchQuery}\"",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Select Exercises",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${uiState.availableExercises.size} available",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 148.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxHeight(0.65f)
-                ) {
-                    items(filtered, key = { it.id }) { ex ->
-                        val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
-                        Card(
-                            onClick = { onToggle(ex.id, !isSelected) },
-                            shape = RoundedCornerShape(6.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected)
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected)
-                                    MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(64.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+
+                // Search field
+                OutlinedTextField(
+                    value = uiState.exerciseSearchQuery,
+                    onValueChange = onSearch,
+                    placeholder = { Text("Search…") },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = {
+                        if (uiState.exerciseSearchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearch("") }) {
+                                Icon(Icons.Default.Close, null)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Quick‑actions
+                Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                    TextButton(onClick = onSelectActive) { Text("Select Active") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onClearAll) { Text("Clear All") }
+                }
+
+                // Filtered list
+                val filtered = remember(uiState.availableExercises, uiState.exerciseSearchQuery) {
+                    uiState.availableExercises.filter {
+                        it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
+                    }
+                }
+
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(80.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (uiState.exerciseSearchQuery.isBlank()) "No exercises in this period"
+                            else "No match for \"${uiState.exerciseSearchQuery}\"",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 148.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxHeight(0.65f)
+                    ) {
+                        items(filtered, key = { it.id }) { ex ->
+                            val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
+                            Card(
+                                onClick = { onToggle(ex.id, !isSelected) },
+                                shape = RoundedCornerShape(6.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected)
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                                border = BorderStroke(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected)
+                                        MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(64.dp)
                             ) {
-                                Text(
-                                    text = ex.name,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.weight(1f))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 ) {
-                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
-                                    if (ex.sessionCount > 0) {
-                                        Text(
-                                            text = "${ex.sessionCount}×",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                    Text(
+                                        text = ex.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        MetaBadges(equipment = ex.equipment, brand = ex.brand)
+                                        if (ex.sessionCount > 0) {
+                                            Text(
+                                                text = "${ex.sessionCount}×",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // Done button
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-            ) {
-                Text("Done")
-            }
-        }
-    }
-}
-
-
-// Efter:
-@Composable
-private fun AdvancedOptionsToggle(expanded: Boolean, onToggle: () -> Unit) {
-    Card(
-        onClick = onToggle,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {                       // B: weight(1f) = stabil bredde, ingen mid-word wrap
-                Text("Advanced Options", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "Metrics & Granularity",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // Done button
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                ) {
+                    Text("Done")
+                }
             }
         }
     }
-}
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -708,7 +687,8 @@ private fun AdvancedOptionsContent(
                     FilterChip(
                         selected = config.locale == locale,
                         onClick = { onLocaleChange(locale) },
-                        label = { Text(locale.name) }
+                        label = { Text(locale.name) },
+                        colors = ironLogChipColors()
                     )
                 }
             }
@@ -720,7 +700,8 @@ private fun AdvancedOptionsContent(
                     FilterChip(
                         selected = config.granularity == gran,
                         onClick = { onGranularityChange(gran) },
-                        label = { Text(gran.name) }
+                        label = { Text(gran.name) },
+                        colors = ironLogChipColors()
                     )
                 }
             }
@@ -742,7 +723,8 @@ private fun AdvancedOptionsContent(
                     FilterChip(
                         selected = metric in config.includedMetrics,
                         onClick = { onMetricToggle(metric) },
-                        label = { Text(metric.name.replace("_", " ")) }
+                        label = { Text(metric.name.replace("_", " ")) },
+                        colors = ironLogChipColors()
                     )
                 }
             }
@@ -750,7 +732,6 @@ private fun AdvancedOptionsContent(
     }
 }
 
-// Efter: (#1 footer-strip + #2 kalibrerede, handlingsbare tiers)
 @Composable
 private fun TokenTierBar(tokenCount: Int) {
     val formattedTokens = remember(tokenCount) {
@@ -816,7 +797,7 @@ private fun PromptPreviewCard(
         onClick = onShowFull,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             val truncatedPreview = remember(previewText) {
@@ -850,6 +831,9 @@ private fun PromptPreviewCard(
         }
     }
 }
+
+
+
 
 @Composable
 private fun BottomExportActions(
@@ -961,7 +945,8 @@ private fun PeriodPresetsRow(
                 FilterChip(
                     selected = !isCustom && currentRange == range,
                     onClick = { onSelect(range.first, range.second) },
-                    label = { Text(label) }
+                    label = { Text(label) },
+                    colors = ironLogChipColors()
                 )
             }
         }
@@ -970,6 +955,7 @@ private fun PeriodPresetsRow(
             onClick = onCustomClick,
             leadingIcon = { Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp)) },
             label = { Text("Custom") },
+            colors = ironLogChipColors(),
             modifier = Modifier.padding(end = 16.dp)
         )
     }

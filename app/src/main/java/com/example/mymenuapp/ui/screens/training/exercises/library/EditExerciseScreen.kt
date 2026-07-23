@@ -2,8 +2,6 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,15 +50,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogPill
 import com.example.mymenuapp.ui.components.fmtInc
-import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -133,15 +130,15 @@ fun EditExerciseScreen(
             }
         }
     ) { innerPadding ->
+        var secondaryExpanded by remember { mutableStateOf(false) }
+        LaunchedEffect(uiState.isLoading) {
+            if (!uiState.isLoading) {
+                secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()
+            }
+        }
         if (uiState.isLoading) {
             Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         } else {
-            var secondaryExpanded by remember { mutableStateOf(false) }
-            LaunchedEffect(uiState.isLoading) {
-                if (!uiState.isLoading) {
-                    secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()
-                }
-            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
                 contentPadding = PaddingValues(start = ScreenPadding, top = 0.dp, end = ScreenPadding, bottom = ScreenPadding),
@@ -174,7 +171,7 @@ fun EditExerciseScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(MuscleGroup.entries.toList(), key = { it.name }) { muscle ->
-                                PowerChip(text = muscle.name.replace("_", " "), isSelected = uiState.primaryMuscle == muscle, onClick = { viewModel.setPrimaryMuscle(muscle) })
+                                IronLogPill(text = muscle.name.replace("_", " "), isSelected = uiState.primaryMuscle == muscle, onClick = { viewModel.setPrimaryMuscle(muscle) })
                             }
                         }
                         if (uiState.isDirty && uiState.primaryMuscle == null) {
@@ -221,7 +218,7 @@ fun EditExerciseScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(brandPresets.toList(), key = { it }) { brand ->
-                                    PowerChip(text = brand, isSelected = brand.equals(uiState.brand, ignoreCase = true), onClick = { viewModel.setBrand(brand) })
+                                    IronLogPill(text = brand, isSelected = brand.equals(uiState.brand, ignoreCase = true), onClick = { viewModel.setBrand(brand) })
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -282,34 +279,12 @@ private fun <T> FlowChipGroup(
     ) {
         items.forEach { item ->
             val isSelected = selected.contains(item)
-            PowerChip(
+            IronLogPill(
                 text = item.toString().replace("_", " "),
                 isSelected = isSelected,
                 onClick = { onSelect(item) }
             )
         }
-    }
-}
-
-@Composable
-private fun PowerChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    val bgColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val textColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val borderColor = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
-
-    Surface(
-        color = bgColor,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = textColor,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
     }
 }
 
@@ -321,11 +296,11 @@ private fun IncrementSelector(value: Float, onValueChange: (Float) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         INCREMENT_PRESETS.forEach { inc ->
-            PowerChip(text = "${fmtInc(inc)}kg", isSelected = kotlin.math.abs(value - inc) < 0.001f, onClick = { onValueChange(inc) })
+            IronLogPill(text = "${fmtInc(inc)}kg", isSelected = kotlin.math.abs(value - inc) < 0.001f, onClick = { onValueChange(inc) })
         }
         if (!hasPresetMatch) {
-            Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small) {
-                Text(text = "${fmtInc(value)}kg".uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                Text(text = "${fmtInc(value)}kg".uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
 

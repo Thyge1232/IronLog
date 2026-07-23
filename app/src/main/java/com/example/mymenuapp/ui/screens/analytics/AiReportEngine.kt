@@ -181,7 +181,7 @@ class AiReportEngine @Inject constructor() {
                 if (sortedWeeks.size > maxDetailWeeks) {
                     val avgSessions = totalSessions.toFloat() / sortedWeeks.size
                     val avgRestDays = totalRestDays.toFloat() / sortedWeeks.size
-                    builder.appendLine("- Average over ${sortedWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(avgSessions, avgRestDays))
+                    builder.appendLine("- Average over ${sortedWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(java.util.Locale.US, avgSessions, avgRestDays))
                 }
             } else {
                 builder.appendLine("- Insufficient training data for frequency analysis.")

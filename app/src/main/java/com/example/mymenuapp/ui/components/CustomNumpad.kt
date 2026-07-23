@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 
 @Immutable
 data class NumpadConfig(
@@ -91,17 +92,18 @@ fun CustomNumpad(
                 modifier = Modifier.weight(0.25f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+// Efter
                 if (config.contextStepAdd != null) {
                     NumpadButton(
                         text = config.contextStepAdd,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = MaterialTheme.colorScheme.secondaryContainer
                     ) { config.onContextAdd?.invoke() }
                 }
                 if (config.contextStepSub != null) {
                     NumpadButton(
                         text = config.contextStepSub,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = if (config.primaryColor == Color.Unspecified)
                             MaterialTheme.colorScheme.primary
                         else
@@ -111,14 +113,14 @@ fun CustomNumpad(
                 if (config.showNextButton) {
                     NumpadButton(
                         text = "NEXT",
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = MaterialTheme.colorScheme.primaryContainer
                     ) { config.onNext?.invoke() }
                 }
                 if (config.showDoneButton) {
                     NumpadButton(
                         text = "DONE",
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                         bgColor = config.primaryColor
                     ) { config.onDone?.invoke() }
                 }
@@ -136,10 +138,12 @@ fun NumpadButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+// Efter
     Surface(
         onClick = onClick,
-        modifier = modifier.height(56.dp),
-        shape = MaterialTheme.shapes.medium,        color = bgColor,
+        modifier = modifier.height(PrimaryActionHeight),
+        shape = MaterialTheme.shapes.medium,
+        color = bgColor,
         enabled = enabled,
         tonalElevation = 2.dp
     ) {

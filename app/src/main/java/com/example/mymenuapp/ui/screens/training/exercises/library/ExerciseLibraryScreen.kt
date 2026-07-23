@@ -2,7 +2,6 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -32,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -58,7 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +70,9 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.fmtInc
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -115,7 +114,7 @@ fun ExerciseLibraryScreen(
         (if (uiState.filterMuscle != null) 1 else 0) + (if (uiState.filterEquipmentType != null) 1 else 0)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background, topBar = {
-            Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
+            Column {
                 if (selectionMode) {
                     CompactIndustrialTopBar(
                         title = if (isSwapMode) "SELECT TO SWAP" else "${selectedIds.size} SELECTED",
@@ -144,117 +143,77 @@ fun ExerciseLibraryScreen(
                         })
                 } else {
                     CompactIndustrialTopBar(
-                        title = "EXERCISE LIBRARY", onBack = onBack, actions = {
-                            IconButton(
-                                onClick = onAddExerciseClick, modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Add,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        })
-                }
-
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = viewModel::onSearchQueryChanged,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding, vertical = 4.dp),
-                    placeholder = { Text("Search exercises, brands, equipment...") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                    )
-                )
-
-                Surface(
-                    onClick = { filtersExpanded = !filtersExpanded },
-                    color = Color.Transparent,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.FilterList,
-                            null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "Filters",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (activeFilterCount > 0) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = MaterialTheme.shapes.small
+                        title = "EXERCISE LIBRARY",
+                        onBack = onBack,
+                        actions = {
+                            Button(
+                                onClick = onAddExerciseClick,
+                                shape = MaterialTheme.shapes.small,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    activeFilterCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    "CREATE",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                    )
+                }
+
+// Efter: samme placering — ét SectionCard wrapper det hele.
+// K4: listState hoistet UD af AnimatedVisibility (ubetinget scope) så scroll-state overlever toggle.
+                val muscleFilterState = rememberLazyListState()
+                val muscleCanLeft by remember { derivedStateOf { muscleFilterState.canScrollBackward } }
+                val muscleCanRight by remember { derivedStateOf { muscleFilterState.canScrollForward } }
+                IndustrialSectionCard(
+                    title = "FILTERS",
+                    modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+                    onHeaderClick = { filtersExpanded = !filtersExpanded },
+                    trailing = {
+                        if (activeFilterCount > 0) {
+                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                                Text(activeFilterCount.toString(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
                             Spacer(Modifier.width(6.dp))
                         }
-                        Icon(
-                            if (filtersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
+                        Icon(if (filtersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-                AnimatedVisibility(visible = filtersExpanded) {
-                    Column {
-// Efter: samme sted
-                        val muscleFilterState = rememberLazyListState()
-                        val muscleCanLeft by remember { derivedStateOf { muscleFilterState.canScrollBackward } }
-                        val muscleCanRight by remember { derivedStateOf { muscleFilterState.canScrollForward } }
-                        LazyRow(
-                            state = muscleFilterState,
-                            modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surface, muscleCanLeft, muscleCanRight).padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = ScreenPadding)
-                        ) {
-                            item { FilterChip(selected = uiState.filterMuscle == null, onClick = { viewModel.setMuscleFilter(null) }, label = { Text("All") }) }
-
-                            items(MuscleGroup.entries.filter { it != MuscleGroup.CORE }) { muscle ->
-                                FilterChip(
-                                    selected = uiState.filterMuscle == muscle,
-                                    onClick = { viewModel.setMuscleFilter(muscle) },
-                                    label = { Text(muscle.name.replace("_", " ")) })
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = viewModel::onSearchQueryChanged,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Search exercises, brands, equipment...") },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        )
+                    )
+                    AnimatedVisibility(visible = filtersExpanded) {
+                        Column(modifier = Modifier.padding(top = 12.dp)) {
+                            LazyRow(
+                                state = muscleFilterState,
+                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, muscleCanLeft, muscleCanRight),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                item { FilterChip(selected = uiState.filterMuscle == null, onClick = { viewModel.setMuscleFilter(null) }, label = { Text("All") }, colors = ironLogChipColors()) }
+                                items(MuscleGroup.entries.filter { it != MuscleGroup.CORE }) { muscle ->
+                                    FilterChip(selected = uiState.filterMuscle == muscle, onClick = { viewModel.setMuscleFilter(muscle) }, label = { Text(muscle.name.replace("_", " ")) }, colors = ironLogChipColors())
+                                }
                             }
-                        }
-                        val equipmentFilterState = rememberLazyListState()
-                        val equipmentCanLeft by remember { derivedStateOf { equipmentFilterState.canScrollBackward } }
-                        val equipmentCanRight by remember { derivedStateOf { equipmentFilterState.canScrollForward } }
-                        LazyRow(
-                            state = equipmentFilterState,
-                            modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surface, equipmentCanLeft, equipmentCanRight).padding(bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = ScreenPadding)
-                        ) {
-                            items(EquipmentType.entries.toList()) { equip ->
-                                FilterChip(
-                                    selected = uiState.filterEquipmentType == equip,
-                                    onClick = { viewModel.setEquipmentTypeFilter(equip) },
-                                    label = { Text(equip.name.replace("_", " ")) })
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, muscleCanLeft, muscleCanRight),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(EquipmentType.entries.toList()) { equip ->
+                                    FilterChip(selected = uiState.filterEquipmentType == equip, onClick = { viewModel.setEquipmentTypeFilter(equip) }, label = { Text(equip.name.replace("_", " ")) }, colors = ironLogChipColors())
+                                }
                             }
                         }
                     }
@@ -307,7 +266,6 @@ fun ExerciseLibraryScreen(
                         items(
                             items = exercises,
                             key = { "${muscleGroup.name}_${it.exercise.id}" }) { meta ->
-// Efter:
                             ExerciseLibraryRow(
                                 meta = meta,
                                 selectionMode = selectionMode,
@@ -432,8 +390,13 @@ fun ExerciseLibraryRow(
                 )
             }
             meta.exercise.equipment?.let {
-                val label = buildString { append(it.name); meta.exercise.brand?.let { brand -> append(" · $brand") } }
-                Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val label =
+                    buildString { append(it.name); meta.exercise.brand?.let { brand -> append(" · $brand") } }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         Surface(
@@ -448,8 +411,7 @@ fun ExerciseLibraryRow(
         }
         if (!selectionMode) {
             Box {
-                IconButton(onClick = { showRowMenu = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(
+                    IconButton(onClick = { showRowMenu = true }, modifier = Modifier.size(40.dp)) {                    Icon(
                         Icons.Default.MoreVert,
                         null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,

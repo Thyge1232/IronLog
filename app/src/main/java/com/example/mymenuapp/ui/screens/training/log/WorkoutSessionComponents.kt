@@ -57,6 +57,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -89,11 +90,14 @@ import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
+import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalGreen
 import kotlinx.coroutines.delay
@@ -371,7 +375,7 @@ fun UnifiedSetRow(
         }
     }
     val focusAlpha by animateFloatAsState(
-        targetValue = if (pulseActive) 0.15f else 0f,
+        targetValue = if (pulseActive) HighlightAlpha else 0f,
         animationSpec = tween(1000),
         label = "focusAlpha"
     )
@@ -427,7 +431,7 @@ fun UnifiedSetRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(SetRowHeight)
                     .alpha(rowAlpha)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = focusAlpha))
                     .padding(vertical = 4.dp),
@@ -562,7 +566,7 @@ fun SwipeAdjustCell(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxHeight()
-            .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent)
+            .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha) else Color.Transparent)
             .pointerInput(isCompleted, isReadOnly) {
                 if (isCompleted || isReadOnly) return@pointerInput
                 detectTapGestures(
@@ -793,21 +797,26 @@ fun PostSessionFlashScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ── 2. KPI STRIP ──
+// Efter: samme sted
+// ── 2. KPI STRIP ──
+            val kpiScrollState = rememberScrollState()
+            val kpiCanLeft by remember { derivedStateOf { kpiScrollState.canScrollBackward } }
+            val kpiCanRight by remember { derivedStateOf { kpiScrollState.canScrollForward } }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .scrollAwareFadeEdges(MaterialTheme.colorScheme.background, kpiCanLeft, kpiCanRight)
+                    .horizontalScroll(kpiScrollState),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 KpiBlock(label = "DURATION", value = summary.durationMinutes.toString(), unit = "MIN")
-                KpiBlock(label = "VOLUME", value = summary.totalTonnage.toInt().toString(), unit = "KG")
-
+                KpiBlock(label = "VOLUME", value = formatTonnage(summary.totalTonnage), unit = "KG")
                 KpiBlock(
                     label = "RPE MATCH",
                     value = if (summary.hasRpeData) summary.rpeCompliancePercent.toString() else "—",
                     unit = if (summary.hasRpeData) "%" else ""
                 )
-                            KpiBlock(label = "PRs", value = summary.prsBroken.toString(), unit = "", highlight = summary.prsBroken > 0)
+                KpiBlock(label = "PRs", value = summary.prsBroken.toString(), unit = "", highlight = summary.prsBroken > 0)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -840,7 +849,16 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    // Efter: samme sted (fortegns-/K12-korrekt: grøn fremgang, rød tilbagegang, grå neutral)
                 } else if (summary.topLiftName != null && summary.topLiftDelta != null) {
+                    val delta = summary.topLiftDelta
+                    val (deltaColor, deltaBg, deltaSign) = when {
+                        delta > 0.0 -> Triple(SignalGreen, SignalGreen.copy(alpha = 0.15f), "+")
+                        delta < 0.0 -> Triple(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.error.copy(alpha = 0.15f), "−")
+                        else -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, "")
+                    }
+                    val deltaLabel = if (delta > 0.0) "e1RM Improvement" else "e1RM vs. Best"
+                    val deltaText = "$deltaSign${String.format(Locale.US, "%.1f", kotlin.math.abs(delta))} KG"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -853,23 +871,23 @@ fun PostSessionFlashScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                "e1RM Improvement",
+                                deltaLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Surface(
-                            color = SignalGreen.copy(alpha = 0.15f),
+                            color = deltaBg,
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Text(
-                                "+${String.format(Locale.US, "%.1f", summary.topLiftDelta)} KG",
+                                deltaText,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = DataFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = SignalGreen,
+                                color = deltaColor,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
@@ -948,6 +966,9 @@ fun PostSessionFlashScreen(
         }
     }
 }
+
+private fun formatTonnage(v: Double): String =
+    String.format(Locale.US, "%,d", v.toInt())
 
 @Composable
 private fun KpiBlock(
@@ -1134,9 +1155,9 @@ fun SegmentedGridRow(
                 val isSelected = selectedValue == option
                 val isCritical = criticalCondition(option)
                 val bgColor = when {
-                    isSelected && isCritical -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f); isSelected -> MaterialTheme.colorScheme.primary.copy(
-                        alpha = 0.15f
-                    ); else -> Color.Transparent
+                    isSelected && isCritical -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+                    isSelected -> MaterialTheme.colorScheme.primaryContainer
+                    else -> Color.Transparent
                 }
                 val textColor = when {
                     isSelected && isCritical -> MaterialTheme.colorScheme.error; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant

@@ -212,11 +212,21 @@ private val IronLogTypography = Typography(
     )
 )
 
+// Efter (ny token tilføjet umiddelbart efter)
 val IronLogLabelMicro = TextStyle(
     fontFamily = DataFontFamily,
     fontWeight = FontWeight.Medium,
     fontSize = 8.sp,
     lineHeight = 10.sp,
+    letterSpacing = 0.5.sp,
+    fontFeatureSettings = "tnum"
+)
+
+val IronLogAxisLabel = TextStyle(
+    fontFamily = DataFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 10.sp,
+    lineHeight = 12.sp,
     letterSpacing = 0.5.sp,
     fontFeatureSettings = "tnum"
 )
@@ -235,6 +245,8 @@ private val IronLogShapes = androidx.compose.material3.Shapes(
 val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
 val CellHeight = 44.dp
+val SetRowHeight = 56.dp
+const val HighlightAlpha = 0.15f
 
 val ScreenPadding = 16.dp
 val SheetPadding = 20.dp
