@@ -66,6 +66,7 @@ configurations.all {
 }
 
 dependencies {
+    implementation("androidx.compose.material:material-icons-extended")
     // BOM
     implementation(platform(libs.androidx.compose.bom))
 

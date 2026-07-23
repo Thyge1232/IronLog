@@ -141,7 +141,7 @@ fun CustomProgressionBottomSheet(
             // ── TARGET RPE ──
             IndustrialSectionCard {
                 Text(
-                    "TARGET RPE",
+                    "Target RPE",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -182,7 +182,7 @@ fun CustomProgressionBottomSheet(
             ) {
                 // Reps Stepper
                 IndustrialStepperCard(
-                    label = "REPS",
+                    label = "Reps",
                     value = strategy.targetReps.toString(),
                     onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
                     onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
@@ -192,7 +192,7 @@ fun CustomProgressionBottomSheet(
 
                 // Backoff Sets Stepper
                 IndustrialStepperCard(
-                    label = "BACKOFFS",
+                    label = "Backoffs",
                     onIncrease = {
                         strategy = sanitizeBackoffInvariant(
                             strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
@@ -213,7 +213,7 @@ fun CustomProgressionBottomSheet(
                 // ── BACKOFF INTENSITY ──
                 IndustrialSectionCard {
                     Text(
-                        "BACKOFF INTENSITY",
+                        "Backoff Intensity",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -252,7 +252,7 @@ fun CustomProgressionBottomSheet(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "STRATEGY PREVIEW",
+                        "Strategy Preview",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -297,7 +297,7 @@ fun CustomProgressionBottomSheet(
                 shape = MaterialTheme.shapes.large
             ) {
                 Text(
-                    "APPLY STRATEGY",
+                    "Apply Strategy",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )

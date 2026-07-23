@@ -334,7 +334,7 @@ internal fun Modifier.horizontalFadeEdges(
                     item(key = "program_name_input") {
                         val isNameError = uiState.programName.isBlank() && uiState.isDirty
                         IndustrialSectionCard(
-                            title = "PROGRAM NAME *",
+                            title = "Program Name *",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = ScreenPadding, vertical = 8.dp)
@@ -532,7 +532,7 @@ internal fun Modifier.horizontalFadeEdges(
                         ) {
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("ADD TRAINING DAY")
+                            Text("Add Training Day")
                         }
                     }
                     item(key = "validation_feedback") {
@@ -702,37 +702,11 @@ private val ActionZoneWidth = 36.dp
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.width(DragZoneWidth))
-            Text(
-                "EXERCISE",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Text(
-                "SETS",
-                modifier = Modifier.width(SetsColWidth),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall
-            )
-            Text(
-                "REPS",
-                modifier = Modifier.width(RepsColWidth),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall
-            )
-            Text(
-                "KG",
-                modifier = Modifier.width(KgColWidth),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall
-            )
-            Text(
-                "RPE",
-                modifier = Modifier.width(RpeColWidth),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall
-            )
+            Text("Exercise", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Sets", modifier = Modifier.width(SetsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+            Text("Reps", modifier = Modifier.width(RepsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+            Text("Kg", modifier = Modifier.width(KgColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+            Text("RPE", modifier = Modifier.width(RpeColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
 
             Spacer(modifier = Modifier.width(ActionZoneWidth))
         }
@@ -1124,7 +1098,7 @@ fun ProgramPeriodizationSheet(
             Spacer(modifier = Modifier.height(24.dp))
             IndustrialSectionCard {
                 Text(
-                    "BLOCK TYPE",
+                    "Block Type",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -1149,7 +1123,7 @@ fun ProgramPeriodizationSheet(
             }
             Spacer(modifier = Modifier.height(16.dp))
             IndustrialStepperCard(
-                label = "WEEK IN BLOCK",
+                label = "Week in Block",
                 value = week.toString(),
                 onDecrease = {
                     week = (week - 1).coerceAtLeast(1)

@@ -146,7 +146,7 @@ fun EditExerciseScreen(
             ) {
                 item(key = "preview") { ExercisePreviewCard(uiState) }                                  // P4-14
                 item(key = "name") {
-                    IndustrialSectionCard(title = "NAME *") {                                                     // P3-12 + P3-10
+                    IndustrialSectionCard(title = "Name *") {                                                     // P3-12 + P3-10
                         OutlinedTextField(
                             value = uiState.name, onValueChange = viewModel::updateName,
                             modifier = Modifier.fillMaxWidth(),
@@ -161,7 +161,7 @@ fun EditExerciseScreen(
                     }
                 }
                 item(key = "primary") {
-                    IndustrialSectionCard(title = "PRIMARY MUSCLE *") {                                           // P3-8 (1 scrollbar række) + P3-10
+                    IndustrialSectionCard(title = "Primary Muscle *") {                                           // P3-8 (1 scrollbar række) + P3-10
                         val primaryMuscleListState = rememberLazyListState()
                         val primaryCanLeft by remember { derivedStateOf { primaryMuscleListState.canScrollBackward } }
                         val primaryCanRight by remember { derivedStateOf { primaryMuscleListState.canScrollForward } }
@@ -181,7 +181,7 @@ fun EditExerciseScreen(
                 }
                 item(key = "secondary") {
                     IndustrialSectionCard(
-                        title = "SECONDARY MUSCLES",
+                        title = "Secondary Muscles",
                         onHeaderClick = { secondaryExpanded = !secondaryExpanded },
                         trailing = {
                             Text(if (uiState.secondaryMuscles.isNotEmpty()) uiState.secondaryMuscles.size.toString() else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -202,13 +202,13 @@ fun EditExerciseScreen(
                     }
                 }
                 item(key = "equipment") {
-                    IndustrialSectionCard(title = "EQUIPMENT") {                                                  // P3-12
+                    IndustrialSectionCard(title = "Equipment") {                                                  // P3-12
                         FlowChipGroup(items = EquipmentType.entries.toImmutableList(), selected = setOfNotNull(uiState.equipment), onSelect = { equip -> viewModel.setEquipment(equip) })
                     }
                 }
                 if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                     item(key = "brand") {
-                        IndustrialSectionCard(title = "BRAND (OPTIONAL)") {                                       // P3-9 (1 scrollbar række) + P3-12
+                        IndustrialSectionCard(title = "Brand (Optional)") {                                       // P3-9 (1 scrollbar række) + P3-12
                             val brandListState = rememberLazyListState()
                             val brandCanLeft by remember { derivedStateOf { brandListState.canScrollBackward } }
                             val brandCanRight by remember { derivedStateOf { brandListState.canScrollForward } }
@@ -231,7 +231,7 @@ fun EditExerciseScreen(
                         }
                     }
                     item(key = "increment") {
-                        IndustrialSectionCard(title = "PREFERRED INCREMENT (KG)") { IncrementSelector(value = uiState.preferredIncrementKg, onValueChange = viewModel::setPreferredIncrement) }
+                        IndustrialSectionCard(title = "Preferred Increment (kg)") { IncrementSelector(value = uiState.preferredIncrementKg, onValueChange = viewModel::setPreferredIncrement) }
                     }
                 }
             }        }

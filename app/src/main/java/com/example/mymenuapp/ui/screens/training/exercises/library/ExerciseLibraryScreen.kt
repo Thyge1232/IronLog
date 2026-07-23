@@ -240,7 +240,7 @@ fun ExerciseLibraryScreen(
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { viewModel.cancelDelete() }) { Text("CANCEL") }
+                        TextButton(onClick = { viewModel.cancelDelete() }) { Text("Cancel") }
                     })
             }
             if (uiState.isLoading) {
@@ -381,9 +381,11 @@ fun ExerciseLibraryRow(
                         modifier = Modifier.size(14.dp)
                     ); Spacer(Modifier.width(4.dp))
                 }
+
+
                 Text(
                     text = meta.exercise.name,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

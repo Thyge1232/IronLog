@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,15 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -66,6 +62,7 @@ import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 
@@ -104,7 +101,7 @@ fun IronLogScaffold(navController: NavHostController) {
         { logViewModel?.requestScrollToToday() ?: Unit }
     }
 
-
+    val haptic = LocalHapticFeedback.current
     val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
         .collectAsStateWithLifecycle(initialValue = true)
 
@@ -199,73 +196,46 @@ fun IronLogScaffold(navController: NavHostController) {
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp
                 ) {
-                    bottomNavItems.forEach { item ->
-                        val isSelected = currentDestination?.hierarchy?.any {
-                            it.hasRoute(item.graphClass)
-                        } == true
-
+                    bottomNavItems.forEach { destination ->
+                        val isSelected = currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
-                                if (isSelected) {
-                                    val isAtRoot = currentDestination?.hasRoute(item.rootDestination) == true
-                                    if (!isAtRoot) {
-                                        navController.popBackStack(item.rootDestination, inclusive = false)
-                                    } else {
-                                        logViewModel?.requestScrollToTop()
-                                    }
-                                } else {
-                                    navController.navigate(item.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                if (!isSelected) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
                                         launchSingleTop = true
                                         restoreState = true
                                     }
                                 }
                             },
                             icon = {
-                                Box {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.label,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                    if (item == BottomNavDestination.Log && scaffoldState.hasActiveWorkout && !isSelected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = 6.dp, y = (-2).dp)
-                                                .background(primaryColor, CircleShape)
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                    contentDescription = destination.label,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             },
                             label = {
                                 Text(
-                                    text = item.label,
+                                    text = destination.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = 0.5.sp
+                                        fontFamily = DataFontFamily,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontFeatureSettings = "tnum"
                                     )
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent,
-                                selectedIconColor = primaryColor,
-                                selectedTextColor = primaryColor,
-                                unselectedIconColor = unselectedColor,
-                                unselectedTextColor = unselectedColor
-                            ),
-                            modifier = Modifier.drawBehind {
-                                if (isSelected) {
-
-                                    drawRect(
-                                        color = primaryColor,
-                                        topLeft = Offset(0f, size.height - indicatorHeightPx),
-                                        size = Size(size.width, indicatorHeightPx)
-                                    )
-                                }
-                            }
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                 }

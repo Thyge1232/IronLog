@@ -809,10 +809,10 @@ fun PostSessionFlashScreen(
                     .horizontalScroll(kpiScrollState),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                KpiBlock(label = "DURATION", value = summary.durationMinutes.toString(), unit = "MIN")
-                KpiBlock(label = "VOLUME", value = formatTonnage(summary.totalTonnage), unit = "KG")
+                KpiBlock(label = "Duration", value = summary.durationMinutes.toString(), unit = "MIN")
+                KpiBlock(label = "Volume", value = formatTonnage(summary.totalTonnage), unit = "KG")
                 KpiBlock(
-                    label = "RPE MATCH",
+                    label = "RPE Match",
                     value = if (summary.hasRpeData) summary.rpeCompliancePercent.toString() else "—",
                     unit = if (summary.hasRpeData) "%" else ""
                 )
@@ -824,7 +824,7 @@ fun PostSessionFlashScreen(
             // ── 3. PERFORMANCE SECTION ──
             IndustrialSectionCard {
                 Text(
-                    "PERFORMANCE",
+                    "Performance",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -918,7 +918,7 @@ fun PostSessionFlashScreen(
 
                 IndustrialSectionCard {
                     Text(
-                        "PERIODIZATION",
+                        "Periodization",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
@@ -1063,7 +1063,7 @@ fun PostWorkoutSurveyDialog(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "SESSION METRICS",
+                "Session Metrics",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.sp,

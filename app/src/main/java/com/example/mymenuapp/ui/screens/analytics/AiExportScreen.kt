@@ -83,7 +83,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -214,7 +213,7 @@ fun AiExportScreen(
         ) {
             // 1. Period Selection Container
             item {
-                IndustrialSectionCard(title = "PERIOD") {
+                IndustrialSectionCard(title = "Period") {
                     PeriodPresetsRow(
                         currentRange = uiState.config.dateRange,
                         onCustomClick = { showCustomRange = true }
@@ -229,7 +228,7 @@ fun AiExportScreen(
             if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
                 item {
                     IndustrialSectionCard(
-                        title = "TREND EXERCISES",
+                        title = "Trend Exercises",
                         trailing = {
                             TextButton(
                                 onClick = { viewModel.toggleExercisePicker(true) },
@@ -254,7 +253,7 @@ fun AiExportScreen(
 
             item {
                 IndustrialSectionCard(
-                    title = "ADVANCED OPTIONS",
+                    title = "Advanced Options",
                     onHeaderClick = { showAdvanced = !showAdvanced },
                     trailing = {
                         IconButton(
@@ -283,7 +282,7 @@ fun AiExportScreen(
             }
 
             item {
-                IndustrialSectionCard(title = "PROMPT PREVIEW") {
+                IndustrialSectionCard(title = "Prompt Preview") {
                     PromptPreviewCard(
                         previewText = uiState.generatedPrompt,
                         onShowFull = { showFullPrompt = true }
@@ -415,9 +414,9 @@ private fun CustomDateRangeSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("Custom Date Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            DateFieldRow("FROM", fromLocal, dateFmt) { showFromPicker = true }
+            DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
             if (fromFuture) Text("Start date cannot be in the future", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-            DateFieldRow("TO", toLocal, dateFmt) { showToPicker = true }
+            DateFieldRow("To", toLocal, dateFmt) { showToPicker = true }
             when {
                 toFuture -> Text("End date cannot be in the future", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 orderInvalid -> Text("End date must be after start date", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
@@ -429,7 +428,7 @@ private fun CustomDateRangeSheet(
                     onClick = { if (rangeValid && fromLocal != null && toLocal != null) onConfirm(fromLocal, toLocal) },
                     enabled = rangeValid,
                     modifier = Modifier.weight(1f).height(SecondaryActionHeight)
-                ) { Text(if (rangeValid) "APPLY · $dayCount days" else "APPLY") }
+                ) { Text(if (rangeValid) "Apply · $dayCount days" else "Apply") }
             }
         }
     }

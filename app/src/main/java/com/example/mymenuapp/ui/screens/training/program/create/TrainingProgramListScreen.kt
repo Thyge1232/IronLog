@@ -238,7 +238,7 @@ fun ProgramRow(
             if (blockType != null) {
                 Text(
                     text = "${blockType.displayName} · Wk ${summary.program.weekInBlock}",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -254,14 +254,14 @@ fun ProgramRow(
         ) {
             Text(
                 text = "${summary.daysCount}d",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
             if (summary.weeklySets > 0) {
                 Text(
                     text = "${summary.weeklySets}s",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
             }
         }
