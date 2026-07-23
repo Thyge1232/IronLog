@@ -50,6 +50,8 @@ import kotlin.math.roundToInt
 private val RPE_PRESETS = persistentListOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f)
 private val BACKOFF_PRESETS = persistentListOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f)
 
+private fun sanitizeBackoffInvariant(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto =
+    if (s.backoffSetCount > 0 && s.backoffPercentage <= 0f) s.copy(backoffPercentage = 0.85f) else s
 private val RpeAutoSaver = listSaver<ProgressionStrategy.RpeAuto, Any>(
     save = { listOf(it.targetRpe, it.targetReps, it.backoffPercentage, it.backoffSetCount, it.smallestIncrementKg) },
     restore = { list ->
@@ -105,8 +107,10 @@ fun CustomProgressionBottomSheet(
                 )
             } else {
                 try {
-                    jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
-                        ?: defaultStrategy()
+                    sanitizeBackoffInvariant(
+                        jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
+                            ?: defaultStrategy()
+                    )
                 } catch (e: Exception) {
                     defaultStrategy()
                 }
@@ -148,12 +152,13 @@ fun CustomProgressionBottomSheet(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalFadeEdges(MaterialTheme.colorScheme.background) // F2: U2, FØR scroll; background = scaffold-container
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     RPE_PRESETS.forEach { rpe ->
                         FilterChip(
                             selected = strategy.targetRpe == rpe,
@@ -194,53 +199,58 @@ fun CustomProgressionBottomSheet(
                 // Backoff Sets Stepper
                 StepperCard(
                     label = "BACKOFFS",
+                    onIncrease = {
+                        strategy = sanitizeBackoffInvariant(
+                            strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
+                        )
+                    },
                     value = strategy.backoffSetCount.toString(),
                     onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(0)) },
-                    onIncrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5)) },
                     modifier = Modifier.weight(1f),
                     decreaseEnabled = strategy.backoffSetCount > 0,
                     increaseEnabled = strategy.backoffSetCount < 5
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
 
             // ── BACKOFF INTENSITY ──
-            SectionCard {
-                Text(
-                    "BACKOFF INTENSITY",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BACKOFF_PRESETS.forEach { pct ->
-                        FilterChip(
-                            selected = strategy.backoffPercentage == pct,
-                            onClick = { strategy = strategy.copy(backoffPercentage = pct) },
-                            label = {
-                                Text(
-                                    "-${((1 - pct) * 100).roundToInt()}%",
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+            if (strategy.backoffSetCount > 0) {
+                Spacer(modifier = Modifier.height(16.dp))
+                // ── BACKOFF INTENSITY ──
+                SectionCard {
+                    Text(
+                        "BACKOFF INTENSITY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BACKOFF_PRESETS.forEach { pct ->
+                            FilterChip(
+                                selected = strategy.backoffPercentage == pct,
+                                onClick = { strategy = strategy.copy(backoffPercentage = pct) },
+                                label = {
+                                    Text(
+                                        "-${((1 - pct) * 100).roundToInt()}%",
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary
                                 )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
                             )
-                        )
+                        }
                     }
                 }
             }
-
             Spacer(modifier = Modifier.height(24.dp))
 
             // ── LIVE PREVIEW ──

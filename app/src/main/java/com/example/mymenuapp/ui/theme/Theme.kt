@@ -53,6 +53,8 @@ val SignalOrange = Color(0xFFF97316)
 val SignalRed = Color(0xFFDC2626)
 val SignalRedDark = Color(0xFFF87171)
 val SignalGreen = Color(0xFF16A34A)
+val SignalAmber = Color(0xFFF59E0B)
+val SignalYellow = Color(0xFFEAB308)
 val PureWhite = Color(0xFFFFFFFF)
 
 val OffWhite = Color(0xFFF3F4F6)

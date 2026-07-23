@@ -152,24 +152,42 @@ private fun SessionRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
-                    text = session.scheduledDate.year.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
-            session.dayType?.let { dayType ->
+
+
+                if (session.scheduledDate.year != LocalDate.now().year) {
+                    Text(
+                        text = session.scheduledDate.year.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }            }
+
+            if (session.dayType != null) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     tonalElevation = 1.dp
                 ) {
                     Text(
-                        text = dayType.uppercase(Locale.ENGLISH), // ✅ FIX 4: Sikker uppercase
+                        text = session.dayType.uppercase(Locale.ENGLISH),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,   // dæmpet = ikke program-day
+                    tonalElevation = 1.dp
+                ) {
+                    Text(
+                        text = "CUSTOM",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }

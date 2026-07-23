@@ -45,6 +45,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 sealed interface EmptyWorkoutAction {
     data class ImportTemplate(val date: LocalDate) : EmptyWorkoutAction
@@ -73,11 +74,17 @@ fun WorkoutSessionScreen(
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
     onDeleteWorkout: () -> Unit,
+    showSwipeHint: Boolean,
+    onDismissSwipeHint: () -> Unit,
 ) {
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showSwipeHint by remember { mutableStateOf(true) }
-
+    val hasAnyCompletedSet = remember(pageState.exercises) {
+        pageState.exercises.flatMap { it.sets }.any { it.isCompleted }
+    }
+    LaunchedEffect(hasAnyCompletedSet) {
+        if (hasAnyCompletedSet) onDismissSwipeHint()   // 🔒 global lås: én gang per besøg, aldrig genopstå
+    }
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
@@ -162,8 +169,8 @@ fun WorkoutSessionScreen(
             )
             else -> {
                 SwipeHintBanner(
-                    visible = showSwipeHint && pageState.exercises.any { ex -> ex.sets.any { !it.isCompleted } },
-                    onDismiss = { showSwipeHint = false }
+                    visible = showSwipeHint && !hasAnyCompletedSet && pageState.exercises.any { ex -> ex.sets.any { !it.isCompleted } },
+                    onDismiss = onDismissSwipeHint
                 )
                 LazyColumn(
                     modifier = Modifier
@@ -259,7 +266,7 @@ private fun EmptyWorkoutContent(
 ) {
     EmptyStateLayout(
         title = "Workout is empty",
-        subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+        subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
         primaryButtonText = "Add Exercise",
         onPrimaryClick = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
         secondaryButton1Text = "Copy from History",

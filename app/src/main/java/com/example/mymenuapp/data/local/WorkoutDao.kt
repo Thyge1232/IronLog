@@ -446,7 +446,19 @@ ORDER BY s.setNumber ASC
     )
     fun getDailyVolumeFlow(startDate: LocalDate, endDate: LocalDate): Flow<List<DailyVolume>>
 
-    @Query("SELECT * FROM planned_workouts WHERE isCompleted = 1 ORDER BY scheduledDate DESC LIMIT :limit")
+    @Query("""
+        SELECT * FROM planned_workouts pw
+        WHERE pw.isCompleted = 1
+        AND EXISTS (
+            SELECT 1 FROM set_inputs s
+            JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+            WHERE pe.workoutId = pw.id
+            AND s.isCompleted = 1
+            AND pe.isDeleted = 0
+        )
+        ORDER BY pw.scheduledDate DESC
+        LIMIT :limit
+    """)
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
     @Query("""

@@ -61,6 +61,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -81,6 +82,7 @@ fun WorkoutCalendarScreen(
 
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    var showSwipeHint by remember { mutableStateOf(true) }   // #3: deles på tværs af alle page-instanser
     val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -254,6 +256,7 @@ fun WorkoutCalendarScreen(
         } else {
             if (uiMeta.showSurvey) {
                 PostWorkoutSurveyDialog(
+                    programName = uiMeta.activeProgramPeriodization?.programName,
                     onDismiss = { viewModel.closeSurvey() },
                     onSubmit = { sleep, stress, rpe ->
                         viewModel.finishWorkout(
@@ -399,10 +402,9 @@ fun WorkoutCalendarScreen(
                                 }
                             )
 
-// Efter:
                             "FUTURE_EMPTY" -> FutureEmptySessionScreen(
-                                date = pageDate.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
-                                programName = uiMeta.activeProgramPeriodization?.programName,   // P2
+                                date = pageDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
+                                programName = uiMeta.activeProgramPeriodization?.programName,
                                 onImportFromProgram = {
                                     templateTargetDate = pageDate; viewModel.loadAllTemplateDays(); showTemplatePicker = true
                                 },
@@ -461,8 +463,11 @@ fun WorkoutCalendarScreen(
                                         pageDate; viewModel.loadExercisesForPicker(); showExercisePicker =
                                     true
                                 },
-                                onDeleteWorkout = { viewModel.deleteWorkout(pageDate) }
+                                onDeleteWorkout = { viewModel.deleteWorkout(pageDate) },
+                                showSwipeHint = showSwipeHint,
+                                onDismissSwipeHint = { showSwipeHint = false }
                             )
+
                         }
                     }
                 }

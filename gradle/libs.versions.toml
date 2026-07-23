@@ -35,6 +35,7 @@ remoteCreationCore = "1.0.0-alpha15"
 runtimeSaveable = "1.11.4"
 runtimeSavedInstanceState = "1.0.0-alpha11"
 animation = "1.11.4"
+foundationLayoutVersion = "1.11.4"
 
 [libraries]
 # Compose BOM (Styrer ALLE compose versioner)
@@ -82,6 +83,7 @@ androidx-compose-remote-creation-core = { group = "androidx.compose.remote", nam
 androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
 androidx-compose-runtime-saved-instance-state = { group = "androidx.compose.runtime", name = "runtime-saved-instance-state", version.ref = "runtimeSavedInstanceState" }
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation", version.ref = "animation" }
+foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayoutVersion" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

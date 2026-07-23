@@ -87,6 +87,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.SignalGreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
@@ -585,6 +587,7 @@ fun SwipeAdjustCell(
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = DataFontFamily,
                     fontFeatureSettings = "tnum",
                     fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
                 ),
@@ -791,8 +794,13 @@ fun PostSessionFlashScreen(
             ) {
                 KpiBlock(label = "DURATION", value = summary.durationMinutes.toString(), unit = "MIN")
                 KpiBlock(label = "VOLUME", value = summary.totalTonnage.toInt().toString(), unit = "KG")
-                KpiBlock(label = "RPE MATCH", value = summary.rpeCompliancePercent.toString(), unit = "%")
-                KpiBlock(label = "PRs", value = summary.prsBroken.toString(), unit = "", highlight = summary.prsBroken > 0)
+
+                KpiBlock(
+                    label = "RPE MATCH",
+                    value = if (summary.hasRpeData) summary.rpeCompliancePercent.toString() else "—",
+                    unit = if (summary.hasRpeData) "%" else ""
+                )
+                            KpiBlock(label = "PRs", value = summary.prsBroken.toString(), unit = "", highlight = summary.prsBroken > 0)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -808,7 +816,24 @@ fun PostSessionFlashScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                if (summary.topLiftName != null && summary.topLiftDelta != null) {
+                if (summary.totalCompletedSets == 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            "No sets logged this session.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else if (summary.topLiftName != null && summary.topLiftDelta != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -827,7 +852,7 @@ fun PostSessionFlashScreen(
                             )
                         }
                         Surface(
-                            color = Color(0xFF16A34A).copy(alpha = 0.15f),
+                            color = SignalGreen.copy(alpha = 0.15f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
@@ -837,7 +862,7 @@ fun PostSessionFlashScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = Color(0xFF16A34A),
+                                color = SignalGreen,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
@@ -985,8 +1010,11 @@ private fun SessionSectionCard(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostWorkoutSurveyDialog(onDismiss: () -> Unit, onSubmit: (Int?, Int?, Int?) -> Unit) {
-    val haptic = LocalHapticFeedback.current
+fun PostWorkoutSurveyDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (Int?, Int?, Int?) -> Unit,
+    programName: String? = null   // F5: kontekst under header
+) {    val haptic = LocalHapticFeedback.current
     var sleep by remember { mutableIntStateOf(3) }
     var stress by remember { mutableIntStateOf(3) }
     var rpe by remember { mutableIntStateOf(8) }
@@ -1027,6 +1055,16 @@ fun PostWorkoutSurveyDialog(onDismiss: () -> Unit, onSubmit: (Int?, Int?, Int?) 
                 letterSpacing = 1.sp,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (!programName.isNullOrBlank()) {   // F5
+                Text(
+                    text = programName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             Spacer(Modifier.height(24.dp))
             SegmentedGridRow(
                 label = "Sleep Quality",

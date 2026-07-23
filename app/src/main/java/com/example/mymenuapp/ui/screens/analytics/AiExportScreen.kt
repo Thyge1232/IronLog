@@ -167,7 +167,7 @@ fun AiExportScreen(
                     context.startActivity(intent)
                 }
 // Efter:
-                is ExportEvent.CopyAndOpenGemini -> { // ✅ Håndtering af Gemini deep-link
+                is ExportEvent.CopyAndOpenGemini -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")).apply {
@@ -374,7 +374,8 @@ private fun CustomDateRangeSheet(
     initialRange: Pair<LocalDate, LocalDate>?,
     isPresetRange: Boolean,
     onConfirm: (LocalDate, LocalDate) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val today = remember { LocalDate.now() }
     val zone = remember { ZoneId.systemDefault() }
@@ -406,7 +407,7 @@ private fun CustomDateRangeSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

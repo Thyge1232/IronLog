@@ -217,7 +217,7 @@ class ProgramBuilderViewModel @Inject constructor(
             performSave(isDraft = isDraft)
 
             val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            _uiState.update { it.copy(lastSavedText = "Kladde gemt $time") }
+            _uiState.update { it.copy(lastSavedText = "Draft saved $time") }
         }
     }
 
@@ -525,7 +525,7 @@ class ProgramBuilderViewModel @Inject constructor(
                         isLoading = false,
                         isDirty = false,
                         canSave = evaluateCanSave(program.name, dayDrafts),
-                        lastSavedText = if (program.isDraft) "Udkast indlæst" else "",
+                        lastSavedText = if (program.isDraft) "Draft loaded" else "",
                         originalIsActive = program.isActive,
                         progressionScheme = program.progressionScheme ?: "RPE-based",
                         currentWeek = program.currentWeek,
@@ -576,7 +576,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun addDay() {
         _uiState.update { state ->
-            val newDay = WorkoutDayDraft(name = "Dag ${state.days.size + 1}")
+            val newDay = WorkoutDayDraft(name = "Day ${state.days.size + 1}")
             val updatedDays = (state.days + newDay).toImmutableList()
             state.copy(
                 days = updatedDays,
@@ -630,7 +630,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 isDirty = true
             )
         }
-        viewModelScope.launch { _snackbarEvent.emit("Slettet: ${slot.exerciseName}") }
+        viewModelScope.launch { _snackbarEvent.emit("Deleted: ${slot.exerciseName}") }
         triggerAutoSave()
     }
 

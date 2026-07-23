@@ -226,7 +226,7 @@ fun ProgramRow(
                 text = summary.program.name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             val blockType = summary.program.blockType?.let { BlockType.fromString(it) }
@@ -235,16 +235,16 @@ fun ProgramRow(
                     text = "${blockType.displayName} · Wk ${summary.program.weekInBlock}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // Meta‑data (dage, sæt, tonnage - kompakt layout)
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -254,7 +254,7 @@ fun ProgramRow(
             )
             if (summary.weeklySets > 0) {
                 Text(
-                    text = "${summary.weeklySets}s/wk",
+                    text = "${summary.weeklySets}s",
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

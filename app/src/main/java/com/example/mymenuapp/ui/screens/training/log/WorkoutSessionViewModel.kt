@@ -1702,22 +1702,16 @@ class WorkoutSessionViewModel @Inject constructor(
         strategy: ProgressionStrategy?,
         periodization: ProgramPeriodization?
     ): String? {
-        val prefix = if (periodization?.blockType == BlockType.DELOAD) "Deload: " else "→ "
-        if (nextWeight != null && nextWeight > 0 && nextReps != null && nextRpe != null) return String.format(
-            Locale.US, "%s%.1f×%d @%.0f", prefix, nextWeight, nextReps, nextRpe
-        )
+        val isDeload = periodization?.blockType == BlockType.DELOAD
+        val prefix = if (isDeload) "Deload " else "→ "   // K8: kolon fjernet → matcher strategy-grenen
+        if (nextWeight != null && nextWeight > 0 && nextReps != null && nextRpe != null) {
+            return "$prefix${formatWeight(nextWeight)}×$nextReps @${formatRpe(nextRpe)}" // K8: SSOT formatters
+        }
         if (strategy is ProgressionStrategy.RpeAuto) {
-            val backoffStr = if (strategy.backoffSetCount > 0) " + %d×%.0f%%".format(
-                strategy.backoffSetCount, strategy.backoffPercentage * 100
+            val backoffStr = if (strategy.backoffSetCount > 0) String.format(
+                Locale.US, " + %d×%.0f%%", strategy.backoffSetCount, strategy.backoffPercentage * 100
             ) else ""
-            return String.format(
-                Locale.US,
-                "%sPlan: %d reps @ RPE %.1f%s",
-                if (periodization?.blockType == BlockType.DELOAD) "Deload " else "",
-                strategy.targetReps,
-                strategy.targetRpe,
-                backoffStr
-            )
+            return "${if (isDeload) "Deload " else ""}Plan: ${strategy.targetReps} reps @ RPE ${formatRpe(strategy.targetRpe)}$backoffStr"
         }
         return null
     }
@@ -2765,7 +2759,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun loadAllTemplateDays() {
         viewModelScope.launch {
             val allPrograms = trainingProgramRepository.getAllPrograms()
-            val result = allPrograms.associateWith { program ->
+            val result = allPrograms.sortedByDescending { it.isActive }.associateWith { program -> // F3: aktivt program først
                 trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
                     .filter { !it.isRestDay }.toImmutableList()
             }.toImmutableMap()

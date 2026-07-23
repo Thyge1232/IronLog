@@ -71,8 +71,10 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.theme.ChartLine
+import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
+import com.example.mymenuapp.ui.theme.SignalYellow
 import com.example.mymenuapp.ui.theme.SteelBlue
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
@@ -317,21 +319,20 @@ private fun StrengthCard(
     modifier: Modifier = Modifier
 ) {
 
-        if (!uiState.hasOneRMData) {
-            EmptyChartPlaceholder("No strength data for selected exercise & period", modifier)
-            return
-        }
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val periodDays = uiState.selectedPeriod.weeks * 7
+    val isYearly = uiState.selectedPeriod.weeks >= 52
 
-        val labelColor = MaterialTheme.colorScheme.onSurface
-        val periodDays = uiState.selectedPeriod.weeks * 7
-        val isYearly = uiState.selectedPeriod.weeks >= 52
-
-        val today = LocalDate.now()
+    val today = LocalDate.now()
         val startDate = remember(uiState.selectedPeriod, today) {
             val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
             if (isYearly) base.withDayOfMonth(1)
             else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         }
+    if (!uiState.hasOneRMData) {
+        EmptyChartPlaceholder("No strength data for selected exercise & period", modifier)
+        return
+    }
 
 
         val tickSpacing = when {
@@ -419,7 +420,7 @@ private fun StrengthCard(
                     LegendItem(color = ChartLine.copy(alpha = 0.6f), text = "Session")
                     LegendItem(color = ChartLine, text = "EMA Trend")
                     if (uiState.historicalPR != null && uiState.historicalPR!! > 0) {
-                        LegendItem(color = Color(0xFF16A34A), text = "PR")
+                        LegendItem(color = SignalGreen, text = "PR")
                     }
                 }
                 CartesianChartHost(
@@ -446,7 +447,7 @@ private fun StrengthCard(
                                 ),
                                 // Series 2: PR reference (dashed green)
                                 LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF16A34A).copy(alpha = 0.6f))),
+                                    fill = LineCartesianLayer.LineFill.single(fill(SignalGreen.copy(alpha = 0.6f))),
                                     stroke = LineCartesianLayer.LineStroke.dashed(
                                         thickness = 1.5.dp,
                                         dashLength = 4.dp,
@@ -578,7 +579,7 @@ private fun FatigueCard(
                                 ),
                                 // Series 1: Warning threshold (3%)
                                 LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFEAB308).copy(alpha = 0.5f))),
+                                    fill = LineCartesianLayer.LineFill.single(fill(SignalYellow.copy(alpha = 0.5f))),
                                     stroke = LineCartesianLayer.LineStroke.dashed(
                                         thickness = 1.dp,
                                         dashLength = 4.dp,
@@ -586,7 +587,7 @@ private fun FatigueCard(
                                     )
                                 ),
                                 LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFF59E0B).copy(alpha = 0.7f))),
+                                    fill = LineCartesianLayer.LineFill.single(fill(SignalAmber.copy(alpha = 0.7f))),
                                     stroke = LineCartesianLayer.LineStroke.dashed(
                                         thickness = 1.dp,
                                         dashLength = 4.dp,
@@ -715,7 +716,7 @@ private fun VolumeCard(
                         ),
                         startAxis = VerticalAxis.rememberStart(
                             label = rememberTextComponent(color = labelColor),
-                            valueFormatter = { _, value, _ -> "%.1ft".format(value / 1000.0) }
+                            valueFormatter = { _, value, _ -> String.format(Locale.US, "%.1ft", value / 1000.0) }
                         ),
                         bottomAxis = bottomAxis),
                     modelProducer = volumeModelProducer,

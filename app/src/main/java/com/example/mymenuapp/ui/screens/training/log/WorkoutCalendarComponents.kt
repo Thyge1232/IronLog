@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.theme.SignalAmber
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
@@ -106,7 +108,12 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (!fitsWithoutScroll) Modifier.horizontalScroll(scrollState) else Modifier)
+                .then(
+                    if (!fitsWithoutScroll) Modifier
+                        .horizontalFadeEdges(MaterialTheme.colorScheme.surface) // U2: FØR scroll; surface = parent-container
+                        .horizontalScroll(scrollState)
+                    else Modifier
+                )
                 .padding(horizontal = innerPadding),
             horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically
@@ -117,12 +124,13 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 val progress = if (target > 0) done.toFloat() / target else 0f
 
                 val color = when {
-                    progress < 0.6f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    progress < 0.8f -> Color(0xFFF59E0B)
-                    progress <= 1.1f -> MaterialTheme.colorScheme.primary
-                    progress <= 1.3f -> Color(0xFFF59E0B)
-                    else -> MaterialTheme.colorScheme.tertiary
-                }
+                progress < 0.6f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                progress < 0.8f -> SignalAmber
+                progress <= 1.1f -> MaterialTheme.colorScheme.primary
+                progress <= 1.3f -> SignalAmber
+                else -> MaterialTheme.colorScheme.tertiary
+            }
+
                 val label = if (target > 0) {
                     "${vol.muscleGroup.name.take(3).uppercase()} $done/$target"
                 } else {

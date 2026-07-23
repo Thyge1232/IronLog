@@ -64,7 +64,9 @@ fun MuscleTargetEditorSheet(
             }
         }
     }
-
+    val isDirty = MuscleGroup.entries.any { muscle ->
+        targetsState[muscle] != (currentBaselines[muscle] ?: getDefaultTarget(muscle))
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
@@ -97,10 +99,12 @@ fun MuscleTargetEditorSheet(
                 }
                 TextButton(
                     onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         MuscleGroup.entries.forEach { muscle ->
-                            targetsState[muscle] = getDefaultTarget(muscle)
+                            targetsState[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
                         }
-                    }
+                    },
+                    enabled = isDirty
                 ) {
                     Text("Reset")
                 }
@@ -131,7 +135,10 @@ fun MuscleTargetEditorSheet(
 
                         // VISIBILITY EYE ICON
                         IconButton(
-                            onClick = { onToggleVisibility(muscle) },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleVisibility(muscle)
+                            },
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
                             Icon(
@@ -171,28 +178,49 @@ fun MuscleTargetEditorSheet(
                                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                     shape = RoundedCornerShape(50)
                                 )
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .padding(horizontal = 4.dp)
                         ) {
+                            val decreaseEnabled = baseline > 2
+                            val increaseEnabled = baseline < 36
                             IconButton(
-                                onClick = { targetsState[muscle] = (baseline - 1).coerceAtLeast(2) },
-                                modifier = Modifier.size(36.dp)
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    targetsState[muscle] = (baseline - 1).coerceAtLeast(2)
+                                },
+                                enabled = decreaseEnabled,
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Decrease", Modifier.size(20.dp))
+                                Icon(
+                                    Icons.Default.Remove,
+                                    contentDescription = "Decrease",
+                                    tint = if (decreaseEnabled) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
-
                             Text(
                                 text = baseline.toString(),
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.width(32.dp)
+                                modifier = Modifier.width(40.dp)
                             )
-
                             IconButton(
-                                onClick = { targetsState[muscle] = (baseline + 1).coerceAtMost(36) },
-                                modifier = Modifier.size(36.dp)
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    targetsState[muscle] = (baseline + 1).coerceAtMost(36)
+                                },
+                                enabled = increaseEnabled,
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Increase", Modifier.size(20.dp))
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Increase",
+                                    tint = if (increaseEnabled) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    modifier = Modifier.size(24.dp)
+                                )
+
                             }
                         }
                     }

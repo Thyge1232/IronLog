@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mymenuapp.ui.theme.DataFontFamily
 
 @Composable
 fun CompactIndustrialTopBar(
@@ -68,8 +69,7 @@ fun CompactIndustrialTopBar(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                lineHeight = 12.sp
+                                fontFamily = DataFontFamily,                                lineHeight = 12.sp
                             ),
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -632,6 +633,17 @@ internal fun Modifier.horizontalFadeEdges(
                     ),
                     modifier = Modifier.weight(1f)
                 )
+                if (!isExpanded && day.exercises.isNotEmpty()) {
+                    Text(
+                        text = "${day.exercises.size}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                }
                 IconButton(onClick = onAddExercise) {
                     Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
                 }
@@ -646,12 +658,12 @@ internal fun Modifier.horizontalFadeEdges(
         }
     }
 
-    private val DragZoneWidth = 20.dp
+    private val DragZoneWidth = 30.dp
     private val SetsColWidth = 36.dp
     private val RepsColWidth = 36.dp
     private val KgColWidth = 44.dp
     private val RpeColWidth = 38.dp
-    private val ActionZoneWidth = 30.dp
+    private val ActionZoneWidth = 36.dp
 
     @Composable
     fun TableHeader() {
@@ -733,6 +745,7 @@ internal fun Modifier.horizontalFadeEdges(
                 Box(
                     Modifier
                         .width(DragZoneWidth)
+                        .fillMaxHeight()
                         .then(dragHandleModifier),
                     contentAlignment = Alignment.Center
                 ) {
@@ -740,7 +753,7 @@ internal fun Modifier.horizontalFadeEdges(
                         Icons.Default.DragHandle,
                         null,
                         modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
                 val haptic = LocalHapticFeedback.current
@@ -795,9 +808,8 @@ internal fun Modifier.horizontalFadeEdges(
                     onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) }
                 )
 
-                // ACTION ZONE
                 Box(Modifier.width(ActionZoneWidth), contentAlignment = Alignment.Center) {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
                         val preset = slot.progressionPreset
                         val hasJson = slot.progressionStrategyJson != null
 
@@ -918,14 +930,14 @@ internal fun Modifier.horizontalFadeEdges(
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
                 title = { Text("Delete Exercise", fontWeight = FontWeight.Bold) },
-                text = { Text("${slot.exerciseName} Is going to be deleted. Are you sure?") },
+                text = { Text("${slot.exerciseName} will be deleted. Continue?") },
                 confirmButton = {
                     TextButton(onClick = {
                         showDeleteConfirm = false
                         onRemove()
                     }) {
                         Text(
-                            "SLET",
+                            "DELETE",
                             color = MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold
                         )
@@ -1020,254 +1032,199 @@ internal fun Modifier.horizontalFadeEdges(
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    fun ProgramPeriodizationSheet(
-        current: ProgramPeriodization,
-        onDismiss: () -> Unit,
-        onSave: (BlockType, String, Int) -> Unit
-    ) {
-        var selectedBlockType by remember { mutableStateOf(current.blockType) }
-        var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
-        var week by remember { mutableIntStateOf(current.weekInBlock) }
-        val haptic = LocalHapticFeedback.current
-
-        var showClampMessage by remember { mutableStateOf(false) }
-        LaunchedEffect(selectedBlockType) {
-            val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
-            if (clamped != week) {
-                week = clamped
-                showClampMessage = true
-            }
+// Efter: ProgramBuilderScreen.kt — hel ProgramPeriodizationSheet
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProgramPeriodizationSheet(
+    current: ProgramPeriodization,
+    onDismiss: () -> Unit,
+    onSave: (BlockType, String, Int) -> Unit
+) {
+    var selectedBlockType by remember { mutableStateOf(current.blockType) }
+    var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
+    var week by remember { mutableIntStateOf(current.weekInBlock) }
+    val haptic = LocalHapticFeedback.current
+    var showClampMessage by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedBlockType) {
+        val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
+        if (clamped != week) {
+            week = clamped
+            showClampMessage = true
         }
-
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surface
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        // Scrollable content — weight(1f, fill=false) + footer udenfor = sticky-footer pattern
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-            ) {
+            Text(
+                "Edit Training Block",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            SectionCard {
                 Text(
-                    "Edit Training Block",
-                    style = MaterialTheme.typography.headlineSmall,
+                    "BLOCK TYPE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyRow(
+                    modifier = Modifier.horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(BlockType.entries) { type ->
+                        FilterChip(
+                            selected = selectedBlockType == type,
+                            onClick = {
+                                selectedBlockType = type
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            label = { Text(type.displayName, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            StepperCard(
+                label = "WEEK IN BLOCK",
+                value = week.toString(),
+                onDecrease = {
+                    week = (week - 1).coerceAtLeast(1)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onIncrease = {
+                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                decreaseEnabled = week > 1,
+                increaseEnabled = week < selectedBlockType.maxWeeks
+            )
+            AnimatedVisibility(
+                visible = showClampMessage,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
                 Text(
-                    "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                 )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                SectionCard {
+            }
+            LaunchedEffect(showClampMessage) {
+                if (showClampMessage) {
+                    delay(3000)
+                    showClampMessage = false
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            // PROGRESSION MODEL — info only (scheme chips removed, U6)
+            SectionCard {
+                Text(
+                    "PROGRESSION MODEL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "RPE-based progression is active. Scheme selection coming soon.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            // LIVE PREVIEW
+            val previewConfig = selectedBlockType.weekConfig(week)
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "BLOCK TYPE",
+                        "WEEK $week PREVIEW",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-
-                    LazyRow(
-                        modifier = Modifier.horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(BlockType.entries) { type ->
-                            FilterChip(
-                                selected = selectedBlockType == type,
-                                onClick = {
-                                    selectedBlockType = type
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                label = {
-                                    Text(
-                                        type.displayName,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── WEEK IN BLOCK (STEPPER) ──
-                StepperCard(
-                    label = "WEEK IN BLOCK",
-                    value = week.toString(),
-                    onDecrease = {
-                        week = (week - 1).coerceAtLeast(1)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    },
-                    onIncrease = {
-                        week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    decreaseEnabled = week > 1,
-                    increaseEnabled = week < selectedBlockType.maxWeeks
-                )
-
-                AnimatedVisibility(
-                    visible = showClampMessage,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Text(
-                        "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                    PreviewRow(
+                        label = "Target RPE",
+                        value = "%.1f".format(Locale.US, previewConfig.baseRpe),
+                        isPrimary = true
                     )
-                }
-                LaunchedEffect(showClampMessage) {
-                    if (showClampMessage) {
-                        delay(3000)
-                        showClampMessage = false
-                    }
-                }
-
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── PROGRESSION SCHEME (CHIPS) ──
-                SectionCard {
-                    Text(
-                        "PROGRESSION MODEL",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        "RPE-based progression is active. Scheme selection coming soon.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    PreviewRow(
+                        label = "Volume",
+                        value = "${(previewConfig.volumeMultiplier * 100).toInt()}%",
+                        isPrimary = false
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    val schemes = listOf("RPE-based")
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(schemes) { scheme ->
-                            FilterChip(
-                                selected = progressionScheme == scheme,
-                                onClick = {
-                                    progressionScheme = scheme
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                label = { Text(scheme, fontWeight = FontWeight.Medium) },
-                                enabled = scheme == "RPE-based",  // ✅ Kun RPE-based er aktiv
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                        alpha = 0.5f
-                                    ),
-                                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                        alpha = 0.5f
-                                    )
-                                )
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ── LIVE PREVIEW ──
-                val previewConfig = selectedBlockType.weekConfig(week)
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "WEEK $week PREVIEW",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Target RPE
-                        PreviewRow(
-                            label = "Target RPE",
-                            value = "%.1f".format(Locale.US, previewConfig.baseRpe),
-                            isPrimary = true
-                        )
-
+                    if (previewConfig.backoffSets > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 8.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                         )
-
-                        // Volume Multiplier
                         PreviewRow(
-                            label = "Volume",
-                            value = "${(previewConfig.volumeMultiplier * 100).toInt()}%",
+                            label = "Backoffs",
+                            value = "${previewConfig.backoffSets} × -${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
                             isPrimary = false
                         )
-
-                        if (previewConfig.backoffSets > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                            )
-
-                            // Backoff Strategy
-                            PreviewRow(
-                                label = "Backoffs",
-                                value = "${previewConfig.backoffSets} × -${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
-                                isPrimary = false
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ── ACTION BUTTONS ──
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("CANCEL", fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSave(selectedBlockType, progressionScheme, week)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("CANCEL", fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onSave(selectedBlockType, progressionScheme, week)
+                },
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
+            }
+        }
     }
+}
 
 
     @Composable
