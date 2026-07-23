@@ -151,7 +151,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
-                                Text("FINISH", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                Text("FINISH", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                             }
                         } else {
                             IconButton(onClick = onTodayClick, modifier = Modifier.size(36.dp)) {

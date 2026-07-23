@@ -36,18 +36,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.EmptyStatePadding
+import com.example.mymenuapp.ui.theme.IronLogLabelMicro
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalAmber
+import com.example.mymenuapp.ui.theme.SignalOrange
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
@@ -64,7 +68,7 @@ const val PAGER_CENTER = 1000
 @Composable
 fun NoWorkoutContent(date: LocalDate, isToday: Boolean, onStart: () -> Unit, onImportFromProgram: () -> Unit, onCopyFromHistory: () -> Unit) {
     val formatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = Modifier.fillMaxSize().padding(EmptyStatePadding),verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = if (isToday) "No workout planned" else "Rest day", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(text = if (isToday) "Start a session or import a plan" else date.format(formatter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -93,7 +97,7 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
     ) {
         val count = muscleVolumes.size
         val spacing = 8.dp
-        val innerPadding = 16.dp
+        val innerPadding = ScreenPadding
         val available = maxWidth - (innerPadding * 2)
         val minItemWidth = 64.dp
 
@@ -128,8 +132,8 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 progress < 0.8f -> SignalAmber
                 progress <= 1.1f -> MaterialTheme.colorScheme.primary
                 progress <= 1.3f -> SignalAmber
-                else -> MaterialTheme.colorScheme.tertiary
-            }
+                    else -> SignalOrange
+                }
 
                 val label = if (target > 0) {
                     "${vol.muscleGroup.name.take(3).uppercase()} $done/$target"
@@ -142,8 +146,7 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 8.5.sp,
+                        style = IronLogLabelMicro,
                         fontWeight = FontWeight.Black,
                         color = color,
                         maxLines = 1,
@@ -172,14 +175,14 @@ fun TemplatePickerBottomSheet(
     onSelect: (WorkoutDayTemplate) -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = SheetPadding).padding(bottom = 32.dp)) {
             Text("Select Training Day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
             programsWithDays.forEach { (program, days) ->
                 if (days.isEmpty()) return@forEach
                 Text(text = program.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
                 days.forEach { day ->
-                    Surface(onClick = { onSelect(day); onDismiss() }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(onClick = { onSelect(day); onDismiss() }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(BottomBarPadding), verticalAlignment = Alignment.CenterVertically) {
                             Text(text = day.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                         }

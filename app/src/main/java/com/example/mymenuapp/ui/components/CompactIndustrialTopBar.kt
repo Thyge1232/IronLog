@@ -68,9 +68,7 @@ fun CompactIndustrialTopBar(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = DataFontFamily,                                lineHeight = 12.sp
-                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

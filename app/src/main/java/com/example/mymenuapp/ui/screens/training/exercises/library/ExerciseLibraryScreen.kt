@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -61,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +73,10 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -159,7 +160,7 @@ fun ExerciseLibraryScreen(
                     onValueChange = viewModel::onSearchQueryChanged,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = ScreenPadding, vertical = 4.dp),
                     placeholder = { Text("Search exercises, brands, equipment...") },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     singleLine = true,
@@ -176,15 +177,15 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.FilterList, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(6.dp))
                         Text("Filters", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         if (activeFilterCount > 0) {
-                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(4.dp)) {
-                                Text(activeFilterCount.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                                Text(activeFilterCount.toString(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
                             Spacer(Modifier.width(6.dp))
                         }
@@ -197,7 +198,7 @@ fun ExerciseLibraryScreen(
                         LazyRow(
                             modifier = Modifier.fillMaxWidth().horizontalFadeEdges(MaterialTheme.colorScheme.surface).padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp)
+                            contentPadding = PaddingValues(horizontal = ScreenPadding)
                         ) {
                             item { FilterChip(selected = uiState.filterMuscle == null, onClick = { viewModel.setMuscleFilter(null) }, label = { Text("All") }) }
                             items(MuscleGroup.entries.filter { it != MuscleGroup.CORE }) { muscle ->
@@ -207,7 +208,7 @@ fun ExerciseLibraryScreen(
                         LazyRow(
                             modifier = Modifier.fillMaxWidth().horizontalFadeEdges(MaterialTheme.colorScheme.surface).padding(bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp)
+                            contentPadding = PaddingValues(horizontal = ScreenPadding)
                         ) {
                             items(EquipmentType.entries.toList()) { equip ->
                                 FilterChip(selected = uiState.filterEquipmentType == equip, onClick = { viewModel.setEquipmentTypeFilter(equip) }, label = { Text(equip.name.replace("_", " ")) })
@@ -296,7 +297,7 @@ fun MuscleGroupHeader(title: String, count: Int) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = ScreenPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -308,11 +309,11 @@ fun MuscleGroupHeader(title: String, count: Int) {
             Spacer(Modifier.width(8.dp))
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(4.dp)
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(
                     text = count.toString(),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -321,8 +322,7 @@ fun MuscleGroupHeader(title: String, count: Int) {
         }
     }
 }
-private fun fmtInc(v: Float): String =   // K8: ingen trailing .0
-    if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
+
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -342,15 +342,15 @@ fun ExerciseLibraryRow(
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
     Row(
-        modifier = modifier.fillMaxWidth().height(48.dp)
+        modifier = modifier.fillMaxWidth().height(SecondaryActionHeight)
             .combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectionMode) { Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() }, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(8.dp)) }
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isFavorite) { Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
+                if (isFavorite) { Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
                 Text(text = meta.exercise.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -359,12 +359,12 @@ fun ExerciseLibraryRow(
                     Text(text = label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (meta.hasLastPerformance) {
-                    Text(text = "Last: ${meta.lastWeight?.toInt()}×${meta.lastReps}", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.secondary)
+                    Text(text = "Last: ${meta.lastWeight?.toInt()}×${meta.lastReps}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
-        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(4.dp)) {
-            Text(text = "${fmtInc(meta.exercise.preferredIncrementKg)} kg", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))   // P2-5
+        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+            Text(text = "${fmtInc(meta.exercise.preferredIncrementKg)} kg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         }
         if (!selectionMode) {
             Box {
@@ -374,7 +374,7 @@ fun ExerciseLibraryRow(
                 DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
                     DropdownMenuItem(
                         text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
-                        leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) },
                         onClick = { showRowMenu = false; onToggleFavorite() }
                     )
                     DropdownMenuItem(

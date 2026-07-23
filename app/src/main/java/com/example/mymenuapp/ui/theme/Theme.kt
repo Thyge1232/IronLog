@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -80,10 +81,10 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = PureWhite,
     secondaryContainer = GraphiteLight,
     onSecondaryContainer = PureWhite,
-    tertiary = SignalOrange,
+    tertiary = GraphiteLight,
     onTertiary = PureWhite,
-    tertiaryContainer = Color(0xFFFFEDD5),
-    onTertiaryContainer = Color(0xFFC2410C),
+    tertiaryContainer = Color(0xFFE5E7EB),
+    onTertiaryContainer = GraphiteDark,
     background = Color(0xFFE5E7EB),
     onBackground = Charcoal,
     surface = SurfaceLight,
@@ -107,10 +108,10 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = PureWhite,
     secondaryContainer = GraphiteDark,
     onSecondaryContainer = PureWhite,
-    tertiary = SignalOrange,
+    tertiary = GraphiteLight,
     onTertiary = PureWhite,
-    tertiaryContainer = Color(0xFF7C2D12),
-    onTertiaryContainer = Color(0xFFFFEDD5),
+    tertiaryContainer = Color(0xFF374151),
+    onTertiaryContainer = OffWhite,
     background = Color(0xFF0F0F0F),
     onBackground = OffWhite,
     surface = Color(0xFF1A1A1A),
@@ -202,7 +203,7 @@ private val IronLogTypography = Typography(
         fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
-        fontFamily = DataFontFamily, // JetBrains Mono til sæt/kg/reps/timer
+        fontFamily = DataFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
@@ -210,6 +211,16 @@ private val IronLogTypography = Typography(
         fontFeatureSettings = "tnum"
     )
 )
+
+val IronLogLabelMicro = TextStyle(
+    fontFamily = DataFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 8.sp,
+    lineHeight = 10.sp,
+    letterSpacing = 0.5.sp,
+    fontFeatureSettings = "tnum"
+)
+
 
 // ═════════════════════════════════════════════════════════════════
 // SHAPES
@@ -220,6 +231,17 @@ private val IronLogShapes = androidx.compose.material3.Shapes(
     medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(12.dp)
 )
+
+val PrimaryActionHeight = 56.dp
+val SecondaryActionHeight = 48.dp
+val CellHeight = 44.dp
+
+val ScreenPadding = 16.dp
+val SheetPadding = 20.dp
+val DialogPadding = 24.dp
+val EmptyStatePadding = 32.dp
+val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
 
 // ═════════════════════════════════════════════════════════════════
 // MAIN THEME

@@ -41,7 +41,9 @@ object AnalyticsCalculator {
         val rpeCompliancePercent: Int,
         val prsBroken: Int,
         val topLiftName: String?,
-        val topLiftDelta: Double?
+        val topLiftDelta: Double?,
+        val totalCompletedSets: Int = 0,
+        val hasRpeData: Boolean = false
     )
 
     /**
@@ -64,14 +66,13 @@ object AnalyticsCalculator {
         var totalTonnage = 0.0
         var compliantSets = 0
         var totalSetsWithRpe = 0
+        var totalCompletedSets = 0              // F1
         var prCount = 0
         var bestDelta = -999.0
         var bestLiftName: String? = null
-
         exercises.forEach { item ->
-            // ✅ FIX: Beregn completedSets ÉN gang — genbrug i tonnage, RPE og top lift
             val completedSets = item.sets.filter { it.isCompleted }
-
+            totalCompletedSets += completedSets.size   // F1
             // 1. Tonnage
             totalTonnage += completedSets.sumOf { it.volume }
 
@@ -106,16 +107,17 @@ object AnalyticsCalculator {
         val compliancePercent = if (totalSetsWithRpe > 0) {
             (compliantSets * 100) / totalSetsWithRpe
         } else {
-            100
+            0   // F1: ingen løgn ved no-data; UI skjuler via hasRpeData
         }
-
         return SessionSummary(
             durationMinutes = durationMinutes,
             totalTonnage = totalTonnage,
             rpeCompliancePercent = compliancePercent,
             prsBroken = prCount,
             topLiftName = bestLiftName,
-            topLiftDelta = if (bestDelta > -999.0) bestDelta else null
+            topLiftDelta = if (bestDelta > -999.0) bestDelta else null,
+            totalCompletedSets = totalCompletedSets,
+            hasRpeData = totalSetsWithRpe > 0
         )
     }
 }

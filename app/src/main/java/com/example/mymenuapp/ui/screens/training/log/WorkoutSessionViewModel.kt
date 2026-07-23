@@ -37,6 +37,8 @@ import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TopSetData
 import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.services.WorkoutTimerService
+import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.ProgressionPreset
 import com.example.mymenuapp.ui.screens.training.program.create.jsonToPreset
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -767,12 +769,6 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private val _activeInput = MutableStateFlow<ActiveInputTarget?>(null)
     val activeInput: StateFlow<ActiveInputTarget?> = _activeInput.asStateFlow()
-
-    private fun formatWeight(v: Double): String =
-        if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
-
-    private fun formatRpe(v: Float): String =
-        if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
 
     fun onContextAdd() {
         val step = when (_activeInput.value?.type) {

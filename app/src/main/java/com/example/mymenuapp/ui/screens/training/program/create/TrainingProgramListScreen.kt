@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Locale
 
@@ -182,7 +183,7 @@ fun SectionHeader(title: String) {
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp)
         )
     }
 }
@@ -202,7 +203,7 @@ fun ProgramRow(
             .heightIn(min = 64.dp)
             .clickable { onEdit() }
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = ScreenPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Aktiv‑indikator (farvede bar)
@@ -249,20 +250,20 @@ fun ProgramRow(
         ) {
             Text(
                 text = "${summary.daysCount}d",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (summary.weeklySets > 0) {
                 Text(
                     text = "${summary.weeklySets}s",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (summary.estimatedTonnage > 0) {
                 Text(
                     text = "%.1fk".format(Locale.US, summary.estimatedTonnage / 1000.0),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -270,7 +271,6 @@ fun ProgramRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // Inline "Activate" knap (kun for inaktive programmer)
         if (!summary.program.isActive) {
             IconButton(
                 onClick = onActivate,
@@ -283,10 +283,9 @@ fun ProgramRow(
                 )
             }
         } else {
-            // For aktive programmer viser vi et diskret badge
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(4.dp)
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(
                     text = "ACTIVE",

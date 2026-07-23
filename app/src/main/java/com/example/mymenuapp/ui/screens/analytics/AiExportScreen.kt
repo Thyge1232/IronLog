@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,7 +90,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,7 +97,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.theme.SignalGreen
+import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalOrange
 import java.time.Instant
 import java.time.LocalDate
@@ -226,7 +228,7 @@ fun AiExportScreen(
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = ScreenPadding, top = ScreenPadding, end = ScreenPadding, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // 1. Output Mode & Period
@@ -348,8 +350,7 @@ fun AiExportScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
@@ -411,7 +412,7 @@ private fun CustomDateRangeSheet(
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("Custom Date Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -427,7 +428,7 @@ private fun CustomDateRangeSheet(
                 Button(
                     onClick = { if (rangeValid && fromLocal != null && toLocal != null) onConfirm(fromLocal, toLocal) },
                     enabled = rangeValid,
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).height(SecondaryActionHeight)
                 ) { Text(if (rangeValid) "APPLY · $dayCount days" else "APPLY") }
             }
         }
@@ -451,7 +452,7 @@ private fun CustomDateRangeSheet(
 
 @Composable
 private fun DateFieldRow(label: String, date: LocalDate?, formatter: DateTimeFormatter, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
@@ -681,55 +682,6 @@ private fun AiExportExercisePickerSheet(
     }
 }
 
-// ─── Badges ───
-
-@Composable
-private fun MetaBadges(
-    equipment: String?,
-    brand: String?,
-    modifier: Modifier = Modifier
-) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (!equipment.isNullOrEmpty()) {
-            Badge(label = equipmentShortCode(equipment))
-        }
-        if (!brand.isNullOrEmpty()) {
-            Badge(
-                label = brand.uppercase(),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun Badge(
-    label: String,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
-) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .background(containerColor, RoundedCornerShape(4.dp))
-            .padding(horizontal = 4.dp, vertical = 2.dp)
-    )
-}
-
-private fun equipmentShortCode(equipment: String): String = when (equipment) {
-    "BARBELL" -> "BB"
-    "DUMBBELL" -> "DB"
-    "CABLE" -> "CB"
-    "MACHINE" -> "MC"
-    "KETTLEBELL" -> "KB"
-    "BODYWEIGHT" -> "BW"
-    "BAND" -> "BD"
-    else -> equipment.take(3).uppercase()
-}
 
 // Efter:
 @Composable
@@ -832,8 +784,8 @@ private fun TokenTierBar(tokenCount: Int) {
         )
         else -> Triple(
             "Universal (Fits all LLMs)",
-            SignalGreen,
-            SignalGreen.copy(alpha = 0.15f)
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
         )
     }
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -842,26 +794,24 @@ private fun TokenTierBar(tokenCount: Int) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = ScreenPadding, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "$formattedTokens tokens",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = DataFontFamily,
                         fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Surface(color = tierBg, shape = RoundedCornerShape(4.dp)) {
+                Surface(color = tierBg, shape = MaterialTheme.shapes.small) {
                     Text(
                         text = tierLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
-                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         color = tierColor,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
@@ -889,8 +839,7 @@ private fun PromptPreviewCard(
             Text(
                 text = truncatedPreview,
                 modifier = Modifier.fillMaxWidth(),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 lineHeight = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -941,12 +890,12 @@ private fun BottomExportActions(
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
+                    .height(SecondaryActionHeight),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Share", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                Text("Share", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             Button(
                 onClick = {
@@ -957,13 +906,13 @@ private fun BottomExportActions(
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
                     .weight(1.1f)
-                    .height(48.dp),
+                    .height(SecondaryActionHeight),
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
             ) {
                 Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Gemini", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, maxLines = 1)
+                Text("Gemini", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
             Button(
                 onClick = {
@@ -974,15 +923,15 @@ private fun BottomExportActions(
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
                     .weight(1.1f)
-                    .height(48.dp),
+                    .height(SecondaryActionHeight),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "ChatGPT",
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.sp,
                     maxLines = 1,
                     softWrap = false
                 )

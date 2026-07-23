@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,7 +69,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.theme.ChartLine
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
@@ -183,7 +185,7 @@ fun AnalyticsScreen(
                     entries = uiState.muscleHeatmap,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = ScreenPadding)
                 )
             }
             item {
@@ -192,7 +194,7 @@ fun AnalyticsScreen(
                     motivationalText = uiState.motivationalText,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = ScreenPadding)
                 )
             }
             item {
@@ -208,7 +210,7 @@ fun AnalyticsScreen(
                     uiState = uiState,
                     strengthModelProducer = viewModel.oneRMModelProducer,
                     exerciseName = selectedExerciseName,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                 )
             }
             item {
@@ -216,7 +218,7 @@ fun AnalyticsScreen(
                     uiState = uiState,
                     fatigueModelProducer = viewModel.fatigueModelProducer,
                     exerciseName = selectedExerciseName,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                 )
             }
             item {
@@ -224,7 +226,7 @@ fun AnalyticsScreen(
                     uiState = uiState,
                     volumeModelProducer = viewModel.volumeModelProducer,
                     exerciseName = selectedExerciseName,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                 )
             }
 
@@ -268,47 +270,95 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 KpiTile(
-                    label = "Vol Δ", value = volText, color = when {
+                    label = when {
+                        kpiData.volumeChangePercent > 5 -> "Vol ▲"
+                        kpiData.volumeChangePercent < -5 -> "Vol ▼"
+                        else -> "Vol Δ"
+                    },
+                    value = volText,
+                    color = when {
                         kpiData.volumeChangePercent > 5 -> SignalGreen
-                        kpiData.volumeChangePercent < -5 -> MaterialTheme.colorScheme.onSurfaceVariant
+                        kpiData.volumeChangePercent < -5 -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
                 KpiTile(
-                    label = "1RM Δ", value = oneRMText, color = when {
+                    label = when {
+                        kpiData.oneRMChangeKg > 0 -> "1RM ▲"
+                        kpiData.oneRMChangeKg < 0 -> "1RM ▼"
+                        else -> "1RM Δ"
+                    },
+                    value = oneRMText,
+                    color = when {
                         kpiData.oneRMChangeKg > 0 -> SignalGreen
-                        kpiData.oneRMChangeKg < 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                        kpiData.oneRMChangeKg < 0 -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
                 KpiTile(
-                    label = "Fatigue", value = fatigueText, color = when {
+                    label = when {
+                        kpiData.fatiguePercent > 7f -> "Fatigue ▲"
+                        kpiData.fatiguePercent > 3f -> "Fatigue Δ"
+                        else -> "Fatigue ▼"
+                    },
+                    value = fatigueText,
+                    color = when {
                         kpiData.fatiguePercent > 7f -> SignalOrange
                         kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
                         else -> SignalGreen
                     }
+
                 )
             }
         }
     }
 }
 
-    @Composable
-    private fun KpiTile(label: String, value: String, color: Color) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private enum class TrendDirection { UP, DOWN, FLAT }
+
+@Composable
+private fun KpiTile(
+    label: String,
+    value: String,
+    color: Color,
+    trend: TrendDirection = TrendDirection.FLAT
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            val trendIcon = when (trend) {
+                TrendDirection.UP -> Icons.AutoMirrored.Filled.TrendingUp
+                TrendDirection.DOWN -> Icons.AutoMirrored.Filled.TrendingDown
+                TrendDirection.FLAT -> null
+            }
+            if (trendIcon != null) {
+                Icon(
+                    imageVector = trendIcon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(2.dp))
+            }
             Text(
-                text = value, style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold
-                ), color = color
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = value,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
+                color = color
             )
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
+}
 
 
 @Composable
@@ -804,7 +854,7 @@ private fun VolumeCard(
             StagnationStatus.PROGRESSING -> SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
             StagnationStatus.PLATEAU -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
             StagnationStatus.SLOWING -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
-            StagnationStatus.REGRESSING -> SignalOrange to Icons.AutoMirrored.Filled.TrendingDown
+            StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
             else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
         }
 
@@ -904,7 +954,7 @@ private fun VolumeCard(
                 )
                 Text(
                     text = "${exercises.size}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 8.dp)
                 )
@@ -945,7 +995,7 @@ private fun VolumeCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = ScreenPadding)
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1056,131 +1106,105 @@ private fun VolumeCard(
         }
     }
 
-    @Composable
-    private fun MetaBadges(equipment: String?, brand: String?, modifier: Modifier = Modifier) {
-        Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!equipment.isNullOrEmpty()) Badge(label = equipmentShortCode(equipment))
-            if (!brand.isNullOrEmpty()) Badge(
-                label = brand.uppercase(),
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer
-            )
-        }
-    }
 
-    @Composable
-    private fun Badge(
-        label: String,
-        containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 10.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .background(containerColor, RoundedCornerShape(4.dp))
-                .padding(horizontal = 4.dp, vertical = 2.dp)
-        )
-    }
 
-    private fun equipmentShortCode(equipment: String): String = when (equipment) {
-        "BARBELL" -> "BB"; "DUMBBELL" -> "DB"; "CABLE" -> "CB"; "MACHINE" -> "MC"
-        "KETTLEBELL" -> "KB"; "BODYWEIGHT" -> "BW"; "BAND" -> "BD"
-        else -> equipment.take(3).uppercase()
-    }
 
-    @Composable
-    private fun LegendItem(color: Color, text: String) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier
-                .size(12.dp)
-                .background(color, CircleShape))
-            Spacer(Modifier.width(4.dp))
-            Text(text, style = MaterialTheme.typography.labelSmall)
-        }
-    }
-
-    @Composable
-    private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
-        Card(
-            modifier = modifier
-                .fillMaxWidth()
-                .height(220.dp),
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
-        val progress = (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.0f)
-        val emptyColor = MaterialTheme.colorScheme.outlineVariant
-        val color = heatColor(progress, emptyColor)
-        val label = muscleGroupLabel(entry.muscleGroup)
-
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.width(90.dp),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(emptyColor)
-            ) {
+        @Composable
+        private fun LegendItem(color: Color, text: String) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(
-                            (entry.hardSets.toFloat() / entry.weeklyTarget).coerceAtMost(
-                                1f
+                        .size(12.dp)
+                        .background(color, CircleShape)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(text, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        @Composable
+        private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
+            Card(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        @Composable
+        private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
+            val progress =
+                (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.0f)
+            val emptyColor = MaterialTheme.colorScheme.outlineVariant
+            val color = heatColor(progress, emptyColor)
+            val label = muscleGroupLabel(entry.muscleGroup)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.width(90.dp),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(emptyColor)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(
+                                (entry.hardSets.toFloat() / entry.weeklyTarget).coerceAtMost(
+                                    1f
+                                )
                             )
-                        )
-                        .fillMaxHeight()
-                        .background(color)
+                            .fillMaxHeight()
+                            .background(color)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "${entry.hardSets}/${entry.weeklyTarget}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(44.dp), textAlign = TextAlign.End,
+                    color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = "${entry.hardSets}/${entry.weeklyTarget}",
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(44.dp), textAlign = TextAlign.End,
-                color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
-            )
         }
-    }
 
-private fun heatColor(intensity: Float, emptyColor: Color): Color {
-    val low = SteelBlue
-    val mid = SignalGreen
-    val high = SignalOrange
-    return when {
-        intensity <= 0f -> emptyColor
-        intensity < 0.5f -> lerp(low, mid, intensity * 2f)
-        else -> lerp(mid, high, (intensity - 0.5f) * 2f)
-    }
-}
+        private fun heatColor(intensity: Float, emptyColor: Color): Color {
+            val low = SteelBlue
+            val mid = SignalGreen
+            val high = SignalOrange
+            return when {
+                intensity <= 0f -> emptyColor
+                intensity < 0.5f -> lerp(low, mid, intensity * 2f)
+                else -> lerp(mid, high, (intensity - 0.5f) * 2f)
+            }
+        }
 
-    private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
-        MuscleGroup.CHEST -> "Chest"; MuscleGroup.BACK -> "Back"; MuscleGroup.QUADS -> "Quads"
-        MuscleGroup.HAMSTRINGS -> "Hamstrings"; MuscleGroup.GLUTES -> "Glutes"; MuscleGroup.SHOULDERS -> "Shoulders"
-        MuscleGroup.TRICEPS -> "Triceps"; MuscleGroup.BICEPS -> "Biceps"; MuscleGroup.CALVES -> "Calves"
-        MuscleGroup.CORE -> "Core"
-        else -> group.name.lowercase().replaceFirstChar { it.uppercase() }
-    }
+        private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
+            MuscleGroup.CHEST -> "Chest"; MuscleGroup.BACK -> "Back"; MuscleGroup.QUADS -> "Quads"
+            MuscleGroup.HAMSTRINGS -> "Hamstrings"; MuscleGroup.GLUTES -> "Glutes"; MuscleGroup.SHOULDERS -> "Shoulders"
+            MuscleGroup.TRICEPS -> "Triceps"; MuscleGroup.BICEPS -> "Biceps"; MuscleGroup.CALVES -> "Calves"
+            MuscleGroup.CORE -> "Core"
+            else -> group.name.lowercase().replaceFirstChar { it.uppercase() }
+        }

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.theme.DialogPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +75,7 @@ fun MuscleTargetEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = DialogPadding)
                 .padding(bottom = 32.dp)
         ) {
             // HEADER

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,7 +56,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -117,8 +121,8 @@ fun EditExerciseScreen(
                     enabled = canSave,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(56.dp),
+                        .padding(BottomBarPadding)
+                        .height(PrimaryActionHeight),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Text("SAVE EXERCISE", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
@@ -137,12 +141,12 @@ fun EditExerciseScreen(
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 16.dp),
+                contentPadding = PaddingValues(start = ScreenPadding, top = 0.dp, end = ScreenPadding, bottom = ScreenPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "preview") { ExercisePreviewCard(uiState) }                                  // P4-14
                 item(key = "name") {
-                    SectionCard(title = "NAME *") {                                                     // P3-12 + P3-10
+                    IndustrialSectionCard(title = "NAME *") {                                                     // P3-12 + P3-10
                         OutlinedTextField(
                             value = uiState.name, onValueChange = viewModel::updateName,
                             modifier = Modifier.fillMaxWidth(),
@@ -157,7 +161,7 @@ fun EditExerciseScreen(
                     }
                 }
                 item(key = "primary") {
-                    SectionCard(title = "PRIMARY MUSCLE *") {                                           // P3-8 (1 scrollbar række) + P3-10
+                    IndustrialSectionCard(title = "PRIMARY MUSCLE *") {                                           // P3-8 (1 scrollbar række) + P3-10
                         LazyRow(
                             modifier = Modifier.fillMaxWidth().horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -172,7 +176,7 @@ fun EditExerciseScreen(
                     }
                 }
                 item(key = "secondary") {
-                    SectionCard(
+                    IndustrialSectionCard(
                         title = "SECONDARY MUSCLES",
                         onHeaderClick = { secondaryExpanded = !secondaryExpanded },
                         trailing = {
@@ -194,13 +198,13 @@ fun EditExerciseScreen(
                     }
                 }
                 item(key = "equipment") {
-                    SectionCard(title = "EQUIPMENT") {                                                  // P3-12
+                    IndustrialSectionCard(title = "EQUIPMENT") {                                                  // P3-12
                         FlowChipGroup(items = EquipmentType.entries.toImmutableList(), selected = setOfNotNull(uiState.equipment), onSelect = { equip -> viewModel.setEquipment(equip) })
                     }
                 }
                 if (uiState.equipment != EquipmentType.BODYWEIGHT) {
                     item(key = "brand") {
-                        SectionCard(title = "BRAND (OPTIONAL)") {                                       // P3-9 (1 scrollbar række) + P3-12
+                        IndustrialSectionCard(title = "BRAND (OPTIONAL)") {                                       // P3-9 (1 scrollbar række) + P3-12
                             LazyRow(
                                 modifier = Modifier.fillMaxWidth().horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -219,47 +223,20 @@ fun EditExerciseScreen(
                         }
                     }
                     item(key = "increment") {
-                        SectionCard(title = "PREFERRED INCREMENT (KG)") { IncrementSelector(value = uiState.preferredIncrementKg, onValueChange = viewModel::setPreferredIncrement) }
+                        IndustrialSectionCard(title = "PREFERRED INCREMENT (KG)") { IncrementSelector(value = uiState.preferredIncrementKg, onValueChange = viewModel::setPreferredIncrement) }
                     }
                 }
             }        }
     }
 }
 
-// Efter:
-private fun fmtInc(v: Float): String =   // K8
-    if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
 
-@Composable
-private fun SectionCard(
-    title: String,
-    modifier: Modifier = Modifier,
-    onHeaderClick: (() -> Unit)? = null,
-    trailing: @Composable (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (onHeaderClick != null) Modifier.clickable { onHeaderClick() } else Modifier)
-            ) {
-                Text(title, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                trailing?.invoke()
-            }
-            Spacer(Modifier.height(12.dp))
-            content()
-        }
-    }
-}
 
 @Composable
 private fun ExercisePreviewCard(state: EditExerciseUiState) {   // P4-14
     Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("PREVIEW", style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("PREVIEW", style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -267,13 +244,13 @@ private fun ExercisePreviewCard(state: EditExerciseUiState) {   // P4-14
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.equipment?.let {
                             val label = buildString { append(it.name); state.brand.takeIf { b -> b.isNotBlank() }?.let { b -> append(" · $b") } }
-                            Text(text = label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 if (state.equipment != EquipmentType.BODYWEIGHT) {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(4.dp)) {
-                        Text(text = "${fmtInc(state.preferredIncrementKg)} kg", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+                        Text(text = "${fmtInc(state.preferredIncrementKg)} kg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                     }
                 }
             }
@@ -311,13 +288,13 @@ private fun PowerChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
 
     Surface(
         color = bgColor,
-        shape = RoundedCornerShape(4.dp),
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier.clickable { onClick() }
     ) {
         Text(
             text = text.uppercase(),
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.ExtraBold,
             color = textColor,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -336,8 +313,8 @@ private fun IncrementSelector(value: Float, onValueChange: (Float) -> Unit) {
             PowerChip(text = "${fmtInc(inc)}kg", isSelected = kotlin.math.abs(value - inc) < 0.001f, onClick = { onValueChange(inc) })
         }
         if (!hasPresetMatch) {
-            Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(4.dp)) {
-                Text(text = "${fmtInc(value)}kg".uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small) {
+                Text(text = "${fmtInc(value)}kg".uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
 

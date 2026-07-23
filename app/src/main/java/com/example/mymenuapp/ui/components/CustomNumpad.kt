@@ -139,8 +139,7 @@ fun NumpadButton(
     Surface(
         onClick = onClick,
         modifier = modifier.height(56.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = bgColor,
+        shape = MaterialTheme.shapes.medium,        color = bgColor,
         enabled = enabled,
         tonalElevation = 2.dp
     ) {

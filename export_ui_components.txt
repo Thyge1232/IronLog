@@ -6,6 +6,7 @@
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\CompactIndustrialTopBar.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.DataFontFamily
 ================================================================================
 package com.example.mymenuapp.ui.components
 
@@ -52,8 +53,7 @@ fun CompactIndustrialTopBar(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                lineHeight = 12.sp
+                                fontFamily = DataFontFamily,                                lineHeight = 12.sp
                             ),
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,

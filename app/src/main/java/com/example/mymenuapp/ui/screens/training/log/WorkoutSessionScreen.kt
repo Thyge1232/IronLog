@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -177,7 +178,7 @@ fun WorkoutSessionScreen(
                         .weight(1f)
                         .padding(bottom = if (activeInput != null) numpadHeight else 16.dp),
                     state = lazyListState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp),
+                    contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->

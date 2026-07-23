@@ -36,6 +36,8 @@ runtimeSaveable = "1.11.4"
 runtimeSavedInstanceState = "1.0.0-alpha11"
 animation = "1.11.4"
 foundationLayoutVersion = "1.11.4"
+ui = "1.11.4"
+uiGraphicsVersion = "1.11.4"
 
 [libraries]
 # Compose BOM (Styrer ALLE compose versioner)
@@ -84,6 +86,8 @@ androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name =
 androidx-compose-runtime-saved-instance-state = { group = "androidx.compose.runtime", name = "runtime-saved-instance-state", version.ref = "runtimeSavedInstanceState" }
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation", version.ref = "animation" }
 foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayoutVersion" }
+androidx-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "ui" }
+ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics", version.ref = "uiGraphicsVersion" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

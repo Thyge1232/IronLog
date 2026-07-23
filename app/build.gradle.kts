@@ -102,6 +102,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.material3)
     implementation(libs.foundation.layout)
+    implementation(libs.androidx.ui)
+    implementation(libs.ui.graphics)
 
     // Room Database
     val roomVersion = "2.6.1"

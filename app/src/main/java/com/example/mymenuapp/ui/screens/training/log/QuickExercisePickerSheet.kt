@@ -56,6 +56,7 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
@@ -101,7 +102,7 @@ fun QuickExercisePickerSheet(
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "Add Exercises", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     if (selectedIds.isNotEmpty()) {
@@ -127,8 +128,7 @@ fun QuickExercisePickerSheet(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    shape = MaterialTheme.shapes.large,                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                 )
             }
             if (tabs.isNotEmpty()) {
@@ -226,7 +226,7 @@ fun QuickExercisePickerSheet(
             Button(
                 onClick = onConfirm, enabled = selectedIds.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp).height(52.dp)
             ) {
                 Text(
                     text = if (selectedIds.isEmpty()) "Select exercises" else "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}",

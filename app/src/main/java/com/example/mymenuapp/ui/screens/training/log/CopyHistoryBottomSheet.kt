@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.ui.theme.SheetPadding
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -46,7 +47,7 @@ fun CopyHistoryBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = SheetPadding)
                 .navigationBarsPadding()
         ) {
             Text(
@@ -135,8 +136,7 @@ private fun SessionRow(
     // ✅ FIX 3: Redundant isSelected state fjernet. M3 Surface ripple giver tilstrækkelig feedback.
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color.Transparent,
+        shape = MaterialTheme.shapes.large,        color = Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -166,14 +166,14 @@ private fun SessionRow(
             if (session.dayType != null) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     tonalElevation = 1.dp
                 ) {
                     Text(
                         text = session.dayType.uppercase(Locale.ENGLISH),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }

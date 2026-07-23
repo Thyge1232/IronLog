@@ -2,26 +2,20 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -36,11 +30,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -125,7 +121,7 @@ fun CustomProgressionBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
         ) {
             // ── HEADER ──
             Text(
@@ -143,7 +139,7 @@ fun CustomProgressionBottomSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ── TARGET RPE ──
-            SectionCard {
+            IndustrialSectionCard {
                 Text(
                     "TARGET RPE",
                     style = MaterialTheme.typography.labelSmall,
@@ -167,7 +163,7 @@ fun CustomProgressionBottomSheet(
                                 Text(
                                     "%.1f".format(Locale.US, rpe),
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    fontFamily = DataFontFamily
                                 )
                                     },
                             colors = FilterChipDefaults.filterChipColors(
@@ -187,7 +183,7 @@ fun CustomProgressionBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Reps Stepper
-                StepperCard(
+                IndustrialStepperCard(
                     label = "REPS",
                     value = strategy.targetReps.toString(),
                     onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
@@ -197,7 +193,7 @@ fun CustomProgressionBottomSheet(
                 )
 
                 // Backoff Sets Stepper
-                StepperCard(
+                IndustrialStepperCard(
                     label = "BACKOFFS",
                     onIncrease = {
                         strategy = sanitizeBackoffInvariant(
@@ -217,7 +213,7 @@ fun CustomProgressionBottomSheet(
             if (strategy.backoffSetCount > 0) {
                 Spacer(modifier = Modifier.height(16.dp))
                 // ── BACKOFF INTENSITY ──
-                SectionCard {
+                IndustrialSectionCard {
                     Text(
                         "BACKOFF INTENSITY",
                         style = MaterialTheme.typography.labelSmall,
@@ -239,7 +235,7 @@ fun CustomProgressionBottomSheet(
                                     Text(
                                         "-${((1 - pct) * 100).roundToInt()}%",
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = DataFontFamily
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
@@ -256,8 +252,7 @@ fun CustomProgressionBottomSheet(
             // ── LIVE PREVIEW ──
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                shape = MaterialTheme.shapes.large,                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -318,84 +313,8 @@ fun CustomProgressionBottomSheet(
 
 // ─── UNDERKOMPONENTER ───────────────────────────────────────────────────────
 
-@Composable
-private fun SectionCard(content: @Composable () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            content()
-        }
-    }
-}
 
-@Composable
-private fun StepperCard(
-    label: String,
-    value: String,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
-    modifier: Modifier = Modifier,
-    decreaseEnabled: Boolean = true,
-    increaseEnabled: Boolean = true
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                value,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StepperButton(Icons.Default.Remove, onDecrease, enabled = decreaseEnabled)  // ✅
-                StepperButton(Icons.Default.Add, onIncrease, enabled = increaseEnabled)      // ✅
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepperButton(icon: ImageVector, onClick: () -> Unit, enabled: Boolean = true) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.size(48.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                null,
-                tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f),
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
-}
 
 @Composable
 private fun PreviewRow(
@@ -420,7 +339,7 @@ private fun PreviewRow(
         Text(
             volume,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = DataFontFamily,
                 fontWeight = FontWeight.Bold
             ),
             color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -430,12 +349,12 @@ private fun PreviewRow(
 
         Surface(
             color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(4.dp)
+            shape = MaterialTheme.shapes.small
         ) {
             Text(
                 detail,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = DataFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
                 color = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.formatWeight
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -359,7 +360,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     val current = slot.weight.toFloatOrNull() ?: 0f
                     val newWeight = (current + step).coerceAtLeast(0f)
                     val rounded = (newWeight * 100).roundToInt() / 100f
-                    slot.copy(weight = fmtWeight(rounded.toDouble()))
+                    slot.copy(weight = formatWeight(rounded.toDouble()))
                 }
                 SlotField.RPE -> {
                     val current = slot.rpe.toFloatOrNull() ?: 8.0f
@@ -495,7 +496,7 @@ class ProgramBuilderViewModel @Inject constructor(
                             exerciseName = exercise?.name ?: "Unknown",
                             sets = slot.targetSets.toString(),
                             reps = slot.targetReps.toString(),
-                            weight = slot.targetWeight?.let { fmtWeight(it) } ?: "",
+                            weight = slot.targetWeight?.let { formatWeight(it) } ?: "",
                             rpe = slot.targetRpe?.toString() ?: "%.1f".format(
                                 Locale.US, blockType.weekConfig(weekInBlock).baseRpe
                             ),
@@ -673,11 +674,6 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
         name.isNotBlank() && days.isNotEmpty()
-
-    private fun fmtWeight(v: Double): String =
-        if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
-
-
 
     private suspend fun performSave(isDraft: Boolean): Long = saveMutex.withLock {
         withContext(Dispatchers.IO) {

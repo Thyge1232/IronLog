@@ -78,7 +78,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,7 +86,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.DialogPadding
+import com.example.mymenuapp.ui.theme.EmptyStatePadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalGreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -211,7 +217,7 @@ fun ExerciseGridCard(
                         Text(
                             text = preview,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = DataFontFamily,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -614,8 +620,7 @@ fun SwipeHintBanner(visible: Boolean, onDismiss: () -> Unit) {
     if (!visible) return
     Surface(
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+        shape = MaterialTheme.shapes.medium,        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -651,7 +656,7 @@ fun EmptyStateLayout(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(EmptyStatePadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -765,7 +770,7 @@ fun PostSessionFlashScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = SheetPadding, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -806,7 +811,7 @@ fun PostSessionFlashScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ── 3. PERFORMANCE SECTION ──
-            SessionSectionCard {
+            IndustrialSectionCard {
                 Text(
                     "PERFORMANCE",
                     style = MaterialTheme.typography.labelSmall,
@@ -858,7 +863,7 @@ fun PostSessionFlashScreen(
                             Text(
                                 "+${String.format(Locale.US, "%.1f", summary.topLiftDelta)} KG",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = DataFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
@@ -891,7 +896,7 @@ fun PostSessionFlashScreen(
             if (isToday && activePeriodization != null) {
                 Spacer(modifier = Modifier.height(16.dp))
 
-                SessionSectionCard {
+                IndustrialSectionCard {
                     Text(
                         "PERIODIZATION",
                         style = MaterialTheme.typography.labelSmall,
@@ -920,9 +925,8 @@ fun PostSessionFlashScreen(
                         onClick = onAdvanceWeek,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.medium,                        colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -952,8 +956,7 @@ private fun KpiBlock(
 ) {
     Surface(
         color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.width(120.dp)
+        shape = MaterialTheme.shapes.large,        modifier = Modifier.width(120.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -974,7 +977,7 @@ private fun KpiBlock(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = DataFontFamily,
                         fontWeight = FontWeight.Black,
                         fontFeatureSettings = "tnum"
                     ),
@@ -995,18 +998,6 @@ private fun KpiBlock(
     }
 }
 
-@Composable
-private fun SessionSectionCard(content: @Composable () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            content()
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1045,7 +1036,7 @@ fun PostWorkoutSurveyDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .padding(horizontal = DialogPadding, vertical = DialogPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -1101,7 +1092,7 @@ fun PostWorkoutSurveyDialog(
                 onClick = { showCancelDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(SecondaryActionHeight),
                 shape = MaterialTheme.shapes.medium,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) { Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1133,7 +1124,7 @@ fun SegmentedGridRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(SecondaryActionHeight)
                 .border(1.dp, outlineColor, RoundedCornerShape(6.dp))
                 .clip(RoundedCornerShape(6.dp))
         ) {
@@ -1179,10 +1170,3 @@ fun SegmentedGridRow(
         }
     }
 }
-
-
-private fun formatRpe(rpe: Float): String =
-    if (rpe % 1.0f == 0.0f) rpe.toInt().toString() else "%.1f".format(Locale.US, rpe)
-
-private fun formatWeight(weight: Double): String =
-    if (weight % 1.0 == 0.0) weight.toInt().toString() else weight.toString()

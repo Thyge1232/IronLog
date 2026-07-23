@@ -31,6 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mymenuapp.ui.theme.IronLogLabelMicro
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -84,9 +87,9 @@ fun DateStrip(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(SecondaryActionHeight),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp)
+            contentPadding = PaddingValues(horizontal = ScreenPadding)
         ) {
             items(dates, key = { it.toEpochDay() }) { date ->
                 DateStripItem(
@@ -118,7 +121,7 @@ private fun DateStripItem(
         color = Color.Transparent,
         modifier = Modifier
             .width(72.dp)
-            .height(48.dp)
+            .height(SecondaryActionHeight)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (isSelected) {
@@ -165,10 +168,9 @@ private fun DateStripItem(
                 if (dayTypeLabel != null && !isSelected) {
                     Text(
                         text = dayTypeLabel.take(5).uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                        style = IronLogLabelMicro,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
-                        lineHeight = 10.sp,
                         fontWeight = FontWeight.Bold,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -87,18 +87,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -106,8 +103,16 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetFooterPadding
+import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SignalOrange
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
@@ -280,7 +285,7 @@ internal fun Modifier.horizontalFadeEdges(
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 strokeWidth = 2.dp
                             )
-                            else Text("SAVE", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Text("SAVE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                         }
                         Spacer(Modifier.width(8.dp))
                     }
@@ -344,11 +349,10 @@ internal fun Modifier.horizontalFadeEdges(
                         Surface(
                             onClick = { viewModel.onPeriodizationEditClick() },
                             color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
+                            shape = MaterialTheme.shapes.large,                            modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                                .height(48.dp)
+                                .padding(start = ScreenPadding, end = ScreenPadding, bottom = ScreenPadding)
+                                .height(SecondaryActionHeight)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -374,7 +378,7 @@ internal fun Modifier.horizontalFadeEdges(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .padding(horizontal = ScreenPadding, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -500,8 +504,8 @@ internal fun Modifier.horizontalFadeEdges(
                             onClick = { viewModel.addDay() },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 24.dp)
-                                .height(48.dp)
+                                .padding(horizontal = ScreenPadding, vertical = 24.dp)
+                                .height(SecondaryActionHeight)
                         ) {
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(8.dp))
@@ -514,7 +518,7 @@ internal fun Modifier.horizontalFadeEdges(
                                 text = "Add at least one training day",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
                             )
                         }
                     }
@@ -614,7 +618,7 @@ internal fun Modifier.horizontalFadeEdges(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(SecondaryActionHeight)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -637,7 +641,7 @@ internal fun Modifier.horizontalFadeEdges(
                     Text(
                         text = "${day.exercises.size}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = DataFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -733,7 +737,7 @@ internal fun Modifier.horizontalFadeEdges(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(SecondaryActionHeight)
                     .background(
                         if (isFocused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
                         else Color.Transparent
@@ -1012,7 +1016,7 @@ internal fun Modifier.horizontalFadeEdges(
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = DataFontFamily,
                     fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                     color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(
                         alpha = 0.5f
@@ -1032,7 +1036,6 @@ internal fun Modifier.horizontalFadeEdges(
         }
     }
 
-// Efter: ProgramBuilderScreen.kt — hel ProgramPeriodizationSheet
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgramPeriodizationSheet(
@@ -1062,7 +1065,7 @@ fun ProgramPeriodizationSheet(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
         ) {
             Text(
                 "Edit Training Block",
@@ -1076,7 +1079,7 @@ fun ProgramPeriodizationSheet(
                 maxLines = 1
             )
             Spacer(modifier = Modifier.height(24.dp))
-            SectionCard {
+            IndustrialSectionCard {
                 Text(
                     "BLOCK TYPE",
                     style = MaterialTheme.typography.labelSmall,
@@ -1105,7 +1108,7 @@ fun ProgramPeriodizationSheet(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            StepperCard(
+            IndustrialStepperCard(
                 label = "WEEK IN BLOCK",
                 value = week.toString(),
                 onDecrease = {
@@ -1128,7 +1131,7 @@ fun ProgramPeriodizationSheet(
                 Text(
                     "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = SignalOrange,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                 )
             }
@@ -1140,7 +1143,7 @@ fun ProgramPeriodizationSheet(
             }
             Spacer(modifier = Modifier.height(16.dp))
             // PROGRESSION MODEL — info only (scheme chips removed, U6)
-            SectionCard {
+            IndustrialSectionCard {
                 Text(
                     "PROGRESSION MODEL",
                     style = MaterialTheme.typography.labelSmall,
@@ -1159,8 +1162,7 @@ fun ProgramPeriodizationSheet(
             val previewConfig = selectedBlockType.weekConfig(week)
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                shape = MaterialTheme.shapes.large,                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -1202,7 +1204,7 @@ fun ProgramPeriodizationSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp),
+                .padding(SheetFooterPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedButton(
@@ -1226,86 +1228,6 @@ fun ProgramPeriodizationSheet(
     }
 }
 
-
-    @Composable
-    private fun SectionCard(content: @Composable () -> Unit) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                content()
-            }
-        }
-    }
-
-@Composable
-private fun StepperCard(
-    label: String,
-    value: String,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
-    modifier: Modifier = Modifier,
-    decreaseEnabled: Boolean = true,
-    increaseEnabled: Boolean = true
-) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(12.dp),
-            modifier = modifier
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    value,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StepperButton(Icons.Default.Remove, onDecrease, enabled = decreaseEnabled)
-                    StepperButton(Icons.Default.Add, onIncrease, enabled = increaseEnabled)
-                }
-            }
-        }
-    }
-
-// Efter:
-@Composable
-private fun StepperButton(icon: ImageVector, onClick: () -> Unit, enabled: Boolean = true) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.size(48.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                null,
-                tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f),
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
-}
 
 
     @Composable
@@ -1333,7 +1255,7 @@ private fun StepperButton(icon: ImageVector, onClick: () -> Unit, enabled: Boole
                 Text(
                     value,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = DataFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
                     color = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
