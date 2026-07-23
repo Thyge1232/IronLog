@@ -910,7 +910,7 @@ private val ActionZoneWidth = 36.dp
                             onClick = {
                                 onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
                             }
-                        )
+                        )//44
                         DropdownMenuItem(
                             text = { Text("Straight Sets (RPE 8)") },
                             leadingIcon = {
