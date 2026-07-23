@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -125,13 +126,21 @@ fun WorkoutCalendarScreen(
         }
     }
 
+    val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+    val anyExpandedOnSettled by remember {
+        derivedStateOf {
+            val settledDate = pageToDate(pagerState.settledPage)
+            val exercises = pageCache[settledDate]?.exercises ?: emptyList()
+            exercises.any { expandedStates[it.clientId] == true }
+        }
+    }
+    LaunchedEffect(anyExpandedOnSettled) {
+        viewModel.setBottomNavVisible(!anyExpandedOnSettled)
+    }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
             val current = pageToDate(page)
-            val ps = pageCache[current] ?: WorkoutPageState.loading(current)
-            val active =
-                ps.workout != null && ps.exercises.isNotEmpty() && ps.workout?.isCompleted != true
-            viewModel.setBottomNavVisible(!(active && current == today))
+            expandedStates.clear()
             viewModel.clearActiveInput()
             viewModel.setCurrentPageDate(current)
             val visibleDates = setOf(pageToDate(page - 1), current, pageToDate(page + 1))
@@ -465,7 +474,8 @@ fun WorkoutCalendarScreen(
                                 },
                                 onDeleteWorkout = { viewModel.deleteWorkout(pageDate) },
                                 showSwipeHint = showSwipeHint,
-                                onDismissSwipeHint = { showSwipeHint = false }
+                                onDismissSwipeHint = { showSwipeHint = false },
+                                expandedStates = expandedStates
                             )
 
                         }

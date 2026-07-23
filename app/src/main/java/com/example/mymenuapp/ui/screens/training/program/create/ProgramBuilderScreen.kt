@@ -107,6 +107,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -122,20 +123,24 @@ import kotlin.math.roundToInt
 
 enum class SlotField { WEIGHT, SETS, REPS, RPE }
 
-internal fun Modifier.horizontalFadeEdges(
+internal fun Modifier.scrollAwareFadeEdges(
     color: Color,
+    canScrollLeft: Boolean,
+    canScrollRight: Boolean,
     fadeFraction: Float = 0.08f
 ): Modifier = drawWithContent {
     drawContent()
-    val w = size.width.toFloat()
+    val w = size.width.toFloat() // K3
     val fadePx = w * fadeFraction
-    if (fadePx > 0f) {
+    if (fadePx > 0f && canScrollLeft) {
         drawRect(
             brush = Brush.horizontalGradient(
                 0f to color, 1f to Color.Transparent,
                 startX = 0f, endX = fadePx
             )
         )
+    }
+    if (fadePx > 0f && canScrollRight) {
         drawRect(
             brush = Brush.horizontalGradient(
                 0f to Color.Transparent, 1f to color,
@@ -144,6 +149,16 @@ internal fun Modifier.horizontalFadeEdges(
         )
     }
 }
+
+internal fun Modifier.horizontalFadeEdges(
+    color: Color,
+    fadeFraction: Float = 0.08f
+): Modifier = scrollAwareFadeEdges(
+    color = color,
+    canScrollLeft = true,
+    canScrollRight = true,
+    fadeFraction = fadeFraction
+)
 
     @Immutable
     data class ActiveInputTarget(
@@ -301,7 +316,7 @@ internal fun Modifier.horizontalFadeEdges(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         actionColor = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MaterialTheme.shapes.large
                     )
                 }
             }
@@ -315,24 +330,31 @@ internal fun Modifier.horizontalFadeEdges(
                 ) {
                     // 1. PROGRAM NAVN
                     item(key = "program_name_input") {
-                        Column(
+                        val isNameError = uiState.programName.isBlank() && uiState.isDirty
+                        IndustrialSectionCard(
+                            title = "PROGRAM NAME *",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = ScreenPadding, vertical = 8.dp)
                         ) {
                             OutlinedTextField(
                                 value = uiState.programName,
                                 onValueChange = viewModel::onProgramNameChange,
-                                placeholder = { Text("Program Name") },
-                                textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                placeholder = { Text("e.g. Push Pull Legs 4-Day") },
+                                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 modifier = Modifier.fillMaxWidth(),
+                                isError = isNameError,
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.Transparent,
-                                    unfocusedBorderColor = Color.Transparent
-                                ),
-                                singleLine = true
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    errorBorderColor = MaterialTheme.colorScheme.error,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                )
                             )
-                            if (uiState.programName.isBlank() && uiState.isDirty) {
+                            if (isNameError) {
                                 Text(
                                     text = "Program name required",
                                     style = MaterialTheme.typography.labelSmall,
@@ -342,7 +364,6 @@ internal fun Modifier.horizontalFadeEdges(
                             }
                         }
                     }
-
                     // 2. COMMAND CENTER (Konsolideret til én Surface)
                     item(key = "periodization_chips") {
                         val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
@@ -639,7 +660,7 @@ internal fun Modifier.horizontalFadeEdges(
                 )
                 if (!isExpanded && day.exercises.isNotEmpty()) {
                     Text(
-                        text = "${day.exercises.size}",
+                        text = "${day.exercises.size} ex",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = DataFontFamily,
                             fontWeight = FontWeight.Bold
@@ -985,11 +1006,11 @@ internal fun Modifier.horizontalFadeEdges(
 
         Box(
             modifier = modifier
-                .height(44.dp)
+                .height(CellHeight)
                 .background(
                     if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                     else Color.Transparent,
-                    RoundedCornerShape(4.dp)
+                    MaterialTheme.shapes.small
                 )
                 .clickable { onClick() }
                 .pointerInput(Unit) {
@@ -1209,8 +1230,8 @@ fun ProgramPeriodizationSheet(
         ) {
             OutlinedButton(
                 onClick = onDismiss,
-                modifier = Modifier.weight(1f).height(56.dp),
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                shape = MaterialTheme.shapes.large
             ) {
                 Text("CANCEL", fontWeight = FontWeight.Bold)
             }
@@ -1219,8 +1240,8 @@ fun ProgramPeriodizationSheet(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onSave(selectedBlockType, progressionScheme, week)
                 },
-                modifier = Modifier.weight(1f).height(56.dp),
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                shape = MaterialTheme.shapes.large
             ) {
                 Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
             }

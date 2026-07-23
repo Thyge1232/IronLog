@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,7 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -125,7 +128,7 @@ fun EditExerciseScreen(
                         .height(PrimaryActionHeight),
                     shape = MaterialTheme.shapes.medium
                 ) {
-                    Text("SAVE EXERCISE", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Text("SAVE EXERCISE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -162,8 +165,12 @@ fun EditExerciseScreen(
                 }
                 item(key = "primary") {
                     IndustrialSectionCard(title = "PRIMARY MUSCLE *") {                                           // P3-8 (1 scrollbar række) + P3-10
+                        val primaryMuscleListState = rememberLazyListState()
+                        val primaryCanLeft by remember { derivedStateOf { primaryMuscleListState.canScrollBackward } }
+                        val primaryCanRight by remember { derivedStateOf { primaryMuscleListState.canScrollForward } }
                         LazyRow(
-                            modifier = Modifier.fillMaxWidth().horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                            state = primaryMuscleListState,
+                            modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, primaryCanLeft, primaryCanRight),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(MuscleGroup.entries.toList(), key = { it.name }) { muscle ->
@@ -202,11 +209,15 @@ fun EditExerciseScreen(
                         FlowChipGroup(items = EquipmentType.entries.toImmutableList(), selected = setOfNotNull(uiState.equipment), onSelect = { equip -> viewModel.setEquipment(equip) })
                     }
                 }
-                if (uiState.equipment != EquipmentType.BODYWEIGHT) {
+                if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                     item(key = "brand") {
                         IndustrialSectionCard(title = "BRAND (OPTIONAL)") {                                       // P3-9 (1 scrollbar række) + P3-12
+                            val brandListState = rememberLazyListState()
+                            val brandCanLeft by remember { derivedStateOf { brandListState.canScrollBackward } }
+                            val brandCanRight by remember { derivedStateOf { brandListState.canScrollForward } }
                             LazyRow(
-                                modifier = Modifier.fillMaxWidth().horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                                state = brandListState,
+                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, brandCanLeft, brandCanRight),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(brandPresets.toList(), key = { it }) { brand ->
@@ -248,7 +259,7 @@ private fun ExercisePreviewCard(state: EditExerciseUiState) {   // P4-14
                         }
                     }
                 }
-                if (state.equipment != EquipmentType.BODYWEIGHT) {
+                if (state.equipment != null && state.equipment != EquipmentType.BODYWEIGHT) {
                     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
                         Text(text = "${fmtInc(state.preferredIncrementKg)} kg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                     }

@@ -44,6 +44,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.theme.DialogPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -238,7 +239,7 @@ fun MuscleTargetEditorSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).height(SecondaryActionHeight)
                 ) {
                     Text("Cancel")
                 }
@@ -248,7 +249,7 @@ fun MuscleTargetEditorSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).height(SecondaryActionHeight)
                 ) {
                     Text("Save All")
                 }

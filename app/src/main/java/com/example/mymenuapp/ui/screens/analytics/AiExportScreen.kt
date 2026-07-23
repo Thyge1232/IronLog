@@ -98,6 +98,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -113,22 +114,6 @@ import java.util.Locale
 private val GRANULARITIES = Granularity.entries
 private val METRIC_TYPES = MetricType.entries
 
-private fun Modifier.scrollAwareFade(
-    color: Color,
-    canLeft: Boolean,
-    canRight: Boolean,
-    fraction: Float = 0.07f
-): Modifier = drawWithContent {
-    drawContent()
-    val w = size.width.toFloat()
-    val fadePx = w * fraction
-    if (fadePx > 0f && canLeft) {
-        drawRect(Brush.horizontalGradient(0f to color, 1f to Color.Transparent, startX = 0f, endX = fadePx))
-    }
-    if (fadePx > 0f && canRight) {
-        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to color, startX = w - fadePx, endX = w))
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -424,7 +409,8 @@ private fun CustomDateRangeSheet(
                 orderInvalid -> Text("End date must be after start date", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) { Text("CANCEL") }
+// Efter
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(SecondaryActionHeight)) { Text("CANCEL") }
                 Button(
                     onClick = { if (rangeValid && fromLocal != null && toLocal != null) onConfirm(fromLocal, toLocal) },
                     enabled = rangeValid,
@@ -967,7 +953,7 @@ private fun PeriodPresetsRow(
             state = listState,
             modifier = Modifier
                 .weight(1f)
-                .scrollAwareFade(MaterialTheme.colorScheme.background, canLeft, canRight),
+                .scrollAwareFadeEdges(MaterialTheme.colorScheme.background, canLeft, canRight),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 8.dp)
         ) {

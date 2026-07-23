@@ -26,12 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -77,8 +77,8 @@ fun WorkoutSessionScreen(
     onDeleteWorkout: () -> Unit,
     showSwipeHint: Boolean,
     onDismissSwipeHint: () -> Unit,
+    expandedStates: SnapshotStateMap<String, Boolean>,
 ) {
-    val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
     var showDeleteDialog by remember { mutableStateOf(false) }
     val hasAnyCompletedSet = remember(pageState.exercises) {
         pageState.exercises.flatMap { it.sets }.any { it.isCompleted }

@@ -92,6 +92,7 @@ import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalGreen
@@ -681,11 +682,12 @@ fun EmptyStateLayout(
             )
         }
         Spacer(modifier = Modifier.height(32.dp))
+// Efter
         Button(
             onClick = onPrimaryClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(PrimaryActionHeight),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
             Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text(
@@ -697,7 +699,7 @@ fun EmptyStateLayout(
         OutlinedButton(
             onClick = onSecondary1Click, modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(SecondaryActionHeight)
         ) {
             Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text(
             secondaryButton1Text
@@ -707,7 +709,7 @@ fun EmptyStateLayout(
         OutlinedButton(
             onClick = onSecondary2Click, modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(SecondaryActionHeight)
         ) {
             Icon(Icons.AutoMirrored.Filled.List, null); Spacer(Modifier.width(8.dp)); Text(
             secondaryButton2Text
@@ -747,8 +749,8 @@ fun PostSessionFlashScreen(
                         onClick = onExport,
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp),
-                        shape = RoundedCornerShape(12.dp)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                     }
@@ -756,8 +758,8 @@ fun PostSessionFlashScreen(
                         onClick = onDone,
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp),
-                        shape = RoundedCornerShape(12.dp)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Text("DONE", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
                     }
@@ -858,7 +860,7 @@ fun PostSessionFlashScreen(
                         }
                         Surface(
                             color = SignalGreen.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Text(
                                 "+${String.format(Locale.US, "%.1f", summary.topLiftDelta)} KG",
@@ -1085,7 +1087,7 @@ fun PostWorkoutSurveyDialog(
             Button(
                 onClick = { onSubmit(sleep, stress, rpe) }, modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp), shape = MaterialTheme.shapes.medium
+                    .height(PrimaryActionHeight), shape = MaterialTheme.shapes.medium
             ) { Text("SAVE & FINISH", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(

@@ -56,6 +56,7 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -224,9 +225,10 @@ fun QuickExercisePickerSheet(
             }
             HorizontalDivider()
             Button(
+                // Efter
                 onClick = onConfirm, enabled = selectedIds.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp).height(52.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp).height(PrimaryActionHeight)
             ) {
                 Text(
                     text = if (selectedIds.isEmpty()) "Select exercises" else "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}",

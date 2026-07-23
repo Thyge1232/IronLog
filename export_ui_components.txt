@@ -1,7 +1,7 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 2
+# FILER: 6
 ################################################################################
 
 ================================================================================
@@ -52,9 +52,7 @@ fun CompactIndustrialTopBar(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = DataFontFamily,                                lineHeight = 12.sp
-                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -192,8 +190,7 @@ fun NumpadButton(
     Surface(
         onClick = onClick,
         modifier = modifier.height(56.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = bgColor,
+        shape = MaterialTheme.shapes.medium,        color = bgColor,
         enabled = enabled,
         tonalElevation = 2.dp
     ) {
@@ -207,5 +204,192 @@ fun NumpadButton(
             )
         }
     }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\Formatters.kt
+================================================================================
+// Efter: app/src/main/java/com/example/mymenuapp/ui/components/Formatters.kt
+package com.example.mymenuapp.ui.components
+
+
+internal fun fmtInc(v: Float): String =
+    if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
+
+internal fun formatWeight(v: Double): String =
+    if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+
+internal fun formatRpe(v: Float): String =
+    if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\IndustrialSectionCard.kt
+================================================================================
+// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialSectionCard.kt
+package com.example.mymenuapp.ui.components
+
+
+@Composable
+internal fun IndustrialSectionCard(
+    title: String? = null,
+    modifier: Modifier = Modifier,
+    onHeaderClick: (() -> Unit)? = null,
+    trailing: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (title != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (onHeaderClick != null) Modifier.clickable { onHeaderClick() } else Modifier)
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    trailing?.invoke()
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            content()
+        }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\IndustrialStepper.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.DataFontFamily
+================================================================================
+// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt
+package com.example.mymenuapp.ui.components
+
+
+@Composable
+internal fun IndustrialStepperCard(
+    label: String,
+    value: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    modifier: Modifier = Modifier,
+    decreaseEnabled: Boolean = true,
+    increaseEnabled: Boolean = true
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IndustrialStepperButton(Icons.Default.Remove, onDecrease, enabled = decreaseEnabled)
+                IndustrialStepperButton(Icons.Default.Add, onIncrease, enabled = increaseEnabled)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun IndustrialStepperButton(
+    icon: ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.size(48.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                null,
+                tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\MetaBadges.kt
+================================================================================
+package com.example.mymenuapp.ui.components
+
+
+@Composable
+internal fun MetaBadges(
+    equipment: String?,
+    brand: String?,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!equipment.isNullOrEmpty()) {
+            MetaBadge(label = equipmentShortCode(equipment))
+        }
+        if (!brand.isNullOrEmpty()) {
+            MetaBadge(
+                label = brand.uppercase(),
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MetaBadge(
+    label: String,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(containerColor, MaterialTheme.shapes.small)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+    )
+}
+
+internal fun equipmentShortCode(equipment: String): String = when (equipment) {
+    "BARBELL" -> "BB"
+    "DUMBBELL" -> "DB"
+    "CABLE" -> "CB"
+    "MACHINE" -> "MC"
+    "KETTLEBELL" -> "KB"
+    "BODYWEIGHT" -> "BW"
+    "BAND" -> "BD"
+    else -> equipment.take(3).uppercase()
 }
 

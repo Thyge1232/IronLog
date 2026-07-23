@@ -48,7 +48,9 @@ import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEd
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.IronLogLabelMicro
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalOrange
@@ -74,11 +76,11 @@ fun NoWorkoutContent(date: LocalDate, isToday: Boolean, onStart: () -> Unit, onI
         Text(text = if (isToday) "Start a session or import a plan" else date.format(formatter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(32.dp))
         if (isToday) {
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("START NEXT WORKOUT", fontWeight = FontWeight.Bold) }
+            Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("START NEXT WORKOUT", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onCopyFromHistory, modifier = Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Copy from History") }
+            OutlinedButton(onClick = onCopyFromHistory, modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Copy from History") }
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onImportFromProgram, modifier = Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.AutoMirrored.Filled.List, null); Spacer(Modifier.width(8.dp)); Text("Import from Templates") }
+            OutlinedButton(onClick = onImportFromProgram, modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight)) { Icon(Icons.AutoMirrored.Filled.List, null); Spacer(Modifier.width(8.dp)); Text("Import from Templates") }
         }
     }
 }

@@ -227,7 +227,7 @@ fun ProgramRow(
                 text = summary.program.name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             val blockType = summary.program.blockType?.let { BlockType.fromString(it) }
@@ -257,13 +257,6 @@ fun ProgramRow(
                 Text(
                     text = "${summary.weeklySets}s",
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (summary.estimatedTonnage > 0) {
-                Text(
-                    text = "%.1fk".format(Locale.US, summary.estimatedTonnage / 1000.0),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

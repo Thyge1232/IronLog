@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -36,6 +35,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.encodeToString
@@ -297,8 +297,8 @@ fun CustomProgressionBottomSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .height(PrimaryActionHeight),
+                shape = MaterialTheme.shapes.large
             ) {
                 Text(
                     "APPLY STRATEGY",
@@ -306,7 +306,6 @@ fun CustomProgressionBottomSheet(
                     fontWeight = FontWeight.Bold
                 )
             }
-            // ✅ INGEN BUND-SPACER: ModalBottomSheet håndterer navigation bar insets automatisk
         }
     }
 }
