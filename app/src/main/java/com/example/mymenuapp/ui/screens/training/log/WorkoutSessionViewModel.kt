@@ -1153,7 +1153,6 @@ class WorkoutSessionViewModel @Inject constructor(
             if (candidates.isNotEmpty()) {
                 val oldestEntry = candidates.minByOrNull { (_, state) -> state.loadedAt }
                 oldestEntry?.let { (key, _) ->
-                    Log.d(TAG, "Evicted pageCache: $key")
                     newCache = newCache.remove(key)
                     return newCache to listOf(key)
                 }
@@ -1251,11 +1250,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
             }
             try {
-                Log.d(TAG, "LOAD_START: $date | loadId=$thisLoadId")
 
-                // ═══════════════════════════════════════════════════════
-                // ✅ PHASE 1: DB-queries på IO-dispatcher
-                // ═══════════════════════════════════════════════════════
                 val dbResult: PageLoadDbResult? = withContext(Dispatchers.IO) {
                     val workout =
                         loggingRepository.getWorkoutByDate(date) ?: return@withContext null
@@ -2997,6 +2992,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    // Efter: app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt
     fun exportSessionData(date: LocalDate = _state.value.currentPageDate) {
         viewModelScope.launch {
             val pageState = _state.value.pageCache[date] ?: return@launch
@@ -3010,11 +3006,18 @@ class WorkoutSessionViewModel @Inject constructor(
                 csv.append("${workout.scheduledDate},$name,${s.setNumber},${s.weight},${s.reps},${s.rpe ?: ""},${s.volume},${s.estimated1RM}\n")
             }
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"; putExtra(
-                Intent.EXTRA_TEXT, csv.toString()
-            )
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, csv.toString())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(sendIntent, "Eksporter Træningsdata"))
+            val chooser = Intent.createChooser(sendIntent, "Export Training Data").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(chooser)
+            }.onFailure {
+                _state.update { it.copy(errorMessage = "No app available to export training data.") }
+            }
         }
     }
 

@@ -1,8 +1,11 @@
 package com.example.mymenuapp.nav
 
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -121,33 +124,43 @@ fun TrainingProgramNavHost(
 
         composable<Screen.ExerciseLibrary> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ExerciseLibrary>()
-
             val isSwapMode = navController.previousBackStackEntry
                 ?.savedStateHandle
                 ?.contains("swapping_planned_id") == true
-
             val isBatchAddMode = route.isSelectionMode && !isSwapMode
-
+            var savedExerciseName by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                backStackEntry.savedStateHandle
+                    .getStateFlow<String?>("saved_exercise_name", null)
+                    .collectLatest { name ->
+                        if (name != null) {
+                            savedExerciseName = name
+                            backStackEntry.savedStateHandle.remove<String>("saved_exercise_name")
+                        }
+                    }
+            }
+// Efter: app/src/main/java/com/example/mymenuapp/nav/TrainingProgramNavHost.kt
             ExerciseLibraryScreen(
                 isSwapMode = isSwapMode,
                 isBatchAddMode = isBatchAddMode,
-                onBack = { navController.popBackStack() },
+                savedExerciseName = savedExerciseName,
+                onConsumeSavedExercise = { savedExerciseName = null },
+                onBack = {
+                    navController.previousBackStackEntry?.savedStateHandle?.remove<Long>("swapping_planned_id")
+                    navController.previousBackStackEntry?.savedStateHandle?.remove<String>("swapping_date")
+                    navController.popBackStack()
+                },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {
                         navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
                     }
                 },
                 onBatchAdd = { selectedIds ->
-                    Log.d(
-                        "SwapDebug",
-                        "onBatchAdd called: $selectedIds, isSwapMode=$isSwapMode"
-                    )
                     if (route.isSelectionMode) {
                         navController.previousBackStackEntry?.savedStateHandle?.set(
                             "selected_exercises",
                             selectedIds
                         )
-                        Log.d("SwapDebug", "set selected_exercises on previousBackStackEntry")
                         navController.popBackStack()
                     }
                 },
@@ -160,7 +173,13 @@ fun TrainingProgramNavHost(
             val route = backStackEntry.toRoute<Screen.EditExercise>()
             EditExerciseScreen(
                 exerciseId = route.exerciseId,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onSaved = { name ->
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("saved_exercise_name", name)
+                    navController.popBackStack()
+                }
             )
         }
     }

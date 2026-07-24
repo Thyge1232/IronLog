@@ -1,7 +1,14 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +51,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,6 +96,8 @@ fun ExerciseLibraryScreen(
     onAddExerciseClick: () -> Unit,
     isSwapMode: Boolean = false,
     isBatchAddMode: Boolean = false,
+    savedExerciseName: String? = null,
+    onConsumeSavedExercise: () -> Unit = {},
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,6 +106,13 @@ fun ExerciseLibraryScreen(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val deleteConfirmId by viewModel.deleteConfirmId.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(savedExerciseName) {
+        savedExerciseName?.let {
+            snackbarHostState.showSnackbar("$it saved")
+            onConsumeSavedExercise()
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -113,7 +132,14 @@ fun ExerciseLibraryScreen(
     val activeFilterCount =
         (if (uiState.filterMuscle != null) 1 else 0) + (if (uiState.filterEquipmentType != null) 1 else 0)
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, topBar = {
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            )
+        },
+        topBar = {
             Column {
                 if (selectionMode) {
                     CompactIndustrialTopBar(
@@ -162,8 +188,6 @@ fun ExerciseLibraryScreen(
                     )
                 }
 
-// Efter: samme placering — ét SectionCard wrapper det hele.
-// K4: listState hoistet UD af AnimatedVisibility (ubetinget scope) så scroll-state overlever toggle.
                 val muscleFilterState = rememberLazyListState()
                 val muscleCanLeft by remember { derivedStateOf { muscleFilterState.canScrollBackward } }
                 val muscleCanRight by remember { derivedStateOf { muscleFilterState.canScrollForward } }
@@ -173,19 +197,39 @@ fun ExerciseLibraryScreen(
                     onHeaderClick = { filtersExpanded = !filtersExpanded },
                     trailing = {
                         if (activeFilterCount > 0) {
-                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                                Text(activeFilterCount.toString(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(
+                                    activeFilterCount.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
                             }
                             Spacer(Modifier.width(6.dp))
                         }
-                        Icon(if (filtersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(
+                            if (filtersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 ) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = viewModel::onSearchQueryChanged,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Search exercises, brands, equipment...") },
+                        placeholder = {
+                            Text(
+                                text = "Search exercises...",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
@@ -198,21 +242,68 @@ fun ExerciseLibraryScreen(
                         Column(modifier = Modifier.padding(top = 12.dp)) {
                             LazyRow(
                                 state = muscleFilterState,
-                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, muscleCanLeft, muscleCanRight),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .scrollAwareFadeEdges(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        muscleCanLeft,
+                                        muscleCanRight
+                                    ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                item { FilterChip(selected = uiState.filterMuscle == null, onClick = { viewModel.setMuscleFilter(null) }, label = { Text("All") }, colors = ironLogChipColors()) }
-                                items(MuscleGroup.entries.filter { it != MuscleGroup.CORE }) { muscle ->
-                                    FilterChip(selected = uiState.filterMuscle == muscle, onClick = { viewModel.setMuscleFilter(muscle) }, label = { Text(muscle.name.replace("_", " ")) }, colors = ironLogChipColors())
+                                item {
+                                    FilterChip(
+                                        selected = uiState.filterMuscle == null,
+                                        onClick = { viewModel.setMuscleFilter(null) },
+                                        label = { Text("All") },
+                                        colors = ironLogChipColors()
+                                    )
+                                }
+                                items(MuscleGroup.entries.toList()) { muscle ->
+                                    FilterChip(
+                                        selected = uiState.filterMuscle == muscle,
+                                        onClick = {
+                                            val newFilter =
+                                                if (uiState.filterMuscle == muscle) null else muscle
+                                            viewModel.setMuscleFilter(newFilter)
+                                        },
+                                        label = {
+                                            Text(
+                                                muscle.name.replace("_", " ").lowercase()
+                                                    .replaceFirstChar { it.uppercase() })
+                                        },
+                                        colors = ironLogChipColors()
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
+                            val equipFilterState = rememberLazyListState()
+                            val equipCanLeft by remember { derivedStateOf { equipFilterState.canScrollBackward } }
+                            val equipCanRight by remember { derivedStateOf { equipFilterState.canScrollForward } }
                             LazyRow(
-                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, muscleCanLeft, muscleCanRight),
+                                state = equipFilterState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .scrollAwareFadeEdges(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        equipCanLeft,
+                                        equipCanRight
+                                    ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(EquipmentType.entries.toList()) { equip ->
-                                    FilterChip(selected = uiState.filterEquipmentType == equip, onClick = { viewModel.setEquipmentTypeFilter(equip) }, label = { Text(equip.name.replace("_", " ")) }, colors = ironLogChipColors())
+                                    val label = equip.name.replace("_", " ").lowercase()
+                                        .replaceFirstChar { it.uppercase() }
+                                    FilterChip(
+                                        selected = uiState.filterEquipmentType == equip,
+                                        onClick = {
+                                            val newFilter =
+                                                if (uiState.filterEquipmentType == equip) null else equip
+                                            viewModel.setEquipmentTypeFilter(newFilter)
+                                        },
+                                        label = { Text(label) },
+                                        colors = ironLogChipColors()
+                                    )
                                 }
                             }
                         }
@@ -252,52 +343,193 @@ fun ExerciseLibraryScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
+                val expandedGroupKey by viewModel.expandedGroupKey.collectAsStateWithLifecycle()
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    uiState.groupedExercises.forEach { (muscleGroup, exercises) ->
+                    uiState.groupedExercises.forEach { (muscleGroup, rowItems) ->
+                        val totalCount = rowItems.sumOf { item ->
+                            when (item) {
+                                is ExerciseListItem.Single -> 1
+                                is ExerciseListItem.VariantGroup -> item.variants.size
+                            }
+                        }
                         stickyHeader(key = muscleGroup) {
-                            MuscleGroupHeader(
-                                title = muscleGroup.name, count = exercises.size
-                            )
+                            MuscleGroupHeader(title = muscleGroup.name, count = totalCount)
                         }
                         items(
-                            items = exercises,
-                            key = { "${muscleGroup.name}_${it.exercise.id}" }) { meta ->
-                            ExerciseLibraryRow(
-                                meta = meta,
-                                selectionMode = selectionMode,
-                                isSelected = selectedIds.contains(meta.exercise.id),
-                                isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
-                                onToggleSelection = {
-                                    viewModel.toggleExerciseSelection(
-                                        id = meta.exercise.id, isSwapMode = isSwapMode
+                            items = rowItems,
+                            key = { item ->
+                                when (item) {
+                                    is ExerciseListItem.Single -> "${muscleGroup.name}_${item.meta.exercise.id}"
+                                    is ExerciseListItem.VariantGroup -> "${muscleGroup.name}_${item.groupKey}"
+                                }
+                            }
+                        ) { item ->
+                            when (item) {
+                                is ExerciseListItem.Single -> {
+                                    val meta = item.meta
+                                    ExerciseLibraryRow(
+                                        meta = meta,
+                                        selectionMode = selectionMode,
+                                        isSelected = selectedIds.contains(meta.exercise.id),
+                                        isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
+                                        onToggleSelection = {
+                                            viewModel.toggleExerciseSelection(
+                                                id = meta.exercise.id,
+                                                isSwapMode = isSwapMode
+                                            )
+                                        },
+                                        onDelete = { viewModel.requestDelete(meta.exercise.id) },
+                                        onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
+                                        onLongClick = {
+                                            if (!selectionMode && !isSwapMode && !isBatchAddMode) viewModel.startSelectionWithItem(
+                                                meta.exercise.id
+                                            )
+                                        },
+                                        onClick = {
+                                            when {
+                                                isSwapMode -> viewModel.toggleExerciseSelection(
+                                                    id = meta.exercise.id,
+                                                    isSwapMode = true
+                                                )
+
+                                                isBatchAddMode || selectionMode -> viewModel.toggleExerciseSelection(
+                                                    id = meta.exercise.id,
+                                                    isSwapMode = false
+                                                )
+
+                                                else -> onExerciseClick(meta.exercise.id)
+                                            }
+                                        }
                                     )
-                                },
-                                onDelete = { viewModel.requestDelete(meta.exercise.id) },
-                                onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
-                                onLongClick = {
-                                    if (!selectionMode && !isSwapMode && !isBatchAddMode) viewModel.startSelectionWithItem(
-                                        meta.exercise.id
-                                    )
-                                },
-                                onClick = {
-                                    when {
-                                        isSwapMode -> viewModel.toggleExerciseSelection(
-                                            id = meta.exercise.id, isSwapMode = true
-                                        ); isBatchAddMode || selectionMode -> viewModel.toggleExerciseSelection(
-                                        id = meta.exercise.id, isSwapMode = false
-                                    ); else -> onExerciseClick(meta.exercise.id)
+                                }
+
+                                is ExerciseListItem.VariantGroup -> {
+                                    val isExpanded = expandedGroupKey == item.groupKey
+                                    val groupIsFavorite =
+                                        item.variants.any { uiState.favoriteIds.contains(it.exercise.id) }
+                                    Column {
+                                        ExerciseGroupHeaderRow(
+                                            group = item,
+                                            isExpanded = isExpanded,
+                                            isFavorite = groupIsFavorite,
+                                            onClick = { viewModel.toggleGroupExpanded(item.groupKey) }
+                                        )
+                                        AnimatedVisibility(
+                                            visible = isExpanded,
+                                            enter = expandVertically() + fadeIn(tween(150)),   // U20-pattern
+                                            exit = shrinkVertically() + fadeOut(tween(150))
+                                        ) {
+                                            Column {   // NEW: ingen ekstra start-padding — accent-bar i rækken selv bærer nesting-signalet
+                                                item.variants.forEach { meta ->
+                                                    ExerciseLibraryRow(
+                                                        meta = meta,
+                                                        selectionMode = selectionMode,
+                                                        isSelected = selectedIds.contains(meta.exercise.id),
+                                                        isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
+                                                        onToggleSelection = {
+                                                            viewModel.toggleExerciseSelection(
+                                                                id = meta.exercise.id,
+                                                                isSwapMode = isSwapMode
+                                                            )
+                                                        },
+                                                        onDelete = { viewModel.requestDelete(meta.exercise.id) },
+                                                        onToggleFavorite = {
+                                                            viewModel.toggleFavorite(
+                                                                meta.exercise.id
+                                                            )
+                                                        },
+                                                        onLongClick = {
+                                                            if (!selectionMode && !isSwapMode && !isBatchAddMode) viewModel.startSelectionWithItem(
+                                                                meta.exercise.id
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            when {
+                                                                isSwapMode -> viewModel.toggleExerciseSelection(
+                                                                    id = meta.exercise.id,
+                                                                    isSwapMode = true
+                                                                )
+
+                                                                isBatchAddMode || selectionMode -> viewModel.toggleExerciseSelection(
+                                                                    id = meta.exercise.id,
+                                                                    isSwapMode = false
+                                                                )
+
+                                                                else -> onExerciseClick(meta.exercise.id)
+                                                            }
+                                                        },
+                                                        variantOf = item.name
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                })
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun ExerciseGroupHeaderRow(
+    group: ExerciseListItem.VariantGroup,
+    isExpanded: Boolean,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SecondaryActionHeight)
+            .clickable(onClick = onClick)
+            .padding(horizontal = ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isFavorite) {
+                    Icon(
+                        Icons.Default.Star,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = group.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()
+                ?.replaceFirstChar { it.uppercase() }
+            Text(
+                text = if (equipName != null) "$equipName · ${group.variants.size} brands" else "${group.variants.size} brands",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = if (isExpanded) "Collapse" else "Expand",
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -315,7 +547,7 @@ fun MuscleGroupHeader(title: String, count: Int) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = title.uppercase(),
+                text = title.replace("_", " ").uppercase(),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -340,18 +572,18 @@ fun MuscleGroupHeader(title: String, count: Int) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-// Efter:
 fun ExerciseLibraryRow(
     meta: ExerciseDao.ExerciseWithMeta,
     selectionMode: Boolean,
     isSelected: Boolean,
-    isFavorite: Boolean,                 // P4-13
+    isFavorite: Boolean,
     onToggleSelection: () -> Unit,
     onDelete: () -> Unit,
-    onToggleFavorite: () -> Unit,        // P4-13
+    onToggleFavorite: () -> Unit,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    variantOf: String? = null   // NEW: non-null when row is a nested variant inside an expanded group
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -364,41 +596,50 @@ fun ExerciseLibraryRow(
                 onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
             .padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically
     ) {
+        if (variantOf != null) {   // K23: 4dp primary accent — samme token som ExerciseGridCard's "expanded"-kant
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Spacer(Modifier.width(12.dp))
+        }
         if (selectionMode) {
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = { onToggleSelection() },
                 modifier = Modifier.size(24.dp)
-            ); Spacer(Modifier.width(8.dp))
+            )
+            Spacer(Modifier.width(8.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isFavorite) {
-                    Icon(
-                        Icons.Default.Star,
+                if (isFavorite) { Icon(Icons.Default.Star,
                         null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
-                    ); Spacer(Modifier.width(4.dp))
-                }
-
-
+                ); Spacer(Modifier.width(4.dp)) }
+                val primaryText = if (variantOf != null) {
+                    meta.exercise.brand?.trim()?.takeIf { it.isNotBlank() } ?: meta.exercise.name
+                } else meta.exercise.name
                 Text(
-                    text = meta.exercise.name,
+                    text = primaryText,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold,   // svagere end forælder-rækken
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            meta.exercise.equipment?.let {
-                val label =
-                    buildString { append(it.name); meta.exercise.brand?.let { brand -> append(" · $brand") } }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (variantOf == null) {   // NEW: suppress equipment/brand line for variant rows — brand is now primary, would otherwise repeat
+                meta.exercise.equipment?.let { equip ->
+                    val equipName = equip.name.replace("_", " ").lowercase().replaceFirstChar { char -> char.uppercase() }
+                    val label = buildString {
+                        append(equipName)
+                        meta.exercise.brand?.takeIf { b -> b.isNotBlank() }?.let { brand -> append(" · $brand") }
+                    }
+                    Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Surface(
@@ -413,7 +654,8 @@ fun ExerciseLibraryRow(
         }
         if (!selectionMode) {
             Box {
-                    IconButton(onClick = { showRowMenu = true }, modifier = Modifier.size(40.dp)) {                    Icon(
+                IconButton(onClick = { showRowMenu = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(
                         Icons.Default.MoreVert,
                         null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,

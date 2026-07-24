@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -39,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +56,7 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.ImmutableList
@@ -173,18 +174,20 @@ fun QuickExercisePickerSheet(
                     currentMuscleGroup?.let { mg -> exercises[mg]?.mapNotNull { it.equipment }?.distinct()?.sortedBy { it.name } ?: emptyList() } ?: emptyList()
                 }
                 if (availableEquipment.isNotEmpty()) {
+                    val equipScrollState = rememberScrollState()
+                    val equipCanLeft by   remember { derivedStateOf { equipScrollState.canScrollBackward } }
+                    val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalFadeEdges(MaterialTheme.colorScheme.surface)   // P4
-                            .horizontalScroll(rememberScrollState())
+                            .scrollAwareFadeEdges(MaterialTheme.colorScheme.surface, equipCanLeft, equipCanRight)
+                            .horizontalScroll(equipScrollState)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-// Efter — All
                         FilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) }, colors = ironLogChipColors())
                         availableEquipment.forEach { equip ->
-                            val label = equip.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() } // ✅ Ensartet Title Case
+                            val label = equip.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
                             FilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = { selectedEquipment = if (selectedEquipment == equip) null else equip },
@@ -258,8 +261,8 @@ private fun ExercisePickerRow(exercise: Exercise, isSelected: Boolean, onClick: 
             } else {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .size(20.dp)
+                        .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.shapes.small)
                 )
             }
         }

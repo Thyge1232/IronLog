@@ -20,6 +20,6 @@ internal fun ironLogChipColors(): SelectableChipColors =
 internal fun ironLogAssistChipColors(): ChipColors =
     AssistChipDefaults.assistChipColors(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
-        labelColor = MaterialTheme.colorScheme.primary,
-        trailingIconContentColor = MaterialTheme.colorScheme.primary
+        labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        trailingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
     )

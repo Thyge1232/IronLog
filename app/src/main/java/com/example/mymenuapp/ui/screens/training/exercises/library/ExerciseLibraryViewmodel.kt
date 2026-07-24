@@ -23,8 +23,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed interface ExerciseListItem {
+    val sortKey: String
+
+    data class Single(val meta: ExerciseWithMeta) : ExerciseListItem {
+        override val sortKey: String get() = meta.exercise.name
+    }
+
+    data class VariantGroup(
+        val groupKey: String,
+        val name: String,
+        val equipment: EquipmentType?,
+        val variants: List<ExerciseWithMeta> // sorted by brand
+    ) : ExerciseListItem {
+        override val sortKey: String get() = name
+    }
+}
+
 data class ExerciseLibraryUiState(
-    val groupedExercises: Map<MuscleGroup, List<ExerciseWithMeta>> = emptyMap(),
+    val groupedExercises: Map<MuscleGroup, List<ExerciseListItem>> = emptyMap(),
     val searchQuery: String = "",
     val isLoading: Boolean = true,
     val filterMuscle: MuscleGroup? = null,
@@ -56,6 +73,14 @@ class ExerciseLibraryViewModel @Inject constructor(
     val deleteConfirmId: StateFlow<Long?> = _deleteConfirmId.asStateFlow()
 
     private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+
+    private val _expandedGroupKey = MutableStateFlow<String?>(null)  // NEW: single-expanded, mirrors U18
+    val expandedGroupKey: StateFlow<String?> = _expandedGroupKey.asStateFlow()
+
+    fun toggleGroupExpanded(groupKey: String) {
+        _expandedGroupKey.update { current -> if (current == groupKey) null else groupKey }
+    }
+
     init {
         viewModelScope.launch {   // P4-13
             userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
@@ -83,11 +108,7 @@ class ExerciseLibraryViewModel @Inject constructor(
     }
 
     private val baseUiState: Flow<ExerciseLibraryUiState> = combine(
-        _allExercises,
-        _searchQuery.debounce(300),
-        _filterMuscle,
-        _filterEquipmentType,
-        _hasInitialLoadCompleted
+        _allExercises, _searchQuery.debounce(300), _filterMuscle, _filterEquipmentType, _hasInitialLoadCompleted
     ) { exercises, query, muscle, equip, hasLoaded ->
         val filtered = exercises
             .filter { meta ->
@@ -103,19 +124,40 @@ class ExerciseLibraryViewModel @Inject constructor(
             }
             .distinctBy { it.exercise.id }
             .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-            .mapValues { (_, list) -> list.sortedWith(compareBy({ it.exercise.name }, { it.exercise.brand ?: " " })) }
+            .mapValues { (_, list) ->
+                // NEW (variant-fix): aggregate same name+equipment into one row. CPU cost runs on
+                // Dispatchers.Default via downstream flowOn — no separate dispatcher change needed.
+                list
+                    .groupBy { meta -> meta.exercise.name.trim().lowercase() to meta.exercise.equipment }
+                    .map { (key, variants) ->
+                        if (variants.size == 1) {
+                            ExerciseListItem.Single(variants.first())
+                        } else {
+                            ExerciseListItem.VariantGroup(
+                                groupKey = "${key.first}_${key.second?.name}",
+                                name = variants.first().exercise.name,
+                                equipment = key.second,
+                                variants = variants.sortedBy { it.exercise.brand ?: " " }
+                            )
+                        }
+                    }
+                    .sortedBy { it.sortKey }
+            }
         ExerciseLibraryUiState(
             groupedExercises = filtered, searchQuery = query,
             filterMuscle = muscle, filterEquipmentType = equip, isLoading = !hasLoaded
         )
     }
     val uiState: StateFlow<ExerciseLibraryUiState> = baseUiState
-        .combine(_favoriteIds) { base, fav ->   // P4-13: favoritter øverst pr. gruppe
-            val resorted = base.groupedExercises.mapValues { (_, list) ->
-                list.sortedWith(
-                    compareByDescending<ExerciseWithMeta> { it.exercise.id in fav }
-                        .thenBy { it.exercise.name }
-                        .thenBy { it.exercise.brand ?: " " }
+        .combine(_favoriteIds) { base, fav ->   // P4-13 + variant-fix: favorite-derived sort, K10-compliant (reads from fav SSOT, no duplicate flag stored)
+            val resorted = base.groupedExercises.mapValues { (_, items) ->
+                items.sortedWith(
+                    compareByDescending<ExerciseListItem> { item ->
+                        when (item) {
+                            is ExerciseListItem.Single -> item.meta.exercise.id in fav
+                            is ExerciseListItem.VariantGroup -> item.variants.any { it.exercise.id in fav }
+                        }
+                    }.thenBy { it.sortKey }
                 )
             }
             base.copy(groupedExercises = resorted, favoriteIds = fav)

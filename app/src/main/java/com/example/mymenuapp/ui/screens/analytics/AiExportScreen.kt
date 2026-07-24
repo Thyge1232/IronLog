@@ -85,8 +85,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -149,6 +152,7 @@ fun AiExportScreen(
                 is ExportEvent.CopyAndOpenChatGpt -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
+                    snackbarHostState.showSnackbar("Prompt copied to clipboard. Ready to paste!")
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com")).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
@@ -158,6 +162,7 @@ fun AiExportScreen(
                 is ExportEvent.CopyAndOpenGemini -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
+                    snackbarHostState.showSnackbar("Prompt copied to clipboard. Ready to paste!")
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
@@ -227,9 +232,6 @@ fun AiExportScreen(
                     }
                 }
             }
-
-            // 2. Trend Exercises Container
-// 2. Trend Exercises Container
             if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
                 item {
                     IndustrialSectionCard(
@@ -237,7 +239,8 @@ fun AiExportScreen(
                         trailing = {
                             TextButton(
                                 onClick = { viewModel.toggleExercisePicker(true) },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(end = 4.dp)
                             ) {
                                 Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -261,15 +264,27 @@ fun AiExportScreen(
                     title = "Advanced Options",
                     onHeaderClick = { showAdvanced = !showAdvanced },
                     trailing = {
-                        IconButton(
-                            onClick = { showAdvanced = !showAdvanced },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = if (showAdvanced) "Collapse" else "Expand",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val activeSummary = remember(uiState.config) {
+                                "${uiState.config.granularity.name} · ${uiState.config.includedMetrics.size} metrics"
+                            }
+                            Text(
+                                text = activeSummary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(end = 6.dp)
                             )
+                            IconButton(
+                                onClick = { showAdvanced = !showAdvanced },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = if (showAdvanced) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 ) {
@@ -285,7 +300,6 @@ fun AiExportScreen(
                     }
                 }
             }
-
             item {
                 IndustrialSectionCard(title = "Prompt Preview") {
                     PromptPreviewCard(
@@ -568,7 +582,7 @@ private fun AiExportExercisePickerSheet(
                 OutlinedTextField(
                     value = uiState.exerciseSearchQuery,
                     onValueChange = onSearch,
-                    placeholder = { Text("Search…") },
+                    placeholder = { Text("Search exercises...") },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     trailingIcon = {
@@ -583,7 +597,7 @@ private fun AiExportExercisePickerSheet(
 
                 // Quick‑actions
                 Row(modifier = Modifier.padding(vertical = 4.dp)) {
-                    TextButton(onClick = onSelectActive) { Text("Select Active") }
+                    TextButton(onClick = onSelectActive) { Text("Select Logged") }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onClearAll) { Text("Clear All") }
                 }
@@ -632,16 +646,29 @@ private fun AiExportExercisePickerSheet(
                                 ),
                                 modifier = Modifier.fillMaxWidth().height(64.dp)
                             ) {
+// Efter: AiExportScreen.kt (navn-Row m. trailing check + tæller-ikon)
                                 Column(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 ) {
-                                    Text(
-                                        text = ex.name,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        Text(
+                                            text = ex.name,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (isSelected) {
+                                            Spacer(Modifier.width(4.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
                                     Spacer(Modifier.weight(1f))
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -650,11 +677,22 @@ private fun AiExportExercisePickerSheet(
                                     ) {
                                         MetaBadges(equipment = ex.equipment, brand = ex.brand)
                                         if (ex.sessionCount > 0) {
-                                            Text(
-                                                text = "${ex.sessionCount}×",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CalendarMonth,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(12.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = "${ex.sessionCount}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -809,6 +847,9 @@ private fun PromptPreviewCard(
     previewText: String,
     onShowFull: () -> Unit
 ) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     Card(
         onClick = onShowFull,
         modifier = Modifier.fillMaxWidth(),
@@ -816,15 +857,29 @@ private fun PromptPreviewCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            val truncatedPreview = remember(previewText) {
-                previewText.take(400) + if (previewText.length > 400) "..." else ""
+            val annotatedPreview = remember(previewText, primaryColor, onSurfaceVariantColor) {
+                val truncated = previewText.take(400) + if (previewText.length > 400) "..." else ""
+                buildAnnotatedString {
+                    val lines = truncated.split("\n")
+                    lines.forEachIndexed { index, line ->
+                        if (line.trimStart().startsWith("#")) {
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = primaryColor)) {
+                                append(line)
+                            }
+                        } else {
+                            withStyle(SpanStyle(color = onSurfaceVariantColor)) {
+                                append(line)
+                            }
+                        }
+                        if (index < lines.lastIndex) append("\n")
+                    }
+                }
             }
             Text(
-                text = truncatedPreview,
+                text = annotatedPreview,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelSmall,
-                lineHeight = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                lineHeight = 14.sp
             )
             Spacer(Modifier.height(8.dp))
             Row(

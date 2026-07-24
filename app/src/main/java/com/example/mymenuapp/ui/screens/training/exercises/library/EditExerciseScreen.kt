@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -28,11 +26,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,15 +55,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.FlowChipGroup
+import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IronLogPill
 import com.example.mymenuapp.ui.components.fmtInc
+import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 // 🆕 OPTIMERING: Statisk lagring af presets (GC-aflastning)
@@ -81,21 +82,32 @@ val brandPresets = listOf(
 fun EditExerciseScreen(
     exerciseId: Long,
     onBack: () -> Unit,
+    onSaved: (name: String) -> Unit,
     viewModel: EditExerciseViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()   // P1-2
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
-    LaunchedEffect(uiState.isSaved) { if (uiState.isSaved) onBack() }
+    LaunchedEffect(uiState.isSaved) {
+        if (uiState.isSaved) onSaved(uiState.name.trim().ifBlank { "Exercise" })
+    }
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+    }
     val canSave = uiState.name.isNotBlank() && uiState.primaryMuscle != null && !uiState.isSaving
-    BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }   // P1-1: fanger system-back
-    if (uiState.showDiscardDialog) {                                        // P1-1
+    BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
+    if (uiState.showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.cancelDiscard() },
             title = { Text("Discard Changes?", fontWeight = FontWeight.Bold) },
             text = { Text("You have unsaved changes. Are you sure you want to leave?") },
             confirmButton = {
                 TextButton(onClick = { viewModel.confirmDiscard(); onBack() }) {
-                    Text("DISCARD", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "DISCARD",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -105,6 +117,7 @@ fun EditExerciseScreen(
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CompactIndustrialTopBar(
                 title = if (exerciseId == -1L) "CREATE EXERCISE" else "EDIT EXERCISE",
@@ -125,7 +138,11 @@ fun EditExerciseScreen(
                         .height(PrimaryActionHeight),
                     shape = MaterialTheme.shapes.medium
                 ) {
-                    Text("SAVE EXERCISE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        "SAVE EXERCISE",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                 }
             }
         }
@@ -140,8 +157,15 @@ fun EditExerciseScreen(
             Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = PaddingValues(start = ScreenPadding, top = 0.dp, end = ScreenPadding, bottom = ScreenPadding),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(
+                    start = ScreenPadding,
+                    top = 0.dp,
+                    end = ScreenPadding,
+                    bottom = ScreenPadding
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "preview") { ExercisePreviewCard(uiState) }                                  // P4-14
@@ -153,25 +177,37 @@ fun EditExerciseScreen(
                             placeholder = { Text("e.g. Incline Dumbbell Press") },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                             singleLine = true, shape = MaterialTheme.shapes.medium,
-                            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface)
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                            )
                         )
                         if (uiState.isDirty && uiState.name.isBlank()) {
-                            Text("Name is required", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+                            Text(
+                                "Name is required",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 }
+
                 item(key = "primary") {
-                    IndustrialSectionCard(title = "Primary Muscle *") {                                           // P3-8 (1 scrollbar række) + P3-10
-                        val primaryMuscleListState = rememberLazyListState()
-                        val primaryCanLeft by remember { derivedStateOf { primaryMuscleListState.canScrollBackward } }
-                        val primaryCanRight by remember { derivedStateOf { primaryMuscleListState.canScrollForward } }
-                        LazyRow(
-                            state = primaryMuscleListState,
-                            modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, primaryCanLeft, primaryCanRight),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    IndustrialSectionCard(title = "Primary Muscle *") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(MuscleGroup.entries.toList(), key = { it.name }) { muscle ->
-                                IronLogPill(text = muscle.name.replace("_", " "), isSelected = uiState.primaryMuscle == muscle, onClick = { viewModel.setPrimaryMuscle(muscle) })
+                            MuscleGroup.entries.forEach { muscle ->
+                                val label = muscle.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                                FilterChip(
+                                    selected = uiState.primaryMuscle == muscle,
+                                    onClick = { viewModel.setPrimaryMuscle(muscle) },
+                                    label = { Text(label) },
+                                    colors = ironLogChipColors()
+                                )
                             }
                         }
                         if (uiState.isDirty && uiState.primaryMuscle == null) {
@@ -184,14 +220,25 @@ fun EditExerciseScreen(
                         title = "Secondary Muscles",
                         onHeaderClick = { secondaryExpanded = !secondaryExpanded },
                         trailing = {
-                            Text(if (uiState.secondaryMuscles.isNotEmpty()) uiState.secondaryMuscles.size.toString() else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(if (secondaryExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (uiState.secondaryMuscles.isNotEmpty()) {
+                                    Text(
+                                        text = uiState.secondaryMuscles.size.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (secondaryExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = if (secondaryExpanded) "Collapse" else "Expand",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     ) {
-                        Surface(onClick = { secondaryExpanded = !secondaryExpanded }, color = Color.Transparent, modifier = Modifier.fillMaxWidth().padding(bottom = if (secondaryExpanded) 8.dp else 0.dp)) {
-                            Text(if (secondaryExpanded) "Hide" else "Add secondary muscles…", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
                         AnimatedVisibility(visible = secondaryExpanded) {
                             FlowChipGroup(
                                 items = MuscleGroup.entries.filter { it != uiState.primaryMuscle }.toImmutableList(),
@@ -202,13 +249,13 @@ fun EditExerciseScreen(
                     }
                 }
                 item(key = "equipment") {
-                    IndustrialSectionCard(title = "Equipment") {                                                  // P3-12
+                    IndustrialSectionCard(title = "Equipment") {
                         FlowChipGroup(items = EquipmentType.entries.toImmutableList(), selected = setOfNotNull(uiState.equipment), onSelect = { equip -> viewModel.setEquipment(equip) })
                     }
                 }
                 if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                     item(key = "brand") {
-                        IndustrialSectionCard(title = "Brand (Optional)") {                                       // P3-9 (1 scrollbar række) + P3-12
+                        IndustrialSectionCard(title = "Brand (Optional)") {
                             val brandListState = rememberLazyListState()
                             val brandCanLeft by remember { derivedStateOf { brandListState.canScrollBackward } }
                             val brandCanRight by remember { derivedStateOf { brandListState.canScrollForward } }
@@ -218,7 +265,12 @@ fun EditExerciseScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(brandPresets.toList(), key = { it }) { brand ->
-                                    IronLogPill(text = brand, isSelected = brand.equals(uiState.brand, ignoreCase = true), onClick = { viewModel.setBrand(brand) })
+                                    FilterChip(
+                                        selected = brand.equals(uiState.brand, ignoreCase = true),
+                                        onClick = { viewModel.setBrand(brand) },
+                                        label = { Text(brand) },
+                                        colors = ironLogChipColors()
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -234,31 +286,85 @@ fun EditExerciseScreen(
                         IndustrialSectionCard(title = "Preferred Increment (kg)") { IncrementSelector(value = uiState.preferredIncrementKg, onValueChange = viewModel::setPreferredIncrement) }
                     }
                 }
-            }        }
+            }
+        }
     }
 }
 
 
-
 @Composable
-private fun ExercisePreviewCard(state: EditExerciseUiState) {   // P4-14
-    Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+private fun ExercisePreviewCard(state: EditExerciseUiState) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("PREVIEW", style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "PREVIEW",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                if (state.primaryMuscle != null) {
+                    Text(
+                        text = state.primaryMuscle.name.replace("_", " "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = state.name.ifBlank { "Exercise name" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.equipment?.let {
-                            val label = buildString { append(it.name); state.brand.takeIf { b -> b.isNotBlank() }?.let { b -> append(" · $b") } }
-                            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = state.name.ifBlank { "Untitled Exercise" },
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (state.name.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = 0.5f
+                        )
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val metaLabel = remember(state.equipment, state.brand) {
+                        val equipStr = state.equipment?.name?.replace("_", " ")?.lowercase()
+                            ?.replaceFirstChar { it.uppercase() }
+                        when {
+                            equipStr != null && state.brand.isNotBlank() -> "$equipStr · ${state.brand}"
+                            equipStr != null -> equipStr
+                            state.brand.isNotBlank() -> state.brand
+                            else -> null
                         }
+                    }
+                    if (metaLabel != null) {
+                        Text(
+                            text = metaLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 if (state.equipment != null && state.equipment != EquipmentType.BODYWEIGHT) {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
-                        Text(text = "${fmtInc(state.preferredIncrementKg)} kg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(
+                            text = "${fmtInc(state.preferredIncrementKg)} kg",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
             }
@@ -266,43 +372,4 @@ private fun ExercisePreviewCard(state: EditExerciseUiState) {   // P4-14
     }
 }
 
-@Composable
-private fun <T> FlowChipGroup(
-    items: ImmutableList<T>,
-    selected: Set<T>,
-    onSelect: (T) -> Unit
-) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top)
-    ) {
-        items.forEach { item ->
-            val isSelected = selected.contains(item)
-            IronLogPill(
-                text = item.toString().replace("_", " "),
-                isSelected = isSelected,
-                onClick = { onSelect(item) }
-            )
-        }
-    }
-}
 
-@Composable
-private fun IncrementSelector(value: Float, onValueChange: (Float) -> Unit) {
-    val hasPresetMatch = INCREMENT_PRESETS.any { kotlin.math.abs(value - it) < 0.001f }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        INCREMENT_PRESETS.forEach { inc ->
-            IronLogPill(text = "${fmtInc(inc)}kg", isSelected = kotlin.math.abs(value - inc) < 0.001f, onClick = { onValueChange(inc) })
-        }
-        if (!hasPresetMatch) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                Text(text = "${fmtInc(value)}kg".uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-            }
-        }
-
-    }
-}

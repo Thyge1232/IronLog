@@ -422,7 +422,6 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }.flowOn(Dispatchers.Default)
         }.onEach { plot ->
-            Log.d("IronLog/Volume", "hasData=${plot.hasData} xs=${plot.xs.size} ys=${plot.ys.size}")
             volumeModelProducer.runTransaction {
                 columnSeries { series(x = plot.xs, y = plot.ys) }
             }

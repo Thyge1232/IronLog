@@ -1,7 +1,7 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 8
+# FILER: 10
 ################################################################################
 
 ================================================================================
@@ -23,9 +23,10 @@ internal fun ironLogChipColors(): SelectableChipColors =
 internal fun ironLogAssistChipColors(): ChipColors =
     AssistChipDefaults.assistChipColors(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
-        labelColor = MaterialTheme.colorScheme.primary,
-        trailingIconContentColor = MaterialTheme.colorScheme.primary
+        labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        trailingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
+
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\CompactIndustrialTopBar.kt
@@ -50,17 +51,17 @@ fun CompactIndustrialTopBar(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                } else {
-                    Spacer(Modifier.width(8.dp))
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        null,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
 
             Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(
@@ -181,10 +182,7 @@ fun CustomNumpad(
                     NumpadButton(
                         text = config.contextStepSub,
                         modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        bgColor = if (config.primaryColor == Color.Unspecified)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            config.primaryColor
+                        bgColor = MaterialTheme.colorScheme.secondaryContainer
                     ) { config.onContextSub?.invoke() }
                 }
                 if (config.showNextButton) {
@@ -215,7 +213,14 @@ fun NumpadButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-// Efter
+    val textColor = when (bgColor) {
+        MaterialTheme.colorScheme.primary -> MaterialTheme.colorScheme.onPrimary
+        MaterialTheme.colorScheme.primaryContainer -> MaterialTheme.colorScheme.onPrimaryContainer
+        MaterialTheme.colorScheme.secondaryContainer -> MaterialTheme.colorScheme.onSecondaryContainer
+        MaterialTheme.colorScheme.surfaceVariant -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
     Surface(
         onClick = onClick,
         modifier = modifier.height(PrimaryActionHeight),
@@ -229,8 +234,40 @@ fun NumpadButton(
                 text = text,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (bgColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurface
+                color = textColor
+            )
+        }
+    }
+}
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\FlowChipGroup.kt
+================================================================================
+package com.example.mymenuapp.ui.components
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun <T> FlowChipGroup(
+    items: ImmutableList<T>,
+    selected: Set<T>,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top)
+    ) {
+        items.forEach { item ->
+            val isSelected = selected.contains(item)
+            val label = item.toString().replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(item) },
+                label = { Text(label) },
+                colors = ironLogChipColors()
             )
         }
     }
@@ -253,10 +290,51 @@ internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
 
 ================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\IncrementSelector.kt
+================================================================================
+package com.example.mymenuapp.ui.components
+
+
+private val INCREMENT_PRESETS = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun IncrementSelector(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val hasPresetMatch = INCREMENT_PRESETS.any { kotlin.math.abs(value - it) < 0.001f }
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        INCREMENT_PRESETS.forEach { inc ->
+            FilterChip(
+                selected = kotlin.math.abs(value - inc) < 0.001f,
+                onClick = { onValueChange(inc) },
+                label = { Text("${fmtInc(inc)} kg") },
+                colors = ironLogChipColors()
+            )
+        }
+        if (!hasPresetMatch) {
+            FilterChip(
+                selected = true,
+                onClick = {},
+                label = { Text("${fmtInc(value)} kg") },
+                colors = ironLogChipColors()
+            )
+        }
+    }
+}
+
+================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IndustrialSectionCard.kt
 ================================================================================
 // Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialSectionCard.kt
 package com.example.mymenuapp.ui.components
+
 
 
 @Composable
@@ -272,13 +350,25 @@ internal fun IndustrialSectionCard(
         shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 12.dp
+            )
+        ) {
             if (title != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (onHeaderClick != null) Modifier.clickable { onHeaderClick() } else Modifier)
+                        .then(
+                            if (onHeaderClick != null) Modifier
+                                .heightIn(min = 36.dp)
+                                .clickable { onHeaderClick() }
+                            else Modifier
+                        )
                 ) {
                     Text(
                         title,
@@ -289,12 +379,13 @@ internal fun IndustrialSectionCard(
                     )
                     trailing?.invoke()
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
             }
             content()
         }
     }
 }
+
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IndustrialStepper.kt
@@ -386,23 +477,31 @@ internal fun IronLogPill(
     modifier: Modifier = Modifier
 ) {
     val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val textColor =
+        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outline
+
     Surface(
-        color = bgColor,
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = modifier.clickable { onClick() }
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
-        Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = textColor,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
+        ) {
+            Text(
+                text = text.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = textColor
+            )
+        }
     }
 }
+
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\MetaBadges.kt
@@ -421,10 +520,7 @@ internal fun MetaBadges(
             MetaBadge(label = equipmentShortCode(equipment))
         }
         if (!brand.isNullOrEmpty()) {
-            MetaBadge(
-                label = brand.uppercase(),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            MetaBadge(label = brand.uppercase())
         }
     }
 }
@@ -432,7 +528,7 @@ internal fun MetaBadges(
 @Composable
 internal fun MetaBadge(
     label: String,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
+    containerColor: Color = MaterialTheme.colorScheme.surface
 ) {
     Text(
         text = label,

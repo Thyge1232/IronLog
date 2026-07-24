@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 
 @Singleton
 class AiReportEngine @Inject constructor() {
@@ -141,7 +142,6 @@ class AiReportEngine @Inject constructor() {
                 builder.appendLine()
             }
         }
-        Log.d("AiReport", "Strength trend IDs: ${config.strengthTrendExerciseIds}")
         // 5. STRENGTH TRENDS
         if (MetricType.STRENGTH_TREND in config.includedMetrics) {
             appendStrengthTrendSection(
@@ -189,7 +189,7 @@ class AiReportEngine @Inject constructor() {
             builder.appendLine()
         }
         val prompt = builder.toString()
-        return prompt to (prompt.length / 4.0).toInt()
+        return prompt to (prompt.length / 4.0).roundToInt()
 
 
     }

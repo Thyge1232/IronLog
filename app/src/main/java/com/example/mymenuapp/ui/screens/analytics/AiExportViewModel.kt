@@ -496,7 +496,11 @@ class AiExportViewModel @Inject constructor(
             val chooserIntent = Intent.createChooser(shareIntent, "Export CSV").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(chooserIntent)
+            runCatching {
+                context.startActivity(chooserIntent)
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = "No app available to export CSV file.") }
+            }
 
         } catch (e: Exception) {
             _uiState.update { it.copy(errorMessage = e.message, isLoading = false) }

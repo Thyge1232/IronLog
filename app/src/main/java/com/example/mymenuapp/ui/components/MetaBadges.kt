@@ -23,10 +23,7 @@ internal fun MetaBadges(
             MetaBadge(label = equipmentShortCode(equipment))
         }
         if (!brand.isNullOrEmpty()) {
-            MetaBadge(
-                label = brand.uppercase(),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            MetaBadge(label = brand.uppercase())
         }
     }
 }
@@ -34,7 +31,7 @@ internal fun MetaBadges(
 @Composable
 internal fun MetaBadge(
     label: String,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
+    containerColor: Color = MaterialTheme.colorScheme.surface
 ) {
     Text(
         text = label,

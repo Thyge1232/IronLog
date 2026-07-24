@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
 
 @Composable
 internal fun IndustrialSectionCard(
@@ -31,13 +33,25 @@ internal fun IndustrialSectionCard(
         shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 12.dp
+            )
+        ) {
             if (title != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (onHeaderClick != null) Modifier.clickable { onHeaderClick() } else Modifier)
+                        .then(
+                            if (onHeaderClick != null) Modifier
+                                .heightIn(min = 36.dp)
+                                .clickable { onHeaderClick() }
+                            else Modifier
+                        )
                 ) {
                     Text(
                         title,
@@ -48,7 +62,7 @@ internal fun IndustrialSectionCard(
                     )
                     trailing?.invoke()
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
             }
             content()
         }

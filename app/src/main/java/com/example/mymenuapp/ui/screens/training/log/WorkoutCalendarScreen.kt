@@ -403,39 +403,47 @@ fun WorkoutCalendarScreen(
                             ) { CircularProgressIndicator() }
 
                             "PAST_EMPTY" -> NoWorkoutContent(
-                                date = pageDate, isToday = pageIsToday,
+                                date = pageDate,
+                                isToday = pageIsToday,
+                                programName = uiMeta.activeProgramPeriodization?.programName,
                                 onStart = {
-                                    val templateId =
-                                        uiMeta.nextDayTemplateId; if (templateId != null) viewModel.requestCreateWorkoutFromTemplate(
-                                    templateId,
-                                    pageDate
-                                ) else {
-                                    exercisePickerTargetDate =
-                                        pageDate; viewModel.loadExercisesForPicker(); showExercisePicker =
-                                        true
-                                }
+                                    val templateId = uiMeta.nextDayTemplateId
+                                    if (templateId != null) {
+                                        viewModel.requestCreateWorkoutFromTemplate(templateId, pageDate)
+                                    } else {
+                                        exercisePickerTargetDate = pageDate
+                                        viewModel.loadExercisesForPicker()
+                                        showExercisePicker = true
+                                    }
                                 },
                                 onImportFromProgram = {
-                                    templateTargetDate =
-                                        pageDate; viewModel.loadAllTemplateDays(); showTemplatePicker =
-                                    true
+                                    templateTargetDate = pageDate
+                                    viewModel.loadAllTemplateDays()
+                                    showTemplatePicker = true
                                 },
                                 onCopyFromHistory = {
-                                    copyTargetDate = pageDate; showCopyDatePicker = true
+                                    copyTargetDate = pageDate
+                                    showCopyDatePicker = true
                                 }
                             )
 
-                            "FUTURE_EMPTY" -> FutureEmptySessionScreen(
-                                date = pageDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
+                            "FUTURE_EMPTY" -> NoWorkoutContent(
+                                date = pageDate,
+                                isToday = pageIsToday,
                                 programName = uiMeta.activeProgramPeriodization?.programName,
+                                onStart = {
+                                    exercisePickerTargetDate = pageDate
+                                    viewModel.loadExercisesForPicker()
+                                    showExercisePicker = true
+                                },
                                 onImportFromProgram = {
-                                    templateTargetDate = pageDate; viewModel.loadAllTemplateDays(); showTemplatePicker = true
+                                    templateTargetDate = pageDate
+                                    viewModel.loadAllTemplateDays()
+                                    showTemplatePicker = true
                                 },
                                 onCopyFromHistory = {
-                                    copyTargetDate = pageDate; showCopyDatePicker = true
-                                },
-                                onBuildFromScratch = {
-                                    exercisePickerTargetDate = pageDate; viewModel.loadExercisesForPicker(); showExercisePicker = true
+                                    copyTargetDate = pageDate
+                                    showCopyDatePicker = true
                                 }
                             )
 

@@ -19,7 +19,8 @@ import javax.inject.Inject
 data class TrainingProgramListUiState(
     val programs: List<ProgramSummary> = emptyList(),
     val isLoading: Boolean = false,
-    val showDeleteConfirmForId: Long? = null
+    val showDeleteConfirmForId: Long? = null,
+    val showActivateConfirmForId: Long? = null
 )
 
 sealed class TrainingProgramListEffect {
@@ -57,9 +58,13 @@ class TrainingProgramListViewModel @Inject constructor(
     fun onEvent(event: TrainingProgramListEvent) {
         when (event) {
             is TrainingProgramListEvent.OnActivateProgram -> {
+                _uiState.update { it.copy(showActivateConfirmForId = event.programId) }
+            }
+            is TrainingProgramListEvent.OnConfirmActivateProgram -> {
                 val previousPrograms = _uiState.value.programs  // ← Snapshot til rollback
                 _uiState.update { state ->
                     state.copy(
+                        showActivateConfirmForId = null,
                         programs = state.programs.map { summary ->
                             val shouldBeActive = summary.program.id == event.programId
                             if (summary.program.isActive == shouldBeActive) {
@@ -74,13 +79,15 @@ class TrainingProgramListViewModel @Inject constructor(
                     try {
                         repository.activateProgram(event.programId)
                     } catch (e: Exception) {
-                        // ✅ Rollback til pre-optimistic state
                         _uiState.update { it.copy(programs = previousPrograms) }
                         _effect.send(TrainingProgramListEffect.ShowError(
                             "Failed to activate program. Check storage."
                         ))
                     }
                 }
+            }
+            is TrainingProgramListEvent.OnDismissActivateDialog -> {
+                _uiState.update { it.copy(showActivateConfirmForId = null) }
             }
             is TrainingProgramListEvent.OnEditProgram -> {
                 viewModelScope.launch {
@@ -119,9 +126,10 @@ class TrainingProgramListViewModel @Inject constructor(
     }
 }
 
-// Events forbliver de samme, men ResetEditNavigation og ClearError udgår
 sealed class TrainingProgramListEvent {
     data class OnActivateProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnConfirmActivateProgram(val programId: Long) : TrainingProgramListEvent()
+    object OnDismissActivateDialog : TrainingProgramListEvent()
     data class OnEditProgram(val programId: Long) : TrainingProgramListEvent()
     data class OnRequestDeleteProgram(val programId: Long) : TrainingProgramListEvent()
     data class OnConfirmDeleteProgram(val programId: Long) : TrainingProgramListEvent()

@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -179,7 +180,7 @@ class WorkoutTimerService : Service() {
 
     private fun buildNotification(seconds: Int): Notification {
         val timeString = if (seconds > 0) {
-            String.format("%d:%02d", seconds / 60, seconds % 60)
+            String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
         } else {
             "Time's up!"
         }

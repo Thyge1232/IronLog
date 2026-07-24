@@ -165,7 +165,7 @@ private fun DateStripItem(
                     fontWeight = if (isSelected || isToday) FontWeight.Black else FontWeight.Bold,
                     lineHeight = 16.sp
                 )
-                if (dayTypeLabel != null && !isSelected) {
+                if (dayTypeLabel != null) {
                     Text(
                         text = dayTypeLabel.take(5).uppercase(),
                         style = IronLogLabelMicro,

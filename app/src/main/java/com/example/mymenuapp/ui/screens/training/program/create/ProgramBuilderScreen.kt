@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -38,12 +38,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -286,9 +289,14 @@ internal fun Modifier.horizontalFadeEdges(
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
+                val modeLabel = if (uiState.isEditMode) "Editing" else "New program"
+                val topSubtitle = buildString {
+                    append(modeLabel)
+                    if (uiState.lastSavedText.isNotEmpty()) append(" · ${uiState.lastSavedText}")
+                }
                 CompactIndustrialTopBar(
                     title = "PROGRAM BUILDER",
-                    subtitle = uiState.lastSavedText.ifEmpty { null },
+                    subtitle = topSubtitle,
                     onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() },
                     actions = {
                         Button(
@@ -325,10 +333,16 @@ internal fun Modifier.horizontalFadeEdges(
         ) { innerPadding ->
             Box(modifier = Modifier.padding(innerPadding)) {
 
+                val snackbarActive = snackbarHostState.currentSnackbarData != null
+                val bottomPadding = when {
+                    uiState.activeInput != null -> 200.dp
+                    snackbarActive -> 140.dp
+                    else -> 80.dp
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = if (uiState.activeInput != null) 200.dp else 80.dp)
+                    contentPadding = PaddingValues(bottom = bottomPadding)
                 ) {
                     // 1. PROGRAM NAVN
                     item(key = "program_name_input") {
@@ -369,10 +383,17 @@ internal fun Modifier.horizontalFadeEdges(
                     // 2. COMMAND CENTER (Konsolideret til én Surface)
                     item(key = "periodization_chips") {
                         val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
+                        val blockShortCode = when (uiState.blockType) {
+                            BlockType.ACCUMULATION -> "ACC"
+                            BlockType.INTENSIFICATION -> "INT"
+                            BlockType.PEAK -> "PEAK"
+                            BlockType.DELOAD -> "DELOAD"
+                        }
                         Surface(
                             onClick = { viewModel.onPeriodizationEditClick() },
                             color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = MaterialTheme.shapes.large,                            modifier = Modifier
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(start = ScreenPadding, end = ScreenPadding, bottom = ScreenPadding)
                                 .height(SecondaryActionHeight)
@@ -381,18 +402,43 @@ internal fun Modifier.horizontalFadeEdges(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Icon(
+                                    imageVector = Icons.Default.Sync,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "🔄 ${uiState.blockType.displayName} (Wk ${uiState.weekInBlock})",
+                                    text = "$blockShortCode · Wk ${uiState.weekInBlock}",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Default.TrackChanges,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = "🎯 RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
+                                    text = "RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit block",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -678,19 +724,19 @@ internal fun Modifier.horizontalFadeEdges(
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "Delete Day",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        tint = MaterialTheme.colorScheme.error
                     )
                 }
             }
         }
     }
 
-private val DragZoneWidth = 30.dp
-private val SetsColWidth = 32.dp
-private val RepsColWidth = 32.dp
-private val KgColWidth = 44.dp
+private val DragZoneWidth = 24.dp
+private val SetsColWidth = 30.dp
+private val RepsColWidth = 30.dp
+private val KgColWidth = 50.dp
 private val RpeColWidth = 34.dp
-private val ActionZoneWidth = 36.dp
+private val ActionZoneWidth = 38.dp
 
     @Composable
     fun TableHeader() {
@@ -828,28 +874,34 @@ private val ActionZoneWidth = 36.dp
                         ProgressionPreset.NONE -> "MAN"
                         ProgressionPreset.CUSTOM -> "CUS"
                     }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                    Surface(
+                        onClick = { showMenu = true },
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(CellHeight)
-                            .clickable { showMenu = true }
+                            .height(36.dp)
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = "Progression: $presetLabel",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.height(1.dp))
-                        Text(
-                            text = presetLabel,
-                            style = IronLogLabelMicro,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = "Progression: $presetLabel",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = presetLabel,
+                                style = IronLogLabelMicro,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
                     }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
 
@@ -1104,11 +1156,12 @@ fun ProgramPeriodizationSheet(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                LazyRow(
-                    modifier = Modifier.horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(BlockType.entries) { type ->
+                    BlockType.entries.forEach { type ->
                         FilterChip(
                             selected = selectedBlockType == type,
                             onClick = {

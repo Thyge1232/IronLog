@@ -43,17 +43,17 @@ fun CompactIndustrialTopBar(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                } else {
-                    Spacer(Modifier.width(8.dp))
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        null,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
 
             Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(

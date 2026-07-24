@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +65,7 @@ import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import java.util.Locale
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -163,24 +163,24 @@ fun IronLogScaffold(navController: NavHostController) {
                                 )
                             }
                         } else {
-                            IconButton(onClick = onTodayClick, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = onTodayClick, modifier = Modifier.size(48.dp)) {
                                 Icon(
                                     Icons.Default.Today,
                                     contentDescription = "Jump to today",
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
                         Box {
                             IconButton(
                                 onClick = { showTopBarMenu = true },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     Icons.Default.MoreVert,
                                     contentDescription = "More options",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             DropdownMenu(
@@ -232,9 +232,6 @@ fun IronLogScaffold(navController: NavHostController) {
 
         bottomBar = {
             if (showBottomBar) {
-                val density = LocalDensity.current
-                val indicatorHeightPx = with(density) { 3.dp.toPx() }
-
                 val primaryColor = MaterialTheme.colorScheme.primary
                 val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
 
@@ -311,7 +308,7 @@ private fun TimerChip(
     val displayText = if (seconds >= 0) {
         val mins = seconds / 60
         val secs = seconds % 60
-        String.format("%02d:%02d", mins, secs)
+        String.format(Locale.US, "%02d:%02d", mins, secs)
     } else "--:--"
 
     var showMenu by remember { mutableStateOf(false) }

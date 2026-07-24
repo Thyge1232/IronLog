@@ -138,7 +138,6 @@ fun CustomProgressionBottomSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ── TARGET RPE ──
             IndustrialSectionCard {
                 Text(
                     "Target RPE",
@@ -148,14 +147,13 @@ fun CustomProgressionBottomSheet(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalFadeEdges(MaterialTheme.colorScheme.background) // F2: U2, FØR scroll; background = scaffold-container
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-// Efter — RPE
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant) // U2 SSOT: Matche parent IndustrialSectionCard bg
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                         RPE_PRESETS.forEach { rpe ->
                             FilterChip(
                                 selected = strategy.targetRpe == rpe,
@@ -276,7 +274,7 @@ fun CustomProgressionBottomSheet(
                         PreviewRow(
                             label = "Backoffs",
                             volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
-                            detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% · RPE ${"%.1f".format(Locale.US, backoffRpe)}",
+                            detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load · RPE ${"%.1f".format(Locale.US, backoffRpe)}",
                             isPrimary = false
                         )
                     }

@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,11 +43,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -113,6 +119,7 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 
+// Efter: app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsScreen(
@@ -132,10 +139,15 @@ fun AnalyticsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
     val selectedExerciseName = uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
+    val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CompactIndustrialTopBar(
                 title = "ANALYTICS",
@@ -592,6 +604,8 @@ private fun FatigueCard(
                 )
             }
         )
+        val isDark = isSystemInDarkTheme()
+        val yellowThresholdColor = if (isDark) SignalYellow else SignalAmber
 
         val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
 
@@ -641,15 +655,15 @@ private fun FatigueCard(
                                     fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
                                     stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
                                 ),
-                                // Series 1: Warning threshold (3%)
+
                                 LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(SignalYellow.copy(alpha = 0.5f))),
-                                    stroke = LineCartesianLayer.LineStroke.dashed(
-                                        thickness = 1.dp,
-                                        dashLength = 4.dp,
-                                        gapLength = 4.dp
-                                    )
-                                ),
+                                fill = LineCartesianLayer.LineFill.single(fill(yellowThresholdColor)),
+                        stroke = LineCartesianLayer.LineStroke.dashed(
+                            thickness = 1.5.dp,
+                            dashLength = 4.dp,
+                            gapLength = 4.dp
+                        )
+                    ),
                                 LineCartesianLayer.rememberLine(
                                     fill = LineCartesianLayer.LineFill.single(fill(SignalAmber.copy(alpha = 0.7f))),
                                     stroke = LineCartesianLayer.LineStroke.dashed(
@@ -873,20 +887,20 @@ private fun VolumeCard(
         }
     }
 
-    @Composable
-    private fun CoachCornerCard(
-        stagnationStatus: StagnationStatus,
-        motivationalText: String,
-        exerciseName: String? = null,
-        modifier: Modifier = Modifier
-    ) {
-        val (statusColor, statusIcon) = when (stagnationStatus) {
-            StagnationStatus.PROGRESSING -> SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
-            StagnationStatus.PLATEAU -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
-            StagnationStatus.SLOWING -> SignalOrange to Icons.AutoMirrored.Filled.TrendingUp
-            StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
-            else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
-        }
+@Composable
+private fun CoachCornerCard(
+    stagnationStatus: StagnationStatus,
+    motivationalText: String,
+    exerciseName: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val (statusColor, statusIcon) = when (stagnationStatus) {
+        StagnationStatus.PROGRESSING -> SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
+        StagnationStatus.PLATEAU -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
+        StagnationStatus.SLOWING -> SignalOrange to Icons.Default.Speed
+        StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
+        else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
+    }
 
         Card(
             modifier = modifier,
@@ -1068,7 +1082,7 @@ private fun VolumeCard(
 
                 OutlinedTextField(
                     value = searchQuery, onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search...") }, singleLine = true,
+                    placeholder = { Text("Search exercises...") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -1112,7 +1126,7 @@ private fun VolumeCard(
                                     containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                                 ),
                                 border = if (isSelected) BorderStroke(
-                                    1.dp,
+                                    2.dp,
                                     MaterialTheme.colorScheme.primary
                                 ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
@@ -1140,11 +1154,22 @@ private fun VolumeCard(
                                     ) {
                                         MetaBadges(equipment = ex.equipment, brand = ex.brand)
                                         if (ex.sessionCount > 0) {
-                                            Text(
-                                                "${ex.sessionCount}×",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CalendarMonth,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(12.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = "${ex.sessionCount}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1193,53 +1218,54 @@ private fun VolumeCard(
             }
         }
 
-        @Composable
-        private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
-            val progress =
-                (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.0f)
 
-            val emptyColor = MaterialTheme.colorScheme.surfaceVariant
-            val color = heatColor(progress, emptyColor)
-            val label = muscleGroupLabel(entry.muscleGroup)
+@Composable
+private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
+    val progress =
+        (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.0f)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.width(90.dp),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(emptyColor)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(
-                                (entry.hardSets.toFloat() / entry.weeklyTarget).coerceAtMost(
-                                    1f
-                                )
-                            )
-                            .fillMaxHeight()
-                            .background(color)
+    val emptyColor = MaterialTheme.colorScheme.surfaceVariant
+    val color = heatColor(progress, emptyColor)
+    val label = muscleGroupLabel(entry.muscleGroup)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.width(90.dp),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(emptyColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(
+                        (entry.hardSets.toFloat() / entry.weeklyTarget).coerceAtMost(
+                            1f
+                        )
                     )
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "${entry.hardSets}/${entry.weeklyTarget}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(44.dp), textAlign = TextAlign.End,
-                    color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
-                )
-            }
+                    .fillMaxHeight()
+                    .background(color)
+            )
         }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = "${entry.hardSets}/${entry.weeklyTarget}",
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(44.dp), textAlign = TextAlign.End,
+            color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
 
 private fun heatColor(intensity: Float, emptyColor: Color): Color {
     val low = Color(0xFFB91C1C)   // red-700 (~5.7:1 mod hvid)

@@ -104,10 +104,7 @@ fun CustomNumpad(
                     NumpadButton(
                         text = config.contextStepSub,
                         modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        bgColor = if (config.primaryColor == Color.Unspecified)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            config.primaryColor
+                        bgColor = MaterialTheme.colorScheme.secondaryContainer
                     ) { config.onContextSub?.invoke() }
                 }
                 if (config.showNextButton) {
@@ -138,7 +135,14 @@ fun NumpadButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-// Efter
+    val textColor = when (bgColor) {
+        MaterialTheme.colorScheme.primary -> MaterialTheme.colorScheme.onPrimary
+        MaterialTheme.colorScheme.primaryContainer -> MaterialTheme.colorScheme.onPrimaryContainer
+        MaterialTheme.colorScheme.secondaryContainer -> MaterialTheme.colorScheme.onSecondaryContainer
+        MaterialTheme.colorScheme.surfaceVariant -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
     Surface(
         onClick = onClick,
         modifier = modifier.height(PrimaryActionHeight),
@@ -152,8 +156,7 @@ fun NumpadButton(
                 text = text,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (bgColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurface
+                color = textColor
             )
         }
     }

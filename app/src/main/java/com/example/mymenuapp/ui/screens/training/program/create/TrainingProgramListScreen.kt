@@ -103,7 +103,30 @@ fun TrainingProgramListScreen(
             }
         )
     }
-
+    if (uiState.showActivateConfirmForId != null) {
+        val activateName = uiState.programs
+            .find { it.program.id == uiState.showActivateConfirmForId }
+            ?.program?.name ?: "this program"
+        AlertDialog(
+            onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) },
+            title = { Text("Activate Program?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Set \"$activateName\" as your active program? Your next logged sessions will follow this program's plan.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
+                }) {
+                    Text("ACTIVATE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) }) {
+                    Text("CANCEL")
+                }
+            }
+        )
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },

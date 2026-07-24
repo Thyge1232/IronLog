@@ -79,15 +79,16 @@ class EditExerciseViewModel @Inject constructor(
     fun cancelDiscard() { _uiState.update { it.copy(showDiscardDialog = false) } }
     fun confirmDiscard() { _uiState.update { it.copy(showDiscardDialog = false, isDirty = false) } }
 
-    fun setEquipment(type: EquipmentType?) = _uiState.update {
+    fun setEquipment(type: EquipmentType?) = _uiState.update { current ->
+        val newType = if (current.equipment == type) null else type
         val newInc = when {
-            type == EquipmentType.BODYWEIGHT -> 0f            // P3-11: meningsløst med increment
-            it.preferredIncrementKg == 0f -> 2.5f             // P3-11: heal når skift væk fra BW
-            else -> it.preferredIncrementKg
+            newType == EquipmentType.BODYWEIGHT -> 0f
+            current.preferredIncrementKg == 0f -> 2.5f
+            else -> current.preferredIncrementKg
         }
-        it.copy(equipment = type, preferredIncrementKg = newInc, isDirty = true)
+        current.copy(equipment = newType, preferredIncrementKg = newInc, isDirty = true)
     }
-    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.uppercase(), isDirty = true) }
+    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.trim(), isDirty = true) }
     fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f), isDirty = true) }
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->

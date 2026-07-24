@@ -41,7 +41,6 @@ object ProgramSeedData {
             smallestIncrementKg = smallestIncrementKg
         )
         val json = jsonEncoder.encodeToString<ProgressionStrategy>(strategy)
-        Log.d("IronLog", "JSON: $json")
         return json
     }
 
