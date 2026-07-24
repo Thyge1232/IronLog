@@ -248,26 +248,6 @@ fun ProgramRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "${summary.daysCount}d",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-            if (summary.weeklySets > 0) {
-                Text(
-                    text = "${summary.weeklySets}s",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
         if (!summary.program.isActive) {
             IconButton(
                 onClick = onActivate,

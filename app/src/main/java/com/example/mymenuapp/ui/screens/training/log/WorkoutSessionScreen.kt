@@ -133,15 +133,22 @@ fun WorkoutSessionScreen(
         pageState.exercises.associateBy { it.clientId }
     }
 
-    LaunchedEffect(activeInput) {
-        val exerciseId = activeInput?.exerciseId ?: return@LaunchedEffect
-        val targetClientId = exercises.find { it.exercise.id == exerciseId }?.clientId
+    LaunchedEffect(activeFocusTarget) {
+        val target = activeFocusTarget ?: return@LaunchedEffect
+        if (activeInput != null) return@LaunchedEffect
+        val targetClientId = exercises.find { it.exercise.id == target.exerciseId }?.clientId
         if (targetClientId != null && expandedStates[targetClientId] != true) {
+            expandedStates.keys.forEach { key ->
+                if (key != targetClientId) expandedStates[key] = false
+            }
             expandedStates[targetClientId] = true
         }
-        val index = exercises.indexOfFirst { it.exercise.id == exerciseId }
-        if (index != -1) {
-            lazyListState.animateScrollToItem(index = index, scrollOffset = focusScrollOffsetPx)
+        val index = withTimeoutOrNull(300L) {
+            snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
+                .first { it != -1 }
+        }
+        if (index != null && !lazyListState.isScrollInProgress) {
+            lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
         }
     }
 
@@ -178,7 +185,7 @@ fun WorkoutSessionScreen(
                         .weight(1f)
                         .padding(bottom = if (activeInput != null) numpadHeight else 16.dp),
                     state = lazyListState,
-                    contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 2.dp),
+                    contentPadding = PaddingValues(top = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
@@ -191,7 +198,14 @@ fun WorkoutSessionScreen(
                             ExerciseGridCard(
                                 item = currentItem,
                                 isExpanded = isExpanded,
-                                onToggleExpand = { expanded -> expandedStates[clientId] = expanded },
+                                onToggleExpand = { expanded ->
+                                    if (expanded) {
+                                        expandedStates.keys.forEach { key ->
+                                            if (key != clientId) expandedStates[key] = false
+                                        }
+                                    }
+                                    expandedStates[clientId] = expanded
+                                },
                                 activeInputFlow = activeInputFlow,
                                 activeFocusTarget = activeFocusTarget,
                                 onCellTap = onCellTap,

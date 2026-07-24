@@ -1,13 +1,8 @@
 package com.example.mymenuapp.nav
 
 import android.util.Log
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -41,15 +36,12 @@ fun TrainingProgramNavHost(
             val viewModel: WorkoutSessionViewModel = hiltViewModel()
             val savedStateHandle = backStackEntry.savedStateHandle
 
-            // Scroll-to-top trigger (uændret)
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow("scroll_to_top_trigger", 0L)
                     .collectLatest { timestamp ->
                         if (timestamp > 0L) viewModel.requestScrollToTop()
                     }
             }
-
-            // Modtag resultat fra ExerciseLibrary — håndterer både add og swap
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow<List<Long>?>("selected_exercises", null)
                     .collectLatest { ids ->
@@ -84,8 +76,6 @@ fun TrainingProgramNavHost(
                 }
             )
         }
-
-        // ── PROGRAMS ─────────────────────────────────────────────────────────
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
                 onBack = { navController.popBackStack() },
@@ -120,7 +110,6 @@ fun TrainingProgramNavHost(
             )
         }
 
-        // ── ANALYTICS ────────────────────────────────────────────────────────
         composable<Screen.Analytics> {
             AnalyticsScreen(onBack = { navController.popBackStack() })
         }
@@ -130,8 +119,6 @@ fun TrainingProgramNavHost(
         }
 
 
-
-        // ── EXERCISE LIBRARY ─────────────────────────────────────────────────
         composable<Screen.ExerciseLibrary> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ExerciseLibrary>()
 
@@ -169,8 +156,6 @@ fun TrainingProgramNavHost(
                 }
             )
         }
-
-        // ── EDIT EXERCISE ─────────────────────────────────────────────────────
         composable<Screen.EditExercise> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.EditExercise>()
             EditExerciseScreen(

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -40,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -67,6 +66,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,7 +75,6 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,7 +96,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
 import com.example.mymenuapp.ui.components.ironLogChipColors
-import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -131,6 +129,9 @@ fun AiExportScreen(
     val presetRanges = remember(todayForPresets) { periodPresets(todayForPresets).map { it.second } }
     val isPresetRange = uiState.config.dateRange?.let { it in presetRanges } ?: false
 
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+    }
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -142,7 +143,8 @@ fun AiExportScreen(
                     val chooser = Intent.createChooser(intent, "Share AI Prompt").apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    context.startActivity(chooser)
+                    runCatching { context.startActivity(chooser) }
+                        .onFailure { snackbarHostState.showSnackbar("No app available to share the prompt.") }
                 }
                 is ExportEvent.CopyAndOpenChatGpt -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -150,18 +152,20 @@ fun AiExportScreen(
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com")).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    context.startActivity(intent)
+                    runCatching { context.startActivity(intent) }
+                        .onFailure { snackbarHostState.showSnackbar("Could not open ChatGPT. Prompt copied to clipboard.") }
                 }
-// Efter:
                 is ExportEvent.CopyAndOpenGemini -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    context.startActivity(intent)
+                    runCatching { context.startActivity(intent) }
+                        .onFailure { snackbarHostState.showSnackbar("Could not open Gemini. Prompt copied to clipboard.") }
                 }
-                is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)   // #3
+                is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)
+
             }
         }
 
@@ -169,13 +173,14 @@ fun AiExportScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 CompactIndustrialTopBar(
                     title = "AI COACH STUDIO",
                     onBack = onBack,
                     actions = {
-                        Button(
+                        OutlinedButton(
                             onClick = { viewModel.onShareCsvClicked() },
                             shape = MaterialTheme.shapes.small,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
@@ -719,9 +724,21 @@ private fun AdvancedOptionsContent(
             Text("Include Metrics", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 METRIC_TYPES.forEach { metric ->
+                    val checked = metric in config.includedMetrics
                     FilterChip(
-                        selected = metric in config.includedMetrics,
+                        selected = checked,
                         onClick = { onMetricToggle(metric) },
+                        leadingIcon = {
+                            if (checked) {
+                                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
+                            } else {
+                                Box(
+                                    Modifier
+                                        .size(18.dp)
+                                        .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.shapes.small)
+                                )
+                            }
+                        },
                         label = { Text(metric.name.replace("_", " ")) },
                         colors = ironLogChipColors()
                     )
@@ -916,6 +933,8 @@ private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, L
     "YTD" to (today.withDayOfYear(1) to today),
 )
 
+// Efter: AiExportScreen.kt → PeriodPresetsRow
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PeriodPresetsRow(
     currentRange: Pair<LocalDate, LocalDate>?,
@@ -925,37 +944,25 @@ private fun PeriodPresetsRow(
     val today = LocalDate.now()
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
-    val listState = rememberLazyListState()
-    val canLeft by remember { derivedStateOf { listState.canScrollBackward } }
-    val canRight by remember { derivedStateOf { listState.canScrollForward } }
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LazyRow(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .scrollAwareFadeEdges(MaterialTheme.colorScheme.background, canLeft, canRight),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 8.dp)
-        ) {
-            items(presets, key = { it.first }) { (label, range) ->
-                FilterChip(
-                    selected = !isCustom && currentRange == range,
-                    onClick = { onSelect(range.first, range.second) },
-                    label = { Text(label) },
-                    colors = ironLogChipColors()
-                )
-            }
+        presets.forEach { (label, range) ->
+            FilterChip(
+                selected = !isCustom && currentRange == range,
+                onClick = { onSelect(range.first, range.second) },
+                label = { Text(label) },
+                colors = ironLogChipColors()
+            )
         }
         FilterChip(
             selected = isCustom,
             onClick = onCustomClick,
             leadingIcon = { Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp)) },
             label = { Text("Custom") },
-            colors = ironLogChipColors(),
-            modifier = Modifier.padding(end = 16.dp)
+            colors = ironLogChipColors()
         )
     }
 }

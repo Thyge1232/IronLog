@@ -1,7 +1,7 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 7
+# FILER: 8
 ################################################################################
 
 ================================================================================
@@ -10,12 +10,21 @@ FIL: app\src\main\java\com\example\mymenuapp\ui\components\ChipColors.kt
 // Efter (korrigeret)
 package com.example.mymenuapp.ui.components
 
-
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.primary
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+    )
+
+@Composable
+internal fun ironLogAssistChipColors(): ChipColors =
+    AssistChipDefaults.assistChipColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        labelColor = MaterialTheme.colorScheme.primary,
+        trailingIconContentColor = MaterialTheme.colorScheme.primary
     )
 
 ================================================================================
@@ -53,30 +62,33 @@ fun CompactIndustrialTopBar(
                     Spacer(Modifier.width(8.dp))
                 }
 
-                Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.5.sp
+                    ),
+                    maxLines = 2,                 // D1: wrap til 2 linjer ved trange actions
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.5.sp
-                        ),
-                        maxLines = 2,                 // D1: wrap til 2 linjer ved trange actions
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
-                Row(content = actions)
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions
+            )
         }
     }
+}
 
 
 ================================================================================
@@ -356,6 +368,39 @@ internal fun IndustrialStepperButton(
                 modifier = Modifier.size(24.dp)
             )
         }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\IronLogPill.kt
+================================================================================
+// Efter (ny fil): app/.../ui/components/IronLogPill.kt
+package com.example.mymenuapp.ui.components
+
+
+@Composable
+internal fun IronLogPill(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val borderColor = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outline
+    Surface(
+        color = bgColor,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = text.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = textColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
     }
 }
 

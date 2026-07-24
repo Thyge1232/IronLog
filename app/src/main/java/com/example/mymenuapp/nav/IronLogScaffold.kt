@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
@@ -91,6 +92,9 @@ fun IronLogScaffold(navController: NavHostController) {
     val onTimerDurationSelected = remember(logViewModel) {
         { seconds: Int -> logViewModel?.startRestTimer(seconds) ?: Unit }
     }
+    val onTimerAdd30 = remember(logViewModel) {
+        { logViewModel?.timerManager?.addTime(30) ?: Unit }
+    }
     val onTimerSkip = remember(logViewModel) {
         { logViewModel?.timerManager?.skipTimer() ?: Unit }
     }
@@ -122,13 +126,17 @@ fun IronLogScaffold(navController: NavHostController) {
                         topTitle = "WORKOUT"
                         topSubtitle = null
                     }
+
                     scaffoldState.hasActiveWorkout -> {
                         topTitle = periodization.programName
-                        topSubtitle = "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}"
+                        topSubtitle =
+                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}"
                     }
+
                     else -> {
                         topTitle = periodization.programName
-                        topSubtitle = "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
+                        topSubtitle =
+                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
                     }
                 }
 
@@ -140,6 +148,7 @@ fun IronLogScaffold(navController: NavHostController) {
                             TimerChip(
                                 timerStateFlow = logViewModel.timerManager.timerState,
                                 onDurationSelected = onTimerDurationSelected,
+                                onAdd30s = onTimerAdd30,
                                 onSkip = onTimerSkip
                             )
                             TextButton(
@@ -147,28 +156,65 @@ fun IronLogScaffold(navController: NavHostController) {
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
-                                Text("FINISH", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    "FINISH",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
                             }
                         } else {
                             IconButton(onClick = onTodayClick, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.Today, contentDescription = "Jump to today", modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.Today,
+                                    contentDescription = "Jump to today",
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
-                        // D1: Tune + sekundære handlinger samles i MoreVert → frigiver 36dp til programnavnet
                         Box {
-                            IconButton(onClick = { showTopBarMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            IconButton(
+                                onClick = { showTopBarMenu = true },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = "More options",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
-                            DropdownMenu(expanded = showTopBarMenu, onDismissRequest = { showTopBarMenu = false }) {
+                            DropdownMenu(
+                                expanded = showTopBarMenu,
+                                onDismissRequest = { showTopBarMenu = false }) {
                                 DropdownMenuItem(
                                     text = { Text("Edit Targets") },
-                                    leadingIcon = { Icon(Icons.Default.Tune, null, modifier = Modifier.size(18.dp)) },
-                                    onClick = { showTopBarMenu = false; logViewModel.openTargetEditor() }
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Tune,
+                                            null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showTopBarMenu = false; logViewModel.openTargetEditor()
+                                    }
                                 )
                                 if (scaffoldState.hasActiveWorkout) {
                                     DropdownMenuItem(
-                                        text = { Text("Delete Workout", color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                                        text = {
+                                            Text(
+                                                "Delete Workout",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
                                         onClick = {
                                             showTopBarMenu = false
                                             logViewModel.deleteWorkout(logViewModel.uiMetaFlow.value.currentPageDate)
@@ -197,7 +243,8 @@ fun IronLogScaffold(navController: NavHostController) {
                     tonalElevation = 0.dp
                 ) {
                     bottomNavItems.forEach { destination ->
-                        val isSelected = currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
+                        val isSelected =
+                            currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
@@ -254,6 +301,7 @@ fun IronLogScaffold(navController: NavHostController) {
 private fun TimerChip(
     timerStateFlow: StateFlow<TimerState>,
     onDurationSelected: (Int) -> Unit,
+    onAdd30s: () -> Unit,
     onSkip: () -> Unit
 ) {
     val timerState by timerStateFlow.collectAsStateWithLifecycle()
@@ -324,20 +372,21 @@ private fun TimerChip(
             listOf(60, 90, 120, 180).forEach { sec ->
                 DropdownMenuItem(
                     text = { Text("${sec}s pause") },
-                    onClick = {
-                        onDurationSelected(sec)
-                        showMenu = false
-                    }
+                    onClick = { onDurationSelected(sec); showMenu = false }
                 )
             }
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("Skip timer", color = MaterialTheme.colorScheme.error) },
-                onClick = {
-                    onSkip()
-                    showMenu = false
-                }
+                text = { Text("+30s") },
+                leadingIcon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp)) },
+                enabled = isRunning,
+                onClick = { onAdd30s(); showMenu = false }
             )
+            DropdownMenuItem(
+                text = { Text("Skip timer", color = MaterialTheme.colorScheme.error) },
+                onClick = { onSkip(); showMenu = false }
+            )
+
         }
     }
 }

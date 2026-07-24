@@ -82,7 +82,8 @@ data class AnalyticsKpiData(
     val volumeChangePercent: Float = 0f,
     val oneRMChangeKg: Float = 0f,
     val workoutCount: Int = 0,
-    val fatiguePercent: Float = 0f
+    val fatiguePercent: Float = 0f,
+    val baselineWeeks: Int = 0
 )
 
 private data class OneRMPlotData(
@@ -109,11 +110,10 @@ data class FatiguePlotData(
 sealed class AnalyticsEvent {
     data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
-    object Refresh : AnalyticsEvent()
 }
 
 private data class SelectionInfo(
-    val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate, val triggerId: Int = 0
+    val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate
 )
 
 
@@ -138,9 +138,7 @@ class AnalyticsViewModel @Inject constructor(
     private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_4_WEEKS)
     private val _kpiData = MutableStateFlow(AnalyticsKpiData())
     val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
-    private val _refreshTrigger = MutableStateFlow(0)
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
-    private val _isRefreshing = MutableStateFlow(false)
     private val _heatmapWeekStart = MutableStateFlow(
         LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     )
@@ -180,14 +178,12 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupOneRMChartFlow() {
         val selectionFlow = combine(
-            _selectedPeriod, _selectedExercise, _refreshTrigger   // ← tilføjet
-        ) { period, exId, trigger ->
+            _selectedPeriod, _selectedExercise
+        ) { period, exId ->
             val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
             val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
             else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            SelectionInfo(period, exId, adjustedStart, trigger)    // ← triggerId sendes med
-        }.debounce { selection ->
-            if (selection.triggerId == 0) 0L else 150L
+            SelectionInfo(period, exId, adjustedStart)
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
@@ -293,14 +289,12 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFatigueChartFlow() {
         val selectionFlow = combine(
-            _selectedPeriod, _selectedExercise, _refreshTrigger
-        ) { period, exId, trigger ->
+            _selectedPeriod, _selectedExercise
+        ) { period, exId ->
             val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
             val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
             else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            SelectionInfo(period, exId, adjustedStart, trigger)
-        }.debounce { selection ->
-            if (selection.triggerId == 0) 0L else 150L
+            SelectionInfo(period, exId, adjustedStart)
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
@@ -385,14 +379,12 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupVolumeChartFlow() {
         val selectionFlow = combine(
-            _selectedPeriod, _selectedExercise, _refreshTrigger
-        ) { period, exId, trigger ->
+            _selectedPeriod, _selectedExercise
+        ) { period, exId ->
             val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
             val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
             else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            SelectionInfo(period, exId, adjustedStart, trigger)
-        }.debounce { selection ->
-            if (selection.triggerId == 0) 0L else 150L
+            SelectionInfo(period, exId, adjustedStart)
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
@@ -582,9 +574,11 @@ class AnalyticsViewModel @Inject constructor(
                     current.copy(
                         volumeChangePercent = comparison.volumeChange,
                         oneRMChangeKg = comparison.oneRMChange,
-                        workoutCount = comparison.currentWorkouts
+                        workoutCount = comparison.currentWorkouts,
+                        baselineWeeks = period.weeks
                     )
                 }
+
                 _uiState.update {
                     it.copy(
                         stagnationStatus = stagnation, motivationalText = motivationalText
@@ -630,10 +624,6 @@ class AnalyticsViewModel @Inject constructor(
                         selectedPeriod = event.period
                     )
                 }
-            }
-            is AnalyticsEvent.Refresh -> {
-                _refreshTrigger.update { it + 1 }
-                refreshHeatmapWeek()
             }
         }
     }

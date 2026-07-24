@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,13 +48,14 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
-import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalAmber
+import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
+import com.example.mymenuapp.ui.theme.SignalRed
+import com.example.mymenuapp.ui.theme.SignalYellow
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
@@ -130,11 +132,10 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 val progress = if (target > 0) done.toFloat() / target else 0f
 
                 val color = when {
-                progress < 0.6f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                progress < 0.8f -> SignalAmber
-                progress <= 1.1f -> MaterialTheme.colorScheme.primary
-                progress <= 1.3f -> SignalAmber
-                    else -> SignalOrange
+                    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    progress > 1.3f -> SignalOrange
+                    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
+                    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
                 }
 
                 val label = if (target > 0) {
@@ -148,9 +149,9 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 ) {
                     Text(
                         text = label,
-                        style = IronLogLabelMicro,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Black,
-                        color = color,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -161,7 +162,7 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp)),
                         color = color,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                 }
             }

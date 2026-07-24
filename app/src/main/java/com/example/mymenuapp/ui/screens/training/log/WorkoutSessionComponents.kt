@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +34,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TrendingFlat
@@ -73,7 +74,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -139,6 +139,8 @@ fun ExerciseGridCard(
     val onUpdateSetMemo = remember(item.exercise.id) {
         { setId: Long, w: Double, r: Int, rpe: Float? -> currentOnUpdateSet(setId, w, r, rpe) }
     }
+
+
     val onCellTapMemo = remember(item.exercise.id) {
         { setId: Long, type: AdjustType, valStr: String -> currentOnCellTap(item.exercise.id, setId, type, valStr) }
     }
@@ -234,33 +236,23 @@ fun ExerciseGridCard(
                 }
             }
 
-            // ✅ dots + swap INDE i header-Row (efter navn-Column)
-            if (!isExpanded && item.sets.isNotEmpty()) {
-                val dotSize = 4.dp
-                val spacing = 2.dp
-                val totalWidth = (item.sets.size * (dotSize.value + spacing.value)).dp
-
-                val completedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                val activeColor = MaterialTheme.colorScheme.primary
-
-                Canvas(
-                    modifier = Modifier
-                        .width(totalWidth)
-                        .height(dotSize)
-                        .padding(end = 16.dp)
-                ) {
-                    val w = dotSize.toPx()
-                    val s = spacing.toPx()
-                    item.sets.forEachIndexed { index, set ->
-                        drawRect(
-                            color = if (set.isCompleted) completedColor else activeColor,
-                            topLeft = Offset(index * (w + s), 0f),
-                            size = Size(w, w)
-                        )
-                    }
-                }
+            if (item.sets.isNotEmpty()) {
+                val completedCount = item.sets.count { it.isCompleted }
+                val allDone = completedCount == item.sets.size
+                Text(
+                    text = "$completedCount/${item.sets.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (allDone) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 16.dp)
+                )
             }
-
+            Icon(
+                if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
             if (!isReadOnly) {
                 IconButton(onClick = onSwap, modifier = Modifier.size(40.dp)) {
                     Icon(
@@ -271,8 +263,6 @@ fun ExerciseGridCard(
                 }
             }
         }
-
-        // ✅ expanded-indhold INDE i yderste Column
         if (isExpanded) {
             Column(
                 modifier = Modifier
@@ -285,12 +275,12 @@ fun ExerciseGridCard(
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
                 ) {
-                    Text("SET", Modifier.weight(0.15f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("KG", Modifier.weight(0.35f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("REPS", Modifier.weight(0.25f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("RPE", Modifier.weight(0.25f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("SET", Modifier.weight(0.12f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("KG", Modifier.weight(0.30f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("REPS", Modifier.weight(0.22f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("RPE", Modifier.weight(0.22f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("✓", Modifier.weight(0.14f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
                 item.sets.forEach { set ->
                     key(set.id) {
                         val isFocused = activeFocusTarget?.exerciseId == item.exercise.id && activeFocusTarget?.setNumber == set.setNumber
@@ -355,9 +345,11 @@ fun UnifiedSetRow(
 
     val isCompleted = set.isCompleted
     val rowAlpha by animateFloatAsState(
-        targetValue = if (isCompleted) 0.4f else 1f,
+        targetValue = if (isCompleted) 0.7f else 1f,
         label = "rowAlpha"
     )
+    val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
+    val currentIsCompleted by rememberUpdatedState(isCompleted)
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -428,82 +420,116 @@ fun UnifiedSetRow(
             enableDismissFromEndToStart = !isReadOnly
         )
         {
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(SetRowHeight)
-                    .alpha(rowAlpha)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = focusAlpha))
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .alpha(rowAlpha),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(0.14f)
+                            .fillMaxHeight()
+                            .pointerInput(isReadOnly) {
+                                if (isReadOnly) return@pointerInput
+                                detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showDeleteConfirm = true })
+                            }
+                    ) {
+                        Text(
+                            text = "${set.setNumber}",
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
+                    SwipeAdjustCell(
+                        currentValue = set.weight,
+                        activeInputFlow = activeInputFlow,
+                        setId = set.id,
+                        adjustType = AdjustType.WEIGHT,
+                        fallbackText = weightText,
+                        isCompleted = isCompleted,
+                        modifier = Modifier.weight(0.35f),
+                        step = 2.5,
+                        targetValue = targetWeight,
+                        onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
+                        onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
+                    )
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
+                    SwipeAdjustCell(
+                        currentValue = set.reps.toDouble(),
+                        activeInputFlow = activeInputFlow,
+                        setId = set.id,
+                        adjustType = AdjustType.REPS,
+                        fallbackText = repsText,
+                        isCompleted = isCompleted,
+                        modifier = Modifier.weight(0.26f),
+                        step = 1.0,
+                        targetValue = targetReps?.toDouble(),
+                        onCommit = { newValue -> onUpdateSet(set.weight, newValue.toInt(), set.rpe) },
+                        isReadOnly = isReadOnly,
+                        onTap = { onCellTap(AdjustType.REPS, repsText) }
+                    )
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
+                    SwipeAdjustCell(
+                        currentValue = set.rpe?.toDouble() ?: 0.0,
+                        activeInputFlow = activeInputFlow,
+                        setId = set.id,
+                        adjustType = AdjustType.RPE,
+                        fallbackText = set.rpe?.let { formatRpe(it) } ?: "-",
+                        isCompleted = isCompleted,
+                        modifier = Modifier.weight(0.25f),
+                        step = 0.5,
+                        targetValue = targetRpe?.toDouble(),
+                        onCommit = { newValue -> onUpdateSet(set.weight, set.reps, newValue.toFloat()) },
+                        isReadOnly = isReadOnly,
+                        onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
+                    )
+                }
+                Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .weight(0.15f)
+                        .width(48.dp)
                         .fillMaxHeight()
-                        .pointerInput(isReadOnly) {
+                        .pointerInput(isReadOnly, isCompleted) {
                             if (isReadOnly) return@pointerInput
-                            detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showDeleteConfirm = true })
+                            detectTapGestures(
+                                onTap = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnToggleCompleted(!currentIsCompleted)
+                                }
+                            )
                         }
                 ) {
-                    Text(
-                        text = "${set.setNumber}",
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                    )
+                    if (isCompleted) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = "Logged",
+                            tint = SignalGreen,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+                        )
+                    }
                 }
-
-                Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
-
-                SwipeAdjustCell(
-                    currentValue = set.weight,
-                    activeInputFlow = activeInputFlow,
-                    setId = set.id,
-                    adjustType = AdjustType.WEIGHT,
-                    fallbackText = weightText,
-                    isCompleted = isCompleted,
-                    modifier = Modifier.weight(0.35f),
-                    step = 2.5,
-                    targetValue = targetWeight,
-                    onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
-                    onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
-                )
-
-                Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
-
-                SwipeAdjustCell(
-                    currentValue = set.reps.toDouble(),
-                    activeInputFlow = activeInputFlow,
-                    setId = set.id,
-                    adjustType = AdjustType.REPS,
-                    fallbackText = repsText,
-                    isCompleted = isCompleted,
-                    modifier = Modifier.weight(0.25f),
-                    step = 1.0,
-                    targetValue = targetReps?.toDouble(),
-                    onCommit = { newValue -> onUpdateSet(set.weight, newValue.toInt(), set.rpe) },
-                    isReadOnly = isReadOnly,
-                    onTap = { onCellTap(AdjustType.REPS, repsText) }
-                )
-                Spacer(Modifier.width(1.dp).fillMaxHeight().background(outlineColorDim))
-
-                SwipeAdjustCell(
-                    currentValue = set.rpe?.toDouble() ?: 0.0,
-                    activeInputFlow = activeInputFlow,
-                    setId = set.id,
-                    adjustType = AdjustType.RPE,
-                    fallbackText = set.rpe?.let { formatRpe(it) } ?: "-",
-                    isCompleted = isCompleted,
-                    modifier = Modifier.weight(0.25f),
-                    step = 0.5,
-                    targetValue = targetRpe?.toDouble(),
-                    onCommit = { newValue -> onUpdateSet(set.weight, set.reps, newValue.toFloat()) },
-                    isReadOnly = isReadOnly,
-                    onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
-                )
             }
         }
     }
@@ -567,8 +593,10 @@ fun SwipeAdjustCell(
         modifier = modifier
             .fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha) else Color.Transparent)
-            .pointerInput(isCompleted, isReadOnly) {
-                if (isCompleted || isReadOnly) return@pointerInput
+
+
+            .pointerInput(isReadOnly) {
+                if (isReadOnly) return@pointerInput
                 detectTapGestures(
                     onTap = { currentOnTap() },
                     onLongPress = { currentOnLongPress?.invoke() }
@@ -604,7 +632,6 @@ fun SwipeAdjustCell(
                 ),
                 color = when {
                     showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                    isCompleted -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )

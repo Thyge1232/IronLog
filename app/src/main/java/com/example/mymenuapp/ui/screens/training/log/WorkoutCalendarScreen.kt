@@ -3,8 +3,11 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -290,17 +293,23 @@ fun WorkoutCalendarScreen(
                 ) {
                     WeeklyVolumeBar(viewModel = viewModel)
                 }
-                DateStrip(
-                    today = today,
-                    selectedDate = pageToDate(pagerState.currentPage),
-                    completedDayTypes = completedDayTypes,
-                    onDateSelected = { selectedDate ->
-                        val targetPage =
-                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
-                                .toInt(); scope.launch { pagerState.animateScrollToPage(targetPage) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                AnimatedVisibility(
+                    visible = !anyExpandedOnSettled,
+                    enter = expandVertically() + fadeIn(animationSpec = tween(150)),
+                    exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
+                ) {
+                    DateStrip(
+                        today = today,
+                        selectedDate = pageToDate(pagerState.currentPage),
+                        completedDayTypes = completedDayTypes,
+                        onDateSelected = { selectedDate ->
+                            val targetPage =
+                                PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
+                                    .toInt(); scope.launch { pagerState.animateScrollToPage(targetPage) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f),
