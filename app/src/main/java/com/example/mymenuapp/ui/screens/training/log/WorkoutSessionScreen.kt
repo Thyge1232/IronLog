@@ -220,14 +220,7 @@ fun WorkoutSessionScreen(
                                     expandedStates.remove(clientId)
                                     onDeleteExercise(exerciseId)
                                 },
-                                dragHandle = if (isReadOnly) null else ({
-                                    Icon(
-                                        Icons.Default.DragHandle,
-                                        contentDescription = null,
-                                        modifier = Modifier.draggableHandle(),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }),
+                                dragHandleModifier = if (isReadOnly) Modifier else Modifier.draggableHandle(),
                                 isDragging = isDragging,
                                 isReadOnly = isReadOnly
                             )

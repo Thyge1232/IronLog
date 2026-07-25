@@ -9,15 +9,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,7 +45,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -83,11 +79,15 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.fmtInc
+import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.RowIncrementBadge
+import com.example.mymenuapp.ui.components.RowSubtitle
+import com.example.mymenuapp.ui.components.RowTitle
+import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -379,12 +379,6 @@ fun ExerciseLibraryScreen(
                                         selectionMode = selectionMode,
                                         isSelected = selectedIds.contains(meta.exercise.id),
                                         isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
-                                        onToggleSelection = {
-                                            viewModel.toggleExerciseSelection(
-                                                id = meta.exercise.id,
-                                                isSwapMode = isSwapMode
-                                            )
-                                        },
                                         onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                         onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
                                         onLongClick = {
@@ -433,15 +427,7 @@ fun ExerciseLibraryScreen(
                                                         selectionMode = selectionMode,
                                                         isSingleSelect = isSwapMode,
                                                         isSelected = selectedIds.contains(meta.exercise.id),
-                                                        isFavorite = uiState.favoriteIds.contains(
-                                                            meta.exercise.id
-                                                        ),
-                                                        onToggleSelection = {
-                                                            viewModel.toggleExerciseSelection(
-                                                                id = meta.exercise.id,
-                                                                isSwapMode = isSwapMode
-                                                            )
-                                                        },
+                                                        isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
                                                         onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                                         onToggleFavorite = {
                                                             viewModel.toggleFavorite(
@@ -492,86 +478,37 @@ fun ExerciseGroupHeaderRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SecondaryActionHeight)
-            .clickable(onClick = onClick)
-            .padding(horizontal = ScreenPadding),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()
+        ?.replaceFirstChar { it.uppercase() }
+    val subtitle = if (equipName != null) "$equipName · ${group.variants.size} brands"
+    else "${group.variants.size} brands"
+    IronLogGroupHeader(
+        modifier = modifier,
+        tonal = false,                       // K13: nested gruppe-header lettere end muscle-header (ingen dobbelt-bånding)
+        expanded = isExpanded,               // RowChevron rotate-animation (var Up/Down-swap)
+        onClick = onClick,
+        content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isFavorite) {
-                    Icon(
-                        Icons.Default.Star,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(
-                    text = group.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                RowTitle(group.name)
             }
-            val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()
-                ?.replaceFirstChar { it.uppercase() }
-            Text(
-                text = if (equipName != null) "$equipName · ${group.variants.size} brands" else "${group.variants.size} brands",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            RowSubtitle(subtitle)
         }
-        Icon(
-            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            contentDescription = if (isExpanded) "Collapse" else "Expand",
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    )
 }
-
 @Composable
 fun MuscleGroupHeader(title: String, count: Int) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .padding(horizontal = ScreenPadding),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title.replace("_", " ").uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = MaterialTheme.shapes.small
-            ) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-        }
-    }
+    IronLogGroupHeader(
+        uppercaseLabel = true,
+        title = title.replace(
+            "_",
+            " "
+        ),
+        count = count
+    )
 }
 
 @Composable
@@ -637,7 +574,6 @@ fun ExerciseLibraryRow(
     selectionMode: Boolean,
     isSelected: Boolean,
     isFavorite: Boolean,
-    onToggleSelection: () -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
     onLongClick: () -> Unit,
@@ -648,112 +584,61 @@ fun ExerciseLibraryRow(
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SecondaryActionHeight)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
-            .padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (variantOf != null) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-            Spacer(Modifier.width(12.dp))
-        }
-        if (selectionMode) {
-            SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isFavorite) {
-                    Icon(
-                        Icons.Default.Star,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    ); Spacer(Modifier.width(4.dp))
-                }
-                val primaryText = if (variantOf != null) {
-                    meta.exercise.brand?.trim()?.takeIf { it.isNotBlank() } ?: meta.exercise.name
-                } else meta.exercise.name
-                Text(
-                    text = primaryText,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold,   // svagere end forælder-rækken
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+    val primaryText = if (variantOf != null) {
+        meta.exercise.brand?.trim()?.takeIf { it.isNotBlank() } ?: meta.exercise.name
+    } else meta.exercise.name
+    val metaLabel = if (variantOf == null) {
+        meta.exercise.equipment?.let { equip ->
+            val equipName = equip.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() }
+            buildString {
+                append(equipName)
+                meta.exercise.brand?.takeIf { it.isNotBlank() }?.let { brand -> append(" · $brand") }
             }
-            if (variantOf == null) {   // NEW: suppress equipment/brand line for variant rows — brand is now primary, would otherwise repeat
-                meta.exercise.equipment?.let { equip ->
-                    val equipName = equip.name.replace("_", " ").lowercase()
-                        .replaceFirstChar { char -> char.uppercase() }
-                    val label = buildString {
-                        append(equipName)
-                        meta.exercise.brand?.takeIf { b -> b.isNotBlank() }
-                            ?.let { brand -> append(" · $brand") }
+        }
+    } else null
+    IronLogRow(
+        modifier = modifier,
+        accentBar = variantOf != null,                 // K23/U26: eneste accent-hjem — full-bleed 4dp ved x=0
+        onClick = onClick,
+        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+        leading = {
+            if (selectionMode) {
+                SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)  // genbrug C3/C4 (U3/U24)
+                Spacer(Modifier.width(12.dp))
+            }
+        },
+        trailing = {
+            RowIncrementBadge(meta.exercise.preferredIncrementKg)   // SSOT increment-badge (var inline Surface)
+            if (!selectionMode) {
+                Box {                                               // S4: anchor-Box + DropdownMenu flyttet med ind i slot
+                    RowTrailingIconButton(                          // K14: 48dp touch, 20dp ikon (var 40dp/18dp)
+                        onClick = { showRowMenu = true },
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = "More options"
+                    )
+                    DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
+                            leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) },
+                            onClick = { showRowMenu = false; onToggleFavorite() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                            onClick = { showRowMenu = false; onDelete() }
+                        )
                     }
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small
-        ) {
-            Text(
-                text = "${fmtInc(meta.exercise.preferredIncrementKg)} kg",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-            )
-        }
-        if (!selectionMode) {
-            Box {
-                IconButton(onClick = { showRowMenu = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
-                        leadingIcon = {
-                            Icon(
-                                if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = { showRowMenu = false; onToggleFavorite() })
-                    DropdownMenuItem(
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = { showRowMenu = false; onDelete() })
-                }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isFavorite) {
+                Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
             }
+            RowTitle(primaryText, fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold)  // U26/K13
         }
+        if (metaLabel != null) RowSubtitle(metaLabel)
     }
-    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }

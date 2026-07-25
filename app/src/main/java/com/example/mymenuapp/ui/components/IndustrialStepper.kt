@@ -1,4 +1,3 @@
-// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.layout.Arrangement

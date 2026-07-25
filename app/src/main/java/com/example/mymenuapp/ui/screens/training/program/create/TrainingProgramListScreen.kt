@@ -1,23 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -28,9 +18,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -48,15 +36,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.RowSubtitle
+import com.example.mymenuapp.ui.components.RowTitle
+import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,7 +152,7 @@ fun TrainingProgramListScreen(
             ) {
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {
-                        SectionHeader("ACTIVE")
+                        IronLogGroupHeader(uppercaseLabel = true, title = "ACTIVE")
                     }
                     items(
                         items = activePrograms,
@@ -179,7 +169,7 @@ fun TrainingProgramListScreen(
 
                 if (inactivePrograms.isNotEmpty()) {
                     stickyHeader(key = "inactive_header") {
-                        SectionHeader("LIBRARY")
+                        IronLogGroupHeader(uppercaseLabel = true, title = "LIBRARY")
                     }
                     items(
                         items = inactivePrograms,
@@ -198,22 +188,6 @@ fun TrainingProgramListScreen(
     }
 }
 
-@Composable
-fun SectionHeader(title: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 2.dp
-    ) {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp)
-        )
-    }
-}
 
 @Composable
 fun ProgramRow(
@@ -223,103 +197,60 @@ fun ProgramRow(
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable { onEdit() }
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = ScreenPadding, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Aktiv‑indikator (farvede bar)
-        if (summary.program.isActive) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(40.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-        } else {
-            Spacer(modifier = Modifier.width(16.dp))
-        }
-
-        // Programnavn + periodiseringsinfo (max 2 linjer for lange titler)
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
-            Text(
-                text = summary.program.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            val blockType = summary.program.blockType?.let { BlockType.fromString(it) }
-            if (blockType != null) {
-                Text(
-                    text = "${blockType.displayName} · Wk ${summary.program.weekInBlock}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        if (!summary.program.isActive) {
-            IconButton(
-                onClick = onActivate,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    Icons.Default.PlayArrow,
+    IronLogRow(
+        accentBar = summary.program.isActive,
+        minHeight = 64.dp,
+        onClick = onEdit,
+        trailing = {
+            Spacer(Modifier.width(8.dp))
+            if (!summary.program.isActive) {
+                RowTrailingIconButton(
+                    onClick = onActivate,
+                    icon = Icons.Default.PlayArrow,
                     contentDescription = "Activate program",
                     tint = MaterialTheme.colorScheme.primary
                 )
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        text = "ACTIVE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
-        } else {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = MaterialTheme.shapes.small
-            ) {
-                Text(
-                    text = "ACTIVE",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            Box {                               // S4: anchor-Box + DropdownMenu flyttet med ind i slot
+                RowTrailingIconButton(
+                    onClick = { menuExpanded = true },
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = "More options"
                 )
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            onDelete()
+                            menuExpanded = false
+                        }
+                    )
+                }
             }
         }
-
-        // MoreVert menu (kun til sletning)
-        Box {
-            IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(Icons.Default.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                    onClick = {
-                        onDelete()
-                        menuExpanded = false
-                    }
-                )
-            }
+    ) {
+        RowTitle(summary.program.name, maxLines = 2)
+        val blockType = summary.program.blockType?.let { BlockType.fromString(it) }
+        if (blockType != null) {
+            RowSubtitle("${blockType.displayName} · Wk ${summary.program.weekInBlock}")
         }
     }
+    }
 
-    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-}

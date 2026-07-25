@@ -1,0 +1,351 @@
+// Efter (ny fil): app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt
+package com.example.mymenuapp.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.AccentBarWidth
+import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalGreen
+
+// ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
+enum class RowEmphasis { Normal, Selected, Focused, Dragging }
+
+val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
+
+@Composable
+private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
+    else -> MaterialTheme.colorScheme.onSurface          // log-kort navn rettes herfra i M5
+}
+
+@Composable
+private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+// ─── PRIMITIVE 1: IronLogRow ────────────────────────────────────────────────
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun IronLogRow(
+    modifier: Modifier = Modifier,
+    emphasis: RowEmphasis = RowEmphasis.Normal,
+    accentBar: Boolean = false,
+    showDivider: Boolean = true,
+    horizontalPadding: Dp = ScreenPadding,
+    minHeight: Dp = SecondaryActionHeight,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    leading: @Composable (RowScope.() -> Unit)? = null,
+    trailing: @Composable (RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    // Remembered: drawWithContent-lambdaen genbruges når accentBar/farve er uændret (ingen per-recomposition alloc)
+    val accentModifier = remember(accentBar, accentColor) {
+        if (accentBar) {
+            Modifier.drawWithContent {
+                drawContent()
+                drawRect(
+                    color = accentColor,
+                    topLeft = Offset.Zero,
+                    size = Size(AccentBarWidth.toPx(), size.height)   // full-bleed, uafhængig af padding
+                )
+            }
+        } else {
+            Modifier
+        }
+    }
+    val bg = when (emphasis) {
+        RowEmphasis.Normal -> Color.Transparent
+        RowEmphasis.Selected -> MaterialTheme.colorScheme.primaryContainer
+        RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+        RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+    }
+    val isClickable = onClick != null || onLongClick != null
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .background(bg)
+            .then(accentModifier)
+            .then(
+                if (isClickable) {
+                    Modifier.combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongClick?.let { { it() } }
+                    )
+                } else Modifier
+            )
+            .padding(horizontal = horizontalPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        leading?.invoke(this)
+        CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                content()
+            }
+        }
+        trailing?.invoke(this)
+    }
+    if (showDivider) {
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+// ─── PRIMITIVE 2: IronLogGroupHeader ────────────────────────────────────────
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun IronLogGroupHeader(
+    modifier: Modifier = Modifier,
+    uppercaseLabel: Boolean = false,        // true = "QUADS"/"ACTIVE"; false = navngiven gruppe
+    title: String = "",                     // bruges når content == null
+    count: Int? = null,
+    expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
+    tonal: Boolean = true,                  // false = transparent + divider (nestede gruppe-headers, K13-hierarki)
+    containerColor: Color? = null,          // M5/K23: explicit override = rå farve, 0 elevation (log-header rå surfaceVariant + drag-primaryContainer)
+    horizontalPadding: Dp = ScreenPadding,
+    verticalPadding: Dp = 12.dp,            // Q3-fleksibilitet: call-sites kan tune uden signatur-ændring
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,      // KORREKTION #6: log-kort header behøver long-press-delete
+    leading: @Composable (RowScope.() -> Unit)? = null,
+    trailing: @Composable (RowScope.() -> Unit)? = null,
+    content: @Composable (ColumnScope.() -> Unit)? = null
+) {
+    val isClickable = onClick != null || onLongClick != null
+    val explicitColor = containerColor
+    val resolvedColor = explicitColor
+        ?: if (tonal) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+    val resolvedElevation = when {
+        explicitColor != null -> 0.dp        // explicit override = rå farve uden tonal tint (K23 log-header)
+        tonal -> 2.dp
+        else -> 0.dp
+    }
+    Surface(
+        color = resolvedColor,
+        tonalElevation = resolvedElevation,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SecondaryActionHeight)
+                .then(
+                    if (isClickable) {
+                        Modifier.combinedClickable(
+                            onClick = { onClick?.invoke() },
+                            onLongClick = onLongClick?.let { { it() } }
+                        )
+                    } else Modifier
+                )
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            leading?.invoke(this)
+            if (content != null) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    content()
+                }
+            } else {
+                Text(
+                    text = if (uppercaseLabel) title.uppercase() else title,
+                    style = if (uppercaseLabel) MaterialTheme.typography.labelLarge
+                    else MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (uppercaseLabel) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (count != null) {
+                Spacer(Modifier.width(8.dp))
+                RowCountBadge(count)
+            }
+            trailing?.invoke(this)
+            if (expanded != null) {
+                Spacer(Modifier.width(4.dp))
+                RowChevron(expanded)
+            }
+        }
+    }
+    if (!tonal && explicitColor == null) {   // log-header (tonal=true) får ALDRIG divider; library group-header (tonal=false, null) bevarer
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+internal fun RowTitle(
+    text: String,
+    modifier: Modifier = Modifier,               // M4: bær long-press / padding fra builder-navn; Compose-konvention (modifier efter required)
+    maxLines: Int = 1,
+    fontWeight: FontWeight = FontWeight.Bold
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = fontWeight,                 // U26/K13: variant-rækker sender Medium
+        color = titleColorFor(LocalRowEmphasis.current),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+internal fun RowSubtitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = subColorFor(LocalRowEmphasis.current),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+internal fun RowInstruction(text: String) {           // log-kort targetDisplay ("→ 140×5 @8.0")
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+internal fun RowMeta(text: String) {                  // collapsed preview, brand 3. linje
+    // labelSmall er allerede DataFontFamily + "tnum" i Theme.kt — intet redundant copy (K5)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+internal fun RowChevron(expanded: Boolean) {
+    val degrees by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "rowChevron"
+    )
+    Icon(
+        imageVector = Icons.Default.KeyboardArrowDown,
+        contentDescription = if (expanded) "Collapse" else "Expand",
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .size(20.dp)
+            .rotate(degrees)
+    )
+}
+
+@Composable
+internal fun RowCountBadge(count: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+internal fun RowIncrementBadge(kg: Float) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            text = "${fmtInc(kg)} kg",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+internal fun RowProgressBadge(done: Int, total: Int) {   // log-kort "2/3" — tal + farve (S10 REGEL 1)
+    val allDone = done == total
+    Text(
+        text = "$done/$total",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = if (allDone) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+internal fun RowTrailingIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String?,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    enabled: Boolean = true
+) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}

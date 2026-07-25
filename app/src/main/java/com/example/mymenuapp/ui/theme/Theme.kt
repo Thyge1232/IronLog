@@ -254,6 +254,8 @@ val DialogPadding = 24.dp
 val EmptyStatePadding = 32.dp
 val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
+val AccentBarWidth = 4.dp
+val RowPaddingCompact = 8.dp
 
 // ═════════════════════════════════════════════════════════════════
 // MAIN THEME

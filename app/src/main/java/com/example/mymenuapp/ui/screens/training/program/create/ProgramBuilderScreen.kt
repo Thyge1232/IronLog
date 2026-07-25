@@ -40,9 +40,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
@@ -56,7 +55,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -107,13 +105,20 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.NumpadConfig
+import com.example.mymenuapp.ui.components.RowEmphasis
+import com.example.mymenuapp.ui.components.RowMeta
+import com.example.mymenuapp.ui.components.RowTitle
+import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.IronLogLabelMicro
+import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
@@ -679,25 +684,12 @@ fun DayHeader(
     onAddExercise: () -> Unit,
     onRemoveDay: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SecondaryActionHeight)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onRemoveDay) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete Day",
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
+    var showDayMenu by remember { mutableStateOf(false) }   // K25-analogt: parret med sin DropdownMenu, ikke død state
+    IronLogGroupHeader(
+        expanded = isExpanded,
+        onClick = onToggle,
+        horizontalPadding = RowPaddingCompact,
+        content = {
             BasicTextField(
                 value = day.name,
                 onValueChange = onNameChange,
@@ -705,30 +697,45 @@ fun DayHeader(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
+        },
+        trailing = {
             if (!isExpanded && day.exercises.isNotEmpty()) {
-                Text(
-                    text = "${day.exercises.size} ex",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 4.dp)
-                )
+                RowMeta("${day.exercises.size} ex")
+                Spacer(Modifier.width(4.dp))
             }
-            IconButton(onClick = onAddExercise) {
-                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
-            }
-            IconButton(onClick = onToggle) {
-                Icon(
-                    if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Collapse Day" else "Expand Day"
+            RowTrailingIconButton(
+                onClick = onAddExercise,
+                icon = Icons.Default.Add,
+                contentDescription = "Add exercise",
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Box {
+                RowTrailingIconButton(
+                    onClick = { showDayMenu = true },
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = "More options"
                 )
+                DropdownMenu(expanded = showDayMenu, onDismissRequest = { showDayMenu = false }) {
+                    DropdownMenuItem(                       // destruktiv handling: kun via menu (K12/K28)
+                        text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showDayMenu = false; onRemoveDay()
+                        }   // onRemoveDay → requestDeleteDay → confirm-dialog (sikkerhedsnet bevaret)
+                    )
+                }
             }
         }
-    }
+    )
 }
 
 private val DragZoneWidth = 24.dp
@@ -744,7 +751,7 @@ private val ActionZoneWidth = 38.dp
             modifier = Modifier
                 .fillMaxWidth()
                 .height(32.dp)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = RowPaddingCompact),   // SSOT: samme token som ExerciseGridRow/DayHeader → kolonner flugter
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.width(DragZoneWidth))
@@ -775,21 +782,14 @@ private val ActionZoneWidth = 38.dp
         var showMenu by remember { mutableStateOf(false) }
         var showCustomConfig by remember { mutableStateOf(false) }
         var showDeleteConfirm by remember { mutableStateOf(false) }
-
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SecondaryActionHeight)
-                    .background(
-                        if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-                        else Color.Transparent
-                    )
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // DRAG ZONE
-                Box(
+        val haptic = LocalHapticFeedback.current     // flyttet ud af Row-body → capture i content-lambda
+        IronLogRow(
+            emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,  // SSOT focus-bg (samme farve som før)
+            horizontalPadding = RowPaddingCompact,   // = TableHeader → kolonner flugter
+            onClick = null,                          // INGEN row-level tap (celler/navn har egne gestures)
+            onLongClick = null,                      // navn-long-press er lokal (se RowTitle modifier)
+            leading = {
+                Box(                                // DRAG ZONE (RowScope, uændret adfærd)
                     Modifier
                         .width(DragZoneWidth)
                         .fillMaxHeight()
@@ -803,28 +803,8 @@ private val ActionZoneWidth = 38.dp
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
-                val haptic = LocalHapticFeedback.current
-
-                Text(
-                    slot.exerciseName,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onLongPress = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    showDeleteConfirm = true
-                                }
-                            )
-                        },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                // INPUT CELLS
+            },
+            trailing = {
                 GridCell(
                     value = slot.sets,
                     isFocused = isFocused && focusField == SlotField.SETS,
@@ -854,7 +834,6 @@ private val ActionZoneWidth = 38.dp
                     onClick = { onCellTap(SlotField.RPE) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) }
                 )
-
                 Box(Modifier.width(ActionZoneWidth), contentAlignment = Alignment.Center) {
                     val preset = slot.progressionPreset
                     val hasJson = slot.progressionStrategyJson != null
@@ -904,7 +883,6 @@ private val ActionZoneWidth = 38.dp
                         }
                     }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-
                         Text(
                             "Progression Strategy",
                             modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
@@ -913,91 +891,54 @@ private val ActionZoneWidth = 38.dp
                         )
                         DropdownMenuItem(
                             text = { Text("Sync to Block") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Link,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            onClick = {
-                                onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false
-                            }
+                            leadingIcon = { Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary) },
+                            onClick = { onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text("HIT (RPE 9 + Backoffs)") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.FlashOn,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            onClick = {
-                                onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
-                            }
-                        )//44
+                            leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = MaterialTheme.colorScheme.primary) },
+                            onClick = { onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false }
+                        )
                         DropdownMenuItem(
                             text = { Text("Straight Sets (RPE 8)") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Remove,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            onClick = {
-                                onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false
-                            }
+                            leadingIcon = { Icon(Icons.Default.Remove, null, tint = MaterialTheme.colorScheme.primary) },
+                            onClick = { onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text("None (Manual)") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Circle,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
+                            leadingIcon = { Icon(Icons.Default.Circle, null, tint = MaterialTheme.colorScheme.primary) },
                             onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text("Custom…") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Settings,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
+                            leadingIcon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
                             onClick = { showCustomConfig = true; showMenu = false }
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Delete Exercise",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
+                            text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
                             onClick = { showDeleteConfirm = true; showMenu = false }
                         )
                     }
                 }
             }
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+        ) {
+            RowTitle(
+                text = slot.exerciseName,
+                modifier = Modifier                  // long-press-delete + padding bevaret via RowTitle's nye modifier
+                    .padding(end = 8.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onLongPress = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showDeleteConfirm = true
+                            }
+                        )
+                    }
+            )                                        // bodyLarge Bold (var bodyMedium Medium) — konsistens med library/program-liste
         }
+
 
         if (showDeleteConfirm) {
             AlertDialog(

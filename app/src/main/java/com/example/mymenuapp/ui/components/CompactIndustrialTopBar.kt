@@ -62,7 +62,7 @@ fun CompactIndustrialTopBar(
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.5.sp
                     ),
-                    maxLines = 2,                 // D1: wrap til 2 linjer ved trange actions
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle != null) {

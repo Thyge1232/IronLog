@@ -24,9 +24,9 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 
 @Immutable
 data class NumpadConfig(
-    val decimalSeparatorEnabled: Boolean = true,       // Tillad "." knap
-    val contextStepAdd: String? = null,                // f.eks. "+2.5" – vises kun hvis != null
-    val contextStepSub: String? = null,                // f.eks. "-2.5"
+    val decimalSeparatorEnabled: Boolean = true,
+    val contextStepAdd: String? = null,
+    val contextStepSub: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
     val primaryColor: Color = Color.Unspecified,
@@ -56,12 +56,12 @@ fun CustomNumpad(
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Venstre side: Tal-tastatur (0-9, ., ⌫)
+
             Column(
                 modifier = Modifier.weight(0.75f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Række 1-3: 1..9
+
                 for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { digit ->
@@ -71,7 +71,7 @@ fun CustomNumpad(
                         }
                     }
                 }
-                // Række 4: [ . ] [ 0 ] [ ⌫ ]
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumpadButton(
                         text = if (config.decimalSeparatorEnabled) "." else "",
@@ -87,12 +87,11 @@ fun CustomNumpad(
                 }
             }
 
-            // Højre side: Genveje og navigation
+
             Column(
                 modifier = Modifier.weight(0.25f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-// Efter
                 if (config.contextStepAdd != null) {
                     NumpadButton(
                         text = config.contextStepAdd,

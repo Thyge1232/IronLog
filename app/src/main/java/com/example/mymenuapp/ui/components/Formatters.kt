@@ -1,4 +1,3 @@
-// Efter: app/src/main/java/com/example/mymenuapp/ui/components/Formatters.kt
 package com.example.mymenuapp.ui.components
 
 import java.util.Locale

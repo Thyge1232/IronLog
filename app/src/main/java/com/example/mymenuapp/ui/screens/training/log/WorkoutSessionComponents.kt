@@ -7,7 +7,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -33,16 +32,20 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TrendingFlat
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults.containerColor
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +91,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.RowInstruction
+import com.example.mymenuapp.ui.components.RowMeta
+import com.example.mymenuapp.ui.components.RowProgressBadge
+import com.example.mymenuapp.ui.components.RowTitle
+import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
@@ -96,6 +105,7 @@ import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -124,11 +134,11 @@ fun ExerciseGridCard(
     onAddSet: () -> Unit,
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: () -> Unit,
-    dragHandle: (@Composable () -> Unit)? = null,
+    dragHandleModifier: Modifier = Modifier,   // long-press-drag på øvelsesnavn (erstatter leading drag-handle-ikon)
     isReadOnly: Boolean = false
 ) {
     var showDeleteExerciseDialog by remember { mutableStateOf(false) }
-
+    var showRowMenu by remember { mutableStateOf(false) }   // M5: discoverable delete-menu (supplerer long-press, ikke erstatter)
     val currentOnLogSet by rememberUpdatedState(onLogSet)
     val currentOnUpdateSet by rememberUpdatedState(onUpdateSet)
     val currentOnCellTap by rememberUpdatedState(onCellTap)
@@ -145,7 +155,6 @@ fun ExerciseGridCard(
         { setId: Long, type: AdjustType, valStr: String -> currentOnCellTap(item.exercise.id, setId, type, valStr) }
     }
 
-    val containerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface
     val headerColor = if (isDragging) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val collapsedPreview = remember(item.sets) {
         val completed = item.sets.filter { it.isCompleted }
@@ -174,95 +183,61 @@ fun ExerciseGridCard(
             .fillMaxWidth()
             .background(containerColor)
     ) {
-        // ═══ HEADER ROW ═══
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(headerColor)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .combinedClickable(
+                IronLogGroupHeader(
+                    expanded = isExpanded,
                     onClick = { onToggleExpand(!isExpanded) },
-                    onLongClick = { if (!isReadOnly) showDeleteExerciseDialog = true }
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            dragHandle?.invoke()
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = if (dragHandle != null) 12.dp else 0.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = item.template?.name ?: "Exercise",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    item.template?.brand?.takeIf { it.isNotBlank() }?.let { brand ->
-                        Text(
-                            text = " · $brand",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                item.targetDisplay?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                    containerColor = headerColor,
+                    horizontalPadding = ScreenPadding,
+                    trailing = {
+                        if (item.sets.isNotEmpty()) {
+                            RowProgressBadge(
+                                done = item.sets.count { it.isCompleted },
+                                total = item.sets.size
+                            )
+                            if (isReadOnly) Spacer(Modifier.width(8.dp))
+                        }
+                        if (!isReadOnly) {
+                            Box {
+                                RowTrailingIconButton(
+                                    onClick = { showRowMenu = true },
+                                    icon = Icons.Default.MoreVert,
+                                    contentDescription = "More options"
+                                )
+                                DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Swap Exercise") },
+                                        leadingIcon = { Icon(Icons.Default.SwapHoriz, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) },
+                                        onClick = { showRowMenu = false; onSwap() }
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))   // konsistent m. ProgramBuilder delete-divider
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                                        onClick = { showRowMenu = false; showDeleteExerciseDialog = true }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    content = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RowTitle(
+                                text = item.template?.name ?: "Exercise",
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(dragHandleModifier)   // long-press → reorder; tom Modifier når isReadOnly
+                            )
+                            item.template?.brand?.takeIf { it.isNotBlank() }?.let { brand ->
+                                RowMeta(" · $brand")
+                            }
+                        }
+                item.targetDisplay?.let { RowInstruction(it) }      // SSOT (labelMedium primary Medium), var rå Text + padding(top=2)
                 if (!isExpanded) {
-                    collapsedPreview?.let { preview ->
-                        Text(
-                            text = preview,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
+                    collapsedPreview?.let { RowMeta(it) }           // SSOT (labelSmall onSurfaceVariant DataFont), var rå Text + padding(top=2)
                 }
             }
+        )
 
-            if (item.sets.isNotEmpty()) {
-                val completedCount = item.sets.count { it.isCompleted }
-                val allDone = completedCount == item.sets.size
-                Text(
-                    text = "$completedCount/${item.sets.size}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (allDone) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 16.dp)
-                )
-            }
-            Icon(
-                if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isExpanded) "Collapse" else "Expand",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-            if (!isReadOnly) {
-                IconButton(onClick = onSwap, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        Icons.Default.SwapHoriz,
-                        contentDescription = "Swap",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
         if (isExpanded) {
             Column(
                 modifier = Modifier
