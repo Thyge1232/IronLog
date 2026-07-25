@@ -232,7 +232,7 @@ fun AiExportScreen(
                     }
                 }
             }
-            if (MetricType.STRENGTH_TREND in uiState.config.includedMetrics) {
+            if (MetricType.Strength_Trend in uiState.config.includedMetrics) {
                 item {
                     IndustrialSectionCard(
                         title = "Trend Exercises",
@@ -748,9 +748,9 @@ private fun AdvancedOptionsContent(
                 }
             }
             val granularityHelp = when (config.granularity) {
-                Granularity.INSIGHT -> "Weekly averages & high-level trends only (fewest tokens)"
-                Granularity.SUMMARY -> "Grouped working sets per session (recommended)"
-                Granularity.RAW -> "Every single set logged with e1RM (highest detail)"
+                Granularity.Insight -> "Weekly averages & high-level trends only (fewest tokens)"
+                Granularity.Summary -> "Grouped working sets per session (recommended)"
+                Granularity.Raw -> "Every single set logged with e1RM (highest detail)"
             }
             Text(
                 text = granularityHelp,

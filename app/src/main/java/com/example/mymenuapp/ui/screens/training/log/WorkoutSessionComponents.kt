@@ -295,6 +295,9 @@ fun ExerciseGridCard(
                             onCellTap = { type, valStr -> onCellTapMemo(set.id, type, valStr) },
                             onChangeBarbell = onChangeBarbell,
                             onDelete = { onDeleteSet(set.id) },
+                            targetWeight = item.suggestedWeight,
+                            targetReps = item.nextSessionTargetReps,
+                            targetRpe = item.nextSessionTargetRpe,
                             isReadOnly = isReadOnly
                         )
                     }
@@ -576,7 +579,11 @@ fun SwipeAdjustCell(
     LaunchedEffect(currentValue) { if (!isDragging) rememberedValue = currentValue }
 
     val displayText = when {
-        showPlaceholder -> if (adjustType == AdjustType.WEIGHT) formatWeight(targetValue!!) else targetValue!!.toInt().toString()
+        showPlaceholder -> when (adjustType) {
+            AdjustType.WEIGHT -> formatWeight(targetValue!!)
+            AdjustType.REPS -> targetValue!!.toInt().toString()
+            AdjustType.RPE -> formatRpe(targetValue!!.toFloat())
+        }
         isDragging -> when (adjustType) {
             AdjustType.WEIGHT -> formatWeight(rememberedValue)
             AdjustType.REPS -> rememberedValue.toInt().toString()

@@ -4,14 +4,14 @@ import java.time.LocalDate
 
 
 
-enum class PromptLocale { EN, DA }
-enum class Granularity { INSIGHT, SUMMARY, RAW }
-enum class MetricType { VOLUME, STRENGTH_TREND, RECOVERY, PROGRAM_CTX }
+enum class PromptLocale { En, Da }
+enum class Granularity { Insight, Summary, Raw }
+enum class MetricType { Volume, Strength_Trend, Recovery, Program_CTX }
 
 data class ExportConfig(
     val strengthTrendExerciseIds: Set<Long> = emptySet(),
-    val locale: PromptLocale = PromptLocale.EN,
-    val granularity: Granularity = Granularity.SUMMARY,
+    val locale: PromptLocale = PromptLocale.En,
+    val granularity: Granularity = Granularity.Summary,
     val includedMetrics: Set<MetricType> = MetricType.entries.toSet(),
     val dateRange: Pair<LocalDate, LocalDate>? = null
 )

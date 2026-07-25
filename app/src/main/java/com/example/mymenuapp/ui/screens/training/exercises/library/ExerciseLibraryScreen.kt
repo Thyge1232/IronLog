@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -38,7 +41,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -424,13 +426,16 @@ fun ExerciseLibraryScreen(
                                             enter = expandVertically() + fadeIn(tween(150)),   // U20-pattern
                                             exit = shrinkVertically() + fadeOut(tween(150))
                                         ) {
-                                            Column {   // NEW: ingen ekstra start-padding — accent-bar i rækken selv bærer nesting-signalet
+                                            Column {
                                                 item.variants.forEach { meta ->
                                                     ExerciseLibraryRow(
                                                         meta = meta,
                                                         selectionMode = selectionMode,
+                                                        isSingleSelect = isSwapMode,
                                                         isSelected = selectedIds.contains(meta.exercise.id),
-                                                        isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
+                                                        isFavorite = uiState.favoriteIds.contains(
+                                                            meta.exercise.id
+                                                        ),
                                                         onToggleSelection = {
                                                             viewModel.toggleExerciseSelection(
                                                                 id = meta.exercise.id,
@@ -569,6 +574,61 @@ fun MuscleGroupHeader(title: String, count: Int) {
     }
 }
 
+@Composable
+private fun SelectionIndicator(isSelected: Boolean, isSingleSelect: Boolean) {
+    if (isSingleSelect) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .border(
+                    width = 2.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                )
+            }
+        }
+    } else {
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.shapes.small
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .border(
+                        2.dp,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        MaterialTheme.shapes.small
+                    )
+            )
+        }
+    }
+}
+
+
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -583,7 +643,8 @@ fun ExerciseLibraryRow(
     onLongClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    variantOf: String? = null   // NEW: non-null when row is a nested variant inside an expanded group
+    isSingleSelect: Boolean = false,
+    variantOf: String? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -596,7 +657,7 @@ fun ExerciseLibraryRow(
                 onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
             .padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically
     ) {
-        if (variantOf != null) {   // K23: 4dp primary accent — samme token som ExerciseGridCard's "expanded"-kant
+        if (variantOf != null) {
             Box(
                 modifier = Modifier
                     .width(4.dp)
@@ -606,20 +667,19 @@ fun ExerciseLibraryRow(
             Spacer(Modifier.width(12.dp))
         }
         if (selectionMode) {
-            Checkbox(
-                checked = isSelected,
-                onCheckedChange = { onToggleSelection() },
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(Modifier.width(8.dp))
+            SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
+            Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isFavorite) { Icon(Icons.Default.Star,
+                if (isFavorite) {
+                    Icon(
+                        Icons.Default.Star,
                         null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
-                ); Spacer(Modifier.width(4.dp)) }
+                    ); Spacer(Modifier.width(4.dp))
+                }
                 val primaryText = if (variantOf != null) {
                     meta.exercise.brand?.trim()?.takeIf { it.isNotBlank() } ?: meta.exercise.name
                 } else meta.exercise.name
@@ -633,12 +693,18 @@ fun ExerciseLibraryRow(
             }
             if (variantOf == null) {   // NEW: suppress equipment/brand line for variant rows — brand is now primary, would otherwise repeat
                 meta.exercise.equipment?.let { equip ->
-                    val equipName = equip.name.replace("_", " ").lowercase().replaceFirstChar { char -> char.uppercase() }
+                    val equipName = equip.name.replace("_", " ").lowercase()
+                        .replaceFirstChar { char -> char.uppercase() }
                     val label = buildString {
                         append(equipName)
-                        meta.exercise.brand?.takeIf { b -> b.isNotBlank() }?.let { brand -> append(" · $brand") }
+                        meta.exercise.brand?.takeIf { b -> b.isNotBlank() }
+                            ?.let { brand -> append(" · $brand") }
                     }
-                    Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

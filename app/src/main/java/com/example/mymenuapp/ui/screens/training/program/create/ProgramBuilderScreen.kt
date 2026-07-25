@@ -670,66 +670,66 @@ internal fun Modifier.horizontalFadeEdges(
     }
 
 
-    @Composable
-    fun DayHeader(
-        day: WorkoutDayDraft,
-        isExpanded: Boolean,
-        onToggle: () -> Unit,
-        onNameChange: (String) -> Unit,
-        onAddExercise: () -> Unit,
-        onRemoveDay: () -> Unit
+@Composable
+fun DayHeader(
+    day: WorkoutDayDraft,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAddExercise: () -> Unit,
+    onRemoveDay: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 2.dp
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 2.dp
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SecondaryActionHeight)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SecondaryActionHeight)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onToggle) {
-                    Icon(
-                        if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        null
-                    )
-                }
-                BasicTextField(
-                    value = day.name,
-                    onValueChange = onNameChange,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier.weight(1f)
+            IconButton(onClick = onRemoveDay) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Delete Day",
+                    tint = MaterialTheme.colorScheme.error
                 )
-                if (!isExpanded && day.exercises.isNotEmpty()) {
-                    Text(
-                        text = "${day.exercises.size} ex",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 4.dp)
-                    )
-                }
-                IconButton(onClick = onAddExercise) {
-                    Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
-                }
-                IconButton(onClick = onRemoveDay) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Delete Day",
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
+            }
+            BasicTextField(
+                value = day.name,
+                onValueChange = onNameChange,
+                textStyle = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            if (!isExpanded && day.exercises.isNotEmpty()) {
+                Text(
+                    text = "${day.exercises.size} ex",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            }
+            IconButton(onClick = onAddExercise) {
+                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onToggle) {
+                Icon(
+                    if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (isExpanded) "Collapse Day" else "Expand Day"
+                )
             }
         }
     }
+}
 
 private val DragZoneWidth = 24.dp
 private val SetsColWidth = 30.dp

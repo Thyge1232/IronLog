@@ -38,7 +38,7 @@ class AiReportEngine @Inject constructor() {
 
 
         // PROGRAM CONTEXT (udvidet med split)
-        if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
+        if (activeProgram != null && MetricType.Program_CTX in config.includedMetrics) {
             builder.appendLine("### ACTIVE PROGRAM")
             builder.appendLine("- Program: ${activeProgram.name}")
             builder.appendLine("- Block: ${activeProgram.blockType.displayName} (Week ${activeProgram.week})")
@@ -51,7 +51,7 @@ class AiReportEngine @Inject constructor() {
             builder.appendLine()
         }
            //EXECUTIVE SUMMARY
-        if (weeklyVolume.isNotEmpty() && MetricType.VOLUME in config.includedMetrics) {
+        if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Hard Sets vs Targets)")
             builder.appendLine("> Weighted: Primary (1.0), Secondary (0.5)")
             if (muscleTargets.isNotEmpty()) {
@@ -78,7 +78,7 @@ class AiReportEngine @Inject constructor() {
 
         // 4. TRAINING LOG
         val globalMaxMap = calculateGlobalMax(workouts)
-        if (config.granularity != Granularity.INSIGHT) {
+        if (config.granularity != Granularity.Insight) {
             builder.appendLine("### TRAINING LOG")
             workouts.forEach { w ->
                 val hasCompletedWork = w.exercises.any { it.sets.any { s -> s.isCompleted } }
@@ -87,7 +87,7 @@ class AiReportEngine @Inject constructor() {
                 builder.appendLine("## ${w.workout.scheduledDate.format(dateFormatter)}")
 
                 // Conditional Recovery Info
-                if (MetricType.RECOVERY in config.includedMetrics) {
+                if (MetricType.Recovery in config.includedMetrics) {
                     val parts = listOfNotNull(
                         w.workout.sleepQuality?.let { "Sleep: $it/5" },
                         w.workout.lifeStress?.let { "Stress: $it/5" },
@@ -109,7 +109,7 @@ class AiReportEngine @Inject constructor() {
 
                     if (validSets.isNotEmpty()) {
                         builder.append("- ${ex.exerciseName}: ")
-                        val setStrings = if (config.granularity == Granularity.RAW) {
+                        val setStrings = if (config.granularity == Granularity.Raw) {
                             validSets.map { set ->
                                 val e1rm = OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                                 val e1rmStr = when {
@@ -143,14 +143,14 @@ class AiReportEngine @Inject constructor() {
             }
         }
         // 5. STRENGTH TRENDS
-        if (MetricType.STRENGTH_TREND in config.includedMetrics) {
+        if (MetricType.Strength_Trend in config.includedMetrics) {
             appendStrengthTrendSection(
                 builder, workouts, config.strengthTrendExerciseIds,
                 extendedData = extendedTrendData
             )
         }
 // TRAINING FREQUENCY & REST DAYS
-        if (activeProgram != null && MetricType.PROGRAM_CTX in config.includedMetrics) {
+        if (activeProgram != null && MetricType.Program_CTX in config.includedMetrics) {
             builder.appendLine("### TRAINING FREQUENCY & REST DAYS")
 
             val freqWeeks = activeProgram.extendedFrequencyWeeks
