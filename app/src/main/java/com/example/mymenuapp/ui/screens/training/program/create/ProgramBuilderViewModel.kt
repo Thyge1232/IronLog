@@ -77,11 +77,11 @@ data class WorkoutDayDraft(
     val exercises: ImmutableList<ExerciseSlotDraft> = persistentListOf()
 )
 
-@Immutable
 data class ExerciseSlotDraft(
     val id: Long = generateTempId(),
     val exerciseId: Long,
     val exerciseName: String = "",
+    val brand: String? = null,
     val sets: String = "3",
     val reps: String = "8",
     val weight: String = "",
@@ -131,6 +131,24 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── REORDER ────────────────────────────────────────────────────────────
+// ─── REORDER ────────────────────────────────────────────────────────────
+    fun reorderDayByKey(fromDayId: Long, toDayId: Long) {
+        if (fromDayId == toDayId) return
+        _uiState.update { state ->
+            val mutableDays = state.days.toMutableList()
+            val fromIndex = mutableDays.indexOfFirst { it.id == fromDayId }
+            val toIndex = mutableDays.indexOfFirst { it.id == toDayId }
+            if (fromIndex != -1 && toIndex != -1) {
+                val item = mutableDays.removeAt(fromIndex)
+                mutableDays.add(toIndex, item)
+                state.copy(days = mutableDays.toImmutableList(), isDirty = true)
+            } else {
+                state
+            }
+        }
+        triggerAutoSave()
+    }
+
     fun reorderExerciseByKey(fromSlotId: Long, toSlotId: Long) {
         if (fromSlotId == toSlotId) return
         _uiState.update { state ->
@@ -180,6 +198,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     ExerciseSlotDraft(
                         exerciseId = id,
                         exerciseName = ex.name,
+                        brand = ex.brand,
                         rpe = "%.1f".format(
                             Locale.US,
                             state.blockType.weekConfig(state.weekInBlock).baseRpe
@@ -494,6 +513,7 @@ class ProgramBuilderViewModel @Inject constructor(
                             id = slot.id,
                             exerciseId = slot.exerciseId,
                             exerciseName = exercise?.name ?: "Unknown",
+                            brand = exercise?.brand,
                             sets = slot.targetSets.toString(),
                             reps = slot.targetReps.toString(),
                             weight = slot.targetWeight?.let { formatWeight(it) } ?: "",

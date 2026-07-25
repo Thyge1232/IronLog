@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,10 +37,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -50,12 +53,12 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,11 +69,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -78,10 +84,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -103,7 +112,10 @@ import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SignalAmber
+import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -129,8 +141,12 @@ fun AiExportScreen(
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
     val todayForPresets = LocalDate.now()
-    val presetRanges = remember(todayForPresets) { periodPresets(todayForPresets).map { it.second } }
-    val isPresetRange = uiState.config.dateRange?.let { it in presetRanges } ?: false
+    val _aiExportPresetDay = LocalDate.now()
+    val _aiExportPresetRanges = remember(_aiExportPresetDay) {
+        periodPresets(_aiExportPresetDay).map { it.second }
+    }
+    val isPresetRange = uiState.config.dateRange?.let { it in _aiExportPresetRanges } ?: false
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
@@ -183,17 +199,7 @@ fun AiExportScreen(
             Column {
                 CompactIndustrialTopBar(
                     title = "AI COACH STUDIO",
-                    onBack = onBack,
-                    actions = {
-                        OutlinedButton(
-                            onClick = { viewModel.onShareCsvClicked() },
-                            shape = MaterialTheme.shapes.small,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text("EXPORT CSV", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
+                    onBack = onBack
                 )
                 AnimatedVisibility(
                     visible = uiState.isLoading,
@@ -204,13 +210,26 @@ fun AiExportScreen(
                 }
             }
         },
+// Efter: AiExportScreen.kt → bottomBar
         bottomBar = {
             Column {
-                TokenTierBar(tokenCount = uiState.tokenCount)   // #1 + #2
+                TokenTierBar(tokenCount = uiState.tokenCount)
                 BottomExportActions(
                     isLoading = uiState.isLoading,
                     onShare = { viewModel.onSharePromptClicked() },
-                    onChatGpt = { viewModel.onOpenInChatGptClicked() },
+                    onExportCsv = { viewModel.onShareCsvClicked() },          // #4: artefact zone
+                    onChatGpt = {                                             // #6: soft-warn near ceiling
+                        if (uiState.tokenCount > 128_000) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    "Prompt exceeds ChatGPT's context window — Gemini recommended. Opening anyway."
+                                )
+                                viewModel.onOpenInChatGptClicked()
+                            }
+                        } else {
+                            viewModel.onOpenInChatGptClicked()
+                        }
+                    },
                     onGemini = { viewModel.onOpenInGeminiClicked() }
                 )
             }
@@ -248,12 +267,25 @@ fun AiExportScreen(
                             }
                         }
                     ) {
+// Efter: AiExportScreen.kt
                         TrendExerciseSection(
                             selectedIds = uiState.config.strengthTrendExerciseIds,
                             availableExercises = uiState.availableExercises,
                             orphanNames = uiState.orphanExerciseNames,
-                            onRemove = { viewModel.onExerciseToggled(it, false)
-                            }
+                            onRemove = { id ->                       // #1: optimistic remove + Undo
+                                viewModel.onExerciseToggled(id, false)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Exercise removed from trends",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.onExerciseToggled(id, true)
+                                    }
+                                }
+                            },
+                            onAdd = { viewModel.toggleExercisePicker(true) }   // #7
                         )
                     }
                 }
@@ -484,13 +516,15 @@ private fun DateFieldRow(label: String, date: LocalDate?, formatter: DateTimeFor
 }
 
 
+// Efter: AiExportScreen.kt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrendExerciseSection(
     selectedIds: Set<Long>,
     availableExercises: List<ExerciseOption>,
     orphanNames: Map<Long, String>,
-    onRemove: (Long) -> Unit
+    onRemove: (Long) -> Unit,
+    onAdd: () -> Unit
 ) {
     val chips = remember(availableExercises, selectedIds, orphanNames) {
         val avail = availableExercises.associateBy { it.id }
@@ -531,9 +565,18 @@ private fun TrendExerciseSection(
                         }
                     },
                     trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(14.dp)) },
-                    colors = ironLogAssistChipColors()                )
+                    colors = ironLogAssistChipColors()
+                )
             }
         }
+        // #7: inline add — opens the existing picker in situ (no route change).
+        // Default (un-colored) AssistChip = neutral/outlined, so it reads as an
+        // action, not as a selected/removable tag (which use ironLogAssistChipColors).
+        AssistChip(
+            onClick = onAdd,
+            leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(16.dp)) },
+            label = { Text("Add") }
+        )
     }
 }
 
@@ -758,9 +801,13 @@ private fun AdvancedOptionsContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Column {
+// Efter: AiExportScreen.kt → Include Metrics-blok i AdvancedOptionsContent
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Include Metrics", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 METRIC_TYPES.forEach { metric ->
                     val checked = metric in config.includedMetrics
                     FilterChip(
@@ -777,10 +824,29 @@ private fun AdvancedOptionsContent(
                                 )
                             }
                         },
-                        label = { Text(metric.name.replace("_", " ")) },
+                        label = { Text(metricLabel(metric)) },   // #3: "Program Context" (K31: enum untouched)
                         colors = ironLogChipColors()
                     )
                 }
+            }
+            // #3: contextual help — closes the conceptual-model gap (what each metric injects)
+            val selectedHelp = METRIC_TYPES.filter { it in config.includedMetrics }.map { metricHelp(it) }
+            if (selectedHelp.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    selectedHelp.forEach { line ->
+                        Text(
+                            text = "• $line",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "No metrics selected — the prompt will omit performance context.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -791,22 +857,22 @@ private fun TokenTierBar(tokenCount: Int) {
     val formattedTokens = remember(tokenCount) {
         String.format(Locale.US, "%,d", tokenCount)
     }
+// Efter: AiExportScreen.kt → TokenTierBar when-blok
     val (tierLabel, tierColor, tierBg) = when {
-        tokenCount > 128_000 -> Triple(
+        tokenCount > 128_000 -> Triple(              // hard warning
             "Exceeds ChatGPT · use Gemini",
             SignalOrange,
             SignalOrange.copy(alpha = 0.15f)
-
         )
-        tokenCount > 8_000 -> Triple(
+        tokenCount > 8_000 -> Triple(                // mild warning
             "Extended Context (GPT-4o / Gemini)",
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            SignalAmber,
+            SignalAmber.copy(alpha = 0.15f)
         )
-        else -> Triple(
+        else -> Triple(                              // OK / positive (K12: green = good)
             "Universal (Fits all LLMs)",
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            SignalGreen,
+            SignalGreen.copy(alpha = 0.15f)
         )
     }
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -842,6 +908,7 @@ private fun TokenTierBar(tokenCount: Int) {
     }
 }
 
+// Efter: AiExportScreen.kt
 @Composable
 private fun PromptPreviewCard(
     previewText: String,
@@ -849,7 +916,8 @@ private fun PromptPreviewCard(
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
-
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val isTruncated = previewText.length > 400
     Card(
         onClick = onShowFull,
         modifier = Modifier.fillMaxWidth(),
@@ -857,8 +925,29 @@ private fun PromptPreviewCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
+            // #5: top-corner affordance — visible immediately, not only at the bottom.
+            // Decorative only: the whole Card is the tap target (no nested clickable).
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "PREVIEW",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = primaryColor,
+                    fontWeight = FontWeight.Bold
+                )
+                Icon(
+                    Icons.Default.OpenInFull,
+                    contentDescription = "View full prompt",
+                    modifier = Modifier.size(16.dp),
+                    tint = primaryColor
+                )
+            }
+            Spacer(Modifier.height(6.dp))
             val annotatedPreview = remember(previewText, primaryColor, onSurfaceVariantColor) {
-                val truncated = previewText.take(400) + if (previewText.length > 400) "..." else ""
+                val truncated = previewText.take(400) + if (isTruncated) "..." else ""
                 buildAnnotatedString {
                     val lines = truncated.split("\n")
                     lines.forEachIndexed { index, line ->
@@ -875,12 +964,27 @@ private fun PromptPreviewCard(
                     }
                 }
             }
-            Text(
-                text = annotatedPreview,
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelSmall,
-                lineHeight = 14.sp
-            )
+            // #5: bottom fade = "there is more" signifier (only when truncated)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = annotatedPreview,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelSmall,
+                    lineHeight = 14.sp
+                )
+                if (isTruncated) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.6f to Color.Transparent,
+                                    1f to surfaceColor
+                                )
+                            )
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -906,10 +1010,12 @@ private fun PromptPreviewCard(
 
 
 
+// Efter: AiExportScreen.kt
 @Composable
 private fun BottomExportActions(
     isLoading: Boolean,
     onShare: () -> Unit,
+    onExportCsv: () -> Unit,
     onChatGpt: () -> Unit,
     onGemini: () -> Unit
 ) {
@@ -920,8 +1026,10 @@ private fun BottomExportActions(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            // ── ARTEFACT ZONE: get the data out (text / file) ──
             OutlinedButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -930,7 +1038,7 @@ private fun BottomExportActions(
                 enabled = !isLoading,
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.85f)
                     .height(SecondaryActionHeight),
                 shape = RoundedCornerShape(10.dp)
             ) {
@@ -938,7 +1046,30 @@ private fun BottomExportActions(
                 Spacer(Modifier.width(4.dp))
                 Text("Share", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            Button(
+            OutlinedButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onExportCsv()
+                },
+                enabled = !isLoading,
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier
+                    .weight(0.7f)
+                    .height(SecondaryActionHeight),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("CSV", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            // Zone separator: artefacts | LLM destinations (#4 mapping)
+            VerticalDivider(
+                modifier = Modifier.height(28.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            // ── LLM ZONE: open in an AI — single filled primary = ChatGPT (#2) ──
+            FilledTonalButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onGemini()
@@ -946,10 +1077,9 @@ private fun BottomExportActions(
                 enabled = !isLoading,
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
-                    .weight(1.1f)
+                    .weight(1f)
                     .height(SecondaryActionHeight),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -979,6 +1109,18 @@ private fun BottomExportActions(
             }
         }
     }
+}
+
+private fun metricLabel(metric: MetricType): String = when (metric) {
+    MetricType.Program_CTX -> "Program Context"
+    else -> metric.name.replace("_", " ")
+}
+
+private fun metricHelp(metric: MetricType): String = when (metric) {
+    MetricType.Volume -> "Volume: weekly hard-set counts per muscle vs targets"
+    MetricType.Strength_Trend -> "Strength Trend: max e1RM lines for the selected exercises"
+    MetricType.Recovery -> "Recovery: sleep, stress & session RPE per workout"
+    MetricType.Program_CTX -> "Program Context: active block, split & progression scheme"
 }
 
 private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> = listOf(

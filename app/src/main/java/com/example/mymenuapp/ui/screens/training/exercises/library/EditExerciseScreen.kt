@@ -243,7 +243,8 @@ fun EditExerciseScreen(
                             FlowChipGroup(
                                 items = MuscleGroup.entries.filter { it != uiState.primaryMuscle }.toImmutableList(),
                                 selected = uiState.secondaryMuscles,
-                                onSelect = { muscle -> viewModel.toggleSecondaryMuscle(muscle) }
+                                onSelect = { muscle -> viewModel.toggleSecondaryMuscle(muscle) },
+                                multiSelect = true
                             )
                         }
                     }

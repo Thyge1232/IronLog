@@ -62,9 +62,11 @@ import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
+import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -106,11 +108,33 @@ fun IronLogScaffold(navController: NavHostController) {
     }
 
     val haptic = LocalHapticFeedback.current
-    val showBottomBar by (logViewModel?.isBottomNavVisible ?: flowOf(true))
-        .collectAsStateWithLifecycle(initialValue = true)
 
+
+    val logNavFlow = remember(logViewModel) { logViewModel?.isBottomNavVisible ?: flowOf(true) }
+    val logNavVisible by logNavFlow.collectAsStateWithLifecycle(initialValue = true)
     val scaffoldState by (logViewModel?.scaffoldUiState ?: flowOf(ScaffoldUiState()))
         .collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
+    val isOnBuilderGraph = currentDestination?.hierarchy?.any {
+        it.hasRoute(Screen.ProgramOverview::class)
+    } == true
+    val builderEntry = remember(navBackStackEntry, isOnBuilderGraph) {
+        if (!isOnBuilderGraph) null
+        else runCatching { navController.getBackStackEntry<Screen.ProgramOverview>() }.getOrNull()
+    }
+    val builderViewModel: ProgramBuilderViewModel? =
+        builderEntry?.let { hiltViewModel<ProgramBuilderViewModel>(it) }
+    val builderNavFlow = remember(builderViewModel) {
+        builderViewModel?.uiState?.map { it.expandedDayId != null } ?: flowOf(false)
+    }
+    val builderExpanded by builderNavFlow.collectAsStateWithLifecycle(initialValue = false)
+    val isOnEditExercise = currentDestination?.hierarchy?.any {
+        it.hasRoute(Screen.EditExercise::class)
+    } == true
+    val showBottomBar = when {
+        isOnEditExercise -> false
+        isOnBuilderGraph -> !builderExpanded
+        else -> logNavVisible
+    }
     var showTopBarMenu by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -229,12 +253,9 @@ fun IronLogScaffold(navController: NavHostController) {
             }
         },
 
-
-        bottomBar = {
-            if (showBottomBar) {
-                val primaryColor = MaterialTheme.colorScheme.primary
-                val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-
+                bottomBar = {
+                    if (showBottomBar) {
+                        val primaryColor = MaterialTheme.colorScheme.primary
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp

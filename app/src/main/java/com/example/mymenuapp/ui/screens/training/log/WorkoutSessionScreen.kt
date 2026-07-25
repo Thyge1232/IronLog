@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -36,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -154,7 +152,7 @@ fun WorkoutSessionScreen(
 
     LaunchedEffect(activeFocusTarget) {
         val target = activeFocusTarget ?: return@LaunchedEffect
-        if (activeInput != null) return@LaunchedEffect // Skip hvis numpad allerede styrer scroll
+        if (activeInput != null) return@LaunchedEffect
         val targetClientId = exercises.find { it.exercise.id == target.exerciseId }?.clientId
         if (targetClientId != null && expandedStates[targetClientId] != true) {
             expandedStates[targetClientId] = true

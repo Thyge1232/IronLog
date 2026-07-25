@@ -66,7 +66,12 @@ val DarkGray = Color(0xFF4B5563)
 val Charcoal = Color(0xFF111827)
 val SurfaceLight = Color(0xFFFFFFFF)
 val ChartBlue = Color(0xFF2563EB)
-val ChartLine = Color(0xFFF97316)
+// Data-series color. Was 0xFFF97316 (= SignalOrange) which collided with the
+// fatigue sentiment + amber thresholds (K12: signal colors reserved for status).
+// Now reuses the neutral blue data token; primary is NOT a signal color (K12),
+// so blue data lines do not conflict with status semantics. Static val matches
+// the existing theme handling of SignalGreen/SignalOrange (no dark variant).
+val ChartLine = ChartBlue
 
 // ═════════════════════════════════════════════════════════════════
 // COLOR SCHEMES
@@ -222,11 +227,18 @@ val IronLogLabelMicro = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+// Efter:
+// Conscious override of the previous 10sp decision (K5 scope-distinction: this
+// is a new consistency decision, not a bug-fix). 10sp collapsed under gym glare;
+// 12sp is the smallest size that survives distance + reflection while staying a
+// chart-axis tier (still below labelMedium body). Contrast was already onSurface
+// in the screens (the audit's "onSurfaceVariant/AA-fail" claim was wrong), so
+// only size changes here.
 val IronLogAxisLabel = TextStyle(
     fontFamily = DataFontFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 10.sp,
-    lineHeight = 12.sp,
+    fontSize = 12.sp,
+    lineHeight = 14.sp,
     letterSpacing = 0.5.sp,
     fontFeatureSettings = "tnum"
 )

@@ -432,9 +432,21 @@ class AnalyticsRepository @Inject constructor(
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
             .map { dailySets ->
-                dailySets.map { raw ->
-                    val e1rm = if (raw.estimated1RM > 0.0) raw.estimated1RM
-                    else OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe ?: 8.0f)
+                dailySets.mapNotNull { raw ->
+                    // Trust the value persisted at log-time (computed with full
+                    // context) regardless of rep count.
+                    val e1rm = when {
+                        raw.estimated1RM > 0.0 -> raw.estimated1RM
+                        // Re-project only when a real RPE exists AND reps are in
+                        // the reliable estimation band (matches AiReportEngine's
+                        // 5..12 "est. RPE9" assumption; >12 reps project wildly).
+                        // A set with neither a stored e1RM nor a logged RPE used
+                        // to fabricate one via an assumed 8.0 — that is the noise
+                        // source behind low outliers, so it is dropped here.
+                        raw.rpe != null && raw.reps in 1..12 ->
+                            OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
+                        else -> return@mapNotNull null
+                    }
                     Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())
                 }
             }

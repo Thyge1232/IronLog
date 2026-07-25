@@ -169,7 +169,7 @@ fun TrainingProgramListScreen(
 
                 if (inactivePrograms.isNotEmpty()) {
                     stickyHeader(key = "inactive_header") {
-                        IronLogGroupHeader(uppercaseLabel = true, title = "LIBRARY")
+                        IronLogGroupHeader(uppercaseLabel = true, title = "INACTIVE")
                     }
                     items(
                         items = inactivePrograms,

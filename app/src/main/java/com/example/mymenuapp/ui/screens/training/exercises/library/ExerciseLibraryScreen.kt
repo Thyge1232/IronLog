@@ -293,6 +293,14 @@ fun ExerciseLibraryScreen(
                                     ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                item {
+                                    FilterChip(
+                                        selected = uiState.filterEquipmentType == null,
+                                        onClick = { viewModel.setEquipmentTypeFilter(null) },
+                                        label = { Text("All") },
+                                        colors = ironLogChipColors()
+                                    )
+                                }
                                 items(EquipmentType.entries.toList()) { equip ->
                                     val label = equip.name.replace("_", " ").lowercase()
                                         .replaceFirstChar { it.uppercase() }

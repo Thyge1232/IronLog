@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,7 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.theme.ChartLine
@@ -138,7 +140,8 @@ fun AnalyticsScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
-    val selectedExerciseName = uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
+    val selectedExerciseName =
+        uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.errorMessage) {
@@ -180,6 +183,15 @@ fun AnalyticsScreen(
                 }
             }
             item {
+                ReadinessSynthesisBadge(
+                    kpiData = kpiData,
+                    stagnationStatus = uiState.stagnationStatus,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
+                )
+            }
+            item {
                 MuscleHeatmapSection(
                     title = if (uiState.muscleHeatmapIsCurrentWeek) "Muscle Balance (This Week)"
                     else "Muscle Balance (Last Week)",
@@ -200,35 +212,33 @@ fun AnalyticsScreen(
                 )
             }
             item {
-                val selectedExercise =
-                    uiState.availableExercises.find { it.id == uiState.selectedExerciseId }
-                AtAGlanceRow(
-                    kpiData = kpiData,
-                    exerciseName = selectedExercise?.name
-                )
+                AtAGlanceRow(kpiData = kpiData)
             }
             item {
                 StrengthCard(
                     uiState = uiState,
                     strengthModelProducer = viewModel.oneRMModelProducer,
-                    exerciseName = selectedExerciseName,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
                 )
             }
             item {
                 FatigueCard(
                     uiState = uiState,
                     fatigueModelProducer = viewModel.fatigueModelProducer,
-                    exerciseName = selectedExerciseName,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
                 )
             }
             item {
                 VolumeCard(
                     uiState = uiState,
                     volumeModelProducer = viewModel.volumeModelProducer,
-                    exerciseName = selectedExerciseName,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
                 )
             }
 
@@ -236,12 +246,94 @@ fun AnalyticsScreen(
     }
 }
 
+@Composable
+private fun ReadinessSynthesisBadge(
+    kpiData: AnalyticsKpiData,
+    stagnationStatus: StagnationStatus,
+    modifier: Modifier = Modifier
+) {
+    // Helheds-dom over trekanten {1RM-delta, fatigue-zone, stagnation}.
+    // Farver K12-konsekvente: rød KUN ved REGRESSING (tilbagegang),
+    // orange = advarsel, grøn = fremgang, neutral = stabil.
+    val (color, icon, text) = remember(kpiData, stagnationStatus) {
+        when {
+            stagnationStatus == StagnationStatus.REGRESSING -> Triple(
+                /*color*/ "ERROR",
+                /*icon*/ "DOWN",
+                /*text*/ "REGRESSING — consider a deload"
+            )
+
+            kpiData.fatiguePercent > 7f -> Triple(
+                "WARN", "SPEED",
+                "HIGH FATIGUE (>7%) — monitor recovery"
+            )
+
+            stagnationStatus == StagnationStatus.SLOWING -> Triple(
+                "WARN", "SPEED",
+                "PROGRESS SLOWING — check sleep / stress"
+            )
+
+            stagnationStatus == StagnationStatus.PROGRESSING && kpiData.oneRMChangeKg > 0f -> Triple(
+                "GOOD", "UP",
+                "PROGRESSING — block is working"
+            )
+
+            else -> Triple(
+                "NEUTRAL", "FLAT",
+                "STABLE — maintain the block"
+            )
+        }
+    }
+    val resolvedColor = when (color) {
+        "ERROR" -> MaterialTheme.colorScheme.error
+        "WARN" -> SignalOrange
+        "GOOD" -> SignalGreen
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val resolvedIcon = when (icon) {
+        "DOWN" -> Icons.AutoMirrored.Filled.TrendingDown
+        "UP" -> Icons.AutoMirrored.Filled.TrendingUp
+        "SPEED" -> Icons.Default.Speed
+        else -> Icons.AutoMirrored.Filled.TrendingFlat
+    }
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = resolvedColor.copy(alpha = 0.12f)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    resolvedIcon, contentDescription = null,
+                    tint = resolvedColor, modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = resolvedColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
 
 // Før: AnalyticsScreen.kt → AtAGlanceRow (Row-body indeholder _kpiData.update,
 //      duplikate remember-blokke og en indlejret private fun KpiTile)
 // Efter: AnalyticsScreen.kt → AtAGlanceRow (renset; Row indeholder kun de 3 KpiTile-kald)
 @Composable
-private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
+private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -251,18 +343,23 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData, exerciseName: String?) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column {
-            Text(
-                text = exerciseName ?: "All exercises",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp)
-            )
             val volText = remember(kpiData) {
-                "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%"
+                "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${
+                    String.format(
+                        Locale.US,
+                        "%.1f",
+                        kpiData.volumeChangePercent
+                    )
+                }%"
             }
             val oneRMText = remember(kpiData) {
-                "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg"
+                "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${
+                    String.format(
+                        Locale.US,
+                        "%.1f",
+                        kpiData.oneRMChangeKg
+                    )
+                }kg"
             }
             val fatigueText = remember(kpiData) {
                 "${String.format(Locale.US, "%.1f", kpiData.fatiguePercent)}%"
@@ -359,360 +456,371 @@ private fun KpiTile(
 private fun StrengthCard(
     uiState: AnalyticsUiState,
     strengthModelProducer: CartesianChartModelProducer,
-    exerciseName: String? = null,
     modifier: Modifier = Modifier
 ) {
+
 
     val labelColor = MaterialTheme.colorScheme.onSurface
     val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
     val today = LocalDate.now()
-        val startDate = remember(uiState.selectedPeriod, today) {
-            val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
-            if (isYearly) base.withDayOfMonth(1)
-            else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        }
+    val startDate = remember(uiState.selectedPeriod, today) {
+        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (isYearly) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
     if (!uiState.hasOneRMData) {
         EmptyChartPlaceholder("No strength data for selected exercise & period", modifier)
         return
     }
 
 
-        val tickSpacing = when {
-            isYearly -> 30
-            else -> 7
-        }
+    val tickSpacing = when {
+        isYearly -> 30
+        else -> 7
+    }
 
-        val rangeProvider = remember(isYearly, periodDays, startDate) {
-            object : CartesianLayerRangeProvider {
-                override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
-                override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
-                    return if (isYearly) {
-                        // Dage fra start til slutningen af indeværende måned
-                        ChronoUnit.DAYS.between(
-                            startDate,
-                            LocalDate.now().plusMonths(1).withDayOfMonth(1)
-                        ).toDouble()
-                    } else {
-                        (periodDays - 1).toDouble()
-                    }
-                }
-
-                override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
-                    (minY - (maxY - minY) * 0.15).coerceAtLeast(0.0)
-
-                override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
-                    maxY + (maxY - minY) * 0.25
-            }
-        }
-
-        val bottomAxis = HorizontalAxis.rememberBottom(
-// Efter (erstat alle 3 forekomster)
-            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-            valueFormatter = { _, value, _ ->
-                val date = startDate.plusDays(value.toLong())
-                if (isYearly) {
-                    when (date.month) {
-                        Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
-                        Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
-                        Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
-                        Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
-                        else -> "·"
-                    }
+    val rangeProvider = remember(isYearly, periodDays, startDate) {
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
+                return if (isYearly) {
+                    // Dage fra start til slutningen af indeværende måned
+                    ChronoUnit.DAYS.between(
+                        startDate,
+                        LocalDate.now().plusMonths(1).withDayOfMonth(1)
+                    ).toDouble()
                 } else {
-                    val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                    val startYear = startDate.year
-                    val currentYear = date.year
-                    if (currentYear != startYear) "$currentYear-W$weekNum"
-                    else "W$weekNum"
-                }
-            },
-            itemPlacer = remember(isYearly, tickSpacing) {
-                if (isYearly) {
-                    HorizontalAxis.ItemPlacer.aligned(
-                        spacing = { 30 },
-                        addExtremeLabelPadding = true
-                    )
-                } else {
-                    HorizontalAxis.ItemPlacer.aligned(
-                        spacing = { tickSpacing },
-                        addExtremeLabelPadding = true
-                    )
+                    (periodDays - 1).toDouble()
                 }
             }
-        )
 
-        val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                (minY - (maxY - minY) * 0.15).coerceAtLeast(0.0)
 
-        Card(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                if (!exerciseName.isNullOrBlank()) {
-                    Text(
-                        text = exerciseName,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-                Text(
-                    text = "Estimated 1RM (kg)",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Row(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LegendItem(color = ChartLine.copy(alpha = 0.6f), text = "Session")
-                    LegendItem(color = ChartLine, text = "EMA Trend")
-                    if (uiState.historicalPR != null && uiState.historicalPR!! > 0) {
-                        LegendItem(color = SignalGreen, text = "PR")
-                    }
-                }
-                CartesianChartHost(
-                    chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(
-                            lineProvider = series(
-                                // Series 0: Scatter points
-                                LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
-                                    pointProvider = LineCartesianLayer.PointProvider.single(
-                                        LineCartesianLayer.point(
-                                            component = rememberShapeComponent(
-                                                shape = CorneredShape.Pill,
-                                                fill = fill(ChartLine.copy(alpha = 0.6f))
-                                            ),
-                                            size = 5.dp
-                                        )
-                                    )
-                                ),
-                                // Series 1: EMA trend
-                                LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
-                                    stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
-                                ),
-                                // Series 2: PR reference (dashed green)
-                                LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(SignalGreen.copy(alpha = 0.6f))),
-                                    stroke = LineCartesianLayer.LineStroke.dashed(
-                                        thickness = 1.5.dp,
-                                        dashLength = 4.dp,
-                                        gapLength = 4.dp
-                                    )
-                                )
-                            ),
-                            rangeProvider = rangeProvider
-                        ),
-                        startAxis = VerticalAxis.rememberStart(
-                            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-                            valueFormatter = { _, value, _ -> "${value.toInt()} kg" }),
-                        bottomAxis = bottomAxis
-                    ),
-                    modelProducer = strengthModelProducer,
-                    zoomState = zoomState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                )
-            }
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                maxY + (maxY - minY) * 0.25
         }
     }
 
-@Composable
-private fun FatigueCard(
-    uiState: AnalyticsUiState,
-    fatigueModelProducer: CartesianChartModelProducer,
-    exerciseName: String? = null,
-    modifier: Modifier = Modifier
-) {
-        if (!uiState.hasFatigueData) {
-            EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
-            return
-        }
-
-        val labelColor = MaterialTheme.colorScheme.onSurface
-        val periodDays = uiState.selectedPeriod.weeks * 7
-        val isYearly = uiState.selectedPeriod.weeks >= 52
-
-        val startDate = remember(uiState.selectedPeriod) {
-            val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
-            if (isYearly) base.withDayOfMonth(1)
-            else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        }
-
-        val rangeProvider = remember(isYearly, periodDays, startDate) {
-            object : CartesianLayerRangeProvider {
-                override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
-                override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
-                    return if (isYearly) {
-                        ChronoUnit.MONTHS.between(
-                            startDate.withDayOfMonth(1),
-                            LocalDate.now().withDayOfMonth(1)
-                        ).coerceAtMost(11).toDouble()
-                    } else {
-                        (periodDays - 1).toDouble()
-                    }
-                }
-
-                override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
-                    val span = if (maxY == minY) 10.0 else (maxY - minY)
-                    return (minY - span * 0.15).coerceAtLeast(-100.0)
-                }
-
-                override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
-                    val span = if (maxY == minY) 10.0 else (maxY - minY)
-                    return (maxY + span * 0.15).coerceAtMost(100.0)
-                }
-            }
-        }
-
-        val bottomAxis = HorizontalAxis.rememberBottom(
+    val bottomAxis = HorizontalAxis.rememberBottom(
 // Efter (erstat alle 3 forekomster)
-            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-            valueFormatter = { _, value, _ ->
-                if (isYearly) {
-                    val date = startDate.plusMonths(value.toLong())
-                    when (date.month) {
-                        Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
-                        Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
-                        Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
-                        Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
-                        else -> ""
-                    }
-                } else {
-                    val date = startDate.plusDays(value.toLong())
-                    val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                    val startYear = startDate.year
-                    val currentYear = date.year
-                    if (currentYear != startYear) "$currentYear-W$weekNum"
-                    else "W$weekNum"
+        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        valueFormatter = { _, value, _ ->
+            val date = startDate.plusDays(value.toLong())
+            if (isYearly) {
+                when (date.month) {
+                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
+                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
+                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
+                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
+                    else -> "·"
                 }
-            },
-            itemPlacer = remember(isYearly, periodDays) {
+            } else {
+                val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                val startYear = startDate.year
+                val currentYear = date.year
+                if (currentYear != startYear) "$currentYear-W$weekNum"
+                else "W$weekNum"
+            }
+        },
+        itemPlacer = remember(isYearly, tickSpacing) {
+            if (isYearly) {
                 HorizontalAxis.ItemPlacer.aligned(
-                    spacing = { if (isYearly) 1 else 7 },
+                    spacing = { 30 },
+                    addExtremeLabelPadding = true
+                )
+            } else {
+                HorizontalAxis.ItemPlacer.aligned(
+                    spacing = { tickSpacing },
                     addExtremeLabelPadding = true
                 )
             }
-        )
-        val isDark = isSystemInDarkTheme()
-        val yellowThresholdColor = if (isDark) SignalYellow else SignalAmber
+        }
+    )
 
-        val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
 
-        Card(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                if (!exerciseName.isNullOrBlank()) {
-                    Text(
-                        text = exerciseName,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 4.dp)
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = "Estimated 1RM (kg)",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Dots = projected e1RM · green line = heaviest actually lifted",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Row(
+                modifier = Modifier.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LegendItem(
+                    color = ChartLine.copy(alpha = 0.6f),
+                    text = "Est. 1RM",
+                    style = LegendStyle.Dot
+                )
+                LegendItem(color = ChartLine, text = "EMA Trend", style = LegendStyle.SolidLine)
+                if (uiState.historicalPR != null && uiState.historicalPR!! > 0) {
+                    LegendItem(
+                        color = SignalGreen,
+                        text = "Lifted PR",
+                        style = LegendStyle.DashedLine
                     )
                 }
-                Text(
-                    text = "Fatigue (%)",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = "Distance from all-time PR",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-                Row(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LegendItem(color = ChartLine, text = "Fatigue")
-                    LegendItem(color = SignalYellow, text = "3%")
-                    LegendItem(color = SignalAmber, text = "7%")
-                }
-                CartesianChartHost(
-                    chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(
-                            lineProvider = series(
-                                // Series 0: Fatigue data
-                                LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
-                                    stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
-                                ),
-
-                                LineCartesianLayer.rememberLine(
-                                fill = LineCartesianLayer.LineFill.single(fill(yellowThresholdColor)),
-                        stroke = LineCartesianLayer.LineStroke.dashed(
-                            thickness = 1.5.dp,
-                            dashLength = 4.dp,
-                            gapLength = 4.dp
-                        )
-                    ),
-                                LineCartesianLayer.rememberLine(
-                                    fill = LineCartesianLayer.LineFill.single(fill(SignalAmber.copy(alpha = 0.7f))),
-                                    stroke = LineCartesianLayer.LineStroke.dashed(
-                                        thickness = 1.dp,
-                                        dashLength = 4.dp,
-                                        gapLength = 4.dp
+            }
+            CartesianChartHost(
+                chart = rememberCartesianChart(
+                    rememberLineCartesianLayer(
+                        lineProvider = series(
+                            // Series 0: Scatter points
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
+                                pointProvider = LineCartesianLayer.PointProvider.single(
+                                    LineCartesianLayer.point(
+                                        component = rememberShapeComponent(
+                                            shape = CorneredShape.Pill,
+                                            fill = fill(ChartLine.copy(alpha = 0.6f))
+                                        ),
+                                        size = 5.dp
                                     )
                                 )
                             ),
-                            rangeProvider = rangeProvider
+                            // Series 1: EMA trend
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
+                                stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+                            ),
+                            // Series 2: PR reference (dashed green)
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(
+                                    fill(
+                                        SignalGreen.copy(
+                                            alpha = 0.6f
+                                        )
+                                    )
+                                ),
+                                stroke = LineCartesianLayer.LineStroke.dashed(
+                                    thickness = 1.5.dp,
+                                    dashLength = 4.dp,
+                                    gapLength = 4.dp
+                                )
+                            )
                         ),
-                        startAxis = VerticalAxis.rememberStart(
-                            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-                            valueFormatter = { _, value, _ -> "${value.toInt()}%" }
-                        ),
-                        bottomAxis = bottomAxis
+                        rangeProvider = rangeProvider
                     ),
-                    modelProducer = fatigueModelProducer,
-                    zoomState = zoomState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                )
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(
+                            color = labelColor,
+                            textSize = IronLogAxisLabel.fontSize
+                        ),
+                        valueFormatter = { _, value, _ -> "${value.toInt()} kg" }),
+                    bottomAxis = bottomAxis
+                ),
+                modelProducer = strengthModelProducer,
+                zoomState = zoomState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: CartesianChartModelProducer, modifier: Modifier = Modifier) {
+
+    if (!uiState.hasFatigueData) {
+        EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
+        return
+    }
+
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val periodDays = uiState.selectedPeriod.weeks * 7
+    val isYearly = uiState.selectedPeriod.weeks >= 52
+
+    val startDate = remember(uiState.selectedPeriod) {
+        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (isYearly) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+
+    val rangeProvider = remember(isYearly, periodDays, startDate) {
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
+                return if (isYearly) {
+                    ChronoUnit.MONTHS.between(
+                        startDate.withDayOfMonth(1),
+                        LocalDate.now().withDayOfMonth(1)
+                    ).coerceAtMost(11).toDouble()
+                } else {
+                    (periodDays - 1).toDouble()
+                }
+            }
+
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
+                val span = if (maxY == minY) 10.0 else (maxY - minY)
+                return (minY - span * 0.15).coerceAtLeast(-100.0)
+            }
+
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
+                val span = if (maxY == minY) 10.0 else (maxY - minY)
+                return (maxY + span * 0.15).coerceAtMost(100.0)
             }
         }
     }
 
+    val bottomAxis = HorizontalAxis.rememberBottom(
+        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        valueFormatter = { _, value, _ ->
+            if (isYearly) {
+                val date = startDate.plusMonths(value.toLong())
+                when (date.month) {
+                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
+                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
+                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
+                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
+                    else -> ""
+                }
+            } else {
+                val date = startDate.plusDays(value.toLong())
+                val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                val startYear = startDate.year
+                val currentYear = date.year
+                if (currentYear != startYear) "$currentYear-W$weekNum"
+                else "W$weekNum"
+            }
+        },
+        itemPlacer = remember(isYearly, periodDays) {
+            HorizontalAxis.ItemPlacer.aligned(
+                spacing = { if (isYearly) 1 else 7 },
+                addExtremeLabelPadding = true
+            )
+        }
+    )
+    val isDark = isSystemInDarkTheme()
+    val yellowThresholdColor = if (isDark) SignalYellow else SignalAmber
+
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            if (!exerciseName.isNullOrBlank()) {
+                Text(
+                    text = exerciseName,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Text(
+                text = "Fatigue (%)",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Distance from all-time PR",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Row(
+                modifier = Modifier.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LegendItem(color = ChartLine, text = "Fatigue")
+                LegendItem(color = SignalYellow, text = "3%")
+                LegendItem(color = SignalAmber, text = "7%")
+            }
+            CartesianChartHost(
+                chart = rememberCartesianChart(
+                    rememberLineCartesianLayer(
+                        lineProvider = series(
+                            // Series 0: Fatigue data
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
+                                stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+                            ),
+
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(fill(yellowThresholdColor)),
+                                stroke = LineCartesianLayer.LineStroke.dashed(
+                                    thickness = 1.5.dp,
+                                    dashLength = 4.dp,
+                                    gapLength = 4.dp
+                                )
+                            ),
+                            LineCartesianLayer.rememberLine(
+                                fill = LineCartesianLayer.LineFill.single(
+                                    fill(
+                                        SignalAmber.copy(
+                                            alpha = 0.7f
+                                        )
+                                    )
+                                ),
+                                stroke = LineCartesianLayer.LineStroke.dashed(
+                                    thickness = 1.dp,
+                                    dashLength = 4.dp,
+                                    gapLength = 4.dp
+                                )
+                            )
+                        ),
+                        rangeProvider = rangeProvider
+                    ),
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(
+                            color = labelColor,
+                            textSize = IronLogAxisLabel.fontSize
+                        ),
+                        valueFormatter = { _, value, _ -> "${value.toInt()}%" }
+                    ),
+                    bottomAxis = bottomAxis
+                ),
+                modelProducer = fatigueModelProducer,
+                zoomState = zoomState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+            )
+        }
+    }
+}
+
 @Composable
-private fun VolumeCard(
-    uiState: AnalyticsUiState,
-    volumeModelProducer: CartesianChartModelProducer,
-    exerciseName: String? = null,
-    modifier: Modifier = Modifier
-) {
-        val isMonthly = uiState.selectedPeriod.weeks >= 52
-        val periodDays = uiState.selectedPeriod.weeks * 7
+private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: CartesianChartModelProducer, modifier: Modifier = Modifier) {
+    val isMonthly = uiState.selectedPeriod.weeks >= 52
+    val periodDays = uiState.selectedPeriod.weeks * 7
 
-        val startDate = remember(uiState.selectedPeriod) {
-            val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
-            if (isMonthly) base.withDayOfMonth(1)
-            else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        }
+    val startDate = remember(uiState.selectedPeriod) {
+        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (isMonthly) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
 
-        if (!uiState.hasVolumeData) {
-            EmptyChartPlaceholder("No volume data for selected period", modifier)
-            return
-        }
+    if (!uiState.hasVolumeData) {
+        EmptyChartPlaceholder("No volume data for selected period", modifier)
+        return
+    }
 
-        val labelColor = MaterialTheme.colorScheme.onSurface
+    val labelColor = MaterialTheme.colorScheme.onSurface
 
     val rangeProvider = remember(isMonthly, periodDays, startDate) {
         object : CartesianLayerRangeProvider {
@@ -726,6 +834,7 @@ private fun VolumeCard(
                 } else {
                     (periodDays - 1).toDouble()
                 }
+
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
                 val maxVal = if (maxY <= 0.0) 1000.0 else maxY
@@ -736,156 +845,163 @@ private fun VolumeCard(
 
     val forcedSpacing = 1
 
-        val bottomAxis = HorizontalAxis.rememberBottom(
-            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-            valueFormatter = { _, value, _ ->
-                if (isMonthly) {
-                    val date = startDate.plusMonths(value.toLong())
-                    when (date.month) {
-                        Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
-                        Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
-                        Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
-                        Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
-                        else -> ""
-                    }
-                } else {
-                    val date = startDate.plusDays(value.toLong())
-                    val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                    val startYear = startDate.year
-                    val currentYear = date.year
-                    if (currentYear != startYear) "$currentYear-W$weekNum"
-                    else "W$weekNum"
+    val bottomAxis = HorizontalAxis.rememberBottom(
+        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        valueFormatter = { _, value, _ ->
+            if (isMonthly) {
+                val date = startDate.plusMonths(value.toLong())
+                when (date.month) {
+                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
+                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
+                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
+                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
+                    else -> ""
                 }
-            },
-            itemPlacer = remember {
-                HorizontalAxis.ItemPlacer.aligned(
-                    spacing = { forcedSpacing }, addExtremeLabelPadding = true
-                )
-            })
-
-        Card(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                if (!exerciseName.isNullOrBlank()) {
-                    Text(
-                        text = exerciseName,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-                Text(
-                    text = "Volume",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-                Text(
-                    text = "Weekly tonnage (completed sets)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-                CartesianChartHost(
-                    chart = rememberCartesianChart(
-                        rememberColumnCartesianLayer(
-                            columnProvider = ColumnCartesianLayer.ColumnProvider.series(
-                                rememberLineComponent(
-                                    fill = fill(ChartLine),
-                                    thickness = 12.dp,
-                                    shape = CorneredShape.rounded(allPercent = 25)
-                                )
-                            ), rangeProvider = rangeProvider
-                        ),
-                        startAxis = VerticalAxis.rememberStart(
-                            label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-                            valueFormatter = { _, value, _ -> String.format(Locale.US, "%.1ft", value / 1000.0) }
-                        ),
-                        bottomAxis = bottomAxis),
-                    modelProducer = volumeModelProducer,
-                    zoomState = rememberVicoZoomState(
-                        initialZoom = Zoom.Content,
-                        zoomEnabled = false
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp))
+            } else {
+                val date = startDate.plusDays(value.toLong())
+                val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                val startYear = startDate.year
+                val currentYear = date.year
+                if (currentYear != startYear) "$currentYear-W$weekNum"
+                else "W$weekNum"
             }
-        }
-    }
+        },
+        itemPlacer = remember {
+            HorizontalAxis.ItemPlacer.aligned(
+                spacing = { forcedSpacing }, addExtremeLabelPadding = true
+            )
+        })
 
-
-
-    @Composable
-    private fun MuscleHeatmapSection(
-        title: String, entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        if (entries.isEmpty()) {
-            EmptyChartPlaceholder("No completed sets recorded", modifier)
-            return
-        }
-        Card(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-                entries.forEach { entry ->
-                    key(entry.muscleGroup) {
-                        MuscleHeatmapRow(entry)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "LOW",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(0.1f, 0.35f, 0.6f, 0.8f, 1.0f).forEach { intensity ->
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(
-                                        heatColor(
-                                            intensity,
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        )
-                                    )
+        Column(Modifier.padding(16.dp)) {
+
+            Text(
+                text = "Volume",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Text(
+                text = "Weekly tonnage (completed sets)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            CartesianChartHost(
+                chart = rememberCartesianChart(
+                    rememberColumnCartesianLayer(
+                        columnProvider = ColumnCartesianLayer.ColumnProvider.series(
+                            rememberLineComponent(
+                                fill = fill(ChartLine),
+                                thickness = 12.dp,
+                                shape = CorneredShape.rounded(allPercent = 25)
+                            )
+                        ), rangeProvider = rangeProvider
+                    ),
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(
+                            color = labelColor,
+                            textSize = IronLogAxisLabel.fontSize
+                        ),
+                        valueFormatter = { _, value, _ ->
+                            String.format(
+                                Locale.US,
+                                "%.1ft",
+                                value / 1000.0
                             )
                         }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "HIGH",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    ),
+                    bottomAxis = bottomAxis),
+                modelProducer = volumeModelProducer,
+                zoomState = rememberVicoZoomState(
+                    initialZoom = Zoom.Content,
+                    zoomEnabled = false
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp))
+            val currentIsoWeek = remember {
+                LocalDate.now().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            }
+            Text(
+                text = "Bars = completed weeks only · W$currentIsoWeek shows after it closes",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun MuscleHeatmapSection(
+    title: String, entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier
+) {
+    if (entries.isEmpty()) {
+        EmptyChartPlaceholder("No completed sets recorded", modifier)
+        return
+    }
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            entries.forEach { entry ->
+                key(entry.muscleGroup) {
+                    MuscleHeatmapRow(entry)
+                    Spacer(Modifier.height(8.dp))
                 }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "LOW",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(0.1f, 0.35f, 0.6f, 0.8f, 1.0f).forEach { intensity ->
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(
+                                    heatColor(
+                                        intensity,
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                )
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "HIGH",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
+}
 
 @Composable
 private fun CoachCornerCard(
@@ -902,274 +1018,290 @@ private fun CoachCornerCard(
         else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
     }
 
-        Card(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                if (!exerciseName.isNullOrBlank()) {
-                    Text(
-                        text = exerciseName,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (!exerciseName.isNullOrBlank()) {
+                Text(
+                    text = exerciseName,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
 
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Last 2 weeks",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Surface(
-                    shape = MaterialTheme.shapes.small, color = statusColor.copy(alpha = 0.12f)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Last 2 weeks",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = MaterialTheme.shapes.small, color = statusColor.copy(alpha = 0.12f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            statusIcon,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Text(
-                            text = motivationalText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    Icon(
+                        statusIcon,
+                        contentDescription = null,
+                        tint = statusColor,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = motivationalText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
     }
+}
 
-    @Composable
-    private fun PeriodSelector(selected: ChartPeriod, onSelect: (ChartPeriod) -> Unit) {
-        val periods = listOf(
+@Composable
+private fun PeriodSelector(
+    selected: ChartPeriod,
+    onSelect: (ChartPeriod) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val periods = remember {
+        listOf(
             ChartPeriod.LAST_4_WEEKS to "4 weeks",
             ChartPeriod.LAST_3_MONTHS to "3 months",
             ChartPeriod.LAST_YEAR to "1 year"
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(periods, key = { it.first }) { (period, label) ->
+    }
+    IndustrialSectionCard(
+        title = "Period",
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            periods.forEach { (period, label) ->
                 FilterChip(
                     selected = selected == period,
                     onClick = { onSelect(period) },
                     label = { Text(label) },
-                    colors = ironLogChipColors())
+                    colors = ironLogChipColors()
+                )
             }
         }
     }
+}
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun ExerciseSelector(
-        exercises: List<ExerciseOption>, selectedId: Long?, onSelect: (Long) -> Unit
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExerciseSelector(
+    exercises: List<ExerciseOption>, selectedId: Long?, onSelect: (Long) -> Unit
+) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val selected = exercises.find { it.id == selectedId }
+
+    Card(
+        onClick = { showPicker = true },
+        shape = RoundedCornerShape(6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
     ) {
-        var showPicker by rememberSaveable { mutableStateOf(false) }
-        val selected = exercises.find { it.id == selectedId }
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = selected?.name ?: "Select exercise",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${exercises.size} in period",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = "Change exercise",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(18.dp)
+            )
+        }
+    }
 
-        Card(
-            onClick = { showPicker = true },
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    if (showPicker) {
+        AnalyticsExercisePickerSheet(
+            exercises = exercises,
+            selectedId = selectedId,
+            onSelect = { id ->
+                onSelect(id)
+                showPicker = false
+            },
+            onDismiss = { showPicker = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnalyticsExercisePickerSheet(
+    exercises: List<ExerciseOption>,
+    selectedId: Long?,
+    onSelect: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filtered = remember(exercises, searchQuery) {
+        if (searchQuery.isBlank()) exercises
+        else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = selected?.name ?: "Select exercise",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    "Select Exercise",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${exercises.size} in period",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Change exercise",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp).size(18.dp)
+                    "${exercises.size} in period",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
-        }
 
-        if (showPicker) {
-            AnalyticsExercisePickerSheet(
-                exercises = exercises,
-                selectedId = selectedId,
-                onSelect = { id ->
-                    onSelect(id)
-                    showPicker = false
+            OutlinedTextField(
+                value = searchQuery, onValueChange = { searchQuery = it },
+                placeholder = { Text("Search exercises...") }, singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                Icons.Default.Close,
+                                null
+                            )
+                        }
+                    }
                 },
-                onDismiss = { showPicker = false })
-        }
-    }
+                modifier = Modifier.fillMaxWidth()
+            )
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun AnalyticsExercisePickerSheet(
-        exercises: List<ExerciseOption>,
-        selectedId: Long?,
-        onSelect: (Long) -> Unit,
-        onDismiss: () -> Unit
-    ) {
-        var searchQuery by remember { mutableStateOf("") }
-        val filtered = remember(exercises, searchQuery) {
-            if (searchQuery.isBlank()) exercises
-            else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        }
-
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "Select Exercise",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        "${exercises.size} in period",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        text = if (searchQuery.isBlank()) "No exercises logged in this period" else "No match for \"$searchQuery\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                OutlinedTextField(
-                    value = searchQuery, onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search exercises...") }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    null
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxHeight(0.65f)
+                ) {
+                    items(filtered, key = { it.id }) { ex ->
+                        val isSelected = ex.id == selectedId
+                        Card(
+                            onClick = { onSelect(ex.id) },
+                            shape = RoundedCornerShape(6.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            border = if (isSelected) BorderStroke(
+                                2.dp,
+                                MaterialTheme.colorScheme.primary
+                            ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(
+                                    horizontal = 10.dp,
+                                    vertical = 8.dp
                                 )
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (filtered.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(80.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (searchQuery.isBlank()) "No exercises logged in this period" else "No match for \"$searchQuery\"",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 148.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxHeight(0.65f)
-                    ) {
-                        items(filtered, key = { it.id }) { ex ->
-                            val isSelected = ex.id == selectedId
-                            Card(
-                                onClick = { onSelect(ex.id) },
-                                shape = RoundedCornerShape(6.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                border = if (isSelected) BorderStroke(
-                                    2.dp,
-                                    MaterialTheme.colorScheme.primary
-                                ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(64.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(
-                                        horizontal = 10.dp,
-                                        vertical = 8.dp
-                                    )
+                                Text(
+                                    text = ex.name, style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = ex.name, style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        MetaBadges(equipment = ex.equipment, brand = ex.brand)
-                                        if (ex.sessionCount > 0) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CalendarMonth,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(12.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Text(
-                                                    text = "${ex.sessionCount}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
+                                    if (ex.sessionCount > 0) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = "${ex.sessionCount}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
                                 }
@@ -1180,43 +1312,73 @@ private fun CoachCornerCard(
             }
         }
     }
+}
 
+private enum class LegendStyle { Dot, SolidLine, DashedLine }
 
+@Composable
+private fun LegendItem(
+    color: Color,
+    text: String,
+    style: LegendStyle = LegendStyle.Dot
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        when (style) {
+            LegendStyle.Dot -> Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .background(color, CircleShape)
+            )
 
+            LegendStyle.SolidLine -> Box(
+                modifier = Modifier
+                    .width(16.dp)
+                    .height(3.dp)
+                    .background(color, RoundedCornerShape(1.5.dp))
+            )
 
-        @Composable
-        private fun LegendItem(color: Color, text: String) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .background(color, CircleShape)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(text, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-
-        @Composable
-        private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
-            Card(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .height(220.dp),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            LegendStyle.DashedLine -> Canvas(
+                modifier = Modifier
+                    .width(16.dp)
+                    .height(3.dp)
             ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                drawLine(
+                    color = color,
+                    start = Offset(0f, size.height / 2f),
+                    end = Offset(size.width, size.height / 2f),
+                    strokeWidth = 2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        intervals = floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
+                        phase = 0f
                     )
-                }
+                )
             }
         }
+        Spacer(Modifier.width(4.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(220.dp),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
 
 
 @Composable
@@ -1278,10 +1440,10 @@ private fun heatColor(intensity: Float, emptyColor: Color): Color {
     }
 }
 
-        private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
-            MuscleGroup.CHEST -> "Chest"; MuscleGroup.BACK -> "Back"; MuscleGroup.QUADS -> "Quads"
-            MuscleGroup.HAMSTRINGS -> "Hamstrings"; MuscleGroup.GLUTES -> "Glutes"; MuscleGroup.SHOULDERS -> "Shoulders"
-            MuscleGroup.TRICEPS -> "Triceps"; MuscleGroup.BICEPS -> "Biceps"; MuscleGroup.CALVES -> "Calves"
-            MuscleGroup.CORE -> "Core"
-            else -> group.name.lowercase().replaceFirstChar { it.uppercase() }
-        }
+private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
+    MuscleGroup.CHEST -> "Chest"; MuscleGroup.BACK -> "Back"; MuscleGroup.QUADS -> "Quads"
+    MuscleGroup.HAMSTRINGS -> "Hamstrings"; MuscleGroup.GLUTES -> "Glutes"; MuscleGroup.SHOULDERS -> "Shoulders"
+    MuscleGroup.TRICEPS -> "Triceps"; MuscleGroup.BICEPS -> "Biceps"; MuscleGroup.CALVES -> "Calves"
+    MuscleGroup.CORE -> "Core"
+    else -> group.name.lowercase().replaceFirstChar { it.uppercase() }
+}

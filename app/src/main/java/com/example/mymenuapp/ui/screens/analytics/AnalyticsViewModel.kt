@@ -564,7 +564,10 @@ class AnalyticsViewModel @Inject constructor(
                 val motivationalText = generateMotivationalText(
                     stagnation = stagnation,
                     volumeChange = comparison.volumeChange,
-                    comparison.previousVolume > 0 && comparison.currentVolume > (comparison.previousVolume * 1.2)
+                    isHighVolume = comparison.previousVolume > 0 &&
+                            comparison.currentVolume > (comparison.previousVolume * 1.2),
+                    oneRMChangeKg = comparison.oneRMChange.toFloat(),
+                    weeks = period.weeks
                 )
 
 
@@ -595,19 +598,28 @@ class AnalyticsViewModel @Inject constructor(
 
 
     private fun generateMotivationalText(
-        stagnation: StagnationStatus, volumeChange: Float, isHighVolume: Boolean
-    ): String = when (stagnation) {
-        StagnationStatus.PROGRESSING -> if (volumeChange > 10) "Strong progression! Consider maintaining volume."
-        else "Good strength gains. Continue current block."
-
-        StagnationStatus.PLATEAU -> if (isHighVolume) "Stagnation despite high volume. Consider deload."
-        else "Stagnation detected. Consider volume increase or technique work."
-
-        StagnationStatus.SLOWING -> "Progress slowing down. Monitor recovery (sleep/stress)."
-
-        StagnationStatus.REGRESSING -> "Fatigue accumulation detected. Deload recommended."
-
-        StagnationStatus.NO_DATA, StagnationStatus.INSUFFICIENT_DATA -> "Not enough data for trend analysis yet."
+        stagnation: StagnationStatus,
+        volumeChange: Float,
+        isHighVolume: Boolean,
+        oneRMChangeKg: Float,
+        weeks: Int
+    ): String {
+        val kg = String.format(Locale.US, "%+.1f", oneRMChangeKg) + "kg"
+        val vol = String.format(Locale.US, "%+.0f", volumeChange) + "%"
+        return when (stagnation) {
+            StagnationStatus.PROGRESSING ->
+                if (volumeChange > 10) "1RM $kg over ${weeks}w on high volume ($vol). Hold the line."
+                else "1RM $kg over ${weeks}w ($vol volume). Block is working."
+            StagnationStatus.PLATEAU ->
+                if (isHighVolume) "1RM flat ($kg) despite $vol volume. Consider a deload."
+                else "1RM flat ($kg) over ${weeks}w. Add volume or refine technique."
+            StagnationStatus.SLOWING ->
+                "1RM $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
+            StagnationStatus.REGRESSING ->
+                "1RM $kg over ${weeks}w with high fatigue. Deload recommended."
+            StagnationStatus.NO_DATA, StagnationStatus.INSUFFICIENT_DATA ->
+                "Not enough data yet — keep logging ~2 weeks on this lift."
+        }
     }
 
     fun onEvent(event: AnalyticsEvent) {

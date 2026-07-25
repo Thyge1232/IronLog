@@ -161,6 +161,11 @@ fun ExerciseGridCard(
         if (completed.isEmpty() || completed.distinctBy { it.weight to it.reps }.size <= 1) null
         else completed.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
     }
+    val lastSessionDisplay = remember(item.history) {
+        val completedHistory = item.history.filter { it.isCompleted }
+        if (completedHistory.isEmpty()) null
+        else completedHistory.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
+    }
 
     if (showDeleteExerciseDialog) {
         AlertDialog(
@@ -220,23 +225,27 @@ fun ExerciseGridCard(
                         }
                     },
                     content = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.then(dragHandleModifier)
+                        ) {
                             RowTitle(
                                 text = item.template?.name ?: "Exercise",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .then(dragHandleModifier)   // long-press → reorder; tom Modifier når isReadOnly
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             item.template?.brand?.takeIf { it.isNotBlank() }?.let { brand ->
                                 RowMeta(" · $brand")
                             }
                         }
-                item.targetDisplay?.let { RowInstruction(it) }      // SSOT (labelMedium primary Medium), var rå Text + padding(top=2)
-                if (!isExpanded) {
-                    collapsedPreview?.let { RowMeta(it) }           // SSOT (labelSmall onSurfaceVariant DataFont), var rå Text + padding(top=2)
-                }
-            }
-        )
+                        item.targetDisplay?.let { RowInstruction(it) }
+                        if (!isReadOnly && lastSessionDisplay != null) {
+                            RowMeta("Last: $lastSessionDisplay")
+                        }
+                        if (!isExpanded) {
+                            collapsedPreview?.let { RowMeta(it) }
+                        }
+                    }
+                )
 
         if (isExpanded) {
             Column(
