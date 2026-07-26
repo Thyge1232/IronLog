@@ -164,7 +164,9 @@ data class WorkoutPageState(
 @Immutable
 data class ScaffoldUiState(
     val hasActiveWorkout: Boolean = false,
-    val activeProgramPeriodization: ProgramPeriodization? = null
+    val activeProgramPeriodization: ProgramPeriodization? = null,
+    val isCurrentPageCompleted: Boolean = false,        // REVIEW-04: gate topbar "Edit Sets"
+    val isEditingCompletedSession: Boolean = false      // REVIEW-04: topbar menu-text + indicator
 )
 
 @Immutable
@@ -188,7 +190,8 @@ data class UiMetaSnapshot(
     val exercisePickerQuery: String,
     val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<Exercise>>,
     val exercisePickerSelected: ImmutableSet<Long>,
-    val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>
+    val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
+    val isEditingCompletedSession: Boolean
 )
 
 @Immutable
@@ -235,6 +238,7 @@ data class WorkoutSessionState(
     val showTemplateOverwriteDialog: Boolean = false,
     val pendingTemplateDayId: Long? = null,
     val pendingTemplateDate: LocalDate? = null,
+    val isEditingCompletedSession: Boolean = false,
 )
 
 @Immutable
@@ -325,15 +329,20 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _reactiveToday = MutableStateFlow(LocalDate.now())
     val reactiveToday: StateFlow<LocalDate> = _reactiveToday.asStateFlow()
 
+    // Efter: samme sted (tredje stream så editing-ændringer re-emit'er scaffold-state)
     val scaffoldUiState: StateFlow<ScaffoldUiState> =
         combine(
             _state.map { it.currentPageDate }.distinctUntilChanged(),
             _state.map { it.pageCache to it.activeProgramPeriodization }
-                .distinctUntilChanged()) { currentPageDate, (cache, periodization) ->
+                .distinctUntilChanged(),
+            _state.map { it.isEditingCompletedSession }.distinctUntilChanged()
+        ) { currentPageDate, (cache, periodization), editing ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null && !page.workout.isCompleted && page.exercises.isNotEmpty(),
-                activeProgramPeriodization = periodization
+                activeProgramPeriodization = periodization,
+                isCurrentPageCompleted = page?.workout?.isCompleted == true,
+                isEditingCompletedSession = editing
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
@@ -393,7 +402,8 @@ class WorkoutSessionViewModel @Inject constructor(
             exercisePickerQuery = s.exercisePickerQuery,
             exercisePickerResults = s.exercisePickerResults,
             exercisePickerSelected = s.exercisePickerSelected,
-            availableTemplatesByProgram = s.availableTemplatesByProgram
+            availableTemplatesByProgram = s.availableTemplatesByProgram,
+            isEditingCompletedSession = s.isEditingCompletedSession
         )
     }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
@@ -418,7 +428,8 @@ class WorkoutSessionViewModel @Inject constructor(
             exercisePickerQuery = "",
             exercisePickerResults = persistentMapOf(),
             exercisePickerSelected = persistentSetOf(),
-            availableTemplatesByProgram = persistentMapOf()
+            availableTemplatesByProgram = persistentMapOf(),
+            isEditingCompletedSession = false
         )
     )
 
@@ -467,6 +478,9 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun setBottomNavVisible(visible: Boolean) {
         _isBottomNavVisible.value = visible
+    }
+    fun setEditCompletedSession(enabled: Boolean) {
+        _state.update { it.copy(isEditingCompletedSession = enabled) }
     }
 
     fun requestScrollToTop() {
@@ -738,7 +752,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun setCurrentPageDate(date: LocalDate) {
         val oldWeek = _state.value.currentPageDate.with(DayOfWeek.MONDAY)
         val newWeek = date.with(DayOfWeek.MONDAY)
-        _state.update { it.copy(currentPageDate = date) }
+        _state.update { it.copy(currentPageDate = date, isEditingCompletedSession = false) }
         if (oldWeek != newWeek) {
             viewModelScope.launch {
                 val weekDays = (0..6).map { newWeek.plusDays(it.toLong()) }

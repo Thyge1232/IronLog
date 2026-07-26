@@ -92,11 +92,10 @@ object AnalyticsCalculator {
             // 3. PR Tracking
             if (item.isPrInSession) prCount++
 
-            // 4. Top Lift Delta
             val sessionMaxE1RM = completedSets.maxOfOrNull { it.estimated1RM } ?: 0.0
             if (sessionMaxE1RM > 0 && item.historicalBest1RM > 0) {
                 val delta = sessionMaxE1RM - item.historicalBest1RM
-                if (delta > bestDelta) {
+                if (delta > 0.0 && delta > bestDelta) {
                     bestDelta = delta
                     bestLiftName = item.template?.name
                 }

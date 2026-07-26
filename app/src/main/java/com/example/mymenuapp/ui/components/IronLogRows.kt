@@ -141,8 +141,8 @@ internal fun IronLogRow(
 @Composable
 internal fun IronLogGroupHeader(
     modifier: Modifier = Modifier,
-    uppercaseLabel: Boolean = false,        // true = "QUADS"/"ACTIVE"; false = navngiven gruppe
-    title: String = "",                     // bruges når content == null
+    uppercaseLabel: Boolean = false,
+    title: String = "",
     count: Int? = null,
     expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
     tonal: Boolean = true,                  // false = transparent + divider (nestede gruppe-headers, K13-hierarki)
@@ -160,7 +160,7 @@ internal fun IronLogGroupHeader(
     val resolvedColor = explicitColor
         ?: if (tonal) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
     val resolvedElevation = when {
-        explicitColor != null -> 0.dp        // explicit override = rå farve uden tonal tint (K23 log-header)
+        explicitColor != null -> 0.dp
         tonal -> 2.dp
         else -> 0.dp
     }
@@ -306,23 +306,9 @@ internal fun RowCountBadge(count: Int) {
     }
 }
 
-@Composable
-internal fun RowIncrementBadge(kg: Float) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            text = "${fmtInc(kg)} kg",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-        )
-    }
-}
 
 @Composable
-internal fun RowProgressBadge(done: Int, total: Int) {   // log-kort "2/3" — tal + farve (S10 REGEL 1)
+internal fun RowProgressBadge(done: Int, total: Int) {
     val allDone = done == total
     Text(
         text = "$done/$total",
@@ -332,8 +318,32 @@ internal fun RowProgressBadge(done: Int, total: Int) {   // log-kort "2/3" — t
     )
 }
 
+
+
+@Composable
+internal fun RowProgressionTag(icon: ImageVector, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @Composable
 internal fun RowTrailingIconButton(
+
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String?,

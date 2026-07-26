@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
@@ -185,14 +186,13 @@ fun QuickExercisePickerSheet(
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) }, colors = ironLogChipColors())
+                        IronLogFilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) })
                         availableEquipment.forEach { equip ->
                             val label = equip.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
-                            FilterChip(
+                            IronLogFilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = { selectedEquipment = if (selectedEquipment == equip) null else equip },
-                                label = { Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                                colors = ironLogChipColors()
+                                label = { Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                             )
                         }
                     }

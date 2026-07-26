@@ -26,6 +26,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     buildTypes {
@@ -43,71 +44,51 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    buildFeatures {
-        compose = true
+
+
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        }
     }
+
 }
-
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-    }
-}
-
-configurations.all {
-    resolutionStrategy {
-        force("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-        force("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-        force("androidx.lifecycle:lifecycle-common:2.8.7")
-        force("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7")
-        force("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    }
-}
-
 dependencies {
-    implementation("androidx.compose.material:material-icons-extended")
-    // BOM
+    // Compose BOM (controls all compose versions)
     implementation(platform(libs.androidx.compose.bom))
-
-    // Eksterne libs
-    implementation("sh.calvin.reorderable:reorderable:3.0.0")
-    implementation("com.patrykandpatrick.vico:compose:2.1.3")
-    implementation("com.patrykandpatrick.vico:core:2.1.3")
-    implementation("com.patrykandpatrick.vico:compose-m3:2.1.3")
-    implementation("com.google.accompanist:accompanist-systemuicontroller:0.34.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
-
-    // Core & UI (Ryddet op for duplikerede libs.* og strings)
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.runtime)
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation(libs.androidx.compose.runtime.saveable)
+    implementation(libs.androidx.compose.animation)
+
+    // Lifecycle (unified to 2.8.7)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    // Core & Activity
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
 
     // Data & Serialization
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation(libs.kotlinx.serialization.json)
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation(libs.androidx.compose.remote.creation.core)
-    implementation(libs.androidx.compose.runtime.saveable)
-    implementation(libs.androidx.compose.runtime.saved.instance.state)
-    implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.material3)
-    implementation(libs.foundation.layout)
-    implementation(libs.androidx.ui)
-    implementation(libs.ui.graphics)
+
+    // External libs
+    implementation("sh.calvin.reorderable:reorderable:3.0.0")
+    implementation("com.patrykandpatrick.vico:compose:2.1.3")
+    implementation("com.patrykandpatrick.vico:core:2.1.3")
+    implementation("com.patrykandpatrick.vico:compose-m3:2.1.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
 
     // Room Database
-    val roomVersion = "2.6.1"
+    val roomVersion = "2.7.2"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")

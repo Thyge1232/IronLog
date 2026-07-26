@@ -9,7 +9,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -48,7 +49,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -101,19 +101,19 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.RowEmphasis
+import com.example.mymenuapp.ui.components.RowProgressionTag
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
-import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
-import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
@@ -187,6 +187,7 @@ fun ProgramBuilderScreen(
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromKeyStr = from.key as? String
@@ -302,10 +303,15 @@ fun ProgramBuilderScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
+// Efter: ProgramBuilderScreen.kt (topBar)
             val modeLabel = if (uiState.isEditMode) "Editing" else "New program"
             val topSubtitle = buildString {
                 append(modeLabel)
-                if (uiState.lastSavedText.isNotEmpty()) append(" · ${uiState.lastSavedText}")
+                when {
+
+                    uiState.isEditMode && uiState.isDirty -> append(" · Unsaved")
+                    uiState.lastSavedText.isNotEmpty() -> append(" · ${uiState.lastSavedText}")
+                }
             }
             CompactIndustrialTopBar(
                 title = "PROGRAM BUILDER",
@@ -475,6 +481,12 @@ fun ProgramBuilderScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val syncSlotCount = remember(uiState.days) {
+                                uiState.days.sumOf { day ->
+                                    day.exercises.count { it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT }
+                                }
+                            }
+// Efter: ProgramBuilderScreen.kt (samme Column)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Auto-update weights",
@@ -532,7 +544,11 @@ fun ProgramBuilderScreen(
                                             "adding_to_day_id",
                                             day.id
                                         )
-                                        navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
+                                        navController.navigate(
+                                            Screen.ExerciseLibrary(
+                                                isSelectionMode = true
+                                            )
+                                        )
                                     },
                                     onRemoveDay = { viewModel.requestDeleteDay(day.id) }
                                 )
@@ -838,7 +854,7 @@ private val SetsColWidth = 30.dp
 private val RepsColWidth = 30.dp
 private val KgColWidth = 50.dp
 private val RpeColWidth = 34.dp
-private val ActionZoneWidth = 38.dp
+private val TrailingMenuWidth = 38.dp
 
 @Composable
 fun TableHeader() {
@@ -855,14 +871,34 @@ fun TableHeader() {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text("Sets", modifier = Modifier.width(SetsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text(
+            "Sets",
+            modifier = Modifier.width(SetsColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
         Spacer(modifier = Modifier.width(4.dp))
-        Text("Reps", modifier = Modifier.width(RepsColWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text(
+            "Reps",
+            modifier = Modifier.width(RepsColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
         Spacer(modifier = Modifier.width(4.dp))
-        Text("Kg",   modifier = Modifier.width(KgColWidth),   textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+        Text(
+            "Kg",
+            modifier = Modifier.width(KgColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
         Spacer(modifier = Modifier.width(4.dp))
-        Text("RPE",  modifier = Modifier.width(RpeColWidth),  textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
-        Spacer(modifier = Modifier.width(ActionZoneWidth))
+        Text(
+            "RPE",
+            modifier = Modifier.width(RpeColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(modifier = Modifier.width(TrailingMenuWidth))
     }
 }
 
@@ -880,71 +916,226 @@ fun ExerciseGridRow(
     onRemove: () -> Unit,
     onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit
 ) {
+    // Efter: ProgramBuilderScreen.kt (ExerciseGridRow)
     var showMenu by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    // STRATEGY-LINE/SHEET: progression is a read-only tag under the name (content slot); the
+    // edit action moved to MoreVert → ProgressionStrategySheet. Mapped here in the screen layer
+    // so the ui.components helper stays domain-free (K16/A2). Always shown (Q3).
+    val preset = slot.progressionPreset
+    val progressionIcon = when (preset) {
+        ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
+        ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
+        ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
+        ProgressionPreset.NONE -> Icons.Default.Circle
+        ProgressionPreset.CUSTOM -> Icons.Default.Settings
+    }
+    val progressionLabel = when (preset) {
+        ProgressionPreset.BLOCK_DEFAULT -> "SYNC"
+        ProgressionPreset.HIT_STANDARD -> "HIT"
+        ProgressionPreset.STRAIGHT_SETS -> "STD"
+        ProgressionPreset.NONE -> "MAN"
+        ProgressionPreset.CUSTOM -> "CUS"
+    }
     IronLogRow(
         emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,
         horizontalPadding = ScreenPadding,
         onClick = null,
         onLongClick = null,
         trailing = {
-            GridCell(value = slot.sets,  isFocused = isFocused && focusField == SlotField.SETS,  modifier = Modifier.width(SetsColWidth), onClick = { onCellTap(SlotField.SETS) },  onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) })
+            GridCell(
+                value = slot.sets,
+                isFocused = isFocused && focusField == SlotField.SETS,
+                modifier = Modifier.width(SetsColWidth),
+                onClick = { onCellTap(SlotField.SETS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) })
             Spacer(Modifier.width(4.dp))
-            GridCell(value = slot.reps,  isFocused = isFocused && focusField == SlotField.REPS,  modifier = Modifier.width(RepsColWidth), onClick = { onCellTap(SlotField.REPS) },  onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
+            GridCell(
+                value = slot.reps,
+                isFocused = isFocused && focusField == SlotField.REPS,
+                modifier = Modifier.width(RepsColWidth),
+                onClick = { onCellTap(SlotField.REPS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
             Spacer(Modifier.width(4.dp))
-            GridCell(value = slot.weight.ifEmpty { "Auto" }, isFocused = isFocused && focusField == SlotField.WEIGHT, modifier = Modifier.width(KgColWidth), onClick = { onCellTap(SlotField.WEIGHT) }, placeholderStyle = slot.weight.isEmpty(), onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) })
+            GridCell(
+                value = slot.weight.ifEmpty { "Auto" },
+                isFocused = isFocused && focusField == SlotField.WEIGHT,
+                modifier = Modifier.width(KgColWidth),
+                onClick = { onCellTap(SlotField.WEIGHT) },
+                placeholderStyle = slot.weight.isEmpty(),
+                onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) })
             Spacer(Modifier.width(4.dp))
-            GridCell(value = slot.rpe,   isFocused = isFocused && focusField == SlotField.RPE,   modifier = Modifier.width(RpeColWidth),  onClick = { onCellTap(SlotField.RPE) },   onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
-            Box(Modifier.width(ActionZoneWidth), contentAlignment = Alignment.Center) {
-                val preset = slot.progressionPreset
-                val hasJson = slot.progressionStrategyJson != null
-                val icon = when {
-                    preset == ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
-                    preset == ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
-                    preset == ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
-                    preset == ProgressionPreset.NONE -> Icons.Default.Circle
-                    preset == ProgressionPreset.CUSTOM -> Icons.Default.Settings
-                    hasJson -> Icons.Default.FlashOn
-                    else -> Icons.Default.FlashOn
-                }
-                val presetLabel = when (preset) {
-                    ProgressionPreset.BLOCK_DEFAULT -> "SYNC"
-                    ProgressionPreset.HIT_STANDARD -> "HIT"
-                    ProgressionPreset.STRAIGHT_SETS -> "STD"
-                    ProgressionPreset.NONE -> "MAN"
-                    ProgressionPreset.CUSTOM -> "CUS"
-                }
-                Surface(
+            GridCell(
+                value = slot.rpe,
+                isFocused = isFocused && focusField == SlotField.RPE,
+                modifier = Modifier.width(RpeColWidth),
+                onClick = { onCellTap(SlotField.RPE) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
+            // STRATEGY-LINE: trailing is now a standard 48dp MoreVert (discoverable M3
+            // overflow). The old progression Surface button is gone — its status role
+            // moved to the read-only tag in the content slot (change 7); its edit role
+            // (strategy picker + delete) lives in this menu, content unchanged. The
+            // hasJson fallback branches died with the button (K5): preset is always a
+            // valid enum (default HIT_STANDARD), so icon mapping is a plain when(preset).
+            Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
+                RowTrailingIconButton(
                     onClick = { showMenu = true },
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth().height(CellHeight)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(imageVector = icon, contentDescription = "Progression: $presetLabel", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.height(1.dp))
-                        Text(text = presetLabel, style = IronLogLabelMicro, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                    }
-                }
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = "More options"
+                )
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    Text("Progression Strategy", modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    DropdownMenuItem(text = { Text("Sync to Block") }, leadingIcon = { Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary) }, onClick = { onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false })
-                    DropdownMenuItem(text = { Text("HIT (RPE 9 + Backoffs)") }, leadingIcon = { Icon(Icons.Default.FlashOn, null, tint = MaterialTheme.colorScheme.primary) }, onClick = { onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false })
-                    DropdownMenuItem(text = { Text("Straight Sets (RPE 8)") }, leadingIcon = { Icon(Icons.Default.Remove, null, tint = MaterialTheme.colorScheme.primary) }, onClick = { onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false })
-                    DropdownMenuItem(text = { Text("None (Manual)") }, leadingIcon = { Icon(Icons.Default.Circle, null, tint = MaterialTheme.colorScheme.primary) }, onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false })
-                    DropdownMenuItem(text = { Text("Custom…") }, leadingIcon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) }, onClick = { showCustomConfig = true; showMenu = false })
+                    val selectedPreset = preset
+                    val checkTrailing = remember {
+                        @Composable {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = "Current",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        "Progression Strategy",
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Sync to Block",
+                                color = if (selectedPreset == ProgressionPreset.BLOCK_DEFAULT)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Link,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = if (selectedPreset == ProgressionPreset.BLOCK_DEFAULT) checkTrailing else null,
+                        modifier = if (selectedPreset == ProgressionPreset.BLOCK_DEFAULT)
+                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                        else Modifier,
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false
+                        })
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "HIT (RPE 9 + Backoffs)",
+                                color = if (selectedPreset == ProgressionPreset.HIT_STANDARD)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.FlashOn,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = if (selectedPreset == ProgressionPreset.HIT_STANDARD) checkTrailing else null,
+                        modifier = if (selectedPreset == ProgressionPreset.HIT_STANDARD)
+                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                        else Modifier,
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
+                        })
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Straight Sets (RPE 8)",
+                                color = if (selectedPreset == ProgressionPreset.STRAIGHT_SETS)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Remove,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = if (selectedPreset == ProgressionPreset.STRAIGHT_SETS) checkTrailing else null,
+                        modifier = if (selectedPreset == ProgressionPreset.STRAIGHT_SETS)
+                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                        else Modifier,
+                        onClick = {
+                            onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false
+                        })
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "None (Manual)",
+                                color = if (selectedPreset == ProgressionPreset.NONE)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Circle,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = if (selectedPreset == ProgressionPreset.NONE) checkTrailing else null,
+                        modifier = if (selectedPreset == ProgressionPreset.NONE)
+                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                        else Modifier,
+                        onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false })
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Custom…",
+                                color = if (selectedPreset == ProgressionPreset.CUSTOM)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Settings,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = if (selectedPreset == ProgressionPreset.CUSTOM) checkTrailing else null,
+                        modifier = if (selectedPreset == ProgressionPreset.CUSTOM)
+                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                        else Modifier,
+                        onClick = { showCustomConfig = true; showMenu = false })
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    DropdownMenuItem(text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) }, onClick = { showDeleteConfirm = true; showMenu = false })
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Delete Exercise",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = { showDeleteConfirm = true; showMenu = false })
                 }
             }
         }
-    )  {
+        // Efter: ProgramBuilderScreen.kt (ExerciseGridRow content-lambda)
+    ) {
         Column(
             modifier = Modifier.padding(end = 8.dp)
         ) {
@@ -955,6 +1146,11 @@ fun ExerciseGridRow(
             slot.brand?.takeIf { it.isNotBlank() }?.let { brand ->
                 RowSubtitle(text = brand)
             }
+            // STRATEGY-LINE: read-only progression status as its own line (Q2 = separated,
+            // preserves K13 brand-as-RowSubtitle cross-screen consistency). Always visible
+            // (Q3). Not clickable — switching strategy is via the trailing MoreVert menu,
+            // which removes the under-training mis-tap risk the old button carried.
+            RowProgressionTag(icon = progressionIcon, label = progressionLabel)
         }
     }
 
@@ -1023,11 +1219,15 @@ fun GridCell(
             .clickable { onClick() }
             .pointerInput(Unit) {
                 if (updatedOnSwipeStep == null) return@pointerInput
-                detectVerticalDragGestures(
-                    onDragStart = { totalDrag = 0f; lastStep = 0 },
-                    onVerticalDrag = { change, dragAmount ->
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        totalDrag = 0f
+                        lastStep = 0
+                    },
+                    onDrag = { change, dragAmount ->
                         change.consume()
-                        totalDrag += dragAmount
+                        totalDrag += dragAmount.y
                         val steps = (-totalDrag / dragStepThresholdPx).toInt()
                         if (steps != lastStep) {
                             val delta = steps - lastStep
@@ -1122,14 +1322,13 @@ fun ProgramPeriodizationSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BlockType.entries.forEach { type ->
-                        FilterChip(
+                        IronLogFilterChip(
                             selected = selectedBlockType == type,
                             onClick = {
                                 selectedBlockType = type
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             },
-                            label = { Text(type.displayName, fontWeight = FontWeight.Bold) },
-                            colors = ironLogChipColors()
+                            label = { Text(type.displayName, fontWeight = FontWeight.Bold) }
                         )
                     }
                 }

@@ -1,6 +1,7 @@
 // Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialSectionCard.kt
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 
 @Composable
@@ -28,9 +31,11 @@ internal fun IndustrialSectionCard(
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+// Efter: ui/components/IndustrialSectionCard.kt  (+ imports, se K7)
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, CardHairline), // P4: closure-kant (K23 v7.8)
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -48,7 +53,7 @@ internal fun IndustrialSectionCard(
                         .fillMaxWidth()
                         .then(
                             if (onHeaderClick != null) Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = SecondaryActionHeight) // K14: 48dp touch-target for accordions
                                 .clickable { onHeaderClick() }
                             else Modifier
                         )
@@ -56,7 +61,7 @@ internal fun IndustrialSectionCard(
                     Text(
                         title,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )

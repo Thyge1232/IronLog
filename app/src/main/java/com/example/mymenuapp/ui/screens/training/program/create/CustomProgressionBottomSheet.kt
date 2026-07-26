@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -155,7 +156,7 @@ fun CustomProgressionBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                         RPE_PRESETS.forEach { rpe ->
-                            FilterChip(
+                            IronLogFilterChip(
                                 selected = strategy.targetRpe == rpe,
                                 onClick = { strategy = strategy.copy(targetRpe = rpe) },
                                 label = {
@@ -164,8 +165,7 @@ fun CustomProgressionBottomSheet(
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = DataFontFamily
                                     )
-                                },
-                                colors = ironLogChipColors()
+                                }
                             )
                         }
                 }
@@ -225,7 +225,7 @@ fun CustomProgressionBottomSheet(
                     ) {
 // Efter — backoff
                         BACKOFF_PRESETS.forEach { pct ->
-                            FilterChip(
+                            IronLogFilterChip(
                                 selected = strategy.backoffPercentage == pct,
                                 onClick = { strategy = strategy.copy(backoffPercentage = pct) },
                                 label = {
@@ -234,8 +234,7 @@ fun CustomProgressionBottomSheet(
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = DataFontFamily
                                     )
-                                },
-                                colors = ironLogChipColors()
+                                }
                             )
                         }
                     }

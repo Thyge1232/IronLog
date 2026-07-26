@@ -39,6 +39,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -67,7 +68,6 @@ data class AnalyticsUiState(
     val errorMessage: String? = null,
     val hasFatigueData: Boolean = false,
     val historicalPR: Double? = null
-
 )
 
 data class ExerciseOption(
@@ -143,10 +143,10 @@ class AnalyticsViewModel @Inject constructor(
         LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     )
     private val _muscleTargets = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
+    private val _activeBlockType = MutableStateFlow<BlockType?>(null)
 
 
     init {
-        // Opsætning af reaktive pipelines (disse lytter automatisk fremover)
         loadAvailableExercises()
         setupExerciseFilterFlow()
         setupInsightsFlow()
@@ -154,21 +154,23 @@ class AnalyticsViewModel @Inject constructor(
         setupVolumeChartFlow()
         setupOneRMChartFlow()
         setupFatigueChartFlow()
+// Efter:
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow(),
                 trainingProgramRepository.getActiveProgramFlow()
             ) { baselineMap, program ->
-                val multiplier = program?.let {
-                    BlockType.fromString(it.blockType)
-                        .weekConfig(it.weekInBlock.coerceAtLeast(1))
-                        .volumeMultiplier
-                } ?: 1.0f
-                MuscleGroup.entries.associateWith { muscle ->
+                val blockType = program?.let { BlockType.fromString(it.blockType) }
+                val multiplier = blockType
+                    ?.weekConfig(program?.weekInBlock?.coerceAtLeast(1) ?: 1)
+                    ?.volumeMultiplier ?: 1.0f
+                val targets = MuscleGroup.entries.associateWith { muscle ->
                     val baseline = baselineMap[muscle] ?: getDefaultTarget(muscle)
                     (baseline * multiplier).roundToInt().coerceIn(2, 36)
                 }
-            }.collect { effectiveTargets ->
+                blockType to targets
+            }.collect { (blockType, effectiveTargets) ->
+                _activeBlockType.value = blockType
                 _muscleTargets.value = effectiveTargets
             }
         }
@@ -567,7 +569,8 @@ class AnalyticsViewModel @Inject constructor(
                     isHighVolume = comparison.previousVolume > 0 &&
                             comparison.currentVolume > (comparison.previousVolume * 1.2),
                     oneRMChangeKg = comparison.oneRMChange.toFloat(),
-                    weeks = period.weeks
+                    weeks = period.weeks,
+                    blockType = _activeBlockType.value
                 )
 
 
@@ -597,15 +600,20 @@ class AnalyticsViewModel @Inject constructor(
     }
 
 
+    // Efter:
     private fun generateMotivationalText(
         stagnation: StagnationStatus,
         volumeChange: Float,
         isHighVolume: Boolean,
         oneRMChangeKg: Float,
-        weeks: Int
+        weeks: Int,
+        blockType: BlockType?
     ): String {
         val kg = String.format(Locale.US, "%+.1f", oneRMChangeKg) + "kg"
         val vol = String.format(Locale.US, "%+.0f", volumeChange) + "%"
+        // In a high-volume accumulation block a transient 1RM dip is expected
+        // (Banister fitness-fatigue) — don't alarm the lifter as if it were a true regression.
+        val inHighVolumeBlock = blockType == BlockType.ACCUMULATION && isHighVolume
         return when (stagnation) {
             StagnationStatus.PROGRESSING ->
                 if (volumeChange > 10) "1RM $kg over ${weeks}w on high volume ($vol). Hold the line."
@@ -614,9 +622,15 @@ class AnalyticsViewModel @Inject constructor(
                 if (isHighVolume) "1RM flat ($kg) despite $vol volume. Consider a deload."
                 else "1RM flat ($kg) over ${weeks}w. Add volume or refine technique."
             StagnationStatus.SLOWING ->
-                "1RM $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
+                if (inHighVolumeBlock)
+                    "1RM $kg over ${weeks}w ($vol volume) — slowing is expected in a high-volume block. Hold unless fatigue stays high after a deload."
+                else
+                    "1RM $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
             StagnationStatus.REGRESSING ->
-                "1RM $kg over ${weeks}w with high fatigue. Deload recommended."
+                if (inHighVolumeBlock)
+                    "1RM $kg over ${weeks}w with high fatigue — a transient dip is common late-accumulation. A deload week should restore it."
+                else
+                    "1RM $kg over ${weeks}w with high fatigue. Deload recommended."
             StagnationStatus.NO_DATA, StagnationStatus.INSUFFICIENT_DATA ->
                 "Not enough data yet — keep logging ~2 weeks on this lift."
         }

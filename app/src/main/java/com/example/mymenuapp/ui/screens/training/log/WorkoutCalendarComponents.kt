@@ -118,7 +118,7 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 .fillMaxWidth()
                 .then(
                     if (!fitsWithoutScroll) Modifier
-                        .horizontalFadeEdges(MaterialTheme.colorScheme.surface) // U2: FØR scroll; surface = parent-container
+                        .horizontalFadeEdges(MaterialTheme.colorScheme.surface)
                         .horizontalScroll(scrollState)
                     else Modifier
                 )

@@ -266,8 +266,70 @@ val DialogPadding = 24.dp
 val EmptyStatePadding = 32.dp
 val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
+// Efter: ui/theme/Theme.kt
 val AccentBarWidth = 4.dp
 val RowPaddingCompact = 8.dp
+
+// P4 (SSOT v7.8): hairline-kant til formular-sektioner (IndustrialSectionCard).
+// Løser Gestalt-closure i light mode hvor surfaceVariant (#F3F4F6) smelter sammen
+// med background (#E5E7EB). Genbruger eksisterende palette-tokens (ingen opfundne
+// hex). JUSTÉRBAR: peg på outline (#D1D5DB) for mildere/svagere kant, på DarkGray
+// (#4B5563) for hårdere. AA 3:1 er UMULIG mod nuværende light-baggrund uden hård
+// ramme eller mørkere baggrund = palette-redesign, ikke kode-fix (S5 device-verify).
+val CardHairlineLight = MediumGray     // #9CA3AF ≈ 2.1:1 mod background (synlig, ikke hård)
+val CardHairlineDark = GraphiteLight   // #4B5563 (synlig på mørkt surfaceVariant)
+// Efter: app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt  (tilføj UMIDDELBART EFTER CardHairline-blokken)
+val CardHairline: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) CardHairlineDark else CardHairlineLight
+// K12 fatigue-threshold tokens, mode-aware (same mechanism as `error` / `CardHairline`).
+// Bind color to VALUE (3% / 7%), consumed by BOTH legend dots and plot lines from this
+// single source so they can never diverge again (closes #1 hue-mismatch). Dark reuses the
+// raw signal colors (8-9:1 on dark surface). Light uses 700-shades for AA on the white card
+// (SignalYellow/SignalAmber are ~2:1 on white = invisible as thin lines / small dots), same
+// dark-palette convention as heatColor's 0xFFA16207. The two light shades stay hue-distinct
+// (olive-yellow vs rust-orange) so 3% and 7% remain separable by color, not only by position.
+val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
+val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)
+val FatigueThreshold3: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalYellow else FatigueThreshold3Light
+val FatigueThreshold7: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalAmber else FatigueThreshold7Light
+
+// Efter: ui/theme/Theme.kt  — append after CardHairline (full on-tint SSOT)
+// K12 extension (SSOT): a signal-colored FOREGROUND (text OR icon) sitting on
+// its own signal-tint container must use these theme-aware "on-tint" shades,
+// never the raw signal val. Raw signal foreground on a 12-15% signal tint fails
+// WCAG — text AA 4.5:1 AND icon non-text 3:1 — because foreground and
+// background share a hue (measured: raw SignalGreen text on green-15% tint ≈
+// 2.8:1 light; raw icon on green-12% tint ≈ 2.9:1). Light = signal-800s, dark =
+// signal-400s: hue (scan-ability) preserved, contrast cleared both themes.
+// Container tints stay RAW signal (.copy(alpha)) — ONLY the foreground migrates.
+// Consumed by TokenTierBar (FIX 1) + ReadinessSynthesisBadge / CoachCornerCard /
+// PostSessionFlash delta badge (FIX 1b).
+val SignalGreenOnTintLight  = Color(0xFF166534) // green-800
+val SignalGreenOnTintDark   = Color(0xFF4ADE80) // green-400
+val SignalAmberOnTintLight  = Color(0xFF92400E) // amber-800
+val SignalAmberOnTintDark   = Color(0xFFFBBF24) // amber-400
+val SignalOrangeOnTintLight = Color(0xFF9A3412) // orange-800
+val SignalOrangeOnTintDark  = Color(0xFFFB923C) // orange-400
+val SignalRedOnTintLight    = Color(0xFF991B1B) // red-800   (NEW in 1b)
+val SignalRedOnTintDark     = Color(0xFFF87171) // red-400   (NEW in 1b)
+val SignalGreenOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalGreenOnTintDark else SignalGreenOnTintLight
+val SignalAmberOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalAmberOnTintDark else SignalAmberOnTintLight
+val SignalOrangeOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalOrangeOnTintDark else SignalOrangeOnTintLight
+val SignalRedOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalRedOnTintDark else SignalRedOnTintLight
+
 
 // ═════════════════════════════════════════════════════════════════
 // MAIN THEME

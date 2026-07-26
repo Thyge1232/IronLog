@@ -36,7 +36,7 @@ internal fun <T> FlowChipGroup(
         items.forEach { item ->
             val isSelected = selected.contains(item)
             val label = item.toString().replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
-            FilterChip(
+            IronLogFilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
                 leadingIcon = if (multiSelect) {
@@ -54,8 +54,7 @@ internal fun <T> FlowChipGroup(
                 } else {
                     null
                 },
-                label = { Text(label) },
-                colors = ironLogChipColors()
+                label = { Text(label) }
             )
         }
     }

@@ -111,7 +111,7 @@ fun CompactIndustrialTopBar(
                                     lineHeight = 12.sp
                                 ),
                                 color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

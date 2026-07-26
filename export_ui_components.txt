@@ -6,6 +6,7 @@
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\ChipColors.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.CardHairline
 ================================================================================
 // Efter (korrigeret)
 package com.example.mymenuapp.ui.components
@@ -18,6 +19,26 @@ internal fun ironLogChipColors(): SelectableChipColors =
         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
+
+@Composable
+internal fun IronLogFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: @Composable (() -> Unit)? = null
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
+        leadingIcon = leadingIcon,
+        colors = ironLogChipColors(),
+        border = if (selected) null else BorderStroke(1.dp, CardHairline)
+    )
+}
+
 
 @Composable
 internal fun ironLogAssistChipColors(): ChipColors =
@@ -116,7 +137,7 @@ fun CompactIndustrialTopBar(
                                     lineHeight = 12.sp
                                 ),
                                 color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -307,7 +328,7 @@ internal fun <T> FlowChipGroup(
         items.forEach { item ->
             val isSelected = selected.contains(item)
             val label = item.toString().replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
-            FilterChip(
+            IronLogFilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
                 leadingIcon = if (multiSelect) {
@@ -325,8 +346,7 @@ internal fun <T> FlowChipGroup(
                 } else {
                     null
                 },
-                label = { Text(label) },
-                colors = ironLogChipColors()
+                label = { Text(label) }
             )
         }
     }
@@ -370,19 +390,17 @@ internal fun IncrementSelector(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         INCREMENT_PRESETS.forEach { inc ->
-            FilterChip(
+            IronLogFilterChip(
                 selected = kotlin.math.abs(value - inc) < 0.001f,
                 onClick = { onValueChange(inc) },
-                label = { Text("${fmtInc(inc)} kg") },
-                colors = ironLogChipColors()
+                label = { Text("${fmtInc(inc)} kg") }
             )
         }
         if (!hasPresetMatch) {
-            FilterChip(
+            IronLogFilterChip(
                 selected = true,
                 onClick = {},
-                label = { Text("${fmtInc(value)} kg") },
-                colors = ironLogChipColors()
+                label = { Text("${fmtInc(value)} kg") }
             )
         }
     }
@@ -390,6 +408,7 @@ internal fun IncrementSelector(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IndustrialSectionCard.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.CardHairline, com.example.mymenuapp.ui.theme.SecondaryActionHeight
 ================================================================================
 // Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialSectionCard.kt
 package com.example.mymenuapp.ui.components
@@ -404,9 +423,11 @@ internal fun IndustrialSectionCard(
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+// Efter: ui/components/IndustrialSectionCard.kt  (+ imports, se K7)
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, CardHairline), // P4: closure-kant (K23 v7.8)
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -424,7 +445,7 @@ internal fun IndustrialSectionCard(
                         .fillMaxWidth()
                         .then(
                             if (onHeaderClick != null) Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = SecondaryActionHeight) // K14: 48dp touch-target for accordions
                                 .clickable { onHeaderClick() }
                             else Modifier
                         )
@@ -432,7 +453,7 @@ internal fun IndustrialSectionCard(
                     Text(
                         title,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
@@ -622,8 +643,8 @@ internal fun IronLogRow(
 @Composable
 internal fun IronLogGroupHeader(
     modifier: Modifier = Modifier,
-    uppercaseLabel: Boolean = false,        // true = "QUADS"/"ACTIVE"; false = navngiven gruppe
-    title: String = "",                     // bruges når content == null
+    uppercaseLabel: Boolean = false,
+    title: String = "",
     count: Int? = null,
     expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
     tonal: Boolean = true,                  // false = transparent + divider (nestede gruppe-headers, K13-hierarki)
@@ -641,7 +662,7 @@ internal fun IronLogGroupHeader(
     val resolvedColor = explicitColor
         ?: if (tonal) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
     val resolvedElevation = when {
-        explicitColor != null -> 0.dp        // explicit override = rå farve uden tonal tint (K23 log-header)
+        explicitColor != null -> 0.dp
         tonal -> 2.dp
         else -> 0.dp
     }

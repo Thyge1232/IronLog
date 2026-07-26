@@ -165,6 +165,7 @@ private fun DateStripItem(
                     fontWeight = if (isSelected || isToday) FontWeight.Black else FontWeight.Bold,
                     lineHeight = 16.sp
                 )
+// Efter: samme sted
                 if (dayTypeLabel != null) {
                     Text(
                         text = dayTypeLabel.take(5).uppercase(),
@@ -173,6 +174,18 @@ private fun DateStripItem(
                         maxLines = 1,
                         fontWeight = FontWeight.Bold,
                         overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    // REVIEW-03: explicit neutral empty-marker so a blank day reads as
+                    // intentional "no session", not a render glitch. NOT a REST/OFF claim —
+                    // the app has no calendar-anchored program model to derive that
+                    // truthfully (would fabricate semantics, K10). Also locks a stable
+                    // 3-line rhythm across the strip (matches filled days in screenshot).
+                    Text(
+                        text = "—",
+                        style = IronLogLabelMicro,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        maxLines = 1
                     )
                 }
             }

@@ -68,7 +68,6 @@ fun TrainingProgramNavHost(
                         }
                     }
             }
-
             WorkoutCalendarScreen(
                 initialDate = LocalDate.now(),
                 viewModel = viewModel,

@@ -1,4 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
@@ -73,23 +76,24 @@ fun WorkoutSessionScreen(
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
     onDeleteWorkout: () -> Unit,
+    setsEditable: Boolean = false,
     showSwipeHint: Boolean,
     onDismissSwipeHint: () -> Unit,
     expandedStates: SnapshotStateMap<String, Boolean>,
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     val hasAnyCompletedSet = remember(pageState.exercises) {
         pageState.exercises.flatMap { it.sets }.any { it.isCompleted }
     }
     LaunchedEffect(hasAnyCompletedSet) {
-        if (hasAnyCompletedSet) onDismissSwipeHint()   // 🔒 global lås: én gang per besøg, aldrig genopstå
+        if (hasAnyCompletedSet) onDismissSwipeHint()
     }
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isReadOnly = pageState.workout?.isCompleted == true
-
     val lazyListState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
@@ -150,22 +154,6 @@ fun WorkoutSessionScreen(
         }
     }
 
-    LaunchedEffect(activeFocusTarget) {
-        val target = activeFocusTarget ?: return@LaunchedEffect
-        if (activeInput != null) return@LaunchedEffect
-        val targetClientId = exercises.find { it.exercise.id == target.exerciseId }?.clientId
-        if (targetClientId != null && expandedStates[targetClientId] != true) {
-            expandedStates[targetClientId] = true
-        }
-        val index = withTimeoutOrNull(300L) {
-            snapshotFlow { exercises.indexOfFirst { it.exercise.id == target.exerciseId } }
-                .first { it != -1 }
-        }
-        if (index != null && !lazyListState.isScrollInProgress) {
-            lazyListState.animateScrollToItem(index, scrollOffset = focusScrollOffsetPx)
-        }
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
         when {
             pageState.exercises.isEmpty() && pageState.isLoading -> Box(Modifier.fillMaxSize())
@@ -173,6 +161,7 @@ fun WorkoutSessionScreen(
                 date = pageState.date,
                 onAction = onEmptyAction
             )
+
             else -> {
                 SwipeHintBanner(
                     visible = showSwipeHint && !hasAnyCompletedSet && pageState.exercises.any { ex -> ex.sets.any { !it.isCompleted } },
@@ -187,12 +176,15 @@ fun WorkoutSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
+
                         val currentItem = exerciseLookup[item.clientId] ?: item
                         val clientId = currentItem.clientId
                         val exerciseId = currentItem.exercise.id
                         val isExpanded = expandedStates[clientId] ?: false
 
-                        ReorderableItem(reorderState, key = item.clientId) { isDragging ->
+                        ReorderableItem(reorderState, key = item.clientId) { isDragging ->                            LaunchedEffect(isDragging) {
+                                if (isDragging) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
                             ExerciseGridCard(
                                 item = currentItem,
                                 isExpanded = isExpanded,
@@ -220,7 +212,8 @@ fun WorkoutSessionScreen(
                                 },
                                 dragHandleModifier = if (isReadOnly) Modifier else Modifier.draggableHandle(),
                                 isDragging = isDragging,
-                                isReadOnly = isReadOnly
+                                isReadOnly = isReadOnly,
+                                setsEditable = setsEditable
                             )
 
                         }
@@ -229,9 +222,15 @@ fun WorkoutSessionScreen(
                         item(key = "add_exercise_button") {
                             TextButton(
                                 onClick = onAddExercise,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(8.dp))
                                 Text("Add Exercise")
                             }
@@ -259,7 +258,12 @@ fun WorkoutSessionScreen(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
+
+            dismissButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                }) { Text("Cancel") }
+            }
         )
     }
 }

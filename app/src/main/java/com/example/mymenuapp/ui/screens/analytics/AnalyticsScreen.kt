@@ -3,7 +3,7 @@ package com.example.mymenuapp.ui.screens.analytics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,17 +75,20 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.MetaBadges
-import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.theme.ChartLine
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.FatigueThreshold3
+import com.example.mymenuapp.ui.theme.FatigueThreshold7
 import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalGreen
+import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.SignalOrange
-import com.example.mymenuapp.ui.theme.SignalYellow
+import com.example.mymenuapp.ui.theme.SignalOrangeOnTint
+import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
@@ -192,20 +194,11 @@ fun AnalyticsScreen(
                 )
             }
             item {
-                MuscleHeatmapSection(
-                    title = if (uiState.muscleHeatmapIsCurrentWeek) "Muscle Balance (This Week)"
-                    else "Muscle Balance (Last Week)",
-                    entries = uiState.muscleHeatmap,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            item {
                 CoachCornerCard(
                     stagnationStatus = uiState.stagnationStatus,
                     motivationalText = uiState.motivationalText,
                     exerciseName = selectedExerciseName,
+                    periodLabel = uiState.selectedPeriod.label,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
@@ -232,6 +225,7 @@ fun AnalyticsScreen(
                         .padding(horizontal = ScreenPadding)
                 )
             }
+// Efter: AnalyticsScreen.kt → heatmap genindsat som sidste item (global kontekst nederst, #3+#4)
             item {
                 VolumeCard(
                     uiState = uiState,
@@ -241,7 +235,16 @@ fun AnalyticsScreen(
                         .padding(horizontal = ScreenPadding)
                 )
             }
-
+            item {
+                MuscleHeatmapSection(
+                    title = if (uiState.muscleHeatmapIsCurrentWeek) "Whole-Body Balance (This Week)"
+                    else "Whole-Body Balance (Last Week)",
+                    entries = uiState.muscleHeatmap,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
+                )
+            }
         }
     }
 }
@@ -284,11 +287,17 @@ private fun ReadinessSynthesisBadge(
             )
         }
     }
-    val resolvedColor = when (color) {
+    val resolvedColor = when (color) {                 // container tint: RAW signal (unchanged)
         "ERROR" -> MaterialTheme.colorScheme.error
         "WARN" -> SignalOrange
         "GOOD" -> SignalGreen
         else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val resolvedFg = when (color) {                    // FIX 1b: icon+text on tint = on-tint (AA)
+        "ERROR" -> SignalRedOnTint
+        "WARN" -> SignalOrangeOnTint
+        "GOOD" -> SignalGreenOnTint
+        else -> MaterialTheme.colorScheme.onSurfaceVariant   // neutral tint: unchanged (already passes)
     }
     val resolvedIcon = when (icon) {
         "DOWN" -> Icons.AutoMirrored.Filled.TrendingDown
@@ -315,13 +324,13 @@ private fun ReadinessSynthesisBadge(
             ) {
                 Icon(
                     resolvedIcon, contentDescription = null,
-                    tint = resolvedColor, modifier = Modifier.size(22.dp)
+                    tint = resolvedFg, modifier = Modifier.size(22.dp)
                 )
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = resolvedColor,
+                    color = resolvedFg,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -382,6 +391,8 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
                     value = volText,
                     sublabel = baseLabel,
                     color = when {
+
+                        kpiData.fatiguePercent > 7f -> MaterialTheme.colorScheme.onSurface
                         kpiData.volumeChangePercent > 5 -> SignalGreen
                         kpiData.volumeChangePercent < -5 -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
@@ -408,11 +419,14 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
                         else -> "Fatigue ▼"
                     },
                     value = fatigueText,
+
+                    sublabel = "vs PR",
                     color = when {
                         kpiData.fatiguePercent > 7f -> SignalOrange
                         kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
                         else -> SignalGreen
                     }
+
                 )
             }
         }
@@ -708,9 +722,8 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
             )
         }
     )
-    val isDark = isSystemInDarkTheme()
-    val yellowThresholdColor = if (isDark) SignalYellow else SignalAmber
-
+    val threshold3 = FatigueThreshold3
+    val threshold7 = FatigueThreshold7
     val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
 
     Card(
@@ -720,17 +733,6 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
-            if (!exerciseName.isNullOrBlank()) {
-                Text(
-                    text = exerciseName,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
             Text(
                 text = "Fatigue (%)",
                 style = MaterialTheme.typography.titleMedium
@@ -747,8 +749,8 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LegendItem(color = ChartLine, text = "Fatigue")
-                LegendItem(color = SignalYellow, text = "3%")
-                LegendItem(color = SignalAmber, text = "7%")
+                LegendItem(color = threshold3, text = "3%")
+                LegendItem(color = threshold7, text = "7%")
             }
             CartesianChartHost(
                 chart = rememberCartesianChart(
@@ -761,7 +763,7 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
                             ),
 
                             LineCartesianLayer.rememberLine(
-                                fill = LineCartesianLayer.LineFill.single(fill(yellowThresholdColor)),
+                                fill = LineCartesianLayer.LineFill.single(fill(threshold3)),
                                 stroke = LineCartesianLayer.LineStroke.dashed(
                                     thickness = 1.5.dp,
                                     dashLength = 4.dp,
@@ -769,13 +771,7 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
                                 )
                             ),
                             LineCartesianLayer.rememberLine(
-                                fill = LineCartesianLayer.LineFill.single(
-                                    fill(
-                                        SignalAmber.copy(
-                                            alpha = 0.7f
-                                        )
-                                    )
-                                ),
+                                fill = LineCartesianLayer.LineFill.single(fill(threshold7)),
                                 stroke = LineCartesianLayer.LineStroke.dashed(
                                     thickness = 1.dp,
                                     dashLength = 4.dp,
@@ -835,10 +831,16 @@ private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: Cartesian
                     (periodDays - 1).toDouble()
                 }
 
+            // Efter:
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
                 val maxVal = if (maxY <= 0.0) 1000.0 else maxY
-                return maxVal * 1.15
+                // Vico 2.1.3: VerticalAxis.ItemPlacer has no `aligned` (horizontal-only factory).
+                // Vertical axes tick via nice numbers, so we feed the default placer a *nice*
+                // range: snap the ceiling to a whole multiple of niceVolumeStep. That makes the
+                // built-in nice-tick algorithm land on round steps (1t/2t) instead of raw 0.7t.
+                val step = niceVolumeStep(maxVal.toFloat())
+                return Math.ceil(maxVal / step) * step
             }
         }
     }
@@ -956,6 +958,12 @@ private fun MuscleHeatmapSection(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Text(
+                text = "Hard sets vs weekly target · all muscles, ignores selected exercise",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             entries.forEach { entry ->
@@ -1008,14 +1016,22 @@ private fun CoachCornerCard(
     stagnationStatus: StagnationStatus,
     motivationalText: String,
     exerciseName: String? = null,
+    periodLabel: String,
     modifier: Modifier = Modifier
 ) {
-    val (statusColor, statusIcon) = when (stagnationStatus) {
+    val (statusColor, statusIcon) = when (stagnationStatus) {     // container tint: RAW (unchanged)
         StagnationStatus.PROGRESSING -> SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
         StagnationStatus.PLATEAU -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
         StagnationStatus.SLOWING -> SignalOrange to Icons.Default.Speed
         StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
         else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
+    }
+    val statusFg = when (stagnationStatus) {                      // FIX 1b: icon on tint = on-tint (3:1)
+        StagnationStatus.PROGRESSING -> SignalGreenOnTint
+        StagnationStatus.PLATEAU -> SignalOrangeOnTint
+        StagnationStatus.SLOWING -> SignalOrangeOnTint
+        StagnationStatus.REGRESSING -> SignalRedOnTint
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Card(
@@ -1041,7 +1057,7 @@ private fun CoachCornerCard(
 
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Last 2 weeks",
+                    periodLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1060,7 +1076,7 @@ private fun CoachCornerCard(
                     Icon(
                         statusIcon,
                         contentDescription = null,
-                        tint = statusColor,
+                        tint = statusFg,
                         modifier = Modifier.size(28.dp)
                     )
                     Text(
@@ -1097,11 +1113,10 @@ private fun PeriodSelector(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             periods.forEach { (period, label) ->
-                FilterChip(
+                IronLogFilterChip(
                     selected = selected == period,
                     onClick = { onSelect(period) },
-                    label = { Text(label) },
-                    colors = ironLogChipColors()
+                    label = { Text(label) }
                 )
             }
         }
@@ -1272,11 +1287,29 @@ private fun AnalyticsExercisePickerSheet(
                                     vertical = 8.dp
                                 )
                             ) {
-                                Text(
-                                    text = ex.name, style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis
-                                )
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text(
+                                        text = ex.name, style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSelected) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .border(1.5.dp, MaterialTheme.colorScheme.onPrimaryContainer, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape)
+                                            )
+                                        }
+                                    }
+                                }
                                 Spacer(Modifier.weight(1f))
                                 Row(
                                     modifier = Modifier
@@ -1427,6 +1460,15 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+private fun niceVolumeStep(maxRaw: Float): Double {
+    if (maxRaw <= 0f) return 1000.0
+    val target = maxRaw * 1.15 / 6.0
+    val pow = Math.pow(10.0, Math.floor(Math.log10(target)))
+    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0)
+        .firstOrNull { it * pow >= target } ?: 10.0
+    return step * pow
 }
 
 private fun heatColor(intensity: Float, emptyColor: Color): Color {

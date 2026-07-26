@@ -26,7 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,8 +57,8 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.fmtInc
-import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -95,6 +94,13 @@ fun EditExerciseScreen(
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
     val canSave = uiState.name.isNotBlank() && uiState.primaryMuscle != null && !uiState.isSaving
+    val missingLabel = remember(uiState.name, uiState.primaryMuscle) {
+        val missing = buildList {
+            if (uiState.name.isBlank()) add("Name")
+            if (uiState.primaryMuscle == null) add("Primary Muscle")
+        }
+        if (missing.isEmpty()) null else "Required: ${missing.joinToString(", ")}"
+    }
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
     if (uiState.showDiscardDialog) {
         AlertDialog(
@@ -129,20 +135,30 @@ fun EditExerciseScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp
             ) {
-                Button(
-                    onClick = { viewModel.saveExercise() },
-                    enabled = canSave,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(BottomBarPadding)
-                        .height(PrimaryActionHeight),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Text(
-                        "SAVE EXERCISE",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                Column {
+                    if (!uiState.isSaving && missingLabel != null) {
+                        Text(
+                            text = missingLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        )
+                    }
+                    Button(
+                        onClick = { viewModel.saveExercise() },
+                        enabled = canSave,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(BottomBarPadding)
+                            .height(PrimaryActionHeight),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Text(
+                            "SAVE EXERCISE",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
@@ -202,11 +218,10 @@ fun EditExerciseScreen(
                         ) {
                             MuscleGroup.entries.forEach { muscle ->
                                 val label = muscle.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
-                                FilterChip(
+                                IronLogFilterChip(
                                     selected = uiState.primaryMuscle == muscle,
                                     onClick = { viewModel.setPrimaryMuscle(muscle) },
-                                    label = { Text(label) },
-                                    colors = ironLogChipColors()
+                                    label = { Text(label) }
                                 )
                             }
                         }
@@ -266,11 +281,11 @@ fun EditExerciseScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(brandPresets.toList(), key = { it }) { brand ->
-                                    FilterChip(
+
+                                    IronLogFilterChip(
                                         selected = brand.equals(uiState.brand, ignoreCase = true),
                                         onClick = { viewModel.setBrand(brand) },
-                                        label = { Text(brand) },
-                                        colors = ironLogChipColors()
+                                        label = { Text(brand) }
                                     )
                                 }
                             }

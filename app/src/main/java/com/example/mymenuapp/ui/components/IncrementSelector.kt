@@ -26,19 +26,17 @@ internal fun IncrementSelector(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         INCREMENT_PRESETS.forEach { inc ->
-            FilterChip(
+            IronLogFilterChip(
                 selected = kotlin.math.abs(value - inc) < 0.001f,
                 onClick = { onValueChange(inc) },
-                label = { Text("${fmtInc(inc)} kg") },
-                colors = ironLogChipColors()
+                label = { Text("${fmtInc(inc)} kg") }
             )
         }
         if (!hasPresetMatch) {
-            FilterChip(
+            IronLogFilterChip(
                 selected = true,
                 onClick = {},
-                label = { Text("${fmtInc(value)} kg") },
-                colors = ironLogChipColors()
+                label = { Text("${fmtInc(value)} kg") }
             )
         }
     }

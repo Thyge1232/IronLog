@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -42,9 +43,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -79,13 +80,13 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
-import com.example.mymenuapp.ui.components.RowIncrementBadge
+import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
-import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
@@ -233,6 +234,13 @@ fun ExerciseLibraryScreen(
                             )
                         },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                }
+                            }
+                        },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -249,20 +257,20 @@ fun ExerciseLibraryScreen(
                                     .scrollAwareFadeEdges(
                                         MaterialTheme.colorScheme.surfaceVariant,
                                         muscleCanLeft,
-                                        muscleCanRight
+                                        muscleCanRight,
+                                        fadeFraction = 0.12f
                                     ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 item {
-                                    FilterChip(
+                                    IronLogFilterChip(
                                         selected = uiState.filterMuscle == null,
                                         onClick = { viewModel.setMuscleFilter(null) },
-                                        label = { Text("All") },
-                                        colors = ironLogChipColors()
+                                        label = { Text("All") }
                                     )
                                 }
                                 items(MuscleGroup.entries.toList()) { muscle ->
-                                    FilterChip(
+                                    IronLogFilterChip(
                                         selected = uiState.filterMuscle == muscle,
                                         onClick = {
                                             val newFilter =
@@ -273,8 +281,7 @@ fun ExerciseLibraryScreen(
                                             Text(
                                                 muscle.name.replace("_", " ").lowercase()
                                                     .replaceFirstChar { it.uppercase() })
-                                        },
-                                        colors = ironLogChipColors()
+                                        }
                                     )
                                 }
                             }
@@ -289,30 +296,29 @@ fun ExerciseLibraryScreen(
                                     .scrollAwareFadeEdges(
                                         MaterialTheme.colorScheme.surfaceVariant,
                                         equipCanLeft,
-                                        equipCanRight
+                                        equipCanRight,
+                                        fadeFraction = 0.12f
                                     ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 item {
-                                    FilterChip(
+                                    IronLogFilterChip(
                                         selected = uiState.filterEquipmentType == null,
                                         onClick = { viewModel.setEquipmentTypeFilter(null) },
-                                        label = { Text("All") },
-                                        colors = ironLogChipColors()
+                                        label = { Text("All") }
                                     )
                                 }
                                 items(EquipmentType.entries.toList()) { equip ->
                                     val label = equip.name.replace("_", " ").lowercase()
                                         .replaceFirstChar { it.uppercase() }
-                                    FilterChip(
+                                    IronLogFilterChip(
                                         selected = uiState.filterEquipmentType == equip,
                                         onClick = {
                                             val newFilter =
                                                 if (uiState.filterEquipmentType == equip) null else equip
                                             viewModel.setEquipmentTypeFilter(newFilter)
                                         },
-                                        label = { Text(label) },
-                                        colors = ironLogChipColors()
+                                        label = { Text(label) }
                                     )
                                 }
                             }
@@ -493,8 +499,16 @@ fun ExerciseGroupHeaderRow(
     IronLogGroupHeader(
         modifier = modifier,
         tonal = false,                       // K13: nested gruppe-header lettere end muscle-header (ingen dobbelt-bånding)
-        expanded = isExpanded,               // RowChevron rotate-animation (var Up/Down-swap)
+        expanded = null,                     // slår primitive'ens auto-chevron fra — chevron leveres i trailing (LIB-FLUGT)
         onClick = onClick,
+        trailing = {
+            Box(                                   // width (ikke size) → 48dp bred, 20dp høj = 0 højde-Δ
+                modifier = Modifier.width(48.dp),  // samme boks-bredde som RowTrailingIconButton → chevron-center = MoreVert-center
+                contentAlignment = Alignment.Center
+            ) {
+                RowChevron(isExpanded)             // rotate-animation bevaret
+            }
+        },
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isFavorite) {
@@ -611,15 +625,14 @@ fun ExerciseLibraryRow(
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
         leading = {
             if (selectionMode) {
-                SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)  // genbrug C3/C4 (U3/U24)
+                SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
                 Spacer(Modifier.width(12.dp))
             }
         },
-        trailing = {
-            RowIncrementBadge(meta.exercise.preferredIncrementKg)   // SSOT increment-badge (var inline Surface)
-            if (!selectionMode) {
-                Box {                                               // S4: anchor-Box + DropdownMenu flyttet med ind i slot
-                    RowTrailingIconButton(                          // K14: 48dp touch, 20dp ikon (var 40dp/18dp)
+                trailing = {
+                    if (!selectionMode) {
+                Box {
+                    RowTrailingIconButton(
                         onClick = { showRowMenu = true },
                         icon = Icons.Default.MoreVert,
                         contentDescription = "More options"

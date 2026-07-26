@@ -1,6 +1,7 @@
 package com.example.mymenuapp.nav
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -8,27 +9,32 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +70,6 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.util.Locale
@@ -123,20 +128,47 @@ fun IronLogScaffold(navController: NavHostController) {
     }
     val builderViewModel: ProgramBuilderViewModel? =
         builderEntry?.let { hiltViewModel<ProgramBuilderViewModel>(it) }
-    val builderNavFlow = remember(builderViewModel) {
-        builderViewModel?.uiState?.map { it.expandedDayId != null } ?: flowOf(false)
+    val builderNavHiddenFlow = remember(builderViewModel) {
+        builderViewModel?.uiState?.map { it.expandedDayId != null || it.isEditMode }
+            ?: flowOf(false)
     }
-    val builderExpanded by builderNavFlow.collectAsStateWithLifecycle(initialValue = false)
+    val builderNavHidden by builderNavHiddenFlow.collectAsStateWithLifecycle(initialValue = false)
     val isOnEditExercise = currentDestination?.hierarchy?.any {
         it.hasRoute(Screen.EditExercise::class)
     } == true
     val showBottomBar = when {
         isOnEditExercise -> false
-        isOnBuilderGraph -> !builderExpanded
+        isOnBuilderGraph -> !builderNavHidden
         else -> logNavVisible
     }
-    var showTopBarMenu by remember { mutableStateOf(false) }
 
+
+    val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
+        .collectAsStateWithLifecycle(initialValue = TimerState())
+    val timerBarVisible = logViewModel != null && timerState.isRunning
+// Efter: samme sted
+    var showTopBarMenu by remember { mutableStateOf(false) }
+    var showEditConfirm by remember { mutableStateOf(false) }
+    if (showEditConfirm) {
+        AlertDialog(
+            onDismissRequest = { showEditConfirm = false },
+            title = { Text("Edit finished session?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are NOT recalculated."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    logViewModel?.setEditCompletedSession(true)
+                    showEditConfirm = false
+                }) { Text("EDIT", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditConfirm = false }) { Text("CANCEL") }
+            }
+        )
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -145,22 +177,21 @@ fun IronLogScaffold(navController: NavHostController) {
 
                 val topTitle: String
                 val topSubtitle: String?
+                val editingTag = if (scaffoldState.isEditingCompletedSession) " · EDITING" else ""
                 when {
                     periodization == null -> {
                         topTitle = "WORKOUT"
-                        topSubtitle = null
+                        topSubtitle = if (scaffoldState.isEditingCompletedSession) "EDITING" else null
                     }
-
                     scaffoldState.hasActiveWorkout -> {
                         topTitle = periodization.programName
                         topSubtitle =
                             "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}"
                     }
-
                     else -> {
                         topTitle = periodization.programName
                         topSubtitle =
-                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}"
+                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}$editingTag"
                     }
                 }
 
@@ -169,12 +200,6 @@ fun IronLogScaffold(navController: NavHostController) {
                     subtitle = topSubtitle,
                     actions = {
                         if (scaffoldState.hasActiveWorkout) {
-                            TimerChip(
-                                timerStateFlow = logViewModel.timerManager.timerState,
-                                onDurationSelected = onTimerDurationSelected,
-                                onAdd30s = onTimerAdd30,
-                                onSkip = onTimerSkip
-                            )
                             TextButton(
                                 onClick = onFinishClick,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
@@ -223,6 +248,31 @@ fun IronLogScaffold(navController: NavHostController) {
                                         showTopBarMenu = false; logViewModel.openTargetEditor()
                                     }
                                 )
+                                if (scaffoldState.isCurrentPageCompleted) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (scaffoldState.isEditingCompletedSession) "Done Editing" else "Edit Sets"
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                if (scaffoldState.isEditingCompletedSession) Icons.Default.Done else Icons.Default.Edit,
+                                                null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showTopBarMenu = false
+                                            if (scaffoldState.isEditingCompletedSession) {
+                                                logViewModel.setEditCompletedSession(false)
+                                            } else {
+                                                showEditConfirm = true
+                                            }
+                                        }
+                                    )
+                                }
                                 if (scaffoldState.hasActiveWorkout) {
                                     DropdownMenuItem(
                                         text = {
@@ -253,55 +303,65 @@ fun IronLogScaffold(navController: NavHostController) {
             }
         },
 
-                bottomBar = {
-                    if (showBottomBar) {
-                        val primaryColor = MaterialTheme.colorScheme.primary
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
-                ) {
-                    bottomNavItems.forEach { destination ->
-                        val isSelected =
-                            currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
-                        NavigationBarItem(
-                            selected = isSelected,
-                            onClick = {
-                                if (!isSelected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+        bottomBar = {
+            Column {
+                AnimatedVisibility(visible = timerBarVisible) {
+                    RestTimerBar(
+                        timerState = timerState,
+                        onDurationSelected = onTimerDurationSelected,
+                        onAdd30s = onTimerAdd30,
+                        onSkip = onTimerSkip,
+                        applyNavigationPadding = !showBottomBar
+                    )
+                }
+                if (showBottomBar) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        bottomNavItems.forEach { destination ->
+                            val isSelected =
+                                currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
+                            NavigationBarItem(
+                                selected = isSelected,
+                                onClick = {
+                                    if (!isSelected) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        navController.navigate(destination.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                                    contentDescription = destination.label,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = destination.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontFeatureSettings = "tnum"
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = destination.label,
+                                        modifier = Modifier.size(22.dp)
                                     )
+                                },
+                                label = {
+                                    Text(
+                                        text = destination.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = DataFontFamily,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontFeatureSettings = "tnum"
+                                        )
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -315,96 +375,79 @@ fun IronLogScaffold(navController: NavHostController) {
     }
 }
 
+
 @Composable
-private fun TimerChip(
-    timerStateFlow: StateFlow<TimerState>,
+private fun RestTimerBar(
+    timerState: TimerState,
     onDurationSelected: (Int) -> Unit,
     onAdd30s: () -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    applyNavigationPadding: Boolean
 ) {
-    val timerState by timerStateFlow.collectAsStateWithLifecycle()
-    val seconds = if (timerState.isRunning) timerState.secondsRemaining else -1
-    val isRunning = timerState.isRunning
-
-    val displayText = if (seconds >= 0) {
-        val mins = seconds / 60
-        val secs = seconds % 60
-        String.format(Locale.US, "%02d:%02d", mins, secs)
-    } else "--:--"
-
+    val seconds = timerState.secondsRemaining.coerceAtLeast(0)
+    val displayText = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
     var showMenu by remember { mutableStateOf(false) }
-
-    Box {
-        Surface(
-            onClick = { showMenu = true },
-            shape = RoundedCornerShape(16.dp),
-            color = if (isRunning) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.padding(end = 4.dp)
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        tonalElevation = 3.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                if (isRunning) {
-                    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-                    val scale by infiniteTransition.animateFloat(
-                        initialValue = 1f,
-                        targetValue = 1.3f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(800),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "scale"
-                    )
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .graphicsLayer { scaleX = scale; scaleY = scale }
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                } else {
-
-                    Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(6.dp))
+            val infinite = rememberInfiniteTransition(label = "restPulse")
+            val scale by infinite.animateFloat(
+                initialValue = 1f, targetValue = 1.4f,
+                animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+                label = "restPulseScale"
+            )
+            Box(
+                Modifier.size(10.dp)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "REST",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Black
+                ),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1
+            )
+            Spacer(Modifier.weight(1f))
+            Box {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Timer, contentDescription = "Change rest duration",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
                 }
-                Text(
-                    text = displayText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    listOf(60, 90, 120, 180).forEach { sec ->
+                        DropdownMenuItem(text = { Text("${sec}s") },
+                            onClick = { onDurationSelected(sec); showMenu = false })
+                    }
+                }
             }
-        }
-
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false }
-        ) {
-            listOf(60, 90, 120, 180).forEach { sec ->
-                DropdownMenuItem(
-                    text = { Text("${sec}s pause") },
-                    onClick = { onDurationSelected(sec); showMenu = false }
-                )
+            IconButton(onClick = onAdd30s, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Add 30 seconds",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
             }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("+30s") },
-                leadingIcon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp)) },
-                enabled = isRunning,
-                onClick = { onAdd30s(); showMenu = false }
-            )
-            DropdownMenuItem(
-                text = { Text("Skip timer", color = MaterialTheme.colorScheme.error) },
-                onClick = { onSkip(); showMenu = false }
-            )
-
+            IconButton(onClick = onSkip, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.SkipNext, contentDescription = "Skip rest",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            }
         }
     }
 }
