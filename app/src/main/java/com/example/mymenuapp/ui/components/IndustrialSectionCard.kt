@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -27,15 +28,15 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 internal fun IndustrialSectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-// Efter: ui/components/IndustrialSectionCard.kt  (+ imports, se K7)
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = containerColor,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, CardHairline), // P4: closure-kant (K23 v7.8)
+        border = BorderStroke(1.dp, CardHairline),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(

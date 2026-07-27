@@ -2,23 +2,19 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +34,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -80,6 +78,7 @@ fun WorkoutSessionScreen(
     showSwipeHint: Boolean,
     onDismissSwipeHint: () -> Unit,
     expandedStates: SnapshotStateMap<String, Boolean>,
+    onGoToToday: () -> Unit = {}
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -156,10 +155,11 @@ fun WorkoutSessionScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         when {
-            pageState.exercises.isEmpty() && pageState.isLoading -> Box(Modifier.fillMaxSize())
             pageState.exercises.isEmpty() -> EmptyWorkoutContent(
                 date = pageState.date,
-                onAction = onEmptyAction
+                isToday = isToday,
+                onAction = onEmptyAction,
+                onGoToToday = onGoToToday
             )
 
             else -> {
@@ -220,20 +220,26 @@ fun WorkoutSessionScreen(
                     }
                     if (pageState.workout == null || !pageState.workout.isCompleted) {
                         item(key = "add_exercise_button") {
-                            TextButton(
+                            IronLogSecondaryButton(
+                                text = "Add Exercise",
+                                icon = Icons.Default.Add,
                                 onClick = onAddExercise,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Add Exercise")
-                            }
+                                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                            )
+                        }
+                    }
+                    if (!isToday) {
+                        item(key = "jump_to_today_button") {
+                            IronLogSecondaryButton(
+                                text = "Jump to Today",
+                                icon = Icons.Default.Today,
+                                onClick = onGoToToday,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                            )
                         }
                     }
                 }
@@ -272,7 +278,9 @@ fun WorkoutSessionScreen(
 @Composable
 private fun EmptyWorkoutContent(
     date: LocalDate,
-    onAction: (EmptyWorkoutAction) -> Unit
+    isToday: Boolean,
+    onAction: (EmptyWorkoutAction) -> Unit,
+    onGoToToday: () -> Unit
 ) {
     EmptyStateLayout(
         title = "Workout is empty",
@@ -282,6 +290,9 @@ private fun EmptyWorkoutContent(
         secondaryButton1Text = "Copy from History",
         onSecondary1Click = { onAction(EmptyWorkoutAction.CopyHistory(date)) },
         secondaryButton2Text = "Import Template",
-        onSecondary2Click = { onAction(EmptyWorkoutAction.ImportTemplate(date)) }
+        onSecondary2Click = { onAction(EmptyWorkoutAction.ImportTemplate(date)) },
+        secondaryButton3Text = if (!isToday) "Jump to Today" else null,
+        secondaryButton3Icon = Icons.Default.Today,
+        onSecondary3Click = if (!isToday) onGoToToday else null
     )
 }

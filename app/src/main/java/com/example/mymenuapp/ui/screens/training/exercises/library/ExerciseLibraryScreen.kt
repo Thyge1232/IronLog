@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,7 +51,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,6 +82,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowChevron
+import com.example.mymenuapp.ui.components.RowCountBadge
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
@@ -133,7 +132,14 @@ fun ExerciseLibraryScreen(
     }
     var filtersExpanded by remember { mutableStateOf(true) }
     val activeFilterCount =
-        (if (uiState.filterMuscle != null) 1 else 0) + (if (uiState.filterEquipmentType != null) 1 else 0)
+        (if (uiState.filterMuscle != null) 1 else 0) +
+                (if (uiState.filterEquipmentType != null) 1 else 0) +
+                (if (searchQuery.isNotBlank()) 1 else 0)
+
+    val muscleFilterState = rememberLazyListState()
+    val muscleCanLeft by remember { derivedStateOf { muscleFilterState.canScrollBackward } }
+    val muscleCanRight by remember { derivedStateOf { muscleFilterState.canScrollForward } }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
@@ -156,7 +162,8 @@ fun ExerciseLibraryScreen(
                                 onClick = {
                                     onBatchAdd(selectedIds.toList())
                                     viewModel.toggleSelectionMode(false)
-                                }, enabled = selectedIds.isNotEmpty()
+                                },
+                                enabled = selectedIds.isNotEmpty()
                             ) {
                                 if (isSwapMode) {
                                     Icon(Icons.Default.SwapHoriz, null, Modifier.size(18.dp))
@@ -169,7 +176,8 @@ fun ExerciseLibraryScreen(
                                     )
                                 }
                             }
-                        })
+                        }
+                    )
                 } else {
                     CompactIndustrialTopBar(
                         title = "EXERCISE LIBRARY",
@@ -191,27 +199,13 @@ fun ExerciseLibraryScreen(
                     )
                 }
 
-                val muscleFilterState = rememberLazyListState()
-                val muscleCanLeft by remember { derivedStateOf { muscleFilterState.canScrollBackward } }
-                val muscleCanRight by remember { derivedStateOf { muscleFilterState.canScrollForward } }
                 IndustrialSectionCard(
                     title = "FILTERS",
                     modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
                     onHeaderClick = { filtersExpanded = !filtersExpanded },
                     trailing = {
                         if (activeFilterCount > 0) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = MaterialTheme.shapes.small
-                            ) {
-                                Text(
-                                    activeFilterCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
+                            RowCountBadge(count = activeFilterCount)
                             Spacer(Modifier.width(6.dp))
                         }
                         Icon(
@@ -250,6 +244,13 @@ fun ExerciseLibraryScreen(
                     )
                     AnimatedVisibility(visible = filtersExpanded) {
                         Column(modifier = Modifier.padding(top = 12.dp)) {
+                            Text(
+                                text = "MUSCLE GROUP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
                             LazyRow(
                                 state = muscleFilterState,
                                 modifier = Modifier
@@ -285,7 +286,13 @@ fun ExerciseLibraryScreen(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "EQUIPMENT",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
                             val equipFilterState = rememberLazyListState()
                             val equipCanLeft by remember { derivedStateOf { equipFilterState.canScrollBackward } }
                             val equipCanRight by remember { derivedStateOf { equipFilterState.canScrollForward } }
@@ -326,11 +333,12 @@ fun ExerciseLibraryScreen(
                     }
                 }
                 HorizontalDivider(
-                    thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
-
             }
-        }) { innerPadding ->
+        }
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .padding(innerPadding)
@@ -441,7 +449,9 @@ fun ExerciseLibraryScreen(
                                                         selectionMode = selectionMode,
                                                         isSingleSelect = isSwapMode,
                                                         isSelected = selectedIds.contains(meta.exercise.id),
-                                                        isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
+                                                        isFavorite = uiState.favoriteIds.contains(
+                                                            meta.exercise.id
+                                                        ),
                                                         onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                                         onToggleFavorite = {
                                                             viewModel.toggleFavorite(
@@ -512,7 +522,12 @@ fun ExerciseGroupHeaderRow(
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isFavorite) {
-                    Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Icon(
+                        Icons.Default.Star,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
                     Spacer(Modifier.width(4.dp))
                 }
                 RowTitle(group.name)
@@ -521,6 +536,7 @@ fun ExerciseGroupHeaderRow(
         }
     )
 }
+
 @Composable
 fun MuscleGroupHeader(title: String, count: Int) {
     IronLogGroupHeader(
@@ -588,7 +604,6 @@ private fun SelectionIndicator(isSelected: Boolean, isSingleSelect: Boolean) {
 }
 
 
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseLibraryRow(
@@ -611,10 +626,12 @@ fun ExerciseLibraryRow(
     } else meta.exercise.name
     val metaLabel = if (variantOf == null) {
         meta.exercise.equipment?.let { equip ->
-            val equipName = equip.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() }
+            val equipName =
+                equip.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() }
             buildString {
                 append(equipName)
-                meta.exercise.brand?.takeIf { it.isNotBlank() }?.let { brand -> append(" · $brand") }
+                meta.exercise.brand?.takeIf { it.isNotBlank() }
+                    ?.let { brand -> append(" · $brand") }
             }
         }
     } else null
@@ -629,23 +646,39 @@ fun ExerciseLibraryRow(
                 Spacer(Modifier.width(12.dp))
             }
         },
-                trailing = {
-                    if (!selectionMode) {
+        trailing = {
+            if (!selectionMode) {
                 Box {
                     RowTrailingIconButton(
                         onClick = { showRowMenu = true },
                         icon = Icons.Default.MoreVert,
                         contentDescription = "More options"
                     )
-                    DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+                    DropdownMenu(
+                        expanded = showRowMenu,
+                        onDismissRequest = { showRowMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
-                            leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = {
+                                Icon(
+                                    if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
                             onClick = { showRowMenu = false; onToggleFavorite() }
                         )
                         DropdownMenuItem(
                             text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
                             onClick = { showRowMenu = false; onDelete() }
                         )
                     }
@@ -655,10 +688,18 @@ fun ExerciseLibraryRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isFavorite) {
-                Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                Icon(
+                    Icons.Default.Star,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
                 Spacer(Modifier.width(4.dp))
             }
-            RowTitle(primaryText, fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold)  // U26/K13
+            RowTitle(
+                primaryText,
+                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold
+            )  // U26/K13
         }
         if (metaLabel != null) RowSubtitle(metaLabel)
     }

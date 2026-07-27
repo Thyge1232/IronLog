@@ -82,6 +82,7 @@ data class ExerciseSlotDraft(
     val exerciseId: Long,
     val exerciseName: String = "",
     val brand: String? = null,
+    val equipment: String? = null,
     val sets: String = "3",
     val reps: String = "8",
     val weight: String = "",
@@ -199,10 +200,9 @@ class ProgramBuilderViewModel @Inject constructor(
                         exerciseId = id,
                         exerciseName = ex.name,
                         brand = ex.brand,
-                        rpe = "%.1f".format(
-                            Locale.US,
-                            state.blockType.weekConfig(state.weekInBlock).baseRpe
-                        ),
+                        equipment = ex.equipment?.name,
+                        rpe = "%.1f".format(Locale.US, state.blockType.weekConfig(state.weekInBlock).baseRpe),
+
                         progressionStrategyJson = createBlockDefaultJsonForWeek(
                             json, "8", state.blockType, state.weekInBlock, ex.preferredIncrementKg
                         ),
@@ -413,7 +413,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     createHitStandardJson(json, slot) to rpe
                 }
                 ProgressionPreset.STRAIGHT_SETS -> {
-                    val rpe = String.format(Locale.US, "%.1f", 8.0f)
+                    val rpe = slot.rpe.ifEmpty { "8.0" } // Bevarer den aktuelle RPE fra cellen
                     createStraightSetsJson(json, slot) to rpe
                 }
                 ProgressionPreset.NONE   -> null to slot.rpe
@@ -514,6 +514,7 @@ class ProgramBuilderViewModel @Inject constructor(
                             exerciseId = slot.exerciseId,
                             exerciseName = exercise?.name ?: "Unknown",
                             brand = exercise?.brand,
+                            equipment = exercise?.equipment?.name,
                             sets = slot.targetSets.toString(),
                             reps = slot.targetReps.toString(),
                             weight = slot.targetWeight?.let { formatWeight(it) } ?: "",

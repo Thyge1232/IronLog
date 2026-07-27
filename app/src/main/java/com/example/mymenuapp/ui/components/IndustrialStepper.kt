@@ -1,10 +1,12 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
 
 @Composable
@@ -36,6 +39,7 @@ internal fun IndustrialStepperCard(
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
         Column(
@@ -57,9 +61,22 @@ internal fun IndustrialStepperCard(
                 )
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IndustrialStepperButton(Icons.Default.Remove, onDecrease, enabled = decreaseEnabled)
-                IndustrialStepperButton(Icons.Default.Add, onIncrease, enabled = increaseEnabled)
+            Row(
+                modifier = Modifier.fillMaxWidth(), // Knapper fylder kortets bredde ud til kanten
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IndustrialStepperButton(
+                    icon = Icons.Default.Remove,
+                    onClick = onDecrease,
+                    enabled = decreaseEnabled,
+                    modifier = Modifier.weight(1f) // Flugter med venstre yderkant
+                )
+                IndustrialStepperButton(
+                    icon = Icons.Default.Add,
+                    onClick = onIncrease,
+                    enabled = increaseEnabled,
+                    modifier = Modifier.weight(1f) // Flugter med højre yderkant
+                )
             }
         }
     }
@@ -69,14 +86,18 @@ internal fun IndustrialStepperCard(
 internal fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val containerColor = if (enabled) MaterialTheme.colorScheme.secondaryContainer
+    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f) // Dæmpet disabled baggrund
+
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.size(48.dp)
+        color = containerColor,
+        modifier = modifier.height(48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

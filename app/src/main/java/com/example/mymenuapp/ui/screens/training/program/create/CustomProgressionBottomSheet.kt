@@ -2,24 +2,30 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -28,23 +34,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val RPE_PRESETS = persistentListOf(7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f)
+private val RPE_PRESETS = persistentListOf(6.5f, 7.0f, 7.5f, 8.0f, 8.5f, 9.0f)
+
 private val BACKOFF_PRESETS = persistentListOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f)
 
 private fun sanitizeBackoffInvariant(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto =
@@ -71,11 +82,13 @@ fun CustomProgressionBottomSheet(
     onDismiss: () -> Unit,
     onSave: (newJson: String, newRpe: String, newReps: String, newIncrement: Float) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+
     fun defaultStrategy() = ProgressionStrategy.RpeAuto(
         targetRpe = 9.0f,
         targetReps = 8,
         backoffPercentage = 0.85f,
-        backoffSetCount = 2,
+        backoffSetCount = 1,
         smallestIncrementKg = slot.preferredIncrementKg
     )
 
@@ -99,15 +112,14 @@ fun CustomProgressionBottomSheet(
                     targetRpe = slot.rpe.toFloatOrNull() ?: 9.0f,
                     targetReps = slot.reps.toIntOrNull() ?: 8,
                     backoffPercentage = 0.85f,
-                    backoffSetCount = 2,
+                    backoffSetCount = 1,
                     smallestIncrementKg = slot.preferredIncrementKg
                 )
             } else {
                 try {
-                    sanitizeBackoffInvariant(
-                        jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
-                            ?: defaultStrategy()
-                    )
+                    val parsed = jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
+                        ?: defaultStrategy()
+                    sanitizeBackoffInvariant(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
                 } catch (e: Exception) {
                     defaultStrategy()
                 }
@@ -115,189 +127,236 @@ fun CustomProgressionBottomSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding, vertical = 16.dp)
+// Efter: app/.../program/create/CustomProgressionBottomSheet.kt
+        // #5i (SSOT v7.8): auto-scroll the selected backoff-intensity chip into view on open /
+        // on selection change, so the chosen value is never hidden behind the right fade-edge.
+        // The fade stays as the intentional "more" signifier (U2 / K22); this only guarantees
+        // the SELECTED chip is visible. onGloballyPositioned records each chip's content-x and
+        // the row's visible width; we center the selection via the scroll state. Stable APIs
+        // only (no uncertain BringIntoView wiring) → compiles, and degrades to a no-op if the
+        // layout never reports (e.g. backoffSetCount == 0 hides the row).
+        val backoffScrollState = rememberScrollState()
+        val backoffChipBounds = remember { mutableStateMapOf<Float, Pair<Float, Float>>() }
+        var backoffRowWidthPx by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(strategy.backoffPercentage, backoffRowWidthPx) {
+            if (backoffRowWidthPx <= 0f) return@LaunchedEffect
+            val bounds = backoffChipBounds[strategy.backoffPercentage] ?: return@LaunchedEffect
+            val (left, right) = bounds
+            val target = ((left + right) / 2f - backoffRowWidthPx / 2f)
+                .coerceAtLeast(0f)
+                .roundToInt()
+            backoffScrollState.scrollTo(target)
+        }
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
-            // ── HEADER ──
-            Text(
-                "Custom Progression",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                slot.exerciseName,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            IndustrialSectionCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SheetPadding, vertical = 16.dp)
+            ) {
+                // ── HEADER ──
                 Text(
-                    "Target RPE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    "Custom Progression",
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-
+                Text(
+                    slot.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                IndustrialSectionCard {
+                    Text(
+                        "Target RPE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RPE_PRESETS.chunked(3).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { rpe ->
+                                    IronLogFilterChip(
+                                        selected = strategy.targetRpe == rpe,
+                                        onClick = { strategy = strategy.copy(targetRpe = rpe) },
+                                        modifier = Modifier.weight(1f),
+                                        label = {
+                                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    "%.1f".format(Locale.US, rpe),
+                                                    fontWeight = if (strategy.targetRpe == rpe) FontWeight.Bold else FontWeight.Medium,
+                                                    fontFamily = DataFontFamily,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                // ── TARGET REPS & BACKOFF SETS (STEPPERS) ──
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IndustrialStepperCard(
+                        label = "Reps",
+                        value = strategy.targetReps.toString(),
+                        onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
+                        onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
+                        modifier = Modifier.weight(1f),
+                        decreaseEnabled = strategy.targetReps > 1
+                    )
+                    IndustrialStepperCard(
+                        label = "Backoffs",
+                        onIncrease = {
+                            strategy = sanitizeBackoffInvariant(
+                                strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
+                            )
+                        },
+                        value = strategy.backoffSetCount.toString(),
+                        onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(1)) },
+                        modifier = Modifier.weight(1f),
+                        decreaseEnabled = strategy.backoffSetCount > 1,
+                        increaseEnabled = strategy.backoffSetCount < 5
+                    )
+                }
+                // ── BACKOFF INTENSITY ──
+                if (strategy.backoffSetCount > 0) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    IndustrialSectionCard {
+                        Text(
+                            "Backoff Intensity",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
+                                .horizontalScroll(backoffScrollState)
+                                .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Efter — backoff
+                            BACKOFF_PRESETS.forEach { pct ->
+                                IronLogFilterChip(
+                                    selected = strategy.backoffPercentage == pct,
+                                    onClick = { strategy = strategy.copy(backoffPercentage = pct) },
+                                    // #5i: record each chip's content-x so the LaunchedEffect
+                                    // above can center the selected one. positionInParent() is
+                                    // layout-space (scroll-independent), which is what scrollTo
+                                    // expects as an offset.
+                                    modifier = Modifier.onGloballyPositioned { coords ->
+                                        val left = coords.positionInParent().x
+                                        backoffChipBounds[pct] = left to (left + coords.size.width)
+                                    },
+                                    label = {
+                                        Text(
+                                            "-${((1 - pct) * 100).roundToInt()}%",
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = DataFontFamily
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                // ── LIVE PREVIEW ──
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "Strategy Preview",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PreviewRow(
+                            label = "Top Set",
+                            volume = "1 × ${strategy.targetReps}",
+                            detail = "RPE ${"%.1f".format(Locale.US, strategy.targetRpe)}",
+                            isPrimary = true
+                        )
+                        if (strategy.backoffSetCount > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            )
+                            PreviewRow(
+                                label = "Backoffs",
+                                volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
+                                detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load",
+                                isPrimary = false
+                            )
+                        }
+                    }
+                }
+            }
+            // ── STICKY FOOTER ──
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant) // U2 SSOT: Matche parent IndustrialSectionCard bg
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .navigationBarsPadding()
+                        .padding(SheetFooterPadding),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                        RPE_PRESETS.forEach { rpe ->
-                            IronLogFilterChip(
-                                selected = strategy.targetRpe == rpe,
-                                onClick = { strategy = strategy.copy(targetRpe = rpe) },
-                                label = {
-                                    Text(
-                                        "%.1f".format(Locale.US, rpe),
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = DataFontFamily
-                                    )
-                                }
-                            )
-                        }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ── TARGET REPS & BACKOFF SETS (STEPPERS) ──
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Reps Stepper
-                IndustrialStepperCard(
-                    label = "Reps",
-                    value = strategy.targetReps.toString(),
-                    onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
-                    onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
-                    modifier = Modifier.weight(1f),
-                    decreaseEnabled = strategy.targetReps > 1
-                )
-
-                // Backoff Sets Stepper
-                IndustrialStepperCard(
-                    label = "Backoffs",
-                    onIncrease = {
-                        strategy = sanitizeBackoffInvariant(
-                            strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
-                        )
-                    },
-                    value = strategy.backoffSetCount.toString(),
-                    onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(0)) },
-                    modifier = Modifier.weight(1f),
-                    decreaseEnabled = strategy.backoffSetCount > 0,
-                    increaseEnabled = strategy.backoffSetCount < 5
-                )
-            }
-
-
-            // ── BACKOFF INTENSITY ──
-            if (strategy.backoffSetCount > 0) {
-                Spacer(modifier = Modifier.height(16.dp))
-                // ── BACKOFF INTENSITY ──
-                IndustrialSectionCard {
-                    Text(
-                        "Backoff Intensity",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
+                    OutlinedButton(
+                        onClick = onDismiss,
                         modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.large
                     ) {
-// Efter — backoff
-                        BACKOFF_PRESETS.forEach { pct ->
-                            IronLogFilterChip(
-                                selected = strategy.backoffPercentage == pct,
-                                onClick = { strategy = strategy.copy(backoffPercentage = pct) },
-                                label = {
-                                    Text(
-                                        "-${((1 - pct) * 100).roundToInt()}%",
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = DataFontFamily
-                                    )
-                                }
-                            )
-                        }
+                        Text("CANCEL", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+                            val rpeStr = "%.1f".format(Locale.US, strategy.targetRpe)
+                            val repsStr = strategy.targetReps.toString()
+                            onSave(jsonString, rpeStr, repsStr, strategy.smallestIncrementKg)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Text("APPLY STRATEGY", fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ── LIVE PREVIEW ──
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                shape = MaterialTheme.shapes.large,                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "Strategy Preview",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Top Set
-                    PreviewRow(
-                        label = "Top Set",
-                        volume = "1 × ${strategy.targetReps}",
-                        detail = "RPE ${"%.1f".format(Locale.US, strategy.targetRpe)}",
-                        isPrimary = true
-                    )
-
-                    if (strategy.backoffSetCount > 0) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                        )
-                        val backoffRpe = (strategy.targetRpe - 2.0f).coerceAtLeast(7.0f)
-                        PreviewRow(
-                            label = "Backoffs",
-                            volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
-                            detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load · RPE ${"%.1f".format(Locale.US, backoffRpe)}",
-                            isPrimary = false
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ── SAVE BUTTON ──
-            Button(
-                onClick = {
-                    val newJson = jsonParser.encodeToString<ProgressionStrategy>(strategy)
-                    onSave(newJson, strategy.targetRpe.toString(), strategy.targetReps.toString(), strategy.smallestIncrementKg)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(PrimaryActionHeight),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Text(
-                    "Apply Strategy",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
     }
@@ -334,7 +393,7 @@ private fun PreviewRow(
         Spacer(modifier = Modifier.width(16.dp))
 
         Surface(
-            color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
             shape = MaterialTheme.shapes.small
         ) {
             Text(
@@ -343,7 +402,7 @@ private fun PreviewRow(
                     fontFamily = DataFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
-                color = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }

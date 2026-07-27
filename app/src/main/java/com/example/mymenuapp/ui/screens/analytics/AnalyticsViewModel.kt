@@ -197,16 +197,11 @@ class AnalyticsViewModel @Inject constructor(
 
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, totalWeeks)
                     .map { points ->
+                        // Efter:
                         val alpha = if (sel.period.weeks >= 52) 0.10f else 0.30f
                         val isYearly = sel.period.weeks >= 52
-
-                        val periodDays = if (isYearly) {
-                            ChronoUnit.DAYS.between(
-                                sel.startDate, LocalDate.now().plusMonths(1).withDayOfMonth(1)
-                            ).toFloat()
-                        } else {
-                            (sel.period.weeks * 7).toFloat()
-                        }
+                        // non-yearly guard only; yearly uses an explicit month-count loop below.
+                        val periodDays = (sel.period.weeks * 7).toFloat()
 
                         // Adaptiv warmup (uændret)
                         val minWarmupSessions = 8
@@ -236,22 +231,44 @@ class AnalyticsViewModel @Inject constructor(
                         val scatterY = mutableListOf<Float>()
                         val trendX = mutableListOf<Float>()
                         val trendY = mutableListOf<Float>()
-
-                        points.filter { it.date >= sel.startDate }.sortedBy { it.date }
-                            .forEach { point ->
-                                val dayIdx =
-                                    ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
-                                if (dayIdx !in 0f..periodDays) return@forEach
-
-
-                                scatterX.add(dayIdx)
-                                scatterY.add(point.raw1RM)
-
-                                ema = if (ema == null) point.raw1RM
-                                else alpha * point.raw1RM + (1f - alpha) * ema!!
-                                trendX.add(dayIdx)
-                                trendY.add(ema!!)
+                        if (isYearly) {
+                            // #8 root fix: aggregate to whole-month indices so xStep == 1 and the
+                            // screen's aligned(spacing = 1) yields one tick per month — parity with
+                            // Fatigue/Volume, which both plot on integer-month x. monthCount uses
+                            // now.plusMonths(1).withDayOfMonth(1) as the right edge — MATCHING the
+                            // screen's StrengthCard.getMaxX exactly (do not "simplify" to
+                            // now.withDayOfMonth(1) without changing the screen too). Holes (no data
+                            // in a month) skip the dot but NOT the axis tick (aligned is
+                            // entry-independent). Aggregating also resolves the yearly overplot
+                            // clumps (#5b).
+                            val monthCount = ChronoUnit.MONTHS.between(
+                                sel.startDate, LocalDate.now().plusMonths(1).withDayOfMonth(1)
+                            ).toInt()
+                            val monthlyPeak = points.filter { it.date >= sel.startDate }
+                                .groupBy { ChronoUnit.MONTHS.between(sel.startDate, it.date).toInt() }
+                                .mapValues { (_, pts) -> pts.maxOf { it.raw1RM } }
+                            var emaM: Float? = ema // continue smoothing from the warm-up value
+                            for (m in 0..monthCount) {
+                                val peak = monthlyPeak[m] ?: continue
+                                scatterX.add(m.toFloat()); scatterY.add(peak)
+                                emaM = if (emaM == null) peak else alpha * peak + (1f - alpha) * emaM!!
+                                trendX.add(m.toFloat()); trendY.add(emaM!!)
                             }
+                        } else {
+                            points.filter { it.date >= sel.startDate }.sortedBy { it.date }
+                                .forEach { point ->
+                                    val dayIdx =
+                                        ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
+                                    if (dayIdx !in 0f..periodDays) return@forEach
+                                    scatterX.add(dayIdx)
+                                    scatterY.add(point.raw1RM)
+                                    ema = if (ema == null) point.raw1RM
+                                    else alpha * point.raw1RM + (1f - alpha) * ema!!
+                                    trendX.add(dayIdx)
+                                    trendY.add(ema!!)
+                                }
+
+                        }
 
                         val effectivePR = (actualPR ?: scatterY.maxOrNull()?.toDouble())?.takeIf { it > 0.0 }
                         OneRMPlotData(
@@ -262,7 +279,7 @@ class AnalyticsViewModel @Inject constructor(
                             hasData = scatterY.any { it > 0f },
                             historicalPR = effectivePR
                         )
-                    }
+                    }.flowOn(Dispatchers.Default)
             }.onEach { plotData ->
                     if (plotData.hasData) {
                         oneRMModelProducer.runTransaction {
@@ -560,7 +577,12 @@ class AnalyticsViewModel @Inject constructor(
 
 
                 val stagnation = exerciseId?.let { id ->
-                    analyticsRepository.detectStagnation(exerciseId = id)
+                    val detected = analyticsRepository.detectStagnation(
+                        exerciseId = id,
+                        weeks = period.weeks
+                    )
+                    if (detected != StagnationStatus.INSUFFICIENT_DATA) detected
+                    else comparison.stagnationLevel
                 } ?: StagnationStatus.NO_DATA
 
                 val motivationalText = generateMotivationalText(

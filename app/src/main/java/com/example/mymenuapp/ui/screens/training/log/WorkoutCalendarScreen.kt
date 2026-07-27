@@ -57,6 +57,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -77,8 +78,8 @@ import java.util.Locale
 fun WorkoutCalendarScreen(
     initialDate: LocalDate,
     viewModel: WorkoutSessionViewModel,
-    onNavigateToSwap: (Long, LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
@@ -104,7 +105,8 @@ fun WorkoutCalendarScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val anchorDate = remember(today) { today }
+
+    val anchorDate = remember { today }
     val initialPage = remember(initialDate) {
         val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
         (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)
@@ -152,8 +154,12 @@ fun WorkoutCalendarScreen(
         }
     }
 
+
     LaunchedEffect(Unit) {
-        viewModel.scrollToToday.collect { scope.launch { pagerState.animateScrollToPage(PAGER_CENTER) } }
+        viewModel.scrollToToday.collect {
+            val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, today).toInt()
+            scope.launch { pagerState.animateScrollToPage(target) }
+        }
     }
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -162,31 +168,59 @@ fun WorkoutCalendarScreen(
     var templateTargetDate by remember { mutableStateOf<LocalDate?>(null) }
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
     var exercisePickerTargetDate by remember { mutableStateOf<LocalDate?>(null) }
+    var swappingPlannedExerciseId by remember { mutableStateOf<Long?>(null) }
 
     if (showExercisePicker) {
         QuickExercisePickerSheet(
             exercises = uiMeta.exercisePickerResults,
             selectedIds = uiMeta.exercisePickerSelected,
             searchQuery = uiMeta.exercisePickerQuery,
+            isSwapMode = swappingPlannedExerciseId != null,
             onSearchChange = { viewModel.filterExercisePicker(it) },
-            onToggle = { viewModel.toggleExercisePicker(it) },
-            onClearSelection = { viewModel.clearExercisePickerSelection() },
-            onConfirm = {
-                exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }; showExercisePicker =
-                false
+            onToggle = { id ->
+                if (swappingPlannedExerciseId != null) {
+                    viewModel.selectSingleExercisePicker(id)
+                } else {
+                    viewModel.toggleExercisePicker(id)
+                }
             },
-            onDismiss = { showExercisePicker = false }
+            onConfirm = {
+                val targetDate = exercisePickerTargetDate ?: currentPageDateState.value
+                val swapId = swappingPlannedExerciseId
+                val selectedId = uiMeta.exercisePickerSelected.firstOrNull()
+
+                if (swapId != null && selectedId != null) {
+                    viewModel.confirmSwapFromLibrary(
+                        plannedExerciseId = swapId,
+                        newTemplateId = selectedId,
+                        date = targetDate
+                    )
+                } else {
+                    exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
+                }
+                viewModel.clearExercisePickerSelection()
+                swappingPlannedExerciseId = null
+                showExercisePicker = false
+            },
+            // Efter: app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt (Omkring linje 185–225)
+            onDismiss = {
+                viewModel.clearExercisePickerSelection()
+                swappingPlannedExerciseId = null
+                showExercisePicker = false
+            }
         )
     }
     if (showTemplatePicker) {
         TemplatePickerBottomSheet(
             programsWithDays = uiMeta.availableTemplatesByProgram,
             onDismiss = { showTemplatePicker = false },
+            targetDate = templateTargetDate,
             onSelect = { day ->
                 viewModel.requestCreateWorkoutFromTemplate(
                     templateDayId = day.id,
                     date = currentPageDateState.value
-                ); showTemplatePicker = false
+                )
+                showTemplatePicker = false
             }
         )
     }
@@ -194,18 +228,22 @@ fun WorkoutCalendarScreen(
         LaunchedEffect(Unit) { viewModel.loadRecentCompletedSessions() }
         CopyHistoryBottomSheet(
             sessions = recentSessions,
+            targetDate = copyTargetDate,
             onSelect = { sourceDate ->
                 copyTargetDate?.let { target ->
                     viewModel.copyWorkoutFromDate(
                         sourceDate,
                         target
                     )
-                }; showCopyDatePicker = false; copyTargetDate =
-                null; viewModel.clearRecentCompletedSessions()
+                }
+                showCopyDatePicker = false
+                copyTargetDate = null
+                viewModel.clearRecentCompletedSessions()
             },
             onDismiss = {
-                showCopyDatePicker = false; copyTargetDate =
-                null; viewModel.clearRecentCompletedSessions()
+                showCopyDatePicker = false
+                copyTargetDate = null
+                viewModel.clearRecentCompletedSessions()
             }
         )
     }
@@ -250,8 +288,25 @@ fun WorkoutCalendarScreen(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
+            }
+        )
+    }
+    if (uiMeta.showCopyOverwriteDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelCopyOverwrite() },
+            title = { Text("Workout already exists") },
+            text = {
+                val label = uiMeta.pendingCopyTargetDate?.format(
+                    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+                ) ?: "this date"
+                Text("There is already a workout on $label. Replacing it will delete all logged sets. Continue?")
             },
-            dismissButton = { TextButton(onClick = { viewModel.cancelOverwriteWorkout() }) { Text("Keep existing") } }
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmCopyOverwrite() }) {
+                    Text("Replace", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { viewModel.cancelCopyOverwrite() }) { Text("Keep existing") } }
         )
     }
 
@@ -313,7 +368,11 @@ fun WorkoutCalendarScreen(
                         onDateSelected = { selectedDate ->
                             val targetPage =
                                 PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
-                                    .toInt(); scope.launch { pagerState.animateScrollToPage(targetPage) }
+                                    .toInt(); scope.launch {
+                            pagerState.animateScrollToPage(
+                                targetPage
+                            )
+                        }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -417,7 +476,10 @@ fun WorkoutCalendarScreen(
                                 onStart = {
                                     val templateId = uiMeta.nextDayTemplateId
                                     if (templateId != null) {
-                                        viewModel.requestCreateWorkoutFromTemplate(templateId, pageDate)
+                                        viewModel.requestCreateWorkoutFromTemplate(
+                                            templateId,
+                                            pageDate
+                                        )
                                     } else {
                                         exercisePickerTargetDate = pageDate
                                         viewModel.loadExercisesForPicker()
@@ -432,7 +494,9 @@ fun WorkoutCalendarScreen(
                                 onCopyFromHistory = {
                                     copyTargetDate = pageDate
                                     showCopyDatePicker = true
-                                }
+                                },
+                                onGoToToday = { viewModel.requestScrollToToday() }
+
                             )
 
                             "FUTURE_EMPTY" -> NoWorkoutContent(
@@ -452,7 +516,8 @@ fun WorkoutCalendarScreen(
                                 onCopyFromHistory = {
                                     copyTargetDate = pageDate
                                     showCopyDatePicker = true
-                                }
+                                },
+                                onGoToToday = { viewModel.requestScrollToToday() }
                             )
 
                             "ACTIVE" -> WorkoutSessionScreen(
@@ -491,7 +556,13 @@ fun WorkoutCalendarScreen(
                                 },
                                 onLogSet = onLogSet,
                                 onUpdateSet = onUpdateSet,
-                                onSwap = { onNavigateToSwap(it, pageDate) },
+                                onSwap = { plannedExId ->
+                                    swappingPlannedExerciseId = plannedExId
+                                    exercisePickerTargetDate = pageDate
+                                    viewModel.clearExercisePickerSelection()
+                                    viewModel.loadExercisesForPicker()
+                                    showExercisePicker = true
+                                },
                                 onChangeBarbell = { viewModel.setBarbellWeight(it) },
                                 onAddSet = onAddSet,
                                 onDeleteSet = onDeleteSet,
@@ -506,7 +577,8 @@ fun WorkoutCalendarScreen(
                                 setsEditable = uiMeta.isEditingCompletedSession && pageDate == uiMeta.currentPageDate,
                                 showSwipeHint = showSwipeHint,
                                 onDismissSwipeHint = { showSwipeHint = false },
-                                expandedStates = expandedStates
+                                expandedStates = expandedStates,
+                                onGoToToday = { viewModel.requestScrollToToday() }
                             )
 
                         }

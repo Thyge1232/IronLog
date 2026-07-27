@@ -256,13 +256,16 @@ class AnalyticsRepository @Inject constructor(
     // FATIGUE GUARD
     // ═══════════════════════════════════════════════════════════
 
-    suspend fun detectStagnation(exerciseId: Long): StagnationStatus {
+    suspend fun detectStagnation(
+        exerciseId: Long,
+        weeks: Int = 4
+    ): StagnationStatus {
         val now = LocalDate.now()
-        val recentStart = now.minusDays(14)
-        val olderStart = now.minusDays(42)
-        val olderEnd = now.minusDays(14)
+        val daysInPeriod = (weeks * 7).coerceAtLeast(14).toLong()
+        val recentStart = now.minusDays(daysInPeriod)
+        val olderStart = now.minusDays(daysInPeriod * 2)
+        val olderEnd = now.minusDays(daysInPeriod)
 
-        // 1RM-trend (eksisterende DAO-kald via repo)
         val recent = analyticsDao.getRecentPerformance(
             exerciseId = exerciseId,
             recentStart = recentStart
@@ -278,8 +281,9 @@ class AnalyticsRepository @Inject constructor(
 
         val oneRMChange = (((recent.recentAvg - older) / older) * 100).toFloat()
 
-        val recentWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0) / 2.0
-        val olderWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, olderStart, olderEnd) ?: 0.0) / 4.0
+        val weeksFactor = daysInPeriod / 7.0
+        val recentWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0) / weeksFactor
+        val olderWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, olderStart, olderEnd) ?: 0.0) / weeksFactor
 
         val volumeChange = calculatePercentChange(recentWeeklyVolume, olderWeeklyVolume)
 

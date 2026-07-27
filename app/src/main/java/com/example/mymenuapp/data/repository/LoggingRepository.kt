@@ -104,19 +104,23 @@ class LoggingRepository @Inject constructor(
     }
 
 
-    suspend fun copyFullWorkout(sourceDate: LocalDate, targetDate: LocalDate): Result<Long> =
-        withContext(Dispatchers.IO) {
-            try {
-                Result.success(db.withTransaction {
-                    val sourceWorkout = workoutDao.getWorkoutByDate(sourceDate)
-                        ?: throw IllegalStateException("No source workout for $sourceDate")
-                    val sourceExercises = workoutDao.getExercisesWithSetsDirect(sourceWorkout.id)
+    // Efter: samme sted — forceOverwrite guard; exceptions propagate (VM catches)
+    suspend fun copyFullWorkout(
+        sourceDate: LocalDate,
+        targetDate: LocalDate,
+        forceOverwrite: Boolean = false
+    ): CopyWorkoutResult = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val sourceWorkout = workoutDao.getWorkoutByDate(sourceDate)
+                ?: throw IllegalStateException("No source workout for $sourceDate")
+            val sourceExercises = workoutDao.getExercisesWithSetsDirect(sourceWorkout.id)
 
-                    workoutDao.getWorkoutByDate(targetDate)?.let {
-                        workoutDao.deleteWorkoutCascade(it.id)
-                    }
-
-                    val targetWorkoutId = workoutDao.insertPlannedWorkout(
+            val existing = workoutDao.getWorkoutByDate(targetDate)
+            if (existing != null && !forceOverwrite) {
+                return@withTransaction CopyWorkoutResult.Conflict(existing.id)
+            }
+            existing?.let { workoutDao.deleteWorkoutCascade(it.id) }
+            val targetWorkoutId = workoutDao.insertPlannedWorkout(
                         PlannedWorkout(
                             scheduledDate = targetDate,
                             programId = sourceWorkout.programId,
@@ -243,19 +247,14 @@ class LoggingRepository @Inject constructor(
                         )
                     }
 
-                    workoutDao.copyWorkoutTransaction(
-                        sourceWorkoutId = sourceWorkout.id,
-                        targetWorkoutId = targetWorkoutId,
-                        exercises = preparedExercises
-                    )
-                    targetWorkoutId
-                })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
+            workoutDao.copyWorkoutTransaction(
+                sourceWorkoutId = sourceWorkout.id,
+                targetWorkoutId = targetWorkoutId,
+                exercises = preparedExercises
+            )
+            CopyWorkoutResult.Success(targetWorkoutId)
         }
+    }
 
 
 
@@ -626,6 +625,11 @@ class LoggingRepository @Inject constructor(
     sealed class CreateSessionResult {
         data class Success(val workoutId: Long) : CreateSessionResult()
         data class Conflict(val existingWorkoutId: Long) : CreateSessionResult()
+    }
+
+    sealed class CopyWorkoutResult {
+        data class Success(val workoutId: Long) : CopyWorkoutResult()
+        data class Conflict(val existingWorkoutId: Long) : CopyWorkoutResult()
     }
 
     data class InsertExerciseResult(

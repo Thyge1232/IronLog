@@ -20,10 +20,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -107,16 +107,10 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
-import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalAmber
-import com.example.mymenuapp.ui.theme.SignalAmberOnTint
-import com.example.mymenuapp.ui.theme.SignalGreen
-import com.example.mymenuapp.ui.theme.SignalGreenOnTint
-import com.example.mymenuapp.ui.theme.SignalOrange
-import com.example.mymenuapp.ui.theme.SignalOrangeOnTint
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -142,10 +136,9 @@ fun AiExportScreen(
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
-    val todayForPresets = LocalDate.now()
-    val _aiExportPresetDay = LocalDate.now()
-    val _aiExportPresetRanges = remember(_aiExportPresetDay) {
-        periodPresets(_aiExportPresetDay).map { it.second }
+    val today = remember { LocalDate.now() }
+    val _aiExportPresetRanges = remember(today) {
+        periodPresets(today).map { it.second }
     }
     val isPresetRange = uiState.config.dateRange?.let { it in _aiExportPresetRanges } ?: false
     val scope = rememberCoroutineScope()
@@ -197,7 +190,7 @@ fun AiExportScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-// Efter: AiExportScreen.kt (topBar)
+// Efter: ui/screens/analytics/AiExportScreen.kt (Linje 127–140)
         topBar = {
             Column {
                 CompactIndustrialTopBar(
@@ -211,28 +204,27 @@ fun AiExportScreen(
                 ) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                TokenTierBar(tokenCount = uiState.tokenCount) // system-status i top (K12 tier-farver bevaret)
             }
         },
+
          bottomBar = {
-                BottomExportActions(
-                    isLoading = uiState.isLoading,
-                    onShare = { viewModel.onSharePromptClicked() },
-                    onExportCsv = { viewModel.onShareCsvClicked() },
-                    onChatGpt = {                                        // #6: soft-warn near ceiling
-                        if (uiState.tokenCount > 128_000) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    "Prompt exceeds ChatGPT's context window — Gemini recommended. Opening anyway."
-                                )
-                                viewModel.onOpenInChatGptClicked()
-                            }
-                        } else {
-                            viewModel.onOpenInChatGptClicked()
-                        }
-                    },
-                    onGemini = { viewModel.onOpenInGeminiClicked() }
-                )
+             BottomExportActions(
+                 isLoading = uiState.isLoading,
+                 onExportCsv = { viewModel.onShareCsvClicked() },
+                 onChatGpt = {
+                     if (uiState.tokenCount > 128_000) {
+                         scope.launch {
+                             snackbarHostState.showSnackbar(
+                                 "Prompt exceeds ChatGPT's context window — Gemini recommended. Opening anyway."
+                             )
+                             viewModel.onOpenInChatGptClicked()
+                         }
+                     } else {
+                         viewModel.onOpenInChatGptClicked()
+                     }
+                 },
+                 onGemini = { viewModel.onOpenInGeminiClicked() }
+             )
 
         }
     ) { innerPadding ->
@@ -255,25 +247,13 @@ fun AiExportScreen(
             if (MetricType.Strength_Trend in uiState.config.includedMetrics) {
                 item {
                     IndustrialSectionCard(
-                        title = "Trend Exercises",
-                        trailing = {
-                            TextButton(
-                                onClick = { viewModel.toggleExercisePicker(true) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.padding(end = 4.dp)
-                            ) {
-                                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Manage", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        title = "Trend Exercises"
                     ) {
-// Efter: AiExportScreen.kt
                         TrendExerciseSection(
                             selectedIds = uiState.config.strengthTrendExerciseIds,
                             availableExercises = uiState.availableExercises,
                             orphanNames = uiState.orphanExerciseNames,
-                            onRemove = { id ->                       // #1: optimistic remove + Undo
+                            onRemove = { id ->                          // #1: optimistic remove + Undo
                                 viewModel.onExerciseToggled(id, false)
                                 scope.launch {
                                     val result = snackbarHostState.showSnackbar(
@@ -295,6 +275,8 @@ fun AiExportScreen(
             item {
                 IndustrialSectionCard(
                     title = "Advanced Options",
+                    containerColor = if (showAdvanced) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                    else MaterialTheme.colorScheme.surfaceVariant,
                     onHeaderClick = { showAdvanced = !showAdvanced },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -309,13 +291,13 @@ fun AiExportScreen(
                                 modifier = Modifier.padding(end = 6.dp)
                             )
                             IconButton(
-                                onClick = { showAdvanced = !showAdvanced },
-                                modifier = Modifier.size(24.dp)
+                                onClick = { showAdvanced = !showAdvanced }
                             ) {
                                 Icon(
                                     imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     contentDescription = if (showAdvanced) "Collapse" else "Expand",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = if (showAdvanced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
@@ -562,8 +544,8 @@ private fun TrendExerciseSection(
     ) {
         if (selectedIds.isEmpty()) {
             Text(
-                "All exercises included",
-                color = MaterialTheme.colorScheme.primary,
+                "No exercises selected — click Add or Select Logged",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
         } else {
@@ -588,9 +570,7 @@ private fun TrendExerciseSection(
                 )
             }
         }
-        // #7: inline add — opens the existing picker in situ (no route change).
-        // Default (un-colored) AssistChip = neutral/outlined, so it reads as an
-        // action, not as a selected/removable tag (which use ironLogAssistChipColors).
+
         AssistChip(
             onClick = onAdd,
             leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(16.dp)) },
@@ -599,6 +579,7 @@ private fun TrendExerciseSection(
     }
 }
 
+// Efter: app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt (Linje 330–462)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AiExportExercisePickerSheet(
@@ -609,6 +590,16 @@ private fun AiExportExercisePickerSheet(
     onClearAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    // 1. Udregn unikt antal gennemførte øvelser fra indlæste træningspas
+    val activeLoggedCount = remember(uiState.workouts) {
+        uiState.workouts
+            .flatMap { it.exercises }
+            .filter { ex -> ex.sets.any { s -> s.isCompleted } }
+            .map { it.exercise.exerciseId }
+            .distinct()
+            .size
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -618,159 +609,176 @@ private fun AiExportExercisePickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Select Exercises",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    val selectedCount = uiState.config.strengthTrendExerciseIds.size
-                    if (selectedCount > 0) {
-                        Surface( // RowCountBadge-pattern; onPrimaryContainer-on-primaryContainer = K18-pass
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = "$selectedCount selected",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = "${uiState.availableExercises.size} available",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                // Search field
-                OutlinedTextField(
-                    value = uiState.exerciseSearchQuery,
-                    onValueChange = onSearch,
-                    placeholder = { Text("Search exercises...") },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = {
-                        if (uiState.exerciseSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearch("") }) {
-                                Icon(Icons.Default.Close, null)
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Select Exercises",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
                 )
-
-                // Quick‑actions
-                Row(modifier = Modifier.padding(vertical = 4.dp)) {
-                    TextButton(onClick = onSelectActive) { Text("Select Logged") }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onClearAll) { Text("Clear All") }
-                }
-
-                // Filtered list
-                val filtered = remember(uiState.availableExercises, uiState.exerciseSearchQuery) {
-                    uiState.availableExercises.filter {
-                        it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
-                    }
-                }
-
-                if (filtered.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(80.dp),
-                        contentAlignment = Alignment.Center
+                val selectedCount = uiState.config.strengthTrendExerciseIds.size
+                if (selectedCount > 0) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text(
-                            text = if (uiState.exerciseSearchQuery.isBlank()) "No exercises in this period"
-                            else "No match for \"${uiState.exerciseSearchQuery}\"",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "$selectedCount selected",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 148.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxHeight(0.65f)
-                    ) {
-                        items(filtered, key = { it.id }) { ex ->
-                            val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
-                            Card(
-                                onClick = { onToggle(ex.id, !isSelected) },
-                                shape = RoundedCornerShape(6.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected)
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                border = BorderStroke(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected)
-                                        MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.fillMaxWidth().height(64.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = "${uiState.availableExercises.size} available",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Search field
+            OutlinedTextField(
+                value = uiState.exerciseSearchQuery,
+                onValueChange = onSearch,
+                placeholder = { Text("Search exercises...") },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    if (uiState.exerciseSearchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearch("") }) {
+                            Icon(Icons.Default.Close, null)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Quick‑actions med dynamisk tilstand og antals-label
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AssistChip(
+                    onClick = onSelectActive,
+                    enabled = activeLoggedCount > 0,
+                    label = {
+                        Text(if (activeLoggedCount > 0) "Select Logged ($activeLoggedCount)" else "Select Logged (0)")
+                    },
+                    colors = ironLogAssistChipColors()
+                )
+                AssistChip(
+                    onClick = onClearAll,
+                    enabled = uiState.config.strengthTrendExerciseIds.isNotEmpty(),
+                    label = { Text("Clear All") },
+                    colors = ironLogAssistChipColors()
+                )
+            }
+
+            // Filtered list med fleksibel højde
+            val filtered = remember(uiState.availableExercises, uiState.exerciseSearchQuery) {
+                uiState.availableExercises.filter {
+                    it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(min = 120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (uiState.exerciseSearchQuery.isBlank()) "No exercises in this period"
+                        else "No match for \"${uiState.exerciseSearchQuery}\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 360.dp)
+                ) {
+                    items(filtered, key = { it.id }) { ex ->
+                        val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
+                        Card(
+                            onClick = { onToggle(ex.id, !isSelected) },
+                            shape = RoundedCornerShape(6.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected)
+                                    MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth().height(64.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
-// Efter: AiExportScreen.kt (navn-Row m. trailing check + tæller-ikon)
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.Top) {
-                                        Text(
-                                            text = ex.name,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text(
+                                        text = ex.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSelected) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(14.dp)
                                         )
-                                        if (isSelected) {
-                                            Spacer(Modifier.width(4.dp))
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer, // K18: primary-on-primaryContainer = 4.24:1 (AA-fail); onPrimaryContainer = 5.49:1 (AA-pass) — survives gym glare
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
                                     }
-                                    Spacer(Modifier.weight(1f))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        MetaBadges(equipment = ex.equipment, brand = ex.brand)
-                                        if (ex.sessionCount > 0) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CalendarMonth,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(12.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Text(
-                                                    text = "${ex.sessionCount}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
+                                    if (ex.sessionCount > 0) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = "${ex.sessionCount}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
                                 }
@@ -778,18 +786,25 @@ private fun AiExportExercisePickerSheet(
                         }
                     }
                 }
-
-                // Done button
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-            ) {
-                val doneCount = uiState.config.strengthTrendExerciseIds.size
-                Text(if (doneCount > 0) "Done · $doneCount" else "Done") // 0 = "All included"-semantik i AI; vis kun tal når >0 (paritet med QuickExercisePickerSheet "Add N")
             }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight)
+                ) {
+                    val doneCount = uiState.config.strengthTrendExerciseIds.size
+                    Text(if (doneCount > 0) "Done · $doneCount" else "Done")
+                }
             }
         }
     }
+}
 
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -892,60 +907,6 @@ private fun AdvancedOptionsContent(
 }
 
 @Composable
-private fun TokenTierBar(tokenCount: Int) {
-    val formattedTokens = remember(tokenCount) {
-        String.format(Locale.US, "%,d", tokenCount)
-    }
-// Efter: AiExportScreen.kt → TokenTierBar when-blok
-    val (tierLabel, tierColor, tierBg) = when {
-        tokenCount > 128_000 -> Triple(              // hard warning
-            "Exceeds ChatGPT · use Gemini",
-            SignalOrangeOnTint,                      // FIX 1: AA-safe text on orange tint
-            SignalOrange.copy(alpha = 0.15f)
-        )
-        tokenCount > 8_000 -> Triple(                // mild warning
-            "Extended Context (GPT-4o / Gemini)",
-            SignalAmberOnTint,                       // FIX 1: AA-safe text on amber tint
-            SignalAmber.copy(alpha = 0.15f)
-        )
-        else -> Triple(                              // OK / positive (K12: green = good)
-            "Universal (Fits all LLMs)",
-            SignalGreenOnTint,                       // FIX 1: AA-safe text on green tint
-            SignalGreen.copy(alpha = 0.15f)
-        )
-    }
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "$formattedTokens tokens",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(color = tierBg, shape = MaterialTheme.shapes.small) {
-                    Text(
-                        text = tierLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = tierColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    )
-                }
-            }
-        }
-    }
-
-
-@Composable
 private fun PromptPreviewCard(
     previewText: String,
     onShowFull: () -> Unit
@@ -1024,24 +985,6 @@ private fun PromptPreviewCard(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Tap card to view full prompt",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Icon(
-                    Icons.Default.OpenInFull,
-                    contentDescription = "Expand",
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
         }
     }
 }
@@ -1049,11 +992,9 @@ private fun PromptPreviewCard(
 
 
 
-// Efter: AiExportScreen.kt
 @Composable
 private fun BottomExportActions(
     isLoading: Boolean,
-    onShare: () -> Unit,
     onExportCsv: () -> Unit,
     onChatGpt: () -> Unit,
     onGemini: () -> Unit
@@ -1068,23 +1009,7 @@ private fun BottomExportActions(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // ── ARTEFACT ZONE: get the data out (text / file) ──
-            OutlinedButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onShare()
-                },
-                enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier
-                    .weight(0.85f)
-                    .height(SecondaryActionHeight),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Share", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
+            // ── ARTEFACT ZONE: get the data out (file) ──
             OutlinedButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1093,7 +1018,7 @@ private fun BottomExportActions(
                 enabled = !isLoading,
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
-                    .weight(0.7f)
+                    .weight(0.9f) // Adjusted weight to fill Share's gap
                     .height(SecondaryActionHeight),
                 shape = RoundedCornerShape(10.dp)
             ) {
@@ -1178,7 +1103,7 @@ private fun PeriodPresetsRow(
     onCustomClick: () -> Unit,
     onSelect: (LocalDate, LocalDate) -> Unit
 ) {
-    val today = LocalDate.now()
+    val today = remember { LocalDate.now() }
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
     val helpText = remember(currentRange, presets, isCustom, today) {

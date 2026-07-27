@@ -80,13 +80,16 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -191,6 +194,8 @@ data class UiMetaSnapshot(
     val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<Exercise>>,
     val exercisePickerSelected: ImmutableSet<Long>,
     val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
+    val showCopyOverwriteDialog: Boolean,
+    val pendingCopyTargetDate: LocalDate?,
     val isEditingCompletedSession: Boolean
 )
 
@@ -238,6 +243,9 @@ data class WorkoutSessionState(
     val showTemplateOverwriteDialog: Boolean = false,
     val pendingTemplateDayId: Long? = null,
     val pendingTemplateDate: LocalDate? = null,
+    val showCopyOverwriteDialog: Boolean = false,
+    val pendingCopySourceDate: LocalDate? = null,
+    val pendingCopyTargetDate: LocalDate? = null,
     val isEditingCompletedSession: Boolean = false,
 )
 
@@ -403,6 +411,8 @@ class WorkoutSessionViewModel @Inject constructor(
             exercisePickerResults = s.exercisePickerResults,
             exercisePickerSelected = s.exercisePickerSelected,
             availableTemplatesByProgram = s.availableTemplatesByProgram,
+            showCopyOverwriteDialog = s.showCopyOverwriteDialog,
+            pendingCopyTargetDate = s.pendingCopyTargetDate,
             isEditingCompletedSession = s.isEditingCompletedSession
         )
     }.distinctUntilChanged().stateIn(
@@ -429,6 +439,8 @@ class WorkoutSessionViewModel @Inject constructor(
             exercisePickerResults = persistentMapOf(),
             exercisePickerSelected = persistentSetOf(),
             availableTemplatesByProgram = persistentMapOf(),
+            showCopyOverwriteDialog = false,
+            pendingCopyTargetDate = null,
             isEditingCompletedSession = false
         )
     )
@@ -703,6 +715,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
 
+// Efter: samme sted — ny blok 12 indsat FØR init lukker
         viewModelScope.launch {
             _state.map { it.activeProgramPeriodization }.distinctUntilChanged().drop(1)
                 .collect { periodization ->
@@ -716,7 +729,22 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
                 }
         }
+        // 12. Date rollover guard — lukker hullet "app i forgrund over midnat uden
+        //     ON_RESUME". ON_RESUME (screen) dækker baggrund→forgrund; denne løkke
+        //     dækker forgrund-over-midnat. delay suspenderer (blokerer ikke Main);
+        //     +500ms buffer + coerceAtLeast(1000) forhindrer spin ved clock-skew.
+        //     while(isActive) + CancellationException ved onCleared = clean exit.
+        viewModelScope.launch {
+            while (isActive) {
+                val now = LocalDateTime.now()
+                val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
+                val millis = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
+                delay(millis + 500L)
+                refreshToday()
+            }
+        }
     }
+
 
     override fun onCleared() {
         super.onCleared()
@@ -1721,16 +1749,53 @@ class WorkoutSessionViewModel @Inject constructor(
         return null
     }
 
-    fun copyWorkoutFromDate(sourceDate: LocalDate, targetDate: LocalDate) {
+    fun copyWorkoutFromDate(
+        sourceDate: LocalDate,
+        targetDate: LocalDate,
+        forceOverwrite: Boolean = false
+    ) {
         viewModelScope.launch {
-            loggingRepository.copyFullWorkout(sourceDate, targetDate)
-                .onSuccess { invalidateCache(targetDate) }.onFailure { e ->
-                    Log.e(TAG, "Copy workout failed", e); _state.update {
-                    it.copy(
-                        errorMessage = "Copy failed: ${e.message}"
-                    )
+            try {
+                when (val result = loggingRepository.copyFullWorkout(sourceDate, targetDate, forceOverwrite)) {
+                    is LoggingRepository.CopyWorkoutResult.Success -> invalidateCache(targetDate)
+                    is LoggingRepository.CopyWorkoutResult.Conflict -> _state.update {
+                        it.copy(
+                            pendingCopySourceDate = sourceDate,
+                            pendingCopyTargetDate = targetDate,
+                            showCopyOverwriteDialog = true
+                        )
+                    }
+
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Copy workout failed", e)
+                _state.update { it.copy(errorMessage = "Copy failed: ${e.message}") }
+            }
+        }
+    }
+    fun confirmCopyOverwrite() {
+        val source = _state.value.pendingCopySourceDate ?: return
+        val target = _state.value.pendingCopyTargetDate ?: return
+        _state.update { it.copy(showCopyOverwriteDialog = false) }
+        viewModelScope.launch {
+            try {
+                when (loggingRepository.copyFullWorkout(source, target, forceOverwrite = true)) {
+                    is LoggingRepository.CopyWorkoutResult.Success -> invalidateCache(target)
+                    is LoggingRepository.CopyWorkoutResult.Conflict -> Unit // impossible with forceOverwrite
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Copy overwrite failed", e)
+                _state.update { it.copy(errorMessage = "Copy failed: ${e.message}") }
+            }
+        }
+    }
+    fun cancelCopyOverwrite() {
+        _state.update {
+            it.copy(
+                showCopyOverwriteDialog = false,
+                pendingCopySourceDate = null,
+                pendingCopyTargetDate = null
+            )
         }
     }
 
@@ -2044,10 +2109,11 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    // Efter: samme sted
     fun refreshToday() {
         val realToday = LocalDate.now()
         if (_reactiveToday.value != realToday) {
-            _reactiveToday.value = realToday; _state.update { it.copy(currentPageDate = realToday) }
+            _reactiveToday.value = realToday
         }
     }
 
@@ -2097,6 +2163,10 @@ class WorkoutSessionViewModel @Inject constructor(
             val newSet = if (id in currentSet) currentSet.remove(id) else currentSet.add(id)
             it.copy(exercisePickerSelected = newSet)
         }
+    }
+
+    fun selectSingleExercisePicker(id: Long) {
+        _state.update { it.copy(exercisePickerSelected = persistentSetOf(id)) }
     }
 
     fun buildSessionFromScratch(date: LocalDate) {

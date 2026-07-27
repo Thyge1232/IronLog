@@ -86,6 +86,7 @@ dependencies {
     implementation("com.patrykandpatrick.vico:core:2.1.3")
     implementation("com.patrykandpatrick.vico:compose-m3:2.1.3")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
+    implementation(libs.firebase.ai)
 
     // Room Database
     val roomVersion = "2.7.2"

@@ -88,7 +88,8 @@ class EditExerciseViewModel @Inject constructor(
         }
         current.copy(equipment = newType, preferredIncrementKg = newInc, isDirty = true)
     }
-    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand.trim(), isDirty = true) }
+    fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand, isDirty = true) }
+
     fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f), isDirty = true) }
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->
@@ -111,7 +112,7 @@ class EditExerciseViewModel @Inject constructor(
                     secondaryMuscles = state.secondaryMuscles.filter { it != state.primaryMuscle }.toImmutableList(),
                     isCustom = if (currentExerciseId == -1L) true else state.originalIsCustom,
                     equipment = state.equipment,
-                    brand = state.brand.ifBlank { null },
+                    brand = state.brand.trim().ifBlank { null },
                     preferredIncrementKg = state.preferredIncrementKg
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)

@@ -1,8 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.animation.AnimatedVisibility
-
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -27,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -54,7 +54,8 @@ fun CopyHistoryBottomSheet(
     sessions: List<PlannedWorkout>,
     onSelect: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    targetDate: LocalDate? = null
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -66,17 +67,30 @@ fun CopyHistoryBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .navigationBarsPadding()
         ) {
+            // Efter: samme sted — N2: explicit, tappable close affordance (scrim + grab remain)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Copy from History",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Text(
-                text = "Copy from History",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            Text(
-                text = "Select a previous workout", // ✅ FIX 4: Engelsk tekst
+                text = "Select a previous workout",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp)
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
             )
 
             if (sessions.isEmpty()) {
@@ -122,8 +136,8 @@ fun CopyHistoryBottomSheet(
                                     text = header,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                     modifier = Modifier.padding(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(
                                         horizontal = 12.dp,
                                         vertical = 8.dp
                                     )
@@ -134,7 +148,8 @@ fun CopyHistoryBottomSheet(
                         items(items, key = { it.id }) { session ->
                             SessionRow(
                                 session = session,
-                                onClick = { onSelect(session.scheduledDate) }
+                                onClick = { onSelect(session.scheduledDate) },
+                                targetDate = targetDate
                             )
                         }
                     }
@@ -144,10 +159,13 @@ fun CopyHistoryBottomSheet(
     }
 }
 
+
+
 @Composable
 private fun SessionRow(
     session: PlannedWorkout,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    targetDate: LocalDate? = null
 ) {
     var isExpanded by remember { mutableStateOf(false) }
 
@@ -229,7 +247,12 @@ private fun SessionRow(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("COPY THIS WORKOUT", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = targetDate?.let {
+                                "COPY TO ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)).uppercase(Locale.ENGLISH)}"
+                            } ?: "COPY THIS WORKOUT",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

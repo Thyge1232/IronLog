@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOn
@@ -43,6 +41,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,11 +50,14 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -66,6 +68,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +82,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -104,6 +112,7 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.RowEmphasis
 import com.example.mymenuapp.ui.components.RowProgressionTag
@@ -114,12 +123,14 @@ import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalOrange
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -179,6 +190,7 @@ fun ProgramBuilderScreen(
     onBack: () -> Unit,
     onActivateProgram: (Long) -> Unit,
     navController: NavController,
+    onNavigateToLog: () -> Unit = {},
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -219,12 +231,12 @@ fun ProgramBuilderScreen(
         viewModel.saveSuccess.collect { savedId ->
             val result = snackbarHostState.showSnackbar(
                 message = "Program saved successfully",
-                actionLabel = "BACK TO PROGRAMS",
+                actionLabel = "GO TO LOG",
                 duration = SnackbarDuration.Short
             )
             when (result) {
                 SnackbarResult.ActionPerformed -> {
-                    onBack()
+                    onNavigateToLog()
                 }
 
                 SnackbarResult.Dismissed -> {
@@ -303,12 +315,14 @@ fun ProgramBuilderScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-// Efter: ProgramBuilderScreen.kt (topBar)
-            val modeLabel = if (uiState.isEditMode) "Editing" else "New program"
+            val modeLabel = when {
+                uiState.isEditMode && uiState.originalIsActive -> "Editing Active Program"
+                uiState.isEditMode -> "Editing"
+                else -> "New program"
+            }
             val topSubtitle = buildString {
                 append(modeLabel)
                 when {
-
                     uiState.isEditMode && uiState.isDirty -> append(" · Unsaved")
                     uiState.lastSavedText.isNotEmpty() -> append(" · ${uiState.lastSavedText}")
                 }
@@ -367,6 +381,7 @@ fun ProgramBuilderScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
+
                 // 1. PROGRAM NAVN
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
@@ -374,7 +389,7 @@ fun ProgramBuilderScreen(
                         title = "Program Name *",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
                         OutlinedTextField(
                             value = uiState.programName,
@@ -412,21 +427,17 @@ fun ProgramBuilderScreen(
                         BlockType.PEAK -> "PEAK"
                         BlockType.DELOAD -> "DELOAD"
                     }
-                    Surface(
-                        onClick = { viewModel.onPeriodizationEditClick() },
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = MaterialTheme.shapes.large,
+                    IndustrialSectionCard(
+                        onHeaderClick = { viewModel.onPeriodizationEditClick() },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(
-                                start = ScreenPadding,
-                                end = ScreenPadding,
-                                bottom = ScreenPadding
-                            )
-                            .height(SecondaryActionHeight)
+                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
+
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.onPeriodizationEditClick() },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -470,23 +481,21 @@ fun ProgramBuilderScreen(
                         }
                     }
                 }
+
+                // 3. AUTO-UPDATE WEIGHTS TOGGLE-KORT
                 item(key = "auto_sync_toggle") {
                     IndustrialSectionCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.onToggleAutoSync(!uiState.autoSyncTargets) },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val syncSlotCount = remember(uiState.days) {
-                                uiState.days.sumOf { day ->
-                                    day.exercises.count { it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT }
-                                }
-                            }
-// Efter: ProgramBuilderScreen.kt (samme Column)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Auto-update weights",
@@ -512,7 +521,7 @@ fun ProgramBuilderScreen(
 
                     if (index > 0) {
                         item(key = "day_spacer_${day.id}") {
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(16.dp)) // SSOT U28: 16dp sektionsspacing
                         }
                     }
 
@@ -637,17 +646,14 @@ fun ProgramBuilderScreen(
                 }
 
                 item(key = "add_day_btn") {
-                    OutlinedButton(
+                    IronLogSecondaryButton(
+                        text = "Add Training Day",
+                        icon = Icons.Default.Add,
                         onClick = { viewModel.addDay() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 24.dp)
-                            .height(SecondaryActionHeight)
-                    ) {
-                        Icon(Icons.Default.Add, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add Training Day")
-                    }
+                    )
                 }
                 item(key = "validation_feedback") {
                     if (uiState.days.isEmpty() && uiState.isDirty) {
@@ -723,14 +729,15 @@ private fun dayHeaderIndex(
     targetDayId: Long
 ): Int {
     var index = 0
-    index++
-    index++
-    index++
-    for (day in days) {
+    index++ // program_name_input
+    index++ // periodization_chips
+    index++ // auto_sync_toggle
+    days.forEachIndexed { i, day ->
+        if (i > 0) index++ // Medregner day_spacer_${day.id} item
         if (day.id == targetDayId) return index
-        index++
+        index++ // header_${day.id}
         if (expandedDayId == day.id) {
-            index++
+            index++ // table_header_${day.id}
             index += day.exercises.size
         }
     }
@@ -767,12 +774,21 @@ fun DayHeader(
             }
         },
         trailing = {
-            RowTrailingIconButton(
+            IconButton(
                 onClick = onAddExercise,
-                icon = Icons.Default.Add,
-                contentDescription = "Add exercise",
-                tint = MaterialTheme.colorScheme.primary
-            )
+                modifier = Modifier.size(24.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add exercise",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
             Box {
                 RowTrailingIconButton(
                     onClick = { showDayMenu = true },
@@ -858,11 +874,18 @@ private val TrailingMenuWidth = 38.dp
 
 @Composable
 fun TableHeader() {
+    // #21 (SSOT v7.8): numeric headers right-aligned to match the right-aligned values
+    // below (GridCell = CenterEnd). Right-aligning values ALONE was the old TABLE-CLEANUP
+    // failure mode (header stayed centered → column looked broken); aligning BOTH keeps
+    // each column internally consistent and gives the eye a clean right "wall" + a fixed
+    // anchor edge before the ⋮ menu. Exercise stays left-aligned (it is text, not a
+    // number). Widths + 4dp gutters are untouched, so U17 header↔row horizontal alignment
+    // is preserved exactly.
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(32.dp)
-            .padding(horizontal = ScreenPadding),
+            .padding(start = ScreenPadding, end = RowPaddingCompact),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -874,34 +897,35 @@ fun TableHeader() {
         Text(
             "Sets",
             modifier = Modifier.width(SetsColWidth),
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "Reps",
             modifier = Modifier.width(RepsColWidth),
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "Kg",
             modifier = Modifier.width(KgColWidth),
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "RPE",
             modifier = Modifier.width(RpeColWidth),
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(TrailingMenuWidth))
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseGridRow(
     slot: ExerciseSlotDraft,
@@ -916,32 +940,32 @@ fun ExerciseGridRow(
     onRemove: () -> Unit,
     onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit
 ) {
-    // Efter: ProgramBuilderScreen.kt (ExerciseGridRow)
-    var showMenu by remember { mutableStateOf(false) }
+
+    var showRowMenu by remember { mutableStateOf(false) }
+    var showStrategySheet by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    // STRATEGY-LINE/SHEET: progression is a read-only tag under the name (content slot); the
-    // edit action moved to MoreVert → ProgressionStrategySheet. Mapped here in the screen layer
-    // so the ui.components helper stays domain-free (K16/A2). Always shown (Q3).
+
     val preset = slot.progressionPreset
     val progressionIcon = when (preset) {
         ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
-        ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
+        ProgressionPreset.HIT_STANDARD  -> Icons.Default.FlashOn
         ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
-        ProgressionPreset.NONE -> Icons.Default.Circle
-        ProgressionPreset.CUSTOM -> Icons.Default.Settings
+        ProgressionPreset.NONE          -> Icons.Default.Edit
+        ProgressionPreset.CUSTOM        -> Icons.Default.Settings
     }
     val progressionLabel = when (preset) {
-        ProgressionPreset.BLOCK_DEFAULT -> "SYNC"
-        ProgressionPreset.HIT_STANDARD -> "HIT"
-        ProgressionPreset.STRAIGHT_SETS -> "STD"
-        ProgressionPreset.NONE -> "MAN"
-        ProgressionPreset.CUSTOM -> "CUS"
+        ProgressionPreset.BLOCK_DEFAULT -> "Block Sync"
+        ProgressionPreset.HIT_STANDARD  -> "HIT Standard"
+        ProgressionPreset.STRAIGHT_SETS -> "Straight Sets"
+        ProgressionPreset.NONE          -> "Manual"
+        ProgressionPreset.CUSTOM        -> "Custom"
     }
     IronLogRow(
         emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,
-        horizontalPadding = ScreenPadding,
+        startPadding = ScreenPadding,
+        endPadding = RowPaddingCompact,
         onClick = null,
         onLongClick = null,
         trailing = {
@@ -959,6 +983,7 @@ fun ExerciseGridRow(
                 onClick = { onCellTap(SlotField.REPS) },
                 onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
             Spacer(Modifier.width(4.dp))
+
             GridCell(
                 value = slot.weight.ifEmpty { "Auto" },
                 isFocused = isFocused && focusField == SlotField.WEIGHT,
@@ -973,183 +998,68 @@ fun ExerciseGridRow(
                 modifier = Modifier.width(RpeColWidth),
                 onClick = { onCellTap(SlotField.RPE) },
                 onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
-            // STRATEGY-LINE: trailing is now a standard 48dp MoreVert (discoverable M3
-            // overflow). The old progression Surface button is gone — its status role
-            // moved to the read-only tag in the content slot (change 7); its edit role
-            // (strategy picker + delete) lives in this menu, content unchanged. The
-            // hasJson fallback branches died with the button (K5): preset is always a
-            // valid enum (default HIT_STANDARD), so icon mapping is a plain when(preset).
+
             Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
                 RowTrailingIconButton(
-                    onClick = { showMenu = true },
+                    onClick = { showRowMenu = true },
                     icon = Icons.Default.MoreVert,
                     contentDescription = "More options"
                 )
-                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    val selectedPreset = preset
-                    val checkTrailing = remember {
-                        @Composable {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = "Current",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        "Progression Strategy",
-                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+
+                DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Progression Strategy…") },
+                        leadingIcon = {
+                            Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                        },
+                        onClick = { showRowMenu = false; showStrategySheet = true }
                     )
+                    HorizontalDivider()
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Sync to Block",
-                                color = if (selectedPreset == ProgressionPreset.BLOCK_DEFAULT)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
+                        text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
-                            Icon(
-                                Icons.Default.Link,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                         },
-                        trailingIcon = if (selectedPreset == ProgressionPreset.BLOCK_DEFAULT) checkTrailing else null,
-                        modifier = if (selectedPreset == ProgressionPreset.BLOCK_DEFAULT)
-                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
-                        else Modifier,
-                        onClick = {
-                            onUpdatePreset(ProgressionPreset.BLOCK_DEFAULT); showMenu = false
-                        })
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "HIT (RPE 9 + Backoffs)",
-                                color = if (selectedPreset == ProgressionPreset.HIT_STANDARD)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.FlashOn,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = if (selectedPreset == ProgressionPreset.HIT_STANDARD) checkTrailing else null,
-                        modifier = if (selectedPreset == ProgressionPreset.HIT_STANDARD)
-                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
-                        else Modifier,
-                        onClick = {
-                            onUpdatePreset(ProgressionPreset.HIT_STANDARD); showMenu = false
-                        })
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Straight Sets (RPE 8)",
-                                color = if (selectedPreset == ProgressionPreset.STRAIGHT_SETS)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Remove,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = if (selectedPreset == ProgressionPreset.STRAIGHT_SETS) checkTrailing else null,
-                        modifier = if (selectedPreset == ProgressionPreset.STRAIGHT_SETS)
-                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
-                        else Modifier,
-                        onClick = {
-                            onUpdatePreset(ProgressionPreset.STRAIGHT_SETS); showMenu = false
-                        })
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "None (Manual)",
-                                color = if (selectedPreset == ProgressionPreset.NONE)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Circle,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = if (selectedPreset == ProgressionPreset.NONE) checkTrailing else null,
-                        modifier = if (selectedPreset == ProgressionPreset.NONE)
-                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
-                        else Modifier,
-                        onClick = { onUpdatePreset(ProgressionPreset.NONE); showMenu = false })
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Custom…",
-                                color = if (selectedPreset == ProgressionPreset.CUSTOM)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Settings,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = if (selectedPreset == ProgressionPreset.CUSTOM) checkTrailing else null,
-                        modifier = if (selectedPreset == ProgressionPreset.CUSTOM)
-                            Modifier.background(MaterialTheme.colorScheme.primaryContainer)
-                        else Modifier,
-                        onClick = { showCustomConfig = true; showMenu = false })
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Delete Exercise",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = { showDeleteConfirm = true; showMenu = false })
+                        onClick = { showRowMenu = false; showDeleteConfirm = true }
+                    )
                 }
             }
         }
-        // Efter: ProgramBuilderScreen.kt (ExerciseGridRow content-lambda)
     ) {
+        val subText = slot.brand?.takeIf { it.isNotBlank() }
+            ?: slot.equipment?.takeIf { it.isNotBlank() }?.lowercase()?.replaceFirstChar { it.uppercase() }
+
+        val scope = rememberCoroutineScope()
+        val tooltipState = rememberTooltipState(isPersistent = false)
+
         Column(
             modifier = Modifier.padding(end = 8.dp)
         ) {
-            RowTitle(
-                text = slot.exerciseName,
-                modifier = Modifier.then(dragHandleModifier)
-            )
-            slot.brand?.takeIf { it.isNotBlank() }?.let { brand ->
-                RowSubtitle(text = brand)
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                tooltip = {
+                    PlainTooltip {
+                        Text(
+                            text = slot.exerciseName,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                },
+                state = tooltipState
+            ) {
+                RowTitle(
+                    text = slot.exerciseName,
+                    modifier = Modifier
+                        .then(dragHandleModifier)
+                        .clickable {
+                            scope.launch { tooltipState.show() }
+                        },
+                    maxLines = 1
+                )
             }
-            // STRATEGY-LINE: read-only progression status as its own line (Q2 = separated,
-            // preserves K13 brand-as-RowSubtitle cross-screen consistency). Always visible
-            // (Q3). Not clickable — switching strategy is via the trailing MoreVert menu,
-            // which removes the under-training mis-tap risk the old button carried.
+            subText?.let { text ->
+                RowSubtitle(text = text)
+            }
             RowProgressionTag(icon = progressionIcon, label = progressionLabel)
         }
     }
@@ -1178,6 +1088,15 @@ fun ExerciseGridRow(
         )
     }
 
+    if (showStrategySheet) {
+        ProgressionStrategySheet(
+            currentPreset = slot.progressionPreset,
+            exerciseName = slot.exerciseName,
+            onSelectPreset = { selected -> onUpdatePreset(selected); showStrategySheet = false },
+            onOpenCustom = { showStrategySheet = false; showCustomConfig = true },
+            onDismiss = { showStrategySheet = false }
+        )
+    }
     if (showCustomConfig) {
         CustomProgressionBottomSheet(
             jsonParser = jsonParser,
@@ -1192,6 +1111,16 @@ fun ExerciseGridRow(
     }
 }
 
+// Efter: app/.../program/create/ProgramBuilderScreen.kt
+// Efter: ProgramBuilderScreen.kt
+// TABLE-CLEANUP: reverted to the known-clean 18:04 cell. The always-on resting hairline
+// (CELL-SIGNIFIER) collided with IronLogRow's 0.5dp row divider into a "ruled-paper" double
+// line on most rows and read as a glitch where it didn't — noise, not signal, in a dense
+// table. The focus underline ALONE is the affordance (plus table context + numpad-on-tap).
+// The textAlign param (KG-ALIGN) is removed too: right-aligning only the data while the
+// header "Kg" stayed centered made the column look broken on a 50dp width. All four columns
+// go back to uniform center, matching their headers. Param removed (not defaulted) because
+// no call-site passes it after change 2 → no dead param (K5).
 @Composable
 fun GridCell(
     value: String,
@@ -1207,7 +1136,6 @@ fun GridCell(
     var totalDrag by remember { mutableFloatStateOf(0f) }
     var lastStep by remember { mutableIntStateOf(0) }
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
-
     Box(
         modifier = modifier
             .height(CellHeight)
@@ -1240,10 +1168,13 @@ fun GridCell(
                     onDragCancel = {}
                 )
             },
+
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = value,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = DataFontFamily,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
@@ -1256,7 +1187,8 @@ fun GridCell(
         if (isFocused) {
             Box(
                 Modifier
-                    .align(Alignment.BottomCenter)
+                    // #21: anchor under the right-aligned digits, not the empty left half.
+                    .align(Alignment.BottomEnd)
                     .fillMaxWidth(0.5f)
                     .height(2.dp)
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp))
@@ -1265,6 +1197,201 @@ fun GridCell(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProgressionStrategySheet(
+    currentPreset: ProgressionPreset,
+    exerciseName: String,
+    onSelectPreset: (ProgressionPreset) -> Unit,
+    onOpenCustom: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    // #6 (SSOT v7.8): leaving CUSTOM silently discards the lifter's own RPE / reps /
+    // backoffs. Guard that overwrite with a confirm so it is never tacit. Switching among
+    // non-custom presets, or opening the Custom editor, never discards custom data and so
+    // needs no guard.
+    var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
+    val selectOrConfirm: (ProgressionPreset) -> Unit = { target ->
+        if (currentPreset == ProgressionPreset.CUSTOM && target != ProgressionPreset.CUSTOM) {
+            pendingOverwrite = target
+        } else {
+            onSelectPreset(target)
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+        ) {
+            Text(
+                "Progression Strategy",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                exerciseName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Text(
+                text = "Controls how target RPE, backoffs, and automated weight adjustments are calculated for this exercise.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+            // #8 (SSOT v7.8): Block Sync is a different CATEGORY (block-driven) than the
+            // fixed schemes below, but the old flat radio-list made them look identical
+            // (Gestalt similarity break). Two section labels split the list so the eye reads
+            // two groups, not one. A full top-toggle was considered and rejected this round:
+            // it needs "last fixed scheme" memory I cannot device-verify, and the wording
+            // "manual" collides with the None (Manual) preset (K31). Labels are the
+            // low-risk, rule-safe fix; a toggle can replace them later if product insists.
+            Text(
+                "FOLLOWS BLOCK",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+            )
+            StrategyRow(
+                icon = Icons.Default.Link,
+                title = "Block Sync",
+                description = "Follows block RPE & backoff. Rewrites when the block changes.",
+                isSelected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
+                onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) }
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
+                "FIXED SCHEME",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+            )
+            StrategyRow(
+                icon = Icons.Default.FlashOn,
+                title = "HIT (RPE 9 + Backoffs)",
+                description = "Hard top set at RPE 9, then 2 backoffs at −15%.",
+                isSelected = currentPreset == ProgressionPreset.HIT_STANDARD,
+                onClick = { selectOrConfirm(ProgressionPreset.HIT_STANDARD) }
+            )
+            StrategyRow(
+                icon = Icons.Default.Remove,
+                title = "Straight Sets",
+                description = "Flat working sets at cell RPE, no backoffs.",
+                isSelected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
+                onClick = { selectOrConfirm(ProgressionPreset.STRAIGHT_SETS) }
+            )
+            StrategyRow(
+                icon = Icons.Default.Edit,
+                title = "None (Manual)",
+                description = "No auto-progression. You set every value; weights never auto-update.",
+                isSelected = currentPreset == ProgressionPreset.NONE,
+                onClick = { selectOrConfirm(ProgressionPreset.NONE) }
+            )
+            StrategyRow(
+                icon = Icons.Default.Settings,
+                title = "Custom…",
+                description = "Your own RPE, reps & backoffs; independent of block changes.",
+                isSelected = currentPreset == ProgressionPreset.CUSTOM,
+                onClick = onOpenCustom
+            )
+            // #2′: the Delete row + its divider are REMOVED — Delete now lives in the row's
+            // MoreVert DropdownMenu (K28 pattern), not in this selector surface.
+            if (pendingOverwrite != null) {
+                AlertDialog(
+                    onDismissRequest = { pendingOverwrite = null },
+                    title = { Text("Overwrite custom strategy?", fontWeight = FontWeight.Bold) },
+                    text = { Text("Switching to this preset discards your custom RPE, reps and backoffs for this exercise.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val t = pendingOverwrite
+                            pendingOverwrite = null
+                            if (t != null) onSelectPreset(t)
+                        }) { Text("OVERWRITE", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingOverwrite = null }) { Text("CANCEL") }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrategyRow(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val titleColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurface
+    val descColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .background(bg, MaterialTheme.shapes.medium)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            null,
+            // #1 (SSOT v7.8): on a selected row the leading icon moves to onPrimaryContainer
+            // (darker) so it survives glare on the primaryContainer fill; unselected keeps
+            // primary on transparent. Reinforces the selected state's icon channel (S10).
+            // Title weight (Bold vs SemiBold) and description color (full onPrimaryContainer)
+            // were already correct in this revision — only the icon was still raw primary.
+            tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = titleColor
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.labelSmall,
+                color = descColor,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+
+        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            if (isSelected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = "Current",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgramPeriodizationSheet(
@@ -1316,20 +1443,28 @@ fun ProgramPeriodizationSheet(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BlockType.entries.forEach { type ->
-                        IronLogFilterChip(
-                            selected = selectedBlockType == type,
-                            onClick = {
-                                selectedBlockType = type
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            },
-                            label = { Text(type.displayName, fontWeight = FontWeight.Bold) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BlockType.entries.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowItems.forEach { type ->
+                                IronLogFilterChip(
+                                    selected = selectedBlockType == type,
+                                    onClick = {
+                                        selectedBlockType = type
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    label = {
+                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            Text(type.displayName, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1378,7 +1513,7 @@ fun ProgramPeriodizationSheet(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "RPE-based progression is active. Scheme selection coming soon.",
+                    "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1432,37 +1567,44 @@ fun ProgramPeriodizationSheet(
                 }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(SheetFooterPadding),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            OutlinedButton(
-                onClick = onDismiss,
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(SecondaryActionHeight),
-                shape = MaterialTheme.shapes.large
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(SheetFooterPadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("CANCEL", fontWeight = FontWeight.Bold)
-            }
-            Button(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onSave(selectedBlockType, progressionScheme, week)
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(SecondaryActionHeight),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text("CANCEL", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSave(selectedBlockType, progressionScheme, week)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
 }
+
 
 
 @Composable
@@ -1484,7 +1626,7 @@ private fun PreviewRow(
         )
 
         Surface(
-            color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
             shape = RoundedCornerShape(6.dp)
         ) {
             Text(
@@ -1493,7 +1635,7 @@ private fun PreviewRow(
                     fontFamily = DataFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
-                color = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,13 +16,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
@@ -183,15 +184,10 @@ fun IronLogScaffold(navController: NavHostController) {
                         topTitle = "WORKOUT"
                         topSubtitle = if (scaffoldState.isEditingCompletedSession) "EDITING" else null
                     }
-                    scaffoldState.hasActiveWorkout -> {
-                        topTitle = periodization.programName
-                        topSubtitle =
-                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}"
-                    }
                     else -> {
                         topTitle = periodization.programName
                         topSubtitle =
-                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock} · 🎯 RPE ${periodization.weekConfig.baseRpe}$editingTag"
+                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}$editingTag"
                     }
                 }
 
@@ -209,14 +205,6 @@ fun IronLogScaffold(navController: NavHostController) {
                                     "FINISH",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        } else {
-                            IconButton(onClick = onTodayClick, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    Icons.Default.Today,
-                                    contentDescription = "Jump to today",
-                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -428,25 +416,71 @@ private fun RestTimerBar(
                 maxLines = 1
             )
             Spacer(Modifier.weight(1f))
-            Box {
-                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Timer, contentDescription = "Change rest duration",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
-                }
-                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    listOf(60, 90, 120, 180).forEach { sec ->
-                        DropdownMenuItem(text = { Text("${sec}s") },
-                            onClick = { onDurationSelected(sec); showMenu = false })
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box {
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Default.Timer,
+                            contentDescription = "Change rest duration",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        listOf(60, 90, 120, 180).forEach { sec ->
+                            DropdownMenuItem(
+                                text = { Text("${sec}s") },
+                                onClick = { onDurationSelected(sec); showMenu = false }
+                            )
+                        }
                     }
                 }
-            }
-            IconButton(onClick = onAdd30s, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Add, contentDescription = "Add 30 seconds",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
-            }
-            IconButton(onClick = onSkip, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.SkipNext, contentDescription = "Skip rest",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                Surface(
+                    onClick = onAdd30s,
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    ) {
+                        Text(
+                            text = "+30s",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onSkip,
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    ) {
+                        Text(
+                            text = "SKIP",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = "Skip rest",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
         }
     }

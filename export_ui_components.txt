@@ -1,7 +1,7 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 10
+# FILER: 11
 ################################################################################
 
 ================================================================================
@@ -355,18 +355,36 @@ internal fun <T> FlowChipGroup(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\Formatters.kt
+DEPENDENCIES: com.example.mymenuapp.data.models.MuscleGroup
 ================================================================================
 package com.example.mymenuapp.ui.components
 
 
 internal fun fmtInc(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
-
 internal fun formatWeight(v: Double): String =
     if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
-
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
+
+// Bevidst 3-tegn display-kode pr. muskel (erstatter blind name.take(3), R2).
+// Exhaustive when: ny MuscleGroup-value = compile-error → tvinger kurateret kode.
+// Konstanter (ingen runtime-alloc i composable-scope). BACK = "BCK" (konsonant-stamme;
+// "BAC" læses som et andet ord). Øvrige = first-3 for at bevare eksisterende output
+// (ingen regression for CHE/SHO/BIC/TRI/QUA/HAM/GLU/CAL/COR/FOR brugeren kender).
+internal fun muscleShortCode(muscle: MuscleGroup): String = when (muscle) {
+    MuscleGroup.CHEST -> "CHE"
+    MuscleGroup.BACK -> "BCK"
+    MuscleGroup.SHOULDERS -> "SHO"
+    MuscleGroup.BICEPS -> "BIC"
+    MuscleGroup.TRICEPS -> "TRI"
+    MuscleGroup.QUADS -> "QUA"
+    MuscleGroup.HAMSTRINGS -> "HAM"
+    MuscleGroup.GLUTES -> "GLU"
+    MuscleGroup.CALVES -> "CAL"
+    MuscleGroup.CORE -> "COR"
+    MuscleGroup.FOREARMS -> "FOR"
+}
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IncrementSelector.kt
@@ -419,15 +437,15 @@ package com.example.mymenuapp.ui.components
 internal fun IndustrialSectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-// Efter: ui/components/IndustrialSectionCard.kt  (+ imports, se K7)
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = containerColor,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, CardHairline), // P4: closure-kant (K23 v7.8)
+        border = BorderStroke(1.dp, CardHairline),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -469,7 +487,7 @@ internal fun IndustrialSectionCard(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IndustrialStepper.kt
-DEPENDENCIES: com.example.mymenuapp.ui.theme.DataFontFamily
+DEPENDENCIES: com.example.mymenuapp.ui.theme.CardHairline, com.example.mymenuapp.ui.theme.DataFontFamily
 ================================================================================
 package com.example.mymenuapp.ui.components
 
@@ -487,6 +505,7 @@ internal fun IndustrialStepperCard(
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
         Column(
@@ -508,9 +527,22 @@ internal fun IndustrialStepperCard(
                 )
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IndustrialStepperButton(Icons.Default.Remove, onDecrease, enabled = decreaseEnabled)
-                IndustrialStepperButton(Icons.Default.Add, onIncrease, enabled = increaseEnabled)
+            Row(
+                modifier = Modifier.fillMaxWidth(), // Knapper fylder kortets bredde ud til kanten
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IndustrialStepperButton(
+                    icon = Icons.Default.Remove,
+                    onClick = onDecrease,
+                    enabled = decreaseEnabled,
+                    modifier = Modifier.weight(1f) // Flugter med venstre yderkant
+                )
+                IndustrialStepperButton(
+                    icon = Icons.Default.Add,
+                    onClick = onIncrease,
+                    enabled = increaseEnabled,
+                    modifier = Modifier.weight(1f) // Flugter med højre yderkant
+                )
             }
         }
     }
@@ -520,14 +552,18 @@ internal fun IndustrialStepperCard(
 internal fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val containerColor = if (enabled) MaterialTheme.colorScheme.secondaryContainer
+    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f) // Dæmpet disabled baggrund
+
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.size(48.dp)
+        color = containerColor,
+        modifier = modifier.height(48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -540,6 +576,52 @@ internal fun IndustrialStepperButton(
         }
     }
 }
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\IronLogButtons.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.SecondaryActionHeight
+================================================================================
+// Ny fil: app/src/main/java/com/example/mymenuapp/ui/components/IronLogButtons.kt
+package com.example.mymenuapp.ui.components
+
+
+// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IronLogButtons.kt (IronLogSecondaryButton)
+// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IronLogButtons.kt (IronLogSecondaryButton)
+@Composable
+internal fun IronLogSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(SecondaryActionHeight),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+            contentColor = MaterialTheme.colorScheme.primary
+        )
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IronLogRows.kt
@@ -562,11 +644,16 @@ private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
 
 @Composable
 private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+    // #1 (SSOT v7.8): a selected row's subtitle carries FULL onPrimaryContainer, never a
+    // 0.7-diluted tint. The dilution was the weakest-contrast text on the exact state the
+    // lifter confirms at a glance, and it washes out under gym glare. Now matches K18
+    // (selected chip label = full onPrimaryContainer). No new channel is added — K23
+    // accent-bar stays at its two legal homes; selection keeps its existing fill +
+    // (check / border-absence) channels (S10 already satisfied).
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-// ─── PRIMITIVE 1: IronLogRow ────────────────────────────────────────────────
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun IronLogRow(
@@ -575,6 +662,8 @@ internal fun IronLogRow(
     accentBar: Boolean = false,
     showDivider: Boolean = true,
     horizontalPadding: Dp = ScreenPadding,
+    startPadding: Dp = horizontalPadding,
+    endPadding: Dp = horizontalPadding,
     minHeight: Dp = SecondaryActionHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -619,9 +708,9 @@ internal fun IronLogRow(
                     )
                 } else Modifier
             )
-            .padding(horizontal = horizontalPadding),
+            .padding(start = startPadding, end = endPadding),
         verticalAlignment = Alignment.CenterVertically
-    ) {
+    )  {
         leading?.invoke(this)
         CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
             Column(
@@ -808,23 +897,9 @@ internal fun RowCountBadge(count: Int) {
     }
 }
 
-@Composable
-internal fun RowIncrementBadge(kg: Float) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            text = "${fmtInc(kg)} kg",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-        )
-    }
-}
 
 @Composable
-internal fun RowProgressBadge(done: Int, total: Int) {   // log-kort "2/3" — tal + farve (S10 REGEL 1)
+internal fun RowProgressBadge(done: Int, total: Int) {
     val allDone = done == total
     Text(
         text = "$done/$total",
@@ -834,8 +909,32 @@ internal fun RowProgressBadge(done: Int, total: Int) {   // log-kort "2/3" — t
     )
 }
 
+
+
+@Composable
+internal fun RowProgressionTag(icon: ImageVector, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @Composable
 internal fun RowTrailingIconButton(
+
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String?,

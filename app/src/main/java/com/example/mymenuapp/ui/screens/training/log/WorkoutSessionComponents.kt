@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.TrendingFlat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -75,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -89,6 +91,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowProgressBadge
@@ -177,8 +180,13 @@ fun ExerciseGridCard(
     }
     val lastSessionDisplay = remember(item.history) {
         val completedHistory = item.history.filter { it.isCompleted }
-        if (completedHistory.isEmpty()) null
-        else completedHistory.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
+        when {
+            completedHistory.isEmpty() -> null
+            completedHistory.distinctBy { it.weight to it.reps }.size == 1 ->
+                if (completedHistory.size > 1) "${completedHistory.size} × ${formatWeight(completedHistory.first().weight)}×${completedHistory.first().reps}"
+                else "${formatWeight(completedHistory.first().weight)}×${completedHistory.first().reps}"
+            else -> completedHistory.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
+        }
     }
     val topSetDone = remember(item.sets) {
         item.sets.firstOrNull { it.setNumber == 1 }?.isCompleted == true
@@ -402,10 +410,14 @@ fun UnifiedSetRow(
     val rpeText = remember(set.rpe) { set.rpe?.let { formatRpe(it) } ?: "-" }
 
     val isCompleted = set.isCompleted
+// Efter: samme sted — R3: reconcile to SSOT K24 (0.7f). 0.45 dropped completed text
+// below WCAG AA on white under glare; 0.7 keeps the row visibly "logged" while the
+// check icon + this dim carry completion. Text stays onSurface (no extra reduction).
     val rowAlpha by animateFloatAsState(
         targetValue = if (isCompleted) 0.7f else 1f,
         label = "rowAlpha"
     )
+
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
     val currentIsCompleted by rememberUpdatedState(isCompleted)
 
@@ -642,7 +654,7 @@ fun UnifiedSetRow(
                                 .size(20.dp)
                                 .border(
                                     2.dp,
-                                    MaterialTheme.colorScheme.outlineVariant,
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                     MaterialTheme.shapes.small
                                 )
                         )
@@ -775,14 +787,20 @@ fun SwipeAdjustCell(
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )
+            // Efter: samme sted — R4: a completed cell in an EDITABLE context (active session,
+// or completed workout in Edit mode) is tappable (tap opens numpad; K24 by design),
+// so it earns the same solid "field" underline as an active cell. A read-only
+// completed cell (no edit mode) keeps the faint underline = genuinely locked.
+// This makes the affordance match the real tappability instead of looking dead.
+            val isEditableLogged = isCompleted && !isReadOnly
             Spacer(Modifier.height(2.dp))
             Box(
                 Modifier
-                    .width(if (isActive) 20.dp else 14.dp)
-                    .height(if (isActive) 2.dp else 1.dp)
+                    .width(if (isActive || isEditableLogged) 20.dp else 14.dp)
+                    .height(if (isActive || isEditableLogged) 2.dp else 1.dp)
                     .background(
-                        color = if (isActive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outlineVariant,
+                        color = if (isActive || isEditableLogged) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                         shape = RoundedCornerShape(1.dp)
                     )
             )
@@ -838,6 +856,9 @@ fun EmptyStateLayout(
     onSecondary1Click: () -> Unit,
     secondaryButton2Text: String,
     onSecondary2Click: () -> Unit,
+    secondaryButton3Text: String? = null,
+    secondaryButton3Icon: ImageVector? = null,
+    onSecondary3Click: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -868,38 +889,42 @@ fun EmptyStateLayout(
             )
         }
         Spacer(modifier = Modifier.height(32.dp))
-// Efter
-        Button(
+        IronLogSecondaryButton(
+            text = primaryButtonText,
+            icon = Icons.Default.Add,
             onClick = onPrimaryClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(PrimaryActionHeight),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text(
-            primaryButtonText,
-            fontWeight = FontWeight.Bold
+                .padding(horizontal = 16.dp)
         )
-        }
         Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = onSecondary1Click, modifier = Modifier
+        IronLogSecondaryButton(
+            text = secondaryButton1Text,
+            icon = Icons.Default.Refresh,
+            onClick = onSecondary1Click,
+            modifier = Modifier
                 .fillMaxWidth()
-                .height(SecondaryActionHeight)
-        ) {
-            Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text(
-            secondaryButton1Text
+                .padding(horizontal = 16.dp)
         )
-        }
         Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = onSecondary2Click, modifier = Modifier
+        IronLogSecondaryButton(
+            text = secondaryButton2Text,
+            icon = Icons.AutoMirrored.Filled.List,
+            onClick = onSecondary2Click,
+            modifier = Modifier
                 .fillMaxWidth()
-                .height(SecondaryActionHeight)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.List, null); Spacer(Modifier.width(8.dp)); Text(
-            secondaryButton2Text
+                .padding(horizontal = 16.dp)
         )
+        if (secondaryButton3Text != null && onSecondary3Click != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            IronLogSecondaryButton(
+                text = secondaryButton3Text,
+                icon = secondaryButton3Icon ?: Icons.Default.Today,
+                onClick = onSecondary3Click,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            )
         }
     }
 }

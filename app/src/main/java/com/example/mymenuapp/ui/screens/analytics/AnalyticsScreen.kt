@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -98,12 +99,14 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.point
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.marker.rememberDefaultCartesianMarker
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.common.fill
+import com.patrykandpatrick.vico.compose.common.insets
 import com.patrykandpatrick.vico.core.cartesian.Zoom
 import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
@@ -112,18 +115,24 @@ import com.patrykandpatrick.vico.core.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer.LineProvider.Companion.series
+import com.patrykandpatrick.vico.core.cartesian.marker.CartesianMarker
+import com.patrykandpatrick.vico.core.cartesian.marker.ColumnCartesianLayerMarkerTarget
+import com.patrykandpatrick.vico.core.cartesian.marker.DefaultCartesianMarker
+import com.patrykandpatrick.vico.core.cartesian.marker.LineCartesianLayerMarkerTarget
 import com.patrykandpatrick.vico.core.common.data.ExtraStore
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
+private const val PR_GAP_SERIES_LABEL = "PR Gap"
 
-// Efter: app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsScreen(
@@ -139,6 +148,7 @@ fun AnalyticsScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
@@ -156,6 +166,7 @@ fun AnalyticsScreen(
         topBar = {
             CompactIndustrialTopBar(
                 title = "ANALYTICS",
+                subtitle = "${selectedExerciseName ?: "All Exercises"} · ${uiState.selectedPeriod.label}",
                 onBack = onBack,
             )
         }
@@ -196,6 +207,7 @@ fun AnalyticsScreen(
             item {
                 CoachCornerCard(
                     stagnationStatus = uiState.stagnationStatus,
+                    oneRMChangeKg = kpiData.oneRMChangeKg,
                     motivationalText = uiState.motivationalText,
                     exerciseName = selectedExerciseName,
                     periodLabel = uiState.selectedPeriod.label,
@@ -258,6 +270,11 @@ private fun ReadinessSynthesisBadge(
     // Helheds-dom over trekanten {1RM-delta, fatigue-zone, stagnation}.
     // Farver K12-konsekvente: rød KUN ved REGRESSING (tilbagegang),
     // orange = advarsel, grøn = fremgang, neutral = stabil.
+
+    // K31: this banner uses "fatigue" as a physiological CONCLUSION (a recovery cue the
+    // lifter acts on — "monitor recovery"), a different semantic channel from the series
+    // name PR_GAP_SERIES_LABEL on the chart. Not a stray echo: do NOT "unify" it to
+    // "PR Gap" — a high PR gap is not an actionable recovery signal the way fatigue is.
     val (color, icon, text) = remember(kpiData, stagnationStatus) {
         when {
             stagnationStatus == StagnationStatus.REGRESSING -> Triple(
@@ -413,20 +430,19 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
                     }
                 )
                 KpiTile(
-                    label = when {
-                        kpiData.fatiguePercent > 7f -> "Fatigue ▲"
-                        kpiData.fatiguePercent > 3f -> "Fatigue Δ"
-                        else -> "Fatigue ▼"
-                    },
+                    // N2/K21/U15: PR Gap is a LEVEL (distance from PR); kpiData holds no PR-gap
+                    // delta, so ▲/▼ would fabricate a direction (U15 misuse, the v2 "up = bad"
+                    // dissonance). Neutral Δ, like the other tiles' flat case. Zone severity stays
+                    // in COLOR (green = near PR, orange = far) — K12-correct; NOT red (orange is the
+                    // warning tier, red is reserved for error/regression).
+                    label = "PR Gap Δ",
                     value = fatigueText,
-
                     sublabel = "vs PR",
                     color = when {
                         kpiData.fatiguePercent > 7f -> SignalOrange
                         kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
                         else -> SignalGreen
                     }
-
                 )
             }
         }
@@ -478,7 +494,7 @@ private fun StrengthCard(
     val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
-    val today = LocalDate.now()
+    val today = remember { LocalDate.now() }
     val startDate = remember(uiState.selectedPeriod, today) {
         val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isYearly) base.withDayOfMonth(1)
@@ -500,8 +516,9 @@ private fun StrengthCard(
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
                 return if (isYearly) {
-                    // Dage fra start til slutningen af indeværende måned
-                    ChronoUnit.DAYS.between(
+                    // Month-index space (x = months + intra-month fraction): right edge is
+                    // the month count, matching the ViewModel's xMax.
+                    ChronoUnit.MONTHS.between(
                         startDate,
                         LocalDate.now().plusMonths(1).withDayOfMonth(1)
                     ).toDouble()
@@ -519,10 +536,11 @@ private fun StrengthCard(
     }
 
     val bottomAxis = HorizontalAxis.rememberBottom(
-// Efter (erstat alle 3 forekomster)
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
         valueFormatter = { _, value, _ ->
-            val date = startDate.plusDays(value.toLong())
+            // yearly x is a month index (truncate the intra-month fraction); non-yearly x is days.
+            val date = if (isYearly) startDate.plusMonths(value.toLong())
+            else startDate.plusDays(value.toLong())
             if (isYearly) {
                 when (date.month) {
                     Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
@@ -541,10 +559,13 @@ private fun StrengthCard(
         },
         itemPlacer = remember(isYearly, tickSpacing) {
             if (isYearly) {
+
+
                 HorizontalAxis.ItemPlacer.aligned(
-                    spacing = { 30 },
+                    spacing = { 1 },
                     addExtremeLabelPadding = true
                 )
+
             } else {
                 HorizontalAxis.ItemPlacer.aligned(
                     spacing = { tickSpacing },
@@ -554,8 +575,15 @@ private fun StrengthCard(
         }
     )
 
-    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
 
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+    val markerFormatter = remember(startDate, isYearly) {
+        analyticsMarkerFormatter(
+            xLabel = { markerXLabel(startDate, isYearly, it) },
+            yLabel = { "%.1f kg".format(Locale.US, it) },
+            seriesNames = listOf("Est. 1RM", "EMA Trend", "Lifted PR")
+        )
+    }
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
@@ -596,7 +624,7 @@ private fun StrengthCard(
                 chart = rememberCartesianChart(
                     rememberLineCartesianLayer(
                         lineProvider = series(
-                            // Series 0: Scatter points
+
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
                                 pointProvider = LineCartesianLayer.PointProvider.single(
@@ -609,12 +637,12 @@ private fun StrengthCard(
                                     )
                                 )
                             ),
-                            // Series 1: EMA trend
+
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
                                 stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
                             ),
-                            // Series 2: PR reference (dashed green)
+
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(
                                     fill(
@@ -638,7 +666,9 @@ private fun StrengthCard(
                             textSize = IronLogAxisLabel.fontSize
                         ),
                         valueFormatter = { _, value, _ -> "${value.toInt()} kg" }),
-                    bottomAxis = bottomAxis
+
+                    bottomAxis = bottomAxis,
+                    marker = rememberAnalyticsMarker(markerFormatter)
                 ),
                 modelProducer = strengthModelProducer,
                 zoomState = zoomState,
@@ -651,8 +681,11 @@ private fun StrengthCard(
 }
 
 @Composable
-private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: CartesianChartModelProducer, modifier: Modifier = Modifier) {
-
+private fun FatigueCard(
+    uiState: AnalyticsUiState,
+    fatigueModelProducer: CartesianChartModelProducer,
+    modifier: Modifier = Modifier
+) {
     if (!uiState.hasFatigueData) {
         EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
         return
@@ -672,14 +705,20 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
+
                 return if (isYearly) {
+                    // #8: whole-month index space. Right edge = months to the current month
+                    // (inclusive) — matches the ViewModel's monthCount so the last tick carries
+                    // the current month's dot (no empty trailing tick), and equals VolumeCard's
+                    // edge so the two axes match in length.
                     ChronoUnit.MONTHS.between(
-                        startDate.withDayOfMonth(1),
+                        startDate,
                         LocalDate.now().withDayOfMonth(1)
-                    ).coerceAtMost(11).toDouble()
+                    ).toDouble()
                 } else {
                     (periodDays - 1).toDouble()
                 }
+
             }
 
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
@@ -724,8 +763,15 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
     )
     val threshold3 = FatigueThreshold3
     val threshold7 = FatigueThreshold7
-    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
 
+        val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+    val markerFormatter = remember(startDate, isYearly) {
+        analyticsMarkerFormatter(
+            xLabel = { markerXLabel(startDate, isYearly, it) },
+            yLabel = { "%.1f%%".format(Locale.US, it) },
+            seriesNames = listOf(PR_GAP_SERIES_LABEL) // 3%/7% reference lines stay out of bubble
+        )
+    }
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
@@ -734,7 +780,7 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                text = "Fatigue (%)",
+                text = "$PR_GAP_SERIES_LABEL (%)",
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
@@ -748,7 +794,7 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LegendItem(color = ChartLine, text = "Fatigue")
+                LegendItem(color = ChartLine, text = PR_GAP_SERIES_LABEL)
                 LegendItem(color = threshold3, text = "3%")
                 LegendItem(color = threshold7, text = "7%")
             }
@@ -756,12 +802,10 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
                 chart = rememberCartesianChart(
                     rememberLineCartesianLayer(
                         lineProvider = series(
-                            // Series 0: Fatigue data
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
                                 stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
                             ),
-
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(fill(threshold3)),
                                 stroke = LineCartesianLayer.LineStroke.dashed(
@@ -788,20 +832,115 @@ private fun FatigueCard(uiState: AnalyticsUiState, fatigueModelProducer: Cartesi
                         ),
                         valueFormatter = { _, value, _ -> "${value.toInt()}%" }
                     ),
-                    bottomAxis = bottomAxis
+                    bottomAxis = bottomAxis,
+                    marker = rememberAnalyticsMarker(markerFormatter)
                 ),
                 modelProducer = fatigueModelProducer,
                 zoomState = zoomState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(160.dp)
             )
         }
     }
 }
 
+
+private fun analyticsMarkerFormatter(
+    xLabel: (Float) -> String,
+    yLabel: (Float) -> String,
+    seriesNames: List<String>
+): DefaultCartesianMarker.ValueFormatter = DefaultCartesianMarker.ValueFormatter { _, targets ->
+    if (targets.isEmpty()) return@ValueFormatter ""
+    // Vico entry.x / entry.y are Double — cast at the boundary so the lambdas stay Float-typed.
+    val x: Double? = when (val t = targets.first()) {
+        is LineCartesianLayerMarkerTarget -> t.points.firstOrNull()?.entry?.x
+        is ColumnCartesianLayerMarkerTarget -> t.columns.firstOrNull()?.entry?.x
+        else -> null
+    }
+    val pairs = mutableListOf<Pair<String?, String>>() // (seriesName?, valueString) in series order
+    targets.forEach { t ->
+        when (t) {
+            is LineCartesianLayerMarkerTarget -> t.points.forEachIndexed { i, p ->
+                seriesNames.getOrNull(i)?.let { name ->
+                    pairs.add(name to yLabel(p.entry.y.toFloat()))
+                }
+            }
+
+            is ColumnCartesianLayerMarkerTarget -> t.columns.forEach { c ->
+                pairs.add(null to yLabel(c.entry.y.toFloat()))
+            }
+
+            else -> Unit
+        }
+    }
+    if (x == null && pairs.isEmpty()) return@ValueFormatter ""
+    val xStr = x?.let { xLabel(it.toFloat()) }
+    val firstFormatted = pairs.firstOrNull()?.let { (n, v) -> if (n != null) "$n $v" else v }
+    val firstLine = when {
+        xStr != null && firstFormatted != null -> "$xStr · $firstFormatted"
+        xStr != null -> xStr
+        else -> firstFormatted.orEmpty()
+    }
+    buildString {
+        append(firstLine)
+        for (i in 1 until pairs.size) {
+            append('\n')
+            val (n, v) = pairs[i]
+            append(if (n != null) "$n $v" else v)
+        }
+    }
+}
+
+// N3: a bubble x-label more readable than the 1-letter axis tick ("Oct '25" / "W41"), since the
+// bubble has room the axis does not.
+private fun markerXLabel(startDate: LocalDate, isYearly: Boolean, value: Float): String {
+    val date = if (isYearly) startDate.plusMonths(value.toLong())
+    else startDate.plusDays(value.toLong())
+    return if (isYearly) {
+        date.format(DateTimeFormatter.ofPattern("MMM ''yy", Locale.ENGLISH))
+    } else {
+        val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        if (date.year != startDate.year) "${date.year}-W$weekNum" else "W$weekNum"
+    }
+}
+
 @Composable
-private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: CartesianChartModelProducer, modifier: Modifier = Modifier) {
+private fun rememberAnalyticsMarker(
+    valueFormatter: DefaultCartesianMarker.ValueFormatter
+): CartesianMarker {
+    val labelComponent = rememberTextComponent(
+        color = MaterialTheme.colorScheme.onSurface,
+        background = rememberShapeComponent(
+            shape = CorneredShape.Pill,
+            fill = fill(MaterialTheme.colorScheme.surfaceVariant)
+        ),
+        padding = insets(horizontal = 8.dp, vertical = 4.dp),
+        textSize = 12.sp
+    )
+    val indicatorComponent = rememberShapeComponent(
+        shape = CorneredShape.Pill,
+        fill = fill(MaterialTheme.colorScheme.primary)
+    )
+    val guidelineComponent = rememberLineComponent(
+        fill = fill(MaterialTheme.colorScheme.outlineVariant),
+        thickness = 1.dp
+    )
+    return rememberDefaultCartesianMarker(
+        label = labelComponent,
+        valueFormatter = valueFormatter,
+        indicator = { indicatorComponent },
+        guideline = guidelineComponent
+    )
+}
+
+
+@Composable
+private fun VolumeCard(
+    uiState: AnalyticsUiState,
+    volumeModelProducer: CartesianChartModelProducer,
+    modifier: Modifier = Modifier
+) {
     val isMonthly = uiState.selectedPeriod.weeks >= 52
     val periodDays = uiState.selectedPeriod.weeks * 7
 
@@ -831,14 +970,9 @@ private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: Cartesian
                     (periodDays - 1).toDouble()
                 }
 
-            // Efter:
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
                 val maxVal = if (maxY <= 0.0) 1000.0 else maxY
-                // Vico 2.1.3: VerticalAxis.ItemPlacer has no `aligned` (horizontal-only factory).
-                // Vertical axes tick via nice numbers, so we feed the default placer a *nice*
-                // range: snap the ceiling to a whole multiple of niceVolumeStep. That makes the
-                // built-in nice-tick algorithm land on round steps (1t/2t) instead of raw 0.7t.
                 val step = niceVolumeStep(maxVal.toFloat())
                 return Math.ceil(maxVal / step) * step
             }
@@ -874,6 +1008,17 @@ private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: Cartesian
             )
         })
 
+        val zoomState = rememberVicoZoomState(
+            initialZoom = Zoom.Content,
+    zoomEnabled = false
+    )
+    val markerFormatter = remember(startDate, isMonthly) {
+        analyticsMarkerFormatter(
+            xLabel = { markerXLabel(startDate, isMonthly, it) },
+            yLabel = { "%.1ft".format(Locale.US, it / 1000.0) },
+            seriesNames = emptyList() // column layer: single unnamed series -> x · value on line 1
+        )
+    }
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
@@ -881,7 +1026,6 @@ private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: Cartesian
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
-
             Text(
                 text = "Volume",
                 style = MaterialTheme.typography.titleMedium,
@@ -917,20 +1061,17 @@ private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: Cartesian
                             )
                         }
                     ),
-                    bottomAxis = bottomAxis),
-                modelProducer = volumeModelProducer,
-                zoomState = rememberVicoZoomState(
-                    initialZoom = Zoom.Content,
-                    zoomEnabled = false
+                    bottomAxis = bottomAxis,
+                    marker = rememberAnalyticsMarker(markerFormatter)
                 ),
+                modelProducer = volumeModelProducer,
+                zoomState = zoomState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp))
-            val currentIsoWeek = remember {
-                LocalDate.now().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-            }
+                    .height(200.dp)
+            )
             Text(
-                text = "Bars = completed weeks only · W$currentIsoWeek shows after it closes",
+                text = "Bars = completed weeks only · current week appears after it closes",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
@@ -939,13 +1080,12 @@ private fun VolumeCard(uiState: AnalyticsUiState, volumeModelProducer: Cartesian
     }
 }
 
-
 @Composable
 private fun MuscleHeatmapSection(
     title: String, entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier
 ) {
     if (entries.isEmpty()) {
-        EmptyChartPlaceholder("No completed sets recorded", modifier)
+        EmptyChartPlaceholder("No completed sets recorded for this week", modifier)
         return
     }
     Card(
@@ -1014,19 +1154,33 @@ private fun MuscleHeatmapSection(
 @Composable
 private fun CoachCornerCard(
     stagnationStatus: StagnationStatus,
+    oneRMChangeKg: Float,
     motivationalText: String,
     exerciseName: String? = null,
     periodLabel: String,
     modifier: Modifier = Modifier
 ) {
-    val (statusColor, statusIcon) = when (stagnationStatus) {     // container tint: RAW (unchanged)
-        StagnationStatus.PROGRESSING -> SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
-        StagnationStatus.PLATEAU -> SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
-        StagnationStatus.SLOWING -> SignalOrange to Icons.Default.Speed
-        StagnationStatus.REGRESSING -> MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
-        else -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
+    val isNegative1RM = oneRMChangeKg < 0f
+    val (statusColor, statusIcon) = when {
+        isNegative1RM && stagnationStatus == StagnationStatus.PROGRESSING ->
+            SignalOrange to Icons.Default.Speed
+
+        stagnationStatus == StagnationStatus.PROGRESSING && !isNegative1RM ->
+            SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
+
+        stagnationStatus == StagnationStatus.PLATEAU ->
+            SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
+
+        stagnationStatus == StagnationStatus.SLOWING ->
+            SignalOrange to Icons.Default.Speed
+
+        stagnationStatus == StagnationStatus.REGRESSING || isNegative1RM ->
+            MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
+
+        else ->
+            MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
     }
-    val statusFg = when (stagnationStatus) {                      // FIX 1b: icon on tint = on-tint (3:1)
+    val statusFg = when (stagnationStatus) {
         StagnationStatus.PROGRESSING -> SignalGreenOnTint
         StagnationStatus.PLATEAU -> SignalOrangeOnTint
         StagnationStatus.SLOWING -> SignalOrangeOnTint
@@ -1224,7 +1378,7 @@ private fun AnalyticsExercisePickerSheet(
                 Text(
                     "${exercises.size} in period",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -1299,13 +1453,20 @@ private fun AnalyticsExercisePickerSheet(
                                         Box(
                                             modifier = Modifier
                                                 .size(14.dp)
-                                                .border(1.5.dp, MaterialTheme.colorScheme.onPrimaryContainer, CircleShape),
+                                                .border(
+                                                    1.5.dp,
+                                                    MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    CircleShape
+                                                ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Box(
                                                 modifier = Modifier
                                                     .size(7.dp)
-                                                    .background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        CircleShape
+                                                    )
                                             )
                                         }
                                     }

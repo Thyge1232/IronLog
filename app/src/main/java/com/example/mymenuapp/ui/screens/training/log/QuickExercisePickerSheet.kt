@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +54,6 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -73,12 +71,11 @@ fun QuickExercisePickerSheet(
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onToggle: (Long) -> Unit,
-    onClearSelection: () -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSwapMode: Boolean = false
 ) {
-    // ✅ Lokalt synkront UI state – sikrer at teksten aldrig nulstilles under asynkron DB-filtrering
     var localQuery by rememberSaveable { mutableStateOf(searchQuery) }
 
     LaunchedEffect(searchQuery) {
@@ -92,7 +89,11 @@ fun QuickExercisePickerSheet(
     val coroutineScope = rememberCoroutineScope()
     var selectedEquipment by remember { mutableStateOf<EquipmentType?>(null) }
 
-    LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { selectedEquipment = null } }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect {
+            selectedEquipment = null
+        }
+    }
     LaunchedEffect(tabs) {
         if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
             pagerState.scrollToPage(0)
@@ -104,12 +105,31 @@ fun QuickExercisePickerSheet(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "Add Exercises", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    if (selectedIds.isNotEmpty()) {
-                        IconButton(onClick = onClearSelection) { Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear selection", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Column(modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SheetPadding, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isSwapMode) "Swap Exercise" else "Add Exercises",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 OutlinedTextField(
@@ -131,7 +151,10 @@ fun QuickExercisePickerSheet(
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.large,                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
                 )
             }
             if (tabs.isNotEmpty()) {
@@ -150,9 +173,16 @@ fun QuickExercisePickerSheet(
                     ) {
                         tabs.forEachIndexed { index, muscleGroup ->
                             val isSelected = pagerState.currentPage == index
-                            val label = muscleGroup.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                            val label = muscleGroup.name.replace("_", " ").lowercase()
+                                .replaceFirstChar { it.uppercase() }
                             Surface(
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                                onClick = {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(
+                                            index
+                                        )
+                                    }
+                                },
                                 shape = RoundedCornerShape(20.dp),
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
                                 tonalElevation = if (isSelected) 2.dp else 0.dp
@@ -172,27 +202,47 @@ fun QuickExercisePickerSheet(
             if (tabs.isNotEmpty()) {
                 val currentMuscleGroup = tabs.getOrNull(pagerState.currentPage)
                 val availableEquipment = remember(currentMuscleGroup, exercises) {
-                    currentMuscleGroup?.let { mg -> exercises[mg]?.mapNotNull { it.equipment }?.distinct()?.sortedBy { it.name } ?: emptyList() } ?: emptyList()
+                    currentMuscleGroup?.let { mg ->
+                        exercises[mg]?.mapNotNull { it.equipment }?.distinct()?.sortedBy { it.name }
+                            ?: emptyList()
+                    } ?: emptyList()
                 }
                 if (availableEquipment.isNotEmpty()) {
                     val equipScrollState = rememberScrollState()
-                    val equipCanLeft by   remember { derivedStateOf { equipScrollState.canScrollBackward } }
+                    val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
                     val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .scrollAwareFadeEdges(MaterialTheme.colorScheme.surface, equipCanLeft, equipCanRight)
+                            .scrollAwareFadeEdges(
+                                MaterialTheme.colorScheme.surface,
+                                equipCanLeft,
+                                equipCanRight
+                            )
                             .horizontalScroll(equipScrollState)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IronLogFilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("All", style = MaterialTheme.typography.labelMedium) })
+                        IronLogFilterChip(
+                            selected = selectedEquipment == null,
+                            onClick = { selectedEquipment = null },
+                            label = { Text("All", style = MaterialTheme.typography.labelMedium) })
                         availableEquipment.forEach { equip ->
-                            val label = equip.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                            val label = equip.name.replace("_", " ").lowercase()
+                                .replaceFirstChar { it.uppercase() }
                             IronLogFilterChip(
                                 selected = selectedEquipment == equip,
-                                onClick = { selectedEquipment = if (selectedEquipment == equip) null else equip },
-                                label = { Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                                onClick = {
+                                    selectedEquipment =
+                                        if (selectedEquipment == equip) null else equip
+                                },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
+                                    )
+                                }
                             )
                         }
                     }
@@ -200,32 +250,67 @@ fun QuickExercisePickerSheet(
             }
             HorizontalDivider()
             if (tabs.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    Text(text = if (searchQuery.isNotBlank()) "No exercises match \"$searchQuery\"" else "No exercises available", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (searchQuery.isNotBlank()) "No exercises match \"$searchQuery\"" else "No exercises available",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             } else {
-                HorizontalPager(state = pagerState, modifier = Modifier.weight(1f, fill = false)) { page ->
-                    val muscleGroup = tabs.getOrNull(page) ?: return@HorizontalPager // ✅ Safe bounds-access
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.weight(1f, fill = false)
+                ) { page ->
+                    val muscleGroup =
+                        tabs.getOrNull(page) ?: return@HorizontalPager // ✅ Safe bounds-access
                     val allExercises = exercises[muscleGroup] ?: emptyList<Exercise>()
                     val filteredExercises = remember(allExercises, selectedEquipment) {
                         val equipFilter = selectedEquipment
                         if (equipFilter == null) allExercises else allExercises.filter { it.equipment == equipFilter }
                     }
                     if (filteredExercises.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
                                 text = when {
-                                    searchQuery.isNotBlank() -> "No matches in ${muscleGroup.name.replace("_", " ")}"
-                                    selectedEquipment != null -> "No ${selectedEquipment?.name?.replace("_", " ")?.lowercase()} exercises in this group"
+                                    searchQuery.isNotBlank() -> "No matches in ${
+                                        muscleGroup.name.replace(
+                                            "_",
+                                            " "
+                                        )
+                                    }"
+
+                                    selectedEquipment != null -> "No ${
+                                        selectedEquipment?.name?.replace(
+                                            "_",
+                                            " "
+                                        )?.lowercase()
+                                    } exercises in this group"
+
                                     else -> "No exercises in this group"
                                 },
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
                             items(filteredExercises, key = { it.id }) { exercise ->
-                                ExercisePickerRow(exercise = exercise, isSelected = exercise.id in selectedIds, onClick = { onToggle(exercise.id) })
+                                ExercisePickerRow(
+                                    exercise = exercise,
+                                    isSelected = exercise.id in selectedIds,
+                                    onClick = { onToggle(exercise.id) })
                             }
                         }
                     }
@@ -233,13 +318,16 @@ fun QuickExercisePickerSheet(
             }
             HorizontalDivider()
             Button(
-                // Efter
                 onClick = onConfirm, enabled = selectedIds.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp).height(PrimaryActionHeight)
             ) {
                 Text(
-                    text = if (selectedIds.isEmpty()) "Select exercises" else "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}",
+                    text = when {
+                        isSwapMode -> "Swap Exercise"
+                        selectedIds.isEmpty() -> "Select exercises"
+                        else -> "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}"
+                    },
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
                 )
             }
@@ -249,20 +337,57 @@ fun QuickExercisePickerSheet(
 
 @Composable
 private fun ExercisePickerRow(exercise: Exercise, isSelected: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        onClick = onClick,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = exercise.name, style = MaterialTheme.typography.bodyLarge, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal, color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
-                exercise.equipment?.let { equip -> Text(text = equip.name.replace("_", " "), style = MaterialTheme.typography.labelSmall, color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant) }
-                exercise.brand?.takeIf { it.isNotBlank() }?.let { brand -> Text(text = brand, style = MaterialTheme.typography.labelSmall, color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) }
+                Text(
+                    text = exercise.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                )
+                exercise.equipment?.let { equip ->
+                    Text(
+                        text = equip.name.replace("_", " "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                            alpha = 0.7f
+                        ) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                exercise.brand?.takeIf { it.isNotBlank() }?.let { brand ->
+                    Text(
+                        text = brand,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                            alpha = 0.5f
+                        ) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
             }
             if (isSelected) {
-                Icon(imageVector = Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             } else {
                 Box(
                     modifier = Modifier
                         .size(20.dp)
-                        .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.shapes.small)
+                        .border(
+                            2.dp,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            MaterialTheme.shapes.small
+                        )
                 )
             }
         }

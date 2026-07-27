@@ -87,7 +87,7 @@ fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
 
 fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
     val strategy = ProgressionStrategy.RpeAuto(
-        targetRpe = 8.0f,
+        targetRpe = slot.rpe.toFloatOrNull() ?: 8.0f, // Anvender dynamisk RPE fra cellen
         targetReps = slot.reps.toIntOrNull() ?: 8,
         backoffPercentage = 0.0f,
         backoffSetCount = 0,

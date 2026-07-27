@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,9 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -38,6 +42,7 @@ import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -59,6 +64,7 @@ const val PAGER_CENTER = 1000
 
 
 
+// Tilføj import hvis manglende: import androidx.compose.material.icons.filled.Today
 @Composable
 fun NoWorkoutContent(
     date: LocalDate,
@@ -66,7 +72,8 @@ fun NoWorkoutContent(
     programName: String? = null,
     onStart: () -> Unit,
     onImportFromProgram: () -> Unit,
-    onCopyFromHistory: () -> Unit
+    onCopyFromHistory: () -> Unit,
+    onGoToToday: () -> Unit
 ) {
     val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
     val title = if (isToday) "No workout planned" else "No session planned"
@@ -83,7 +90,10 @@ fun NoWorkoutContent(
         secondaryButton1Text = "Copy from History",
         onSecondary1Click = onCopyFromHistory,
         secondaryButton2Text = "Import from Templates",
-        onSecondary2Click = onImportFromProgram
+        onSecondary2Click = onImportFromProgram,
+        secondaryButton3Text = if (!isToday) "Jump to Today" else null,
+        secondaryButton3Icon = Icons.Default.Today,
+        onSecondary3Click = if (!isToday) onGoToToday else null
     )
 }
 
@@ -138,11 +148,8 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                     else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
                 }
 
-                val label = if (target > 0) {
-                    "${vol.muscleGroup.name.take(3).uppercase()} $done/$target"
-                } else {
-                    vol.muscleGroup.name.take(3).uppercase()
-                }
+                val code = muscleShortCode(vol.muscleGroup)
+                val label = if (target > 0) "$code $done/$target" else code
                 Column(
                     modifier = Modifier.width(itemWidth),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -175,7 +182,8 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
 fun TemplatePickerBottomSheet(
     programsWithDays: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
     onDismiss: () -> Unit,
-    onSelect: (WorkoutDayTemplate) -> Unit
+    onSelect: (WorkoutDayTemplate) -> Unit,
+    targetDate: LocalDate? = null
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -188,12 +196,35 @@ fun TemplatePickerBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .padding(bottom = 32.dp)
         ) {
-            Text(
-                text = "Import from Templates",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+// Efter: samme sted — N2 header-X + N3-tpl destination subtitle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Import from Templates",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (targetDate != null) {
+                Text(
+                    text = "Adds the selected day to ${targetDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+                )
+            } else {
+                Spacer(Modifier.height(16.dp))
+            }
             programsWithDays.forEach { (program, days) ->
                 if (days.isEmpty()) return@forEach
                 Text(

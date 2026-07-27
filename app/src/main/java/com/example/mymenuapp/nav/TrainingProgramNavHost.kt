@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -50,32 +51,12 @@ fun TrainingProgramNavHost(
                     .collectLatest { ids ->
                         if (ids.isNullOrEmpty()) return@collectLatest
                         savedStateHandle.remove<List<Long>>("selected_exercises")
-                        val swapId = savedStateHandle.get<Long>("swapping_planned_id")
-                        savedStateHandle.remove<Long>("swapping_planned_id")
-
-                        if (swapId != null && swapId != -1L) {
-                            val swapDateStr = savedStateHandle.get<String>("swapping_date")
-                            savedStateHandle.remove<String>("swapping_date")
-                            val swapDate =
-                                swapDateStr?.let { LocalDate.parse(it) } ?: LocalDate.now()
-                            viewModel.confirmSwapFromLibrary(
-                                plannedExerciseId = swapId,
-                                newTemplateId = ids.first(),
-                                date = swapDate
-                            )
-                        } else {
-                            viewModel.addExercisesToWorkout(ids, LocalDate.now())
-                        }
+                        viewModel.addExercisesToWorkout(ids, LocalDate.now())
                     }
             }
             WorkoutCalendarScreen(
                 initialDate = LocalDate.now(),
-                viewModel = viewModel,
-                onNavigateToSwap = { plannedExerciseId, date ->
-                    backStackEntry.savedStateHandle["swapping_planned_id"] = plannedExerciseId
-                    backStackEntry.savedStateHandle["swapping_date"] = date.toString()
-                    navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
-                }
+                viewModel = viewModel
             )
         }
         composable<Screen.ProgramList> {
@@ -108,6 +89,15 @@ fun TrainingProgramNavHost(
                     navController.popBackStack(Screen.ProgramList, inclusive = false)
                 },
                 navController = navController,
+                onNavigateToLog = {
+                    navController.navigate(Screen.WorkoutUnified) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
                 viewModel = viewModel
             )
         }

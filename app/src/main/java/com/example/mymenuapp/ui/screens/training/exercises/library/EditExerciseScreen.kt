@@ -280,10 +280,10 @@ fun EditExerciseScreen(
                                 modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, brandCanLeft, brandCanRight),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(brandPresets.toList(), key = { it }) { brand ->
+                                items(brandPresets, key = { it }) { brand ->
 
                                     IronLogFilterChip(
-                                        selected = brand.equals(uiState.brand, ignoreCase = true),
+                                        selected = brand.equals(uiState.brand.trim(), ignoreCase = true),
                                         onClick = { viewModel.setBrand(brand) },
                                         label = { Text(brand) }
                                     )
@@ -312,10 +312,10 @@ fun EditExerciseScreen(
 private fun ExercisePreviewCard(state: EditExerciseUiState) {
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -336,7 +336,7 @@ private fun ExercisePreviewCard(state: EditExerciseUiState) {
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

@@ -123,7 +123,7 @@ fun MuscleTargetEditorSheet(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Toggle eye icon to show/hide muscles on main volume bar",
+                        "The stepper sets each muscle's weekly baseline. The active block scales it — the → number is what the top volume bar tracks. Toggle the eye to show or hide a muscle on that bar.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -135,11 +135,12 @@ fun MuscleTargetEditorSheet(
                         )
                     }
                 }
+
                 TextButton(
                     onClick = { showResetDialog = true },
                     enabled = isDirty
                 ) {
-                    Text("Reset")
+                    Text("Reset to default")
                 }
             }
 
@@ -192,14 +193,14 @@ fun MuscleTargetEditorSheet(
 
                             if (activeBlock != null && baseline != effective) {
                                 Text(
-                                    text = "$baseline → $effective in ${activeBlock.displayName}",
+                                    text = "Baseline $baseline → $effective in ${activeBlock.displayName}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             } else {
                                 Text(
-                                    text = "Target: $baseline sets",
+                                    text = "Baseline $baseline sets/week",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

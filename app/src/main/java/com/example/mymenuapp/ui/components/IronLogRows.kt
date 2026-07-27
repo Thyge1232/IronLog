@@ -60,11 +60,16 @@ private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
 
 @Composable
 private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+    // #1 (SSOT v7.8): a selected row's subtitle carries FULL onPrimaryContainer, never a
+    // 0.7-diluted tint. The dilution was the weakest-contrast text on the exact state the
+    // lifter confirms at a glance, and it washes out under gym glare. Now matches K18
+    // (selected chip label = full onPrimaryContainer). No new channel is added — K23
+    // accent-bar stays at its two legal homes; selection keeps its existing fill +
+    // (check / border-absence) channels (S10 already satisfied).
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-// ─── PRIMITIVE 1: IronLogRow ────────────────────────────────────────────────
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun IronLogRow(
@@ -73,6 +78,8 @@ internal fun IronLogRow(
     accentBar: Boolean = false,
     showDivider: Boolean = true,
     horizontalPadding: Dp = ScreenPadding,
+    startPadding: Dp = horizontalPadding,
+    endPadding: Dp = horizontalPadding,
     minHeight: Dp = SecondaryActionHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -117,9 +124,9 @@ internal fun IronLogRow(
                     )
                 } else Modifier
             )
-            .padding(horizontal = horizontalPadding),
+            .padding(start = startPadding, end = endPadding),
         verticalAlignment = Alignment.CenterVertically
-    ) {
+    )  {
         leading?.invoke(this)
         CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
             Column(
