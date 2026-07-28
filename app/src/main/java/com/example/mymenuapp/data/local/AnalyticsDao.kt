@@ -35,47 +35,6 @@ AND pe.isDeleted = 0
     ): PeriodSummaryStats?
 
 
-    @Query("""
-WITH session_peaks AS (
-    SELECT MAX(s2.estimated1RM) as peak
-    FROM set_inputs s2
-    JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id
-    JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-    WHERE pe2.exerciseId = :exerciseId
-      AND s2.isCompleted = 1
-      AND s2.estimated1RM > 0
-      AND pe2.isDeleted = 0
-    AND (s2.rpe IS NULL OR s2.rpe >= 7.5)
-    GROUP BY pw2.scheduledDate
-),
-all_time_pr AS (
-    SELECT AVG(peak) as pr FROM (
-        SELECT peak FROM session_peaks ORDER BY peak DESC LIMIT 3
-    )
-)
-SELECT
-    pw.scheduledDate as date,
-    MAX(s.estimated1RM) as sessionMax1RM,
-    COALESCE(atp.pr, MAX(s.estimated1RM)) as historicalPR,
-    CASE
-        WHEN COALESCE(atp.pr, MAX(s.estimated1RM)) > 0
-        THEN ((COALESCE(atp.pr, MAX(s.estimated1RM)) - MAX(s.estimated1RM))
-              / COALESCE(atp.pr, MAX(s.estimated1RM))) * 100.0
-        ELSE 0.0
-    END as fatiguePercent
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-JOIN planned_workouts pw ON pw.id = pe.workoutId
-CROSS JOIN all_time_pr atp
-WHERE pe.exerciseId = :exerciseId
-  AND pw.scheduledDate >= :startDate
-  AND s.isCompleted = 1
-  AND pe.isDeleted = 0
-  AND (s.rpe IS NULL OR s.rpe >= 7.5)
-GROUP BY pw.scheduledDate
-ORDER BY pw.scheduledDate ASC
-""")
-    fun getFatigueTrend(exerciseId: Long, startDate: LocalDate): Flow<List<FatigueTrendPoint>>
 
     data class CompletedDayTypeEntry(
         val scheduledDate: LocalDate,
@@ -470,34 +429,39 @@ AND pe.isDeleted = 0
     suspend fun getMaxEstimated1RM(exerciseId: Long): Double?
 
     @Query("""
-    SELECT
-    pw.scheduledDate as date,
-    s.weight,
-    s.reps,
-    s.rpe,
-    s.estimated1RM
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
-    JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pe.exerciseId = :exerciseId
-    AND pw.scheduledDate >= :startDate
-    AND s.weight > 0
-    AND s.reps > 0
-    AND s.isCompleted = 1
-    AND s.id = (
-        SELECT s2.id
-        FROM set_inputs s2
-        JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
-        JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-        WHERE pe2.exerciseId = :exerciseId
-        AND pw2.scheduledDate = pw.scheduledDate  -- ✅ Direkte streng-sammenligning (SARGable)
-        AND s2.isCompleted = 1
-        AND s2.weight > 0
-        AND s2.reps > 0
-        ORDER BY s2.estimated1RM DESC, s2.setNumber DESC
-        LIMIT 1
-    )
-    ORDER BY pw.scheduledDate ASC
+SELECT pw.scheduledDate as date, s.weight, s.reps, s.rpe, s.estimated1RM
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+WHERE pe.exerciseId = :exerciseId AND s.weight > 0 AND s.reps > 0 AND s.isCompleted = 1
+AND s.id = (
+  SELECT s2.id FROM set_inputs s2
+  JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
+  JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
+  WHERE pe2.exerciseId = :exerciseId AND pw2.scheduledDate = pw.scheduledDate
+  AND s2.isCompleted = 1 AND s2.weight > 0 AND s2.reps > 0
+  ORDER BY s2.estimated1RM DESC, s2.setNumber DESC LIMIT 1
+)
+ORDER BY pw.scheduledDate ASC
+""")
+    fun getAllDailyTopSets(exerciseId: Long): Flow<List<DailyRawSet>>
+
+    @Query("""
+SELECT pw.scheduledDate as date, s.weight, s.reps, s.rpe, s.estimated1RM
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+WHERE pe.exerciseId = :exerciseId AND pw.scheduledDate >= :startDate
+AND s.weight > 0 AND s.reps > 0 AND s.isCompleted = 1
+AND s.id = (
+  SELECT s2.id FROM set_inputs s2
+  JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
+  JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
+  WHERE pe2.exerciseId = :exerciseId AND pw2.scheduledDate = pw.scheduledDate
+  AND s2.isCompleted = 1 AND s2.weight > 0 AND s2.reps > 0
+  ORDER BY s2.estimated1RM DESC, s2.setNumber DESC LIMIT 1
+)
+ORDER BY pw.scheduledDate ASC
 """)
     fun getDailyTopSets(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
 }
@@ -508,12 +472,6 @@ AND pe.isDeleted = 0
         val rpe: Float?,
         val estimated1RM: Double   // SSOT e1RM — samme metrik som scatter/PR
     )
-data class FatigueTrendPoint(
-    val date: LocalDate,
-    val sessionMax1RM: Double,
-    val historicalPR: Double,
-    val fatiguePercent: Double
-)
 data class ExerciseDateMax1RM(
     val date: LocalDate,
     val exerciseId: Long,
@@ -522,13 +480,18 @@ data class ExerciseDateMax1RM(
 
 
 
+// Efter: data/local/AnalyticsDao.kt
+// AI-6 SSOT: isHardSet removed from this DAO row-type. Hard-set logic is business logic
+// and lives ONLY in HardSetConstants (domain). The heatmap consumer
+// (AnalyticsRepository.getMuscleVolume) now calls HardSetConstants.isHardSet(rpe), so the
+// threshold can never drift from the AI-prompt count again. The old 7.0f literal here was
+// the exact divergence AI-6 closes. No schema impact: this is a @Query result type, not an
+// @Entity (K11 — no migration).
 data class SetForMuscleStats(
     val exerciseId: Long,
-    val primaryMuscles: List<MuscleGroup>, // 🔥 Tilføjet for at eliminere need for allExercises flow
+    val primaryMuscles: List<MuscleGroup>,
     val volume: Double,
     val estimated1RM: Double,
     val rpe: Float?,
     val isAutoGenerated: Boolean
-) {
-    val isHardSet: Boolean get() = (rpe ?: 8.0f) >= 7.0f
-}
+)

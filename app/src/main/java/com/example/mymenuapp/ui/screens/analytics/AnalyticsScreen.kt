@@ -130,8 +130,7 @@ import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-private const val PR_GAP_SERIES_LABEL = "PR Gap"
-
+private const val FORM_GAP_SERIES_LABEL = "Form Gap"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -277,31 +276,15 @@ private fun ReadinessSynthesisBadge(
     // "PR Gap" — a high PR gap is not an actionable recovery signal the way fatigue is.
     val (color, icon, text) = remember(kpiData, stagnationStatus) {
         when {
-            stagnationStatus == StagnationStatus.REGRESSING -> Triple(
-                /*color*/ "ERROR",
-                /*icon*/ "DOWN",
-                /*text*/ "REGRESSING — consider a deload"
-            )
-
-            kpiData.fatiguePercent > 7f -> Triple(
-                "WARN", "SPEED",
-                "HIGH FATIGUE (>7%) — monitor recovery"
-            )
-
-            stagnationStatus == StagnationStatus.SLOWING -> Triple(
-                "WARN", "SPEED",
-                "PROGRESS SLOWING — check sleep / stress"
-            )
-
-            stagnationStatus == StagnationStatus.PROGRESSING && kpiData.oneRMChangeKg > 0f -> Triple(
-                "GOOD", "UP",
-                "PROGRESSING — block is working"
-            )
-
-            else -> Triple(
-                "NEUTRAL", "FLAT",
-                "STABLE — maintain the block"
-            )
+            stagnationStatus == StagnationStatus.REGRESSING ->
+                Triple("ERROR", "DOWN", "REGRESSING — consider a deload")
+            kpiData.formGapReliable && kpiData.fatiguePercent > 7f ->
+                Triple("WARN", "SPEED", "HIGH FATIGUE (>7%) — monitor recovery")
+            stagnationStatus == StagnationStatus.SLOWING ->
+                Triple("WARN", "SPEED", "PROGRESS SLOWING — check sleep / stress")
+            stagnationStatus == StagnationStatus.PROGRESSING && kpiData.oneRMChangeKg > 0f ->
+                Triple("GOOD", "UP", "PROGRESSING — block is working")
+            else -> Triple("NEUTRAL", "FLAT", "STABLE — maintain the block")
         }
     }
     val resolvedColor = when (color) {                 // container tint: RAW signal (unchanged)
@@ -355,15 +338,10 @@ private fun ReadinessSynthesisBadge(
     }
 }
 
-// Før: AnalyticsScreen.kt → AtAGlanceRow (Row-body indeholder _kpiData.update,
-//      duplikate remember-blokke og en indlejret private fun KpiTile)
-// Efter: AnalyticsScreen.kt → AtAGlanceRow (renset; Row indeholder kun de 3 KpiTile-kald)
 @Composable
 private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenPadding),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -371,20 +349,12 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
         Column {
             val volText = remember(kpiData) {
                 "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${
-                    String.format(
-                        Locale.US,
-                        "%.1f",
-                        kpiData.volumeChangePercent
-                    )
+                    String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)
                 }%"
             }
             val oneRMText = remember(kpiData) {
                 "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${
-                    String.format(
-                        Locale.US,
-                        "%.1f",
-                        kpiData.oneRMChangeKg
-                    )
+                    String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)
                 }kg"
             }
             val fatigueText = remember(kpiData) {
@@ -394,9 +364,7 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
                 if (kpiData.baselineWeeks > 0) "vs prev ${kpiData.baselineWeeks}w" else null
             }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 KpiTile(
@@ -408,8 +376,7 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
                     value = volText,
                     sublabel = baseLabel,
                     color = when {
-
-                        kpiData.fatiguePercent > 7f -> MaterialTheme.colorScheme.onSurface
+                        kpiData.formGapReliable && kpiData.fatiguePercent > 7f -> MaterialTheme.colorScheme.onSurface
                         kpiData.volumeChangePercent > 5 -> SignalGreen
                         kpiData.volumeChangePercent < -5 -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
@@ -430,16 +397,12 @@ private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
                     }
                 )
                 KpiTile(
-                    // N2/K21/U15: PR Gap is a LEVEL (distance from PR); kpiData holds no PR-gap
-                    // delta, so ▲/▼ would fabricate a direction (U15 misuse, the v2 "up = bad"
-                    // dissonance). Neutral Δ, like the other tiles' flat case. Zone severity stays
-                    // in COLOR (green = near PR, orange = far) — K12-correct; NOT red (orange is the
-                    // warning tier, red is reserved for error/regression).
-                    label = "PR Gap Δ",
+                    label = "Form Gap Δ",
                     value = fatigueText,
-                    sublabel = "vs PR",
+                    sublabel = "vs trend",
                     color = when {
-                        kpiData.fatiguePercent > 7f -> SignalOrange
+                        !kpiData.formGapReliable -> MaterialTheme.colorScheme.onSurfaceVariant
+                        kpiData.fatiguePercent >  7f -> SignalOrange
                         kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
                         else -> SignalGreen
                     }
@@ -690,49 +653,30 @@ private fun FatigueCard(
         EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
         return
     }
-
     val labelColor = MaterialTheme.colorScheme.onSurface
     val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
-
     val startDate = remember(uiState.selectedPeriod) {
         val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isYearly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
-
     val rangeProvider = remember(isYearly, periodDays, startDate) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
-            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
-
-                return if (isYearly) {
-                    // #8: whole-month index space. Right edge = months to the current month
-                    // (inclusive) — matches the ViewModel's monthCount so the last tick carries
-                    // the current month's dot (no empty trailing tick), and equals VolumeCard's
-                    // edge so the two axes match in length.
-                    ChronoUnit.MONTHS.between(
-                        startDate,
-                        LocalDate.now().withDayOfMonth(1)
-                    ).toDouble()
-                } else {
-                    (periodDays - 1).toDouble()
-                }
-
-            }
-
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+                if (isYearly) ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
+                else (periodDays - 1).toDouble()
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
                 val span = if (maxY == minY) 10.0 else (maxY - minY)
                 return (minY - span * 0.15).coerceAtLeast(-100.0)
             }
-
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
                 val span = if (maxY == minY) 10.0 else (maxY - minY)
                 return (maxY + span * 0.15).coerceAtMost(100.0)
             }
         }
     }
-
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
         valueFormatter = { _, value, _ ->
@@ -750,26 +694,21 @@ private fun FatigueCard(
                 val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
                 val startYear = startDate.year
                 val currentYear = date.year
-                if (currentYear != startYear) "$currentYear-W$weekNum"
-                else "W$weekNum"
+                if (currentYear != startYear) "$currentYear-W$weekNum" else "W$weekNum"
             }
         },
         itemPlacer = remember(isYearly, periodDays) {
-            HorizontalAxis.ItemPlacer.aligned(
-                spacing = { if (isYearly) 1 else 7 },
-                addExtremeLabelPadding = true
-            )
+            HorizontalAxis.ItemPlacer.aligned(spacing = { if (isYearly) 1 else 7 }, addExtremeLabelPadding = true)
         }
     )
     val threshold3 = FatigueThreshold3
     val threshold7 = FatigueThreshold7
-
-        val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
     val markerFormatter = remember(startDate, isYearly) {
         analyticsMarkerFormatter(
             xLabel = { markerXLabel(startDate, isYearly, it) },
             yLabel = { "%.1f%%".format(Locale.US, it) },
-            seriesNames = listOf(PR_GAP_SERIES_LABEL) // 3%/7% reference lines stay out of bubble
+            seriesNames = listOf(FORM_GAP_SERIES_LABEL)
         )
     }
     Card(
@@ -779,24 +718,31 @@ private fun FatigueCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
+            Text(text = "$FORM_GAP_SERIES_LABEL (%)", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "$PR_GAP_SERIES_LABEL (%)",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = "Distance from all-time PR",
+                text = "Distance below rolling form trend · flat = on or above trend",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
-            Row(
+            Row( /* legend */
                 modifier = Modifier.padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LegendItem(color = ChartLine, text = PR_GAP_SERIES_LABEL)
+                LegendItem(color = ChartLine, text = FORM_GAP_SERIES_LABEL)
                 LegendItem(color = threshold3, text = "3%")
                 LegendItem(color = threshold7, text = "7%")
+            }
+// honesty note — same flag source as the gate, so it can never disagree with the KPI tint
+            val comp = uiState.formGapRpeCompliance
+            if (comp != null && comp < 50) {
+                Text(
+                    text = "⚠ Form Gap unreliable — $comp% of top sets have RPE. Log RPE to enable fatigue alerts.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
             CartesianChartHost(
                 chart = rememberCartesianChart(
@@ -808,28 +754,17 @@ private fun FatigueCard(
                             ),
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(fill(threshold3)),
-                                stroke = LineCartesianLayer.LineStroke.dashed(
-                                    thickness = 1.5.dp,
-                                    dashLength = 4.dp,
-                                    gapLength = 4.dp
-                                )
+                                stroke = LineCartesianLayer.LineStroke.dashed(thickness = 1.5.dp, dashLength = 4.dp, gapLength = 4.dp)
                             ),
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(fill(threshold7)),
-                                stroke = LineCartesianLayer.LineStroke.dashed(
-                                    thickness = 1.dp,
-                                    dashLength = 4.dp,
-                                    gapLength = 4.dp
-                                )
+                                stroke = LineCartesianLayer.LineStroke.dashed(thickness = 1.dp, dashLength = 4.dp, gapLength = 4.dp)
                             )
                         ),
                         rangeProvider = rangeProvider
                     ),
                     startAxis = VerticalAxis.rememberStart(
-                        label = rememberTextComponent(
-                            color = labelColor,
-                            textSize = IronLogAxisLabel.fontSize
-                        ),
+                        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
                         valueFormatter = { _, value, _ -> "${value.toInt()}%" }
                     ),
                     bottomAxis = bottomAxis,
@@ -837,9 +772,7 @@ private fun FatigueCard(
                 ),
                 modelProducer = fatigueModelProducer,
                 zoomState = zoomState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
+                modifier = Modifier.fillMaxWidth().height(160.dp)
             )
         }
     }

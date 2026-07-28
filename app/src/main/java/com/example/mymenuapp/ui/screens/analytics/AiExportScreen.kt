@@ -6,12 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,6 +89,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -103,6 +104,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.MetaBadges
@@ -111,6 +113,7 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -839,10 +842,11 @@ private fun AdvancedOptionsContent(
                     )
                 }
             }
+
             val granularityHelp = when (config.granularity) {
-                Granularity.Insight -> "Weekly averages & high-level trends only (fewest tokens)"
-                Granularity.Summary -> "Grouped working sets per session (recommended)"
-                Granularity.Raw -> "Every single set logged with e1RM (highest detail)"
+                Granularity.Insight -> "Insight — weekly averages & high-level trends only (fewest tokens)"
+                Granularity.Summary -> "Summary — grouped working sets per session (recommended)"
+                Granularity.Raw -> "Raw — every single set logged with e1RM (highest detail)"
             }
             Text(
                 text = granularityHelp,
@@ -853,30 +857,17 @@ private fun AdvancedOptionsContent(
 // Efter: AiExportScreen.kt → Include Metrics-blok i AdvancedOptionsContent
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Include Metrics", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                METRIC_TYPES.forEach { metric ->
-                    val checked = metric in config.includedMetrics
-                    IronLogFilterChip(
-                        selected = checked,
-                        onClick = { onMetricToggle(metric) },
-                        leadingIcon = {
-                            if (checked) {
-                                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
-                            } else {
-                                Box(
-                                    Modifier
-                                        .size(18.dp)
-                                        .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.shapes.small)
-                                )
-                            }
-                        },
-                        label = { Text(metricLabel(metric)) }   // #3: "Program Context" (K31: enum untouched)
-                    )
-                }
-            }
+// Efter: AiExportScreen.kt — samme sted
+// AI-3: delegate to the SSOT multi-select primitive (K16); label override keeps the
+// K31 "Program Context" string. Removes the inline Check/□ duplicate that drifted
+// from FlowChipGroup. Cardinality marker now identical to CREATE's secondary group.
+            FlowChipGroup(
+                items = METRIC_TYPES.toImmutableList(),
+                selected = config.includedMetrics,
+                onSelect = onMetricToggle,
+                multiSelect = true,
+                label = { metricLabel(it) }
+            )
             val selectedHelp = METRIC_TYPES.filter { it in config.includedMetrics }.map { metricHelp(it) }
             if (selectedHelp.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -906,6 +897,7 @@ private fun AdvancedOptionsContent(
     }
 }
 
+// Efter: AiExportScreen.kt — samme sted
 @Composable
 private fun PromptPreviewCard(
     previewText: String,
@@ -914,11 +906,29 @@ private fun PromptPreviewCard(
     val primaryColor = MaterialTheme.colorScheme.primary
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceColor = MaterialTheme.colorScheme.surface
+    val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
     val isTruncated = previewText.length > 600
+    // AI-2: brief border pulse when the prompt regenerates (any config change), so a
+    // metric toggle far above has a visible consequence here without forcing a scroll.
+    // Color-only animation = jank-free; LaunchedEffect(previewText) restart cancels a
+    // running animateTo (interrupt-safe under rapid toggles); first emission skipped so
+    // arrival does not pulse. The header counter still carries the numeric feedback.
+    var seenFirst by remember { mutableStateOf(false) }
+    val pulseAlpha = remember { Animatable(0f) }
+    LaunchedEffect(previewText) {
+        if (!seenFirst) {
+            seenFirst = true
+            return@LaunchedEffect
+        }
+        pulseAlpha.snapTo(1f)
+        pulseAlpha.animateTo(0f, tween(800))
+    }
+    val borderColor = lerp(outlineVariantColor, primaryColor, pulseAlpha.value)
     Card(
         onClick = onShowFull,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, borderColor),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -1026,13 +1036,12 @@ private fun BottomExportActions(
                 Spacer(Modifier.width(4.dp))
                 Text("CSV", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            // Zone separator: artefacts | LLM destinations (#4 mapping)
+
             VerticalDivider(
-                modifier = Modifier.height(28.dp),
+                modifier = Modifier.height(SecondaryActionHeight),
                 thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = MaterialTheme.colorScheme.outline
             )
-            // ── LLM ZONE: open in an AI — single filled primary = ChatGPT (#2) ──
             FilledTonalButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

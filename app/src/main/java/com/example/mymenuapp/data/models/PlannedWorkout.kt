@@ -28,8 +28,8 @@ data class PlannedWorkout(
     val lifeStress: Int? = null,
 
 
-    val sessionFatigueRating: Int? = null,
-
+    val sessionFatigueRating: Float? = null,
+    
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

@@ -189,7 +189,7 @@ interface WorkoutDao {
         workoutId: Long,
         sleep: Int?,
         stress: Int?,
-        fatigueRating: Int?
+        fatigueRating: Float?
     )
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -477,19 +477,23 @@ ORDER BY s.setNumber ASC
 """)
     fun get1RMProgressionForExercise(exerciseTemplateId: Long): Flow<List<DailyMax1RM>>
 
+    // Efter: samme sted
+    // PR-01: RPE gate removed so historical best matches the session-side currentBest
+    // (e1RM regardless of whether RPE was logged). A lifter's record is their best
+    // projected 1RM, not their best RPE-confirmed one — fixes false negatives on
+    // RPE-less history and the currentBest/historicalBest metric asymmetry.
     @Query("""
     SELECT
-        pe.exerciseId,
-        MAX(s.estimated1RM) as personalRecord
+    pe.exerciseId,
+    MAX(s.estimated1RM) as personalRecord
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
     WHERE pe.exerciseId IN (:exerciseIds)
     AND s.isCompleted = 1
     AND s.estimated1RM > 0
-    AND s.rpe IS NOT NULL
     AND pe.isDeleted = 0
     GROUP BY pe.exerciseId
-""")
+    """)
     suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): List<ExercisePR>
 
     @Query(
@@ -519,36 +523,12 @@ ORDER BY s.setNumber ASC
 """)
     suspend fun getPersonalRecordForExercise(exerciseId: Long): Double?
 
-    @Query(
-        """
-        SELECT 
-            e.primaryMuscles as muscleGroups,
-            COUNT(*) as hardSets,
-            SUM(s.volume) as totalVolume
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        JOIN exercises e ON pe.exerciseId = e.id
-        WHERE pw.scheduledDate >= :weekStart
-          AND s.isCompleted = 1
-            AND s.rpe IS NOT NULL
-            AND s.rpe >= 7.0
-        GROUP BY e.primaryMuscles
-    """
-    )
-    fun getWeeklyHardSetsPerMuscleGroup(weekStart: LocalDate): Flow<List<WeeklyMuscleVolume>>
 
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
     fun getSetsForMultipleExercisesFlow(exerciseIds: List<Long>): Flow<List<SetInput>>
 
-    // Data classes indlejret i DAO'en for statistik
     data class DailyVolume(val date: LocalDate, val totalVolume: Double)
     data class DailyMax1RM(val date: LocalDate, val max1RM: Double)
     data class ExercisePR(val exerciseId: Long, val personalRecord: Double)
     data class SummaryStats(val workoutCount: Int, val totalVolume: Double?, val avg1RM: Double?)
-    data class WeeklyMuscleVolume(
-        val muscleGroups: String,
-        val hardSets: Int,
-        val totalVolume: Double
-    )
 }

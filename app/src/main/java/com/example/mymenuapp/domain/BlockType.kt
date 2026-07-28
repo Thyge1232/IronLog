@@ -56,9 +56,17 @@ enum class BlockType(val displayName: String) {
         override fun weekConfig(week: Int): WeekConfig = WeekConfig(0.40f, 6.5f, 0.00f, 0)
     };
 
+
     abstract val maxWeeks: Int
     abstract fun weekConfig(week: Int): WeekConfig
-
+    // ADV-01 SSOT: block that follows this one on last-week rollover. Single source for
+    // both the mutation (advanceToNextWeek) and the presentation layer.
+    fun nextBlock(): BlockType = when (this) {
+        ACCUMULATION -> INTENSIFICATION
+        INTENSIFICATION -> PEAK
+        PEAK -> DELOAD
+        DELOAD -> ACCUMULATION
+    }
     companion object {
         fun fromString(value: String?): BlockType =
             entries.find { it.name.equals(value, ignoreCase = true) } ?: ACCUMULATION

@@ -138,8 +138,8 @@ private fun DateStripItem(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(2.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.primary)
                 )
             }
 

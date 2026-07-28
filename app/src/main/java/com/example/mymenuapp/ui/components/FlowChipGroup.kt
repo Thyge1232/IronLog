@@ -19,14 +19,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 
-@OptIn(ExperimentalLayoutApi::class)
+// Efter: FlowChipGroup.kt
 @Composable
 internal fun <T> FlowChipGroup(
     items: ImmutableList<T>,
     selected: Set<T>,
     onSelect: (T) -> Unit,
     multiSelect: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // K27 + K31: label override so enum-driven groups can show curated UI text
+    // (e.g. MetricType.Program_CTX -> "Program Context") instead of the raw
+    // toString() transform. Default preserves every existing call-site's output.
+    label: (T) -> String = { it.toString().replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() } }
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -35,26 +39,13 @@ internal fun <T> FlowChipGroup(
     ) {
         items.forEach { item ->
             val isSelected = selected.contains(item)
-            val label = item.toString().replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+            // Cardinality marker now lives in IronLogFilterChip (single source);
+            // FlowChipGroup only forwards multiSelect + the curated label.
             IronLogFilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
-                leadingIcon = if (multiSelect) {
-                    {
-                        if (isSelected) {
-                            Icon(Icons.Default.Check, null, Modifier.size(18.dp))
-                        } else {
-                            Box(
-                                Modifier
-                                    .size(18.dp)
-                                    .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.shapes.small)
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-                label = { Text(label) }
+                multiSelect = multiSelect,
+                label = { Text(label(item)) }
             )
         }
     }

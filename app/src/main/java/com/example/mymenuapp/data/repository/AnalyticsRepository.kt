@@ -3,8 +3,8 @@ package com.example.mymenuapp.data.repository
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
-import com.example.mymenuapp.data.local.FatigueTrendPoint
 import com.example.mymenuapp.data.local.PeriodSummaryStats
 import com.example.mymenuapp.data.local.WorkoutAggregate
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -228,12 +229,33 @@ class AnalyticsRepository @Inject constructor(
             stagnationLevel = stagnationLevel
         )
     }
-    fun getFatigueTrend(exerciseId: Long, weeks: Int): Flow<List<FatigueTrendPoint>> {
+
+    private fun List<DailyRawSet>.toSession1RMPoints(): List<Session1RMPoint> =
+        mapNotNull { raw ->
+            val e1rm = when {
+                raw.estimated1RM > 0.0 -> raw.estimated1RM
+                raw.rpe != null && raw.reps in 1..12 ->
+                    OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
+                else -> return@mapNotNull null
+            }
+            Session1RMPoint(
+                date = raw.date,
+                raw1RM = e1rm.toFloat(),
+                topWeight = raw.weight.toFloat(),
+                hasRpe = raw.rpe != null,
+                topRpe = raw.rpe
+            )
+        }
+
+    fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
-        return analyticsDao.getFatigueTrend(exerciseId, startDate)
+        return analyticsDao.getDailyTopSets(exerciseId, startDate)
+            .map { it.toSession1RMPoints() }.flowOn(Dispatchers.IO)
     }
 
-
+    fun getSession1RMProgressionFull(exerciseId: Long): Flow<List<Session1RMPoint>> =
+        analyticsDao.getAllDailyTopSets(exerciseId)
+            .map { it.toSession1RMPoints() }.flowOn(Dispatchers.IO)
 
 
 
@@ -348,7 +370,11 @@ class AnalyticsRepository @Inject constructor(
                 muscles.forEach { muscle ->
                     val current = accumulator.getOrDefault(muscle, MuscleStatsAccumulator())
                     accumulator[muscle] = current.copy(
-                        hardSets = current.hardSets + if (set.isHardSet) 1 else 0,
+                        // AI-6 SSOT: hard-set gate via HardSetConstants (single source), so the
+                        // heatmap count matches the AI-prompt count exactly. isCompleted = true
+                        // is guaranteed by getCompletedSetsForPeriod's WHERE s.isCompleted = 1 —
+                        // the row-type no longer carries the gate.
+                        hardSets = current.hardSets + if (HardSetConstants.isHardSet(set.rpe, isCompleted = true)) 1 else 0,
                         totalSets = current.totalSets + 1,
                         volume = current.volume + set.volume,
                         max1RM = maxOf(current.max1RM, set.estimated1RM)
@@ -389,7 +415,10 @@ class AnalyticsRepository @Inject constructor(
 
     data class Session1RMPoint(
         val date: LocalDate,
-        val raw1RM: Float
+        val raw1RM: Float,
+        val topWeight: Float,
+        val hasRpe: Boolean,
+        val topRpe: Float? = null
     )
 
     suspend fun getAllUsedExerciseIds(): List<Long> =
@@ -432,29 +461,5 @@ class AnalyticsRepository @Inject constructor(
         analyticsDao.getMaxEstimated1RM(exerciseId)
     }
 
-    fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
-        val startDate = LocalDate.now().minusWeeks(weeks.toLong())
-        return analyticsDao.getDailyTopSets(exerciseId, startDate)
-            .map { dailySets ->
-                dailySets.mapNotNull { raw ->
-                    // Trust the value persisted at log-time (computed with full
-                    // context) regardless of rep count.
-                    val e1rm = when {
-                        raw.estimated1RM > 0.0 -> raw.estimated1RM
-                        // Re-project only when a real RPE exists AND reps are in
-                        // the reliable estimation band (matches AiReportEngine's
-                        // 5..12 "est. RPE9" assumption; >12 reps project wildly).
-                        // A set with neither a stored e1RM nor a logged RPE used
-                        // to fabricate one via an assumed 8.0 — that is the noise
-                        // source behind low outliers, so it is dropped here.
-                        raw.rpe != null && raw.reps in 1..12 ->
-                            OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
-                        else -> return@mapNotNull null
-                    }
-                    Session1RMPoint(date = raw.date, raw1RM = e1rm.toFloat())
-                }
-            }
-            .flowOn(Dispatchers.IO)
-    }
 }
 

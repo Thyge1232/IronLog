@@ -163,7 +163,18 @@ fun EditExerciseScreen(
             }
         }
     ) { innerPadding ->
-        var secondaryExpanded by remember { mutableStateOf(false) }
+// Efter: EditExerciseScreen.kt — samme sted
+// CE-1 option C: on CREATE, start Secondary expanded so the multi-select square
+// markers (U24 "square = many") are visible on arrival — early learning of the
+// single-vs-multi rule, since U24 forbids a leadingIcon on single-select chips.
+// EDIT keeps load-driven behaviour (expand only when pre-filled). Manual collapse
+// via the header chevron still works in both modes.
+        var secondaryExpanded by remember { mutableStateOf(exerciseId == -1L) }
+        LaunchedEffect(uiState.isLoading) {
+            if (!uiState.isLoading) {
+                secondaryExpanded = uiState.secondaryMuscles.isNotEmpty() || exerciseId == -1L
+            }
+        }
         LaunchedEffect(uiState.isLoading) {
             if (!uiState.isLoading) {
                 secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()
@@ -217,7 +228,8 @@ fun EditExerciseScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             MuscleGroup.entries.forEach { muscle ->
-                                val label = muscle.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                                val label = muscle.name.replace("_", " ").lowercase()
+                                    .replaceFirstChar { it.uppercase() }
                                 IronLogFilterChip(
                                     selected = uiState.primaryMuscle == muscle,
                                     onClick = { viewModel.setPrimaryMuscle(muscle) },
@@ -226,7 +238,12 @@ fun EditExerciseScreen(
                             }
                         }
                         if (uiState.isDirty && uiState.primaryMuscle == null) {
-                            Text("Select a primary muscle", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                            Text(
+                                "Select a primary muscle",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
                         }
                     }
                 }
@@ -256,7 +273,8 @@ fun EditExerciseScreen(
                     ) {
                         AnimatedVisibility(visible = secondaryExpanded) {
                             FlowChipGroup(
-                                items = MuscleGroup.entries.filter { it != uiState.primaryMuscle }.toImmutableList(),
+                                items = MuscleGroup.entries.filter { it != uiState.primaryMuscle }
+                                    .toImmutableList(),
                                 selected = uiState.secondaryMuscles,
                                 onSelect = { muscle -> viewModel.toggleSecondaryMuscle(muscle) },
                                 multiSelect = true
@@ -266,24 +284,33 @@ fun EditExerciseScreen(
                 }
                 item(key = "equipment") {
                     IndustrialSectionCard(title = "Equipment") {
-                        FlowChipGroup(items = EquipmentType.entries.toImmutableList(), selected = setOfNotNull(uiState.equipment), onSelect = { equip -> viewModel.setEquipment(equip) })
+                        FlowChipGroup(
+                            items = EquipmentType.entries.toImmutableList(),
+                            selected = setOfNotNull(uiState.equipment),
+                            onSelect = { equip -> viewModel.setEquipment(equip) })
                     }
                 }
                 if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                     item(key = "brand") {
-                        IndustrialSectionCard(title = "Brand (Optional)") {
+                        IndustrialSectionCard(title = "Brand") {
                             val brandListState = rememberLazyListState()
                             val brandCanLeft by remember { derivedStateOf { brandListState.canScrollBackward } }
                             val brandCanRight by remember { derivedStateOf { brandListState.canScrollForward } }
                             LazyRow(
                                 state = brandListState,
-                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, brandCanLeft, brandCanRight),
+                                // CE-5: widen fade 0.12 -> 0.18 so the clipped trailing brand chip reads as a soft
+                                // peek, not a hard cut. Fade color stays surfaceVariant (= card bg, U2); only the
+                                // zone width changes. Mirrors library #4-sem for cross-screen consistency.
+                                modifier = Modifier.fillMaxWidth().scrollAwareFadeEdges(MaterialTheme.colorScheme.surfaceVariant, brandCanLeft, brandCanRight, fadeFraction = 0.18f),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(brandPresets, key = { it }) { brand ->
 
                                     IronLogFilterChip(
-                                        selected = brand.equals(uiState.brand.trim(), ignoreCase = true),
+                                        selected = brand.equals(
+                                            uiState.brand.trim(),
+                                            ignoreCase = true
+                                        ),
                                         onClick = { viewModel.setBrand(brand) },
                                         label = { Text(brand) }
                                     )
@@ -292,14 +319,28 @@ fun EditExerciseScreen(
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = uiState.brand, onValueChange = viewModel::setBrand,
-                                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Or type custom brand...") },
+                                modifier = Modifier.fillMaxWidth(),
+                                // CE-2: placeholder states the chip<->field mapping while empty ("pick a preset
+                                // OR type custom"). When filled, editability is inherent to the M3 text field
+                                // (tap -> caret + keyboard); no pencil/floating-label is added because that would
+                                // break the form's "section-title + placeholder, no floating label" convention
+                                // (the Name field has none) and add noise against Nielsen #8.
+                                placeholder = { Text("Pick a preset or type custom…") },
                                 singleLine = true, shape = MaterialTheme.shapes.medium,
-                                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface)
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                )
                             )
                         }
                     }
                     item(key = "increment") {
-                        IndustrialSectionCard(title = "Preferred Increment (kg)") { IncrementSelector(value = uiState.preferredIncrementKg, onValueChange = viewModel::setPreferredIncrement) }
+                        IndustrialSectionCard(title = "Preferred Increment (kg)") {
+                            IncrementSelector(
+                                value = uiState.preferredIncrementKg,
+                                onValueChange = viewModel::setPreferredIncrement
+                            )
+                        }
                     }
                 }
             }

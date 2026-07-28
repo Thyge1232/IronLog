@@ -389,23 +389,35 @@ class LoggingRepository @Inject constructor(
 
                     val setsToGenerate = if (hasBackoffs) 1 else slot.targetSets
 
+// Efter: samme sted
                     val topHistorySet = historySets.firstOrNull()
                     val baseWeight = progressionWeight?.takeIf { it > 0.0 }
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }
                         ?: slot.targetWeight
                         ?: 0.0
-
+                    // SSOT: next-session reps/RPE come from the program/strategy target,
+                    // NEVER from last session's per-set logged values. nextSessionTarget*
+                    // (written by finishWorkout) carries strategy.targetReps/Rpe — the same
+                    // source nextSessionTargetWeight draws its progressed weight from — so
+                    // weight/reps/rpe stay symmetric. slot.target* is the first-run fallback.
+                    // The old historySet.reps/rpe here leaked a failed set's 8/6/5 into the
+                    // next plan.
+                    val progressionReps = matchedLastExercise
+                        ?.nextSessionTargetReps
+                        ?.takeIf { it > 0 }
+                        ?: slot.targetReps
+                    val progressionRpe = matchedLastExercise
+                        ?.nextSessionTargetRpe
+                        ?.takeIf { it > 0.0f }
+                        ?: slot.targetRpe
                     val setsToInsert = mutableListOf<SetInput>()
                     for (i in 1..setsToGenerate) {
-                        val historySet = historySets.getOrNull(i - 1)
-
-                        // Takket være setsToGenerate, er logikken nu 100% universel
+                        // One target per exercise, repeated on every set: a program asks for
+                        // e.g. 3×8, not 3×(whatever you happened to hit last time).
                         val finalWeight = baseWeight
-                        val finalReps = historySet?.reps ?: slot.targetReps
-                        val finalRpe = historySet?.rpe ?: slot.targetRpe
-
+                        val finalReps = progressionReps
+                        val finalRpe = progressionRpe
                         val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps)
-
                         setsToInsert.add(
                             SetInput(
                                 plannedExerciseId = peId,
@@ -588,7 +600,7 @@ class LoggingRepository @Inject constructor(
         workoutId: Long,
         sleep: Int?,
         stress: Int?,
-        fatigueRating: Int?,
+        fatigueRating: Float?,
         targetUpdates: List<TargetUpdate>,
         slotUpdates: List<SlotUpdate> = emptyList()  // ✅ NY PARAMETER
     ) = withContext(Dispatchers.IO) {

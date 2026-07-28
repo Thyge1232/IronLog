@@ -517,11 +517,13 @@ fun ProgramBuilderScreen(
                         }
                     }
                 }
+
+
                 uiState.days.forEachIndexed { index, day ->
 
                     if (index > 0) {
                         item(key = "day_spacer_${day.id}") {
-                            Spacer(modifier = Modifier.height(16.dp)) // SSOT U28: 16dp sektionsspacing
+                            Spacer(modifier = Modifier.height(2.dp))
                         }
                     }
 

@@ -97,6 +97,7 @@ fun NoWorkoutContent(
     )
 }
 
+
 @Composable
 fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()

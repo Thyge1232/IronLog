@@ -279,6 +279,7 @@ private data class PageLoadDbResult(
     val prSnapshot: Map<Long, Double>
 )
 
+// Efter: samme fil
 @Immutable
 data class ProgramPeriodization(
     val programId: Long,
@@ -289,6 +290,14 @@ data class ProgramPeriodization(
     val progressionScheme: String
 ) {
     val weekConfig: WeekConfig get() = blockType.weekConfig(weekInBlock)
+    // ADV-01 SSOT: derived "next marker" so the advance label/dialog and the mutation
+    // (advanceToNextWeek) read the SAME block-boundary rule. `>=` (not `==`) makes an
+    // out-of-range weekInBlock roll over defensively instead of printing an impossible
+    // "Week N+1". isLastWeekInBlock == (weekInBlock >= maxWeeks) is exactly the VM's
+    // rollover condition (weekInBlock + 1 > maxWeeks), so label and outcome cannot diverge.
+    val isLastWeekInBlock: Boolean get() = weekInBlock >= blockType.maxWeeks
+    val nextBlockType: BlockType get() = if (isLastWeekInBlock) blockType.nextBlock() else blockType
+    val nextWeekInBlock: Int get() = if (isLastWeekInBlock) 1 else weekInBlock + 1
 }
 
 private data class BackoffKey(val date: LocalDate, val tempId: Long)
@@ -673,16 +682,30 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
         // 11. Muscle Volumes (Filtered)
+// Efter: samme sted
+        // 11. Muscle Volumes (Filtered)
         viewModelScope.launch {
             combine(
                 _muscleStats,
                 _state.map { it.muscleGroupTargets }.distinctUntilChanged(),
                 _state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
-                _hiddenMuscleGroups
-            ) { statsMap, targets, periodization, hidden ->
+                _hiddenMuscleGroups,
+                // N1: the selected day's trained muscles. distinctUntilChanged on the
+                // derived Set means this stream only re-emits on a day change or an
+                // exercise-list change for that day — not on every page-cache write.
+                _state.map { st ->
+                    st.pageCache[st.currentPageDate]?.exercises
+                        ?.mapNotNull { ex -> ex.template?.primaryMuscles }
+                        ?.flatten()?.toSet() ?: emptySet<MuscleGroup>()
+                }.distinctUntilChanged()
+            ) { statsMap, targets, periodization, hidden, dayMuscles ->
                 val isAuto =
                     periodization?.weekConfig?.volumeMultiplier?.let { it != 1.0f } ?: false
-                (statsMap.keys + targets.keys).toList().filter { !hidden.contains(it) }
+                // N1: include the day's muscles even with no hard-set stats / saved
+                // target yet, so e.g. QUADS surfaces on a LOWER day instead of hiding
+                // behind the horizontal fade. The hidden-toggle still wins.
+                (statsMap.keys + targets.keys + dayMuscles)
+                    .filter { !hidden.contains(it) }
                     .map { muscle ->
                         MuscleVolume(
                             muscleGroup = muscle,
@@ -690,7 +713,12 @@ class WorkoutSessionViewModel @Inject constructor(
                             weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
                             isAutoAdjusted = isAuto
                         )
-                    }.sortedBy { it.muscleGroup.ordinal }.toImmutableList()
+                    }
+                    .sortedWith(
+                        compareBy<MuscleVolume> { if (dayMuscles.contains(it.muscleGroup)) 0 else 1 }
+                            .thenBy { it.muscleGroup.ordinal }
+                    )
+                    .toImmutableList()
             }.collect { filteredVolumes -> _muscleVolumes.value = filteredVolumes }
         }
 
@@ -1213,17 +1241,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 val current = _state.value.activeProgramPeriodization ?: return@launch
                 val program = programRepository.getProgramById(current.programId) ?: return@launch
                 val nextWeekInBlock = current.weekInBlock + 1
-                val maxWeeks = when (current.blockType) {
-                    BlockType.ACCUMULATION -> 4; BlockType.INTENSIFICATION -> 3; BlockType.PEAK -> 3; BlockType.DELOAD -> 1
-                }
-                val (newBlockType, newWeekInBlock, newMacroWeek) = if (nextWeekInBlock > maxWeeks) {
-                    val nextBlock = when (current.blockType) {
-                        BlockType.ACCUMULATION -> BlockType.INTENSIFICATION
-                        BlockType.INTENSIFICATION -> BlockType.PEAK
-                        BlockType.PEAK -> BlockType.DELOAD
-                        BlockType.DELOAD -> BlockType.ACCUMULATION
-                    }
-                    Triple(nextBlock, 1, program.currentWeek + 1)
+                val (newBlockType, newWeekInBlock, newMacroWeek) = if (nextWeekInBlock > current.blockType.maxWeeks) {
+                    Triple(current.blockType.nextBlock(), 1, program.currentWeek + 1)
                 } else Triple(current.blockType, nextWeekInBlock, program.currentWeek + 1)
                 val updatedProgram = program.copy(
                     blockType = newBlockType.name,
@@ -1605,7 +1624,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     ),
                     template = template,
                     sets = tempSets.toImmutableList(),
-                    targetDisplay = "Plan: 8 reps @ RPE 8.0"
+                    targetDisplay = "Plan: 8 reps @ 8"
                 )
             }
             val newWorkout = PlannedWorkout(
@@ -1741,10 +1760,11 @@ class WorkoutSessionViewModel @Inject constructor(
             return "$prefix${formatWeight(nextWeight)}×$nextReps @${formatRpe(nextRpe)}" // K8: SSOT formatters
         }
         if (strategy is ProgressionStrategy.RpeAuto) {
+            // Efter: samme sted
             val backoffStr = if (strategy.backoffSetCount > 0) String.format(
-                Locale.US, " + %d×%.0f%%", strategy.backoffSetCount, strategy.backoffPercentage * 100
+                Locale.US, " + %d×%.0f%%×%d", strategy.backoffSetCount, strategy.backoffPercentage * 100, strategy.targetReps
             ) else ""
-            return "${if (isDeload) "Deload " else ""}Plan: ${strategy.targetReps} reps @ RPE ${formatRpe(strategy.targetRpe)}$backoffStr"
+            return "${if (isDeload) "Deload " else ""}Plan: ${strategy.targetReps} reps @ ${formatRpe(strategy.targetRpe)}$backoffStr"
         }
         return null
     }
@@ -1824,7 +1844,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 isCompleted = false,
                 isAutoGenerated = false
             )
-            // ✅ FIX: cleanedSets beregnes fra FRISK state inde i _state.update
+
             _state.update { state ->
                 val page = state.pageCache[date] ?: return@update state
                 val freshEx = page.exercises.find { it.exercise.id == plannedExerciseId }
@@ -2842,7 +2862,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    fun finishWorkout(date: LocalDate, sleep: Int?, stress: Int?, fatigueRating: Int?) {
+    fun finishWorkout(date: LocalDate, sleep: Int?, stress: Int?, fatigueRating: Float?) {
         viewModelScope.launch {
             try {
                 drainToggleDbChannel()

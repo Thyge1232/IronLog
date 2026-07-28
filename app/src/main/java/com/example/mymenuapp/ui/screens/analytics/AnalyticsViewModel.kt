@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.analytics
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mymenuapp.data.local.FatigueTrendPoint
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
@@ -67,7 +66,8 @@ data class AnalyticsUiState(
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
     val errorMessage: String? = null,
     val hasFatigueData: Boolean = false,
-    val historicalPR: Double? = null
+    val historicalPR: Double? = null,
+    val formGapRpeCompliance: Int? = null
 )
 
 data class ExerciseOption(
@@ -83,7 +83,8 @@ data class AnalyticsKpiData(
     val oneRMChangeKg: Float = 0f,
     val workoutCount: Int = 0,
     val fatiguePercent: Float = 0f,
-    val baselineWeeks: Int = 0
+    val baselineWeeks: Int = 0,
+    val formGapReliable: Boolean = true
 )
 
 private data class OneRMPlotData(
@@ -103,14 +104,27 @@ private data class VolumePlotData(
     val startDate: LocalDate
 )
 
+
 data class FatiguePlotData(
-    val xs: List<Float>, val ys: List<Float>, val hasData: Boolean, val historicalPR: Double? = null
+    val xs: List<Float>,
+    val ys: List<Float>,
+    val hasData: Boolean,
+    val rpeCompliancePercent: Int? = null
 )
 
 sealed class AnalyticsEvent {
     data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
 }
+
+// Trend-deviation form trend. 0.18 ≈ half-life ~3.5 sessions: a stable baseline that does
+// NOT absorb a real dip, yet smooths single-session rep-noise. Tune 0.15 = more sensitive,
+// 0.20 = more tolerant.
+private const val FATIGUE_TREND_ALPHA = 0.18f
+// Below this top-set RPE share, Form Gap cannot carry fatigue semantics -> gate the badge/KPI.
+private const val RPE_RELIABLE_THRESHOLD = 50
+private const val RPE_HARD_THRESHOLD = 6.5f
+
 
 private data class SelectionInfo(
     val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate
@@ -197,10 +211,19 @@ class AnalyticsViewModel @Inject constructor(
 
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, totalWeeks)
                     .map { points ->
-                        // Efter:
-                        val alpha = if (sel.period.weeks >= 52) 0.10f else 0.30f
+                        // Single alpha for every period. The old yearly 0.10 was the "pancake":
+                        // on 12 monthly peaks alpha 0.10 has a ~6.6-month half-life (memory
+                        // N = 2/0.10 - 1 = 19 months > the 12-point window), so the EMA trend
+                        // sat permanently ~6 months behind the scatter and read as a flat line.
+                        // 0.30 -> N ≈ 5.7 months ≈ half the yearly window = the same RELATIVE
+                        // responsiveness the 4w/3m views already have on sessions, so the trend
+                        // tracks form with ~2-month lag instead of 6. The warm-up loop above
+                        // also runs on this alpha (per-session), which is correct: it seeds the
+                        // yearly trend from recent form, not a slow average of old data.
+                        // Non-yearly is unchanged (already 0.30). Tune here if the yearly line
+                        // feels too jagged (try 0.25) or still too laggy (try 0.35).
+                        val alpha = 0.30f
                         val isYearly = sel.period.weeks >= 52
-                        // non-yearly guard only; yearly uses an explicit month-count loop below.
                         val periodDays = (sel.period.weeks * 7).toFloat()
 
                         // Adaptiv warmup (uændret)
@@ -307,9 +330,7 @@ class AnalyticsViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFatigueChartFlow() {
-        val selectionFlow = combine(
-            _selectedPeriod, _selectedExercise
-        ) { period, exId ->
+        val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
             val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
             val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
             else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -317,65 +338,86 @@ class AnalyticsViewModel @Inject constructor(
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
-            if (sel.exerciseId == null) flowOf(emptyList<FatigueTrendPoint>() to sel)
-            else analyticsRepository.getFatigueTrend(sel.exerciseId, sel.period.weeks + 12) // 12 ugers opvarmning
+            if (sel.exerciseId == null) flowOf(emptyList<AnalyticsRepository.Session1RMPoint>() to sel)
+            // Full history ON PURPOSE: trend EMA needs a long warm-up before the window.
+            else analyticsRepository.getSession1RMProgressionFull(sel.exerciseId)
                 .map { points -> points to sel }
         }.map { (points, sel) ->
             val startDate = sel.startDate
             val isYearly = sel.period.weeks >= 52
             val periodDays = (sel.period.weeks * 7).toFloat()
 
-            val alpha = 0.12f
-            var emaFatigue: Float? = null
-
-            val smoothedPoints = points.sortedBy { it.date }.map { point ->
-                val rawFatigue = point.fatiguePercent.toFloat().coerceAtLeast(0f)
-                emaFatigue = if (emaFatigue == null) {
-                    rawFatigue
-                } else {
-                    val targetEma = alpha * rawFatigue + (1f - alpha) * emaFatigue!!
-                    val delta = targetEma - emaFatigue!!
-                    val clampedDelta = delta.coerceIn(-2.0f, 2.0f) // Max +-2% ændring pr. session
-                    emaFatigue!! + clampedDelta
+            // ── trend-deviation + light-day RPE disambiguation (single pass) ──────────
+            // anchor = rolling EMA of session-max e1RM = recent form trend.
+            // rawGap = one-step-ahead deviation below that trend (clamped at 0 above trend).
+            // A low-weight day is hidden ONLY when it was not a hard effort:
+            //   low weight + RPE >= 7  -> hard light day  -> KEPT  (real deviation)
+            //   low weight + RPE <7 / no RPE -> technique/easy -> HIDDEN
+            // On 0%-RPE history topRpe is null, so low-weight days hide by weight alone
+            // (the honest default: we cannot tell technique from fatigue without RPE).
+            var trend: Float? = null
+            var seriousTopW: Float? = null
+            var seriousCount = 0
+            val anchored = mutableListOf<Pair<AnalyticsRepository.Session1RMPoint, Float>>()
+            points.sortedBy { it.date }.forEach { point ->
+                val w = point.topWeight
+                val lowWeight = seriousCount >= 3 && seriousTopW != null && seriousTopW!! > 0f &&
+                        w > 0f && w < 0.85f * seriousTopW!!
+                val hardEffort = point.topRpe != null && point.topRpe!! >= RPE_HARD_THRESHOLD
+                if (lowWeight && !hardEffort) return@forEach   // invisible
+                if (w > 0f) {
+                    seriousCount++
+                    if (!lowWeight) seriousTopW =
+                        if (seriousTopW == null) w else 0.2f * w + 0.8f * seriousTopW!!
                 }
-                point to emaFatigue!!
+                val rawGap = if (trend != null && trend!! > 0f)
+                    ((trend!! - point.raw1RM) / trend!! * 100f).coerceAtLeast(0f) else 0f
+                trend = if (trend == null) point.raw1RM
+                else FATIGUE_TREND_ALPHA * point.raw1RM + (1f - FATIGUE_TREND_ALPHA) * trend!!
+                anchored.add(point to rawGap)
             }
+
+            // second smoothing pass on the deviation signal only (daily / non-yearly line)
+            val fatigueAlpha = 0.12f
+            var emaFatigue: Float? = null
+            val smoothedPoints: List<Pair<AnalyticsRepository.Session1RMPoint, Float>> =
+                anchored.map { (point, rawGap) ->
+                    emaFatigue = if (emaFatigue == null) rawGap
+                    else {
+                        val target = fatigueAlpha * rawGap + (1f - fatigueAlpha) * emaFatigue!!
+                        emaFatigue!! + (target - emaFatigue!!).coerceIn(-5.0f, 5.0f)
+                    }
+                    point to emaFatigue!!
+                }
+
+            // compliance over the PLOT window (same source as the note + the gate)
+            val windowPoints = points.filter { !it.date.isBefore(startDate) }
+            val rpeCompliancePercent: Int? =
+                if (windowPoints.isNotEmpty())
+                    (windowPoints.count { it.hasRpe } * 100) / windowPoints.size else null
 
             val xs = mutableListOf<Float>()
             val ys = mutableListOf<Float>()
-
             if (isYearly) {
-                val monthlyAvg = smoothedPoints
+                // worst genuine week per month survives (conservative warning signal)
+                val monthlyWorst = anchored
                     .filter { (pt, _) -> !pt.date.isBefore(startDate) }
                     .groupBy { (pt, _) -> YearMonth.from(pt.date) }
-                    .mapValues { (_, pts) -> pts.map { it.second }.average().toFloat() }
-
+                    .mapValues { (_, pts) -> pts.maxOf { it.second } }
                 val currentMonth = YearMonth.now()
                 for (i in 11 downTo 0) {
-                    val targetMonth = currentMonth.minusMonths(i.toLong())
-                    val value = monthlyAvg[targetMonth]
-                    if (value != null) {
-                        xs.add((11 - i).toFloat())
-                        ys.add(value)
+                    monthlyWorst[currentMonth.minusMonths(i.toLong())]?.let { v ->
+                        xs.add((11 - i).toFloat()); ys.add(v)
                     }
                 }
             } else {
-                smoothedPoints
-                    .filter { (pt, _) -> !pt.date.isBefore(startDate) }
+                smoothedPoints.filter { (pt, _) -> !pt.date.isBefore(startDate) }
                     .forEach { (point, smoothedVal) ->
                         val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
-                        if (dayIndex in 0f..periodDays) {
-                            xs.add(dayIndex)
-                            ys.add(smoothedVal)
-                        }
+                        if (dayIndex in 0f..periodDays) { xs.add(dayIndex); ys.add(smoothedVal) }
                     }
             }
-            FatiguePlotData(
-                xs,
-                ys,
-                hasData = ys.isNotEmpty(),
-                historicalPR = points.maxOfOrNull { it.historicalPR }
-            )
+            FatiguePlotData(xs, ys, hasData = ys.isNotEmpty(), rpeCompliancePercent = rpeCompliancePercent)
         }.flowOn(Dispatchers.Default).onEach { plotData ->
             if (plotData.hasData) {
                 val maxX = plotData.xs.maxOrNull() ?: 0f
@@ -386,12 +428,20 @@ class AnalyticsViewModel @Inject constructor(
                         series(listOf(0f, maxX), listOf(7f, 7f))
                     }
                 }
-                _kpiData.update { it.copy(fatiguePercent = plotData.ys.last()) }
+                val comp = plotData.rpeCompliancePercent
+                // ONE flag drives note + KPI tint + badge — no more note/tint disagreement.
+                _kpiData.update {
+                    it.copy(
+                        fatiguePercent = plotData.ys.last(),
+                        formGapReliable = comp == null || comp >= RPE_RELIABLE_THRESHOLD
+                    )
+                }
+                _uiState.update { it.copy(hasFatigueData = true, formGapRpeCompliance = comp) }
             } else {
                 fatigueModelProducer.runTransaction { lineSeries { } }
-                _kpiData.update { it.copy(fatiguePercent = 0f) }
+                _kpiData.update { it.copy(fatiguePercent = 0f, formGapReliable = true) }
+                _uiState.update { it.copy(hasFatigueData = false, formGapRpeCompliance = null) }
             }
-            _uiState.update { it.copy(hasFatigueData = plotData.hasData) }
         }.launchIn(viewModelScope)
     }
 

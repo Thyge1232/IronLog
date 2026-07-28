@@ -83,6 +83,7 @@ import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowCountBadge
+import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
@@ -130,15 +131,37 @@ fun ExerciseLibraryScreen(
     LaunchedEffect(isSwapMode, isBatchAddMode) {
         if (isSwapMode || isBatchAddMode) viewModel.toggleSelectionMode(true)
     }
-    var filtersExpanded by remember { mutableStateOf(true) }
+// Efter: ExerciseLibraryScreen.kt
+// #6b: start sammenfoldet. Filtre starter altid null (VM init), så activeFilterCount == 0
+// ved ankomst. Søgefeltet ligger UDEN for AnimatedVisibility → forbliver synligt.
+    var filtersExpanded by remember { mutableStateOf(false) }
     val activeFilterCount =
         (if (uiState.filterMuscle != null) 1 else 0) +
                 (if (uiState.filterEquipmentType != null) 1 else 0) +
                 (if (searchQuery.isNotBlank()) 1 else 0)
 
+// Efter: ExerciseLibraryScreen.kt (samme sted)
     val muscleFilterState = rememberLazyListState()
     val muscleCanLeft by remember { derivedStateOf { muscleFilterState.canScrollBackward } }
     val muscleCanRight by remember { derivedStateOf { muscleFilterState.canScrollForward } }
+
+// #4b: equip-state løftet til funktionsniveau (K4 — var lokal i AnimatedVisibility,
+// mistede scroll-state ved collapse/expand). Gør LaunchedEffect-reference stabil.
+    val equipFilterState = rememberLazyListState()
+    val equipCanLeft by remember { derivedStateOf { equipFilterState.canScrollBackward } }
+    val equipCanRight by remember { derivedStateOf { equipFilterState.canScrollForward } }
+
+// #4b: scroll valgt chip ind i viewport. +1 = "All"-item ligger først i LazyRow.
+    LaunchedEffect(uiState.filterMuscle) {
+        val target = uiState.filterMuscle ?: return@LaunchedEffect
+        val index = MuscleGroup.entries.indexOf(target) + 1
+        if (index > 0) muscleFilterState.animateScrollToItem(index)
+    }
+    LaunchedEffect(uiState.filterEquipmentType) {
+        val target = uiState.filterEquipmentType ?: return@LaunchedEffect
+        val index = EquipmentType.entries.indexOf(target) + 1
+        if (index > 0) equipFilterState.animateScrollToItem(index)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -259,7 +282,7 @@ fun ExerciseLibraryScreen(
                                         MaterialTheme.colorScheme.surfaceVariant,
                                         muscleCanLeft,
                                         muscleCanRight,
-                                        fadeFraction = 0.12f
+                                        fadeFraction = 0.18f
                                     ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -293,10 +316,8 @@ fun ExerciseLibraryScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                             )
-                            val equipFilterState = rememberLazyListState()
-                            val equipCanLeft by remember { derivedStateOf { equipFilterState.canScrollBackward } }
-                            val equipCanRight by remember { derivedStateOf { equipFilterState.canScrollForward } }
                             LazyRow(
+
                                 state = equipFilterState,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -304,7 +325,7 @@ fun ExerciseLibraryScreen(
                                         MaterialTheme.colorScheme.surfaceVariant,
                                         equipCanLeft,
                                         equipCanRight,
-                                        fadeFraction = 0.12f
+                                        fadeFraction = 0.18f
                                     ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -537,15 +558,18 @@ fun ExerciseGroupHeaderRow(
     )
 }
 
+// Efter: ExerciseLibraryScreen.kt
 @Composable
 fun MuscleGroupHeader(title: String, count: Int) {
+    val unitLabel = remember(count) { if (count == 1) "exercise" else "exercises" }
     IronLogGroupHeader(
         uppercaseLabel = true,
-        title = title.replace(
-            "_",
-            " "
-        ),
-        count = count
+        title = title.replace("_", " "),
+        trailing = {
+            RowCountBadge(count)
+            Spacer(Modifier.width(4.dp))
+            RowMeta(unitLabel)
+        }
     )
 }
 
@@ -635,9 +659,12 @@ fun ExerciseLibraryRow(
             }
         }
     } else null
+
+    val variantStartPadding = ScreenPadding + if (variantOf != null) 8.dp else 0.dp
     IronLogRow(
         modifier = modifier,
-        accentBar = variantOf != null,                 // K23/U26: eneste accent-hjem — full-bleed 4dp ved x=0
+        accentBar = variantOf != null,
+        startPadding = variantStartPadding,
         onClick = onClick,
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
         leading = {

@@ -11,7 +11,7 @@ data class WorkoutExerciseSetJoin(
     val workoutCompleted: Boolean,
     val sleepQuality: Int?,
     val lifeStress: Int?,
-    val sessionFatigueRating: Int?,
+    val sessionFatigueRating: Float?,
     val exerciseId: Long,
     val baseExerciseId: Long,
     val workoutIdRef: Long,
