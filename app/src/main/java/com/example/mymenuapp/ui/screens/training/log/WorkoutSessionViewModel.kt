@@ -302,6 +302,7 @@ data class ProgramPeriodization(
 
 private data class BackoffKey(val date: LocalDate, val tempId: Long)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WorkoutSessionViewModel @Inject constructor(
     private val loggingRepository: LoggingRepository,
