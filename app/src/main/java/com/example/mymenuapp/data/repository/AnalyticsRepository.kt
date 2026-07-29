@@ -232,12 +232,16 @@ class AnalyticsRepository @Inject constructor(
 
     private fun List<DailyRawSet>.toSession1RMPoints(): List<Session1RMPoint> =
         mapNotNull { raw ->
-            val e1rm = when {
-                raw.estimated1RM > 0.0 -> raw.estimated1RM
-                raw.rpe != null && raw.reps in 1..12 ->
-                    OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
-                else -> return@mapNotNull null
-            }
+            // P0: ALWAYS recompute e1RM from weight/reps/rpe — never trust the stored
+            // column. The column goes stale when RPE is filled in AFTER the set was saved
+            // (updateRpe did not recompute it), so a 110x8@8.0 set logged RPE-less keeps a
+            // no-RPE e1RM forever and prints as a fake Form Gap dip. Recomputing here makes
+            // the read path the single source of truth: pre-RPE rows (rpe=null) sit on the
+            // no-RPE scale consistently, RPE rows on the RPE scale consistently. The RPE
+            // on/off step at the boundary then reads as progress (coerceAtLeast(0) = 0 gap),
+            // not as fatigue. No migration, no history rewrite — the chart is corrected live.
+            val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
+            if (e1rm <= 0.0) return@mapNotNull null
             Session1RMPoint(
                 date = raw.date,
                 raw1RM = e1rm.toFloat(),

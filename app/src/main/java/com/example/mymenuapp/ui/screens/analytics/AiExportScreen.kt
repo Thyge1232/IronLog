@@ -1094,6 +1094,7 @@ private fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Strength_Trend -> "Strength Trend: max e1RM lines for the selected exercises"
     MetricType.Recovery -> "Recovery: sleep, stress & session RPE per workout"
     MetricType.Program_CTX -> "Program Context: active block, split & progression scheme"
+    MetricType.Notes -> "Notes: exercise & per-set notes logged during sessions"
 }
 
 private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> = listOf(

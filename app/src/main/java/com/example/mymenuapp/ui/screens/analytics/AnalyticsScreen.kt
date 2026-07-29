@@ -738,7 +738,7 @@ private fun FatigueCard(
             val comp = uiState.formGapRpeCompliance
             if (comp != null && comp < 50) {
                 Text(
-                    text = "⚠ Form Gap unreliable — $comp% of top sets have RPE. Log RPE to enable fatigue alerts.",
+                    text = "⚠ Form Gap unreliable — $comp% of recent sessions have RPE. Log RPE to enable fatigue alerts.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)

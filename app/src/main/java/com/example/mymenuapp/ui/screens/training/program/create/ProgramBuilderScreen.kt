@@ -28,12 +28,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
@@ -90,6 +92,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -119,6 +122,7 @@ import com.example.mymenuapp.ui.components.RowProgressionTag
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -385,36 +389,67 @@ fun ProgramBuilderScreen(
                 // 1. PROGRAM NAVN
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
-                    IndustrialSectionCard(
-                        title = "Program Name *",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.programName,
-                            onValueChange = viewModel::onProgramNameChange,
-                            placeholder = { Text("e.g. Push Pull Legs 4-Day") },
-                            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            modifier = Modifier.fillMaxWidth(),
-                            isError = isNameError,
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                errorBorderColor = MaterialTheme.colorScheme.error,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+
+                    if (uiState.isEditMode) {
+                        IndustrialSectionCard(
+                            title = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        ) {
+                            BasicTextField(
+                                value = uiState.programName,
+                                onValueChange = viewModel::onProgramNameChange,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isNameError) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onBackground
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        )
-                        if (isNameError) {
-                            Text(
-                                text = "Program name required",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                            if (isNameError) {
+                                Text(
+                                    text = "Program name required",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        IndustrialSectionCard(
+                            title = "Program Name *",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.programName,
+                                onValueChange = viewModel::onProgramNameChange,
+                                placeholder = { Text("e.g. Push Pull Legs 4-Day") },
+                                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.fillMaxWidth(),
+                                isError = isNameError,
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    errorBorderColor = MaterialTheme.colorScheme.error,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                )
                             )
+                            if (isNameError) {
+                                Text(
+                                    text = "Program name required",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -592,6 +627,7 @@ fun ProgramBuilderScreen(
                                     viewModel.removeExerciseFromDay(day.id, slot.id)
                                 }
                             }
+// Efter:
                             val onSaveCustom = remember(day.id, slot.id) {
                                 { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
                                     viewModel.applyCustomStrategy(
@@ -603,6 +639,9 @@ fun ProgramBuilderScreen(
                                         newIncrement
                                     )
                                 }
+                            }
+                            val onSaveNotes = remember(day.id, slot.id) {
+                                { notes: String? -> viewModel.applyNotes(day.id, slot.id, notes) }
                             }
 
                             val isFocused by remember(slot.id) {
@@ -639,7 +678,9 @@ fun ProgramBuilderScreen(
                                         onSwipeStep = onSwipeStep,
                                         onUpdatePreset = onUpdatePreset,
                                         onRemove = onRemove,
-                                        onSaveCustom = onSaveCustom
+                                        onSaveCustom = onSaveCustom,
+                                        onSaveNotes = onSaveNotes,
+                                        onFetchHistoryNotes = { exId: Long -> viewModel.getPreviousNotesForExercise(exId) }
                                     )
                                 }
                             }
@@ -766,11 +807,8 @@ fun DayHeader(
         onClick = onToggle,
         horizontalPadding = ScreenPadding,
         content = {
-            Column {
-                RowTitle(
-                    text = day.name,
-                    modifier = Modifier.then(dragHandleModifier)
-                )
+            Column(modifier = Modifier.then(dragHandleModifier)) {
+                RowTitle(text = day.name)
                 val count = day.exercises.size
                 RowSubtitle(text = "$count ${if (count == 1) "Exercise" else "Exercises"}")
             }
@@ -940,13 +978,17 @@ fun ExerciseGridRow(
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
     onRemove: () -> Unit,
-    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit
+    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit,
+    onSaveNotes: (String?) -> Unit,
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
 
     var showRowMenu by remember { mutableStateOf(false) }
     var showStrategySheet by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showNotesDialog by remember { mutableStateOf(false) }
+    var notesText by remember { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
 
     val preset = slot.progressionPreset
@@ -1002,6 +1044,15 @@ fun ExerciseGridRow(
                 onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
 
             Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
+                if (!slot.notes.isNullOrBlank()) {
+                    Icon(
+                        imageVector = Icons.Default.EditNote,
+                        contentDescription = "Has notes",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(2.dp))
+                }
                 RowTrailingIconButton(
                     onClick = { showRowMenu = true },
                     icon = Icons.Default.MoreVert,
@@ -1015,6 +1066,18 @@ fun ExerciseGridRow(
                             Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                         },
                         onClick = { showRowMenu = false; showStrategySheet = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (slot.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.EditNote,
+                                contentDescription = null,
+                                tint = if (slot.notes.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = { showRowMenu = false; notesText = slot.notes.orEmpty(); showNotesDialog = true }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
@@ -1087,6 +1150,20 @@ fun ExerciseGridRow(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { Text("CANCEL") }
             }
+
+        )
+    }
+    if (showNotesDialog) {
+        ExerciseNotesSheet(
+            exerciseName = slot.exerciseName,
+            initialNotes = slot.notes.orEmpty(),
+            exerciseId = slot.exerciseId,
+            onDismiss = { showNotesDialog = false },
+            onSaveNotes = { newNotes ->
+                onSaveNotes(newNotes)
+                showNotesDialog = false
+            },
+            onFetchHistoryNotes = onFetchHistoryNotes
         )
     }
 
@@ -1175,22 +1252,19 @@ fun GridCell(
     ) {
         Text(
             text = value,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = DataFontFamily,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
-                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                    alpha = 0.5f
-                )
+                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 else MaterialTheme.colorScheme.onSurface
             )
         )
         if (isFocused) {
             Box(
                 Modifier
-                    // #21: anchor under the right-aligned digits, not the empty left half.
-                    .align(Alignment.BottomEnd)
+                    // K-CENTER: anchor centered under the now center-aligned digits.
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth(0.5f)
                     .height(2.dp)
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp))

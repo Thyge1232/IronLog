@@ -71,6 +71,7 @@ fun WorkoutSessionScreen(
     onAddSet: (Long) -> Unit,
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
+    onSaveNotes: (Long, String?) -> Unit,
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
     onDeleteWorkout: () -> Unit,
@@ -78,7 +79,8 @@ fun WorkoutSessionScreen(
     showSwipeHint: Boolean,
     onDismissSwipeHint: () -> Unit,
     expandedStates: SnapshotStateMap<String, Boolean>,
-    onGoToToday: () -> Unit = {}
+    onGoToToday: () -> Unit = {},
+    onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -210,10 +212,12 @@ fun WorkoutSessionScreen(
                                     expandedStates.remove(clientId)
                                     onDeleteExercise(exerciseId)
                                 },
+                                onSaveNotes = { notes -> onSaveNotes(exerciseId, notes) },
                                 dragHandleModifier = if (isReadOnly) Modifier else Modifier.draggableHandle(),
                                 isDragging = isDragging,
                                 isReadOnly = isReadOnly,
-                                setsEditable = setsEditable
+                                setsEditable = setsEditable,
+                                onFetchHistoryNotes = { exId -> onFetchHistoryNotes?.invoke(exId) ?: emptyList() }
                             )
 
                         }

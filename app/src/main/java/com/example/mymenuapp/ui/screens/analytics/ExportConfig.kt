@@ -6,7 +6,7 @@ import java.time.LocalDate
 
 enum class PromptLocale { En, Da }
 enum class Granularity { Insight, Summary, Raw }
-enum class MetricType { Volume, Strength_Trend, Recovery, Program_CTX }
+enum class MetricType { Volume, Strength_Trend, Recovery, Program_CTX, Notes }
 
 data class ExportConfig(
     val strengthTrendExerciseIds: Set<Long> = emptySet(),

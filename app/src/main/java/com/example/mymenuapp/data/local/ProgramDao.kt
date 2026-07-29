@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 @Dao
 interface ProgramDao {
@@ -44,10 +45,12 @@ interface ProgramDao {
     // I ProgramDao.kt
     data class ProgramSummary(
         @Embedded val program: ProgramTemplate,
-        val dayNames: String?,                // Beholdes, men vi bruger også daysCount
-        val daysCount: Int,                   // NY
-        val weeklySets: Int = 0,              // NY – beregnet via SQL
-        val estimatedTonnage: Double = 0.0    // NY – beregnet via SQL
+        val dayNames: String?,
+        val daysCount: Int,                // COUNT(DISTINCT workout_day_templates.id) — SSOT dag-antal
+        val weeklySets: Int = 0,
+        val estimatedTonnage: Double = 0.0,
+        val exerciseCount: Int,            // COUNT exercise_slots pr. program (via day)
+        val lastTrainedDate: LocalDate?    // MAX(planned_workouts.scheduledDate) WHERE isCompleted=1; null = aldrig kørt
     )
     @Query("""
     SELECT 
@@ -67,7 +70,18 @@ interface ProgramDao {
             WHERE es.workoutDayId IN (
                 SELECT id FROM workout_day_templates WHERE programId = pt.id
             )
-        ), 0.0) as estimatedTonnage
+), 0.0) as estimatedTonnage,
+        COALESCE((
+            SELECT COUNT(*)
+            FROM exercise_slots es
+            WHERE es.workoutDayId IN (
+                SELECT id FROM workout_day_templates WHERE programId = pt.id
+            )
+        ), 0) as exerciseCount,
+        (SELECT MAX(w.scheduledDate)
+         FROM planned_workouts w
+         WHERE w.programId = pt.id AND w.isCompleted = 1
+        ) as lastTrainedDate
     FROM program_templates pt
     LEFT JOIN workout_day_templates wdt ON pt.id = wdt.programId
     WHERE pt.isDraft = 0

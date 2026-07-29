@@ -1,5 +1,6 @@
 package com.example.mymenuapp.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
@@ -11,6 +12,7 @@ import androidx.room.Update
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.OneRMCalculator
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -27,12 +29,39 @@ data class ExerciseOrderUpdate(
     val newOrder: Int
 )
 
+data class ExerciseNoteTuple(
+    @ColumnInfo(name = "scheduledDate") val date: LocalDate,
+    @ColumnInfo(name = "notes") val notes: String
+)
+
+
+
 
 @Dao
 interface WorkoutDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercise(exercise: PlannedExercise): Long
+
+    @Query("UPDATE planned_exercises SET notes = :notes, updatedAt = :now WHERE id = :plannedExerciseId")
+    suspend fun updateExerciseNotes(
+        plannedExerciseId: Long,
+        notes: String?,
+        now: Long = System.currentTimeMillis()
+    )
+
+    @Query("""
+        SELECT pw.scheduledDate AS scheduledDate, pe.notes AS notes
+        FROM planned_exercises pe
+        INNER JOIN planned_workouts pw ON pe.workoutId = pw.id
+        WHERE pe.exerciseId = :exerciseId
+          AND pw.scheduledDate < :date
+          AND pe.notes IS NOT NULL
+          AND TRIM(pe.notes) != ''
+        ORDER BY pw.scheduledDate DESC
+        LIMIT 10
+    """)
+    suspend fun getPreviousNotesForExercise(exerciseId: Long, date: LocalDate): List<ExerciseNoteTuple>
 
 
     @Query("UPDATE planned_exercises SET progressionStrategyJson = NULL WHERE id = :id")
@@ -370,9 +399,28 @@ WHERE id = :id
     @Query("UPDATE set_inputs SET isCompleted = :completed, updatedAt = :now WHERE id = :id")
     suspend fun updateCompleted(id: Long, completed: Boolean, now: Long)
 
-    @Query("UPDATE set_inputs SET rpe = :rpe, updatedAt = :now WHERE id = :id")
-    suspend fun updateRpe(id: Long, rpe: Float?, now: Long)
+    // Efter:
+// P0: an RPE edit changes e1RM, so recompute it here. The old query wrote rpe only,
+// leaving estimated1RM on whatever scale it was stored at — the exact stale-column
+// source P0a paper-patches on read. Read the row, recompute via the SSOT calculator,
+// write both atomically. External signature is unchanged (id, rpe, now), so the
+// (unseen) call-site needs no edit. volume is weight*reps and is RPE-independent, so
+// it is intentionally left untouched.
+    @Transaction
+    suspend fun updateRpe(id: Long, rpe: Float?, now: Long) {
+        val set = getSetById(id) ?: return
+        val estimated1RM = OneRMCalculator.estimate1RM(set.weight, set.reps, rpe)
+        updateRpeAndEstimated1RM(id, rpe, estimated1RM, now)
+    }
 
+    @Query(
+        """
+    UPDATE set_inputs
+    SET rpe = :rpe, estimated1RM = :estimated1RM, updatedAt = :now
+    WHERE id = :id
+    """
+    )
+    suspend fun updateRpeAndEstimated1RM(id: Long, rpe: Float?, estimated1RM: Double, now: Long)
     @Query("UPDATE set_inputs SET note = :note, updatedAt = :now WHERE id = :id")
     suspend fun updateNote(id: Long, note: String, now: Long)
 

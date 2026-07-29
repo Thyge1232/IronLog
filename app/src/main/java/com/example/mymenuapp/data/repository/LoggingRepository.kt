@@ -16,10 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
-import kotlin.coroutines.cancellation.CancellationException
 
 
 @Singleton
@@ -32,9 +33,16 @@ class LoggingRepository @Inject constructor(
     @Named("ironlog_json") private val jsonParser: Json
 
 ) {
-    // ═══════════════════════════════════════════════════════════
-    // FLOW-BASEREDE QUERIES (Real-time UI updates)
-    // ═══════════════════════════════════════════════════════════
+    suspend fun getPreviousNotesForExercise(
+        templateExerciseId: Long,
+        date: LocalDate
+    ): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val formatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
+        workoutDao.getPreviousNotesForExercise(templateExerciseId, date).map { tuple ->
+            tuple.date.format(formatter) to tuple.notes
+        }
+    }
+
     suspend fun migrateLegacyBackoffs() {
         withContext(Dispatchers.IO) {
             db.withTransaction {
@@ -57,6 +65,12 @@ class LoggingRepository @Inject constructor(
                     workoutDao.updateProgressionStrategyJson(ex.id, json)
                 }
             }
+        }
+    }
+
+    suspend fun updateExerciseNotes(plannedExerciseId: Long, notes: String?) {
+        withContext(Dispatchers.IO) {
+            workoutDao.updateExerciseNotes(plannedExerciseId, notes)
         }
     }
 

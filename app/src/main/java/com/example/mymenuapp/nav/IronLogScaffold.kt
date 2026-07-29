@@ -130,7 +130,7 @@ fun IronLogScaffold(navController: NavHostController) {
     val builderViewModel: ProgramBuilderViewModel? =
         builderEntry?.let { hiltViewModel<ProgramBuilderViewModel>(it) }
     val builderNavHiddenFlow = remember(builderViewModel) {
-        builderViewModel?.uiState?.map { it.expandedDayId != null || it.isEditMode }
+        builderViewModel?.uiState?.map { it.expandedDayId != null }
             ?: flowOf(false)
     }
     val builderNavHidden by builderNavHiddenFlow.collectAsStateWithLifecycle(initialValue = false)

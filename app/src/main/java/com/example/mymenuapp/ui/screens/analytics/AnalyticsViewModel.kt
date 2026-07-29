@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.annotation.SuppressLint
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,7 +36,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
@@ -116,7 +116,7 @@ sealed class AnalyticsEvent {
     data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
 }
-
+private const val RPE_COMPLIANCE_TRAILING_SESSIONS = 8
 // Trend-deviation form trend. 0.18 ≈ half-life ~3.5 sessions: a stable baseline that does
 // NOT absorb a real dip, yet smooths single-session rep-noise. Tune 0.15 = more sensitive,
 // 0.20 = more tolerant.
@@ -328,6 +328,7 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
+    @SuppressLint("SuspiciousIndentation")
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFatigueChartFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
@@ -377,44 +378,47 @@ class AnalyticsViewModel @Inject constructor(
                 anchored.add(point to rawGap)
             }
 
-            // second smoothing pass on the deviation signal only (daily / non-yearly line)
-            val fatigueAlpha = 0.12f
-            var emaFatigue: Float? = null
-            val smoothedPoints: List<Pair<AnalyticsRepository.Session1RMPoint, Float>> =
-                anchored.map { (point, rawGap) ->
-                    emaFatigue = if (emaFatigue == null) rawGap
-                    else {
-                        val target = fatigueAlpha * rawGap + (1f - fatigueAlpha) * emaFatigue!!
-                        emaFatigue!! + (target - emaFatigue!!).coerceIn(-5.0f, 5.0f)
-                    }
-                    point to emaFatigue!!
-                }
+            // P1: compliance over the TRAILING N surviving sessions, not the whole plot
+            // window. Whole-window punished 1y forever (48 points, ~12 with RPE = 24% < 50%
+            // -> KPI greyed + "unreliable" note) even though the lifter's CURRENT form is
+            // RPE-measured. Trailing answers the honest question "are you logging RPE now?":
+            // if the last 8 trained sessions carry RPE, the moment is reliable regardless of
+            // RPE-less history. anchored is chronological over surviving sessions, so
+            // takeLast is the most recent trained (non-light-day-hidden) sessions.
 
-            // compliance over the PLOT window (same source as the note + the gate)
-            val windowPoints = points.filter { !it.date.isBefore(startDate) }
+            val trailing = anchored.takeLast(RPE_COMPLIANCE_TRAILING_SESSIONS)
             val rpeCompliancePercent: Int? =
-                if (windowPoints.isNotEmpty())
-                    (windowPoints.count { it.hasRpe } * 100) / windowPoints.size else null
+                if (trailing.isNotEmpty())
+                    (trailing.count { it.first.hasRpe } * 100) / trailing.size else null
 
             val xs = mutableListOf<Float>()
             val ys = mutableListOf<Float>()
-            if (isYearly) {
-                // worst genuine week per month survives (conservative warning signal)
-                val monthlyWorst = anchored
-                    .filter { (pt, _) -> !pt.date.isBefore(startDate) }
-                    .groupBy { (pt, _) -> YearMonth.from(pt.date) }
-                    .mapValues { (_, pts) -> pts.maxOf { it.second } }
-                val currentMonth = YearMonth.now()
-                for (i in 11 downTo 0) {
-                    monthlyWorst[currentMonth.minusMonths(i.toLong())]?.let { v ->
-                        xs.add((11 - i).toFloat()); ys.add(v)
+                if (isYearly) {
+                    // OFFBYONE fix: plot on month-indices relative to startDate — the SAME x-space
+                    // the screen's FatigueCard axis + valueFormatter use (x -> startDate.plusMonths(x)).
+                    // The old (11 - i) scheme pinned x=0 to "11 months before now", but the screen pins
+                    // x=0 to startDate = now.minusWeeks(52).withDayOfMonth(1); the mismatch shifted every
+                    // yearly Form Gap label by one month (a spike you read as "J" was really the prior
+                    // month). monthCount mirrors the screen's getMaxX edge (now.withDayOfMonth(1)) so the
+                    // right axis tick and the last plotted month agree. worst-per-month aggregation kept.
+                    val monthCount = ChronoUnit.MONTHS.between(
+                        startDate, LocalDate.now().withDayOfMonth(1)
+                    ).toInt()
+                    val monthlyWorst = anchored
+                        .filter { (pt, _) -> !pt.date.isBefore(startDate) }
+                        .groupBy { (pt, _) -> ChronoUnit.MONTHS.between(startDate, pt.date).toInt() }
+                        .mapValues { (_, pts) -> pts.maxOf { it.second } }
+                    for (m in 0..monthCount) {
+                        monthlyWorst[m]?.let { v -> xs.add(m.toFloat()); ys.add(v) }
                     }
-                }
-            } else {
-                smoothedPoints.filter { (pt, _) -> !pt.date.isBefore(startDate) }
-                    .forEach { (point, smoothedVal) ->
+                } else {
+                // Raw trend-deviation — same signal the yearly branch already plots.
+                // A real dip now reaches the 3%/7% thresholds in the session it happens,
+                // instead of being attenuated ~88% by the removed deviation-EMA.
+                anchored.filter { (pt, _) -> !pt.date.isBefore(startDate) }
+                    .forEach { (point, rawGap) ->
                         val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
-                        if (dayIndex in 0f..periodDays) { xs.add(dayIndex); ys.add(smoothedVal) }
+                        if (dayIndex in 0f..periodDays) { xs.add(dayIndex); ys.add(rawGap) }
                     }
             }
             FatiguePlotData(xs, ys, hasData = ys.isNotEmpty(), rpeCompliancePercent = rpeCompliancePercent)

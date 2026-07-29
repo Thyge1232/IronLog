@@ -92,18 +92,6 @@ fun CustomProgressionBottomSheet(
         smallestIncrementKg = slot.preferredIncrementKg
     )
 
-    val rpeAutoSaver = remember(jsonParser) {
-        Saver<ProgressionStrategy.RpeAuto, String>(
-            save = { strategyToSave ->
-                jsonParser.encodeToString(ProgressionStrategy.serializer(), strategyToSave)
-            },
-            restore = { jsonString ->
-                runCatching {
-                    jsonParser.decodeFromString(ProgressionStrategy.serializer(), jsonString) as? ProgressionStrategy.RpeAuto
-                }.getOrNull()
-            }
-        )
-    }
 
     var strategy by rememberSaveable(slot.id, initialJson, stateSaver = RpeAutoSaver) {
         mutableStateOf(

@@ -57,7 +57,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -130,6 +129,12 @@ fun WorkoutCalendarScreen(
                 SnackbarResult.Dismissed -> viewModel.dismissUndoSnackbar()
             }
         }
+    }
+    // #3: notes save/clear confirmation. Separate effect on the same host; save and
+    // delete are mutually exclusive user actions so the two showSnackbar calls never
+    // collide in practice. No undo (history IS the structural undo via COPY TO CURRENT).
+    LaunchedEffect(Unit) {
+        viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
@@ -446,6 +451,7 @@ fun WorkoutCalendarScreen(
                         viewModel,
                         pageDate
                     ) { { setId: Long -> viewModel.onDeleteSet(setId, pageDate) } }
+// Efter:
                     val onReorder = remember(
                         viewModel,
                         pageDate
@@ -453,6 +459,18 @@ fun WorkoutCalendarScreen(
                         { list: List<ExerciseWithSets> ->
                             viewModel.reorderExercises(
                                 list,
+                                pageDate
+                            )
+                        }
+                    }
+                    val onSaveNotes = remember(
+                        viewModel,
+                        pageDate
+                    ) {
+                        { exId: Long, notes: String? ->
+                            viewModel.updateExerciseNotes(
+                                exId,
+                                notes,
                                 pageDate
                             )
                         }
@@ -567,6 +585,7 @@ fun WorkoutCalendarScreen(
                                 onAddSet = onAddSet,
                                 onDeleteSet = onDeleteSet,
                                 onDeleteExercise = onDeleteExercise,
+                                onSaveNotes = onSaveNotes,
                                 onReorder = onReorder,
                                 onAddExercise = {
                                     exercisePickerTargetDate =
@@ -578,7 +597,8 @@ fun WorkoutCalendarScreen(
                                 showSwipeHint = showSwipeHint,
                                 onDismissSwipeHint = { showSwipeHint = false },
                                 expandedStates = expandedStates,
-                                onGoToToday = { viewModel.requestScrollToToday() }
+                                onGoToToday = { viewModel.requestScrollToToday() },
+                                onFetchHistoryNotes = { exId -> viewModel.getPreviousNotesForExercise(exId, pageDate) }
                             )
 
                         }

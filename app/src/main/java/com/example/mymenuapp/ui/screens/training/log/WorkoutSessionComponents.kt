@@ -18,10 +18,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -41,6 +46,7 @@ import androidx.compose.material.icons.filled.TrendingFlat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,10 +56,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -113,10 +122,14 @@ import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class AdjustType { WEIGHT, REPS, RPE }
+
 // Efter: samme sted
 // #1-bredde: session RPE split into a primary whole-step row and an inset half-step
 // row so each cell stays >=48dp wide on a 360dp sheet (9 cells in one row collapsed
@@ -142,12 +155,16 @@ fun ExerciseGridCard(
     onAddSet: () -> Unit,
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: () -> Unit,
+    onSaveNotes: (String?) -> Unit,
     dragHandleModifier: Modifier = Modifier,
     isReadOnly: Boolean = false,
-    setsEditable: Boolean = false
+    setsEditable: Boolean = false,
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
     var showDeleteExerciseDialog by remember { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
+    var showNotesDialog by remember { mutableStateOf(false) }
+    var notesText by remember { mutableStateOf("") }
     val currentOnLogSet by rememberUpdatedState(onLogSet)
     val currentOnUpdateSet by rememberUpdatedState(onUpdateSet)
     val currentOnCellTap by rememberUpdatedState(onCellTap)
@@ -182,6 +199,7 @@ fun ExerciseGridCard(
             completed.distinctBy { it.weight to it.reps }.size == 1 ->
                 if (completed.size > 1) "${completed.size} × ${formatWeight(completed.first().weight)}×${completed.first().reps}"
                 else null
+
             else -> completed.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
         }
     }
@@ -190,8 +208,13 @@ fun ExerciseGridCard(
         when {
             completedHistory.isEmpty() -> null
             completedHistory.distinctBy { it.weight to it.reps }.size == 1 ->
-                if (completedHistory.size > 1) "${completedHistory.size} × ${formatWeight(completedHistory.first().weight)}×${completedHistory.first().reps}"
+                if (completedHistory.size > 1) "${completedHistory.size} × ${
+                    formatWeight(
+                        completedHistory.first().weight
+                    )
+                }×${completedHistory.first().reps}"
                 else "${formatWeight(completedHistory.first().weight)}×${completedHistory.first().reps}"
+
             else -> completedHistory.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
         }
     }
@@ -217,8 +240,9 @@ fun ExerciseGridCard(
             val todaysTopRpe = item.sets
                 .filter { it.isCompleted && !it.isAutoGenerated }
                 .maxByOrNull { it.estimated1RM }?.rpe
-            val rpePart = if (todaysTopRpe != null && kotlin.math.abs(todaysTopRpe - rpe) < 0.001f) ""
-            else " @${formatRpe(rpe)}"
+            val rpePart =
+                if (todaysTopRpe != null && kotlin.math.abs(todaysTopRpe - rpe) < 0.001f) ""
+                else " @${formatRpe(rpe)}"
             "Next: ${formatWeight(w)}×$r$rpePart"
         }
     }
@@ -236,6 +260,19 @@ fun ExerciseGridCard(
             dismissButton = {
                 TextButton(onClick = { showDeleteExerciseDialog = false }) { Text("Cancel") }
             }
+        )
+    }
+    if (showNotesDialog) {
+        ExerciseNotesSheet(
+            exerciseName = item.template?.name ?: "Exercise",
+            initialNotes = item.exercise.notes.orEmpty(),
+            exerciseId = item.exercise.exerciseId,
+            onDismiss = { showNotesDialog = false },
+            onSaveNotes = { newNotes ->
+                onSaveNotes(newNotes)
+                showNotesDialog = false
+            },
+            onFetchHistoryNotes = onFetchHistoryNotes
         )
     }
 
@@ -256,48 +293,97 @@ fun ExerciseGridCard(
                         done = item.sets.count { it.isCompleted },
                         total = item.sets.size
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(2.dp))
                 }
-                if (!isReadOnly) {
-                    Box {
-                        RowTrailingIconButton(
-                            onClick = { showRowMenu = true },
-                            icon = Icons.Default.MoreVert,
-                            contentDescription = "More options"
+                if (!item.exercise.notes.isNullOrBlank()) {
+                    Icon(
+                        imageVector = Icons.Default.EditNote,
+                        contentDescription = "Has notes",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(2.dp))
+                }
+                Box {
+                    RowTrailingIconButton(
+                        onClick = { showRowMenu = true },
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = "More options"
+                    )
+                    DropdownMenu(
+                        expanded = showRowMenu,
+                        onDismissRequest = { showRowMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (item.exercise.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.EditNote,
+                                    contentDescription = null,
+                                    tint = if (item.exercise.notes.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showRowMenu = false
+                                notesText = item.exercise.notes.orEmpty()
+                                showNotesDialog = true
+                            }
                         )
-                        DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+
+                        if (!setReadOnly) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                             DropdownMenuItem(
                                 text = { Text("Swap Exercise") },
-                                leadingIcon = { Icon(Icons.Default.SwapHoriz, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.SwapHoriz,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
                                 onClick = { showRowMenu = false; onSwap() }
                             )
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                             DropdownMenuItem(
-                                text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                                text = {
+                                    Text(
+                                        "Delete Exercise",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
                                 onClick = { showRowMenu = false; showDeleteExerciseDialog = true }
                             )
                         }
                     }
                 }
             },
-                content = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.then(dragHandleModifier)
+            content = {
+                Column(
+                    modifier = if (isReadOnly) Modifier else Modifier.then(dragHandleModifier)
                 ) {
-                    RowTitle(
-                        text = item.template?.name ?: "Exercise",
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RowTitle(
+                            text = item.template?.name ?: "Exercise",
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
 
-                    val metaTag = item.template?.brand?.takeIf { it.isNotBlank() }
-                        ?: item.template?.equipment?.name?.lowercase()
-                            ?.replaceFirstChar { it.uppercase() }
-                    metaTag?.let { RowMeta(" · $it") }
-                }
+                        val metaTag = item.template?.brand?.takeIf { it.isNotBlank() }
+                            ?: item.template?.equipment?.name?.lowercase()
+                                ?.replaceFirstChar { it.uppercase() }
+                        metaTag?.let { RowMeta(" · $it") }
+                    }
                     if (isReadOnly) {
-                        // AFSLUTTET: Next target (fremhævet) → denne trænings resultat
                         if (nextSessionDisplay != null) {
                             RowInstruction(nextSessionDisplay!!)
                             item.targetDisplay?.let { RowMeta(it) }
@@ -305,31 +391,19 @@ fun ExerciseGridCard(
                             item.targetDisplay?.let { RowInstruction(it) }
                         }
                     } else {
-// Efter:
-                        if (isReadOnly) {
-                            // AFSLUTTET: fremhæv næste mål, dæmp dette sessions top-set (✓).
-                            // Dotted "hvert sæt"-liste vises IKKE — top-settet med højest e1RM er nok.
-                            if (nextSessionDisplay != null) {
-                                RowInstruction(nextSessionDisplay)        // "Next: 142.5×6 @8"  (fremhævet)
-                                item.targetDisplay?.let { RowMeta(it) }   // "✓ 140×6 @8"       (dæmpet)
-                            } else {
-                                item.targetDisplay?.let { RowInstruction(it) }   // fallback: ✓ fremhævet
-                            }
-                        } else {
-                            // AKTIV: fremhæv dagens plan, dæmp sidste session.
-                            item.targetDisplay?.let { RowInstruction(it) }       // "→ 142.5×6 @8"
-                            if (lastSessionDisplay != null) {
-                                RowMeta("Last: $lastSessionDisplay")             // "Last: 140×6 @8"
-                            }
-                            if (!isExpanded) {
-                                collapsedPreview?.let { RowMeta(it) }            // active only: logged-so-far
-                                backoffPreview?.let { RowMeta("Next: $it") }     // active only: back-off preview
-                            }
+                        item.targetDisplay?.let { RowInstruction(it) }
+                        if (lastSessionDisplay != null) {
+                            RowMeta("Last: $lastSessionDisplay")
                         }
+                        if (!isExpanded) {
+                            collapsedPreview?.let { RowMeta(it) }
+                            backoffPreview?.let { RowMeta("Next: $it") }
                         }
+                    }
+                }
             }
-
         )
+
 
         if (isExpanded) {
             Column(
@@ -716,6 +790,314 @@ fun UnifiedSetRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExerciseNotesSheet(
+    exerciseName: String,
+    initialNotes: String,
+    exerciseId: Long,
+    onDismiss: () -> Unit,
+    onSaveNotes: (String?) -> Unit,
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>
+) {
+    var notesText by remember { mutableStateOf(initialNotes) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var historicalNotes by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var isLoadingHistory by remember { mutableStateOf(true) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    // Single source of truth for "did the user change anything" — drives BOTH the
+    // dismiss-guard and the Save-button enabled-state so they can never disagree
+    // (a disabled Save with a firing guard, or vice versa, is a mapping trap).
+    val trimmedCurrent = notesText.trim()
+    val trimmedInitial = initialNotes.trim()
+    val isDirty = trimmedCurrent != trimmedInitial
+    val isEmpty = trimmedCurrent.isEmpty()
+    val hadInitial = trimmedInitial.isNotEmpty()
+
+    // Contextual primary action (audit #2 synthesis, extended for guard parity):
+    //  empty + had a note   -> destructive CLEAR (error tone + own signifier)
+    //  empty + no note      -> no-op, disabled
+    //  non-empty + unchanged-> no-op, disabled (no misleading active "Save")
+    //  non-empty + changed  -> normal primary SAVE
+    val isClearMode = isEmpty && hadInitial
+    val saveEnabled = !isEmpty && isDirty
+
+    val requestDismiss: () -> Unit = {
+        if (isDirty) showDiscardDialog = true else onDismiss()
+    }
+
+    LaunchedEffect(exerciseId) {
+        isLoadingHistory = true
+        historicalNotes = onFetchHistoryNotes(exerciseId)
+        isLoadingHistory = false
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("Discard note?", fontWeight = FontWeight.Bold) },
+            text = { Text("Your changes will be lost.") },
+            confirmButton = {
+                TextButton(onClick = { showDiscardDialog = false; onDismiss() }) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text("Keep editing") }
+            }
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = requestDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = DialogPadding)
+                .padding(bottom = 32.dp)
+                .imePadding() // #10: footer lifts above soft-keyboard (no-op under adjustResize)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = exerciseName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    // #1 (K13): prose subtitle -> Inter bodyMedium, not mono labelMedium.
+                    Text(
+                        text = "Exercise Notes",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = requestDismiss) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = { Text("Current Note", fontWeight = FontWeight.Bold) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = {
+                        Text(
+                            text = if (historicalNotes.isNotEmpty()) "History (${historicalNotes.size})" else "History",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            // #5: fixed min-height mid-section dampens the height jump between tabs.
+            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)) {
+                when (selectedTab) {
+                    0 -> OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 4,
+                        maxLines = 6,
+                        placeholder = { Text("e.g. slow tempo, seat height 4, pause at bottom") },
+                        shape = MaterialTheme.shapes.medium
+                    )
+                    1 -> when {
+                        isLoadingHistory -> Box(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        }
+                        historicalNotes.isEmpty() -> Box(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // #7 teaching empty state: two-tier hierarchy matching
+                            // EmptyStateLayout (title onSurface + helper onSurfaceVariant).
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "No previous notes yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Notes from earlier sessions of this exercise appear here, newest first.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        else -> LazyColumn(
+                            modifier = Modifier.heightIn(max = 280.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(historicalNotes) { (dateStr, noteStr) ->
+                                // Week-bucket tag reuses the app's own convention
+                                // (CopyHistoryBottomSheet). Parsed back from the formatted
+                                // string; repo uses "EEE, MMM d, yyyy" so this is not a
+                                // no-op. If the format ever changes, the tag hides (safe).
+                                val weekTag = remember(dateStr) {
+                                    runCatching {
+                                        LocalDate.parse(
+                                            dateStr,
+                                            DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
+                                        )
+                                    }.getOrNull()?.let { d ->
+                                        val today = LocalDate.now()
+                                        val thisWeekStart = today.with(DayOfWeek.MONDAY)
+                                        val lastWeekStart = thisWeekStart.minusWeeks(1)
+                                        when {
+                                            d >= thisWeekStart -> "This Week"
+                                            d >= lastWeekStart -> "Last Week"
+                                            else -> null
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = dateStr,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                if (weekTag != null) {
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Surface(
+                                                        shape = RoundedCornerShape(4.dp),
+                                                        color = MaterialTheme.colorScheme.primaryContainer
+                                                    ) {
+                                                        Text(
+                                                            text = weekTag,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            TextButton(
+                                                onClick = {
+                                                    notesText = noteStr
+                                                    selectedTab = 0
+                                                }
+                                            ) {
+                                                Text(
+                                                    "COPY TO CURRENT",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = noteStr,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            // #5: footer ALWAYS present with fixed height — bottom edge + thumb-zone
+            // dismiss affordance never vanish on tab switch.
+            if (selectedTab == 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = requestDismiss,
+                        modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                    ) {
+                        Text("Cancel")
+                    }
+                    if (isClearMode) {
+                        // Destructive clear gets its own signifier — never a blue "Save"
+                        // that deletes. Error tone is contextual (modal the user opened),
+                        // not persistent row noise, so K12/K28 hold.
+                        OutlinedButton(
+                            onClick = {
+                                onSaveNotes(null)
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Clear Note", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                onSaveNotes(notesText.takeIf { it.isNotBlank() })
+                                onDismiss()
+                            },
+                            enabled = saveEnabled,
+                            modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                        ) {
+                            Text("Save Note", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = requestDismiss,
+                    modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight)
+                ) {
+                    Text("Close")
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SwipeAdjustCell(
     currentValue: Double,
@@ -861,8 +1243,6 @@ fun SwipeAdjustCell(
 }
 
 
-
-
 @Composable
 fun SwipeHintBanner(visible: Boolean, onDismiss: () -> Unit) {
     if (!visible) return
@@ -884,7 +1264,6 @@ fun SwipeHintBanner(visible: Boolean, onDismiss: () -> Unit) {
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
-// Efter: samme sted
             Text(
                 text = "Tap a row to expand · Swipe → to log, ← to unlog",
                 style = MaterialTheme.typography.labelSmall,
@@ -1304,7 +1683,11 @@ fun PostSessionFlashScreen(
 // Efter: samme sted (indrykning vejledende — match på tokens)
                             Text(
                                 text = if (activePeriodization.isLastWeekInBlock) {
-                                    "START ${activePeriodization.nextBlockType.displayName.uppercase(Locale.US)}"
+                                    "START ${
+                                        activePeriodization.nextBlockType.displayName.uppercase(
+                                            Locale.US
+                                        )
+                                    }"
                                 } else {
                                     "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}"
                                 },
@@ -1334,64 +1717,63 @@ fun PostSessionFlashScreen(
 private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
 
-    // Efter: samme sted — modifier-param erstatter fast width(120.dp); maxLines=1 forhindrer wrap
-    @Composable
-    private fun KpiBlock(
-        label: String,
-        value: String,
-        unit: String,
-        highlight: Boolean = false,
-        modifier: Modifier = Modifier
+// Efter: samme sted — modifier-param erstatter fast width(120.dp); maxLines=1 forhindrer wrap
+@Composable
+private fun KpiBlock(
+    label: String,
+    value: String,
+    unit: String,
+    highlight: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier
     ) {
-        Surface(
-            color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            shape = MaterialTheme.shapes.large,
-            modifier = modifier
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
+                    text = value,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Black,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = if (highlight) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.Center
-                ) {
+                if (unit.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = value,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = DataFontFamily,
-                            fontWeight = FontWeight.Black,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (highlight) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        text = unit,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    if (unit.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = unit,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
                 }
             }
         }
     }
-
+}
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1425,7 +1807,7 @@ fun PostWorkoutSurveyDialog(
         )
     }
     ModalBottomSheet(
-        onDismissRequest = { },
+        onDismissRequest = { showCancelDialog = true },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = null,
         containerColor = MaterialTheme.colorScheme.surface
@@ -1520,14 +1902,7 @@ fun PostWorkoutSurveyDialog(
     }
 }
 
-// Efter: samme fil
-// #1: generic over the scale value so Int scales (sleep/stress) and the 0.5
-// Float scale (session RPE) share one segmented control. `display` is required
-// (not nullable) so every call-site owns its label format — no nullable-proliferation
-// (K27 mod-eksempel: meaningful semantic generalisation, not a one-call-site hack).
-// startLabel/endLabel (audit #2 anchors) are carried here so this is idempotent
-// whether or not BLOK A already landed.
-// Efter: samme fil (erstat hele funktionen)
+
 @Composable
 fun <T> SegmentedGridRow(
     label: String,

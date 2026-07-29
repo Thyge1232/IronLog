@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
@@ -34,6 +35,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
@@ -89,6 +91,7 @@ data class ExerciseSlotDraft(
     val rpe: String = "9.0",
     val progressionStrategyJson: String? = null,
     val progressionPreset: ProgressionPreset = ProgressionPreset.HIT_STANDARD,
+    val notes: String? = null,
     val preferredIncrementKg: Float = 2.5f
 )
 
@@ -98,8 +101,15 @@ class ProgramBuilderViewModel @Inject constructor(
     @Named("ironlog_json") private val json: Json,
     private val repository: ProgramRepository,
     private val exerciseRepository: ExerciseRepository,
-    private val trainingProgramRepository: TrainingProgramRepository
+    private val trainingProgramRepository: TrainingProgramRepository,
+    private val loggingRepository: LoggingRepository
 ) : ViewModel() {
+
+    suspend fun getPreviousNotesForExercise(exerciseId: Long): List<Pair<String, String>> {
+        return withContext(Dispatchers.IO) {
+            loggingRepository.getPreviousNotesForExercise(exerciseId, LocalDate.now())
+        }
+    }
 
     private val _uiState = MutableStateFlow(ProgramBuilderUiState())
     val uiState = _uiState.asStateFlow()
@@ -148,6 +158,12 @@ class ProgramBuilderViewModel @Inject constructor(
             }
         }
         triggerAutoSave()
+    }
+
+    fun applyNotes(dayId: Long, slotId: Long, notes: String?) {
+        updateExerciseSlot(dayId, slotId) { slot ->
+            slot.copy(notes = notes?.takeIf { it.isNotBlank() })
+        }
     }
 
     fun reorderExerciseByKey(fromSlotId: Long, toSlotId: Long) {
@@ -264,7 +280,6 @@ class ProgramBuilderViewModel @Inject constructor(
                 SlotField.RPE    -> slot.rpe
             }
 
-            // ✅ FIX 1: isFirstKeystroke → første tast erstatter, efterfølgende appender
             val candidate = if (target.isFirstKeystroke) value else current + value
 
             val isValid = when (target.field) {
@@ -279,9 +294,10 @@ class ProgramBuilderViewModel @Inject constructor(
 
             if (isValid) {
                 val shouldShiftToCustom =
-                    (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
-                            slot.progressionPreset != ProgressionPreset.NONE &&
-                            slot.progressionPreset != ProgressionPreset.CUSTOM
+                    target.field == SlotField.RPE &&
+                            (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
+                                    slot.progressionPreset == ProgressionPreset.HIT_STANDARD)
+
                 val updatedPreset =
                     if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
 
@@ -307,9 +323,9 @@ class ProgramBuilderViewModel @Inject constructor(
         val target = _uiState.value.activeInput ?: return
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
             val shouldShiftToCustom =
-                (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
-                        slot.progressionPreset != ProgressionPreset.NONE &&
-                        slot.progressionPreset != ProgressionPreset.CUSTOM
+                target.field == SlotField.RPE &&
+                        (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
+                                slot.progressionPreset == ProgressionPreset.HIT_STANDARD)
             val updatedPreset =
                 if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
 
@@ -357,9 +373,9 @@ class ProgramBuilderViewModel @Inject constructor(
 
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
             val shouldShiftToCustom =
-                (target.field == SlotField.REPS || target.field == SlotField.RPE) &&
-                        slot.progressionPreset != ProgressionPreset.NONE &&
-                        slot.progressionPreset != ProgressionPreset.CUSTOM
+                target.field == SlotField.RPE &&
+                        (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
+                                slot.progressionPreset == ProgressionPreset.HIT_STANDARD)
             val updatedPreset =
                 if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
 
@@ -528,6 +544,7 @@ class ProgramBuilderViewModel @Inject constructor(
                                         jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock)
                                     )
                             } ?: jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock),
+                            notes = slot.notes,
                             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f
                         )
                     }
@@ -734,7 +751,7 @@ class ProgramBuilderViewModel @Inject constructor(
                         targetReps = exDraft.reps.toIntOrNull() ?: strategyReps ?: 8,
                         targetRpe = exDraft.rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
                         targetWeight = exDraft.weight.toDoubleOrNull(),
-                        notes = "",
+                        notes = exDraft.notes?.takeIf { it.isNotBlank() },
                         progressionStrategyJson = jsonToSave,
                         progressionPreset = exDraft.progressionPreset.name
                     )

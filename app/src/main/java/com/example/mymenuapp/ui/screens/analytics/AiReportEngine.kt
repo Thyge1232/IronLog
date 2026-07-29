@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.util.Log
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
 import java.time.LocalDate
@@ -51,9 +50,10 @@ class AiReportEngine @Inject constructor() {
             builder.appendLine()
         }
            //EXECUTIVE SUMMARY
+        // Efter: samme sted — K31 lukket (float ≠ "hard sets") + compliance % per muskel
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
-            builder.appendLine("### EXECUTIVE SUMMARY (Weekly Hard Sets vs Targets)")
-            builder.appendLine("> Weighted: Primary (1.0), Secondary (0.5)")
+            builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
+            builder.appendLine("> Volume units = hard sets weighted by muscle role (Primary 1.0, Secondary 0.5). Targets are raw weekly hard-set goals.")
             if (muscleTargets.isNotEmpty()) {
                 val targetStr = muscleTargets.entries
                     .filter { it.value > 0 }
@@ -68,7 +68,14 @@ class AiReportEngine @Inject constructor() {
                 val stats = data.muscleVolumes.entries
                     .filter { it.value > 0 }
                     .sortedByDescending { it.value }
-                    .joinToString(", ") { "${it.key}: ${it.value.fmt()} hard sets" } // ✅ Eksplicit enhed
+                    .joinToString(", ") { (muscle, vol) ->
+                        val target = muscleTargets[muscle]
+                        val targetPart = target?.let { " / target $it" } ?: ""
+                        val compliancePart = if (target != null && target > 0) {
+                            " (${((vol / target) * 100).roundToInt()}%)"
+                        } else ""
+                        "$muscle: ${vol.fmt()} vol$targetPart$compliancePart"
+                    }
                 if (stats.isNotEmpty()) builder.appendLine("- W$week $year: $stats$rpeInfo")
             }
             builder.appendLine()
@@ -76,7 +83,6 @@ class AiReportEngine @Inject constructor() {
         // 3.5 DATA QUALITY
         appendDataQualitySection(builder, workouts, config.dateRange)
 
-        // 4. TRAINING LOG
         val globalMaxMap = calculateGlobalMax(workouts)
         if (config.granularity != Granularity.Insight) {
             builder.appendLine("### TRAINING LOG")
@@ -96,7 +102,6 @@ class AiReportEngine @Inject constructor() {
                     if (parts.isNotEmpty()) {
                         builder.appendLine(" > Recovery: ${parts.joinToString(", ")}")
                     } else {
-                        // ✅ FIX: Eksplicit advarsel så AI'en ikke antager normal recovery
                         builder.appendLine(" > Recovery: NOT LOGGED (apply caution to volume/intensity recommendations)")
                     }
                 }
@@ -138,10 +143,38 @@ class AiReportEngine @Inject constructor() {
                         builder.append(setStrings.joinToString(", "))
                         builder.appendLine()
                     }
-                }
+
+                    // ── Qualitative context (gated behind Notes metric) ──────────
+                    if (MetricType.Notes in config.includedMetrics) {
+                        // Exercise-level note (independent of logged sets)
+                        ex.exercise.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                            builder.appendLine("  Note [${ex.exerciseName}]: \"$note\"")
+                        }
+                        // Set-level notes on ALL completed sets (not just validSets)
+                        val noteSets = ex.sets.filter { it.isCompleted && !it.note.isNullOrBlank() }
+                        if (noteSets.isNotEmpty()) {
+                            val noteParts = noteSets.map { s -> "set ${s.setNumber}: \"${s.note.orEmpty()}\"" }
+                            builder.appendLine("  Set notes [${ex.exerciseName}]: ${noteParts.joinToString("; ")}")
+                        }
+                    }
+
+                    // ── Safety-critical: PAIN (always emitted, NOT gated) ────────
+                    // Checked on ALL completed sets (not just validSets) so a
+                    // light/technique set below the 40% weight guard still surfaces.
+                    val completedSets = ex.sets.filter { it.isCompleted }
+                    val painSets = completedSets.filter { (it.painLevel ?: 0) > 0 }
+                    if (painSets.isNotEmpty()) {
+                        val painParts = painSets.map { s ->
+                            val loc = s.painLocation?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                            "set ${s.setNumber}: ${s.painLevel}/10$loc"
+                        }
+                        builder.appendLine("  ⚠ PAIN [${ex.exerciseName}]: ${painParts.joinToString("; ")}")
+                    }
+                } // ← w.exercises.forEach lukkes HER (ex stadig i scope ovenfor)
                 builder.appendLine()
             }
         }
+
         // 5. STRENGTH TRENDS
         if (MetricType.Strength_Trend in config.includedMetrics) {
             appendStrengthTrendSection(

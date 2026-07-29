@@ -330,7 +330,13 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _templateCache = MutableStateFlow<Map<Long, Exercise?>>(emptyMap())
     private val _prCache = MutableStateFlow<Map<Long, Double>>(emptyMap())
     private val _strategyParseCache = ConcurrentHashMap<String, ProgressionStrategy>()
+
     private val _scrollToTop = MutableSharedFlow<Unit>()
+    // #3: one-shot save/clear confirmation. SharedFlow (not a UiMeta flag) because it
+    // is an event, not state — mirrors the existing scrollToToday pattern. Screen shows
+    // it on the existing SnackbarHost after the sheet has dismissed.
+    private val _notesSaved = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val notesSaved: SharedFlow<String> = _notesSaved.asSharedFlow()
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
     private val _muscleVolumeTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _isBottomNavVisible = MutableStateFlow(true)
@@ -345,6 +351,50 @@ class WorkoutSessionViewModel @Inject constructor(
     val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
     private val _reactiveToday = MutableStateFlow(LocalDate.now())
     val reactiveToday: StateFlow<LocalDate> = _reactiveToday.asStateFlow()
+
+    suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                loggingRepository.getPreviousNotesForExercise(templateExerciseId, date)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to fetch previous notes for exercise $templateExerciseId", e)
+                emptyList<Pair<String, String>>()
+            }
+        }
+    }
+    fun updateExerciseNotes(plannedExerciseId: Long, notes: String?, date: LocalDate) {
+        val normalized = notes?.takeIf { it.isNotBlank() }
+        _state.update { current ->
+            val page = current.pageCache[date] ?: return@update current
+            val persistentList = page.exercises as PersistentList<ExerciseWithSets>
+            val updatedExercises = persistentList.map { ex ->
+                if (ex.exercise.id != plannedExerciseId) ex
+                else ex.copy(exercise = ex.exercise.copy(notes = normalized))
+            }.toImmutableList()
+            val persistentCache = current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+            current.copy(pageCache = persistentCache.put(date, page.copy(exercises = updatedExercises)))
+        }
+        viewModelScope.launch {
+            try {
+                loggingRepository.updateExerciseNotes(plannedExerciseId, normalized)
+                // Emit only on successful persist (catch path = no feedback; the
+                // invalidateCache rollback already removes the optimistic note).
+                val name = _state.value.pageCache[date]
+                    ?.exercises
+                    ?.firstOrNull { it.exercise.id == plannedExerciseId }
+                    ?.template?.name
+                val msg = if (normalized == null) {
+                    "Note cleared"
+                } else {
+                    "Note saved${name?.let { " to $it" } ?: ""}"
+                }
+                _notesSaved.tryEmit(msg)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to persist exercise notes", e)
+                invalidateCache(date)
+            }
+        }
+    }
 
     // Efter: samme sted (tredje stream så editing-ændringer re-emit'er scaffold-state)
     val scaffoldUiState: StateFlow<ScaffoldUiState> =

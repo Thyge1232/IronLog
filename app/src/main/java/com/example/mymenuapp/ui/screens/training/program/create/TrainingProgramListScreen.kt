@@ -40,14 +40,28 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import kotlinx.coroutines.flow.collectLatest
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+private fun formatRecency(lastTrainedDate: LocalDate?): String {
+    if (lastTrainedDate == null) return "Not started yet"
+    val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
+    return when {
+        days <= 0L -> "Trained today"
+        days == 1L -> "Last trained 1d ago"
+        days < 7L  -> "Last trained ${days}d ago"
+        days < 30L -> "Last trained ${days / 7}w ago"
+        else       -> "Last trained ${days / 30}mo ago"
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +81,7 @@ fun TrainingProgramListScreen(
                 is TrainingProgramListEffect.ShowError -> {
                     snackbarHostState.showSnackbar(effect.message)
                 }
+
                 is TrainingProgramListEffect.NavigateToEdit -> {
                     onNavigateToProgramBuilder(effect.programId)
                 }
@@ -83,7 +98,11 @@ fun TrainingProgramListScreen(
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
                 }) {
-                    Text("DELETE", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "DELETE",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -107,7 +126,11 @@ fun TrainingProgramListScreen(
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
                 }) {
-                    Text("ACTIVATE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(
+                        "ACTIVATE",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -130,7 +153,11 @@ fun TrainingProgramListScreen(
                         shape = MaterialTheme.shapes.small,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Text("CREATE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "CREATE",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                     Spacer(Modifier.width(8.dp))
                 }
@@ -160,9 +187,27 @@ fun TrainingProgramListScreen(
                     ) { summary ->
                         ProgramRow(
                             summary = summary,
-                            onEdit = { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(summary.program.id)) },
-                            onActivate = { viewModel.onEvent(TrainingProgramListEvent.OnActivateProgram(summary.program.id)) },
-                            onDelete = { viewModel.onEvent(TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)) }
+                            onEdit = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnEditProgram(
+                                        summary.program.id
+                                    )
+                                )
+                            },
+                            onActivate = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnActivateProgram(
+                                        summary.program.id
+                                    )
+                                )
+                            },
+                            onDelete = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnRequestDeleteProgram(
+                                        summary.program.id
+                                    )
+                                )
+                            }
                         )
                     }
                 }
@@ -177,9 +222,27 @@ fun TrainingProgramListScreen(
                     ) { summary ->
                         ProgramRow(
                             summary = summary,
-                            onEdit = { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(summary.program.id)) },
-                            onActivate = { viewModel.onEvent(TrainingProgramListEvent.OnActivateProgram(summary.program.id)) },
-                            onDelete = { viewModel.onEvent(TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)) }
+                            onEdit = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnEditProgram(
+                                        summary.program.id
+                                    )
+                                )
+                            },
+                            onActivate = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnActivateProgram(
+                                        summary.program.id
+                                    )
+                                )
+                            },
+                            onDelete = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnRequestDeleteProgram(
+                                        summary.program.id
+                                    )
+                                )
+                            }
                         )
                     }
                 }
@@ -236,7 +299,13 @@ fun ProgramRow(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        },
                         onClick = {
                             onDelete()
                             menuExpanded = false
@@ -247,10 +316,19 @@ fun ProgramRow(
         }
     ) {
         RowTitle(summary.program.name, maxLines = 2)
-        val blockType = summary.program.blockType?.let { BlockType.fromString(it) }
-        if (blockType != null) {
-            RowSubtitle("${blockType.displayName} · Wk ${summary.program.weekInBlock}")
+        val structure = remember(summary.daysCount, summary.exerciseCount) {
+            buildString {
+                append(summary.daysCount)
+                append(if (summary.daysCount == 1) " day" else " days")
+                append(" · ")
+                append(summary.exerciseCount)
+                append(if (summary.exerciseCount == 1) " exercise" else " exercises")
+            }
         }
+        RowSubtitle(structure)
+        val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
+        RowMeta(recency)
     }
-    }
+
+}
 
