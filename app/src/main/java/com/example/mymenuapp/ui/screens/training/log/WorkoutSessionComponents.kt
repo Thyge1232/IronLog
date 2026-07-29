@@ -156,7 +156,7 @@ fun ExerciseGridCard(
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: () -> Unit,
     onSaveNotes: (String?) -> Unit,
-    dragHandleModifier: Modifier = Modifier,
+    dragHandleModifier: Modifier? = null,
     isReadOnly: Boolean = false,
     setsEditable: Boolean = false,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
@@ -287,6 +287,7 @@ fun ExerciseGridCard(
             onClick = { onToggleExpand(!isExpanded) },
             containerColor = headerColor,
             horizontalPadding = ScreenPadding,
+            dragHandleModifier = dragHandleModifier,
             trailing = {
                 if (item.sets.isNotEmpty()) {
                     RowProgressBadge(
@@ -368,7 +369,6 @@ fun ExerciseGridCard(
             },
             content = {
                 Column(
-                    modifier = if (isReadOnly) Modifier else Modifier.then(dragHandleModifier)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -481,6 +481,7 @@ fun ExerciseGridCard(
                             targetWeight = item.suggestedWeight,
                             targetReps = item.nextSessionTargetReps,
                             targetRpe = item.nextSessionTargetRpe,
+                            weightIncrement = item.template?.preferredIncrementKg?.toDouble() ?: 2.5,
                             isReadOnly = setReadOnly
                         )
                     }
@@ -523,6 +524,7 @@ fun UnifiedSetRow(
     targetWeight: Double? = null,
     targetReps: Int? = null,
     targetRpe: Float? = null,
+    weightIncrement: Double = 2.5,
     isReadOnly: Boolean = false
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -686,7 +688,7 @@ fun UnifiedSetRow(
                         fallbackText = weightText,
                         isCompleted = isCompleted,
                         modifier = Modifier.weight(0.35f),
-                        step = 2.5,
+                        step = weightIncrement,
                         targetValue = targetWeight,
                         isReadOnly = isReadOnly,
                         onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },

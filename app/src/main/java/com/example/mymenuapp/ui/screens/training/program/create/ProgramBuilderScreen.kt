@@ -796,7 +796,7 @@ fun DayHeader(
     onNameChange: (String) -> Unit,
     onAddExercise: () -> Unit,
     onRemoveDay: () -> Unit,
-    dragHandleModifier: Modifier = Modifier
+    dragHandleModifier: Modifier? = null
 ) {
     var showDayMenu by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -806,8 +806,9 @@ fun DayHeader(
         expanded = isExpanded,
         onClick = onToggle,
         horizontalPadding = ScreenPadding,
+        dragHandleModifier = dragHandleModifier,   // tilføj på IronLogGroupHeader-kaldet
         content = {
-            Column(modifier = Modifier.then(dragHandleModifier)) {
+            Column {
                 RowTitle(text = day.name)
                 val count = day.exercises.size
                 RowSubtitle(text = "$count ${if (count == 1) "Exercise" else "Exercises"}")
@@ -914,13 +915,6 @@ private val TrailingMenuWidth = 38.dp
 
 @Composable
 fun TableHeader() {
-    // #21 (SSOT v7.8): numeric headers right-aligned to match the right-aligned values
-    // below (GridCell = CenterEnd). Right-aligning values ALONE was the old TABLE-CLEANUP
-    // failure mode (header stayed centered → column looked broken); aligning BOTH keeps
-    // each column internally consistent and gives the eye a clean right "wall" + a fixed
-    // anchor edge before the ⋮ menu. Exercise stays left-aligned (it is text, not a
-    // number). Widths + 4dp gutters are untouched, so U17 header↔row horizontal alignment
-    // is preserved exactly.
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -937,28 +931,28 @@ fun TableHeader() {
         Text(
             "Sets",
             modifier = Modifier.width(SetsColWidth),
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "Reps",
             modifier = Modifier.width(RepsColWidth),
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "Kg",
             modifier = Modifier.width(KgColWidth),
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "RPE",
             modifier = Modifier.width(RpeColWidth),
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(TrailingMenuWidth))
@@ -971,7 +965,7 @@ fun ExerciseGridRow(
     slot: ExerciseSlotDraft,
     dayId: Long,
     jsonParser: Json,
-    dragHandleModifier: Modifier = Modifier,
+    dragHandleModifier: Modifier? = null,
     isFocused: Boolean,
     focusField: SlotField?,
     onCellTap: (SlotField) -> Unit,
@@ -1012,6 +1006,7 @@ fun ExerciseGridRow(
         endPadding = RowPaddingCompact,
         onClick = null,
         onLongClick = null,
+        dragHandleModifier = dragHandleModifier,
         trailing = {
             GridCell(
                 value = slot.sets,
@@ -1115,9 +1110,7 @@ fun ExerciseGridRow(
                 RowTitle(
                     text = slot.exerciseName,
                     modifier = Modifier
-                        .then(dragHandleModifier)
-                        .clickable {
-                            scope.launch { tooltipState.show() }
+                        .clickable { scope.launch { tooltipState.show() }
                         },
                     maxLines = 1
                 )

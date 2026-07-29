@@ -3,6 +3,9 @@ package com.example.mymenuapp.data.models
 import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+@Serializable
 @Immutable
 @Entity(tableName = "exercises")
 data class Exercise(
@@ -21,13 +24,13 @@ data class Exercise(
     val preferredIncrementKg: Float = 2.5f,
     val sledWeightKg: Double = 0.0
 )
-
+@Serializable
 enum class MuscleGroup {
     CHEST, BACK, SHOULDERS, BICEPS, TRICEPS,
     QUADS, HAMSTRINGS, GLUTES, CALVES, CORE,
     FOREARMS
 }
-
+@Serializable
 enum class MuscleCategory { UPPER, LEGS, CORE }
 
 fun MuscleGroup.toCategory(): MuscleCategory = when(this) {
@@ -37,7 +40,13 @@ fun MuscleGroup.toCategory(): MuscleCategory = when(this) {
     MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.FOREARMS -> MuscleCategory.UPPER
     MuscleGroup.CORE -> MuscleCategory.CORE
 }
-
+@Serializable
 enum class EquipmentType {
     BARBELL, DUMBBELL, CABLE, MACHINE, BODYWEIGHT, KETTLEBELL, BAND
+}
+
+fun EquipmentType.defaultIncrementKg(): Float = when (this) {
+    EquipmentType.DUMBBELL   -> 2.0f
+    EquipmentType.BODYWEIGHT -> 0.0f
+    else                     -> 2.5f
 }

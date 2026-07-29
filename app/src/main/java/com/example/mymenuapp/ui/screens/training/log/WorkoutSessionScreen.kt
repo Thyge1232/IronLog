@@ -213,7 +213,7 @@ fun WorkoutSessionScreen(
                                     onDeleteExercise(exerciseId)
                                 },
                                 onSaveNotes = { notes -> onSaveNotes(exerciseId, notes) },
-                                dragHandleModifier = if (isReadOnly) Modifier else Modifier.draggableHandle(),
+                                dragHandleModifier = if (isReadOnly) null else Modifier.longPressDraggableHandle(),
                                 isDragging = isDragging,
                                 isReadOnly = isReadOnly,
                                 setsEditable = setsEditable,

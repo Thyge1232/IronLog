@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.models.MuscleGroup
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +66,32 @@ class UserPreferencesRepository @Inject constructor(
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
             hiddenMuscleGroups = hiddenMuscles
         )
+    }
+
+    suspend fun exportSnapshot(): PreferencesSnapshot =
+        context.dataStore.data.first().let { p ->
+            PreferencesSnapshot(
+                barbellWeight = p[BARBELL_WEIGHT_KEY] ?: 20.0,
+                hiddenMuscleGroups = (p[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()).toList(),
+                favoriteExerciseIds = (p[FAVORITE_EXERCISES_KEY]
+                    ?: emptySet()).mapNotNull { it.toLongOrNull() },
+                timerSoundEnabled = p[TIMER_SOUND_ENABLED_KEY] ?: true,
+                hasSeenAiDisclaimer = p[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
+                nextWorkoutIndex = p[NEXT_WORKOUT_INDEX_KEY] ?: 0,
+                startDate = p[START_DATE_KEY]
+            )
+        }
+
+    suspend fun importSnapshot(s: PreferencesSnapshot) {
+        context.dataStore.edit { p ->
+            p[BARBELL_WEIGHT_KEY] = s.barbellWeight
+            p[HIDDEN_MUSCLE_GROUPS_KEY] = s.hiddenMuscleGroups.toSet()
+            p[FAVORITE_EXERCISES_KEY] = s.favoriteExerciseIds.map { it.toString() }.toSet()
+            p[TIMER_SOUND_ENABLED_KEY] = s.timerSoundEnabled
+            p[HAS_SEEN_AI_DISCLAIMER_KEY] = s.hasSeenAiDisclaimer
+            p[NEXT_WORKOUT_INDEX_KEY] = s.nextWorkoutIndex
+            if (s.startDate != null) p[START_DATE_KEY] = s.startDate else p.remove(START_DATE_KEY)
+        }
     }
 
     suspend fun saveSessionStart(time: Long, date: LocalDate) {

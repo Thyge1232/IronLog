@@ -59,6 +59,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
+import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -637,7 +638,9 @@ private fun NumpadOverlay(
     ) {
         activeInput?.let { input ->
             val contextStep = when (input.type) {
-                AdjustType.WEIGHT -> "2.5"; AdjustType.REPS -> "1"; AdjustType.RPE -> "0.5"
+                AdjustType.WEIGHT -> formatWeight(input.weightIncrement)
+                AdjustType.REPS -> "1"
+                AdjustType.RPE -> "0.5"
             }
             val onNextClick = remember(viewModel, currentPageDateState) {
                 {

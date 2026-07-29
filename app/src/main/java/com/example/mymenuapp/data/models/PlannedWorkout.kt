@@ -4,8 +4,11 @@ import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.mymenuapp.data.backup.LocalDateSerializer
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
+@Serializable
 @Immutable
 @Entity(
     tableName = "planned_workouts",
@@ -16,9 +19,10 @@ import java.time.LocalDate
         )
                 ]
 )
+
 data class PlannedWorkout(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
-    val scheduledDate: LocalDate,
+    @Serializable(with = LocalDateSerializer::class) val scheduledDate: LocalDate,
     val programId: Long,
     val dayId: Long,
     val dayType: String?,

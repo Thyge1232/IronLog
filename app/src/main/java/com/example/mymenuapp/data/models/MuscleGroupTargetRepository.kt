@@ -1,4 +1,3 @@
-// data/repository/MuscleGroupTargetRepository.kt
 package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.MuscleGroupTargetDao

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.defaultIncrementKg
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.toImmutableList
@@ -82,9 +83,11 @@ class EditExerciseViewModel @Inject constructor(
     fun setEquipment(type: EquipmentType?) = _uiState.update { current ->
         val newType = if (current.equipment == type) null else type
         val newInc = when {
-            newType == EquipmentType.BODYWEIGHT -> 0f
-            current.preferredIncrementKg == 0f -> 2.5f
-            else -> current.preferredIncrementKg
+            newType == null -> current.preferredIncrementKg                      // deselect: behold
+            current.equipment == null -> newType.defaultIncrementKg()            // første valg: equipment-default (DB→2.0)
+            current.preferredIncrementKg == 0f -> newType.defaultIncrementKg()   // væk fra bodyweight: equipment-default
+            newType == EquipmentType.BODYWEIGHT -> 0f                            // til bodyweight: ingen load
+            else -> current.preferredIncrementKg                                 // switch mellem ikke-BW: behold brugers værdi
         }
         current.copy(equipment = newType, preferredIncrementKg = newInc, isDirty = true)
     }

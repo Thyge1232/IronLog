@@ -6,7 +6,9 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.mymenuapp.domain.BlockType
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "program_templates")
 data class ProgramTemplate(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -23,7 +25,7 @@ data class ProgramTemplate(
     val autoSyncTargets: Boolean = false
 
 )
-
+@Serializable
 @Entity(
     tableName = "workout_day_templates",
     foreignKeys = [
@@ -44,6 +46,7 @@ data class WorkoutDayTemplate(
     val isRestDay: Boolean = false
 )
 
+@Serializable
 @Entity(
     tableName = "exercise_slots",
     foreignKeys = [

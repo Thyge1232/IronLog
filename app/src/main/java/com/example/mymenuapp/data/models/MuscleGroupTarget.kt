@@ -2,7 +2,9 @@ package com.example.mymenuapp.data.models
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "muscle_group_targets")
 data class MuscleGroupTarget(
     @PrimaryKey val muscleGroup: String,

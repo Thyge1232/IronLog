@@ -6,11 +6,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -49,6 +52,20 @@ import com.example.mymenuapp.ui.theme.SignalGreen
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
 enum class RowEmphasis { Normal, Selected, Focused, Dragging }
+private val DragZoneFraction = 0.33f
+
+@Composable
+private fun BoxScope.RowDragZone(handle: Modifier) {
+    Box(Modifier.matchParentSize()) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(DragZoneFraction)
+                .align(Alignment.CenterStart)
+                .then(handle)
+        )
+    }
+}
 
 val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 
@@ -83,6 +100,7 @@ internal fun IronLogRow(
     minHeight: Dp = SecondaryActionHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    dragHandleModifier: Modifier? = null,
     leading: @Composable (RowScope.() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -109,34 +127,38 @@ internal fun IronLogRow(
         RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
         RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
     }
+    // Efter: ui/components/IronLogRows.kt — IronLogRow body (korrekt struktur)
     val isClickable = onClick != null || onLongClick != null
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = minHeight)
-            .background(bg)
-            .then(accentModifier)
-            .then(
-                if (isClickable) {
-                    Modifier.combinedClickable(
-                        onClick = { onClick?.invoke() },
-                        onLongClick = onLongClick?.let { { it() } }
-                    )
-                } else Modifier
-            )
-            .padding(start = startPadding, end = endPadding),
-        verticalAlignment = Alignment.CenterVertically
-    )  {
-        leading?.invoke(this)
-        CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                content()
+    Box {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = minHeight)
+                .background(bg)
+                .then(accentModifier)
+                .then(
+                    if (isClickable) {
+                        Modifier.combinedClickable(
+                            onClick = { onClick?.invoke() },
+                            onLongClick = onLongClick?.let { { it() } }
+                        )
+                    } else Modifier
+                )
+                .padding(start = startPadding, end = endPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            leading?.invoke(this)
+            CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    content()
+                }
             }
+            trailing?.invoke(this)
         }
-        trailing?.invoke(this)
+        if (dragHandleModifier != null) RowDragZone(dragHandleModifier)
     }
     if (showDivider) {
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -152,12 +174,13 @@ internal fun IronLogGroupHeader(
     title: String = "",
     count: Int? = null,
     expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
-    tonal: Boolean = true,                  // false = transparent + divider (nestede gruppe-headers, K13-hierarki)
-    containerColor: Color? = null,          // M5/K23: explicit override = rå farve, 0 elevation (log-header rå surfaceVariant + drag-primaryContainer)
+    tonal: Boolean = true,
+    containerColor: Color? = null,
     horizontalPadding: Dp = ScreenPadding,
-    verticalPadding: Dp = 12.dp,            // Q3-fleksibilitet: call-sites kan tune uden signatur-ændring
+    verticalPadding: Dp = 12.dp,
     onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,      // KORREKTION #6: log-kort header behøver long-press-delete
+    onLongClick: (() -> Unit)? = null,
+    dragHandleModifier: Modifier? = null,
     leading: @Composable (RowScope.() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable (ColumnScope.() -> Unit)? = null
@@ -171,59 +194,59 @@ internal fun IronLogGroupHeader(
         tonal -> 2.dp
         else -> 0.dp
     }
-    Surface(
-        color = resolvedColor,
-        tonalElevation = resolvedElevation,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = SecondaryActionHeight)
-                .then(
-                    if (isClickable) {
-                        Modifier.combinedClickable(
-                            onClick = { onClick?.invoke() },
-                            onLongClick = onLongClick?.let { { it() } }
-                        )
-                    } else Modifier
-                )
-                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            leading?.invoke(this)
-            if (content != null) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    content()
+// Efter (korrekt) — tilføj RowDragZone i Box + divider udenfor Surface
+    Surface(color = resolvedColor, tonalElevation = resolvedElevation, modifier = modifier.fillMaxWidth()) {
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    .then(
+                        if (isClickable) {
+                            Modifier.combinedClickable(
+                                onClick = { onClick?.invoke() },
+                                onLongClick = onLongClick?.let { { it() } }
+                            )
+                        } else Modifier
+                    )
+                    .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                leading?.invoke(this)
+                if (content != null) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        content()
+                    }
+                } else {
+                    Text(
+                        text = if (uppercaseLabel) title.uppercase() else title,
+                        style = if (uppercaseLabel) MaterialTheme.typography.labelLarge
+                        else MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (uppercaseLabel) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            } else {
-                Text(
-                    text = if (uppercaseLabel) title.uppercase() else title,
-                    style = if (uppercaseLabel) MaterialTheme.typography.labelLarge
-                    else MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (uppercaseLabel) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                if (count != null) {
+                    Spacer(Modifier.width(8.dp))
+                    RowCountBadge(count)
+                }
+                trailing?.invoke(this)
+                if (expanded != null) {
+                    Spacer(Modifier.width(4.dp))
+                    RowChevron(expanded)
+                }
             }
-            if (count != null) {
-                Spacer(Modifier.width(8.dp))
-                RowCountBadge(count)
-            }
-            trailing?.invoke(this)
-            if (expanded != null) {
-                Spacer(Modifier.width(4.dp))
-                RowChevron(expanded)
-            }
+            if (dragHandleModifier != null) RowDragZone(dragHandleModifier)   // ← manglede (K5)
         }
     }
-    if (!tonal && explicitColor == null) {   // log-header (tonal=true) får ALDRIG divider; library group-header (tonal=false, null) bevarer
+    if (!tonal && explicitColor == null) {   // divider udenfor Surface (original adfærd)
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

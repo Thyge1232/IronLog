@@ -15,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.example.mymenuapp.ui.screens.analytics.AiExportScreen
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsScreen
+import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
 import com.example.mymenuapp.ui.screens.training.log.WorkoutCalendarScreen
@@ -104,6 +105,10 @@ fun TrainingProgramNavHost(
 
         composable<Screen.Analytics> {
             AnalyticsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<Screen.Backup> {                                   // ← tilføj
+            BackupScreen(onBack = { navController.popBackStack() })
         }
 
         composable<Screen.AiExport> {
