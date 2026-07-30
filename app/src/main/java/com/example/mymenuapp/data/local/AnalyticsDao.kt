@@ -10,7 +10,6 @@ import java.time.LocalDate
 @Dao
 interface AnalyticsDao {
 
-    // Tilføj i AnalyticsDao.kt (øvelsesspecifik periodestats):
     @Query("""
 SELECT
 COUNT(DISTINCT pw.id) as workoutCount,

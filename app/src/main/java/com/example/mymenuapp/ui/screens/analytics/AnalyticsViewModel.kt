@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
@@ -52,6 +53,14 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
 data class MuscleHeatmapEntry(
     val muscleGroup: MuscleGroup, val hardSets: Int, val weeklyTarget: Int
 )
+enum class ReadinessTone { ERROR, WARN, GOOD, NEUTRAL }
+enum class ReadinessIcon { TREND_UP, TREND_DOWN, TREND_FLAT, SPEED }
+data class ReadinessVerdict(
+    val tone: ReadinessTone,
+    val icon: ReadinessIcon,
+    val headline: String,   // short — the status strip (the scanned-first dom word)
+    val detail: String      // long  — the coach prose box
+)
 
 data class AnalyticsUiState(
     val isLoading: Boolean = false,
@@ -62,7 +71,12 @@ data class AnalyticsUiState(
     val hasVolumeData: Boolean = false,
     val hasOneRMData: Boolean = false,
     val stagnationStatus: StagnationStatus = StagnationStatus.NO_DATA,
-    val motivationalText: String = "",
+    val readinessVerdict: ReadinessVerdict = ReadinessVerdict(
+        tone = ReadinessTone.NEUTRAL,
+        icon = ReadinessIcon.TREND_FLAT,
+        headline = "STABLE — maintain the block",
+        detail = "Not enough data yet — keep logging ~2 weeks on this lift."
+    ),
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
     val errorMessage: String? = null,
     val hasFatigueData: Boolean = false,
@@ -84,7 +98,8 @@ data class AnalyticsKpiData(
     val workoutCount: Int = 0,
     val fatiguePercent: Float = 0f,
     val baselineWeeks: Int = 0,
-    val formGapReliable: Boolean = true
+    val formGapReliable: Boolean = true,
+    val inHighVolumeBlock: Boolean = false
 )
 
 private data class OneRMPlotData(
@@ -134,6 +149,7 @@ private data class SelectionInfo(
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
+    private val workoutRepository: WorkoutRepository,
     private val exerciseRepository: ExerciseRepository,
     private val targetRepository: MuscleGroupTargetRepository,
     private val trainingProgramRepository: TrainingProgramRepository
@@ -639,31 +655,34 @@ class AnalyticsViewModel @Inject constructor(
                     else comparison.stagnationLevel
                 } ?: StagnationStatus.NO_DATA
 
-                val motivationalText = generateMotivationalText(
+                val isHighVolume = comparison.previousVolume > 0 &&
+                        comparison.currentVolume > (comparison.previousVolume * 1.2)
+                // R1 SSOT: compute the contextual flag ONCE here and feed both the
+                // coach text and the KPI state. The tile + badge read it back from
+                // kpiData, so the three consumers can no longer disagree on whether
+                // a negative 1RM in a volume block is an alarm or an artefact.
+                val inHighVolumeBlock =
+                    _activeBlockType.value == BlockType.ACCUMULATION && isHighVolume
+                val verdict = computeReadinessVerdict(
                     stagnation = stagnation,
                     volumeChange = comparison.volumeChange,
-                    isHighVolume = comparison.previousVolume > 0 &&
-                            comparison.currentVolume > (comparison.previousVolume * 1.2),
+                    isHighVolume = isHighVolume,
+                    inHighVolumeBlock = inHighVolumeBlock,
                     oneRMChangeKg = comparison.oneRMChange.toFloat(),
-                    weeks = period.weeks,
-                    blockType = _activeBlockType.value
+                    weeks = period.weeks
                 )
-
-
-
                 _kpiData.update { current ->
                     current.copy(
                         volumeChangePercent = comparison.volumeChange,
                         oneRMChangeKg = comparison.oneRMChange,
                         workoutCount = comparison.currentWorkouts,
-                        baselineWeeks = period.weeks
+                        baselineWeeks = period.weeks,
+                        inHighVolumeBlock = inHighVolumeBlock
                     )
                 }
 
                 _uiState.update {
-                    it.copy(
-                        stagnationStatus = stagnation, motivationalText = motivationalText
-                    )
+                    it.copy(stagnationStatus = stagnation, readinessVerdict = verdict)
                 }
             }
         } catch (e: CancellationException) {
@@ -676,39 +695,69 @@ class AnalyticsViewModel @Inject constructor(
     }
 
 
-    // Efter:
-    private fun generateMotivationalText(
+    // Før: hele private fun generateMotivationalText(...) { ... } (streng-returnerende when)
+// Efter: one when emits BOTH strings + tone + icon. Conditions mirror the shipped
+// coach wording verbatim (volumeChange > 10, isHighVolume, inHighVolumeBlock) so the
+// colors now FOLLOW the coach text instead of being a parallel, drifting `when`.
+// "hold the line" / "block is working" / "deload recommended" are reused as the
+// short headline where possible, so strip and prose agree on the dom word.
+    private fun computeReadinessVerdict(
         stagnation: StagnationStatus,
         volumeChange: Float,
         isHighVolume: Boolean,
+        inHighVolumeBlock: Boolean,
         oneRMChangeKg: Float,
-        weeks: Int,
-        blockType: BlockType?
-    ): String {
+        weeks: Int
+    ): ReadinessVerdict {
         val kg = String.format(Locale.US, "%+.1f", oneRMChangeKg) + "kg"
         val vol = String.format(Locale.US, "%+.0f", volumeChange) + "%"
-        // In a high-volume accumulation block a transient 1RM dip is expected
-        // (Banister fitness-fatigue) — don't alarm the lifter as if it were a true regression.
-        val inHighVolumeBlock = blockType == BlockType.ACCUMULATION && isHighVolume
         return when (stagnation) {
             StagnationStatus.PROGRESSING ->
-                if (volumeChange > 10) "1RM $kg over ${weeks}w on high volume ($vol). Hold the line."
-                else "1RM $kg over ${weeks}w ($vol volume). Block is working."
+                if (volumeChange > 10) ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.SPEED,
+                    "PROGRESSING — hold the line",
+                    "1RM $kg over ${weeks}w on high volume ($vol). Hold the line."
+                ) else ReadinessVerdict(
+                    ReadinessTone.GOOD, ReadinessIcon.TREND_UP,
+                    "PROGRESSING — block is working",
+                    "1RM $kg over ${weeks}w ($vol volume). Block is working."
+                )
             StagnationStatus.PLATEAU ->
-                if (isHighVolume) "1RM flat ($kg) despite $vol volume. Consider a deload."
-                else "1RM flat ($kg) over ${weeks}w. Add volume or refine technique."
+                if (isHighVolume) ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.TREND_FLAT,
+                    "PLATEAU — hold or adjust",
+                    "1RM flat ($kg) despite $vol volume. Consider a deload."
+                ) else ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.TREND_FLAT,
+                    "PLATEAU — hold or adjust",
+                    "1RM flat ($kg) over ${weeks}w. Add volume or refine technique."
+                )
             StagnationStatus.SLOWING ->
-                if (inHighVolumeBlock)
+                if (inHighVolumeBlock) ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.SPEED,
+                    "SLOWING — expected in volume block",
                     "1RM $kg over ${weeks}w ($vol volume) — slowing is expected in a high-volume block. Hold unless fatigue stays high after a deload."
-                else
+                ) else ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.SPEED,
+                    "SLOWING — check recovery",
                     "1RM $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
+                )
             StagnationStatus.REGRESSING ->
-                if (inHighVolumeBlock)
+                if (inHighVolumeBlock) ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.SPEED,
+                    "REGRESSING — transient, deload to restore",
                     "1RM $kg over ${weeks}w with high fatigue — a transient dip is common late-accumulation. A deload week should restore it."
-                else
+                ) else ReadinessVerdict(
+                    ReadinessTone.ERROR, ReadinessIcon.TREND_DOWN,
+                    "REGRESSING — deload recommended",
                     "1RM $kg over ${weeks}w with high fatigue. Deload recommended."
+                )
             StagnationStatus.NO_DATA, StagnationStatus.INSUFFICIENT_DATA ->
-                "Not enough data yet — keep logging ~2 weeks on this lift."
+                ReadinessVerdict(
+                    ReadinessTone.NEUTRAL, ReadinessIcon.TREND_FLAT,
+                    "BASELINE — keep logging",
+                    "Not enough data yet — keep logging ~2 weeks on this lift."
+                )
         }
     }
 

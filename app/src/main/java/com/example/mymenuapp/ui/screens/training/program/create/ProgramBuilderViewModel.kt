@@ -523,7 +523,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     exerciseRepository.getExercisesByIds(allExerciseIds).associateBy { it.id }
 
                 val dayDrafts = daysWithSlots.map { item ->
-                    val exerciseDrafts = item.slots.map { slot ->
+                    val exerciseDrafts = item.slots.sortedBy { it.orderIndex }.map { slot ->
                         val exercise = exerciseMap[slot.exerciseId]
                         ExerciseSlotDraft(
                             id = slot.id,

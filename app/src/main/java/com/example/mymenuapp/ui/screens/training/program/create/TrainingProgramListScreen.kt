@@ -276,7 +276,7 @@ fun ProgramRow(
             } else {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.medium
                 ) {
                     Text(
                         text = "ACTIVE",

@@ -39,6 +39,17 @@ data class ExerciseNoteTuple(
 
 @Dao
 interface WorkoutDao {
+    @Query("""
+    SELECT SUM(s.volume) FROM set_inputs s
+    INNER JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    INNER JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pw.dayId = :dayId AND pw.isCompleted = 1 AND s.isCompleted = 1
+      AND pw.scheduledDate < :beforeDate
+    ORDER BY pw.scheduledDate DESC
+    LIMIT 1
+""")
+    suspend fun getPreviousCompletedVolumeForDay(dayId: Long, beforeDate: String): Double?
+
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercise(exercise: PlannedExercise): Long

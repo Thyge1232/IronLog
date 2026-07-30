@@ -2,29 +2,22 @@ package com.example.mymenuapp.domain
 
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 
+
 object AnalyticsCalculator {
 
 
+    private const val E1RM_RELIABLE_REP_CEILING = 10
 
-    // --- SOTA FATIGUE DETECTION ---
     fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {
         if (historicalE1RM <= 0.0 || currentE1RM <= 0.0) return FatigueStatus.NEUTRAL
-
-        val percentage = (currentE1RM / historicalE1RM)
         return when {
-            percentage < 0.93 -> FatigueStatus.CRITICAL // Over 7% fald
-            percentage < 0.97 -> FatigueStatus.WARNING  // 3-7% fald
+            (currentE1RM / historicalE1RM) < 0.93 -> FatigueStatus.CRITICAL
+            (currentE1RM / historicalE1RM) < 0.97 -> FatigueStatus.WARNING
             else -> FatigueStatus.NEUTRAL
         }
     }
 
     enum class FatigueStatus { NEUTRAL, WARNING, CRITICAL }
-
-
-
-
-
-
 
     data class SessionSummary(
         val durationMinutes: Long,
@@ -34,28 +27,23 @@ object AnalyticsCalculator {
         val topLiftName: String?,
         val topLiftDelta: Double?,
         val totalCompletedSets: Int = 0,
-        val hasRpeData: Boolean = false
+        val hasRpeData: Boolean = false,
+        val avgSignedRpeDeviation: Float? = null,
+        val liftDeltas: List<LiftDelta> = emptyList(),
+        // #3: most recent completed session of the same program day (null = none / custom).
+        val previousSessionTonnage: Double? = null,
+        // #3: totalTonnage - previousSessionTonnage, null when no positive prior exists.
+        val volumeDeltaKg: Double? = null
     )
 
-    /**
-     * Calculates post-session performance snapshot for experienced lifters.
-     * Optimized for sub-100ms execution on mid-tier devices.
-     *
-     * @param exercises List of ExerciseWithSets with completed sets
-     * @param startTimeMillis Session start timestamp
-     * @return SessionSummary with key performance metrics
-     */
-// Efter: samme fil (erstat HELE funktionen — superseder baseline OG en evt. tidligere PERF-01)
+    // #8-rest row. Minimal on purpose: UI owns color/phase from one source.
+    data class LiftDelta(val name: String, val deltaKg: Double)
+
     fun calculateSessionSummary(
         exercises: List<ExerciseWithSets>,
-        startTimeMillis: Long
+        startTimeMillis: Long,
+        previousSessionTonnage: Double? = null
     ): SessionSummary {
-        // D1/D2: robust start anchor. Prefer the live session start; if it is 0
-        // (e.g. the 6h DataStore window expired after an overnight reopen), fall back
-        // to the earliest completed set's updatedAt — which IS the first log time, is
-        // persisted in the DB, survives kill+reopen, and is scoped to THIS workout's
-        // sets (no cross-session pollution). End anchor = finish time (this call runs
-        // inside finishWorkout, so "now" is the stop the spec asks for).
         val firstLoggedAt = exercises.flatMap { it.sets }
             .filter { it.isCompleted && it.updatedAt > 0L }
             .minOfOrNull { it.updatedAt }
@@ -64,48 +52,52 @@ object AnalyticsCalculator {
             firstLoggedAt != null -> firstLoggedAt
             else -> 0L
         }
-        val durationMinutes = if (startAnchor <= 0L) {
-            0L
-        } else {
-            maxOf(1L, (System.currentTimeMillis() - startAnchor) / 60_000)
-        }
+        val durationMinutes = if (startAnchor <= 0L) 0L
+        else maxOf(1L, (System.currentTimeMillis() - startAnchor) / 60_000)
+
         var totalTonnage = 0.0
         var compliantSets = 0
-        var totalCompletedManualSets = 0        // R1 denominator: ALL logged manual sets
+        var totalCompletedManualSets = 0
         var totalCompletedSets = 0
         var prCount = 0
-        // PERF-01: track both directions so a regressed session reaches the UI instead
-        // of collapsing into the "Baseline maintained" fallback (which made the red
-        // branch dead code and lied on a bad day).
+        var sumSignedRpeDev = 0.0
+        var rpeDeviationSamples = 0
+        val liftDeltasAcc = mutableListOf<LiftDelta>()
         var hasComparable = false
         var anyComparableName: String? = null
         var bestPositiveDelta = Double.NEGATIVE_INFINITY
         var bestPositiveName: String? = null
         var worstNegativeDelta = Double.POSITIVE_INFINITY
         var worstNegativeName: String? = null
+
         exercises.forEach { item ->
             val completedSets = item.sets.filter { it.isCompleted }
             totalCompletedSets += completedSets.size
-            // 1. Tonnage
             totalTonnage += completedSets.sumOf { it.volume }
-            // 2. RPE Compliance (R1): two-sided via abs (already); denominator is now
-            // every completed manual set, so a set logged WITHOUT an RPE counts as
-            // "did not hit target" — per product decision "share of ALL logged sets".
+
+            // RPE match = EXACT target (owner decision). Sets logged without an
+            // RPE still count in the denominator (share of all logged manual sets).
             val targetRpe = (item.progressionStrategy as? ProgressionStrategy.RpeAuto)?.targetRpe
                 ?: item.exercise.targetRpe
                 ?: 8.0f
-            val allowedDeviation = if (targetRpe >= 9.0f) 0.5f else 1.0f
             completedSets.filter { !it.isAutoGenerated }.forEach { set ->
                 totalCompletedManualSets++
                 if (set.rpe != null) {
-                    val deviation = kotlin.math.abs(set.rpe - targetRpe)
-                    if (deviation <= allowedDeviation) compliantSets++
+                    val signed = set.rpe - targetRpe
+                    sumSignedRpeDev += signed
+                    rpeDeviationSamples++
+                    if (kotlin.math.abs(signed) < 0.001f) compliantSets++
                 }
             }
-            // 3. PR Tracking
-            if (item.isPrInSession) prCount++
-            val sessionMaxE1RM = completedSets.maxOfOrNull { it.estimated1RM } ?: 0.0
-            if (sessionMaxE1RM > 0.0 && item.historicalBest1RM > 0.0) {
+
+            if (item.isPrInSession) prCount++   // PR tracking: NOT rep-gated (#17)
+
+            // #17: gate the e1RM-delta contribution on a reliable top set.
+            val topSetForE1RM = completedSets.maxByOrNull { it.estimated1RM }
+            val e1RMReliable = (topSetForE1RM?.reps ?: 0) in 1..E1RM_RELIABLE_REP_CEILING
+            val sessionMaxE1RM = topSetForE1RM?.estimated1RM ?: 0.0
+
+            if (sessionMaxE1RM > 0.0 && item.historicalBest1RM > 0.0 && e1RMReliable) {
                 hasComparable = true
                 val delta = sessionMaxE1RM - item.historicalBest1RM
                 val name = item.template?.name
@@ -116,17 +108,18 @@ object AnalyticsCalculator {
                 if (delta < 0.0 && delta < worstNegativeDelta) {
                     worstNegativeDelta = delta; worstNegativeName = name
                 }
+                liftDeltasAcc.add(LiftDelta(name ?: "Exercise", delta))
             }
         }
-        // R1: compliance over all completed manual sets; reportable = any such set.
-        val compliancePercent = if (totalCompletedManualSets > 0) {
-            (compliantSets * 100) / totalCompletedManualSets
-        } else {
-            0
-        }
-        // PERF-01: resolve the single lift the report surfaces. null = no comparison
-        // possible; a non-null delta (positive, negative or 0.0) drives the existing
-        // green/red/neutral card. Tie-break = positive-first (celebration screen).
+
+        val compliancePercent =
+            if (totalCompletedManualSets > 0) (compliantSets * 100) / totalCompletedManualSets else 0
+        val avgSignedRpeDeviation =
+            if (rpeDeviationSamples > 0) (sumSignedRpeDev / rpeDeviationSamples).toFloat() else null
+        // #3: only surface a reference when a positive prior session exists.
+        val volumeDeltaKg =
+            previousSessionTonnage?.takeIf { it > 0.0 }?.let { totalTonnage - it }
+
         val topLiftName: String?
         val topLiftDelta: Double?
         when {
@@ -135,6 +128,7 @@ object AnalyticsCalculator {
             worstNegativeDelta < 0.0 -> { topLiftName = worstNegativeName; topLiftDelta = worstNegativeDelta }
             else -> { topLiftName = anyComparableName; topLiftDelta = 0.0 }
         }
+
         return SessionSummary(
             durationMinutes = durationMinutes,
             totalTonnage = totalTonnage,
@@ -143,7 +137,11 @@ object AnalyticsCalculator {
             topLiftName = topLiftName,
             topLiftDelta = topLiftDelta,
             totalCompletedSets = totalCompletedSets,
-            hasRpeData = totalCompletedManualSets > 0   // field kept; meaning = has completed manual sets (R1)
+            hasRpeData = totalCompletedManualSets > 0,
+            avgSignedRpeDeviation = avgSignedRpeDeviation,
+            liftDeltas = liftDeltasAcc,
+            previousSessionTonnage = previousSessionTonnage,
+            volumeDeltaKg = volumeDeltaKg
         )
     }
 }

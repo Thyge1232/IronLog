@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,17 +78,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ChartLine
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.FatigueThreshold3
 import com.example.mymenuapp.ui.theme.FatigueThreshold7
 import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
@@ -153,6 +158,31 @@ fun AnalyticsScreen(
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
     val selectedExerciseName =
         uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
+    // R5: surface the concrete date window the charts plot, so the lifter never has
+    // to count ISO weeks backwards from "today". Computed once per period (remembered);
+    // the per-chart startDate stays local to each card (unchanged, out of R5 scope).
+    val today = remember { LocalDate.now() }
+    val periodStart = remember(uiState.selectedPeriod, today) {
+        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+
+    val dateRangeLabel = remember(periodStart, today, uiState.selectedPeriod) {
+        val longSpan = uiState.selectedPeriod.weeks >= 52
+        val crossesYear = periodStart.year != today.year
+        val fmt = if (longSpan || crossesYear)
+            DateTimeFormatter.ofPattern("MMM d, ''yy", Locale.ENGLISH)
+        else
+            DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+        val dates = "${periodStart.format(fmt)}–${today.format(fmt)}"
+        if (longSpan) dates
+        else {
+            val wStart = periodStart.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            val wEnd = today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            "W$wStart–W$wEnd · $dates"
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.errorMessage) {
@@ -165,7 +195,7 @@ fun AnalyticsScreen(
         topBar = {
             CompactIndustrialTopBar(
                 title = "ANALYTICS",
-                subtitle = "${selectedExerciseName ?: "All Exercises"} · ${uiState.selectedPeriod.label}",
+                subtitle = "${selectedExerciseName ?: "All Exercises"} · ${uiState.selectedPeriod.label} · $dateRangeLabel",
                 onBack = onBack,
             )
         }
@@ -178,26 +208,14 @@ fun AnalyticsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         )
         {
+
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PeriodSelector(
-                        selected = uiState.selectedPeriod,
-                        onSelect = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) })
-                    ExerciseSelector(
-                        exercises = uiState.availableExercises,
-                        selectedId = uiState.selectedExerciseId,
-                        onSelect = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) })
-                }
-            }
-            item {
-                ReadinessSynthesisBadge(
-                    kpiData = kpiData,
-                    stagnationStatus = uiState.stagnationStatus,
+                ScopeCard(
+                    selectedPeriod = uiState.selectedPeriod,
+                    onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+                    exercises = uiState.availableExercises,
+                    selectedId = uiState.selectedExerciseId,
+                    onSelectExercise = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
@@ -205,18 +223,14 @@ fun AnalyticsScreen(
             }
             item {
                 CoachCornerCard(
-                    stagnationStatus = uiState.stagnationStatus,
-                    oneRMChangeKg = kpiData.oneRMChangeKg,
-                    motivationalText = uiState.motivationalText,
+                    verdict = uiState.readinessVerdict,
+                    kpiData = kpiData,
                     exerciseName = selectedExerciseName,
                     periodLabel = uiState.selectedPeriod.label,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
                 )
-            }
-            item {
-                AtAGlanceRow(kpiData = kpiData)
             }
             item {
                 StrengthCard(
@@ -236,7 +250,6 @@ fun AnalyticsScreen(
                         .padding(horizontal = ScreenPadding)
                 )
             }
-// Efter: AnalyticsScreen.kt → heatmap genindsat som sidste item (global kontekst nederst, #3+#4)
             item {
                 VolumeCard(
                     uiState = uiState,
@@ -260,157 +273,7 @@ fun AnalyticsScreen(
     }
 }
 
-@Composable
-private fun ReadinessSynthesisBadge(
-    kpiData: AnalyticsKpiData,
-    stagnationStatus: StagnationStatus,
-    modifier: Modifier = Modifier
-) {
-    // Helheds-dom over trekanten {1RM-delta, fatigue-zone, stagnation}.
-    // Farver K12-konsekvente: rød KUN ved REGRESSING (tilbagegang),
-    // orange = advarsel, grøn = fremgang, neutral = stabil.
 
-    // K31: this banner uses "fatigue" as a physiological CONCLUSION (a recovery cue the
-    // lifter acts on — "monitor recovery"), a different semantic channel from the series
-    // name PR_GAP_SERIES_LABEL on the chart. Not a stray echo: do NOT "unify" it to
-    // "PR Gap" — a high PR gap is not an actionable recovery signal the way fatigue is.
-    val (color, icon, text) = remember(kpiData, stagnationStatus) {
-        when {
-            stagnationStatus == StagnationStatus.REGRESSING ->
-                Triple("ERROR", "DOWN", "REGRESSING — consider a deload")
-            kpiData.formGapReliable && kpiData.fatiguePercent > 7f ->
-                Triple("WARN", "SPEED", "HIGH FATIGUE (>7%) — monitor recovery")
-            stagnationStatus == StagnationStatus.SLOWING ->
-                Triple("WARN", "SPEED", "PROGRESS SLOWING — check sleep / stress")
-            stagnationStatus == StagnationStatus.PROGRESSING && kpiData.oneRMChangeKg > 0f ->
-                Triple("GOOD", "UP", "PROGRESSING — block is working")
-            else -> Triple("NEUTRAL", "FLAT", "STABLE — maintain the block")
-        }
-    }
-    val resolvedColor = when (color) {                 // container tint: RAW signal (unchanged)
-        "ERROR" -> MaterialTheme.colorScheme.error
-        "WARN" -> SignalOrange
-        "GOOD" -> SignalGreen
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val resolvedFg = when (color) {                    // FIX 1b: icon+text on tint = on-tint (AA)
-        "ERROR" -> SignalRedOnTint
-        "WARN" -> SignalOrangeOnTint
-        "GOOD" -> SignalGreenOnTint
-        else -> MaterialTheme.colorScheme.onSurfaceVariant   // neutral tint: unchanged (already passes)
-    }
-    val resolvedIcon = when (icon) {
-        "DOWN" -> Icons.AutoMirrored.Filled.TrendingDown
-        "UP" -> Icons.AutoMirrored.Filled.TrendingUp
-        "SPEED" -> Icons.Default.Speed
-        else -> Icons.AutoMirrored.Filled.TrendingFlat
-    }
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = resolvedColor.copy(alpha = 0.12f)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    resolvedIcon, contentDescription = null,
-                    tint = resolvedFg, modifier = Modifier.size(22.dp)
-                )
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = resolvedFg,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AtAGlanceRow(kpiData: AnalyticsKpiData) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column {
-            val volText = remember(kpiData) {
-                "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${
-                    String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)
-                }%"
-            }
-            val oneRMText = remember(kpiData) {
-                "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${
-                    String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)
-                }kg"
-            }
-            val fatigueText = remember(kpiData) {
-                "${String.format(Locale.US, "%.1f", kpiData.fatiguePercent)}%"
-            }
-            val baseLabel = remember(kpiData) {
-                if (kpiData.baselineWeeks > 0) "vs prev ${kpiData.baselineWeeks}w" else null
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                KpiTile(
-                    label = when {
-                        kpiData.volumeChangePercent > 5 -> "Vol ▲"
-                        kpiData.volumeChangePercent < -5 -> "Vol ▼"
-                        else -> "Vol Δ"
-                    },
-                    value = volText,
-                    sublabel = baseLabel,
-                    color = when {
-                        kpiData.formGapReliable && kpiData.fatiguePercent > 7f -> MaterialTheme.colorScheme.onSurface
-                        kpiData.volumeChangePercent > 5 -> SignalGreen
-                        kpiData.volumeChangePercent < -5 -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
-                )
-                KpiTile(
-                    label = when {
-                        kpiData.oneRMChangeKg > 0 -> "1RM ▲"
-                        kpiData.oneRMChangeKg < 0 -> "1RM ▼"
-                        else -> "1RM Δ"
-                    },
-                    value = oneRMText,
-                    sublabel = baseLabel,
-                    color = when {
-                        kpiData.oneRMChangeKg > 0 -> SignalGreen
-                        kpiData.oneRMChangeKg < 0 -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
-                )
-                KpiTile(
-                    label = "Form Gap Δ",
-                    value = fatigueText,
-                    sublabel = "vs trend",
-                    color = when {
-                        !kpiData.formGapReliable -> MaterialTheme.colorScheme.onSurfaceVariant
-                        kpiData.fatiguePercent >  7f -> SignalOrange
-                        kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
-                        else -> SignalGreen
-                    }
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun KpiTile(
@@ -558,8 +421,8 @@ private fun StrengthCard(
                 text = "Estimated 1RM (kg)",
                 style = MaterialTheme.typography.titleMedium
             )
-            Text(
-                text = "Dots = projected e1RM · green line = heaviest actually lifted",
+                Text(
+                    text = "Dots = e1RM per session · solid line = smoothed trend · dashed green = heaviest lifted",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -1085,41 +948,62 @@ private fun MuscleHeatmapSection(
 }
 
 @Composable
+private fun kpiDeltaColor(delta: Float, tone: ReadinessTone): Color {
+    val green = SignalGreen
+    val red = MaterialTheme.colorScheme.error
+    val amber = SignalOrange
+    val neutral = MaterialTheme.colorScheme.onSurface
+    return when {
+        delta > 0f && tone != ReadinessTone.ERROR -> green
+        delta < 0f && tone == ReadinessTone.ERROR -> red
+        delta < 0f && tone == ReadinessTone.WARN -> amber
+        else -> neutral
+    }
+}
+@Composable
 private fun CoachCornerCard(
-    stagnationStatus: StagnationStatus,
-    oneRMChangeKg: Float,
-    motivationalText: String,
+    verdict: ReadinessVerdict,
+    kpiData: AnalyticsKpiData,
     exerciseName: String? = null,
     periodLabel: String,
     modifier: Modifier = Modifier
 ) {
-    val isNegative1RM = oneRMChangeKg < 0f
-    val (statusColor, statusIcon) = when {
-        isNegative1RM && stagnationStatus == StagnationStatus.PROGRESSING ->
-            SignalOrange to Icons.Default.Speed
-
-        stagnationStatus == StagnationStatus.PROGRESSING && !isNegative1RM ->
-            SignalGreen to Icons.AutoMirrored.Filled.TrendingUp
-
-        stagnationStatus == StagnationStatus.PLATEAU ->
-            SignalOrange to Icons.AutoMirrored.Filled.TrendingFlat
-
-        stagnationStatus == StagnationStatus.SLOWING ->
-            SignalOrange to Icons.Default.Speed
-
-        stagnationStatus == StagnationStatus.REGRESSING || isNegative1RM ->
-            MaterialTheme.colorScheme.error to Icons.AutoMirrored.Filled.TrendingDown
-
-        else ->
-            MaterialTheme.colorScheme.onSurfaceVariant to Icons.AutoMirrored.Filled.TrendingFlat
+    // tone -> raw container tint (K12: container tints stay raw signal)
+    val tint = when (verdict.tone) {
+        ReadinessTone.ERROR -> MaterialTheme.colorScheme.error
+        ReadinessTone.WARN -> SignalOrange
+        ReadinessTone.GOOD -> SignalGreen
+        ReadinessTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val statusFg = when (stagnationStatus) {
-        StagnationStatus.PROGRESSING -> SignalGreenOnTint
-        StagnationStatus.PLATEAU -> SignalOrangeOnTint
-        StagnationStatus.SLOWING -> SignalOrangeOnTint
-        StagnationStatus.REGRESSING -> SignalRedOnTint
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    // tone -> on-tint foreground (AA on the 12% tint)
+    val onTint = when (verdict.tone) {
+        ReadinessTone.ERROR -> SignalRedOnTint
+        ReadinessTone.WARN -> SignalOrangeOnTint
+        ReadinessTone.GOOD -> SignalGreenOnTint
+        ReadinessTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val verdictIcon = when (verdict.icon) {
+        ReadinessIcon.TREND_UP -> Icons.AutoMirrored.Filled.TrendingUp
+        ReadinessIcon.TREND_DOWN -> Icons.AutoMirrored.Filled.TrendingDown
+        ReadinessIcon.TREND_FLAT -> Icons.AutoMirrored.Filled.TrendingFlat
+        ReadinessIcon.SPEED -> Icons.Default.Speed
+    }
+    // Recovery channel overrides the strip only when fatigue is critical.
+    val highFatigue = kpiData.formGapReliable && kpiData.fatiguePercent > 7f
+    val stripTint = if (highFatigue) SignalOrange else tint
+    val stripFg = if (highFatigue) SignalOrangeOnTint else onTint
+    val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
+    val stripText = if (highFatigue) "HIGH FATIGUE (>7%) — monitor recovery" else verdict.headline
+
+    val oneRmColor = kpiDeltaColor(kpiData.oneRMChangeKg, verdict.tone)
+    val volText = remember(kpiData) {
+        "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%"
+    }
+    val oneRMText = remember(kpiData) {
+        "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg"
+    }
+    val fatigueText = remember(kpiData) { "${String.format(Locale.US, "%.1f", kpiData.fatiguePercent)}%" }
+    val baseLabel = remember(kpiData) { if (kpiData.baselineWeeks > 0) "vs prev ${kpiData.baselineWeeks}w" else null }
 
     Card(
         modifier = modifier,
@@ -1134,56 +1018,120 @@ private fun CoachCornerCard(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
-
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    periodLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(periodLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = MaterialTheme.shapes.small, color = statusColor.copy(alpha = 0.12f)
-            ) {
+            // ── STATUS STRIP (folded ReadinessSynthesisBadge) ──
+            Surface(shape = MaterialTheme.shapes.small, color = stripTint.copy(alpha = 0.12f)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(stripIcon, contentDescription = null, tint = stripFg, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = stripText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = stripFg,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            // ── PROSE BOX (the coach explanation; same verdict tint/icon as strip) ──
+            Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.12f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        statusIcon,
-                        contentDescription = null,
-                        tint = statusFg,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Icon(verdictIcon, contentDescription = null, tint = onTint, modifier = Modifier.size(28.dp))
                     Text(
-                        text = motivationalText,
+                        text = verdict.detail,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
+            // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+
+                KpiTile(
+                    label = when {
+                        kpiData.volumeChangePercent > 5 -> "Vol ▲"
+                        kpiData.volumeChangePercent < -5 -> "Vol ▼"
+                        else -> "Vol Δ"
+                    },
+
+                value = volText,
+                sublabel = baseLabel,
+                color = kpiDeltaColor(kpiData.volumeChangePercent, verdict.tone)
+                )
+                KpiTile(
+                    label = when {
+                        kpiData.oneRMChangeKg > 0 -> "1RM ▲"
+                        kpiData.oneRMChangeKg < 0 -> "1RM ▼"
+                        else -> "1RM Δ"
+                    },
+                    value = oneRMText,
+                    sublabel = baseLabel,
+                    color = oneRmColor
+                )
+                KpiTile(
+                    label = "Form Gap",
+                    value = fatigueText,
+                    sublabel = "latest · vs trend",
+                    color = when {
+                        !kpiData.formGapReliable -> MaterialTheme.colorScheme.onSurfaceVariant
+                        kpiData.fatiguePercent > 7f -> SignalOrange
+                        kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
+                        else -> SignalGreen
+                    }
+                )
+            }
         }
     }
 }
 
+
 @Composable
-private fun PeriodSelector(
-    selected: ChartPeriod,
-    onSelect: (ChartPeriod) -> Unit,
+private fun ScopeCard(
+    selectedPeriod: ChartPeriod,
+    onSelectPeriod: (ChartPeriod) -> Unit,
+    exercises: List<ExerciseOption>,
+    selectedId: Long?,
+    onSelectExercise: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // R10: period + exercise are two axes of ONE decision — the scope. Two separate
+    // cards made Gestalt read two subjects; one card with an internal divider reads
+    // one. The divider is load-bearing: it keeps the two DIFFERENT interaction models
+    // (dropdown vs segmented toggle) from visually merging, so a tired brain never
+    // hunts for inline "Bench / Squat" chips that do not exist. The big "Period"
+    // heading is dropped — the three chips are self-explanatory to a block-periodized
+    // lifter and the label only cost a Hick lead + vertical space. Exercise sits on
+    // top to match the topbar's "Bench Press · 1 year" order (Nielsen #4). Non-sticky
+    // on purpose: sticky is deferred to a device-verified follow-up (R10b) because a
+    // pinned ~120dp header risks pushing the folded Coach's Corner out of the first
+    // viewport on small-density screens; the topbar subtitle is therefore left intact
+    // so scope is never lost on scroll.
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val selected = exercises.find { it.id == selectedId }
     val periods = remember {
         listOf(
             ChartPeriod.LAST_4_WEEKS to "4 weeks",
@@ -1191,22 +1139,69 @@ private fun PeriodSelector(
             ChartPeriod.LAST_YEAR to "1 year"
         )
     }
-    IndustrialSectionCard(
-        title = "Period",
-        modifier = modifier
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, CardHairline),
+        modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            periods.forEach { (period, label) ->
-                IronLogFilterChip(
-                    selected = selected == period,
-                    onClick = { onSelect(period) },
-                    label = { Text(label) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    .clickable { showPicker = true },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = selected?.name ?: "Select exercise",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${exercises.size} exercises",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Change exercise",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp).size(18.dp)
                 )
             }
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                periods.forEach { (period, label) ->
+                    IronLogFilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { onSelectPeriod(period) },
+                        label = { Text(label) }
+                    )
+                }
+            }
         }
+    }
+    if (showPicker) {
+        AnalyticsExercisePickerSheet(
+            exercises = exercises,
+            selectedId = selectedId,
+            onSelect = { id -> onSelectExercise(id); showPicker = false },
+            onDismiss = { showPicker = false }
+        )
     }
 }
 
@@ -1243,7 +1238,7 @@ private fun ExerciseSelector(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "${exercises.size} in period",
+                text = "${exercises.size} exercises",
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
@@ -1309,7 +1304,7 @@ private fun AnalyticsExercisePickerSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    "${exercises.size} in period",
+                    "${exercises.size} exercises",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1527,22 +1522,36 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             modifier = Modifier.width(90.dp),
             color = MaterialTheme.colorScheme.onSurface
         )
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .height(8.dp)
                 .clip(RoundedCornerShape(1.dp))
                 .background(emptyColor)
         ) {
+            // R3: scale the track to max(target, hardSets). An over-target muscle no
+            // longer clamps to a full bar that hides the surplus, and the target tick
+            // gets a meaningful, always-visible x: at the right edge when under target
+            // (the goal line), inside the bar when over (you passed it). The tick is a
+            // SHAPE channel so a colour-blind lifter reads compliance without the heat
+            // gradient — combined with the bold "x/y" text this is 3 independent
+            // channels (S10 REGEL 1). No per-recomposition allocation (float math only).
+            val maxRef = maxOf(entry.weeklyTarget, entry.hardSets).coerceAtLeast(1)
+            val fillFraction = (entry.hardSets.toFloat() / maxRef).coerceIn(0f, 1f)
+            val tickFraction = (entry.weeklyTarget.toFloat() / maxRef).coerceIn(0f, 1f)
+            val trackWidth = maxWidth
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(
-                        (entry.hardSets.toFloat() / entry.weeklyTarget).coerceAtMost(
-                            1f
-                        )
-                    )
+                    .fillMaxWidth(fillFraction)
                     .fillMaxHeight()
                     .background(color)
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = trackWidth * tickFraction - 1.dp)
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.onSurface)
             )
         }
         Spacer(Modifier.width(12.dp))

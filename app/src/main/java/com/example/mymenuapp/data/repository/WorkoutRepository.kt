@@ -11,6 +11,11 @@ import javax.inject.Singleton
 class WorkoutRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
 ) {
+    suspend fun getPreviousSessionVolume(dayId: Long, beforeDate: LocalDate): Double? =
+        withContext(Dispatchers.IO) {
+            if (dayId <= 0L) null
+            else workoutDao.getPreviousCompletedVolumeForDay(dayId, beforeDate.toString())
+        }
 
     suspend fun getPersonalRecordForExercise(exerciseId: Long): Double? =
         withContext(Dispatchers.IO) {

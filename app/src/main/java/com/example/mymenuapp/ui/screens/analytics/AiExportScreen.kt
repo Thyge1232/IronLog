@@ -1028,9 +1028,9 @@ private fun BottomExportActions(
                 enabled = !isLoading,
                 contentPadding = PaddingValues(horizontal = 6.dp),
                 modifier = Modifier
-                    .weight(0.9f) // Adjusted weight to fill Share's gap
+                    .weight(0.9f)
                     .height(SecondaryActionHeight),
-                shape = RoundedCornerShape(10.dp)
+                shape = MaterialTheme.shapes.medium
             ) {
                 Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -1052,7 +1052,7 @@ private fun BottomExportActions(
                 modifier = Modifier
                     .weight(1f)
                     .height(SecondaryActionHeight),
-                shape = RoundedCornerShape(10.dp)
+                shape = MaterialTheme.shapes.medium
             ) {
                 Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -1068,7 +1068,7 @@ private fun BottomExportActions(
                 modifier = Modifier
                     .weight(1.1f)
                     .height(SecondaryActionHeight),
-                shape = RoundedCornerShape(10.dp)
+                shape = MaterialTheme.shapes.medium
             ) {
                 Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))

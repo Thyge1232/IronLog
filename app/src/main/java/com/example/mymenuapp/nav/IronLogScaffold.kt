@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,10 +29,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +66,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
@@ -189,7 +187,10 @@ fun IronLogScaffold(navController: NavHostController) {
                     else -> {
                         topTitle = periodization.programName
                         topSubtitle =
-                            "${periodization.blockType.displayName} · Wk ${periodization.weekInBlock}$editingTag"
+                            formatPeriodizationTag(
+                                periodization.blockType.displayName,
+                                periodization.weekInBlock
+                            ) + editingTag
                     }
                 }
 
@@ -197,19 +198,6 @@ fun IronLogScaffold(navController: NavHostController) {
                     title = topTitle,
                     subtitle = topSubtitle,
                     actions = {
-                        if (scaffoldState.hasActiveWorkout) {
-                            TextButton(
-                                onClick = onFinishClick,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Text(
-                                    "FINISH",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
                         Box {
                             IconButton(
                                 onClick = { showTopBarMenu = true },
@@ -224,23 +212,31 @@ fun IronLogScaffold(navController: NavHostController) {
                             }
                             DropdownMenu(
                                 expanded = showTopBarMenu,
-                                onDismissRequest = { showTopBarMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Backup & Restore") },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.SaveAlt,
-                                            null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showTopBarMenu = false
-                                        navController.navigate(Screen.Backup)
-                                    }
-                                )
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                onDismissRequest = { showTopBarMenu = false }
+                            ) {
+                                if (scaffoldState.hasActiveWorkout) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "Finish Workout",
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Done,
+                                                null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showTopBarMenu = false
+                                            onFinishClick()
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Edit Targets") },
                                     leadingIcon = {
@@ -251,7 +247,8 @@ fun IronLogScaffold(navController: NavHostController) {
                                         )
                                     },
                                     onClick = {
-                                        showTopBarMenu = false; logViewModel.openTargetEditor()
+                                        showTopBarMenu = false
+                                        logViewModel.openTargetEditor()
                                     }
                                 )
                                 if (scaffoldState.isCurrentPageCompleted) {
@@ -301,9 +298,26 @@ fun IronLogScaffold(navController: NavHostController) {
                                         }
                                     )
                                 }
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                DropdownMenuItem(
+                                    text = { Text("Backup & Restore") },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.SaveAlt,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showTopBarMenu = false
+                                        navController.navigate(Screen.Backup)
+                                    }
+                                )
                             }
                         }
                     }
+
                 )
 
             }

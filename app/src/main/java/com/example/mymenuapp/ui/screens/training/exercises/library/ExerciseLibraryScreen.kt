@@ -81,6 +81,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowCountBadge
 import com.example.mymenuapp.ui.components.RowMeta
@@ -223,7 +224,7 @@ fun ExerciseLibraryScreen(
                 }
 
                 IndustrialSectionCard(
-                    title = "FILTERS",
+                    title = "Filters",
                     modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
                     onHeaderClick = { filtersExpanded = !filtersExpanded },
                     trailing = {
@@ -239,7 +240,7 @@ fun ExerciseLibraryScreen(
                         )
                     }
                 ) {
-                    OutlinedTextField(
+                    IronLogTextField(
                         value = searchQuery,
                         onValueChange = viewModel::onSearchQueryChanged,
                         modifier = Modifier.fillMaxWidth(),
@@ -257,13 +258,7 @@ fun ExerciseLibraryScreen(
                                     Icon(Icons.Default.Close, contentDescription = "Clear search")
                                 }
                             }
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                        )
+                        }
                     )
                     AnimatedVisibility(visible = filtersExpanded) {
                         Column(modifier = Modifier.padding(top = 12.dp)) {
@@ -660,10 +655,10 @@ fun ExerciseLibraryRow(
         }
     } else null
 
-    val variantStartPadding = ScreenPadding + if (variantOf != null) 8.dp else 0.dp
+    val variantStartPadding = ScreenPadding + if (variantOf != null) 16.dp else 0.dp
     IronLogRow(
         modifier = modifier,
-        accentBar = variantOf != null,
+        accentBar = false,
         startPadding = variantStartPadding,
         onClick = onClick,
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },

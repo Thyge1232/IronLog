@@ -58,6 +58,7 @@ import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.BottomBarPadding
@@ -198,16 +199,12 @@ fun EditExerciseScreen(
                 item(key = "preview") { ExercisePreviewCard(uiState) }                                  // P4-14
                 item(key = "name") {
                     IndustrialSectionCard(title = "Name *") {                                                     // P3-12 + P3-10
-                        OutlinedTextField(
-                            value = uiState.name, onValueChange = viewModel::updateName,
+                        IronLogTextField(
+                            value = uiState.name,
+                            onValueChange = viewModel::updateName,
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("e.g. Incline Dumbbell Press") },
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                            singleLine = true, shape = MaterialTheme.shapes.medium,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                            )
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                         )
                         if (uiState.isDirty && uiState.name.isBlank()) {
                             Text(

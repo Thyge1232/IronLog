@@ -59,7 +59,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -70,10 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +80,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,6 +111,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.RowEmphasis
 import com.example.mymenuapp.ui.components.RowProgressionTag
@@ -134,7 +130,6 @@ import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalOrange
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -425,22 +420,13 @@ fun ProgramBuilderScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = ScreenPadding, vertical = 4.dp)
                         ) {
-                            OutlinedTextField(
+                            IronLogTextField(
                                 value = uiState.programName,
                                 onValueChange = viewModel::onProgramNameChange,
                                 placeholder = { Text("e.g. Push Pull Legs 4-Day") },
                                 textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 modifier = Modifier.fillMaxWidth(),
-                                isError = isNameError,
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.medium,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    errorBorderColor = MaterialTheme.colorScheme.error,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                                )
+                                isError = isNameError
                             )
                             if (isNameError) {
                                 Text(
@@ -1089,37 +1075,19 @@ fun ExerciseGridRow(
         val subText = slot.brand?.takeIf { it.isNotBlank() }
             ?: slot.equipment?.takeIf { it.isNotBlank() }?.lowercase()?.replaceFirstChar { it.uppercase() }
 
-        val scope = rememberCoroutineScope()
-        val tooltipState = rememberTooltipState(isPersistent = false)
-
         Column(
             modifier = Modifier.padding(end = 8.dp)
         ) {
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = {
-                    PlainTooltip {
-                        Text(
-                            text = slot.exerciseName,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                },
-                state = tooltipState
-            ) {
-                RowTitle(
-                    text = slot.exerciseName,
-                    modifier = Modifier
-                        .clickable { scope.launch { tooltipState.show() }
-                        },
-                    maxLines = 1
-                )
-            }
+            RowTitle(
+                text = slot.exerciseName,
+                maxLines = 1
+            )
             subText?.let { text ->
                 RowSubtitle(text = text)
             }
             RowProgressionTag(icon = progressionIcon, label = progressionLabel)
         }
+
     }
 
 

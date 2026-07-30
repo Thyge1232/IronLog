@@ -27,6 +27,7 @@ import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
@@ -290,11 +291,7 @@ data class ProgramPeriodization(
     val progressionScheme: String
 ) {
     val weekConfig: WeekConfig get() = blockType.weekConfig(weekInBlock)
-    // ADV-01 SSOT: derived "next marker" so the advance label/dialog and the mutation
-    // (advanceToNextWeek) read the SAME block-boundary rule. `>=` (not `==`) makes an
-    // out-of-range weekInBlock roll over defensively instead of printing an impossible
-    // "Week N+1". isLastWeekInBlock == (weekInBlock >= maxWeeks) is exactly the VM's
-    // rollover condition (weekInBlock + 1 > maxWeeks), so label and outcome cannot diverge.
+
     val isLastWeekInBlock: Boolean get() = weekInBlock >= blockType.maxWeeks
     val nextBlockType: BlockType get() = if (isLastWeekInBlock) blockType.nextBlock() else blockType
     val nextWeekInBlock: Int get() = if (isLastWeekInBlock) 1 else weekInBlock + 1
@@ -312,6 +309,7 @@ class WorkoutSessionViewModel @Inject constructor(
     private val programRepository: ProgramRepository,
     private val targetRepository: MuscleGroupTargetRepository,
     private val analyticsRepository: AnalyticsRepository,
+    private val workoutRepository: WorkoutRepository,
     val timerManager: TimerManager,
     @Named("ironlog_json") private val jsonParser: Json,
     @ApplicationContext private val context: Context
@@ -3121,9 +3119,18 @@ class WorkoutSessionViewModel @Inject constructor(
                     } ?: current
                 }
 
+
+                val previousSessionVolume = withContext(Dispatchers.IO) {
+                    workoutRepository.getPreviousSessionVolume(
+                        dayId = workout.dayId,
+                        beforeDate = workout.scheduledDate
+                    )
+                }
                 val summary = withContext(Dispatchers.Default) {
                     AnalyticsCalculator.calculateSessionSummary(
-                        exercisesForSummary, sessionStartTime
+                        exercises = exercisesForSummary,
+                        startTimeMillis = sessionStartTime,
+                        previousSessionTonnage = previousSessionVolume
                     )
                 }
 

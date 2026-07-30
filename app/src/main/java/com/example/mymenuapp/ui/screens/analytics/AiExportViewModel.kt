@@ -59,6 +59,8 @@ data class ExerciseWithSetsManual(
     val sets: List<SetInput>
 )
 
+
+
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()

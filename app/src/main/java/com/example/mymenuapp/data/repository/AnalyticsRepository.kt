@@ -57,7 +57,6 @@ data class MuscleVolumeStats(
 @Singleton
 class AnalyticsRepository @Inject constructor(
     private val analyticsDao: AnalyticsDao,
-    private val exerciseRepository: ExerciseRepository
 ) {
 
     private companion object {

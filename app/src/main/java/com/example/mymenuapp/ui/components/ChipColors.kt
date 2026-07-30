@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChipDefaults
@@ -69,8 +70,9 @@ internal fun IronLogFilterChip(
         label = label,
         modifier = modifier,
         leadingIcon = resolvedLeading,
+        shape = RoundedCornerShape(50),
         colors = ironLogChipColors(),
-        border = if (selected) null else BorderStroke(1.dp, CardHairline)
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     )
 }
 

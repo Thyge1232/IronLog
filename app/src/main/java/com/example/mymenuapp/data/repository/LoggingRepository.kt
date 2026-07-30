@@ -335,7 +335,7 @@ class LoggingRepository @Inject constructor(
     ): CreateSessionResult {
         return withContext(Dispatchers.IO) {
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
-            val slots = dayWithSlots.slots
+            val slots = dayWithSlots.slots.sortedBy { it.orderIndex }
 
             val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
             val lastExercises = lastWorkout?.let {

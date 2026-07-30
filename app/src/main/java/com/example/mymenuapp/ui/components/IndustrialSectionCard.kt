@@ -28,17 +28,19 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 internal fun IndustrialSectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+// Test-konfiguration i IndustrialSectionCard.kt
     Surface(
         color = containerColor,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, CardHairline),
+        shadowElevation = 1.dp, // <--- Subtil test-elevation
         modifier = modifier.fillMaxWidth()
-    ) {
+    ){
         Column(
             modifier = Modifier.padding(
                 start = 16.dp,
