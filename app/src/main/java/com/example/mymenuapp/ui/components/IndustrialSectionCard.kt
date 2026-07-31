@@ -33,12 +33,11 @@ internal fun IndustrialSectionCard(
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-// Test-konfiguration i IndustrialSectionCard.kt
     Surface(
         color = containerColor,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, CardHairline),
-        shadowElevation = 1.dp, // <--- Subtil test-elevation
+        shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
     ){
         Column(

@@ -10,15 +10,9 @@ internal fun formatWeight(v: Double): String =
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
 
-// SSOT periodization tag string so topbar (IronLogScaffold) and the post-session
-// Periodization card can never diverge on "Wk" vs "Week" again (audit #5).
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"
 
-// Signed RPE deviation vs plan. Sign formatting follows K21 (U+2212 for negative,
-// explicit + for positive, no sign at zero) but the CALLER renders it in a NEUTRAL
-// color — RPE deviation is information, not progress/regress, so K21's green/red
-// color rule does NOT apply here (would violate K12).
 internal fun formatSignedRpeDev(v: Float): String = when {
     kotlin.math.abs(v) < 0.001f -> "0.0"
     v > 0f -> "+${"%.1f".format(Locale.US, v)}"

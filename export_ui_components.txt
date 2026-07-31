@@ -1,7 +1,7 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 11
+# FILER: 12
 ################################################################################
 
 ================================================================================
@@ -62,8 +62,9 @@ internal fun IronLogFilterChip(
         label = label,
         modifier = modifier,
         leadingIcon = resolvedLeading,
+        shape = RoundedCornerShape(50),
         colors = ironLogChipColors(),
-        border = if (selected) null else BorderStroke(1.dp, CardHairline)
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     )
 }
 
@@ -385,15 +386,9 @@ internal fun formatWeight(v: Double): String =
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
 
-// SSOT periodization tag string so topbar (IronLogScaffold) and the post-session
-// Periodization card can never diverge on "Wk" vs "Week" again (audit #5).
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"
 
-// Signed RPE deviation vs plan. Sign formatting follows K21 (U+2212 for negative,
-// explicit + for positive, no sign at zero) but the CALLER renders it in a NEUTRAL
-// color — RPE deviation is information, not progress/regress, so K21's green/red
-// color rule does NOT apply here (would violate K12).
 internal fun formatSignedRpeDev(v: Float): String = when {
     kotlin.math.abs(v) < 0.001f -> "0.0"
     v > 0f -> "+${"%.1f".format(Locale.US, v)}"
@@ -470,7 +465,7 @@ package com.example.mymenuapp.ui.components
 internal fun IndustrialSectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -479,8 +474,9 @@ internal fun IndustrialSectionCard(
         color = containerColor,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, CardHairline),
+        shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
-    ) {
+    ){
         Column(
             modifier = Modifier.padding(
                 start = 16.dp,
@@ -658,7 +654,7 @@ internal fun IronLogSecondaryButton(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IronLogRows.kt
-DEPENDENCIES: com.example.mymenuapp.ui.theme.AccentBarWidth, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SignalGreen
+DEPENDENCIES: com.example.mymenuapp.ui.theme.AccentBarWidth, com.example.mymenuapp.ui.theme.CardHairline, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SignalGreenOnTint
 ================================================================================
 // Efter (ny fil): app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt
 package com.example.mymenuapp.ui.components
@@ -666,6 +662,20 @@ package com.example.mymenuapp.ui.components
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
 enum class RowEmphasis { Normal, Selected, Focused, Dragging }
+internal fun Modifier.nestedTreeLine(
+    indent: Dp = 16.dp,
+    lineColor: Color
+): Modifier = this
+    .padding(start = indent)
+    .drawWithContent {
+        drawContent()
+        drawLine(
+            color = lineColor,
+            start = Offset(indent.toPx() * 0.5f, 0f),
+            end = Offset(indent.toPx() * 0.5f, size.height),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
 private val DragZoneFraction = 0.33f
 
 @Composable
@@ -958,7 +968,14 @@ internal fun RowProgressBadge(done: Int, total: Int) {
         text = "$done/$total",
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        color = if (allDone) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant
+        // DONE-ON-HEADER AA (SSOT): badge sits on the ExerciseGridCard header =
+        // surfaceVariant (#F3F4F6 light / #262626 dark). Raw SignalGreen on the LIGHT
+        // grey header ≈3.8:1 → AA-fail on labelSmall bold (normal text); the dark
+        // header clears AA with raw green. Use the mode-aware SignalGreenOnTint
+        // (green-800 light ≈6.5:1 / green-400 dark ≈8.7:1 on the grey header) — the
+        // exact token KpiBlock already uses for green-on-surfaceVariant, so this is
+        // precedent, not a new mechanism. onSurfaceVariant branch ("2/3") unchanged ≈7:1.
+        color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
 
@@ -1002,6 +1019,54 @@ internal fun RowTrailingIconButton(
             modifier = Modifier.size(20.dp)
         )
     }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\IronLogTextField.kt
+================================================================================
+package com.example.mymenuapp.ui.components
+
+
+@Composable
+internal fun IronLogTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: @Composable (() -> Unit)? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    isError: Boolean = false,
+    singleLine: Boolean = true,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        isError = isError,
+        singleLine = singleLine,
+        textStyle = textStyle,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        minLines = minLines,
+        maxLines = maxLines,
+        shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            errorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            errorBorderColor = MaterialTheme.colorScheme.error
+        )
+    )
 }
 
 ================================================================================

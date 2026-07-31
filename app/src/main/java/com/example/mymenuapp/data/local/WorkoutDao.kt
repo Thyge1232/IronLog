@@ -39,15 +39,28 @@ data class ExerciseNoteTuple(
 
 @Dao
 interface WorkoutDao {
+
+    // Efter:
+    // #19 SQL fix: the old query summed EVERY prior same-day workout (SUM over the whole
+    // WHERE-set; the trailing ORDER BY/LIMIT 1 on a scalar aggregate was a no-op), giving
+    // absurd deltas like -24 623 KG. Now sum only the sets of the single most recent
+    // completed workout for this day. No prior workout -> subquery NULL -> SUM NULL.
     @Query("""
-    SELECT SUM(s.volume) FROM set_inputs s
-    INNER JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    INNER JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pw.dayId = :dayId AND pw.isCompleted = 1 AND s.isCompleted = 1
-      AND pw.scheduledDate < :beforeDate
-    ORDER BY pw.scheduledDate DESC
-    LIMIT 1
-""")
+        SELECT SUM(s.volume)
+FROM set_inputs s
+JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pe.workoutId = pw.id
+WHERE pw.dayId = :dayId
+  AND pw.isCompleted = 1
+  AND s.isCompleted = 1
+  AND pw.scheduledDate = (
+      SELECT MAX(pw2.scheduledDate)
+      FROM planned_workouts pw2
+      WHERE pw2.dayId = :dayId
+        AND pw2.isCompleted = 1
+        AND pw2.scheduledDate < :beforeDate
+  ) AND s.isCompleted = 1
+    """)
     suspend fun getPreviousCompletedVolumeForDay(dayId: Long, beforeDate: String): Double?
 
 
@@ -224,12 +237,34 @@ interface WorkoutDao {
     @Query("UPDATE planned_workouts SET isCompleted = 1 WHERE id = :workoutId")
     suspend fun markWorkoutComplete(workoutId: Long)
 
-    @Query("UPDATE planned_workouts SET isCompleted = 1, sleepQuality = :sleep, lifeStress = :stress, sessionFatigueRating = :fatigueRating WHERE id = :workoutId")
+    // Efter:
+    // Pakke B: also freeze duration + periodization marker atomically with the complete
+    // flag (same transaction via completeWorkoutAndProgressTargets). updatedAt left
+    // untouched on purpose to preserve existing behaviour (separate concern).
+// Efter:
+    // Pakke B: also freeze duration + periodization marker atomically with the complete
+    // flag (same transaction via completeWorkoutAndProgressTargets).
+    @Query("""
+        UPDATE planned_workouts
+        SET isCompleted = 1,
+            sleepQuality = :sleep,
+            lifeStress = :stress,
+            sessionFatigueRating = :fatigueRating,
+            durationMinutes = :durationMinutes,
+            blockType = :blockType,
+            weekInBlock = :weekInBlock,
+            sessionStartedAt = :sessionStartedAt
+        WHERE id = :workoutId
+    """)
     suspend fun markWorkoutCompleteWithSurvey(
         workoutId: Long,
         sleep: Int?,
         stress: Int?,
-        fatigueRating: Float?
+        fatigueRating: Float?,
+        durationMinutes: Long?,
+        blockType: String?,
+        weekInBlock: Int?,
+        sessionStartedAt: Long?
     )
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

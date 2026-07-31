@@ -593,7 +593,6 @@ fun WorkoutCalendarScreen(
                                         pageDate; viewModel.loadExercisesForPicker(); showExercisePicker =
                                     true
                                 },
-                                onDeleteWorkout = { viewModel.deleteWorkout(pageDate) },
                                 setsEditable = uiMeta.isEditingCompletedSession && pageDate == uiMeta.currentPageDate,
                                 showSwipeHint = showSwipeHint,
                                 onDismissSwipeHint = { showSwipeHint = false },

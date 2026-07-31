@@ -204,7 +204,7 @@ fun AnalyticsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(top = ScreenPadding, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         )
         {
@@ -413,7 +413,7 @@ private fun StrengthCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -577,7 +577,7 @@ private fun FatigueCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -818,7 +818,7 @@ private fun VolumeCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -887,7 +887,7 @@ private fun MuscleHeatmapSection(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1008,7 +1008,7 @@ private fun CoachCornerCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1118,18 +1118,7 @@ private fun ScopeCard(
     onSelectExercise: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // R10: period + exercise are two axes of ONE decision — the scope. Two separate
-    // cards made Gestalt read two subjects; one card with an internal divider reads
-    // one. The divider is load-bearing: it keeps the two DIFFERENT interaction models
-    // (dropdown vs segmented toggle) from visually merging, so a tired brain never
-    // hunts for inline "Bench / Squat" chips that do not exist. The big "Period"
-    // heading is dropped — the three chips are self-explanatory to a block-periodized
-    // lifter and the label only cost a Hick lead + vertical space. Exercise sits on
-    // top to match the topbar's "Bench Press · 1 year" order (Nielsen #4). Non-sticky
-    // on purpose: sticky is deferred to a device-verified follow-up (R10b) because a
-    // pinned ~120dp header risks pushing the folded Coach's Corner out of the first
-    // viewport on small-density screens; the topbar subtitle is therefore left intact
-    // so scope is never lost on scroll.
+
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val selected = exercises.find { it.id == selectedId }
     val periods = remember {
@@ -1140,7 +1129,7 @@ private fun ScopeCard(
         )
     }
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, CardHairline),
         modifier = modifier.fillMaxWidth()
@@ -1217,10 +1206,10 @@ private fun ExerciseSelector(
         onClick = { showPicker = true },
         shape = RoundedCornerShape(6.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(SecondaryActionHeight) // K14: Fikseret til standard 48.dp
     ) {
         Row(
             modifier = Modifier
@@ -1376,23 +1365,25 @@ private fun AnalyticsExercisePickerSheet(
                                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (isSelected) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .border(
-                                                    1.5.dp,
-                                                    MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    CircleShape
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
+                                    Spacer(Modifier.width(4.dp))
+                                    // U3/K10 SSOT Single-Select Cirkel-Dot Indikator
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .border(
+                                                width = 2.dp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(7.dp)
+                                                    .size(10.dp)
                                                     .background(
-                                                        MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        MaterialTheme.colorScheme.primary,
                                                         CircleShape
                                                     )
                                             )
@@ -1488,7 +1479,7 @@ private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier
             .fillMaxWidth()
             .height(220.dp),
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, CardHairline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

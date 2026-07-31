@@ -315,8 +315,19 @@ fun ProgramRow(
             }
         }
     ) {
-        RowTitle(summary.program.name, maxLines = 2)
+        // HERO vs ARCHIVE (SSOT, U26/K13): the active program is the one thing that
+        // matters right now → full Bold hero weight (it also carries accentBar + ACTIVE
+        // badge). Inactive programs are an archive → Medium weight, the same "receded"
+        // tier variant rows use, so a long INACTIVE list stops reading as a wall of
+        // equal-weight rows and the active card wins. bodyLarge==titleMedium at 16sp/24sp,
+        // so this is purely a weight demotion; structure/meta already sit on onSurfaceVariant.
+        RowTitle(
+            text = summary.program.name,
+            maxLines = 2,
+            fontWeight = if (summary.program.isActive) FontWeight.Bold else FontWeight.Medium
+        )
         val structure = remember(summary.daysCount, summary.exerciseCount) {
+
             buildString {
                 append(summary.daysCount)
                 append(if (summary.daysCount == 1) " day" else " days")

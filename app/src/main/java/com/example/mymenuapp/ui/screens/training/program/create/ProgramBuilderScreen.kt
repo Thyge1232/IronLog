@@ -58,7 +58,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -651,7 +650,7 @@ fun ProgramBuilderScreen(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shadowElevation = elevation,
-                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface // K23: Tier-1 surface baggrund (harmoniseret med Log)
                                 ) {
                                     ExerciseGridRow(
                                         slot = slot,

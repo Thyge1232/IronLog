@@ -72,8 +72,8 @@ private val INCREMENT_PRESETS = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f).toImmutabl
 
 // List of common brands for chips
 val brandPresets = listOf(
-    "Hammer Strength", "Watson", "Prime", "Gym80",
-    "Rogue", "Technogym", "Matrix", "Cybex", "Eleiko",
+    "Hammer Strength", "Watson",  "Gym80",
+     "Technogym", "Matrix",  "Eleiko",
     "Nautilus", "Life Fitness", "Precor", "Other"
 ).toImmutableList()
 
@@ -164,21 +164,10 @@ fun EditExerciseScreen(
             }
         }
     ) { innerPadding ->
-// Efter: EditExerciseScreen.kt — samme sted
-// CE-1 option C: on CREATE, start Secondary expanded so the multi-select square
-// markers (U24 "square = many") are visible on arrival — early learning of the
-// single-vs-multi rule, since U24 forbids a leadingIcon on single-select chips.
-// EDIT keeps load-driven behaviour (expand only when pre-filled). Manual collapse
-// via the header chevron still works in both modes.
         var secondaryExpanded by remember { mutableStateOf(exerciseId == -1L) }
         LaunchedEffect(uiState.isLoading) {
             if (!uiState.isLoading) {
                 secondaryExpanded = uiState.secondaryMuscles.isNotEmpty() || exerciseId == -1L
-            }
-        }
-        LaunchedEffect(uiState.isLoading) {
-            if (!uiState.isLoading) {
-                secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()
             }
         }
         if (uiState.isLoading) {

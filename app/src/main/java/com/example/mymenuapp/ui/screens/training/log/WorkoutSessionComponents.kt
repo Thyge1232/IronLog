@@ -1424,6 +1424,14 @@ fun EmptyStateLayout(
 }
 
 
+
+// #15: PR = celebration, not a "selected/clickable" state. Neutral body + 2dp green
+// border + trophy glyph (K12). Border + icon use SignalGreenOnTint (AA both themes);
+// text stays onSurface so nothing drops below 4.5:1.
+
+
+
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostSessionFlashScreen(
@@ -1543,13 +1551,18 @@ fun PostSessionFlashScreen(
                         "exact target · avg ${formatSignedRpeDev(dev)} vs plan"
                     } ?: "exact target RPE"
                 }
+                // #3 + #19 + #20: definition line + same-workout delta line. The caution
+                // suffix is appended ONLY when non-empty, so there is NEVER a dangling
+                // separator (the old build emitted a trailing " · " with nothing after it).
+                // Thresholds read the named constant (was hardcoded 0.5 / 2.0 -> dead const).
                 val volumeFootnote = remember(summary) {
                     buildString {
                         append("all completed sets")
                         summary.volumeDeltaKg?.let { d ->
                             val prev = summary.previousSessionTonnage
-                            val ratio =
-                                if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
+                            val ratio = if (prev != null && prev > 0.0) {
+                                summary.totalTonnage / prev
+                            } else 1.0
                             val caution = when {
                                 ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
                                 ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
@@ -1569,7 +1582,7 @@ fun PostSessionFlashScreen(
                         }
                     }
                 }
-                // #8-rest: lifts the headline did not surface (already rep-gated in calculator).
+                // #8-rest: lifts the headline did not surface (rep-gated in calculator).
                 val otherLifts = remember(summary) {
                     summary.liftDeltas.filterNot {
                         it.name == summary.topLiftName &&
@@ -1723,9 +1736,7 @@ fun PostSessionFlashScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        // #8-rest + #16: table with a unit-bearing column header so the
-                        // right column reads as KG without per-cell suffixes (keeps the
-                        // column edge-aligned). Per-row color still follows the #1 phase rule.
+                        // #8-rest + #16: unit-bearing column header, edge-aligned right column.
                         if (otherLifts.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1922,21 +1933,17 @@ fun PostSessionFlashScreen(
     }
 }
 
-// Efter: samme sted
-// VOL-01 (K2): round, do not truncate — a .5-ending total lost 1 kg systematically.
+// ─── Private helpers (same file) ─────────────────────────────────────────────
+
+// VOL-01 (K2): round, do not truncate.
 private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
 
-// Efter: samme sted — modifier-param erstatter fast width(120.dp); maxLines=1 forhindrer wrap
-// Efter: samme fil
-// #15 (owner decision): a PR is a CELEBRATION, not a "this card is selected/clickable"
-// state. The old primaryContainer fill shared its visual channel with M3's
-// selected/active surface, so a 3-PR tile read as tappable. Now every tile keeps the
-// neutral surfaceVariant body; a PR is signalled by a 2dp green border + a trophy
-// glyph (K12: green = progress/PR/positive). Border + icon use SignalGreenOnTint
-// (AA on solid surfaceVariant in both themes, ~6:1); label/value stay onSurface so no
-// text ever sits below 4.5:1 (raw SignalGreen text on surfaceVariant fails AA in
-// light). The footnote block is unchanged.
+// #15: PR = celebration (green border + trophy), not M3 "selected" fill.
+// #15: a PR is a CELEBRATION, not a "selected/clickable" state. Neutral body + 2dp green
+// border + trophy glyph (K12: green = PR/positive). Border + icon use SignalGreenOnTint
+// (AA on surfaceVariant both themes); text stays onSurface. Footnote maxLines = 3 so the
+// #19 caution suffix (" · shorter session") wraps without clipping.
 @Composable
 private fun KpiBlock(
     label: String,
@@ -1946,9 +1953,6 @@ private fun KpiBlock(
     footnote: String? = null,
     modifier: Modifier = Modifier
 ) {
-    // #15: a PR is a CELEBRATION, not a "selected/clickable" state. Neutral body +
-    // 2dp green border + trophy glyph (K12: green = PR/positive). Border + icon use
-    // SignalGreenOnTint (AA on surfaceVariant both themes); text stays onSurface.
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
@@ -2026,6 +2030,7 @@ private fun KpiBlock(
         }
     }
 }
+
 
 
 @OptIn(ExperimentalMaterial3Api::class)

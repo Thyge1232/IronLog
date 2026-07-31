@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -310,7 +312,9 @@ fun QuickExercisePickerSheet(
                                 ExercisePickerRow(
                                     exercise = exercise,
                                     isSelected = exercise.id in selectedIds,
-                                    onClick = { onToggle(exercise.id) })
+                                    isSingleSelect = isSwapMode,
+                                    onClick = { onToggle(exercise.id) }
+                                )
                             }
                         }
                     }
@@ -336,10 +340,15 @@ fun QuickExercisePickerSheet(
 }
 
 @Composable
-private fun ExercisePickerRow(exercise: Exercise, isSelected: Boolean, onClick: () -> Unit) {
+private fun ExercisePickerRow(
+    exercise: Exercise,
+    isSelected: Boolean,
+    isSingleSelect: Boolean = false,
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -358,37 +367,74 @@ private fun ExercisePickerRow(exercise: Exercise, isSelected: Boolean, onClick: 
                     Text(
                         text = equip.name.replace("_", " "),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(
-                            alpha = 0.7f
-                        ) else MaterialTheme.colorScheme.onSurfaceVariant
+                        // K18/#1 (SSOT): selected meta = FULL onPrimaryContainer, never a diluted
+                        // tint (the 0.7/0.5 alphas were blue-on-blue on the selected fill); unselected
+                        // meta = full onSurfaceVariant (the old .copy(0.7f) on white ≈3.3:1 failed AA
+                        // on labelSmall). Mirrors subColorFor() — no manual alpha drift.
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 exercise.brand?.takeIf { it.isNotBlank() }?.let { brand ->
                     Text(
                         text = brand,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(
-                            alpha = 0.5f
-                        ) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = "Selected",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            } else {
+            if (isSingleSelect) {
+                // U3 Single-Select Indikator: Cirkel + Dot
                 Box(
                     modifier = Modifier
                         .size(20.dp)
                         .border(
-                            2.dp,
-                            MaterialTheme.colorScheme.onSurfaceVariant,
-                            MaterialTheme.shapes.small
+                            width = 2.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
                         )
-                )
+                    }
+                }
+            } else {
+                // U24 Multi-Select Indikator: Firkant + Check
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.shapes.small
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .border(
+                                2.dp,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                MaterialTheme.shapes.small
+                            )
+                    )
+                }
             }
         }
     }

@@ -3010,8 +3010,8 @@ class WorkoutSessionViewModel @Inject constructor(
 
                         val preset = exercise.progressionPreset?.let {
                             runCatching { ProgressionPreset.valueOf(it) }.getOrDefault(
-                                    ProgressionPreset.BLOCK_DEFAULT
-                                )
+                                ProgressionPreset.BLOCK_DEFAULT
+                            )
                         } ?: ProgressionPreset.BLOCK_DEFAULT
 
                         val adjustedStrategy = adjustStrategyForBlock(
@@ -3065,21 +3065,43 @@ class WorkoutSessionViewModel @Inject constructor(
                     Pair(localTargetUpdates, localSlotUpdates)
                 }
 
+// Efter:
+                // Pakke B: compute the summary (=> duration + start anchor) BEFORE the
+                // complete-write so the four frozen fields come from the SAME single
+                // calculation the UI shows — no drift, no duplicate formula. Safe to move up:
+                // exercisesForSummary is an in-memory snapshot, unaffected by the DB complete.
+                val previousSessionVolume = withContext(Dispatchers.IO) {
+                    workoutRepository.getPreviousSessionVolume(
+                        dayId = workout.dayId,
+                        beforeDate = workout.scheduledDate
+                    )
+                }
+                val summary = withContext(Dispatchers.Default) {
+                    AnalyticsCalculator.calculateSessionSummary(
+                        exercises = exercisesForSummary,
+                        startTimeMillis = sessionStartTime,
+                        previousSessionTonnage = previousSessionVolume
+                    )
+                }
                 loggingRepository.completeWorkoutAndProgressTargets(
                     workoutId = workout.id,
                     sleep = sleep,
                     stress = stress,
                     fatigueRating = fatigueRating,
                     targetUpdates = targetUpdates,
-                    slotUpdates = slotUpdates
+                    slotUpdates = slotUpdates,
+                    // Pakke B snapshot: freeze periodization marker + duration onto the row so
+                    // block-PRs / history survive later program advances/deletes. duration 0 =>
+                    // unknown -> persist null (takeIf).
+                    durationMinutes = summary.durationMinutes.takeIf { it > 0L },
+                    blockType = periodization?.blockType?.name,
+                    weekInBlock = periodization?.weekInBlock,
+                    sessionStartedAt = summary.sessionStartedAt
                 )
-
                 context.startService(
                     Intent(context, WorkoutTimerService::class.java).apply {
-                            action = "ACTION_SKIP"
-                        })
-
-
+                        action = "ACTION_SKIP"
+                    })
                 _state.update { current ->
                     val p = current.pageCache[date] ?: return@update current
                     val persistentDayTypes =
@@ -3118,29 +3140,12 @@ class WorkoutSessionViewModel @Inject constructor(
                         )
                     } ?: current
                 }
-
-
-                val previousSessionVolume = withContext(Dispatchers.IO) {
-                    workoutRepository.getPreviousSessionVolume(
-                        dayId = workout.dayId,
-                        beforeDate = workout.scheduledDate
-                    )
-                }
-                val summary = withContext(Dispatchers.Default) {
-                    AnalyticsCalculator.calculateSessionSummary(
-                        exercises = exercisesForSummary,
-                        startTimeMillis = sessionStartTime,
-                        previousSessionTonnage = previousSessionVolume
-                    )
-                }
-
                 _state.update {
                     it.copy(
                         showSurvey = false, isSessionFinished = true, sessionSummary = summary
                     )
                 }
-
-            } catch (e: CancellationException) {
+            }catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Finish workout failed", e)

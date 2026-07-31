@@ -2,6 +2,7 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -45,13 +46,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SignalGreen
+import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
 enum class RowEmphasis { Normal, Selected, Focused, Dragging }
+internal fun Modifier.nestedTreeLine(
+    indent: Dp = 16.dp,
+    lineColor: Color
+): Modifier = this
+    .padding(start = indent)
+    .drawWithContent {
+        drawContent()
+        drawLine(
+            color = lineColor,
+            start = Offset(indent.toPx() * 0.5f, 0f),
+            end = Offset(indent.toPx() * 0.5f, size.height),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
 private val DragZoneFraction = 0.33f
 
 @Composable
@@ -344,7 +360,14 @@ internal fun RowProgressBadge(done: Int, total: Int) {
         text = "$done/$total",
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        color = if (allDone) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant
+        // DONE-ON-HEADER AA (SSOT): badge sits on the ExerciseGridCard header =
+        // surfaceVariant (#F3F4F6 light / #262626 dark). Raw SignalGreen on the LIGHT
+        // grey header ≈3.8:1 → AA-fail on labelSmall bold (normal text); the dark
+        // header clears AA with raw green. Use the mode-aware SignalGreenOnTint
+        // (green-800 light ≈6.5:1 / green-400 dark ≈8.7:1 on the grey header) — the
+        // exact token KpiBlock already uses for green-on-surfaceVariant, so this is
+        // precedent, not a new mechanism. onSurfaceVariant branch ("2/3") unchanged ≈7:1.
+        color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
 

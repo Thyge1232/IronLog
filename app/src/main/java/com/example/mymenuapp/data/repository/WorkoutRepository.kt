@@ -26,7 +26,6 @@ class WorkoutRepository @Inject constructor(
     suspend fun getSessionCountForExerciseSince(exerciseId: Long, since: LocalDate): Int =
         workoutDao.getSessionCountForExerciseSince(exerciseId, since)
 
-
     suspend fun getSessionMaxE1RM(workoutId: Long, exerciseId: Long): Double? =
         withContext(Dispatchers.IO) {
             workoutDao.getSessionMaxE1RM(workoutId, exerciseId)

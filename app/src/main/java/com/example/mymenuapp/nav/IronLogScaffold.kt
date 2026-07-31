@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -147,9 +148,9 @@ fun IronLogScaffold(navController: NavHostController) {
     val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
         .collectAsStateWithLifecycle(initialValue = TimerState())
     val timerBarVisible = logViewModel != null && timerState.isRunning
-// Efter: samme sted
     var showTopBarMenu by remember { mutableStateOf(false) }
     var showEditConfirm by remember { mutableStateOf(false) }
+    var showDeleteWorkoutConfirm by remember { mutableStateOf(false) }
     if (showEditConfirm) {
         AlertDialog(
             onDismissRequest = { showEditConfirm = false },
@@ -167,6 +168,27 @@ fun IronLogScaffold(navController: NavHostController) {
             },
             dismissButton = {
                 TextButton(onClick = { showEditConfirm = false }) { Text("CANCEL") }
+            }
+        )
+    }
+    if (showDeleteWorkoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteWorkoutConfirm = false },
+            title = { Text("Delete this workout?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("This will permanently delete all exercises and logged sets for this date. This action cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteWorkoutConfirm = false
+                        logViewModel?.let { vm -> vm.deleteWorkout(vm.uiMetaFlow.value.currentPageDate) }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text("Delete", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteWorkoutConfirm = false }) { Text("Cancel") }
             }
         )
     }
@@ -294,7 +316,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         },
                                         onClick = {
                                             showTopBarMenu = false
-                                            logViewModel.deleteWorkout(logViewModel.uiMetaFlow.value.currentPageDate)
+                                            showDeleteWorkoutConfirm = true
                                         }
                                     )
                                 }

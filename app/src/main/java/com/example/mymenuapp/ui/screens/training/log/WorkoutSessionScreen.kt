@@ -13,18 +13,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -74,16 +67,14 @@ fun WorkoutSessionScreen(
     onSaveNotes: (Long, String?) -> Unit,
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
-    onDeleteWorkout: () -> Unit,
     setsEditable: Boolean = false,
     showSwipeHint: Boolean,
     onDismissSwipeHint: () -> Unit,
     expandedStates: SnapshotStateMap<String, Boolean>,
     onGoToToday: () -> Unit = {},
     onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null
-) {
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
+    ) {
+        val haptic = LocalHapticFeedback.current
     val hasAnyCompletedSet = remember(pageState.exercises) {
         pageState.exercises.flatMap { it.sets }.any { it.isCompleted }
     }
@@ -249,32 +240,6 @@ fun WorkoutSessionScreen(
                 }
             }
         }
-    }
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete this workout?") },
-            text = {
-                Text(
-                    if (isToday)
-                        "This will permanently delete all exercises and logged sets for today. This action cannot be undone."
-                    else
-                        "This will remove the planned workout for this date. This action cannot be undone."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showDeleteDialog = false; onDeleteWorkout() },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text("Delete") }
-            },
-
-            dismissButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                }) { Text("Cancel") }
-            }
-        )
     }
 }
 

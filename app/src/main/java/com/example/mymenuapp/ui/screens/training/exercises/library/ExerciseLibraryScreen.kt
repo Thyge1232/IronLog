@@ -46,8 +46,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -88,6 +86,7 @@ import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
@@ -522,10 +521,11 @@ fun ExerciseGroupHeaderRow(
         ?.replaceFirstChar { it.uppercase() }
     val subtitle = if (equipName != null) "$equipName · ${group.variants.size} brands"
     else "${group.variants.size} brands"
+
     IronLogGroupHeader(
         modifier = modifier,
-        tonal = false,                       // K13: nested gruppe-header lettere end muscle-header (ingen dobbelt-bånding)
-        expanded = null,                     // slår primitive'ens auto-chevron fra — chevron leveres i trailing (LIB-FLUGT)
+        tonal = false,
+        expanded = null,
         onClick = onClick,
         trailing = {
             Box(                                   // width (ikke size) → 48dp bred, 20dp høj = 0 højde-Δ
@@ -623,7 +623,6 @@ private fun SelectionIndicator(isSelected: Boolean, isSingleSelect: Boolean) {
 }
 
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseLibraryRow(
     meta: ExerciseDao.ExerciseWithMeta,
@@ -655,74 +654,80 @@ fun ExerciseLibraryRow(
         }
     } else null
 
-    val variantStartPadding = ScreenPadding + if (variantOf != null) 16.dp else 0.dp
+    val rowModifier = if (variantOf != null) {
+        modifier.nestedTreeLine(
+            indent = 16.dp,
+            lineColor = MaterialTheme.colorScheme.outlineVariant
+        )
+    } else modifier
+    // Standard IronLogRow anvendes direkte uden overflødig Surface-indpakning (ens med ProgramRow og ExerciseGridRow)
     IronLogRow(
-        modifier = modifier,
+        modifier = rowModifier,
         accentBar = false,
-        startPadding = variantStartPadding,
+        startPadding = ScreenPadding,
         onClick = onClick,
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
         leading = {
-            if (selectionMode) {
-                SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
-                Spacer(Modifier.width(12.dp))
-            }
-        },
-        trailing = {
-            if (!selectionMode) {
-                Box {
-                    RowTrailingIconButton(
-                        onClick = { showRowMenu = true },
-                        icon = Icons.Default.MoreVert,
-                        contentDescription = "More options"
-                    )
-                    DropdownMenu(
-                        expanded = showRowMenu,
-                        onDismissRequest = { showRowMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
-                            leadingIcon = {
-                                Icon(
-                                    if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = { showRowMenu = false; onToggleFavorite() }
+                if (selectionMode) {
+                    SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
+                    Spacer(Modifier.width(12.dp))
+                }
+            },
+            trailing = {
+                if (!selectionMode) {
+                    Box {
+                        RowTrailingIconButton(
+                            onClick = { showRowMenu = true },
+                            icon = Icons.Default.MoreVert,
+                            contentDescription = "More options"
                         )
-                        DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = { showRowMenu = false; onDelete() }
-                        )
+                        DropdownMenu(
+                            expanded = showRowMenu,
+                            onDismissRequest = { showRowMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
+                                leadingIcon = {
+                                    Icon(
+                                        if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = { showRowMenu = false; onToggleFavorite() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = { showRowMenu = false; onDelete() }
+                            )
+                        }
                     }
                 }
             }
-        }
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isFavorite) {
-                Icon(
-                    Icons.Default.Star,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isFavorite) {
+                    Icon(
+                        Icons.Default.Star,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                RowTitle(
+                    primaryText,
+                    fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold
+                )  // U26/K13
             }
-            RowTitle(
-                primaryText,
-                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold
-            )  // U26/K13
+            if (metaLabel != null) RowSubtitle(metaLabel)
         }
-        if (metaLabel != null) RowSubtitle(metaLabel)
     }
-}

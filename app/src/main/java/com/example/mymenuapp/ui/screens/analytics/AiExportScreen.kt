@@ -163,26 +163,33 @@ fun AiExportScreen(
                     runCatching { context.startActivity(chooser) }
                         .onFailure { snackbarHostState.showSnackbar("No app available to share the prompt.") }
                 }
+
                 is ExportEvent.CopyAndOpenChatGpt -> {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
                     snackbarHostState.showSnackbar("Prompt copied to clipboard. Ready to paste!")
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com")).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
+                    val intent =
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.openai.com")).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
                     runCatching { context.startActivity(intent) }
                         .onFailure { snackbarHostState.showSnackbar("Could not open ChatGPT. Prompt copied to clipboard.") }
                 }
+
                 is ExportEvent.CopyAndOpenGemini -> {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog Prompt", event.prompt))
                     snackbarHostState.showSnackbar("Prompt copied to clipboard. Ready to paste!")
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
+                    val intent =
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
                     runCatching { context.startActivity(intent) }
                         .onFailure { snackbarHostState.showSnackbar("Could not open Gemini. Prompt copied to clipboard.") }
                 }
+
                 is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)
 
             }
@@ -210,30 +217,37 @@ fun AiExportScreen(
             }
         },
 
-         bottomBar = {
-             BottomExportActions(
-                 isLoading = uiState.isLoading,
-                 onExportCsv = { viewModel.onShareCsvClicked() },
-                 onChatGpt = {
-                     if (uiState.tokenCount > 128_000) {
-                         scope.launch {
-                             snackbarHostState.showSnackbar(
-                                 "Prompt exceeds ChatGPT's context window — Gemini recommended. Opening anyway."
-                             )
-                             viewModel.onOpenInChatGptClicked()
-                         }
-                     } else {
-                         viewModel.onOpenInChatGptClicked()
-                     }
-                 },
-                 onGemini = { viewModel.onOpenInGeminiClicked() }
-             )
+        bottomBar = {
+            BottomExportActions(
+                isLoading = uiState.isLoading,
+                onExportCsv = { viewModel.onShareCsvClicked() },
+                onChatGpt = {
+                    if (uiState.tokenCount > 128_000) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Prompt exceeds ChatGPT's context window — Gemini recommended. Opening anyway."
+                            )
+                            viewModel.onOpenInChatGptClicked()
+                        }
+                    } else {
+                        viewModel.onOpenInChatGptClicked()
+                    }
+                },
+                onGemini = { viewModel.onOpenInGeminiClicked() }
+            )
 
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(start = ScreenPadding, top = ScreenPadding, end = ScreenPadding, bottom = 32.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = ScreenPadding,
+                top = ScreenPadding,
+                end = ScreenPadding,
+                bottom = 32.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Period Selection Container
@@ -278,8 +292,6 @@ fun AiExportScreen(
             item {
                 IndustrialSectionCard(
                     title = "Advanced Options",
-                    containerColor = if (showAdvanced) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                    else MaterialTheme.colorScheme.surfaceVariant,
                     onHeaderClick = { showAdvanced = !showAdvanced },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +320,6 @@ fun AiExportScreen(
                 ) {
                     AnimatedVisibility(visible = showAdvanced) {
                         Column(modifier = Modifier.padding(top = 8.dp)) {
-// Efter: AiExportScreen.kt (kald af AdvancedOptionsContent)
                             AdvancedOptionsContent(
                                 config = uiState.config,
                                 onGranularityChange = { viewModel.setGranularity(it) },
@@ -439,7 +450,8 @@ private fun CustomDateRangeSheet(
     val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
         if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
     }
-    val initFromMs = remember(initFrom, zone) { initFrom.atStartOfDay(zone).toInstant().toEpochMilli() }
+    val initFromMs =
+        remember(initFrom, zone) { initFrom.atStartOfDay(zone).toInstant().toEpochMilli() }
     val initToMs = remember(initTo, zone) { initTo.atStartOfDay(zone).toInstant().toEpochMilli() }
     val fromState = rememberDatePickerState(initialSelectedDateMillis = initFromMs)
     val toState = rememberDatePickerState(initialSelectedDateMillis = initToMs)
@@ -455,7 +467,8 @@ private fun CustomDateRangeSheet(
     val fromFuture = fromLocal != null && fromLocal.isAfter(today)
     val toFuture = toLocal != null && toLocal.isAfter(today)
     val orderInvalid = fromLocal != null && toLocal != null && !fromLocal.isBefore(toLocal)
-    val rangeValid = fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
+    val rangeValid =
+        fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
     val dayCount = if (fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal))
         ChronoUnit.DAYS.between(fromLocal, toLocal).toInt() + 1 else 0
 
@@ -465,24 +478,59 @@ private fun CustomDateRangeSheet(
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding).padding(bottom = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Custom Date Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "Custom Date Range",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
             DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
-            if (fromFuture) Text("Start date cannot be in the future", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            if (fromFuture) Text(
+                "Start date cannot be in the future",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
             DateFieldRow("To", toLocal, dateFmt) { showToPicker = true }
             when {
-                toFuture -> Text("End date cannot be in the future", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                orderInvalid -> Text("End date must be after start date", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                toFuture -> Text(
+                    "End date cannot be in the future",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                orderInvalid -> Text(
+                    "End date must be after start date",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
 // Efter
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(SecondaryActionHeight)) { Text("CANCEL") }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight)
+                ) { Text("CANCEL") }
                 Button(
-                    onClick = { if (rangeValid && fromLocal != null && toLocal != null) onConfirm(fromLocal, toLocal) },
+                    onClick = {
+                        if (rangeValid && fromLocal != null && toLocal != null) onConfirm(
+                            fromLocal,
+                            toLocal
+                        )
+                    },
                     enabled = rangeValid,
-                    modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight)
                 ) { Text(if (rangeValid) "Apply · $dayCount days" else "Apply") }
             }
         }
@@ -505,16 +553,50 @@ private fun CustomDateRangeSheet(
 }
 
 @Composable
-private fun DateFieldRow(label: String, date: LocalDate?, formatter: DateTimeFormatter, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+private fun DateFieldRow(
+    label: String,
+    date: LocalDate?,
+    formatter: DateTimeFormatter,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.CalendarMonth,
+                null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                Text(date?.format(formatter) ?: "Select date", style = MaterialTheme.typography.bodyMedium, color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    date?.format(formatter) ?: "Select date",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(
+                Icons.Default.Edit,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -668,7 +750,9 @@ private fun AiExportExercisePickerSheet(
 
             // Quick‑actions med dynamisk tilstand og antals-label
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -735,7 +819,9 @@ private fun AiExportExercisePickerSheet(
                                     MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.outlineVariant
                             ),
-                            modifier = Modifier.fillMaxWidth().height(64.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -761,7 +847,9 @@ private fun AiExportExercisePickerSheet(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -799,7 +887,9 @@ private fun AiExportExercisePickerSheet(
             ) {
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PrimaryActionHeight)
                 ) {
                     val doneCount = uiState.config.strengthTrendExerciseIds.size
                     Text(if (doneCount > 0) "Done · $doneCount" else "Done")
@@ -818,9 +908,16 @@ private fun AdvancedOptionsContent(
     onMetricToggle: (MetricType) -> Unit,
     onLocaleChange: (PromptLocale) -> Unit
 ) {
-    Column(modifier = Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        modifier = Modifier.padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         Column {
-            Text("Response Language", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "Response Language",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PromptLocale.entries.forEach { locale ->
                     IronLogFilterChip(
@@ -832,7 +929,11 @@ private fun AdvancedOptionsContent(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Data Granularity", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "Data Granularity",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GRANULARITIES.forEach { gran ->
                     IronLogFilterChip(
@@ -856,7 +957,11 @@ private fun AdvancedOptionsContent(
         }
 // Efter: AiExportScreen.kt → Include Metrics-blok i AdvancedOptionsContent
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Include Metrics", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "Include Metrics",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
 // Efter: AiExportScreen.kt — samme sted
 // AI-3: delegate to the SSOT multi-select primitive (K16); label override keeps the
 // K31 "Program Context" string. Removes the inline Check/□ duplicate that drifted
@@ -868,7 +973,8 @@ private fun AdvancedOptionsContent(
                 multiSelect = true,
                 label = { metricLabel(it) }
             )
-            val selectedHelp = METRIC_TYPES.filter { it in config.includedMetrics }.map { metricHelp(it) }
+            val selectedHelp =
+                METRIC_TYPES.filter { it in config.includedMetrics }.map { metricHelp(it) }
             if (selectedHelp.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     selectedHelp.forEach { line ->
@@ -960,7 +1066,12 @@ private fun PromptPreviewCard(
                     val lines = truncated.split("\n")
                     lines.forEachIndexed { index, line ->
                         if (line.trimStart().startsWith("#")) {
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = primaryColor)) {
+                            withStyle(
+                                SpanStyle(
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryColor
+                                )
+                            ) {
                                 append(line)
                             }
                         } else {
@@ -1000,8 +1111,6 @@ private fun PromptPreviewCard(
 }
 
 
-
-
 @Composable
 private fun BottomExportActions(
     isLoading: Boolean,
@@ -1034,7 +1143,12 @@ private fun BottomExportActions(
             ) {
                 Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("CSV", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    "CSV",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
             }
 
             VerticalDivider(
@@ -1056,7 +1170,12 @@ private fun BottomExportActions(
             ) {
                 Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Gemini", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(
+                    "Gemini",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
             }
             Button(
                 onClick = {
@@ -1097,12 +1216,13 @@ private fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Notes -> "Notes: exercise & per-set notes logged during sessions"
 }
 
-private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> = listOf(
-    "7 days" to (today.minusDays(7) to today),
-    "4 weeks" to (today.minusWeeks(4) to today),
-    "12 weeks" to (today.minusWeeks(12) to today),
-    "YTD" to (today.withDayOfYear(1) to today),
-)
+private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
+    listOf(
+        "7 days" to (today.minusDays(7) to today),
+        "4 weeks" to (today.minusWeeks(4) to today),
+        "12 weeks" to (today.minusWeeks(12) to today),
+        "YTD" to (today.withDayOfYear(1) to today),
+    )
 
 // Efter: AiExportScreen.kt → PeriodPresetsRow
 // Efter: AiExportScreen.kt (PeriodPresetsRow)
@@ -1125,6 +1245,7 @@ private fun PeriodPresetsRow(
                 val days = ChronoUnit.DAYS.between(from, to).toInt() + 1
                 "Custom $days-day window · ${from.format(shortFmt)}–${to.format(shortFmt)} (rolling, ending today)"
             }
+
             else -> {
                 val label = presets.firstOrNull { it.second == currentRange }?.first
                 "Rolling ${label ?: ""} window ending today · trends aggregated per ISO week"

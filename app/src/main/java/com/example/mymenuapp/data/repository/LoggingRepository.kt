@@ -614,10 +614,18 @@ class LoggingRepository @Inject constructor(
         stress: Int?,
         fatigueRating: Float?,
         targetUpdates: List<TargetUpdate>,
-        slotUpdates: List<SlotUpdate> = emptyList()  // ✅ NY PARAMETER
+        slotUpdates: List<SlotUpdate> = emptyList(),
+        // Pakke B snapshot fields (nullable -> unknown for callers that lack them)
+        durationMinutes: Long? = null,
+        blockType: String? = null,
+        weekInBlock: Int? = null,
+        sessionStartedAt: Long? = null
     ) = withContext(Dispatchers.IO) {
         db.withTransaction {
-            workoutDao.markWorkoutCompleteWithSurvey(workoutId, sleep, stress, fatigueRating)
+            workoutDao.markWorkoutCompleteWithSurvey(
+                workoutId, sleep, stress, fatigueRating,
+                durationMinutes, blockType, weekInBlock, sessionStartedAt
+            )
 
             // 1. Opdatér planned_exercises (eksisterende logik)
             if (targetUpdates.isNotEmpty()) {

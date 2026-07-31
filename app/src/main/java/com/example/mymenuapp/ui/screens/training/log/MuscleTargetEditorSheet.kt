@@ -155,9 +155,16 @@ fun MuscleTargetEditorSheet(
                     val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
                     val effective = effectiveTargets[muscle] ?: baseline
                     val isHidden = hiddenMuscles.contains(muscle)
-
-                    // Vi dæmper opaciteten på rækken, hvis den er skjult
-                    val rowAlpha = if (isHidden) 0.4f else 1f
+// HIDDEN-AA (SSOT, R3/K24): 0.4f composited onSurface over the white sheet measured
+// ≈2.5:1 → AA-fail on bodyLarge SemiBold (= normal text). Raise to the same 0.7f
+// receded-floor UnifiedSetRow uses for completed sets (≈6.6:1 on white). Whole-row
+// alpha kept on purpose so the hidden row reads as uniformly "receded" — the
+// VisibilityOff eye-icon tint below carries the explicit hidden affordance, and the
+// stepper staying dimmed-with-the-row reads as "backgrounded", not "disabled" (same
+// contract as a completed-but-still-editable set, R4). Alpha-free alternative
+// (onSurfaceVariant on name + baseline) is the escape hatch if the composite colour
+// ever must go.
+                    val rowAlpha = if (isHidden) 0.7f else 1f
 
                     Row(
                         modifier = Modifier
