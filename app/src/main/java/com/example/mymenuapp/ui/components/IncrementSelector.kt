@@ -4,13 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-private val INCREMENT_PRESETS = listOf(1.0f, 1.25f, 2.0f, 2.5f, 5.0f)
+private val INCREMENT_PRESETS = listOf(0.25f, 0.5f, 1.0f, 1.25f, 2.0f, 2.5f, 5.0f)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

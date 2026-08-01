@@ -29,8 +29,9 @@ data class EditExerciseUiState(
     val errorMessage: String? = null,
     val isSaving: Boolean = false,
     val originalIsCustom: Boolean = true,
-    val isDirty: Boolean = false,            // P1-1
-    val showDiscardDialog: Boolean = false   // P1-1
+    val isDirty: Boolean = false,
+    val showDiscardDialog: Boolean = false,
+    val showValidationErrors: Boolean = false
 )
 
 @HiltViewModel
@@ -53,24 +54,26 @@ class EditExerciseViewModel @Inject constructor(
                     it.copy(
                         isLoading = false, name = exercise.name,
                         primaryMuscle = primary,
-                        secondaryMuscles = exercise.secondaryMuscles.filter { it != primary }.toSet(),  // P1-3: healer korrupt DB-data
+                        secondaryMuscles = exercise.secondaryMuscles.filter { it != primary }.toSet(),
                         equipment = exercise.equipment,
                         brand = exercise.brand ?: "",
                         preferredIncrementKg = exercise.preferredIncrementKg,
                         originalIsCustom = exercise.isCustom,
-                        isDirty = false, showDiscardDialog = false
+                        isDirty = false, showDiscardDialog = false,
+                        showValidationErrors = false
                     )
                 } else it.copy(isLoading = false, errorMessage = "Exercise not found")
             }
         }
     }
 
-    fun updateName(name: String) = _uiState.update { it.copy(name = name, isDirty = true) }
+    fun updateName(name: String) = _uiState.update { it.copy(name = name, isDirty = true, showValidationErrors = false) }
     fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update {
         it.copy(
             primaryMuscle = muscle,
-            secondaryMuscles = it.secondaryMuscles - muscle,  // P1-3: rens duplikat live
-            isDirty = true
+            secondaryMuscles = it.secondaryMuscles - muscle,
+            isDirty = true,
+            showValidationErrors = false
         )
     }
     fun requestDiscard() {
@@ -83,17 +86,17 @@ class EditExerciseViewModel @Inject constructor(
     fun setEquipment(type: EquipmentType?) = _uiState.update { current ->
         val newType = if (current.equipment == type) null else type
         val newInc = when {
-            newType == null -> current.preferredIncrementKg                      // deselect: behold
-            current.equipment == null -> newType.defaultIncrementKg()            // første valg: equipment-default (DB→2.0)
-            current.preferredIncrementKg == 0f -> newType.defaultIncrementKg()   // væk fra bodyweight: equipment-default
-            newType == EquipmentType.BODYWEIGHT -> 0f                            // til bodyweight: ingen load
-            else -> current.preferredIncrementKg                                 // switch mellem ikke-BW: behold brugers værdi
+            newType == null -> current.preferredIncrementKg
+            current.equipment == null -> newType.defaultIncrementKg()
+            current.preferredIncrementKg == 0f -> newType.defaultIncrementKg()
+            newType == EquipmentType.BODYWEIGHT -> 0f
+            else -> current.preferredIncrementKg
         }
         current.copy(equipment = newType, preferredIncrementKg = newInc, isDirty = true)
     }
     fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand, isDirty = true) }
 
-    fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.5f), isDirty = true) }
+    fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.1f), isDirty = true) }
     fun toggleSecondaryMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->
             val current = state.secondaryMuscles.toMutableSet()
@@ -102,10 +105,14 @@ class EditExerciseViewModel @Inject constructor(
         }
     }
 
-    fun saveExercise() {
+    fun saveExercise(): Boolean {
         val state = _uiState.value
-        if (state.isSaving || state.name.isBlank() || state.primaryMuscle == null) return
-        _uiState.update { it.copy(errorMessage = null, isSaving = true) }
+        if (state.name.isBlank() || state.primaryMuscle == null) {
+            _uiState.update { it.copy(showValidationErrors = true) }
+            return false
+        }
+        if (state.isSaving) return false
+        _uiState.update { it.copy(errorMessage = null, isSaving = true, showValidationErrors = false) }
         viewModelScope.launch {
             try {
                 val exerciseToSave = Exercise(
@@ -125,5 +132,6 @@ class EditExerciseViewModel @Inject constructor(
             catch (e: Exception) { _uiState.update { it.copy(errorMessage = "Failed to save: ${e.message}") } }
             finally { _uiState.update { it.copy(isSaving = false) } }
         }
+        return true
     }
 }

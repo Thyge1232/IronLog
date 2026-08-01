@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
@@ -74,17 +75,19 @@ class WorkoutTimerService : Service() {
                         }
                     }
                 }
-                updateNotification(0)
+
+                updateNotification(0, appInForeground = timerManager.appInForeground.value)
                 delay(3000)
                 if (!timerManager.timerState.value.isRunning) stopSelf()
             }
         }
 
-        // ✅ NOTIFICATION: Real-time countdown (uændret)
         serviceScope.launch {
-            timerManager.timerState.collect { state ->
+            combine(timerManager.timerState, timerManager.appInForeground) { state, fg ->
+                state to fg
+            }.collect { (state, fg) ->
                 if (state.isRunning) {
-                    updateNotification(state.secondsRemaining)
+                    updateNotification(state.secondsRemaining, appInForeground = fg)
                 }
             }
         }
@@ -140,9 +143,10 @@ class WorkoutTimerService : Service() {
                 val seconds = intent.getIntExtra("SECONDS", 120)
                 startTimerLoop()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    startForeground(NOTIFICATION_ID, buildNotification(seconds), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+
+                    startForeground(NOTIFICATION_ID, buildNotification(seconds, appInForeground = timerManager.appInForeground.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
                 } else {
-                    startForeground(NOTIFICATION_ID, buildNotification(seconds))
+                    startForeground(NOTIFICATION_ID, buildNotification(seconds, appInForeground = timerManager.appInForeground.value))
                 }
             }
             "ACTION_ADD_30S" -> {
@@ -173,16 +177,24 @@ class WorkoutTimerService : Service() {
         }
     }
 
-    private fun updateNotification(seconds: Int) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(seconds))
-    }
 
-    private fun buildNotification(seconds: Int): Notification {
+    private fun updateNotification(seconds: Int, appInForeground: Boolean) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID, buildNotification(seconds, appInForeground))
+    }
+    private fun buildNotification(seconds: Int, appInForeground: Boolean): Notification {
         val timeString = if (seconds > 0) {
             String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
         } else {
             "Time's up!"
+        }
+        // TIMER = A: foreground (in-app bar visible) -> no numeric text, so the tray
+        // never duplicates the bar's countdown. Background/locked -> the live number,
+        // which is the only countdown the lifter can see there.
+        val contentText = when {
+            appInForeground && seconds > 0 -> "Active"
+            appInForeground -> ""
+            else -> timeString
         }
         val addPendingIntent = PendingIntent.getService(
             this, 1,
@@ -196,7 +208,7 @@ class WorkoutTimerService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(if (seconds > 0) "Rest Timer" else "Rest finished")
-            .setContentText(timeString)
+            .setContentText(contentText)
             .setSmallIcon(android.R.drawable.ic_menu_today)
             .setOnlyAlertOnce(true)
             .setOngoing(seconds > 0)

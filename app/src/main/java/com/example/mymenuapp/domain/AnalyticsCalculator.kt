@@ -141,7 +141,10 @@ object AnalyticsCalculator {
             topLiftName = topLiftName,
             topLiftDelta = topLiftDelta,
             totalCompletedSets = totalCompletedSets,
-            hasRpeData = totalCompletedManualSets > 0,
+            // True only when at least one completed manual set carries an RPE — a
+            // session with logged sets but zero RPE has no RPE data to report, so the
+            // KPI shows "—" instead of a misleading "0% / exact target RPE".
+            hasRpeData = rpeDeviationSamples > 0,
             avgSignedRpeDeviation = avgSignedRpeDeviation,
             liftDeltas = liftDeltasAcc,
             previousSessionTonnage = previousSessionTonnage,

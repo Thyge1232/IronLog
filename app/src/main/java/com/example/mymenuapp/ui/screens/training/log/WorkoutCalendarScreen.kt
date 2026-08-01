@@ -13,12 +13,20 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -52,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -60,6 +69,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -94,15 +106,43 @@ fun WorkoutCalendarScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
     val today by viewModel.reactiveToday.collectAsStateWithLifecycle()
+
     val hiddenMuscleGroups by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
+    val timerState by viewModel.timerManager.timerState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        viewModel.timerManager.onTimerFinished.collect {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+    LaunchedEffect(timerState.secondsRemaining, timerState.isRunning) {
+        if (timerState.isRunning && timerState.secondsRemaining == 10) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    // TIMER = A: two independent signals. screenMounted = this screen (the only place
+    // the bar renders) is composed; activityVisible = activity not locked/minimized.
+    // Bar visible ⟺ both true → notification hides its number only then. Fixes the
+    // duplicate without regressing locked-screen countdown or the Analytics tab.
     DisposableEffect(lifecycleOwner) {
+        viewModel.timerManager.setScreenMounted(true)
+        viewModel.timerManager.setActivityVisible(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        )
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshToday()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.refreshToday()
+                Lifecycle.Event.ON_START -> viewModel.timerManager.setActivityVisible(true)
+                Lifecycle.Event.ON_STOP -> viewModel.timerManager.setActivityVisible(false)
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.timerManager.setScreenMounted(false)
+        }
     }
 
 
@@ -366,23 +406,25 @@ fun WorkoutCalendarScreen(
                     visible = !anyExpandedOnSettled,
                     enter = expandVertically() + fadeIn(animationSpec = tween(150)),
                     exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
+
+
                 ) {
-                    DateStrip(
-                        today = today,
-                        selectedDate = pageToDate(pagerState.currentPage),
-                        completedDayTypes = completedDayTypes,
-                        onDateSelected = { selectedDate ->
-                            val targetPage =
-                                PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
-                                    .toInt(); scope.launch {
-                            pagerState.animateScrollToPage(
-                                targetPage
-                            )
-                        }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                DateStrip(
+                    today = today,
+                    selectedDate = pageToDate(pagerState.currentPage),
+                    completedDayTypes = completedDayTypes,
+                    onDateSelected = { selectedDate ->
+                        val targetPage =
+                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
+                                .toInt(); scope.launch {
+                        pagerState.animateScrollToPage(
+                            targetPage
+                        )
+                    }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f),
@@ -620,6 +662,34 @@ fun WorkoutCalendarScreen(
     }
 }
 
+
+@Composable
+private fun CompactTimerButton(
+    label: String,
+    onClick: () -> Unit,
+    secondary: Boolean = false
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (secondary) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.height(48.dp).widthIn(min = 48.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 10.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (secondary) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable

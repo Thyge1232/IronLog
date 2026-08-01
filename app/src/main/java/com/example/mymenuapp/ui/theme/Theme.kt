@@ -258,7 +258,10 @@ val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
 val CellHeight = 44.dp
 val SetRowHeight = 56.dp
+val ChipMinHeight = 48.dp
+
 const val HighlightAlpha = 0.15f
+
 
 val ScreenPadding = 16.dp
 val SheetPadding = 20.dp

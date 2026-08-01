@@ -2,14 +2,20 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.formatSignedRpeDev
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 
 @Singleton
-class AiReportEngine @Inject constructor() {
+class AiReportEngine @Inject constructor(
+    @Named("ironlog_json") private val jsonParser: Json
+) {
 
     data class ActiveProgramContext(
         val name: String,
@@ -21,6 +27,50 @@ class AiReportEngine @Inject constructor() {
         val extendedFrequencyWeeks: Map<Int, List<LocalDate>>? = null
     )
 
+    // SSOT for RPE adherence — EXACT-match semantics mirroring AnalyticsCalculator
+// (abs(dev) < 0.001f = on-target; sets without RPE count in the denominator only).
+// Consumed by BOTH the prompt (generatePrompt) and the CSV export
+// (AiExportViewModel) so prompt / CSV / calculator can never diverge.
+    data class RpeAdherence(
+        val percent: Int,
+        val onTarget: Int,
+        val total: Int,
+        val avgDeviation: Float?
+    )
+
+    // Target source mirrors AnalyticsCalculator: strategy.targetRpe ?: exercise.targetRpe ?: 8.0f.
+    fun resolveTargetRpe(progressionStrategyJson: String?, exerciseTargetRpe: Float?): Float {
+        val fromStrategy = progressionStrategyJson
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json ->
+                (runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }
+                    .getOrNull() as? ProgressionStrategy.RpeAuto)?.targetRpe
+            }
+        return fromStrategy ?: exerciseTargetRpe ?: 8.0f
+    }
+
+    // samples = (actualRpe, targetRpe) per completed manual set. null = no manual sets.
+    fun computeRpeAdherence(samples: List<Pair<Float?, Float>>): RpeAdherence? {
+        if (samples.isEmpty()) return null
+        var onTarget = 0
+        var sumDev = 0.0
+        var devSamples = 0
+        samples.forEach { (actual, target) ->
+            actual?.let { rpe ->
+                val signed = rpe - target
+                sumDev += signed
+                devSamples++
+                if (kotlin.math.abs(signed) < 0.001f) onTarget++
+            }
+        }
+        return RpeAdherence(
+            percent = (onTarget * 100) / samples.size,
+            onTarget = onTarget,
+            total = samples.size,
+            avgDeviation = if (devSamples > 0) (sumDev / devSamples).toFloat() else null
+        )
+    }
+
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private fun Double.fmt() = String.format(java.util.Locale.US, "%.1f", this)
     private fun Float.fmt() = String.format(java.util.Locale.US, "%.1f", this)
@@ -30,7 +80,8 @@ class AiReportEngine @Inject constructor() {
         config: ExportConfig,
         activeProgram: ActiveProgramContext?,
         weeklyVolume: Map<Int, WeeklyVolumeData>,
-        muscleTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(), // ✅ NY
+        muscleTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
+        baselineTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
         extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
     ): Pair<String, Int> {
         val builder = StringBuilder()
@@ -49,11 +100,11 @@ class AiReportEngine @Inject constructor() {
             }
             builder.appendLine()
         }
-           //EXECUTIVE SUMMARY
+        //EXECUTIVE SUMMARY
         // Efter: samme sted — K31 lukket (float ≠ "hard sets") + compliance % per muskel
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
-            builder.appendLine("> Volume units = hard sets weighted by muscle role (Primary 1.0, Secondary 0.5). Targets are raw weekly hard-set goals.")
+            builder.appendLine("> Volume units = hard sets weighted by muscle role (Primary 1.0, Secondary 0.5). Percentages are vs baseline weekly targets (before block scaling). See per-session Block context for the adjusted target.")
             if (muscleTargets.isNotEmpty()) {
                 val targetStr = muscleTargets.entries
                     .filter { it.value > 0 }
@@ -69,10 +120,10 @@ class AiReportEngine @Inject constructor() {
                     .filter { it.value > 0 }
                     .sortedByDescending { it.value }
                     .joinToString(", ") { (muscle, vol) ->
-                        val target = muscleTargets[muscle]
-                        val targetPart = target?.let { " / target $it" } ?: ""
-                        val compliancePart = if (target != null && target > 0) {
-                            " (${((vol / target) * 100).roundToInt()}%)"
+                        val baselineTarget = baselineTargets[muscle] ?: muscleTargets[muscle]
+                        val targetPart = baselineTarget?.let { " / target $it" } ?: ""
+                        val compliancePart = if (baselineTarget != null && baselineTarget > 0) {
+                            " (${((vol / baselineTarget) * 100).roundToInt()}%)"
                         } else ""
                         "$muscle: ${vol.fmt()} vol$targetPart$compliancePart"
                     }
@@ -91,8 +142,19 @@ class AiReportEngine @Inject constructor() {
                 if (!hasCompletedWork) return@forEach
 
                 builder.appendLine("## ${w.workout.scheduledDate.format(dateFormatter)}")
-
-                // Conditional Recovery Info
+// Per-session frozen periodization (Pakke B): the block/week this session was
+// actually logged under — survives later program advances/deletes, so a 12-week
+// export spanning ACCUMULATION->INTENSIFICATION attributes each session correctly.
+// Gated behind Program_CTX (it IS program context). Null = old/custom session ->
+// line omitted (honest "unknown"). Guard null BEFORE BlockType.fromString:
+// fromString(null) falls back to ACCUMULATION, which would mislabel old sessions.
+                if (MetricType.Program_CTX in config.includedMetrics) {
+                    w.workout.blockType?.let { raw ->
+                        val week = w.workout.weekInBlock?.let { " · Wk$it" } ?: ""
+                        builder.appendLine(" > Block: ${BlockType.fromString(raw).displayName}$week")
+                    }
+                }
+// Conditional Recovery Info
                 if (MetricType.Recovery in config.includedMetrics) {
                     val parts = listOfNotNull(
                         w.workout.sleepQuality?.let { "Sleep: $it/5" },
@@ -106,6 +168,14 @@ class AiReportEngine @Inject constructor() {
                     }
                 }
 
+                val adherenceSamples = w.exercises.flatMap { ex ->
+                    val target = resolveTargetRpe(ex.exercise.progressionStrategyJson, ex.exercise.targetRpe)
+                    ex.sets.filter { it.isCompleted && !it.isAutoGenerated }.map { it.rpe to target }
+                }
+                computeRpeAdherence(adherenceSamples)?.let { adh ->
+                    val devPart = adh.avgDeviation?.let { " · avg ${formatSignedRpeDev(it)} vs target" } ?: ""
+                    builder.appendLine(" > RPE adherence: ${adh.percent}% on-target (${adh.onTarget}/${adh.total})$devPart")
+                }
                 w.exercises.forEach { ex ->
                     val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
                     val validSets = ex.sets.filter {
@@ -116,7 +186,8 @@ class AiReportEngine @Inject constructor() {
                         builder.append("- ${ex.exerciseName}: ")
                         val setStrings = if (config.granularity == Granularity.Raw) {
                             validSets.map { set ->
-                                val e1rm = OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
+                                val e1rm =
+                                    OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                                 val e1rmStr = when {
                                     set.rpe != null -> " (e1RM: ${e1rm.fmt()})"
                                     set.reps in 5..12 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
@@ -153,25 +224,20 @@ class AiReportEngine @Inject constructor() {
                         // Set-level notes on ALL completed sets (not just validSets)
                         val noteSets = ex.sets.filter { it.isCompleted && !it.note.isNullOrBlank() }
                         if (noteSets.isNotEmpty()) {
-                            val noteParts = noteSets.map { s -> "set ${s.setNumber}: \"${s.note.orEmpty()}\"" }
-                            builder.appendLine("  Set notes [${ex.exerciseName}]: ${noteParts.joinToString("; ")}")
+                            val noteParts =
+                                noteSets.map { s -> "set ${s.setNumber}: \"${s.note.orEmpty()}\"" }
+                            builder.appendLine(
+                                "  Set notes [${ex.exerciseName}]: ${
+                                    noteParts.joinToString(
+                                        "; "
+                                    )
+                                }"
+                            )
                         }
                     }
 
-                    // ── Safety-critical: PAIN (always emitted, NOT gated) ────────
-                    // Checked on ALL completed sets (not just validSets) so a
-                    // light/technique set below the 40% weight guard still surfaces.
-                    val completedSets = ex.sets.filter { it.isCompleted }
-                    val painSets = completedSets.filter { (it.painLevel ?: 0) > 0 }
-                    if (painSets.isNotEmpty()) {
-                        val painParts = painSets.map { s ->
-                            val loc = s.painLocation?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-                            "set ${s.setNumber}: ${s.painLevel}/10$loc"
-                        }
-                        builder.appendLine("  ⚠ PAIN [${ex.exerciseName}]: ${painParts.joinToString("; ")}")
-                    }
-                } // ← w.exercises.forEach lukkes HER (ex stadig i scope ovenfor)
-                builder.appendLine()
+                    builder.appendLine()
+                }
             }
         }
 
@@ -190,32 +256,37 @@ class AiReportEngine @Inject constructor() {
             if (freqWeeks != null && freqWeeks.isNotEmpty()) {
                 val sortedWeeks = freqWeeks.toSortedMap()
                 val maxDetailWeeks = 8
-                var weeksIncluded = 0
-                var totalSessions = 0
-                var totalRestDays = 0
 
-                sortedWeeks.forEach { (key, days) ->
+                val totalSessions = sortedWeeks.values.sumOf { it.size }
+                val totalRestDays = sortedWeeks.values.sumOf { days ->
+                    7 - days.map { it.dayOfWeek }.toSet().size
+                }
+                val currentWeekKey = LocalDate.now().let {
+                    it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
+                            it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                }
+                sortedWeeks.toList().takeLast(maxDetailWeeks).forEach { (key, days) ->
                     val year = key / 100
                     val week = key % 100
                     val sessions = days.size
                     val daysTrained = days.map { it.dayOfWeek }.sorted().toSet()
-                    val restDays = 7 - daysTrained.size
-
-                    totalSessions += sessions
-                    totalRestDays += restDays
-
-                    if (weeksIncluded < maxDetailWeeks) {
-                        // ✅ FIX: Eksplicit markering af missede uger (0 sessions)
-                        val dayNames = if (daysTrained.isEmpty()) "MISSED WEEK" else daysTrained.joinToString(", ") { dayOfWeekAbbreviation(it) }
-                        builder.appendLine("- W$week $year: $sessions sessions ($dayNames) – $restDays rest days")
-                        weeksIncluded++
+                    val isCurrentWeek = key == currentWeekKey
+                    val daysPassed = if (isCurrentWeek) LocalDate.now().dayOfWeek.value else 7
+                    val restDays = daysPassed - daysTrained.size
+                    val dayNames = when {
+                        daysTrained.isEmpty() && isCurrentWeek -> "NO SESSIONS YET"
+                        daysTrained.isEmpty() -> "MISSED WEEK"
+                        else -> daysTrained.joinToString(", ") { dayOfWeekAbbreviation(it) }
                     }
+                    val suffix = if (isCurrentWeek) " (in progress)" else ""
+                    builder.appendLine("- W$week $year: $sessions sessions ($dayNames) – $restDays rest days$suffix")
                 }
                 if (sortedWeeks.size > maxDetailWeeks) {
                     val avgSessions = totalSessions.toFloat() / sortedWeeks.size
                     val avgRestDays = totalRestDays.toFloat() / sortedWeeks.size
                     builder.appendLine("- Average over ${sortedWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(java.util.Locale.US, avgSessions, avgRestDays))
                 }
+
             } else {
                 builder.appendLine("- Insufficient training data for frequency analysis.")
             }
@@ -229,15 +300,14 @@ class AiReportEngine @Inject constructor() {
 
     // Hjælper til dag‑forkortelser
     private fun dayOfWeekAbbreviation(day: java.time.DayOfWeek): String = when (day) {
-        java.time.DayOfWeek.MONDAY    -> "Mon"
-        java.time.DayOfWeek.TUESDAY   -> "Tue"
+        java.time.DayOfWeek.MONDAY -> "Mon"
+        java.time.DayOfWeek.TUESDAY -> "Tue"
         java.time.DayOfWeek.WEDNESDAY -> "Wed"
-        java.time.DayOfWeek.THURSDAY  -> "Thu"
-        java.time.DayOfWeek.FRIDAY    -> "Fri"
-        java.time.DayOfWeek.SATURDAY  -> "Sat"
-        java.time.DayOfWeek.SUNDAY    -> "Sun"
+        java.time.DayOfWeek.THURSDAY -> "Thu"
+        java.time.DayOfWeek.FRIDAY -> "Fri"
+        java.time.DayOfWeek.SATURDAY -> "Sat"
+        java.time.DayOfWeek.SUNDAY -> "Sun"
     }
-
 
 
     // ─── HJÆLPEFUNKTIONER (
@@ -257,7 +327,10 @@ class AiReportEngine @Inject constructor() {
 
         // Start altid med fallback
         val fallbackData: MutableMap<Long, List<Pair<LocalDate, Double>>> =
-            buildTrendFromWorkouts(workouts, ids).mapValuesTo(mutableMapOf()) { (_, v) -> v.toList() }
+            buildTrendFromWorkouts(
+                workouts,
+                ids
+            ).mapValuesTo(mutableMapOf()) { (_, v) -> v.toList() }
 
         if (!extendedData.isNullOrEmpty()) {
             extendedData.filterKeys { it in ids }.forEach { (id, points) ->
@@ -343,7 +416,7 @@ class AiReportEngine @Inject constructor() {
         builder.appendLine("- Sets with RPE: $setsWithRpe/$totalSets ($rpePercent%)")
 
         if (rpePercent < 70 && totalSets > 5) {
-            builder.appendLine("⚠ WARNING: Low RPE compliance. e1RM estimates are unreliable for sets without RPE.")
+            builder.appendLine("⚠ WARNING: Low RPE coverage. e1RM estimates are unreliable for sets without RPE.")
         }
 
         dateRange?.let { (rangeStart, rangeEnd) ->
@@ -380,6 +453,7 @@ class AiReportEngine @Inject constructor() {
                 .filter { it.isCompleted && !it.isAutoGenerated }
                 .maxOfOrNull { it.weight } ?: 0.0
         }
+
     private fun buildTrendFromWorkouts(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         ids: Set<Long>
@@ -393,7 +467,11 @@ class AiReportEngine @Inject constructor() {
                 val maxE1rm = ex.sets
                     .filter { it.isCompleted && !it.isAutoGenerated } // ✅ Fjerner arbitrært RPE >= 9f filter (Bug 3)
                     .maxOfOrNull { set ->
-                        OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe) // ✅ Bevarer float-præcision (Bug 1)
+                        OneRMCalculator.estimate1RM(
+                            set.weight,
+                            set.reps,
+                            set.rpe
+                        ) // ✅ Bevarer float-præcision (Bug 1)
                     } ?: 0.0
                 if (maxE1rm > 0) {
                     acc.getOrPut(ex.exercise.exerciseId) { mutableListOf() }

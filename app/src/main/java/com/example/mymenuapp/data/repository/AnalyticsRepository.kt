@@ -126,7 +126,11 @@ class AnalyticsRepository @Inject constructor(
                         isCompleted = row.workoutCompleted,
                         sleepQuality = row.sleepQuality,
                         lifeStress = row.lifeStress,
-                        sessionFatigueRating = row.sessionFatigueRating
+                        sessionFatigueRating = row.sessionFatigueRating,
+                        durationMinutes = row.durationMinutes,
+                        blockType = row.blockType,
+                        weekInBlock = row.weekInBlock,
+                        sessionStartedAt = row.sessionStartedAt
                     ),
                     exercises = mutableListOf()
                 )

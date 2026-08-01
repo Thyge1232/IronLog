@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
@@ -491,7 +493,8 @@ fun ExerciseGridCard(
                             targetWeight = item.suggestedWeight,
                             targetReps = item.nextSessionTargetReps,
                             targetRpe = item.nextSessionTargetRpe,
-                            weightIncrement = item.template?.preferredIncrementKg?.toDouble() ?: 2.5,
+                            weightIncrement = item.template?.preferredIncrementKg?.toDouble()
+                                ?: 2.5,
                             isReadOnly = setReadOnly,
                             isDeleteMode = isDeleteMode
                         )
@@ -512,7 +515,11 @@ fun ExerciseGridCard(
                                 contentColor = MaterialTheme.colorScheme.primary
                             )
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "ADD SET",
@@ -523,6 +530,8 @@ fun ExerciseGridCard(
 
                         TextButton(
                             onClick = { isDeleteMode = !isDeleteMode },
+                            // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit the mode.
+                            enabled = isDeleteMode || item.sets.isNotEmpty(),
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = if (isDeleteMode) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -700,12 +709,15 @@ fun UnifiedSetRow(
                                 if (isReadOnly) return@pointerInput
                                 detectTapGestures(
                                     onTap = {
-                                        if (isDeleteMode) onDelete()
+                                        // #5 (audit AC1): single tap in delete-mode routes through the same confirm
+                                        // dialog as long-press — no hard-delete on a stray tap. Snackbar+undo stays a
+                                        // separate owner-gate (needs set soft-delete column, K11); confirm-before-delete
+                                        // is the 1:1-safe path the audit explicitly allows.
+                                        if (isDeleteMode) showDeleteConfirm = true
                                     },
                                     onLongPress = {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.LongPress
-                                        ); showDeleteConfirm = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showDeleteConfirm = true
                                     }
                                 )
                             }
@@ -809,7 +821,9 @@ fun UnifiedSetRow(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .width(48.dp)
+                        // #1 (B1 local exception, audit §1 constraint 4): 56dp log-target width for
+                        // post-heavy-set motoric degradation. Height = fillMaxHeight = SetRowHeight 56dp.
+                        .width(56.dp)
                         .fillMaxHeight()
                         .pointerInput(isReadOnly, isCompleted) {
                             if (isReadOnly) return@pointerInput
@@ -821,21 +835,31 @@ fun UnifiedSetRow(
                             )
                         }
                 ) {
-                    if (isCompleted) {
-                        Icon(
-                            Icons.Default.Check,
+                    // #1 (audit AC3): circle language, grayscale-separable. logged = filled check-circle
+                    // (matches header badge, ends the "two glyphs" split); unlogged focused = solid
+                    // primary accent-ring (squint-wins, marks the next set to log via isFocused);
+                    // unlogged idle = faint ring.
+                    when {
+                        isCompleted -> Icon(
+                            imageVector = Icons.Filled.CheckCircle,
                             contentDescription = "Logged",
                             tint = SignalGreen,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                    } else {
-                        Box(
+
+                        isFocused -> Box(
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(22.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        )
+
+                        else -> Box(
+                            modifier = Modifier
+                                .size(22.dp)
                                 .border(
                                     2.dp,
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    MaterialTheme.shapes.small
+                                    CircleShape
                                 )
                         )
                     }
@@ -965,7 +989,9 @@ fun ExerciseNotesSheet(
             }
             Spacer(Modifier.height(16.dp))
             // #5: fixed min-height mid-section dampens the height jump between tabs.
-            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)) {
+            Box(modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 160.dp)) {
                 when (selectedTab) {
                     0 -> OutlinedTextField(
                         value = notesText,
@@ -976,15 +1002,21 @@ fun ExerciseNotesSheet(
                         placeholder = { Text("e.g. slow tempo, seat height 4, pause at bottom") },
                         shape = MaterialTheme.shapes.medium
                     )
+
                     1 -> when {
                         isLoadingHistory -> Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 160.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp))
                         }
+
                         historicalNotes.isEmpty() -> Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 160.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             // #7 teaching empty state: two-tier hierarchy matching
@@ -1006,6 +1038,7 @@ fun ExerciseNotesSheet(
                                 )
                             }
                         }
+
                         else -> LazyColumn(
                             modifier = Modifier.heightIn(max = 280.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1019,7 +1052,10 @@ fun ExerciseNotesSheet(
                                     runCatching {
                                         LocalDate.parse(
                                             dateStr,
-                                            DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
+                                            DateTimeFormatter.ofPattern(
+                                                "EEE, MMM d, yyyy",
+                                                Locale.ENGLISH
+                                            )
                                         )
                                     }.getOrNull()?.let { d ->
                                         val today = LocalDate.now()
@@ -1061,7 +1097,10 @@ fun ExerciseNotesSheet(
                                                             style = MaterialTheme.typography.labelSmall,
                                                             fontWeight = FontWeight.Bold,
                                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            modifier = Modifier.padding(
+                                                                horizontal = 6.dp,
+                                                                vertical = 2.dp
+                                                            )
                                                         )
                                                     }
                                                 }
@@ -1101,7 +1140,9 @@ fun ExerciseNotesSheet(
                 ) {
                     OutlinedButton(
                         onClick = requestDismiss,
-                        modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight)
                     ) {
                         Text("Cancel")
                     }
@@ -1114,7 +1155,9 @@ fun ExerciseNotesSheet(
                                 onSaveNotes(null)
                                 onDismiss()
                             },
-                            modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(SecondaryActionHeight),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -1135,7 +1178,9 @@ fun ExerciseNotesSheet(
                                 onDismiss()
                             },
                             enabled = saveEnabled,
-                            modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(SecondaryActionHeight)
                         ) {
                             Text("Save Note", fontWeight = FontWeight.Bold)
                         }
@@ -1144,7 +1189,9 @@ fun ExerciseNotesSheet(
             } else {
                 OutlinedButton(
                     onClick = requestDismiss,
-                    modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SecondaryActionHeight)
                 ) {
                     Text("Close")
                 }
@@ -1275,22 +1322,21 @@ fun SwipeAdjustCell(
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )
-            // Efter: samme sted — R4: a completed cell in an EDITABLE context (active session,
-// or completed workout in Edit mode) is tappable (tap opens numpad; K24 by design),
-// so it earns the same solid "field" underline as an active cell. A read-only
-// completed cell (no edit mode) keeps the faint underline = genuinely locked.
-// This makes the affordance match the real tappability instead of looking dead.
             val isEditableLogged = isCompleted && !isReadOnly
+            val isLockedReadOnly = isCompleted && isReadOnly
+
+            val underlineStrong = isActive || isEditableLogged
+            val underlineColor = when {
+                underlineStrong -> MaterialTheme.colorScheme.primary
+                isLockedReadOnly -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.primary
+            }
             Spacer(Modifier.height(2.dp))
             Box(
                 Modifier
-                    .width(if (isActive || isEditableLogged) 20.dp else 14.dp)
-                    .height(if (isActive || isEditableLogged) 2.dp else 1.dp)
-                    .background(
-                        color = if (isActive || isEditableLogged) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                        shape = RoundedCornerShape(1.dp)
-                    )
+                    .width(if (underlineStrong) 20.dp else 14.dp)
+                    .height(if (underlineStrong) 2.dp else 1.dp)
+                    .background(color = underlineColor, shape = RoundedCornerShape(1.dp))
             )
         }
     }
@@ -1424,12 +1470,9 @@ fun EmptyStateLayout(
 }
 
 
-
 // #15: PR = celebration, not a "selected/clickable" state. Neutral body + 2dp green
 // border + trophy glyph (K12). Border + icon use SignalGreenOnTint (AA both themes);
 // text stays onSurface so nothing drops below 4.5:1.
-
-
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1499,12 +1542,16 @@ fun PostSessionFlashScreen(
                 ) {
                     OutlinedButton(
                         onClick = onExport,
-                        modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
                         shape = MaterialTheme.shapes.medium
                     ) { Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
                     Button(
                         onClick = onDone,
-                        modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
                         shape = MaterialTheme.shapes.medium
                     ) { Text("DONE", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp) }
                 }
@@ -1548,13 +1595,12 @@ fun PostSessionFlashScreen(
                 val rpeFootnote = remember(summary) {
                     if (!summary.hasRpeData) null
                     else summary.avgSignedRpeDeviation?.let { dev ->
-                        "exact target · avg ${formatSignedRpeDev(dev)} vs plan"
-                    } ?: "exact target RPE"
+
+                        if (kotlin.math.abs(dev) < 0.001f) "on target vs plan"
+                        else "avg ${formatSignedRpeDev(dev)} vs plan"
+                    }
                 }
-                // #3 + #19 + #20: definition line + same-workout delta line. The caution
-                // suffix is appended ONLY when non-empty, so there is NEVER a dangling
-                // separator (the old build emitted a trailing " · " with nothing after it).
-                // Thresholds read the named constant (was hardcoded 0.5 / 2.0 -> dead const).
+
                 val volumeFootnote = remember(summary) {
                     buildString {
                         append("all completed sets")
@@ -1664,16 +1710,19 @@ fun PostSessionFlashScreen(
                                 SignalGreen.copy(alpha = 0.15f),
                                 "+"
                             )
+
                             delta < 0.0 && !isNonTestingPhase -> Triple(
                                 SignalRedOnTint,
                                 MaterialTheme.colorScheme.error.copy(alpha = 0.15f),
                                 "−"
                             )
+
                             delta < 0.0 -> Triple(
                                 MaterialTheme.colorScheme.onSurfaceVariant,
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 "−"
                             )
+
                             else -> Triple(
                                 MaterialTheme.colorScheme.onSurfaceVariant,
                                 MaterialTheme.colorScheme.surfaceVariant,
@@ -1787,7 +1836,11 @@ fun PostSessionFlashScreen(
                                     )
                                     Text(
                                         text = "$ldSign${
-                                            String.format(Locale.US, "%.1f", kotlin.math.abs(ld.deltaKg))
+                                            String.format(
+                                                Locale.US,
+                                                "%.1f",
+                                                kotlin.math.abs(ld.deltaKg)
+                                            )
                                         }",
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = DataFontFamily,
@@ -1850,7 +1903,9 @@ fun PostSessionFlashScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = { showAdvanceConfirm = true },
-                            modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(SecondaryActionHeight),
                             shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -1859,7 +1914,11 @@ fun PostSessionFlashScreen(
                         ) {
                             Text(
                                 text = if (activePeriodization.isLastWeekInBlock) {
-                                    "START ${activePeriodization.nextBlockType.displayName.uppercase(Locale.US)}"
+                                    "START ${
+                                        activePeriodization.nextBlockType.displayName.uppercase(
+                                            Locale.US
+                                        )
+                                    }"
                                 } else {
                                     "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}"
                                 },
@@ -1882,6 +1941,7 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
                     isToday -> IndustrialSectionCard {
                         Text(
                             "Status",
@@ -1904,6 +1964,7 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
                     else -> IndustrialSectionCard {
                         Text(
                             "Status",
@@ -2030,7 +2091,6 @@ private fun KpiBlock(
         }
     }
 }
-
 
 
 @OptIn(ExperimentalMaterial3Api::class)

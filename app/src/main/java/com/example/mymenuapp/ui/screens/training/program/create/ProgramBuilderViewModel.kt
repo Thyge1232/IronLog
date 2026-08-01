@@ -46,6 +46,16 @@ import kotlin.math.roundToInt
 // ─── TEMP ID GENERATOR ──────────────────────────────────────────────────────
 private val tempIdCounter = AtomicLong(-1L)
 fun generateTempId(): Long = tempIdCounter.getAndDecrement()
+private const val UNDO_LIMIT = 25
+private data class ProgramSnapshot(
+    val days: ImmutableList<WorkoutDayDraft>,
+    val programName: String,
+    val autoSyncTargets: Boolean,
+    val blockType: BlockType,
+    val weekInBlock: Int,
+    val progressionScheme: String
+)
+data class BuilderSnackbar(val message: String, val withUndo: Boolean = false)
 
 // ─── UI STATE ───────────────────────────────────────────────────────────────
 data class ProgramBuilderUiState(
@@ -67,7 +77,8 @@ data class ProgramBuilderUiState(
     val lastSavedText: String = "",
     val currentWeek: Int = 1,
     val weekInBlock: Int = 1,
-    val autoSyncTargets: Boolean = false
+    val autoSyncTargets: Boolean = false,
+    val showAutoSyncSheet: Boolean = false
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
 }
@@ -117,8 +128,8 @@ class ProgramBuilderViewModel @Inject constructor(
     private val _deleteConfirmDayId = MutableStateFlow<Long?>(null)
     val deleteConfirmDayId: StateFlow<Long?> = _deleteConfirmDayId.asStateFlow()
 
+
     private var autoSaveJob: Job? = null
-    private var lastDeletedExercise: Pair<Long, ExerciseSlotDraft>? = null
 
     // ✅ FIX 4: Mutex forhindrer race mellem triggerAutoSave() og saveProgramFinal()
     private val saveMutex = Mutex()
@@ -131,9 +142,44 @@ class ProgramBuilderViewModel @Inject constructor(
 
     val jsonParser: Json = json
 
-    // ✅ FIX: Eksponer snackbarEvent public (var kun private før)
-    private val _snackbarEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    // Efter:
+    private val _snackbarEvent = MutableSharedFlow<BuilderSnackbar>(extraBufferCapacity = 1)
     val snackbarEvent = _snackbarEvent.asSharedFlow()
+
+    // ─── UNDO (audit #1) — full-state snapshot stack, push on commit, never per keystroke ───
+    private val undoStack = ArrayDeque<ProgramSnapshot>()
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+    private var nameEditOpen = false
+    private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
+        days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
+        blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme
+    )
+    private fun pushUndo() {
+        val snap = snapshotOf(_uiState.value)
+        if (undoStack.lastOrNull() == snap) return          // coalesce no-op re-entry
+        undoStack.addLast(snap)
+        while (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        _canUndo.value = true
+    }
+    private fun finalizeUndo() {                            // drop snapshot if edit changed nothing
+        if (undoStack.isNotEmpty() && undoStack.last() == snapshotOf(_uiState.value)) undoStack.removeLast()
+        _canUndo.value = undoStack.isNotEmpty()
+    }
+    fun undo() {
+        val snap = undoStack.removeLastOrNull() ?: return
+        _canUndo.value = undoStack.isNotEmpty()
+        _uiState.update {
+            it.copy(
+                days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
+                blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
+            )
+        }
+    }
+    fun onNameEditEnd() { if (nameEditOpen) { nameEditOpen = false; finalizeUndo() } }
+    private fun clearUndo() { undoStack.clear(); _canUndo.value = false; nameEditOpen = false }
 
     // ─── RESET ──────────────────────────────────────────────────────────────
     fun resetForNewProgram() {
@@ -259,13 +305,21 @@ class ProgramBuilderViewModel @Inject constructor(
 
     // ─── CELL TAP / NUMPAD ──────────────────────────────────────────────────
     fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
-        // ✅ isFirstKeystroke = true (default): Første tastetryk erstatter cellens værdi
+        finalizeUndo()   // close prior cell/name edit (pop if it was a no-op)
+        pushUndo()       // before-snapshot for this cell edit (catches numpad keystrokes)
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
     }
 
     fun onToggleAutoSync(enabled: Boolean) {
         _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
         triggerAutoSave()
+    }
+
+    fun onAutoSyncEditClick() {
+        _uiState.update { it.copy(showAutoSyncSheet = true) }
+    }
+    fun onAutoSyncDismiss() {
+        _uiState.update { it.copy(showAutoSyncSheet = false) }
     }
 
     fun onNumpadInput(value: String) {
@@ -339,11 +393,13 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun onNumpadDone() {
+        finalizeUndo()
         _uiState.update { it.copy(activeInput = null) }
     }
 
     fun onNumpadNext() {
         val current = _uiState.value.activeInput ?: return
+        pushUndo()       // boundary: undo steps field-by-field across NEXT
         val fields = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
         val nextIndex = (fields.indexOf(current.field) + 1) % fields.size
         _uiState.update {
@@ -603,6 +659,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     // ─── PROGRAM NAME / DAYS ────────────────────────────────────────────────
     fun onProgramNameChange(newName: String) {
+        if (!nameEditOpen) { pushUndo(); nameEditOpen = true }
         _uiState.update {
             it.copy(
                 programName = newName,
@@ -658,7 +715,7 @@ class ProgramBuilderViewModel @Inject constructor(
     fun removeExerciseFromDay(dayId: Long, slotId: Long) {
         val slot = _uiState.value.days.find { it.id == dayId }
             ?.exercises?.find { it.id == slotId } ?: return
-        lastDeletedExercise = Pair(dayId, slot)
+        pushUndo()
         _uiState.update { state ->
             state.copy(
                 days = state.days.map { day ->
@@ -669,7 +726,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 isDirty = true
             )
         }
-        viewModelScope.launch { _snackbarEvent.emit("Deleted: ${slot.exerciseName}") }
+        viewModelScope.launch { _snackbarEvent.emit(BuilderSnackbar("Deleted: ${slot.exerciseName}", withUndo = true)) }
         triggerAutoSave()
     }
 

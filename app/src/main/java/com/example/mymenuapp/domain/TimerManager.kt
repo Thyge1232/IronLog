@@ -7,10 +7,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -31,6 +34,14 @@ class TimerManager @Inject constructor(
     val deadline: Long get() = deadlineElapsedMs.get()
     private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
     val onTimerFinished = _onTimerFinished.receiveAsFlow()
+
+    private val _screenMounted = MutableStateFlow(false)
+    private val _activityVisible = MutableStateFlow(false)
+    val appInForeground: StateFlow<Boolean> =
+        combine(_screenMounted, _activityVisible) { mounted, visible -> mounted && visible }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+    fun setScreenMounted(mounted: Boolean) { _screenMounted.value = mounted }
+    fun setActivityVisible(visible: Boolean) { _activityVisible.value = visible }
     private val deadlineElapsedMs = AtomicLong(0L)
 
     init {

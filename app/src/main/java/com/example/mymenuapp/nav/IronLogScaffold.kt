@@ -2,12 +2,6 @@ package com.example.mymenuapp.nav
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,17 +13,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -53,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +63,8 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.util.Locale
@@ -98,12 +91,10 @@ fun IronLogScaffold(navController: NavHostController) {
         hiltViewModel<WorkoutSessionViewModel>(it)
     }
 
-    val onTimerDurationSelected = remember(logViewModel) {
-        { seconds: Int -> logViewModel?.startRestTimer(seconds) ?: Unit }
-    }
     val onTimerAdd30 = remember(logViewModel) {
         { logViewModel?.timerManager?.addTime(30) ?: Unit }
     }
+
     val onTimerSkip = remember(logViewModel) {
         { logViewModel?.timerManager?.skipTimer() ?: Unit }
     }
@@ -349,9 +340,9 @@ fun IronLogScaffold(navController: NavHostController) {
             Column {
                 AnimatedVisibility(visible = timerBarVisible) {
                     RestTimerBar(
-                        timerState = timerState,
-                        onDurationSelected = onTimerDurationSelected,
-                        onAdd30s = onTimerAdd30,
+                        secondsRemaining = timerState.secondsRemaining,
+                        onSub30 = { logViewModel?.timerManager?.addTime(-30) ?: Unit },
+                        onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
                         applyNavigationPadding = !showBottomBar
                     )
@@ -418,124 +409,101 @@ fun IronLogScaffold(navController: NavHostController) {
 }
 
 
+
 @Composable
 private fun RestTimerBar(
-    timerState: TimerState,
-    onDurationSelected: (Int) -> Unit,
-    onAdd30s: () -> Unit,
+    secondsRemaining: Int,
+    onSub30: () -> Unit,
+    onAdd30: () -> Unit,
     onSkip: () -> Unit,
-    applyNavigationPadding: Boolean
+    applyNavigationPadding: Boolean = false
 ) {
-    val seconds = timerState.secondsRemaining.coerceAtLeast(0)
-    val displayText = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
-    var showMenu by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val mm = secondsRemaining / 60
+    val ss = secondsRemaining % 60
+    val timeText = String.format(Locale.US, "%d:%02d", mm, ss)
+
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SecondaryActionHeight)
+                .padding(horizontal = ScreenPadding),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val infinite = rememberInfiniteTransition(label = "restPulse")
-            val scale by infinite.animateFloat(
-                initialValue = 1f, targetValue = 1.4f,
-                animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
-                label = "restPulseScale"
+            Icon(
+                imageVector = Icons.Outlined.Timer,
+                contentDescription = "Rest timer",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
             )
-            Box(
-                Modifier.size(10.dp)
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-            )
-            Spacer(Modifier.width(12.dp))
             Text(
-                text = "REST",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = displayText,
-                style = MaterialTheme.typography.headlineSmall.copy(
+                text = timeText,
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
                 ),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 1
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(min = 52.dp)
             )
             Spacer(Modifier.weight(1f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            Icons.Default.Timer,
-                            contentDescription = "Change rest duration",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        listOf(60, 90, 120, 180).forEach { sec ->
-                            DropdownMenuItem(
-                                text = { Text("${sec}s") },
-                                onClick = { onDurationSelected(sec); showMenu = false }
-                            )
-                        }
-                    }
+            // Owner override (compact): ±30s = 48dp height (was audit §1 56dp). 48dp is the
+            // WCAG-2.2-enhanced / K14 system floor, so touch-targets stay conformant while
+            // the bar collapses to a single line. Named override, not a silent K14 change.
+            CompactTimerButton(
+                label = "−30",
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSub30()
                 }
-                Surface(
-                    onClick = onAdd30s,
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 10.dp)
-                    ) {
-                        Text(
-                            text = "+30s",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
+            )
+            CompactTimerButton(
+                label = "+30",
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onAdd30()
                 }
-                Surface(
-                    onClick = onSkip,
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp)
-                    ) {
-                        Text(
-                            text = "SKIP",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Icon(
-                            imageVector = Icons.Default.SkipNext,
-                            contentDescription = "Skip rest",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+            )
+            CompactTimerButton(
+                label = "Skip",
+                secondary = true,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSkip()
                 }
-            }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactTimerButton(
+    label: String,
+    onClick: () -> Unit,
+    secondary: Boolean = false
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (secondary) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.height(48.dp).widthIn(min = 48.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 10.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (secondary) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
     }
 }

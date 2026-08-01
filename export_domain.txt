@@ -150,7 +150,10 @@ object AnalyticsCalculator {
             topLiftName = topLiftName,
             topLiftDelta = topLiftDelta,
             totalCompletedSets = totalCompletedSets,
-            hasRpeData = totalCompletedManualSets > 0,
+            // True only when at least one completed manual set carries an RPE — a
+            // session with logged sets but zero RPE has no RPE data to report, so the
+            // KPI shows "—" instead of a misleading "0% / exact target RPE".
+            hasRpeData = rpeDeviationSamples > 0,
             avgSignedRpeDeviation = avgSignedRpeDeviation,
             liftDeltas = liftDeltasAcc,
             previousSessionTonnage = previousSessionTonnage,
@@ -641,6 +644,14 @@ class TimerManager @Inject constructor(
     val deadline: Long get() = deadlineElapsedMs.get()
     private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
     val onTimerFinished = _onTimerFinished.receiveAsFlow()
+
+    private val _screenMounted = MutableStateFlow(false)
+    private val _activityVisible = MutableStateFlow(false)
+    val appInForeground: StateFlow<Boolean> =
+        combine(_screenMounted, _activityVisible) { mounted, visible -> mounted && visible }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+    fun setScreenMounted(mounted: Boolean) { _screenMounted.value = mounted }
+    fun setActivityVisible(visible: Boolean) { _activityVisible.value = visible }
     private val deadlineElapsedMs = AtomicLong(0L)
 
     init {

@@ -22,7 +22,8 @@ data class ProgramTemplate(
     val progressionScheme: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "auto_sync_targets", defaultValue = "0")
-    val autoSyncTargets: Boolean = false
+    val autoSyncTargets: Boolean = false,
+
 
 )
 @Serializable

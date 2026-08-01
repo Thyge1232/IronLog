@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,8 +33,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
@@ -84,6 +88,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -218,9 +223,11 @@ fun ProgramBuilderScreen(
         }
     }
 
-    val haptic = LocalHapticFeedback.current
-    LaunchedEffect(Unit) {
-        viewModel.invalidInputEvent.collect {
+            val haptic = LocalHapticFeedback.current
+            val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+            BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
+            LaunchedEffect(Unit) {
+                viewModel.invalidInputEvent.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
@@ -244,8 +251,16 @@ fun ProgramBuilderScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.snackbarEvent.collect { message ->
-            snackbarHostState.showSnackbar(message)
+        viewModel.snackbarEvent.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.withUndo) "UNDO" else null,
+                duration = if (event.withUndo) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (event.withUndo && result == SnackbarResult.ActionPerformed) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.undo()
+            }
         }
     }
 
@@ -278,14 +293,11 @@ fun ProgramBuilderScreen(
             text = { Text("You have unsaved changes. Are you sure you want to leave?") },
             confirmButton = {
                 TextButton(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     viewModel.confirmDiscard()
                     onBack()
                 }) {
-                    Text(
-                        "DISCARD",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("DISCARD", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -330,6 +342,21 @@ fun ProgramBuilderScreen(
                 subtitle = topSubtitle,
                 onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() },
                 actions = {
+                    if (canUndo) {
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.undo()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = "Undo",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     Button(
                         onClick = { viewModel.saveProgramFinal() },
                         enabled = uiState.canSave && !uiState.isSaving,
@@ -401,11 +428,12 @@ fun ProgramBuilderScreen(
                                     else MaterialTheme.colorScheme.onBackground
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() }
                             )
                             if (isNameError) {
-                                Text(
-                                    text = "Program name required",
+                                Text(text = "Program name required",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(top = 4.dp)
@@ -424,7 +452,9 @@ fun ProgramBuilderScreen(
                                 onValueChange = viewModel::onProgramNameChange,
                                 placeholder = { Text("e.g. Push Pull Legs 4-Day") },
                                 textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() },
                                 isError = isNameError
                             )
                             if (isNameError) {
@@ -439,7 +469,13 @@ fun ProgramBuilderScreen(
                     }
                 }
                 // 2. COMMAND CENTER (Konsolideret til én Surface)
-                item(key = "periodization_chips") {
+                // Efter: ProgramBuilderScreen.kt — ét kort, to rækker (period + auto-sync)
+                // 2. PROGRAM CONFIG — periodization + auto-sync flettet til ét kort.
+                // Hierarki-kompression: én "program-adfærd"-sektion i stedet for to
+                // kort der konkurrerer med indholdet. Ingen ny overflade, ingen ny
+                // state. Row 1 = period (klikbar → edit-sheet); Row 2 = auto-sync
+                // (Switch + kompakt label). Divider adskiller de to funktioner.
+                item(key = "program_config") {
                     val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
                     val blockShortCode = when (uiState.blockType) {
                         BlockType.ACCUMULATION -> "ACC"
@@ -448,15 +484,19 @@ fun ProgramBuilderScreen(
                         BlockType.DELOAD -> "DELOAD"
                     }
                     IndustrialSectionCard(
-                        onHeaderClick = { viewModel.onPeriodizationEditClick() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
-
                     ) {
+                        // Row 1 — periodization. heightIn = 48dp tap-target (gratis
+                        // P1-fix: den gamle Row var ~24dp høj = motorik-fejl).
+                        // onHeaderClick på cardet fjernet (K5): den var no-op fordi
+                        // title == null i IndustrialSectionCard; klikbarheden sad
+                        // allerede på den indre Row.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
                                 .clickable { viewModel.onPeriodizationEditClick() },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -499,42 +539,54 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                    }
-                }
-
-                // 3. AUTO-UPDATE WEIGHTS TOGGLE-KORT
-                item(key = "auto_sync_toggle") {
-                    IndustrialSectionCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
-                    ) {
+                        // Efter: samme sted
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        // Row 2 — auto-sync as STATUS (Vej A). The card face now renders the
+                        // current state as a pill and the whole row taps into a settings
+                        // sheet — the SAME tap-model as Row 1 (read status → tap → sheet),
+                        // which dissolves the "one card, two tap-models" Gestalt tension
+                        // (#3). The Switch (the control) moves into the sheet; the prose
+                        // explanation moves with it as Inter bodyMedium (#4: a sentence is
+                        // prose, never mono labelSmall). Leading Sync icon mirrors Row 1 so
+                        // the two rows' left edges align. No height change — heightIn(48dp)
+                        // already dominated the old two-line row.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { viewModel.onToggleAutoSync(!uiState.autoSyncTargets) },
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable { viewModel.onAutoSyncEditClick() },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Auto-update weights",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "Update program weights after each workout",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = uiState.autoSyncTargets,
-                                onCheckedChange = { enabled ->
-                                    viewModel.onToggleAutoSync(enabled)
-                                }
+                            Icon(
+                                imageVector = Icons.Default.Sync,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Auto-update weights",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            AutoSyncStatusPill(on = uiState.autoSyncTargets)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit auto-update",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
+
                     }
                 }
 
@@ -695,6 +747,7 @@ fun ProgramBuilderScreen(
                 }
             }
 
+            // Efter: samme sted
             // 5. PERIODIZATION SHEET
             if (uiState.showPeriodizationSheet) {
                 ProgramPeriodizationSheet(
@@ -710,7 +763,13 @@ fun ProgramBuilderScreen(
                     onSave = { blockType, scheme, week ->
                         viewModel.updatePeriodization(blockType, scheme, week)
                     }
-
+                )
+            }
+            if (uiState.showAutoSyncSheet) {
+                AutoSyncSettingsSheet(
+                    enabled = uiState.autoSyncTargets,
+                    onToggle = viewModel::onToggleAutoSync,
+                    onDismiss = viewModel::onAutoSyncDismiss
                 )
             }
 
@@ -758,8 +817,7 @@ private fun dayHeaderIndex(
 ): Int {
     var index = 0
     index++ // program_name_input
-    index++ // periodization_chips
-    index++ // auto_sync_toggle
+    index++ // program_config (periodization + auto-sync flettet til ét item)
     days.forEachIndexed { i, day ->
         if (i > 0) index++ // Medregner day_spacer_${day.id} item
         if (day.id == targetDayId) return index
@@ -1678,3 +1736,106 @@ private fun PreviewRow(
     }
 }
 
+// Efter: tilføj i bunden af ProgramBuilderScreen.kt
+// Vej A status pill. ON mirrors the ProgramRow ACTIVE badge (primaryContainer /
+// onPrimaryContainer) — primary is NOT a signal colour (K12), so this carries
+// "active/enabled" without stealing green from progress/PR semantics. OFF is the
+// receded surfaceVariant tier. Both states stay visible (no invisible state).
+// "ON"/"OFF" is a status CODE (like "ACTIVE"/"INT"), so labelSmall mono here is
+// the correct badge convention — NOT the #4 prose violation, which was a full
+// explanatory sentence set in mono on the face.
+@Composable
+private fun AutoSyncStatusPill(on: Boolean) {
+    val bg = if (on) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(color = bg, shape = RoundedCornerShape(50)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(fg, RoundedCornerShape(50))
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = if (on) "ON" else "OFF",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = fg
+            )
+        }
+    }
+}
+
+// Vej A settings sheet. Header-X follows the app's N2 sheet idiom
+// (MuscleTargetEditorSheet / ExerciseNotesSheet). The prose explanation is Inter
+// bodyMedium — the correct home for the sentence that previously sat on the card
+// face in mono (#4). bodySmall is deliberately NOT used: this theme leaves it on
+// M3-default Roboto, not Inter (see K13 note already in this file).
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutoSyncSettingsSheet(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Auto-Update Weights",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(24.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Update weights after each workout",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                Switch(checked = enabled, onCheckedChange = onToggle)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}

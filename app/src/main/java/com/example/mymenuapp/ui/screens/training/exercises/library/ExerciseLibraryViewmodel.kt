@@ -34,7 +34,7 @@ sealed interface ExerciseListItem {
         val groupKey: String,
         val name: String,
         val equipment: EquipmentType?,
-        val variants: List<ExerciseWithMeta> // sorted by brand
+        val variants: List<ExerciseWithMeta>
     ) : ExerciseListItem {
         override val sortKey: String get() = name
     }
@@ -46,22 +46,26 @@ data class ExerciseLibraryUiState(
     val isLoading: Boolean = true,
     val filterMuscle: MuscleGroup? = null,
     val filterEquipmentType: EquipmentType? = null,
-    val favoriteIds: Set<Long> = emptySet()   // P4-13
+    val filterFavoritesOnly: Boolean = false,
+    val favoriteIds: Set<Long> = emptySet(),
+    val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap(),
+    val activeBrandPickerGroup: ExerciseListItem.VariantGroup? = null
 )
 
 @HiltViewModel
 class ExerciseLibraryViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
-    private val userPrefsRepository: UserPreferencesRepository   // P4-13
+    private val userPrefsRepository: UserPreferencesRepository
 ) : ViewModel() {
-    private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())   // P4-13
 
-
+    private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+    private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val _filterMuscle = MutableStateFlow<MuscleGroup?>(null)
     private val _filterEquipmentType = MutableStateFlow<EquipmentType?>(null)
+    private val _filterFavoritesOnly = MutableStateFlow(false)
 
     private val _selectionMode = MutableStateFlow(false)
     val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
@@ -72,28 +76,20 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _deleteConfirmId = MutableStateFlow<Long?>(null)
     val deleteConfirmId: StateFlow<Long?> = _deleteConfirmId.asStateFlow()
 
-    private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+    private val _hasInitialLoadCompleted = MutableStateFlow(false)
+    private val _activeBrandPickerGroup = MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
+    val activeBrandPickerGroup: StateFlow<ExerciseListItem.VariantGroup?> = _activeBrandPickerGroup.asStateFlow()
 
-    private val _expandedGroupKey = MutableStateFlow<String?>(null)  // NEW: single-expanded, mirrors U18
-    val expandedGroupKey: StateFlow<String?> = _expandedGroupKey.asStateFlow()
-
-    fun toggleGroupExpanded(groupKey: String) {
-        _expandedGroupKey.update { current -> if (current == groupKey) null else groupKey }
-    }
+    // ID #11: State for øvelses-muligheder Bottom Sheet
+    private val _activeOptionsExercise = MutableStateFlow<ExerciseWithMeta?>(null)
+    val activeOptionsExercise: StateFlow<ExerciseWithMeta?> = _activeOptionsExercise.asStateFlow()
 
     init {
-        viewModelScope.launch {   // P4-13
+        viewModelScope.launch {
             userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
         }
+        loadExercises()
     }
-    fun toggleFavorite(id: Long) {   // P4-13
-        viewModelScope.launch { userPrefsRepository.toggleFavoriteExercise(id) }
-    }
-
-    // 🆕 BUG FIX: Eksplicit flag der først sættes efter Room har returneret data.
-    private val _hasInitialLoadCompleted = MutableStateFlow(false)
-
-
 
     fun loadExercises() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -107,70 +103,48 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
-    private val baseUiState: Flow<ExerciseLibraryUiState> = combine(
-        _allExercises, _searchQuery.debounce(300), _filterMuscle, _filterEquipmentType, _hasInitialLoadCompleted
-    ) { exercises, query, muscle, equip, hasLoaded ->
-        val filtered = exercises
-            .filter { meta ->
-                val matchesSearch = query.isBlank() || run {
-                    val q = query.trim()
-                    meta.exercise.name.contains(q, ignoreCase = true) ||
-                            meta.exercise.brand?.contains(q, ignoreCase = true) == true ||
-                            meta.exercise.equipment?.name?.contains(q, ignoreCase = true) == true
-                }
-                val matchesMuscle = muscle == null || meta.exercise.primaryMuscles.contains(muscle)
-                val matchesEquip = equip == null || meta.exercise.equipment == equip
-                matchesSearch && matchesMuscle && matchesEquip
-            }
-            .distinctBy { it.exercise.id }
-            .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-            .mapValues { (_, list) ->
-                // NEW (variant-fix): aggregate same name+equipment into one row. CPU cost runs on
-                // Dispatchers.Default via downstream flowOn — no separate dispatcher change needed.
-                list
-                    .groupBy { meta -> meta.exercise.name.trim().lowercase() to meta.exercise.equipment }
-                    .map { (key, variants) ->
-                        if (variants.size == 1) {
-                            ExerciseListItem.Single(variants.first())
-                        } else {
-                            ExerciseListItem.VariantGroup(
-                                groupKey = "${key.first}_${key.second?.name}",
-                                name = variants.first().exercise.name,
-                                equipment = key.second,
-                                variants = variants.sortedBy { it.exercise.brand ?: " " }
-                            )
-                        }
-                    }
-                    .sortedBy { it.sortKey }
-            }
-        ExerciseLibraryUiState(
-            groupedExercises = filtered, searchQuery = query,
-            filterMuscle = muscle, filterEquipmentType = equip, isLoading = !hasLoaded
-        )
+    fun toggleFavorite(id: Long) {
+        viewModelScope.launch { userPrefsRepository.toggleFavoriteExercise(id) }
     }
-    val uiState: StateFlow<ExerciseLibraryUiState> = baseUiState
-        .combine(_favoriteIds) { base, fav ->   // P4-13 + variant-fix: favorite-derived sort, K10-compliant (reads from fav SSOT, no duplicate flag stored)
-            val resorted = base.groupedExercises.mapValues { (_, items) ->
-                items.sortedWith(
-                    compareByDescending<ExerciseListItem> { item ->
-                        when (item) {
-                            is ExerciseListItem.Single -> item.meta.exercise.id in fav
-                            is ExerciseListItem.VariantGroup -> item.variants.any { it.exercise.id in fav }
-                        }
-                    }.thenBy { it.sortKey }
-                )
-            }
-            base.copy(groupedExercises = resorted, favoriteIds = fav)
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(
-            scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000),
-            initialValue = ExerciseLibraryUiState(isLoading = true)
-        )
+
+    fun setFavoritesOnlyFilter(enabled: Boolean) {
+        _filterFavoritesOnly.value = enabled
+    }
+
+    fun openBrandPicker(group: ExerciseListItem.VariantGroup) {
+        _activeBrandPickerGroup.value = group
+    }
+
+    fun closeBrandPicker() {
+        _activeBrandPickerGroup.value = null
+    }
+
+    fun openExerciseOptions(meta: ExerciseWithMeta) {
+        _activeOptionsExercise.value = meta
+    }
+
+    fun closeExerciseOptions() {
+        _activeOptionsExercise.value = null
+    }
 
     fun startSelectionWithItem(id: Long) {
         _selectionMode.value = true
         _selectedIds.update { it + id }
+    }
+
+    fun toggleSelectionMode(enabled: Boolean) {
+        _selectionMode.value = enabled
+        if (!enabled) _selectedIds.value = emptySet()
+    }
+
+    fun toggleExerciseSelection(id: Long, isSwapMode: Boolean = false) {
+        _selectedIds.update { current ->
+            when {
+                isSwapMode -> setOf(id)
+                id in current -> current - id
+                else -> current + id
+            }
+        }
     }
 
     fun requestDelete(exerciseId: Long) {
@@ -182,7 +156,7 @@ class ExerciseLibraryViewModel @Inject constructor(
         _deleteConfirmId.value = null
         viewModelScope.launch {
             exerciseRepository.softDeleteExercise(id)
-            loadExercises() // 🆕 BUG FIX: Genindlæs efter sletning for at opdatere UI med det samme
+            loadExercises()
         }
     }
 
@@ -202,18 +176,97 @@ class ExerciseLibraryViewModel @Inject constructor(
         _filterEquipmentType.value = equipment
     }
 
-    fun toggleSelectionMode(enabled: Boolean) {
-        _selectionMode.value = enabled
-        if (!enabled) _selectedIds.value = emptySet()
+    private val baseUiState: Flow<ExerciseLibraryUiState> = combine(
+        _allExercises,
+        _searchQuery.debounce(300),
+        _filterMuscle,
+        _filterEquipmentType,
+        _hasInitialLoadCompleted
+    ) { exercises, query, muscle, equip, hasLoaded ->
+        val filtered = exercises
+            .filter { meta ->
+                val matchesSearch = query.isBlank() || run {
+                    val q = query.trim()
+                    meta.exercise.name.contains(q, ignoreCase = true) ||
+                            meta.exercise.brand?.contains(q, ignoreCase = true) == true ||
+                            meta.exercise.equipment?.name?.contains(q, ignoreCase = true) == true
+                }
+                val matchesMuscle = muscle == null || meta.exercise.primaryMuscles.contains(muscle)
+                val matchesEquip = equip == null || meta.exercise.equipment == equip
+                matchesSearch && matchesMuscle && matchesEquip
+            }
+            .distinctBy { it.exercise.id }
+            .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+            .mapValues { (_, list) ->
+                list
+                    .groupBy { meta -> meta.exercise.name.trim().lowercase() to meta.exercise.equipment }
+                    .map { (key, variants) ->
+                        if (variants.size == 1) {
+                            ExerciseListItem.Single(variants.first())
+                        } else {
+                            ExerciseListItem.VariantGroup(
+                                groupKey = "${key.first}_${key.second?.name}",
+                                name = variants.first().exercise.name,
+                                equipment = key.second,
+                                variants = variants.sortedBy { it.exercise.brand ?: " " }
+                            )
+                        }
+                    }
+                    .sortedBy { it.sortKey }
+            }
+
+        val totalExerciseCountByMuscle = exercises
+            .distinctBy { it.exercise.id }
+            .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+            .mapValues { (_, list) -> list.size }
+
+        ExerciseLibraryUiState(
+            groupedExercises = filtered,
+            searchQuery = query,
+            filterMuscle = muscle,
+            filterEquipmentType = equip,
+            isLoading = !hasLoaded,
+            totalExerciseCountByMuscle = totalExerciseCountByMuscle
+        )
     }
 
-    fun toggleExerciseSelection(id: Long, isSwapMode: Boolean = false) {
-        _selectedIds.update { current ->
-            when {
-                isSwapMode    -> setOf(id)
-                id in current -> current - id
-                else          -> current + id
-            }
+    val uiState: StateFlow<ExerciseLibraryUiState> = combine(
+        baseUiState,
+        _favoriteIds,
+        _filterFavoritesOnly
+    ) { base, fav, favOnly ->
+        var grouped = base.groupedExercises
+        if (favOnly) {
+            grouped = grouped.mapValues { (_, items) ->
+                items.filter { item ->
+                    when (item) {
+                        is ExerciseListItem.Single -> item.meta.exercise.id in fav
+                        is ExerciseListItem.VariantGroup -> item.variants.any { it.exercise.id in fav }
+                    }
+                }
+            }.filterValues { it.isNotEmpty() }
         }
+
+        val resorted = grouped.mapValues { (_, items) ->
+            items.sortedWith(
+                compareByDescending<ExerciseListItem> { item ->
+                    when (item) {
+                        is ExerciseListItem.Single -> item.meta.exercise.id in fav
+                        is ExerciseListItem.VariantGroup -> item.variants.any { it.exercise.id in fav }
+                    }
+                }.thenBy { it.sortKey }
+            )
+        }
+        base.copy(
+            groupedExercises = resorted,
+            favoriteIds = fav,
+            filterFavoritesOnly = favOnly
+        )
     }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ExerciseLibraryUiState(isLoading = true)
+        )
 }
