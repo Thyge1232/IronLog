@@ -242,10 +242,10 @@ fun ExerciseLibraryScreen(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
                     icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                    text = { Text("CREATE EXERCISE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold) },
+                    text = { Text("Create Exercise", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.height(PrimaryActionHeight)
+                    modifier = Modifier.height(SecondaryActionHeight)
                 )
             }
         }

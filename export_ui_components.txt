@@ -6,10 +6,9 @@
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\ChipColors.kt
-DEPENDENCIES: com.example.mymenuapp.ui.theme.ChipMinHeight
 ================================================================================
-// Efter (korrigeret)
 package com.example.mymenuapp.ui.components
+
 
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
@@ -30,24 +29,19 @@ internal fun IronLogFilterChip(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
-    val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (multiSelect) {
-        {
-            if (selected) {
-                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
-            } else {
-                Box(
-                    Modifier
-                        .size(18.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                )
-            }
-        }
+    val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected) {
+        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
     } else null
 
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = label,
+        label = {
+            // #ID 8: Tvinger 100% vertikal midter-justering af tekst-labelen
+            Box(contentAlignment = Alignment.Center) {
+                label()
+            }
+        },
         modifier = modifier,
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
@@ -64,6 +58,40 @@ internal fun ironLogAssistChipColors(): ChipColors =
         labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         trailingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
+
+@Composable
+internal fun IronLogRemovableChip(
+    label: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    subLabel: String? = null
+) {
+    IronLogFilterChip(
+        selected = true,
+        onClick = onRemove,
+        modifier = modifier,
+        label = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = label)
+                if (!subLabel.isNullOrEmpty()) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = subLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                    )
+                }
+            }
+        },
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Remove $label",
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    )
+}
 
 
 ================================================================================

@@ -68,6 +68,18 @@ fun TrainingProgramNavHost(
                 },
                 onCreateNewProgram = {
                     navController.navigate(Screen.ProgramOverview(programId = -1L))
+                },
+                onStartWorkout = { programId ->
+                    runCatching {
+                        navController.getBackStackEntry<Screen.WorkoutUnified>()
+                    }.getOrNull()?.savedStateHandle?.set("selected_program_id", programId)
+                    navController.navigate(Screen.WorkoutUnified) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 }
             )
         }

@@ -31,8 +31,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -62,11 +62,15 @@ import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 val brandPresets = listOf(
     "Hammer Strength", "Watson", "Gym80",
@@ -87,6 +91,12 @@ fun EditExerciseScreen(
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    val zone = remember { ZoneId.systemDefault() }
+    val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
+    var brandExpanded by remember { mutableStateOf(false) }
+    val filteredBrands = remember(uiState.brand) {
+        brandPresets.filter { it.contains(uiState.brand.trim(), ignoreCase = true) }
+    }
 
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
@@ -236,11 +246,7 @@ fun EditExerciseScreen(
                                 IronLogFilterChip(
                                     selected = isSelected,
                                     onClick = { viewModel.setPrimaryMuscle(muscle) },
-                                    modifier = Modifier.heightIn(min = 56.dp), // #ID 1: 56dp berøringsflade for muskelvalg
-                                    leadingIcon = if (isSelected) {
-                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                                    } else null,
-                                    label = { Text(label, style = MaterialTheme.typography.bodyLarge) }
+                                    label = { Text(label) }
                                 )
                             }
                         }
@@ -271,12 +277,8 @@ fun EditExerciseScreen(
                                         modifier = Modifier.padding(end = 4.dp)
                                     )
                                 }
-                                Icon(
-                                    imageVector = if (secondaryExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (secondaryExpanded) "Collapse" else "Expand",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                RowChevron(expanded = secondaryExpanded)
+
                             }
                         }
                     ) {
@@ -294,10 +296,7 @@ fun EditExerciseScreen(
                                         IronLogFilterChip(
                                             selected = isSelected,
                                             onClick = { viewModel.toggleSecondaryMuscle(muscle) },
-                                            multiSelect = false, // #ID 5: Uvalgt viser KUN tekst uden [ ] omrids; valgt viser ✓ ikon
-                                            leadingIcon = if (isSelected) {
-                                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                                            } else null,
+                                            multiSelect = true,
                                             label = { Text(label) }
                                         )
                                     }
@@ -308,6 +307,7 @@ fun EditExerciseScreen(
                 }
 
                 // 4. EQUIPMENT (Valgfri)
+// 4. EQUIPMENT (Valgfri)
                 item(key = "equipment") {
                     IndustrialSectionCard(title = "Equipment (optional)") {
                         FlowRow(
@@ -321,10 +321,7 @@ fun EditExerciseScreen(
                                     .replaceFirstChar { it.uppercase() }
                                 IronLogFilterChip(
                                     selected = isSelected,
-                                    onClick = { viewModel.setEquipment(equip) },
-                                    leadingIcon = if (isSelected) {
-                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                                    } else null,
+                                    onClick = { viewModel.setEquipment(equip) }, // antag at der er en setEquipment
                                     label = { Text(label) }
                                 )
                             }
@@ -352,7 +349,7 @@ fun EditExerciseScreen(
                                     modifier = Modifier.padding(top = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    // #ID 10: Anchor Box løser vertikalt overlap og lader inputfelt + pil være 100% synligt
+                                    // ---- BRAND (ny spinner) ----
                                     Column {
                                         Text(
                                             "Brand",
@@ -363,50 +360,68 @@ fun EditExerciseScreen(
                                         Spacer(Modifier.height(6.dp))
 
                                         var brandExpanded by remember { mutableStateOf(false) }
-                                        val filteredBrands = remember(uiState.brand) {
-                                            brandPresets.filter {
-                                                it.contains(uiState.brand.trim(), ignoreCase = true)
+
+                                        OutlinedButton(
+                                            onClick = { brandExpanded = true },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = MaterialTheme.shapes.small
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = uiState.brand.ifBlank { "Vælg brand..." },
+                                                    color = if (uiState.brand.isBlank())
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    else
+                                                        MaterialTheme.colorScheme.onSurface,
+                                                    style = MaterialTheme.typography.bodyLarge
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                                    contentDescription = "Åbn brand-liste",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
 
-                                        Box(modifier = Modifier.fillMaxWidth()) {
-                                            IronLogTextField(
-                                                value = uiState.brand,
-                                                onValueChange = {
-                                                    viewModel.setBrand(it)
-                                                    brandExpanded = true
+                                        DropdownMenu(
+                                            expanded = brandExpanded,
+                                            onDismissRequest = { brandExpanded = false },
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.85f)
+                                                .heightIn(max = 240.dp)
+                                        ) {
+                                            // Nulstil (fjern brand)
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        "Ingen (fjern brand)",
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.error
+                                                    )
                                                 },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                placeholder = { Text("Select preset or type custom brand...") },
-                                                trailingIcon = {
-                                                    IconButton(onClick = { brandExpanded = !brandExpanded }) {
-                                                        Icon(
-                                                            imageVector = if (brandExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                                            contentDescription = "Toggle brand presets"
-                                                        )
-                                                    }
+                                                onClick = {
+                                                    viewModel.setBrand("")
+                                                    brandExpanded = false
                                                 }
                                             )
-                                            DropdownMenu(
-                                                expanded = brandExpanded && filteredBrands.isNotEmpty(),
-                                                onDismissRequest = { brandExpanded = false },
-                                                modifier = Modifier
-                                                    .fillMaxWidth(0.85f)
-                                                    .heightIn(max = 240.dp)
-                                            ) {
-                                                filteredBrands.forEach { brand ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(brand, style = MaterialTheme.typography.bodyLarge) },
-                                                        onClick = {
-                                                            viewModel.setBrand(brand)
-                                                            brandExpanded = false
-                                                        }
-                                                    )
-                                                }
+                                            // Alle foruddefinerede brands
+                                            brandPresets.forEach { brand ->
+                                                DropdownMenuItem(
+                                                    text = { Text(brand, style = MaterialTheme.typography.bodyLarge) },
+                                                    onClick = {
+                                                        viewModel.setBrand(brand)
+                                                        brandExpanded = false
+                                                    }
+                                                )
                                             }
                                         }
                                     }
 
+                                    // ---- INCREMENT ----
                                     Column {
                                         Text(
                                             "Preferred Increment (kg)",

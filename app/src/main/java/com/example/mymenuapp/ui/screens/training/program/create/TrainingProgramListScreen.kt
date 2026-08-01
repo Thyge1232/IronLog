@@ -1,29 +1,36 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,7 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,6 +56,7 @@ import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -57,9 +67,9 @@ private fun formatRecency(lastTrainedDate: LocalDate?): String {
     return when {
         days <= 0L -> "Trained today"
         days == 1L -> "Last trained 1d ago"
-        days < 7L  -> "Last trained ${days}d ago"
+        days < 7L -> "Last trained ${days}d ago"
         days < 30L -> "Last trained ${days / 7}w ago"
-        else       -> "Last trained ${days / 30}mo ago"
+        else -> "Last trained ${days / 30}mo ago"
     }
 }
 
@@ -67,13 +77,14 @@ private fun formatRecency(lastTrainedDate: LocalDate?): String {
 @Composable
 fun TrainingProgramListScreen(
     onBack: () -> Unit,
-    onNavigateToProgramBuilder: (Long) -> Unit, // navigerer til ProgramBuilderScreen med programId
+    onNavigateToProgramBuilder: (Long) -> Unit,
     onCreateNewProgram: () -> Unit,
+    onStartWorkout: (Long) -> Unit,
     viewModel: TrainingProgramListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
@@ -81,7 +92,6 @@ fun TrainingProgramListScreen(
                 is TrainingProgramListEffect.ShowError -> {
                     snackbarHostState.showSnackbar(effect.message)
                 }
-
                 is TrainingProgramListEffect.NavigateToEdit -> {
                     onNavigateToProgramBuilder(effect.programId)
                 }
@@ -98,11 +108,7 @@ fun TrainingProgramListScreen(
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
                 }) {
-                    Text(
-                        "DELETE",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("DELETE", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -112,6 +118,7 @@ fun TrainingProgramListScreen(
             }
         )
     }
+
     if (uiState.showActivateConfirmForId != null) {
         val activateName = uiState.programs
             .find { it.program.id == uiState.showActivateConfirmForId }
@@ -126,11 +133,7 @@ fun TrainingProgramListScreen(
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
                 }) {
-                    Text(
-                        "ACTIVATE",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("ACTIVATE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -140,27 +143,48 @@ fun TrainingProgramListScreen(
             }
         )
     }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionColor = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.large
+                )
+            }
+        },
         topBar = {
             CompactIndustrialTopBar(
                 title = "MY PROGRAMS",
-                onBack = onBack,
-                actions = {
-                    Button(
-                        onClick = onCreateNewProgram,
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            "CREATE",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
+                onBack = onBack
+                // actions removed – CREATE now in FAB
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                expanded = true,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCreateNewProgram()
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                text = { Text("Create Program", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.height(SecondaryActionHeight)
             )
         }
     ) { innerPadding ->
@@ -189,32 +213,34 @@ fun TrainingProgramListScreen(
                             summary = summary,
                             onEdit = {
                                 viewModel.onEvent(
-                                    TrainingProgramListEvent.OnEditProgram(
-                                        summary.program.id
-                                    )
+                                    TrainingProgramListEvent.OnEditProgram(summary.program.id)
                                 )
                             },
                             onActivate = {
                                 viewModel.onEvent(
-                                    TrainingProgramListEvent.OnActivateProgram(
-                                        summary.program.id
-                                    )
+                                    TrainingProgramListEvent.OnActivateProgram(summary.program.id)
                                 )
                             },
                             onDelete = {
                                 viewModel.onEvent(
-                                    TrainingProgramListEvent.OnRequestDeleteProgram(
-                                        summary.program.id
-                                    )
+                                    TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
                                 )
-                            }
+                            },
+                            onStartWorkout = { programId -> onStartWorkout(programId) }
                         )
                     }
                 }
 
                 if (inactivePrograms.isNotEmpty()) {
+                    item(key = "section_divider") {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
                     stickyHeader(key = "inactive_header") {
-                        IronLogGroupHeader(uppercaseLabel = true, title = "INACTIVE")
+                        IronLogGroupHeader(uppercaseLabel = true, title = "ARCHIVE")
                     }
                     items(
                         items = inactivePrograms,
@@ -224,25 +250,20 @@ fun TrainingProgramListScreen(
                             summary = summary,
                             onEdit = {
                                 viewModel.onEvent(
-                                    TrainingProgramListEvent.OnEditProgram(
-                                        summary.program.id
-                                    )
+                                    TrainingProgramListEvent.OnEditProgram(summary.program.id)
                                 )
                             },
                             onActivate = {
                                 viewModel.onEvent(
-                                    TrainingProgramListEvent.OnActivateProgram(
-                                        summary.program.id
-                                    )
+                                    TrainingProgramListEvent.OnActivateProgram(summary.program.id)
                                 )
                             },
                             onDelete = {
                                 viewModel.onEvent(
-                                    TrainingProgramListEvent.OnRequestDeleteProgram(
-                                        summary.program.id
-                                    )
+                                    TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
                                 )
-                            }
+                            },
+                            onStartWorkout = { programId -> onStartWorkout(programId) }
                         )
                     }
                 }
@@ -251,43 +272,58 @@ fun TrainingProgramListScreen(
     }
 }
 
-
 @Composable
 fun ProgramRow(
     summary: ProgramSummary,
     onEdit: () -> Unit,
     onActivate: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onStartWorkout: (Long) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+
     IronLogRow(
         accentBar = summary.program.isActive,
         minHeight = 64.dp,
         onClick = onEdit,
         trailing = {
             Spacer(Modifier.width(8.dp))
-            if (!summary.program.isActive) {
-                RowTrailingIconButton(
-                    onClick = onActivate,
-                    icon = Icons.Default.PlayArrow,
-                    contentDescription = "Activate program",
-                    tint = MaterialTheme.colorScheme.primary
+            OutlinedButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (summary.program.isActive) {
+                        onStartWorkout(summary.program.id)
+                    } else {
+                        onActivate()
+                    }
+                },
+                modifier = Modifier.height(SecondaryActionHeight),
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = if (summary.program.isActive)
+                        MaterialTheme.colorScheme.primary
+                    else
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
                 )
-            } else {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Text(
-                        text = "ACTIVE",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (summary.program.isActive) "Continue" else "Activate",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
-            Box {                               // S4: anchor-Box + DropdownMenu flyttet med ind i slot
+            Spacer(Modifier.width(8.dp))
+            Box {
                 RowTrailingIconButton(
                     onClick = { menuExpanded = true },
                     icon = Icons.Default.MoreVert,
@@ -300,11 +336,7 @@ fun ProgramRow(
                     DropdownMenuItem(
                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                            Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
                         },
                         onClick = {
                             onDelete()
@@ -315,19 +347,12 @@ fun ProgramRow(
             }
         }
     ) {
-        // HERO vs ARCHIVE (SSOT, U26/K13): the active program is the one thing that
-        // matters right now → full Bold hero weight (it also carries accentBar + ACTIVE
-        // badge). Inactive programs are an archive → Medium weight, the same "receded"
-        // tier variant rows use, so a long INACTIVE list stops reading as a wall of
-        // equal-weight rows and the active card wins. bodyLarge==titleMedium at 16sp/24sp,
-        // so this is purely a weight demotion; structure/meta already sit on onSurfaceVariant.
         RowTitle(
             text = summary.program.name,
             maxLines = 2,
             fontWeight = if (summary.program.isActive) FontWeight.Bold else FontWeight.Medium
         )
         val structure = remember(summary.daysCount, summary.exerciseCount) {
-
             buildString {
                 append(summary.daysCount)
                 append(if (summary.daysCount == 1) " day" else " days")
@@ -340,6 +365,4 @@ fun ProgramRow(
         val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
         RowMeta(recency)
     }
-
 }
-

@@ -2,10 +2,14 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ChipColors
 import androidx.compose.material3.FilterChip
@@ -13,6 +17,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,3 +71,37 @@ internal fun ironLogAssistChipColors(): ChipColors =
         labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         trailingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
+
+@Composable
+internal fun IronLogRemovableChip(
+    label: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    subLabel: String? = null
+) {
+    IronLogFilterChip(
+        selected = true,
+        onClick = onRemove,
+        modifier = modifier,
+        label = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = label)
+                if (!subLabel.isNullOrEmpty()) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = subLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                    )
+                }
+            }
+        },
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Remove $label",
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    )
+}

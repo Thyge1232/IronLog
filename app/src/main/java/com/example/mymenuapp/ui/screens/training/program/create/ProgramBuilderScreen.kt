@@ -54,6 +54,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -357,27 +358,9 @@ fun ProgramBuilderScreen(
                             )
                         }
                     }
-                    Button(
-                        onClick = { viewModel.saveProgramFinal() },
-                        enabled = uiState.canSave && !uiState.isSaving,
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        if (uiState.isSaving) CircularProgressIndicator(
-                            Modifier.size(16.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
-                        )
-                        Text(
-                            "SAVE",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
                 }
             )
-        },
+                 },
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -391,6 +374,41 @@ fun ProgramBuilderScreen(
                     shape = MaterialTheme.shapes.large
                 )
             }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                text = {
+                    Text(
+                        if (uiState.isSaving) "SAVING…" else "SAVE PROGRAM",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                },
+                icon = {
+                    if (uiState.isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                },
+                onClick = {
+                    // Deaktiveret hvis betingelsen ikke er opfyldt
+                    if (!uiState.canSave || uiState.isSaving) return@ExtendedFloatingActionButton
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.saveProgramFinal()
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.height(SecondaryActionHeight)
+            )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
