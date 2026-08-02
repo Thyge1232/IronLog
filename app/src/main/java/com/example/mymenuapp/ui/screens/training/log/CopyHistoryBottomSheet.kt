@@ -177,7 +177,14 @@ private fun SessionRow(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                // #5-rest: row-as-target. Root Surface(onClick={isExpanded=!isExpanded}) gør hele
+                // rækken tappable med ripple over fuld bredde; ≥56dp sikres her. Den indre COPY-knap
+                // sidder i AnimatedVisibility-området og fanger selv sit tap (indre clickable vinder),
+                // så den kollapser ikke rækken når man kopierer.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {

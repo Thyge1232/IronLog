@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -43,6 +45,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -145,7 +149,19 @@ internal fun IronLogRow(
         RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
         RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
     }
-    // Efter: ui/components/IronLogRows.kt — IronLogRow body (korrekt struktur)
+// #4 (audit AC3): deterministisk pressed-state + haptik på klikbare rækker.
+// ripple() eksplicit (stol ikke på combinedClickable-default — audit observerede
+// fravær). Haptik = TextHandleMove (let tap-konvention, jf. nav/segment-taps);
+// LongPress forbliver reserveret til drag-start (U27). onLongClick får INGEN
+// haptik her (drag-haptik ejes af call-site's longPressDraggableHandle).
+    val haptic = LocalHapticFeedback.current
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val wrappedOnClick = onClick?.let { cb ->
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            cb()
+        }
+    }
     val isClickable = onClick != null || onLongClick != null
     Box {
         Row(
@@ -157,7 +173,9 @@ internal fun IronLogRow(
                 .then(
                     if (isClickable) {
                         Modifier.combinedClickable(
-                            onClick = { onClick?.invoke() },
+                            interactionSource = rowInteractionSource,
+                            indication = ripple(bounded = true),
+                            onClick = { wrappedOnClick?.invoke() },
                             onLongClick = onLongClick?.let { { it() } }
                         )
                     } else Modifier
@@ -181,6 +199,25 @@ internal fun IronLogRow(
     if (showDivider) {
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+// #2 (audit + K13): recency/status er PROSE ("Not started yet", "Last trained 2d
+// ago") → Inter, aldrig mono. RowMeta (DataFontFamily) forbliver til rene
+// data-strenge (vægt×reps, brand-tags) i log/builder. 12sp Inter Normal = svagere
+// vægt end RowSubtitle's Medium → relativt hierarki bevaret (K13). Farve
+// uændret onSurfaceVariant (≈8.8:1 på background — kontrast-AC allerede opfyldt).
+@Composable
+internal fun RowStatus(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 // ─── PRIMITIVE 2: IronLogGroupHeader ────────────────────────────────────────
@@ -428,7 +465,7 @@ internal fun RowProgressionTag(icon: ImageVector, label: String) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
         )
         Spacer(Modifier.width(4.dp))

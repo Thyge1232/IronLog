@@ -606,6 +606,53 @@ ORDER BY s.setNumber ASC
     suspend fun getSummaryStatsInRange(startDate: LocalDate, endDate: LocalDate): SummaryStats?
 
 
+    // app/src/main/java/com/example/mymenuapp/data/local/WorkoutDao.kt
+// Tilføj efter getPersonalRecordsForExercises:
+
+    data class BlockPR(
+        val exerciseId: Long,
+        val blockType: String,
+        val blockBest1RM: Double
+    )
+
+    @Query("""
+    SELECT
+        pe.exerciseId,
+        pw.blockType,
+        MAX(s.estimated1RM) as blockBest1RM
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId IN (:exerciseIds)
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND pe.isDeleted = 0
+    AND pw.blockType = :blockType
+    GROUP BY pe.exerciseId
+""")
+    suspend fun getBlockPRsForExercises(
+        exerciseIds: List<Long>,
+        blockType: String
+    ): List<BlockPR>
+
+    // Enkelt-øvelse variant (bruges i session-rapport)
+    @Query("""
+    SELECT MAX(s.estimated1RM)
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId = :exerciseId
+    AND s.isCompleted = 1
+    AND s.estimated1RM > 0
+    AND pe.isDeleted = 0
+    AND pw.blockType = :blockType
+""")
+    suspend fun getBlockPRForExercise(
+        exerciseId: Long,
+        blockType: String
+    ): Double?
+
+
     @Query("""
     SELECT MAX(s.estimated1RM)
     FROM set_inputs s

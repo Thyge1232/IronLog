@@ -1,7 +1,7 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 12
+# FILER: 13
 ################################################################################
 
 ================================================================================
@@ -106,6 +106,9 @@ fun CompactIndustrialTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    // #4 (audit): default = primary preserves every existing call-site (Log/Analytics/etc.).
+    // Builder passes neutral for its status subtitle. K27-compatible, not an SSOT rewrite.
+    subtitleColor: Color = MaterialTheme.colorScheme.primary,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -127,23 +130,14 @@ fun CompactIndustrialTopBar(
                         )
                     }
                 } else {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(4.dp),
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .padding(start = 12.dp, end = 4.dp)
                             .size(28.dp)
+                            .clearAndSetSemantics { contentDescription = "IronLog" }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "IL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontWeight = FontWeight.Black
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
+                        Text(text = "IL", style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -157,10 +151,7 @@ fun CompactIndustrialTopBar(
                         modifier = Modifier
                             .width(3.dp)
                             .height(24.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(1.5.dp)
-                            )
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.5.dp))
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -173,26 +164,24 @@ fun CompactIndustrialTopBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        // #4 (audit): subtitleColor-parameteren (default primary) bevarer alle
+                        // eksisterende call-sites; builder sender onSurfaceVariant.
                         if (subtitle != null) {
                             Text(
-                                text = subtitle,
+                                text = subtitle,          // ✓ smart-cast: String (non-null)
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = DataFontFamily,
                                     fontFeatureSettings = "tnum",
                                     lineHeight = 12.sp
                                 ),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = subtitleColor,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, content = actions)
             }
             HorizontalDivider(
                 thickness = 0.5.dp,
@@ -349,6 +338,26 @@ fun NumpadButton(
     }
 }
 
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\FadeEdges.kt
+================================================================================
+package com.example.mymenuapp.ui.components
+
+
+// K22 / U2 SSOT: scroll-aware horizontal edge fade. Flyttet hertil fra
+// ProgramBuilderScreen så builder + library deler én implementation.
+internal fun Modifier.scrollAwareFadeEdges(
+    color: Color, canScrollLeft: Boolean, canScrollRight: Boolean, fadeFraction: Float = 0.08f
+): Modifier = drawWithContent {
+    drawContent()
+    val w = size.width.toFloat()
+    val fadePx = w * fadeFraction
+    if (fadePx > 0f && canScrollLeft) drawRect(Brush.horizontalGradient(0f to color, 1f to Color.Transparent, startX = 0f, endX = fadePx))
+    if (fadePx > 0f && canScrollRight) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to color, startX = w - fadePx, endX = w))
+}
+internal fun Modifier.horizontalFadeEdges(color: Color, fadeFraction: Float = 0.08f): Modifier =
+    scrollAwareFadeEdges(color, canScrollLeft = true, canScrollRight = true, fadeFraction = fadeFraction)
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\FlowChipGroup.kt
@@ -770,7 +779,19 @@ internal fun IronLogRow(
         RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
         RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
     }
-    // Efter: ui/components/IronLogRows.kt — IronLogRow body (korrekt struktur)
+// #4 (audit AC3): deterministisk pressed-state + haptik på klikbare rækker.
+// ripple() eksplicit (stol ikke på combinedClickable-default — audit observerede
+// fravær). Haptik = TextHandleMove (let tap-konvention, jf. nav/segment-taps);
+// LongPress forbliver reserveret til drag-start (U27). onLongClick får INGEN
+// haptik her (drag-haptik ejes af call-site's longPressDraggableHandle).
+    val haptic = LocalHapticFeedback.current
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val wrappedOnClick = onClick?.let { cb ->
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            cb()
+        }
+    }
     val isClickable = onClick != null || onLongClick != null
     Box {
         Row(
@@ -782,7 +803,9 @@ internal fun IronLogRow(
                 .then(
                     if (isClickable) {
                         Modifier.combinedClickable(
-                            onClick = { onClick?.invoke() },
+                            interactionSource = rowInteractionSource,
+                            indication = ripple(bounded = true),
+                            onClick = { wrappedOnClick?.invoke() },
                             onLongClick = onLongClick?.let { { it() } }
                         )
                     } else Modifier
@@ -806,6 +829,25 @@ internal fun IronLogRow(
     if (showDivider) {
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+// #2 (audit + K13): recency/status er PROSE ("Not started yet", "Last trained 2d
+// ago") → Inter, aldrig mono. RowMeta (DataFontFamily) forbliver til rene
+// data-strenge (vægt×reps, brand-tags) i log/builder. 12sp Inter Normal = svagere
+// vægt end RowSubtitle's Medium → relativt hierarki bevaret (K13). Farve
+// uændret onSurfaceVariant (≈8.8:1 på background — kontrast-AC allerede opfyldt).
+@Composable
+internal fun RowStatus(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 // ─── PRIMITIVE 2: IronLogGroupHeader ────────────────────────────────────────
@@ -1053,7 +1095,7 @@ internal fun RowProgressionTag(icon: ImageVector, label: String) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
         )
         Spacer(Modifier.width(4.dp))
@@ -1090,7 +1132,9 @@ internal fun IronLogTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     minLines: Int = 1,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    emphasizedBorder: Boolean = false,   // #11: søg = primært anker → stærkere kant end formularfelter
+
 ) {
     OutlinedTextField(
         value = value,
@@ -1112,7 +1156,8 @@ internal fun IronLogTextField(
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             errorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            unfocusedBorderColor = if (emphasizedBorder) MaterialTheme.colorScheme.outline
+            else MaterialTheme.colorScheme.outlineVariant,
             errorBorderColor = MaterialTheme.colorScheme.error
         )
     )

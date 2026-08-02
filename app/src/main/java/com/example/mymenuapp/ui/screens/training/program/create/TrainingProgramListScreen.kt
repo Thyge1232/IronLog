@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +16,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,7 +25,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -41,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -52,10 +49,11 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
-import com.example.mymenuapp.ui.components.RowMeta
+import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
@@ -92,6 +90,7 @@ fun TrainingProgramListScreen(
                 is TrainingProgramListEffect.ShowError -> {
                     snackbarHostState.showSnackbar(effect.message)
                 }
+
                 is TrainingProgramListEffect.NavigateToEdit -> {
                     onNavigateToProgramBuilder(effect.programId)
                 }
@@ -108,7 +107,11 @@ fun TrainingProgramListScreen(
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
                 }) {
-                    Text("DELETE", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "DELETE",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -133,7 +136,11 @@ fun TrainingProgramListScreen(
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
                 }) {
-                    Text("ACTIVATE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(
+                        "ACTIVATE",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -181,9 +188,15 @@ fun TrainingProgramListScreen(
                         modifier = Modifier.size(20.dp)
                     )
                 },
-                text = { Text("Create Program", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                text = {
+                    Text(
+                        "Create Program",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.height(SecondaryActionHeight)
             )
         }
@@ -199,7 +212,7 @@ fun TrainingProgramListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 96.dp)   // #6: ≥88dp gulv; sidste række fri under FAB ved scroll-bund
             ) {
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {
@@ -289,40 +302,35 @@ fun ProgramRow(
         onClick = onEdit,
         trailing = {
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (summary.program.isActive) {
+            // #1: ACTIVE → skærmens eneste solide primary (north star). 56dp =
+            // PrimaryActionHeight (K14). ARCHIVE → ingen persistent knap (#3);
+            // Activate flyttet til overflow (≤2 tap + confirm-dialog = slip-beskyttelse).
+            if (summary.program.isActive) {
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onStartWorkout(summary.program.id)
-                    } else {
-                        onActivate()
-                    }
-                },
-                modifier = Modifier.height(SecondaryActionHeight),
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = if (summary.program.isActive)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
+                    },
+                    modifier = Modifier.height(PrimaryActionHeight),
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Continue",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    text = if (summary.program.isActive) "Continue" else "Activate",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
-            Spacer(Modifier.width(8.dp))
+            // #5: RowTrailingIconButton = 48dp hit-rect (allerede SSOT); glyph 20dp
+            // bevaret (K16 — afviger bevidst fra audit's 24dp, se bro).
             Box {
                 RowTrailingIconButton(
                     onClick = { menuExpanded = true },
@@ -333,10 +341,33 @@ fun ProgramRow(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
+                    if (!summary.program.isActive) {
+                        DropdownMenuItem(
+                            text = { Text("Activate") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onActivate()
+                            }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    }
                     DropdownMenuItem(
                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
-                            Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
                         },
                         onClick = {
                             onDelete()
@@ -363,6 +394,7 @@ fun ProgramRow(
         }
         RowSubtitle(structure)
         val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
-        RowMeta(recency)
+        RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
+
     }
 }

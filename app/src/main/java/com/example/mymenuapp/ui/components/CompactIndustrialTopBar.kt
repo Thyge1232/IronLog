@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,9 @@ fun CompactIndustrialTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    // #4 (audit): default = primary preserves every existing call-site (Log/Analytics/etc.).
+    // Builder passes neutral for its status subtitle. K27-compatible, not an SSOT rewrite.
+    subtitleColor: Color = MaterialTheme.colorScheme.primary,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -56,23 +62,14 @@ fun CompactIndustrialTopBar(
                         )
                     }
                 } else {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(4.dp),
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .padding(start = 12.dp, end = 4.dp)
                             .size(28.dp)
+                            .clearAndSetSemantics { contentDescription = "IronLog" }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "IL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontWeight = FontWeight.Black
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
+                        Text(text = "IL", style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -86,10 +83,7 @@ fun CompactIndustrialTopBar(
                         modifier = Modifier
                             .width(3.dp)
                             .height(24.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(1.5.dp)
-                            )
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.5.dp))
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -102,26 +96,24 @@ fun CompactIndustrialTopBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        // #4 (audit): subtitleColor-parameteren (default primary) bevarer alle
+                        // eksisterende call-sites; builder sender onSurfaceVariant.
                         if (subtitle != null) {
                             Text(
-                                text = subtitle,
+                                text = subtitle,          // ✓ smart-cast: String (non-null)
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = DataFontFamily,
                                     fontFeatureSettings = "tnum",
                                     lineHeight = 12.sp
                                 ),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = subtitleColor,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, content = actions)
             }
             HorizontalDivider(
                 thickness = 0.5.dp,

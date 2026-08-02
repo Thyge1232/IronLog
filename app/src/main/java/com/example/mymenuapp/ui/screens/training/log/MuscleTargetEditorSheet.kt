@@ -3,11 +3,13 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
@@ -85,12 +88,17 @@ fun MuscleTargetEditorSheet(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         MuscleGroup.entries.forEach { muscle ->
-                            targetsState[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
+                            targetsState[muscle] =
+                                currentBaselines[muscle] ?: getDefaultTarget(muscle)
                         }
                         showResetDialog = false
                     }
                 ) {
-                    Text("RESET", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "RESET",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -99,56 +107,34 @@ fun MuscleTargetEditorSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DialogPadding)
-                .padding(bottom = 32.dp)
-        ) {
-            // HEADER
-// HEADER
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // HEADER (fast søskende)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = DialogPadding).padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Configure Volume",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "The stepper sets each muscle's weekly baseline. The active block scales it — the → number is what the top volume bar tracks. Toggle the eye to show or hide a muscle on that bar.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("Configure Volume", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("The stepper sets each muscle's weekly baseline. The active block scales it — the → number is what the top volume bar tracks. Toggle the eye to show or hide a muscle on that bar.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (activeBlock != null) {
-                        Text(
-                            "Block: ${activeBlock.displayName}",
+                        Text("Block: ${activeBlock.displayName}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)   // #15 bevaret
                     }
                 }
-
-                TextButton(
-                    onClick = { showResetDialog = true },
-                    enabled = isDirty
-                ) {
-                    Text("Reset to default")
-                }
+                TextButton(onClick = { showResetDialog = true }, enabled = isDirty) { Text("Reset to default") }
             }
-
             Spacer(Modifier.height(16.dp))
-
-            // MUSCLE LIST
+            // MUSCLE LIST (scrollende; weight sikrer plads til footer, heightIn cap'er på store skærme)
             LazyColumn(
-                modifier = Modifier.heightIn(max = 450.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .heightIn(max = 450.dp),
+                contentPadding = PaddingValues(horizontal = DialogPadding, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(MuscleGroup.entries) { muscle ->
@@ -174,99 +160,114 @@ fun MuscleTargetEditorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
-                        // VISIBILITY EYE ICON
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleVisibility(muscle)
-                            },
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
+// Efter: samme sted
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleVisibility(muscle)
+                        }, modifier = Modifier.padding(end = 8.dp)) {
                             Icon(
                                 imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (isHidden) "Show" else "Hide",
+                                // #12: state + muskelnavn → screen‑reader entydig (ikon‑variant + farve allerede bærer state)
+                                contentDescription = if (isHidden) "Show ${
+                                    muscle.name.lowercase().replaceFirstChar { it.uppercase() }
+                                } on volume bar"
+                                else "Hide ${
+                                    muscle.name.lowercase().replaceFirstChar { it.uppercase() }
+                                } on volume bar",
                                 tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                             )
                         }
-
-                        // TEXT DETAILS
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = muscle.name.replaceFirstChar { it.uppercase() },
+                                muscle.name.replaceFirstChar { it.uppercase() },
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-
                             if (activeBlock != null && baseline != effective) {
+                                // #2: caption = sekundær undertekst, ikke primær. Nedtonet vægt+farve
+                                // så den læses som ét chunk og stepper‑tallet vinder squint‑testen.
                                 Text(
-                                    text = "Baseline $baseline → $effective in ${activeBlock.displayName}",
+                                    "Baseline $baseline → $effective in ${activeBlock.displayName}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    fontWeight = FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
                                 Text(
-                                    text = "Baseline $baseline sets/week",
+                                    "Baseline $baseline sets/week",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .background(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    shape = RoundedCornerShape(50)
-                                )
-                                .padding(horizontal = 4.dp)
-                        ) {
-                            val decreaseEnabled = baseline > 2
-                            val increaseEnabled = baseline < 36
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    targetsState[muscle] = (baseline - 1).coerceAtLeast(2)
-                                },
-                                enabled = decreaseEnabled,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Remove,
-                                    contentDescription = "Decrease",
-                                    tint = if (decreaseEnabled) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
+                        // #1: live mutation‑lambdas (læser SnapshotStateMap ved kald‑tid → repeat rammer ikke stale værdi)
+                        val onDecrease: () -> Unit = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            targetsState[muscle] =
+                                ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
+                        }
+                        val onIncrease: () -> Unit = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            targetsState[muscle] =
+                                ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
+                        }
+                        val decreaseEnabled = baseline > 2;
+                        val increaseEnabled = baseline < 36
+                        // #2: WEEKLY‑tag over det dominante tal disambiguerer "hvilket tal styrer jeg"
+                        Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = baseline.toString(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                "WEEKLY",
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.width(40.dp)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 8.dp, bottom = 2.dp)
                             )
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    targetsState[muscle] = (baseline + 1).coerceAtMost(36)
-                                },
-                                enabled = increaseEnabled,
-                                modifier = Modifier.size(48.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically, modifier = Modifier
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        RoundedCornerShape(50)
+                                    )
+                                    .padding(horizontal = 4.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.Add,
-                                    contentDescription = "Increase",
-                                    tint = if (increaseEnabled) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                                    modifier = Modifier.size(24.dp)
+                                RepeatablePressBox(
+                                    onStep = onDecrease,
+                                    enabled = decreaseEnabled,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Remove, "Decrease",
+                                        tint = if (decreaseEnabled) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                        modifier = Modifier.size(24.dp))
+                                }
+                                Text(
+                                    baseline.toString(),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(40.dp)
                                 )
-
+                                RepeatablePressBox(
+                                    onStep = onIncrease,
+                                    enabled = increaseEnabled,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Add, "Increase",
+                                        tint = if (increaseEnabled) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                        modifier = Modifier.size(24.dp))
+                                }
                             }
                         }
+
                     }
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    )
                 }
             }
 
@@ -274,7 +275,10 @@ fun MuscleTargetEditorSheet(
 
             // ACTIONS
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = DialogPadding)
+                    .padding(top = 16.dp, bottom = 16.dp)
+                    .navigationBarsPadding(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
@@ -297,3 +301,5 @@ fun MuscleTargetEditorSheet(
         }
     }
 }
+
+

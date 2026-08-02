@@ -23,7 +23,9 @@ internal fun IronLogTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     minLines: Int = 1,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    emphasizedBorder: Boolean = false,   // #11: søg = primært anker → stærkere kant end formularfelter
+
 ) {
     OutlinedTextField(
         value = value,
@@ -45,7 +47,8 @@ internal fun IronLogTextField(
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             errorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            unfocusedBorderColor = if (emphasizedBorder) MaterialTheme.colorScheme.outline
+            else MaterialTheme.colorScheme.outlineVariant,
             errorBorderColor = MaterialTheme.colorScheme.error
         )
     )

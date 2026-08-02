@@ -34,6 +34,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -41,13 +44,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material.icons.filled.TrendingFlat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1481,11 +1486,17 @@ fun PostSessionFlashScreen(
     summary: AnalyticsCalculator.SessionSummary,
     isToday: Boolean,
     activePeriodization: ProgramPeriodization?,
+    weekSessionsDone: Int = 0,
+    weekSessionsTotal: Int = 0,
     onAdvanceWeek: () -> Unit,
     onExport: () -> Unit,
     onDone: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var showAdvanceConfirm by remember { mutableStateOf(false) }
+    // #1 (A2): advance is a legitimate next action only once this week's split is
+    // complete. total == 0 = no split data -> fall back to always-available (guarded).
+    val isLastSessionInWeek = weekSessionsTotal == 0 || weekSessionsDone >= weekSessionsTotal
     if (showAdvanceConfirm) {
         val rollsOver = activePeriodization?.isLastWeekInBlock == true
         val nextWeek = activePeriodization?.nextWeekInBlock ?: 1
@@ -1513,12 +1524,17 @@ fun PostSessionFlashScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { showAdvanceConfirm = false; onAdvanceWeek() },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showAdvanceConfirm = false
+                        onAdvanceWeek()
+                    },
+                    modifier = Modifier.height(PrimaryActionHeight),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     )
-                ) { Text("ADVANCE", fontWeight = FontWeight.Bold) }
+                ) { Text("ADVANCE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showAdvanceConfirm = false }) { Text("CANCEL") }
@@ -1592,14 +1608,6 @@ fun PostSessionFlashScreen(
                 val prFootnote = if (summary.prsBroken == 0) {
                     if (isNonTestingPhase) "expected this phase" else "none this session"
                 } else null
-                val rpeFootnote = remember(summary) {
-                    if (!summary.hasRpeData) null
-                    else summary.avgSignedRpeDeviation?.let { dev ->
-
-                        if (kotlin.math.abs(dev) < 0.001f) "on target vs plan"
-                        else "avg ${formatSignedRpeDev(dev)} vs plan"
-                    }
-                }
 
                 val volumeFootnote = remember(summary) {
                     buildString {
@@ -1650,94 +1658,91 @@ fun PostSessionFlashScreen(
                         value = formatTonnage(summary.totalTonnage),
                         unit = "KG",
                         footnote = volumeFootnote,
+                        contextNote = if (isNonTestingPhase && (summary.volumeDeltaKg ?: 0.0) < 0.0)
+                            "Lower volume expected in ${activePeriodization?.blockType?.displayName ?: "this phase"} (higher intensity)"
+                        else null,
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    KpiBlock(
-                        label = "RPE Match",
-                        value = if (summary.hasRpeData) summary.rpeCompliancePercent.toString() else "—",
-                        unit = if (summary.hasRpeData) "%" else "",
-                        footnote = rpeFootnote,
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RpeStatusKpiBlock(
+                        hasRpeData = summary.hasRpeData,
+                        deviation = summary.avgSignedRpeDeviation,
+                        matchPercent = summary.rpeCompliancePercent,
                         modifier = Modifier.weight(1f)
                     )
+                    val showBlockPRs = isNonTestingPhase && summary.blockPRsBroken >= 0
                     KpiBlock(
-                        label = "PRs",
-                        value = summary.prsBroken.toString(),
+                        label = if (showBlockPRs) "Block PRs" else "PRs",
+                        value = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken).toString(),
                         unit = "",
-                        highlight = summary.prsBroken > 0,
-                        footnote = prFootnote,
+                        highlight = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken) > 0,
+                        footnote = when {
+                            showBlockPRs && summary.blockPRsBroken == 0 -> "no new ${activePeriodization?.blockType?.displayName?.lowercase()} records"
+                            showBlockPRs -> "in ${activePeriodization?.blockType?.displayName}"
+                            !showBlockPRs && summary.prsBroken == 0 -> prFootnote
+                            else -> null
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
                 Spacer(modifier = Modifier.height(24.dp))
-                // ── 3. PERFORMANCE ──
+// ── 3. PERFORMANCE ──
                 IndustrialSectionCard {
-                    Text(
-                        "Performance",
-                        style = MaterialTheme.typography.labelSmall,
+                    // Vælg hvilken sammenligning der er primær baseret på blok-type
+                    val isNonTestingPhase = activePeriodization?.blockType?.let {
+                        it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
+                    } == true
+
+                    // Primær header: Block PR i non-testing, All-Time i testing
+                    val primaryTitle = if (isNonTestingPhase && summary.topBlockLiftName != null) {
+                        "e1RM vs ${activePeriodization.blockType.displayName} Best"
+                    } else {
+                        "e1RM vs. All-Time Best"
+                    }
+
+                    Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+
+                    if (isNonTestingPhase) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${activePeriodization?.blockType?.displayName ?: "This phase"} prioritises volume — block-relative comparison is more meaningful here.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
+
+                    // Vælg primær delta-kilde
+                    val heroName = if (isNonTestingPhase && summary.topBlockLiftName != null)
+                        summary.topBlockLiftName else summary.topLiftName
+                    val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
+                        summary.topBlockLiftDelta else summary.topLiftDelta
+
                     if (summary.totalCompletedSets == 0) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FitnessCenter,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                "No sets logged this session.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else if (summary.topLiftName != null && summary.topLiftDelta != null) {
-                        val delta = summary.topLiftDelta
-                        // #1: negative e1RM is a verdict (red) only in testing phases.
+                        // ... eksisterende empty state ...
+                    } else if (heroName != null && heroDelta != null) {
+                        val delta = heroDelta
                         val (deltaColor, deltaBg, deltaSign) = when {
-                            delta > 0.0 -> Triple(
-                                SignalGreenOnTint,
-                                SignalGreen.copy(alpha = 0.15f),
-                                "+"
-                            )
-
-                            delta < 0.0 && !isNonTestingPhase -> Triple(
-                                SignalRedOnTint,
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.15f),
-                                "−"
-                            )
-
-                            delta < 0.0 -> Triple(
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                "−"
-                            )
-
-                            else -> Triple(
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                ""
-                            )
+                            delta > 0.0 -> Triple(SignalGreenOnTint, SignalGreen.copy(alpha = 0.15f), "+")
+                            delta < 0.0 && !isNonTestingPhase -> Triple(SignalRedOnTint, MaterialTheme.colorScheme.error.copy(alpha = 0.15f), "−")
+                            delta < 0.0 -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, "−")
+                            else -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, "")
                         }
-                        val deltaLabel = "e1RM vs. All-Time Best"
+
                         val selectionReason = when {
+                            delta > 0.0 && isNonTestingPhase -> "NEW BLOCK PR"
                             delta > 0.0 -> "TOP GAIN"
                             delta < 0.0 -> "LARGEST DROP"
                             else -> "NO CHANGE"
                         }
-                        val deltaText = "$deltaSign${
-                            String.format(Locale.US, "%.1f", kotlin.math.abs(delta))
-                        } KG"
+
+                        val deltaText = "$deltaSign${String.format(Locale.US, "%.1f", kotlin.math.abs(delta))} KG"
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -1750,124 +1755,34 @@ fun PostSessionFlashScreen(
                                     text = selectionReason,
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (delta > 0.0 && isNonTestingPhase) SignalGreenOnTint
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Text(heroName, style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 Text(
-                                    summary.topLiftName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    deltaLabel,
+                                    if (isNonTestingPhase) "vs ${activePeriodization.blockType.displayName} best"
+                                    else "e1RM vs. All-Time Best",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Surface(color = deltaBg, shape = MaterialTheme.shapes.medium) {
-                                Text(
-                                    deltaText,
+                                Text(deltaText,
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
+                                        fontFamily = DataFontFamily, fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"),
                                     color = deltaColor,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                             }
                         }
-                        if (delta < 0.0 && isNonTestingPhase) {
+
+                        // Sekundær sammenligning (all-time i non-testing, block i testing)
+                        if (isNonTestingPhase && summary.topLiftName != null && summary.topLiftDelta != null) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "e1RM usually reads lower in ${activePeriodization.blockType.displayName} — not a regression.",
+                                text = "All-time: ${summary.topLiftName} ${if (summary.topLiftDelta >= 0) "+" else "−"}${String.format(Locale.US, "%.1f", kotlin.math.abs(summary.topLiftDelta))} kg",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        // #8-rest + #16: unit-bearing column header, edge-aligned right column.
-                        if (otherLifts.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Other lifts this session",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "Δ KG",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.width(56.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            otherLifts.forEach { ld ->
-                                val (ldColor, ldSign) = when {
-                                    ld.deltaKg > 0.0 -> SignalGreenOnTint to "+"
-                                    ld.deltaKg < 0.0 && !isNonTestingPhase -> SignalRedOnTint to "−"
-                                    ld.deltaKg < 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant to "−"
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant to ""
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = ld.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "$ldSign${
-                                            String.format(
-                                                Locale.US,
-                                                "%.1f",
-                                                kotlin.math.abs(ld.deltaKg)
-                                            )
-                                        }",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = DataFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = ldColor,
-                                        textAlign = TextAlign.End,
-                                        modifier = Modifier.width(56.dp)
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.TrendingFlat,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                "No reliable e1RM comparison this session (high-rep or first-time lifts).",
-                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1877,69 +1792,66 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text(
-                            "Periodization",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
+                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            activePeriodization.programName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Text(activePeriodization.programName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            formatPeriodizationTag(
-                                activePeriodization.blockType.displayName,
-                                activePeriodization.weekInBlock
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Text(formatPeriodizationTag(activePeriodization.blockType.displayName, activePeriodization.weekInBlock), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { showAdvanceConfirm = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(SecondaryActionHeight),
-                            shape = MaterialTheme.shapes.medium,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        ) {
-                            Text(
-                                text = if (activePeriodization.isLastWeekInBlock) {
-                                    "START ${
-                                        activePeriodization.nextBlockType.displayName.uppercase(
-                                            Locale.US
-                                        )
-                                    }"
-                                } else {
-                                    "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}"
+                        if (isLastSessionInWeek) {
+                            // #2 (P3): advance is SECONDARY (outlined), never a parallel filled/tonal
+                            // primary competing with DONE. #1: 56dp (post-heavy-set motoric degradation),
+                            // guarded by the confirm dialog above, haptic on trigger.
+                            OutlinedButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showAdvanceConfirm = true
                                 },
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
+                                shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                            ) {
+                                Text(
+                                    text = if (activePeriodization.isLastWeekInBlock) "START ${activePeriodization.nextBlockType.displayName.uppercase(Locale.US)}"
+                                    else "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}",
+                                    style = MaterialTheme.typography.titleMedium,   // P2: large/bold label -> WCAG large-text tier (3:1 floor); 5.5:1 clears it 1.8x
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // #2: helper sentence replaced by icon+text status chip (meaning via icon+text, not reading)
+                            ReportStatusChip(icon = Icons.AutoMirrored.Filled.ArrowForward, text = "Advances the program")
+                        } else {
+                            // #1 (A2): not the last session of the week -> NO tappable advance. Read-only
+                            // recognition chip (Surface, no onClick -> no ripple/clickable affordance).
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Wk ${activePeriodization.weekInBlock} · session $weekSessionsDone of $weekSessionsTotal",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ReportStatusChip(icon = Icons.Default.CheckCircle, text = "Closes the report")
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "DONE closes this report · Advance moves the program forward",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
 
                     isToday -> IndustrialSectionCard {
@@ -1992,7 +1904,7 @@ fun PostSessionFlashScreen(
             }
         }
     }
-}
+
 
 // ─── Private helpers (same file) ─────────────────────────────────────────────
 
@@ -2011,14 +1923,16 @@ private fun KpiBlock(
     value: String,
     unit: String,
     highlight: Boolean = false,
+    emphasis: Boolean = false,
     footnote: String? = null,
+    contextNote: String? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(
-            width = if (highlight) 2.dp else 1.dp,
+            width = if (highlight || emphasis) 2.dp else 1.dp,
             color = if (highlight) SignalGreenOnTint else CardHairline
         ),
         modifier = modifier
@@ -2079,14 +1993,19 @@ private fun KpiBlock(
             }
             if (footnote != null) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = footnote,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Text(text = footnote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth())
+            }
+            if (contextNote != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = contextNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                }
             }
         }
     }
@@ -2396,6 +2315,72 @@ fun <T> SegmentedGridRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+// #2: icon+text status chip. Plain Surface (NOT clickable) -> no ripple, no
+// button affordance; meaning carried by icon + text, never color alone (S10).
+@Composable
+private fun ReportStatusChip(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+// #3 (audit): RPE Match card with INVERTED hierarchy — the intuitive signal
+// (signed deviation vs plan) is the primary number; the raw match % is demoted
+// to a caption. Status is icon + TEXT in NEUTRAL color (P4 / K21 / K12: an RPE
+// deviation is information, not a progress/regress verdict — coloring it would
+// violate the deviation-neutral SSOT). Tolerance surfaced as text (B2 = EXACT
+// match per AnalyticsCalculator, NOT ±0.5). #6: 2dp neutral CardHairline border
+// (emphasis) so the squint-test isolates this card without a primaryContainer
+// fill (K23: primaryContainer = selectable/active, never "important stat").
+@Composable
+private fun RpeStatusKpiBlock(
+    hasRpeData: Boolean,
+    deviation: Float?,
+    matchPercent: Int,
+    modifier: Modifier = Modifier
+) {
+    val statusLabel: String
+    val statusIcon: ImageVector
+    when {
+        !hasRpeData || deviation == null -> { statusLabel = "No RPE"; statusIcon = Icons.Default.Remove }
+        kotlin.math.abs(deviation) < 0.001f -> { statusLabel = "On plan"; statusIcon = Icons.Default.GpsFixed }
+        deviation > 0f -> { statusLabel = "Over"; statusIcon = Icons.Default.ArrowUpward }
+        else -> { statusLabel = "Under"; statusIcon = Icons.Default.ArrowDownward }
+    }
+    val deviationText = if (hasRpeData && deviation != null) formatSignedRpeDev(deviation) else "—"
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(2.dp, CardHairline),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("RPE MATCH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(statusLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                if (hasRpeData && deviation != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("RPE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(if (hasRpeData) "$matchPercent% match" else "—", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (hasRpeData) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Match = exact target RPE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }

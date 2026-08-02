@@ -109,6 +109,7 @@ data class MuscleVolume(
 
 @Immutable
 data class ExerciseWithSets(
+    val blockBest1RM: Double = 0.0,
     val progressionPreset: ProgressionPreset = ProgressionPreset.BLOCK_DEFAULT,
     val clientId: String,
     val exercise: PlannedExercise,
@@ -197,7 +198,9 @@ data class UiMetaSnapshot(
     val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
     val showCopyOverwriteDialog: Boolean,
     val pendingCopyTargetDate: LocalDate?,
-    val isEditingCompletedSession: Boolean
+    val isEditingCompletedSession: Boolean,
+    val weekSessionsDone: Int,
+    val weekSessionsTotal: Int
 )
 
 @Immutable
@@ -248,7 +251,10 @@ data class WorkoutSessionState(
     val pendingCopySourceDate: LocalDate? = null,
     val pendingCopyTargetDate: LocalDate? = null,
     val isEditingCompletedSession: Boolean = false,
+    val weekSessionsDone: Int = 0,
+    val weekSessionsTotal: Int = 0,
 )
+
 
 @Immutable
 data class ActiveInputTarget(
@@ -273,6 +279,8 @@ data class ToggleMutation(
 )
 
 private data class PageLoadDbResult(
+    val blockPrSnapshot: Map<Long, Double>,
+
     val workout: PlannedWorkout,
     val exercisesWithSets: List<PlannedExerciseWithSets>,
     val tplSnapshot: Map<Long, Exercise?>,
@@ -296,6 +304,10 @@ data class ProgramPeriodization(
     val nextBlockType: BlockType get() = if (isLastWeekInBlock) blockType.nextBlock() else blockType
     val nextWeekInBlock: Int get() = if (isLastWeekInBlock) 1 else weekInBlock + 1
 }
+
+private data class Quad<A, B, C, D>(
+    val first: A, val second: B, val third: C, val fourth: D
+)
 
 private data class BackoffKey(val date: LocalDate, val tempId: Long)
 
@@ -471,7 +483,9 @@ class WorkoutSessionViewModel @Inject constructor(
             availableTemplatesByProgram = s.availableTemplatesByProgram,
             showCopyOverwriteDialog = s.showCopyOverwriteDialog,
             pendingCopyTargetDate = s.pendingCopyTargetDate,
-            isEditingCompletedSession = s.isEditingCompletedSession
+            isEditingCompletedSession = s.isEditingCompletedSession,
+            weekSessionsDone = s.weekSessionsDone,
+            weekSessionsTotal = s.weekSessionsTotal
         )
     }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
@@ -499,7 +513,9 @@ class WorkoutSessionViewModel @Inject constructor(
             availableTemplatesByProgram = persistentMapOf(),
             showCopyOverwriteDialog = false,
             pendingCopyTargetDate = null,
-            isEditingCompletedSession = false
+            isEditingCompletedSession = false,
+            weekSessionsDone = 0,
+            weekSessionsTotal = 0
         )
     )
 
@@ -803,6 +819,44 @@ class WorkoutSessionViewModel @Inject constructor(
                                 invalidateCache(date, visibleDates)
                             }
                         }
+                    }
+                }
+        }
+        // 11b. A2 (audit #1 conditioning): "last session of the program week" proxy.
+// The data model has NO program-week calendar (weekInBlock is a manual marker,
+// days are a fixed rotation), so this is a CONSERVATIVE ISO-week proxy:
+//   total = non-rest days in the active program's split
+//   done  = completed workouts for that program in the current ISO week (Mon–Sun)
+// Advance shows only when done >= total (total == 0 = no split -> always-available,
+// guarded). The just-finished session already counts (completed at report time).
+        viewModelScope.launch {
+            combine(
+                _state.map { state -> state.activeProgramPeriodization }.distinctUntilChanged(),
+                _reactiveToday   // StateFlow: already conflated/distinct — NO distinctUntilChanged()
+            ) { periodization, today -> periodization to today }
+                .distinctUntilChanged()
+                .collect { (periodization, today) ->
+                    if (periodization == null) {
+                        _state.update { current -> current.copy(weekSessionsDone = 0, weekSessionsTotal = 0) }
+                        return@collect
+                    }
+                    try {
+                        val total = withContext(Dispatchers.IO) {
+                            trainingProgramRepository
+                                .getWorkoutDaysForProgram(periodization.programId).first()
+                                .count { day -> !day.isRestDay }
+                        }
+                        val weekStart = today.with(DayOfWeek.MONDAY)
+                        val weekEnd = weekStart.plusDays(6)
+                        val done = withContext(Dispatchers.IO) {
+                            workoutRepository.getCompletedWorkoutsSince(periodization.programId, weekStart)
+                        }.count { workout -> workout.scheduledDate in weekStart..weekEnd }
+                        _state.update { current -> current.copy(weekSessionsDone = done, weekSessionsTotal = total) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Week-session conditioning failed", e)
+                        _state.update { current -> current.copy(weekSessionsDone = 0, weekSessionsTotal = 0) }
                     }
                 }
         }
@@ -1344,23 +1398,23 @@ class WorkoutSessionViewModel @Inject constructor(
                 var evictedKeys: List<LocalDate> = emptyList()
                 _state.update { s ->
                     val (newCache, evicted) = addPageToCacheLimited(
-                        s.pageCache,
-                        date,
-                        WorkoutPageState.loading(date),
-                        visibleDates,
-                        LocalDate.now()
+                        s.pageCache, date, WorkoutPageState.loading(date),
+                        visibleDates, LocalDate.now()
                     )
                     evictedKeys = evicted
                     s.copy(pageCache = newCache)
                 }
                 evictedKeys.forEach { evictedDate ->
-                    loadGenerations.remove(evictedDate); resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
+                    loadGenerations.remove(evictedDate)
+                    resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
                     pendingBackoffDeletes.removeAll { it.date == evictedDate }
                     pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                 }
             }
             try {
-
+                // ═══════════════════════════════════════════════════════
+                // PHASE 1: DB + IO
+                // ═══════════════════════════════════════════════════════
                 val dbResult: PageLoadDbResult? = withContext(Dispatchers.IO) {
                     val workout =
                         loggingRepository.getWorkoutByDate(date) ?: return@withContext null
@@ -1371,7 +1425,10 @@ class WorkoutSessionViewModel @Inject constructor(
                     val missingTplIds = templateIds.filter { it !in _templateCache.value }
                     val missingPrIds = templateIds.filter { it !in _prCache.value }
 
-                    val (fetchedTemplates, fetchedHistory, fetchedPRs) = coroutineScope {
+                    // ✅ FIX 1: blockPrs awaites HER og gemmes i PageLoadDbResult
+                    val blockType = _state.value.activeProgramPeriodization?.blockType?.name
+
+                    val (fetchedTemplates, fetchedHistory, fetchedPRs, fetchedBlockPRs) = coroutineScope {
                         val tpl = async {
                             if (missingTplIds.isNotEmpty()) exerciseRepository.getExercisesByIds(
                                 missingTplIds.toSet()
@@ -1387,7 +1444,13 @@ class WorkoutSessionViewModel @Inject constructor(
                                 missingPrIds
                             ) else emptyMap()
                         }
-                        Triple(tpl.await(), hist.await(), prs.await())
+                        // ✅ FIX 1: async + await i samme coroutineScope
+                        val blockPrs = async {
+                            if (blockType != null && templateIds.isNotEmpty()) {
+                                workoutRepository.getBlockPRsForExercises(templateIds, blockType)
+                            } else emptyMap()
+                        }
+                        Quad(tpl.await(), hist.await(), prs.await(), blockPrs.await())
                     }
 
                     if (fetchedTemplates.isNotEmpty()) _templateCache.update { it + fetchedTemplates }
@@ -1398,20 +1461,23 @@ class WorkoutSessionViewModel @Inject constructor(
                         exercisesWithSets = exercisesWithSets,
                         tplSnapshot = _templateCache.value + fetchedTemplates,
                         histSnapshot = fetchedHistory,
-                        prSnapshot = _prCache.value + fetchedPRs
+                        prSnapshot = _prCache.value + fetchedPRs,
+                        blockPrSnapshot = fetchedBlockPRs          // ✅ FIX 4: gemt
                     )
                 }
 
                 // ═══════════════════════════════════════════════════════
-                // ✅ PHASE 2: CPU-beregninger på Default-dispatcher
+                // PHASE 2: CPU-beregninger på Default-dispatcher
                 // ═══════════════════════════════════════════════════════
                 val pageState: WorkoutPageState =
-                    if (dbResult == null) WorkoutPageState.empty(date) else withContext(Dispatchers.Default) {
+                    if (dbResult == null) WorkoutPageState.empty(date)
+                    else withContext(Dispatchers.Default) {
                         val workout = dbResult.workout
                         val exercisesWithSets = dbResult.exercisesWithSets
                         val tplSnapshot = dbResult.tplSnapshot
                         val histSnapshot = dbResult.histSnapshot
                         val prSnapshot = dbResult.prSnapshot
+                        val blockPrSnapshot = dbResult.blockPrSnapshot   // ✅ FIX 3: tilgængelig
                         val exercises = exercisesWithSets.map { it.exercise }
 
                         val setsMap =
@@ -1422,8 +1488,7 @@ class WorkoutSessionViewModel @Inject constructor(
                             val history = histSnapshot[ex.exerciseId] ?: emptyList()
                             val historicalBest = prSnapshot[ex.exerciseId] ?: 0.0
                             val currentBest =
-                                sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM }
-                                    ?: 0.0
+                                sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
 
                             val parsedStrategy =
                                 ex.progressionStrategyJson?.takeIf { it.isNotBlank() }
@@ -1456,8 +1521,7 @@ class WorkoutSessionViewModel @Inject constructor(
                             val parsedPreset = jsonToPreset(
                                 jsonParser = jsonParser,
                                 json = ex.progressionStrategyJson,
-                                blockType = activePeriodization?.blockType
-                                    ?: BlockType.ACCUMULATION,
+                                blockType = activePeriodization?.blockType ?: BlockType.ACCUMULATION,
                                 weekInBlock = activePeriodization?.weekInBlock ?: 1
                             )
 
@@ -1465,10 +1529,8 @@ class WorkoutSessionViewModel @Inject constructor(
                                 (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
                                     adjustStrategyForBlock(it, activePeriodization, parsedPreset)
                                 } ?: parsedStrategy
+
                             val targetDisplay = if (workout.isCompleted) {
-                                // #6 (audit AC2): a completed row must not render one unmarked set at N/N — fraction
-                                // and summary must agree. Identical sets collapse to an explicit count; mixed sets
-                                // label the top set. Presentation only — K32 plan/progression data untouched.
                                 val completedManual = sets.filter { it.isCompleted && !it.isAutoGenerated }
                                 val topSet = completedManual.maxByOrNull { it.estimated1RM }
                                 topSet?.let { top ->
@@ -1499,9 +1561,12 @@ class WorkoutSessionViewModel @Inject constructor(
                                 equipment = null
                             )
 
+                            // ✅ FIX 2: Ingen async her — blockPrSnapshot er allerede loadet i IO-fasen
+
                             ExerciseWithSets(
                                 clientId = getOrCreateClientId(ex.id),
                                 exercise = ex,
+                                blockBest1RM = blockPrSnapshot[ex.exerciseId] ?: 0.0,  // ✅ FIX 3
                                 template = template,
                                 sets = sets.toImmutableList(),
                                 history = history.toImmutableList(),
@@ -1566,7 +1631,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
 
                 // ═══════════════════════════════════════════════════════
-                // STATE UPDATE (uændret)
+                // STATE UPDATE
                 // ═══════════════════════════════════════════════════════
                 if (loadGenerations[date]?.get() == thisLoadId) {
                     var evictedKeys: List<LocalDate> = emptyList()
@@ -1577,11 +1642,11 @@ class WorkoutSessionViewModel @Inject constructor(
                         evictedKeys = evicted; s.copy(pageCache = newCache)
                     }
                     evictedKeys.forEach { evictedDate ->
-                        loadGenerations.remove(evictedDate); resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
+                        loadGenerations.remove(evictedDate)
+                        resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
                         pendingBackoffDeletes.removeAll { it.date == evictedDate }
                         pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                     }
-                    // ✅ FIX: Cache size guard udvidet med _strategyParseCache
                     if (_state.value.pageCache.size > 25 || _strategyParseCache.size > 100) {
                         viewModelScope.launch(Dispatchers.Default) { pruneSupportCaches() }
                     }
@@ -1595,27 +1660,20 @@ class WorkoutSessionViewModel @Inject constructor(
                     var evictedKeys: List<LocalDate> = emptyList()
                     _state.update { s ->
                         val existing = s.pageCache[date]
-                        val persistentCache =
-                            s.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                        val persistentCache = s.pageCache as PersistentMap<LocalDate, WorkoutPageState>
                         if (existing == null) {
                             val (newCache, evicted) = addPageToCacheLimited(
-                                s.pageCache,
-                                date,
-                                WorkoutPageState.empty(date),
-                                visibleDates,
-                                LocalDate.now()
+                                s.pageCache, date, WorkoutPageState.empty(date),
+                                visibleDates, LocalDate.now()
                             )
                             evictedKeys = evicted; s.copy(pageCache = newCache)
                         } else {
-                            s.copy(
-                                pageCache = persistentCache.put(
-                                    date, existing.copy(isLoading = false)
-                                )
-                            )
+                            s.copy(pageCache = persistentCache.put(date, existing.copy(isLoading = false)))
                         }
                     }
                     evictedKeys.forEach { evictedDate ->
-                        loadGenerations.remove(evictedDate); resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
+                        loadGenerations.remove(evictedDate)
+                        resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
                         pendingBackoffDeletes.removeAll { it.date == evictedDate }
                         pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                     }
@@ -3098,11 +3156,22 @@ class WorkoutSessionViewModel @Inject constructor(
                         beforeDate = workout.scheduledDate
                     )
                 }
+                val blockPRs: Map<Long, Double> = if (periodization != null) {
+                    val exerciseTemplateIds = exercisesForSummary
+                        .map { it.exercise.exerciseId }
+                        .distinct()
+                    workoutRepository.getBlockPRsForExercises(
+                        exerciseTemplateIds,
+                        periodization.blockType.name
+                    )
+                } else emptyMap()
+
                 val summary = withContext(Dispatchers.Default) {
                     AnalyticsCalculator.calculateSessionSummary(
                         exercises = exercisesForSummary,
                         startTimeMillis = sessionStartTime,
-                        previousSessionTonnage = previousSessionVolume
+                        previousSessionTonnage = previousSessionVolume,
+                        blockPRs = blockPRs  // NY
                     )
                 }
                 loggingRepository.completeWorkoutAndProgressTargets(

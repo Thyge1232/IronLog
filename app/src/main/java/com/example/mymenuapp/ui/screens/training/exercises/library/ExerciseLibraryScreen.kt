@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -52,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,17 +74,17 @@ import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowCountBadge
-import com.example.mymenuapp.ui.components.RowMeta
+import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.nestedTreeLine
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
-
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -109,11 +109,20 @@ fun ExerciseLibraryScreen(
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val chipScrollState = rememberLazyListState()
+    val canScrollLeft by remember { derivedStateOf { chipScrollState.canScrollBackward } }
+    val canScrollRight by remember { derivedStateOf { chipScrollState.canScrollForward } }
     var showMuscleFilterSheet by remember { mutableStateOf(false) }
 
     val fabExpanded by remember {
         derivedStateOf {
             !listState.isScrollInProgress || listState.firstVisibleItemIndex == 0
+        }
+    }
+
+    LaunchedEffect(isBatchAddMode, isSwapMode) {
+        if (isBatchAddMode || isSwapMode) {
+            viewModel.toggleSelectionMode(true)
         }
     }
 
@@ -157,11 +166,20 @@ fun ExerciseLibraryScreen(
                 }
 
                 Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
+                    // #11: søg = skærmens primære anker. ≥56dp + stærkere kant + fuld placeholder-kontrast.
                     IronLogTextField(
                         value = searchQuery,
                         onValueChange = viewModel::onSearchQueryChanged,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Search exercises...") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = PrimaryActionHeight),
+                        emphasizedBorder = true,
+                        placeholder = {
+                            Text(
+                                "Search exercises...",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -173,16 +191,30 @@ fun ExerciseLibraryScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     LazyRow(
+                        state = chipScrollState,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .scrollAwareFadeEdges(
+                                MaterialTheme.colorScheme.background,
+                                canScrollLeft,
+                                canScrollRight
+                            )
                     ) {
                         item {
-                            val muscleLabel = uiState.filterMuscle?.name?.replace("_", " ")?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "All"
+                            val muscleLabel = uiState.filterMuscle?.name
+                                ?.replace("_", " ")
+                                ?.lowercase()
+                                ?.replaceFirstChar { it.uppercase() } ?: "All"
                             IronLogFilterChip(
                                 selected = uiState.filterMuscle != null,
                                 onClick = { showMuscleFilterSheet = true },
                                 trailingIcon = {
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        Icons.Default.ArrowDropDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 },
                                 label = { Text("Muscle: $muscleLabel") }
                             )
@@ -205,7 +237,8 @@ fun ExerciseLibraryScreen(
                             IronLogFilterChip(
                                 selected = uiState.filterEquipmentType == EquipmentType.BARBELL,
                                 onClick = {
-                                    val next = if (uiState.filterEquipmentType == EquipmentType.BARBELL) null else EquipmentType.BARBELL
+                                    val next = if (uiState.filterEquipmentType == EquipmentType.BARBELL) null
+                                    else EquipmentType.BARBELL
                                     viewModel.setEquipmentTypeFilter(next)
                                 },
                                 label = { Text("Barbell") }
@@ -215,7 +248,8 @@ fun ExerciseLibraryScreen(
                             IronLogFilterChip(
                                 selected = uiState.filterEquipmentType == EquipmentType.DUMBBELL,
                                 onClick = {
-                                    val next = if (uiState.filterEquipmentType == EquipmentType.DUMBBELL) null else EquipmentType.DUMBBELL
+                                    val next = if (uiState.filterEquipmentType == EquipmentType.DUMBBELL) null
+                                    else EquipmentType.DUMBBELL
                                     viewModel.setEquipmentTypeFilter(next)
                                 },
                                 label = { Text("Dumbbell") }
@@ -225,7 +259,8 @@ fun ExerciseLibraryScreen(
                             IronLogFilterChip(
                                 selected = uiState.filterEquipmentType == EquipmentType.MACHINE,
                                 onClick = {
-                                    val next = if (uiState.filterEquipmentType == EquipmentType.MACHINE) null else EquipmentType.MACHINE
+                                    val next = if (uiState.filterEquipmentType == EquipmentType.MACHINE) null
+                                    else EquipmentType.MACHINE
                                     viewModel.setEquipmentTypeFilter(next)
                                 },
                                 label = { Text("Machine") }
@@ -238,13 +273,20 @@ fun ExerciseLibraryScreen(
         },
         floatingActionButton = {
             if (!selectionMode) {
+                // #10: tonal FAB (primaryContainer), konsistent med MY PROGRAMS.
                 ExtendedFloatingActionButton(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
                     icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                    text = { Text("Create Exercise", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    text = {
+                        Text(
+                            "Create Exercise",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.height(SecondaryActionHeight)
                 )
             }
@@ -281,7 +323,7 @@ fun ExerciseLibraryScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 108.dp)
+                    contentPadding = PaddingValues(bottom = 108.dp) // #17: ≥88dp gulv
                 ) {
                     uiState.groupedExercises.forEach { (muscleGroup, rowItems) ->
                         val totalCount = rowItems.sumOf { item ->
@@ -347,6 +389,7 @@ fun ExerciseLibraryScreen(
         }
     }
 
+    // #13/#15: muskel-sheet med eksplicit X + cirkel-radio (U3) på ALLE rækker.
     if (showMuscleFilterSheet) {
         ModalBottomSheet(
             onDismissRequest = { showMuscleFilterSheet = false },
@@ -360,13 +403,30 @@ fun ExerciseLibraryScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "SELECT MUSCLE GROUP",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = { showMuscleFilterSheet = false },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 Text(
-                    text = "SELECT MUSCLE GROUP",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
+                    text = "Tap a muscle group to filter the library.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(4.dp))
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
@@ -381,7 +441,8 @@ fun ExerciseLibraryScreen(
                                 showMuscleFilterSheet = false
                             },
                             shape = MaterialTheme.shapes.medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
@@ -390,30 +451,32 @@ fun ExerciseLibraryScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "All Muscle Groups",
+                                    text = "All Muscle Groups",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                if (isSelected) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                                }
+                                SelectionIndicator(isSelected = isSelected, isSingleSelect = true)
                             }
                         }
                     }
                     items(MuscleGroup.entries.toList()) { muscle ->
                         val isSelected = uiState.filterMuscle == muscle
-                        val label = muscle.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                        val label = muscle.name
+                            .replace("_", " ")
+                            .lowercase()
+                            .replaceFirstChar { it.uppercase() }
                         Surface(
                             onClick = {
                                 viewModel.setMuscleFilter(muscle)
                                 showMuscleFilterSheet = false
                             },
                             shape = MaterialTheme.shapes.medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
@@ -422,17 +485,15 @@ fun ExerciseLibraryScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    label,
+                                    text = label,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                if (isSelected) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                                }
+                                SelectionIndicator(isSelected = isSelected, isSingleSelect = true)
                             }
                         }
                     }
@@ -441,7 +502,7 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    // ID #11: Brand Picker Bottom Sheet med forankret `more_vert` DropdownMenu pr. brand-kort
+    // #13/#14: brand-sheet med eksplicit X + adfærdsmatchende undertekst; overflow bevaret (funktionelt, K28).
     activeBrandPickerGroup?.let { group ->
         BrandPickerBottomSheet(
             group = group,
@@ -478,6 +539,8 @@ private fun BrandPickerBottomSheet(
     onDeleteVariant: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -490,14 +553,24 @@ private fun BrandPickerBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = group.name.uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Text(
-                text = group.name.uppercase(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Select machine brand for this exercise:",
+                text = "Choose a brand to open it:",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -509,7 +582,10 @@ private fun BrandPickerBottomSheet(
                     var showBrandMenu by remember { mutableStateOf(false) }
 
                     Surface(
-                        onClick = { onSelectVariant(variant.exercise.id) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectVariant(variant.exercise.id)
+                        },
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -545,7 +621,6 @@ private fun BrandPickerBottomSheet(
                                 )
                             }
 
-                            // more_vert IconButton med DropdownMenu forankret direkte på mærke-kortet
                             Box {
                                 RowTrailingIconButton(
                                     onClick = { showBrandMenu = true },
@@ -763,7 +838,8 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
     IronLogGroupHeader(uppercaseLabel = true, title = title.replace("_", " "), trailing = {
         RowCountBadge(filteredCount)
         Spacer(Modifier.width(4.dp))
-        RowMeta(if (showSplit) "/ $totalCount $unitLabel" else unitLabel)
+        // #12: prose → Inter (RowStatus), ikke mono (RowMeta).
+        RowStatus(if (showSplit) "/ $totalCount $unitLabel" else unitLabel)
     })
 }
 
@@ -821,8 +897,8 @@ private fun SelectionIndicator(isSelected: Boolean, isSingleSelect: Boolean) {
     }
 }
 
-
-// ID #11: M3 Modal Bottom Sheet for more_vert handlinger (Historik/PR udeladt)
+// Pre-existing død kode (K5/K6): ingen call-site i filen. Efterladt uændret for at
+// holde denne leverance til compile-fix + audit-anvendelse; fjernes ved separat anmodning.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExerciseOptionsBottomSheet(
@@ -853,7 +929,6 @@ private fun ExerciseOptionsBottomSheet(
             )
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Handling 1: ★ Favorit toggle
             Surface(
                 onClick = onToggleFavorite,
                 shape = MaterialTheme.shapes.medium,
@@ -883,7 +958,6 @@ private fun ExerciseOptionsBottomSheet(
                 }
             }
 
-            // Handling 2: ✏️ Redigér Øvelse
             Surface(
                 onClick = onEdit,
                 shape = MaterialTheme.shapes.medium,
@@ -913,7 +987,6 @@ private fun ExerciseOptionsBottomSheet(
                 }
             }
 
-            // Handling 3: 🗑️ Slet Øvelse (Error-rød tone)
             Surface(
                 onClick = onDelete,
                 shape = MaterialTheme.shapes.medium,
@@ -986,5 +1059,3 @@ private fun FlatVariantGroupRow(
         RowSubtitle(subtitle)
     }
 }
-
-

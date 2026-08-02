@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
@@ -27,7 +28,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,6 +45,14 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
+import kotlin.math.roundToInt
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.getDefaultTarget
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
 // ─── TEMP ID GENERATOR ──────────────────────────────────────────────────────
@@ -78,7 +90,11 @@ data class ProgramBuilderUiState(
     val currentWeek: Int = 1,
     val weekInBlock: Int = 1,
     val autoSyncTargets: Boolean = false,
-    val showAutoSyncSheet: Boolean = false
+    val showAutoSyncSheet: Boolean = false,
+    val showPlannedVolumeSheet: Boolean = false,
+    val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
+    val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet()
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
 }
@@ -103,7 +119,9 @@ data class ExerciseSlotDraft(
     val progressionStrategyJson: String? = null,
     val progressionPreset: ProgressionPreset = ProgressionPreset.HIT_STANDARD,
     val notes: String? = null,
-    val preferredIncrementKg: Float = 2.5f
+    val preferredIncrementKg: Float = 2.5f,
+    val primaryMuscles: List<MuscleGroup> = emptyList()
+
 )
 
 // ─── VIEWMODEL ──────────────────────────────────────────────────────────────
@@ -113,7 +131,9 @@ class ProgramBuilderViewModel @Inject constructor(
     private val repository: ProgramRepository,
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
-    private val loggingRepository: LoggingRepository
+    private val loggingRepository: LoggingRepository,
+    private val targetRepository: MuscleGroupTargetRepository,
+    private val userPrefsRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     suspend fun getPreviousNotesForExercise(exerciseId: Long): List<Pair<String, String>> {
@@ -149,9 +169,55 @@ class ProgramBuilderViewModel @Inject constructor(
 
     // ─── UNDO (audit #1) — full-state snapshot stack, push on commit, never per keystroke ───
     private val undoStack = ArrayDeque<ProgramSnapshot>()
+    private var lastSaveSnapshot: ProgramSnapshot? = null
     private val _canUndo = MutableStateFlow(false)
     val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+    // Efter:
     private var nameEditOpen = false
+
+    // ── VOLUME-TARGETS-SSOT (dedupe hvis allerede til stede fra volume-targets-editor-runden) ──
+// effective = baseline * block volume-multiplier, coerce 2..36 — IDENTISK med log's
+// computeEffectiveTarget, så builder-overblik og log-volume-bar aldrig divergerer.
+    private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
+    private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
+
+    init {
+        viewModelScope.launch {
+            targetRepository.getAllTargetsFlow()
+                .catch { e -> Log.e("IronLog", "Targets flow crashed", e); emit(emptyMap()) }
+                .collect { _baselines.value = it }
+        }
+        viewModelScope.launch {
+            userPrefsRepository.userPreferencesFlow
+                .map { it.hiddenMuscleGroups }.distinctUntilChanged()
+                .collect { _hiddenMuscles.value = it }
+        }
+        viewModelScope.launch {
+            combine(
+                _baselines, _hiddenMuscles,
+                _uiState.map { it.blockType to it.weekInBlock }.distinctUntilChanged()
+            ) { baselines, hidden, (blockType, weekInBlock) ->
+                val multiplier = blockType.weekConfig(weekInBlock).volumeMultiplier
+                val effective = MuscleGroup.entries.associateWith { m ->
+                    (baselines[m]?.times(multiplier) ?: getDefaultTarget(m).toFloat())
+                        .roundToInt().coerceIn(2, 36)
+                }
+                Triple(baselines, effective, hidden)
+            }.collect { (baselines, effective, hidden) ->
+                _uiState.update { it.copy(
+                    muscleGroupTargetBaselines = baselines,
+                    muscleGroupTargets = effective,
+                    hiddenMuscleGroups = hidden
+                ) }
+            }
+        }
+    }
+
+    fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }
+    fun closePlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = false) } }
+
+
+
     private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
         days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
         blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme
@@ -269,7 +335,9 @@ class ProgramBuilderViewModel @Inject constructor(
                             json, "8", state.blockType, state.weekInBlock, ex.preferredIncrementKg
                         ),
                         progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
-                        preferredIncrementKg = ex.preferredIncrementKg
+                        preferredIncrementKg = ex.preferredIncrementKg,
+                        primaryMuscles = ex.primaryMuscles
+
                     )
                 }
                 val updatedDays = state.days.map { day ->
@@ -420,14 +488,18 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     private fun applyStep(target: ActiveInputTarget, multiplier: Int) {
-        val step = when (target.field) {
-            SlotField.WEIGHT -> 2.5f
-            SlotField.SETS   -> 1f
-            SlotField.REPS   -> 1f
-            SlotField.RPE    -> 0.5f
-        } * multiplier
-
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
+            // #5 (audit / OI-5): WEIGHT step reads the per-exercise increment SSOT instead of
+            // a hardcoded 2.5f (K33: dumbbell 2.0, bodyweight 0.0, else preferredIncrementKg).
+            // No schema change; closes OI-5.
+            val weightStep = _uiState.value.days.firstOrNull { it.id == target.dayId }
+                ?.exercises?.firstOrNull { it.id == target.slotId }?.preferredIncrementKg ?: 2.5f
+            val step = when (target.field) {
+                SlotField.WEIGHT -> weightStep
+                SlotField.SETS   -> 1f
+                SlotField.REPS   -> 1f
+                SlotField.RPE    -> 0.5f
+            } * multiplier
             val shouldShiftToCustom =
                 target.field == SlotField.RPE &&
                         (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
@@ -601,7 +673,8 @@ class ProgramBuilderViewModel @Inject constructor(
                                     )
                             } ?: jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock),
                             notes = slot.notes,
-                            preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f
+                            preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
+                            primaryMuscles = exercise?.primaryMuscles ?: emptyList()
                         )
                     }
                     WorkoutDayDraft(
@@ -876,24 +949,41 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun saveProgramFinal() {
         if (!_uiState.value.canSave) return
+        lastSaveSnapshot = snapshotOf(_uiState.value)   // #1: capture BEFORE any mutation
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             try {
                 autoSaveJob?.cancel()
                 val savedId = performSave(isDraft = false)
-
                 _uiState.update { current ->
-                    current.copy(
-                        isSaving = false,
-                        isDirty = false,
-                        originalProgramId = savedId,
-                        draftProgramId = null,
-                        lastSavedText = ""
-                    )
+                    current.copy(isSaving = false, isDirty = false, originalProgramId = savedId, draftProgramId = null, lastSavedText = "")
                 }
+                clearUndo()   // in-memory edit stack consumed by save; snackbar UNDO is now the only revert
                 _saveSuccess.emit(savedId)
             } catch (e: Exception) {
+                lastSaveSnapshot = null
                 _uiState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    // #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
+    fun undoLastSave() {
+        val snap = lastSaveSnapshot ?: return
+        lastSaveSnapshot = null
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
+                    blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                    activeInput = null, isSaving = true
+                )
+            }
+            try {
+                performSave(isDraft = false)   // NonCancellable DB-write happens inside performSave (P0)
+                _uiState.update { it.copy(isSaving = false, isDirty = false) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false, isDirty = true) }
             }
         }
     }

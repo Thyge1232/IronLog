@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,9 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
-import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
+import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
@@ -123,16 +124,25 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
         } else {
             minItemWidth
         }
-
+        // #8-fade: fade styres af FAKTISK scroll-state, ikke af fitsWithoutScroll-estimatet.
+        // Estimatet (minItemWidth=64dp) kan undervurdere den renderede label-bredde, så en
+        // række der reelt overflows tidligere fik fitsWithoutScroll=true → hverken scroll
+        // eller fade → hårdt klippet "QU|". Ved at koble fade til canScrollForward/Backward
+        // får vi både scrollbarhed og en synlig fade-kant ved overflow, og INGEN falsk fade
+        // over et fuldt synligt item når der ikke er overflow (canScroll*=false slukker den).
+        // Fade-kanten (0.08·bredde ≈ 29dp @360dp, >24dp-kravet) ligger kun yderst, så den
+        // sidste FULDT læselige muskel (≥ én item-bredde fra kanten) bevarer kontrast ≥7:1.
+        val canScrollLeft = scrollState.canScrollBackward
+        val canScrollRight = scrollState.canScrollForward
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (!fitsWithoutScroll) Modifier
-                        .horizontalFadeEdges(MaterialTheme.colorScheme.surface)
-                        .horizontalScroll(scrollState)
-                    else Modifier
+                .scrollAwareFadeEdges(
+                    MaterialTheme.colorScheme.surface,
+                    canScrollLeft,
+                    canScrollRight
                 )
+                .horizontalScroll(scrollState)
                 .padding(horizontal = innerPadding),
             horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically
@@ -157,11 +167,10 @@ fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,  // 12sp mono
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     LinearProgressIndicator(
                         progress = { progress.coerceIn(0f, 1f) },
@@ -238,10 +247,8 @@ fun TemplatePickerBottomSheet(
                 days.forEach { day ->
                     Surface(
                         onClick = { onSelect(day); onDismiss() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(SecondaryActionHeight)
-                            .padding(vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = SetRowHeight).padding(vertical = 2.dp),
+
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {

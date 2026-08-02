@@ -34,15 +34,21 @@ object AnalyticsCalculator {
         val avgSignedRpeDeviation: Float? = null,
         val liftDeltas: List<LiftDelta> = emptyList(),
         val volumeDeltaKg: Double? = null,       // Pakke B: vs. previous same-day
-        val sessionStartedAt: Long? = null       // Pakke B: freeze start anchor onto row
+        val sessionStartedAt: Long? = null,
+        val blockPRsBroken: Int = 0,
+        val topBlockLiftName: String?,
+        val topBlockLiftDelta: Double?,
+        val blockLiftDeltas: List<LiftDelta> = emptyList()
     )
+
 
     data class LiftDelta(val name: String, val deltaKg: Double)
 
     fun calculateSessionSummary(
         exercises: List<ExerciseWithSets>,
         startTimeMillis: Long,
-        previousSessionTonnage: Double? = null   // Pakke B: nullable = no history
+        blockPRs: Map<Long, Double> = emptyMap(),  // NY: exerciseId -> block best e1RM
+                previousSessionTonnage: Double? = null   // Pakke B: nullable = no history
     ): SessionSummary {
         val firstLoggedAt = exercises.flatMap { it.sets }
             .filter { it.isCompleted && it.updatedAt > 0L }
@@ -133,6 +139,51 @@ object AnalyticsCalculator {
             else -> { topLiftName = anyComparableName; topLiftDelta = 0.0 }
         }
 
+// ── BLOCK PR-beregning (tilføj efter liftDeltasAcc-loop) ──
+        var blockPrCount = 0
+        val blockLiftDeltasAcc = mutableListOf<LiftDelta>()
+        var bestBlockDelta = Double.NEGATIVE_INFINITY
+        var bestBlockName: String? = null
+        var worstBlockDelta = Double.POSITIVE_INFINITY
+        var worstBlockName: String? = null
+        var anyBlockComparable = false
+
+        exercises.forEach { item ->
+            val blockBest = blockPRs[item.exercise.exerciseId] ?: return@forEach
+            if (blockBest <= 0.0) return@forEach
+
+            val topSet = item.sets.filter { it.isCompleted }
+                .maxByOrNull { it.estimated1RM } ?: return@forEach
+            val e1RMReliable = topSet.reps in 1..E1RM_RELIABLE_REP_CEILING
+            if (!e1RMReliable) return@forEach
+
+            val sessionMax = topSet.estimated1RM
+            if (sessionMax <= 0.0) return@forEach
+
+            anyBlockComparable = true
+            val delta = sessionMax - blockBest
+            val name = item.template?.name ?: "Exercise"
+
+            if (delta > 0.0) blockPrCount++
+
+            if (delta > 0.0 && delta > bestBlockDelta) {
+                bestBlockDelta = delta; bestBlockName = name
+            }
+            if (delta < 0.0 && delta < worstBlockDelta) {
+                worstBlockDelta = delta; worstBlockName = name
+            }
+            blockLiftDeltasAcc.add(LiftDelta(name, delta))
+        }
+
+        val topBlockLiftName: String?
+        val topBlockLiftDelta: Double?
+        when {
+            !anyBlockComparable -> { topBlockLiftName = null; topBlockLiftDelta = null }
+            bestBlockDelta > 0.0 -> { topBlockLiftName = bestBlockName; topBlockLiftDelta = bestBlockDelta }
+            worstBlockDelta < 0.0 -> { topBlockLiftName = worstBlockName; topBlockLiftDelta = worstBlockDelta }
+            else -> { topBlockLiftName = blockLiftDeltasAcc.firstOrNull()?.name; topBlockLiftDelta = 0.0 }
+        }
+
         return SessionSummary(
             durationMinutes = durationMinutes,
             totalTonnage = totalTonnage,
@@ -149,7 +200,11 @@ object AnalyticsCalculator {
             liftDeltas = liftDeltasAcc,
             previousSessionTonnage = previousSessionTonnage,
             volumeDeltaKg = volumeDeltaKg,
-            sessionStartedAt = startAnchor.takeIf { it > 0L }  // null = unknown
+            sessionStartedAt = startAnchor.takeIf { it > 0L },
+            blockPRsBroken = blockPrCount,
+            topBlockLiftName = topBlockLiftName,
+            topBlockLiftDelta = topBlockLiftDelta,
+            blockLiftDeltas = blockLiftDeltasAcc
 
         )
     }

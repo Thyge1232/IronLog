@@ -29,25 +29,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,7 +63,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -88,11 +93,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -106,6 +113,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -123,9 +131,10 @@ import com.example.mymenuapp.ui.components.RowProgressionTag
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
-import com.example.mymenuapp.ui.theme.CellHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
@@ -133,12 +142,18 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SignalAmber
+import com.example.mymenuapp.ui.theme.SignalAmberOnTint
+import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
+import com.example.mymenuapp.ui.theme.SignalRed
+import com.example.mymenuapp.ui.theme.SignalYellow
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class SlotField { WEIGHT, SETS, REPS, RPE }
@@ -197,11 +212,23 @@ fun ProgramBuilderScreen(
     onNavigateToLog: () -> Unit = {},
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val volumeSummary =
+        remember(uiState.days, uiState.muscleGroupTargets, uiState.hiddenMuscleGroups) {
+            buildPlannedVolumeSummary(
+                uiState.days,
+                uiState.muscleGroupTargets,
+                uiState.hiddenMuscleGroups
+            )
+        }
+
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
-
+    var showActiveSaveConfirm by remember { mutableStateOf(false) }
+    var showCellHint by remember { mutableStateOf(true) }   // #3, per-session (U9)
     val snackbarHostState = remember { SnackbarHostState() }
 
 
@@ -224,30 +251,26 @@ fun ProgramBuilderScreen(
         }
     }
 
-            val haptic = LocalHapticFeedback.current
-            val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
-            BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
-            LaunchedEffect(Unit) {
-                viewModel.invalidInputEvent.collect {
+    val haptic = LocalHapticFeedback.current
+    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+    BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
+    LaunchedEffect(Unit) {
+        viewModel.invalidInputEvent.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
+// #1 (audit): post-save UNDO. SnackbarDuration.Long = 10s (>=5000ms) + haptic on commit.
+// Replaces "GO TO LOG" — LOG is one bottom-nav tap away; undo is the safety-critical slot.
     LaunchedEffect(Unit) {
-        viewModel.saveSuccess.collect { savedId ->
+        viewModel.saveSuccess.collect {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             val result = snackbarHostState.showSnackbar(
-                message = "Program saved successfully",
-                actionLabel = "GO TO LOG",
-                duration = SnackbarDuration.Short
+                message = "Program saved",
+                actionLabel = "UNDO",
+                duration = SnackbarDuration.Long
             )
-            when (result) {
-                SnackbarResult.ActionPerformed -> {
-                    onNavigateToLog()
-                }
-
-                SnackbarResult.Dismissed -> {
-                }
-            }
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoLastSave()
         }
     }
 
@@ -298,11 +321,32 @@ fun ProgramBuilderScreen(
                     viewModel.confirmDiscard()
                     onBack()
                 }) {
-                    Text("DISCARD", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(
+                        "DISCARD",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.cancelDiscard() }) { Text("KEEP EDITING") }
+            }
+        )
+    }
+    if (showActiveSaveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showActiveSaveConfirm = false },
+            title = { Text("Save changes to active program?", fontWeight = FontWeight.Bold) },
+            text = { Text("These targets feed your upcoming sessions this week. Sets you have already logged are not changed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showActiveSaveConfirm = false
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.saveProgramFinal()
+                }) { Text("SAVE", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showActiveSaveConfirm = false }) { Text("CANCEL") }
             }
         )
     }
@@ -341,6 +385,8 @@ fun ProgramBuilderScreen(
             CompactIndustrialTopBar(
                 title = "PROGRAM BUILDER",
                 subtitle = topSubtitle,
+                // #4 (audit): status subtitle is metadata, not an action — neutral, not primary.
+                subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() },
                 actions = {
                     if (canUndo) {
@@ -360,7 +406,7 @@ fun ProgramBuilderScreen(
                     }
                 }
             )
-                 },
+        },
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -376,48 +422,62 @@ fun ProgramBuilderScreen(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        if (uiState.isSaving) "SAVING…" else "SAVE PROGRAM",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                },
-                icon = {
-                    if (uiState.isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
+            // #NY-1 / A-2 (audit): while the numpad is open the FAB sits on top of the
+            // numpad's DONE cell — the ONLY commit control for cell-edit, so the overlap
+            // blocks commit, not just cosmetics. Hiding the FAB during input exposes DONE;
+            // it returns the instant the numpad closes (activeInput -> null). Save cannot
+            // fire while hidden, so the #1 save-snackbar and an open numpad are mutually
+            // exclusive — no snackbar/FAB collision. Hard `if` (no AnimatedVisibility):
+            // Scaffold re-measures FAB size into innerPadding, and animating the slot would
+            // jitter the LazyColumn bottom inset. The numpad's own slide-in masks the swap.
+            if (uiState.activeInput == null) {
+                ExtendedFloatingActionButton(
+                    text = {
+                        Text(
+                            if (uiState.isSaving) "SAVING…" else "SAVE PROGRAM",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
                         )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                },
-                onClick = {
-                    // Deaktiveret hvis betingelsen ikke er opfyldt
-                    if (!uiState.canSave || uiState.isSaving) return@ExtendedFloatingActionButton
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.saveProgramFinal()
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.height(SecondaryActionHeight)
-            )
+                    },
+                    icon = {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    },
+                    onClick = {
+                        if (!uiState.canSave || uiState.isSaving) return@ExtendedFloatingActionButton
+                        if (uiState.originalIsActive && uiState.isDirty) {
+                            showActiveSaveConfirm = true
+                        } else {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.saveProgramFinal()
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.height(SecondaryActionHeight)
+                )
+            }
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
 
             val snackbarActive = snackbarHostState.currentSnackbarData != null
+
             val bottomPadding = when {
-                uiState.activeInput != null -> 200.dp
-                snackbarActive -> 140.dp
-                else -> 80.dp
+                uiState.activeInput != null -> 220.dp
+                snackbarActive -> 160.dp
+                else -> 104.dp
             }
             LazyColumn(
                 state = listState,
@@ -451,7 +511,8 @@ fun ProgramBuilderScreen(
                                     .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() }
                             )
                             if (isNameError) {
-                                Text(text = "Program name required",
+                                Text(
+                                    text = "Program name required",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(top = 4.dp)
@@ -535,20 +596,23 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
+// #4 (audit): a READ value, not an action — demote to neutral so squint-test = "blue is
+// tappable". Local hierarchy fix; K12 untouched.
                             Icon(
-                                imageVector = Icons.Default.TrackChanges,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                Icons.Default.TrackChanges,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = "RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
+
                             Spacer(Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Default.Edit,
@@ -594,17 +658,73 @@ fun ProgramBuilderScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
+// #8 (audit): the whole row already taps into the settings sheet — the redundant pencil
+// is removed so the face shows status only. One affordance per mental action.
                             Spacer(Modifier.width(8.dp))
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
+                        }
+                        // Row 3 — planned volume per muscle (read-only overview). Same tap-model
+                        // as Row 1/2 (whole row -> sheet). Teaser = ±20% tolerance (owner choice);
+                        // bar inside the sheet uses the log traffic-light scale (K12 parity).
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable { viewModel.openPlannedVolumeSheet() },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.BarChart,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Planned Volume",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            // Teaser: icon + text (S10). Neutral check when on-target, amber warning otherwise.
+                            Icon(
+                                imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = volumeSummary.teaser,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
                             Spacer(Modifier.width(8.dp))
                             Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit auto-update",
+                                Icons.Default.Edit,
+                                "Open planned volume",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                    }
+                }
 
+
+                // #1 (audit): persistent consequence banner — ONLY when editing the active program.
+                if (uiState.originalIsActive) {
+                    item(key = "active_program_banner") {
+                        ActiveProgramBanner(onViewLog = onNavigateToLog)
                     }
                 }
 
@@ -656,11 +776,22 @@ fun ProgramBuilderScreen(
                             }
                         }
                     }
+
                     if (uiState.expandedDayId == day.id) {
                         stickyHeader(key = "table_header_${day.id}") {
                             TableHeader()
                         }
+                        item(key = "cell_hint_${day.id}") {
+                            if (showCellHint) CellEditHint(onDismiss = { showCellHint = false })
+                        }
+
+
                         items(day.exercises, key = { it.id }) { slot ->
+
+                            val uniformRpe by remember(day.exercises) {
+                                derivedStateOf { day.exercises.map { it.rpe }.distinct().size <= 1 }
+                            }
+
                             val onCellTap = remember(day.id, slot.id) {
                                 { field: SlotField ->
                                     focusManager.clearFocus()
@@ -730,12 +861,17 @@ fun ProgramBuilderScreen(
                                         isFocused = isFocused,
                                         focusField = focusField,
                                         onCellTap = onCellTap,
+                                        dimRpe = uniformRpe,   // #10 — ny parameter
                                         onSwipeStep = onSwipeStep,
                                         onUpdatePreset = onUpdatePreset,
                                         onRemove = onRemove,
                                         onSaveCustom = onSaveCustom,
                                         onSaveNotes = onSaveNotes,
-                                        onFetchHistoryNotes = { exId: Long -> viewModel.getPreviousNotesForExercise(exId) }
+                                        onFetchHistoryNotes = { exId: Long ->
+                                            viewModel.getPreviousNotesForExercise(
+                                                exId
+                                            )
+                                        }
                                     )
                                 }
                             }
@@ -790,6 +926,12 @@ fun ProgramBuilderScreen(
                     onDismiss = viewModel::onAutoSyncDismiss
                 )
             }
+            if (uiState.showPlannedVolumeSheet) {
+                PlannedVolumeSheet(
+                    summary = volumeSummary,
+                    onDismiss = { viewModel.closePlannedVolumeSheet() }
+                )
+            }
 
             // 6. NUMPAD
             AnimatedVisibility(
@@ -799,8 +941,12 @@ fun ProgramBuilderScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 uiState.activeInput?.let { active ->
+                    // #5 (audit/OI-5): label mirrors the per-exercise increment SSOT, not a hardcoded 2.5.
+                    val weightInc = uiState.days.find { it.id == active.dayId }
+                        ?.exercises?.find { it.id == active.slotId }
+                        ?.preferredIncrementKg ?: 2.5f
                     val step = when (active.field) {
-                        SlotField.WEIGHT -> "2.5"
+                        SlotField.WEIGHT -> formatWeight(weightInc.toDouble())
                         SlotField.SETS, SlotField.REPS -> "1"
                         SlotField.RPE -> "0.5"
                     }
@@ -876,19 +1022,27 @@ fun DayHeader(
             }
         },
         trailing = {
-            IconButton(
-                onClick = onAddExercise,
-                modifier = Modifier.size(24.dp),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable { onAddExercise() },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add exercise",
-                    modifier = Modifier.size(20.dp)
-                )
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = CircleShape,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Add,
+                            "Add exercise",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(4.dp))
             Box {
@@ -1029,6 +1183,7 @@ fun ExerciseGridRow(
     dragHandleModifier: Modifier? = null,
     isFocused: Boolean,
     focusField: SlotField?,
+    dimRpe: Boolean = false,   // #10: recede RPE cell when uniform across the day (K27 default)
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
@@ -1049,18 +1204,19 @@ fun ExerciseGridRow(
     val preset = slot.progressionPreset
     val progressionIcon = when (preset) {
         ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
-        ProgressionPreset.HIT_STANDARD  -> Icons.Default.FlashOn
+        ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
         ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
-        ProgressionPreset.NONE          -> Icons.Default.Edit
-        ProgressionPreset.CUSTOM        -> Icons.Default.Settings
+        ProgressionPreset.NONE -> Icons.Default.Edit
+        ProgressionPreset.CUSTOM -> Icons.Default.Settings
     }
     val progressionLabel = when (preset) {
         ProgressionPreset.BLOCK_DEFAULT -> "Block Sync"
-        ProgressionPreset.HIT_STANDARD  -> "HIT Standard"
+        ProgressionPreset.HIT_STANDARD -> "HIT Standard"
         ProgressionPreset.STRAIGHT_SETS -> "Straight Sets"
-        ProgressionPreset.NONE          -> "Manual"
-        ProgressionPreset.CUSTOM        -> "Custom"
+        ProgressionPreset.NONE -> "Manual"
+        ProgressionPreset.CUSTOM -> "Custom"
     }
+
     IronLogRow(
         emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,
         startPadding = ScreenPadding,
@@ -1097,6 +1253,7 @@ fun ExerciseGridRow(
                 isFocused = isFocused && focusField == SlotField.RPE,
                 modifier = Modifier.width(RpeColWidth),
                 onClick = { onCellTap(SlotField.RPE) },
+                dimmed = dimRpe,   // #10 — var: uniformRpe (out of scope)
                 onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
 
             Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
@@ -1119,7 +1276,12 @@ fun ExerciseGridRow(
                     DropdownMenuItem(
                         text = { Text("Progression Strategy…") },
                         leadingIcon = {
-                            Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.Tune,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
                         },
                         onClick = { showRowMenu = false; showStrategySheet = true }
                     )
@@ -1133,13 +1295,21 @@ fun ExerciseGridRow(
                                 modifier = Modifier.size(18.dp)
                             )
                         },
-                        onClick = { showRowMenu = false; notesText = slot.notes.orEmpty(); showNotesDialog = true }
+                        onClick = {
+                            showRowMenu = false; notesText = slot.notes.orEmpty(); showNotesDialog =
+                            true
+                        }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
-                            Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
                         },
                         onClick = { showRowMenu = false; showDeleteConfirm = true }
                     )
@@ -1148,7 +1318,8 @@ fun ExerciseGridRow(
         }
     ) {
         val subText = slot.brand?.takeIf { it.isNotBlank() }
-            ?: slot.equipment?.takeIf { it.isNotBlank() }?.lowercase()?.replaceFirstChar { it.uppercase() }
+            ?: slot.equipment?.takeIf { it.isNotBlank() }?.lowercase()
+                ?.replaceFirstChar { it.uppercase() }
 
         Column(
             modifier = Modifier.padding(end = 8.dp)
@@ -1161,6 +1332,17 @@ fun ExerciseGridRow(
                 RowSubtitle(text = text)
             }
             RowProgressionTag(icon = progressionIcon, label = progressionLabel)
+            // #5/A-1 (audit): warn when a manually-entered weight cannot sit on a
+            // pin-loaded stack. Proxy = the lifter's own per-exercise increment (the only
+            // stack signal in the data model — no hardcoded plate size). Free weights and
+            // bodyweight never warn. Advisory only: the cell value is NOT rewritten here.
+            stackRoundWarning(
+                slot.weight,
+                slot.equipment,
+                slot.preferredIncrementKg
+            )?.let { label ->
+                StackRoundChip(label = label)
+            }
         }
 
     }
@@ -1243,7 +1425,8 @@ fun GridCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onSwipeStep: ((Int) -> Unit)? = null,
-    placeholderStyle: Boolean = false
+    placeholderStyle: Boolean = false,
+    dimmed: Boolean = false   // #10: uniform-RPE noise reduction; default keeps existing calls (K27)
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -1253,7 +1436,9 @@ fun GridCell(
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
     Box(
         modifier = modifier
-            .height(CellHeight)
+            // #3 (audit): 48dp tap target. K14 NAMED LOCAL EXCEPTION — CellHeight token is
+            // 44dp; a dense 4-col table cannot reach 48dp WIDTH, but height can and should.
+            .height(48.dp)
             .background(
                 if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
                 else Color.Transparent,
@@ -1292,8 +1477,11 @@ fun GridCell(
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = DataFontFamily,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
-                color = if (placeholderStyle) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.onSurface
+                color = when {
+                    placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant   // #10
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
             )
         )
         if (isFocused) {
@@ -1342,34 +1530,41 @@ private fun ProgressionStrategySheet(
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding()
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Progression Strategy",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        exerciseName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        Icons.Default.Close, contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Text(
-                "Progression Strategy",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                exerciseName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-            Text(
-                text = "Controls how target RPE, backoffs, and automated weight adjustments are calculated for this exercise.",
+                "Controls how target RPE, backoffs, and automated weight adjustments are calculated for this exercise.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
             Spacer(Modifier.height(16.dp))
-            // #8 (SSOT v7.8): Block Sync is a different CATEGORY (block-driven) than the
-            // fixed schemes below, but the old flat radio-list made them look identical
-            // (Gestalt similarity break). Two section labels split the list so the eye reads
-            // two groups, not one. A full top-toggle was considered and rejected this round:
-            // it needs "last fixed scheme" memory I cannot device-verify, and the wording
-            // "manual" collides with the None (Manual) preset (K31). Labels are the
-            // low-risk, rule-safe fix; a toggle can replace them later if product insists.
+
             Text(
                 "FOLLOWS BLOCK",
                 style = MaterialTheme.typography.labelSmall,
@@ -1432,7 +1627,13 @@ private fun ProgressionStrategySheet(
                             val t = pendingOverwrite
                             pendingOverwrite = null
                             if (t != null) onSelectPreset(t)
-                        }) { Text("OVERWRITE", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                        }) {
+                            Text(
+                                "OVERWRITE",
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     },
                     dismissButton = {
                         TextButton(onClick = { pendingOverwrite = null }) { Text("CANCEL") }
@@ -1445,12 +1646,10 @@ private fun ProgressionStrategySheet(
 
 @Composable
 private fun StrategyRow(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
+    icon: ImageVector, title: String, description: String,
+    isSelected: Boolean, onClick: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     val titleColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
     else MaterialTheme.colorScheme.onSurface
@@ -1459,7 +1658,11 @@ private fun StrategyRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .heightIn(min = 56.dp)
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .background(bg, MaterialTheme.shapes.medium)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1467,11 +1670,7 @@ private fun StrategyRow(
         Icon(
             icon,
             null,
-            // #1 (SSOT v7.8): on a selected row the leading icon moves to onPrimaryContainer
-            // (darker) so it survives glare on the primaryContainer fill; unselected keeps
-            // primary on transparent. Reinforces the selected state's icon channel (S10).
-            // Title weight (Bold vs SemiBold) and description color (full onPrimaryContainer)
-            // were already correct in this revision — only the icon was still raw primary.
+
             tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
@@ -1503,258 +1702,264 @@ private fun StrategyRow(
             }
         }
     }
-}
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ProgramPeriodizationSheet(
-    current: ProgramPeriodization,
-    onDismiss: () -> Unit,
-    onSave: (BlockType, String, Int) -> Unit
-) {
-    var selectedBlockType by remember { mutableStateOf(current.blockType) }
-    var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
-    var week by remember { mutableIntStateOf(current.weekInBlock) }
-    val haptic = LocalHapticFeedback.current
-    var showClampMessage by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedBlockType) {
-        val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
-        if (clamped != week) {
-            week = clamped
-            showClampMessage = true
-        }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun ProgramPeriodizationSheet(
+        current: ProgramPeriodization,
+        onDismiss: () -> Unit,
+        onSave: (BlockType, String, Int) -> Unit
     ) {
-        // Scrollable content — weight(1f, fill=false) + footer udenfor = sticky-footer pattern
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = SheetPadding, vertical = 16.dp)
+        var selectedBlockType by remember { mutableStateOf(current.blockType) }
+        var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
+        var week by remember { mutableIntStateOf(current.weekInBlock) }
+        val haptic = LocalHapticFeedback.current
+        var showClampMessage by remember { mutableStateOf(false) }
+        LaunchedEffect(selectedBlockType) {
+            val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
+            if (clamped != week) {
+                week = clamped
+                showClampMessage = true
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Text(
-                "Edit Training Block",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            IndustrialSectionCard {
-                Text(
-                    "Block Type",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BlockType.entries.chunked(2).forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { type ->
-                                IronLogFilterChip(
-                                    selected = selectedBlockType == type,
-                                    onClick = {
-                                        selectedBlockType = type
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    label = {
-                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                            Text(type.displayName, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            IndustrialStepperCard(
-                label = "Week in Block",
-                value = week.toString(),
-                onDecrease = {
-                    week = (week - 1).coerceAtLeast(1)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onIncrease = {
-                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                decreaseEnabled = week > 1,
-                increaseEnabled = week < selectedBlockType.maxWeeks
-            )
-            AnimatedVisibility(
-                visible = showClampMessage,
-                enter = fadeIn(),
-                exit = fadeOut()
+            // Scrollable content — weight(1f, fill=false) + footer udenfor = sticky-footer pattern
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SheetPadding, vertical = 16.dp)
             ) {
                 Text(
-                    "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SignalOrange,
-                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                )
-            }
-            LaunchedEffect(showClampMessage) {
-                if (showClampMessage) {
-                    delay(3000)
-                    showClampMessage = false
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            // PROGRESSION MODEL — info only (scheme chips removed, U6)
-            IndustrialSectionCard {
-                Text(
-                    "PROGRESSION MODEL",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    "Edit Training Block",
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-            // LIVE PREVIEW
-            val previewConfig = selectedBlockType.weekConfig(week)
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Spacer(modifier = Modifier.height(24.dp))
+                IndustrialSectionCard {
                     Text(
-                        "WEEK $week PREVIEW",
+                        "Block Type",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    PreviewRow(
-                        label = "Target RPE",
-                        value = "%.1f".format(Locale.US, previewConfig.baseRpe),
-                        isPrimary = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                    )
-                    PreviewRow(
-                        label = "Volume",
-                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
-                        isPrimary = false
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BlockType.entries.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { type ->
+                                    IronLogFilterChip(
+                                        selected = selectedBlockType == type,
+                                        onClick = {
+                                            selectedBlockType = type
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        label = {
+                                            Box(
+                                                Modifier.fillMaxWidth(),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(type.displayName, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                IndustrialStepperCard(
+                    label = "Week in Block",
+                    value = week.toString(),
+                    onDecrease = {
+                        week = (week - 1).coerceAtLeast(1)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onIncrease = {
+                        week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    decreaseEnabled = week > 1,
+                    increaseEnabled = week < selectedBlockType.maxWeeks
+                )
+                AnimatedVisibility(
+                    visible = showClampMessage,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
                     Text(
-                        text = "100% = standard block volume",
+                        "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = SignalOrange,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                     )
-                    if (previewConfig.backoffSets > 0) {
+                }
+                LaunchedEffect(showClampMessage) {
+                    if (showClampMessage) {
+                        delay(3000)
+                        showClampMessage = false
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                // PROGRESSION MODEL — info only (scheme chips removed, U6)
+                IndustrialSectionCard {
+                    Text(
+                        "PROGRESSION MODEL",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                // LIVE PREVIEW
+                val previewConfig = selectedBlockType.weekConfig(week)
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "WEEK $week PREVIEW",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PreviewRow(
+                            label = "Target RPE",
+                            value = "%.1f".format(Locale.US, previewConfig.baseRpe),
+                            isPrimary = true
+                        )
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 8.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                         )
                         PreviewRow(
-                            label = "Backoffs",
-                            value = "${previewConfig.backoffSets} × -${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
+                            label = "Volume",
+                            value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
                             isPrimary = false
                         )
+                        Text(
+                            text = "100% = standard block volume",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                        )
+                        if (previewConfig.backoffSets > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            )
+                            PreviewRow(
+                                label = "Backoffs",
+                                // PB-8: reps er per-slot (ikke i block-config) → auditorens "2 × 3 @ −15%" ville
+                                // være fiktiv data. Ærlig parallel til Custom (der viser "2 × 8" + separat "-15%"
+                                // badge): substantiv + @-adskilt procent. U+2212 minus (K21). Custom URØRT (allerede compliant).
+                                value = "${previewConfig.backoffSets} backoffs @ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
+                                isPrimary = false
+                            )
+                        }
+                    }
+                }
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(SheetFooterPadding),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Text("CANCEL", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSave(selectedBlockType, progressionScheme, week)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth()
+    }
+
+
+    @Composable
+    private fun PreviewRow(
+        label: String,
+        value: String,
+        isPrimary: Boolean
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(SheetFooterPadding),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+                color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
+                shape = RoundedCornerShape(6.dp)
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(SecondaryActionHeight),
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Text("CANCEL", fontWeight = FontWeight.Bold)
-                }
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSave(selectedBlockType, progressionScheme, week)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(SecondaryActionHeight),
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
     }
-}
 
-
-
-@Composable
-private fun PreviewRow(
-    label: String,
-    value: String,
-    isPrimary: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
-            color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
-            shape = RoundedCornerShape(6.dp)
-        ) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-        }
-    }
-}
-
-// Efter: tilføj i bunden af ProgramBuilderScreen.kt
+    // Efter: tilføj i bunden af ProgramBuilderScreen.kt
 // Vej A status pill. ON mirrors the ProgramRow ACTIVE badge (primaryContainer /
 // onPrimaryContainer) — primary is NOT a signal colour (K12), so this carries
 // "active/enabled" without stealing green from progress/PR semantics. OFF is the
@@ -1762,98 +1967,420 @@ private fun PreviewRow(
 // "ON"/"OFF" is a status CODE (like "ACTIVE"/"INT"), so labelSmall mono here is
 // the correct badge convention — NOT the #4 prose violation, which was a full
 // explanatory sentence set in mono on the face.
-@Composable
-private fun AutoSyncStatusPill(on: Boolean) {
-    val bg = if (on) MaterialTheme.colorScheme.primaryContainer
-    else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
-    else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(color = bg, shape = RoundedCornerShape(50)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(fg, RoundedCornerShape(50))
-            )
-            Spacer(Modifier.width(6.dp))
+    @Composable
+    private fun AutoSyncStatusPill(on: Boolean) {
+        val bg = if (on) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceVariant
+        val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant
+// #8 (audit): knob-dot removed — it read as a switch (double affordance). ON/OFF text is
+// the status channel; the row tap is the only control.
+        Surface(color = bg, shape = RoundedCornerShape(50)) {
             Text(
                 text = if (on) "ON" else "OFF",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = fg
+                color = fg,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
     }
-}
 
-// Vej A settings sheet. Header-X follows the app's N2 sheet idiom
+    // Vej A settings sheet. Header-X follows the app's N2 sheet idiom
 // (MuscleTargetEditorSheet / ExerciseNotesSheet). The prose explanation is Inter
 // bodyMedium — the correct home for the sentence that previously sat on the card
 // face in mono (#4). bodySmall is deliberately NOT used: this theme leaves it on
 // M3-default Roboto, not Inter (see K13 note already in this file).
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AutoSyncSettingsSheet(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AutoSyncSettingsSheet(
+        enabled: Boolean,
+        onToggle: (Boolean) -> Unit,
+        onDismiss: () -> Unit
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding, vertical = 16.dp)
-                .navigationBarsPadding()
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Auto-Update Weights",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.dp))
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = SheetPadding, vertical = 16.dp)
+                    .navigationBarsPadding()
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Auto-Update Weights",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Update weights after each workout",
+                    text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Switch(checked = enabled, onCheckedChange = onToggle)
+                Spacer(Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SecondaryActionHeight),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Update weights after each workout",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    )
+                    Switch(checked = enabled, onCheckedChange = onToggle)
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
-}
+
+    @Composable
+    private fun ActiveProgramBanner(onViewLog: () -> Unit) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), // K23 preview-tier
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding, vertical = 4.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Info,
+                    null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "You're editing the active program. Changes affect upcoming sessions this week — logged sets are never changed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onViewLog) { Text("VIEW LOG", fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+
+    @Composable
+    private fun CellEditHint(onDismiss: () -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.TouchApp,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Tap a cell to edit · swipe up/down to step",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+
+// #5/A-1: equipment whose weight lives on a discrete pin/plate stack (vs free weights that
+// accept 0.25/0.5 micro-plates). String-compared because ExerciseSlotDraft.equipment is the
+// enum's name, not the enum. BARBELL/DUMBBELL/BODYWEIGHT deliberately absent.
+    private val STACK_BOUND_EQUIPMENT = setOf("MACHINE", "CABLE", "KETTLEBELL", "BAND")
+
+    // Returns an advisory "≈ X kg" label when `weightStr` is misaligned to `increment` on a
+// stack-bound machine, else null. K2 float-safe modulo (epsilon both sides). increment <= 0
+// (bodyweight proxy leak) and empty/non-numeric/"Auto" weights short-circuit to null.
+    private fun stackRoundWarning(
+        weightStr: String,
+        equipment: String?,
+        increment: Float
+    ): String? {
+        if (equipment !in STACK_BOUND_EQUIPMENT) return null
+        if (increment <= 0f) return null
+        val w = weightStr.toFloatOrNull() ?: return null
+        if (w <= 0f) return null
+        val rem = w % increment
+        val misaligned = rem > 1e-4f && (increment - rem) > 1e-4f
+        if (!misaligned) return null
+        val rounded = (w / increment).roundToInt() * increment
+        return "≈ ${formatWeight(rounded.toDouble())} kg"
+    }
+
+    // #5/A-1: K12-compliant warning chip — raw signal tint container + on-tint foreground
+// (amber-800 light / amber-400 dark) so icon AND text clear contrast on the row surface.
+// Two channels (icon + text) satisfy S10 without relying on colour alone.
+    @Composable
+    private fun StackRoundChip(label: String) {
+        Surface(
+            color = SignalAmber.copy(alpha = 0.12f),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.padding(top = 2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Icon(
+                    Icons.Default.Warning,
+                    null,
+                    tint = SignalAmberOnTint,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = SignalAmberOnTint,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+
+    // ─── PLANNED VOLUME (per-muscle, per rotation) ────────────────────────────────
+    internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
+    internal data class PlannedVolumeRow(
+        val muscle: MuscleGroup, val planned: Int, val target: Int,
+        val status: VolumeRowStatus, val deltaPercent: Int
+    )
+
+    internal data class PlannedVolumeSummary(
+        val rows: List<PlannedVolumeRow>,   // trained (by |delta| desc) then not-trained (ordinal)
+        val trainingDays: Int, val totalPlannedSets: Int,
+        val onTarget: Boolean, val teaser: String
+    )
+
+    // Sum targetSets per primary muscle across the rotation. Rest days (0 exercises) add 0
+// automatically; an exercise with no muscles falls back to CORE (mirrors log's
+// getMuscleVolume so planned vs done compare on the same muscle assignment).
+    internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup, Int> {
+        val acc = mutableMapOf<MuscleGroup, Int>()
+        for (day in days) for (slot in day.exercises) {
+            val sets = slot.sets.toIntOrNull() ?: 0
+            if (sets <= 0) continue
+            val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
+            for (m in muscles) acc[m] = (acc[m] ?: 0) + sets
+        }
+        return acc
+    }
+
+    // tolerance = owner's ±20% "ok" band (discrete teaser). The sheet bar uses the log
+// traffic-light scale separately (continuous share-of-target) — two intentional layers.
+    internal fun buildPlannedVolumeSummary(
+        days: List<WorkoutDayDraft>,
+        effectiveTargets: Map<MuscleGroup, Int>,
+        hidden: Set<MuscleGroup>,
+        tolerance: Float = 0.20f
+    ): PlannedVolumeSummary {
+        val planned = computePlannedVolume(days)
+        val trainingDays = days.count { it.exercises.isNotEmpty() }
+        val totalPlanned = planned.values.sum()
+        val tolPct = (tolerance * 100).roundToInt()
+        val trained = mutableListOf<PlannedVolumeRow>()
+        val notTrained = mutableListOf<PlannedVolumeRow>()
+        for (muscle in MuscleGroup.entries) {
+            if (muscle in hidden) continue
+            val p = planned[muscle] ?: 0
+            val t = effectiveTargets[muscle] ?: 0
+            if (p == 0 && t == 0) continue
+// the division is fractional and .roundToInt() resolves (Int has no roundToInt — that
+// was the receiver-mismatch compile error). Also fixes the silent truncation the old
+// integer division caused at the ±20% boundary.
+            val deltaPct = if (t > 0) (((p - t) * 100f) / t).roundToInt() else 0
+            val status = when {
+                p == 0 -> VolumeRowStatus.NOT_TRAINED
+                t <= 0 -> VolumeRowStatus.ON_TARGET                 // targets not loaded yet -> no false alarm
+                abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
+                p > t -> VolumeRowStatus.OVER
+                else -> VolumeRowStatus.UNDER
+            }
+            val row = PlannedVolumeRow(muscle, p, t, status, deltaPct)
+            if (p == 0) notTrained += row else trained += row
+        }
+        trained.sortByDescending { abs(it.deltaPercent) }
+        notTrained.sortBy { it.muscle.ordinal }
+        val alerts = trained.filter { it.status != VolumeRowStatus.ON_TARGET }
+            .sortedByDescending { abs(it.deltaPercent) }
+        val onTarget = alerts.isEmpty() && notTrained.isEmpty()
+        val teaser = when {
+            alerts.isNotEmpty() -> alerts.take(2).joinToString(" · ") { fmtVolumeAlert(it) }
+            notTrained.isNotEmpty() -> "${notTrained.size} not trained"
+            else -> "Volume on target"
+        }
+        return PlannedVolumeSummary(
+            trained + notTrained,
+            trainingDays,
+            totalPlanned,
+            onTarget,
+            teaser
+        )
+    }
+
+    // K21 sign convention (− = U+2212). OVER/UNDER only — on-target rows carry no delta text.
+    private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
+        val code = muscleShortCode(r.muscle)
+        return when (r.status) {
+            VolumeRowStatus.OVER -> "$code +${r.deltaPercent}%"
+            VolumeRowStatus.UNDER -> "$code −${abs(r.deltaPercent)}%"
+            else -> code
+        }
+    }
+
+    // Log traffic-light scale (share of weekly target) — identical to WeeklyVolumeBar so the
+// planned bar reads in the same visual language the lifter sees daily on LOG.
+    @Composable
+    private fun volumeBarColor(progress: Float): Color = when {
+        progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        progress > 1.3f -> SignalOrange
+        progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
+        else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun PlannedVolumeSheet(summary: PlannedVolumeSummary, onDismiss: () -> Unit) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SheetPadding)
+                    .padding(bottom = 24.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Planned Volume",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Per program round · ${summary.trainingDays} training day${if (summary.trainingDays == 1) "" else "s"} · ${summary.totalPlannedSets} sets",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.Default.Close,
+                            "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "What this program delivers per muscle if you run every day once. Targets are your weekly goals (edit them from LOG → More → Edit Targets).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                if (summary.rows.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Add exercises to see planned volume.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(
+                            summary.rows,
+                            key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
+        val rawProgress = if (row.target > 0) row.planned.toFloat() / row.target else 0f
+        val notTrained = row.status == VolumeRowStatus.NOT_TRAINED
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1
+                )
+                Text(
+                    text = if (notTrained) "Not trained" else "Target ${row.target}/wk",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (notTrained) SignalAmberOnTint else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            // Planned count = the headline number the lifter asked to stop hand-counting.
+            Text(
+                text = row.planned.toString(),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(36.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            LinearProgressIndicator(
+                progress = { rawProgress.coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = volumeBarColor(rawProgress),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        }
+    }

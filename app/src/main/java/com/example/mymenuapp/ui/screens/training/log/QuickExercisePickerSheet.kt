@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +21,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -49,6 +49,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,7 +87,7 @@ fun QuickExercisePickerSheet(
             localQuery = searchQuery
         }
     }
-
+    val haptic = LocalHapticFeedback.current
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
     val pagerState = rememberPagerState(pageCount = { tabs.size })
     val coroutineScope = rememberCoroutineScope()
@@ -175,28 +177,16 @@ fun QuickExercisePickerSheet(
                     ) {
                         tabs.forEachIndexed { index, muscleGroup ->
                             val isSelected = pagerState.currentPage == index
-                            val label = muscleGroup.name.replace("_", " ").lowercase()
-                                .replaceFirstChar { it.uppercase() }
-                            Surface(
-                                onClick = {
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(
-                                            index
-                                        )
-                                    }
-                                },
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                                tonalElevation = if (isSelected) 2.dp else 0.dp
-                            ) {
-                                Text(
-                                    text = label, style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                )
-                            }
+                            val label = muscleGroup.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                            IronLogFilterChip(
+                                selected = isSelected,
+                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                                label = {
+                                    Text(label, style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            )
                         }
                     }
                 }
@@ -309,12 +299,14 @@ fun QuickExercisePickerSheet(
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             items(filteredExercises, key = { it.id }) { exercise ->
-                                ExercisePickerRow(
-                                    exercise = exercise,
-                                    isSelected = exercise.id in selectedIds,
+                                val edge = (exercise.id !in selectedIds && selectedIds.isEmpty()) ||
+                                        (exercise.id in selectedIds && selectedIds.size == 1)
+                                ExercisePickerRow(exercise = exercise, isSelected = exercise.id in selectedIds,
                                     isSingleSelect = isSwapMode,
-                                    onClick = { onToggle(exercise.id) }
-                                )
+                                    onClick = {
+                                        onToggle(exercise.id)
+                                        if (edge) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    })
                             }
                         }
                     }
@@ -352,7 +344,14 @@ private fun ExercisePickerRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            // #5-rest: row-as-target. Hele rækken er allerede clickable via root Surface(onClick)
+            // (ripple fuld bredde); her løftes tap-højden til ≥56dp (WCAG 2.2 enhanced / træt
+            // hjerne). Checkbox-indikatoren til højre er ren visual uden egen clickable, så et
+            // tap midt på rækken og et tap på boksen giver præcis ét toggle — ingen nested click.
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

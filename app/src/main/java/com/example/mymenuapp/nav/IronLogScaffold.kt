@@ -353,8 +353,18 @@ fun IronLogScaffold(navController: NavHostController) {
                         tonalElevation = 0.dp
                     ) {
                         bottomNavItems.forEach { destination ->
-                            val isSelected =
-                                currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
+                            // #9 (audit): pushed screens must light their parent tab. Builder belongs to PROGRAMS,
+                            // EditExercise to LIBRARY — neither is its own root, so the plain graphClass match
+                            // left every tab unselected on those screens.
+                            val isSelected = when (destination) {
+                                BottomNavDestination.Programs -> currentDestination?.hierarchy?.any {
+                                    it.hasRoute(Screen.ProgramList::class) || it.hasRoute(Screen.ProgramOverview::class)
+                                } == true
+                                BottomNavDestination.Library -> currentDestination?.hierarchy?.any {
+                                    it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
+                                } == true
+                                else -> currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
+                            }
                             NavigationBarItem(
                                 selected = isSelected,
                                 onClick = {
