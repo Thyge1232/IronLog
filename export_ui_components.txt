@@ -345,19 +345,46 @@ FIL: app\src\main\java\com\example\mymenuapp\ui\components\FadeEdges.kt
 package com.example.mymenuapp.ui.components
 
 
-// K22 / U2 SSOT: scroll-aware horizontal edge fade. Flyttet hertil fra
-// ProgramBuilderScreen så builder + library deler én implementation.
+// K22 / U2 SSOT: scroll-aware horizontal edge fade. Promoteret hertil fra
+// ProgramBuilderScreen (var screen-lokal) så builder + library deler én implementation.
+// fadeFraction 0.14 (var 0.08): 8% var for subtilt når en chip er halvt klippet ved
+// kanten — den yderste fjerdedel af chippen tonede ud mens resten stod hårdt klippet.
 internal fun Modifier.scrollAwareFadeEdges(
-    color: Color, canScrollLeft: Boolean, canScrollRight: Boolean, fadeFraction: Float = 0.08f
+    color: Color,
+    canScrollLeft: Boolean,
+    canScrollRight: Boolean,
+    fadeFraction: Float = 0.14f
 ): Modifier = drawWithContent {
     drawContent()
     val w = size.width.toFloat()
     val fadePx = w * fadeFraction
-    if (fadePx > 0f && canScrollLeft) drawRect(Brush.horizontalGradient(0f to color, 1f to Color.Transparent, startX = 0f, endX = fadePx))
-    if (fadePx > 0f && canScrollRight) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to color, startX = w - fadePx, endX = w))
+    if (fadePx > 0f && canScrollLeft) {
+        drawRect(
+            brush = Brush.horizontalGradient(
+                0f to color, 1f to Color.Transparent,
+                startX = 0f, endX = fadePx
+            )
+        )
+    }
+    if (fadePx > 0f && canScrollRight) {
+        drawRect(
+            brush = Brush.horizontalGradient(
+                0f to Color.Transparent, 1f to color,
+                startX = w - fadePx, endX = w
+            )
+        )
+    }
 }
-internal fun Modifier.horizontalFadeEdges(color: Color, fadeFraction: Float = 0.08f): Modifier =
-    scrollAwareFadeEdges(color, canScrollLeft = true, canScrollRight = true, fadeFraction = fadeFraction)
+
+internal fun Modifier.horizontalFadeEdges(
+    color: Color,
+    fadeFraction: Float = 0.14f
+): Modifier = scrollAwareFadeEdges(
+    color = color,
+    canScrollLeft = true,
+    canScrollRight = true,
+    fadeFraction = fadeFraction
+)
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\FlowChipGroup.kt
@@ -557,7 +584,8 @@ internal fun IndustrialStepperCard(
     onIncrease: () -> Unit,
     modifier: Modifier = Modifier,
     decreaseEnabled: Boolean = true,
-    increaseEnabled: Boolean = true
+    increaseEnabled: Boolean = true,
+    repeatable: Boolean = true
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -585,20 +613,16 @@ internal fun IndustrialStepperCard(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(), // Knapper fylder kortets bredde ud til kanten
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IndustrialStepperButton(
-                    icon = Icons.Default.Remove,
-                    onClick = onDecrease,
-                    enabled = decreaseEnabled,
-                    modifier = Modifier.weight(1f) // Flugter med venstre yderkant
+                    Icons.Default.Remove, onDecrease,
+                    Modifier.weight(1f), decreaseEnabled, repeatable
                 )
                 IndustrialStepperButton(
-                    icon = Icons.Default.Add,
-                    onClick = onIncrease,
-                    enabled = increaseEnabled,
-                    modifier = Modifier.weight(1f) // Flugter med højre yderkant
+                    Icons.Default.Add, onIncrease,
+                    Modifier.weight(1f), increaseEnabled, repeatable
                 )
             }
         }
@@ -610,27 +634,80 @@ internal fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    repeatable: Boolean = false
 ) {
     val containerColor = if (enabled) MaterialTheme.colorScheme.secondaryContainer
-    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f) // Dæmpet disabled baggrund
-
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        color = containerColor,
-        modifier = modifier.height(48.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                null,
-                tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f),
-                modifier = Modifier.size(24.dp)
-            )
+    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f)
+    val tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
+    else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
+    if (repeatable) {
+        RepeatablePressBox(
+            onStep = onClick,
+            enabled = enabled,
+            modifier = modifier
+                .height(48.dp)
+                .background(containerColor, MaterialTheme.shapes.medium)
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
         }
+    } else {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            shape = MaterialTheme.shapes.medium,
+            color = containerColor,
+            modifier = modifier.height(48.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+            }
+        }
+    }
+}
+
+// PB-1 SSOT: hold-to-repeat (400ms initial / 90ms repeat). Structured concurrency:
+// finger-up → pressed=false (LaunchedEffect key skifter → while-loop cancelles);
+// sheet-dismiss → coroutine cancelles → finally sætter pressed=false.
+@Composable
+internal fun RepeatablePressBox(
+    onStep: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    initialDelayMs: Long = 400L,
+    repeatDelayMs: Long = 90L,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val currentOnStep by rememberUpdatedState(onStep)
+    LaunchedEffect(pressed) {
+        if (!pressed) return@LaunchedEffect
+        currentOnStep()
+        delay(initialDelayMs)
+        while (isActive && pressed) {
+            currentOnStep()
+            delay(repeatDelayMs)
+        }
+    }
+    Box(
+        modifier = modifier.pointerInput(enabled) {
+            if (!enabled) return@pointerInput
+            forEachGesture {
+                awaitPointerEventScope {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    try {
+                        waitForUpOrCancellation()
+                    } finally {
+                        pressed = false
+                    }
+                }
+            }
+        },
+        contentAlignment = contentAlignment
+    ) {
+        content()
     }
 }
 
@@ -998,7 +1075,9 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
+        // #4 (audit): primary on white ≈5.1:1 clears AA but not the 7:1 glare goal;
+        // onPrimaryContainer (SteelBlueDark light / #BFDBFE dark) ≈6.7:1.
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -1054,37 +1133,43 @@ internal fun RowCountBadge(count: Int) {
 internal fun RowProgressBadge(done: Int, total: Int) {
     val allDone = done == total
     val notStarted = done <= 0
-    // #8 (audit §4 Discrete): icon = primary status channel, fraction = redundant text
-    // channel (S10). Discrete completion (0/x, k/x, x/x) maps onto ring/dot/check-ring —
-    // grayscale-separable. U21 color semantics preserved (extension, not override).
-    val icon = when {
+    // #3 (audit): non-interactive status chip. The bare outline circle read as a
+    // radio/checkbox (misleading affordance). Chip container + always-visible
+    // fraction remove the control reading; no clickable/ripple, no clickable
+    // semantics. notStarted carries the number alone (text channel, S10);
+    // partial/done keep a grayscale-separable glyph. U21 colors preserved.
+    val statusIcon = when {
         allDone -> Icons.Filled.CheckCircle
-        notStarted -> Icons.Outlined.Circle
+        notStarted -> null
         else -> Icons.Filled.Circle
     }
-    val iconTint = when {
-        allDone -> SignalGreenOnTint
-        notStarted -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = when {
-                allDone -> "All sets logged"
-                notStarted -> "No sets logged"
-                else -> "In progress"
-            },
-            tint = iconTint,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = "$done/$total",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Surface(
+        color = Color.Transparent,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clearAndSetSemantics { contentDescription = "$done of $total sets logged" }
+        ) {
+            if (statusIcon != null) {
+                Icon(
+                    imageVector = statusIcon,
+                    contentDescription = null,
+                    tint = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(if (allDone) 14.dp else 10.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(
+                text = "$done/$total",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

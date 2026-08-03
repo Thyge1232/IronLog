@@ -9,9 +9,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -79,6 +81,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -110,6 +113,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RowInstruction
@@ -121,7 +125,9 @@ import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
@@ -136,7 +142,6 @@ import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.SignalRedOnTint
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -176,6 +181,8 @@ fun ExerciseGridCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
+    // #5 (audit): which set's inline RPE chip row is open (single-expanded).
+    var rpePickerSetId by remember { mutableStateOf<Long?>(null) } // #5
     var showDeleteExerciseDialog by remember { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
@@ -476,7 +483,6 @@ fun ExerciseGridCard(
 
                 item.sets.forEach { set ->
                     key(set.id) {
-
                         val isFocused =
                             activeFocusTarget?.exerciseId == item.exercise.id && activeFocusTarget?.setNumber == set.setNumber
                         UnifiedSetRow(
@@ -501,11 +507,25 @@ fun ExerciseGridCard(
                             weightIncrement = item.template?.preferredIncrementKg?.toDouble()
                                 ?: 2.5,
                             isReadOnly = setReadOnly,
-                            isDeleteMode = isDeleteMode
+                            isDeleteMode = isDeleteMode,
+                            // #5: RPE tap toggles the inline chip row (single-expanded).
+                            onRpeTap = if (setReadOnly) null else {
+                                { rpePickerSetId = if (rpePickerSetId == set.id) null else set.id }
+                            }
                         )
+                        // #5 (audit): 0.5-step RPE chip row under the active row;
+                        // plan/current RPE pre-selected; commit-on-tap closes it.
+                        if (!setReadOnly && rpePickerSetId == set.id) {
+                            RpePickerRow(
+                                selectedRpe = set.rpe ?: item.nextSessionTargetRpe,
+                                onSelect = { v ->
+                                    onUpdateSetMemo(set.id, set.weight, set.reps, v)
+                                    rpePickerSetId = null
+                                }
+                            )
+                        }
                     }
                 }
-
                 if (!isReadOnly) {
                     Row(
                         modifier = Modifier
@@ -578,58 +598,29 @@ fun UnifiedSetRow(
     targetRpe: Float? = null,
     weightIncrement: Double = 2.5,
     isReadOnly: Boolean = false,
-    isDeleteMode: Boolean = false
+    isDeleteMode: Boolean = false,
+    onRpeTap: (() -> Unit)? = null // #5: null = numpad-routing (K27-default)
 ) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val outlineColorDim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
     val weightText = remember(set.weight) { formatWeight(set.weight) }
     val repsText = remember(set.reps) { set.reps.toString() }
-    val rpeText = remember(set.rpe) { set.rpe?.let { formatRpe(it) } ?: "-" }
-
     val isCompleted = set.isCompleted
-// Efter: samme sted — R3: reconcile to SSOT K24 (0.7f). 0.45 dropped completed text
-// below WCAG AA on white under glare; 0.7 keeps the row visibly "logged" while the
-// check icon + this dim carry completion. Text stays onSurface (no extra reduction).
+    // K24 SSOT: completed = 0.7f (AA-gulv) — fungerer også som deuteranopi-cue (#6).
     val rowAlpha by animateFloatAsState(
         targetValue = if (isCompleted) 0.7f else 1f,
         label = "rowAlpha"
     )
-
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
     val currentIsCompleted by rememberUpdatedState(isCompleted)
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete set?") }, text = { Text("This action cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(); showDeleteConfirm = false
-                }) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                }) { Text("Cancel") }
-            }
-        )
-    }
-
-    var pulseActive by remember(isFocused) { mutableStateOf(isFocused) }
-    LaunchedEffect(isFocused) {
-        if (isFocused) {
-            delay(2000); pulseActive = false
-        }
-    }
+    // #6 (owner-spec): PERSISTENT isolation mens rækken er den næste der skal
+    // logges — 2s-pulsen er fjernet. K24 0.15 tint + surfaceVariant-container.
     val focusAlpha by animateFloatAsState(
-        targetValue = if (pulseActive) HighlightAlpha else 0f,
-        animationSpec = tween(1000),
+        targetValue = if (isFocused && !isCompleted) HighlightAlpha else 0f,
+        animationSpec = tween(300),
         label = "focusAlpha"
     )
-
     key(set.id) {
         val dismissState =
             rememberSwipeToDismissBoxState(positionalThreshold = { with(density) { 80.dp.toPx() } })
@@ -640,39 +631,31 @@ fun UnifiedSetRow(
                         true
                     ); dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                 }
-
                 SwipeToDismissBoxValue.EndToStart -> {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleCompleted(
                         false
                     ); dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                 }
-
                 else -> {}
             }
         }
-
         SwipeToDismissBox(
             state = dismissState,
             backgroundContent = {
                 val direction = dismissState.targetValue
-
                 if (direction != SwipeToDismissBoxValue.Settled) {
                     val bgColor = if (direction == SwipeToDismissBoxValue.EndToStart)
                         MaterialTheme.colorScheme.surfaceVariant
                     else
                         MaterialTheme.colorScheme.primaryContainer
-
                     val icon = if (direction == SwipeToDismissBoxValue.EndToStart)
                         Icons.Default.Close else Icons.Default.Check
-
                     val iconTint = if (direction == SwipeToDismissBoxValue.EndToStart)
                         MaterialTheme.colorScheme.onSurfaceVariant
                     else
                         MaterialTheme.colorScheme.onPrimaryContainer
-
                     val alignment = if (direction == SwipeToDismissBoxValue.EndToStart)
                         Alignment.CenterEnd else Alignment.CenterStart
-
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -684,16 +667,18 @@ fun UnifiedSetRow(
                     }
                 }
             },
-
             enableDismissFromStartToEnd = !isReadOnly,
             enableDismissFromEndToStart = !isReadOnly
-        )
-        {
-
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(SetRowHeight)
+                    // #6: tonal container under tinten på den aktive række.
+                    .background(
+                        if (isFocused && !isCompleted) MaterialTheme.colorScheme.surfaceVariant
+                        else Color.Transparent
+                    )
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = focusAlpha))
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -713,16 +698,16 @@ fun UnifiedSetRow(
                             .pointerInput(isReadOnly, isDeleteMode) {
                                 if (isReadOnly) return@pointerInput
                                 detectTapGestures(
+                                    // #8 (owner): delete er øjeblikkelig; Snackbar
+                                    // UNDO er sikkerhedsnettet. Ingen modal confirm.
                                     onTap = {
-                                        // #5 (audit AC1): single tap in delete-mode routes through the same confirm
-                                        // dialog as long-press — no hard-delete on a stray tap. Snackbar+undo stays a
-                                        // separate owner-gate (needs set soft-delete column, K11); confirm-before-delete
-                                        // is the 1:1-safe path the audit explicitly allows.
-                                        if (isDeleteMode) showDeleteConfirm = true
+                                        if (isDeleteMode) onDelete()
                                     },
                                     onLongPress = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showDeleteConfirm = true
+                                        if (isDeleteMode) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onDelete()
+                                        }
                                     }
                                 )
                             }
@@ -814,7 +799,9 @@ fun UnifiedSetRow(
                             )
                         },
                         isReadOnly = isReadOnly,
-                        onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
+                        onTap = {
+                            (onRpeTap ?: { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") })()
+                        }
                     )
                 }
                 Spacer(
@@ -826,10 +813,10 @@ fun UnifiedSetRow(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        // #1 (B1 local exception, audit §1 constraint 4): 56dp log-target width for
-                        // post-heavy-set motoric degradation. Height = fillMaxHeight = SetRowHeight 56dp.
+                        // #1: 56dp log-target bredde; højde = fillMaxHeight.
                         .width(56.dp)
                         .fillMaxHeight()
+
                         .pointerInput(isReadOnly, isCompleted) {
                             if (isReadOnly) return@pointerInput
                             detectTapGestures(
@@ -840,27 +827,34 @@ fun UnifiedSetRow(
                             )
                         }
                 ) {
-                    // #1 (audit AC3): circle language, grayscale-separable. logged = filled check-circle
-                    // (matches header badge, ends the "two glyphs" split); unlogged focused = solid
-                    // primary accent-ring (squint-wins, marks the next set to log via isFocused);
-                    // unlogged idle = faint ring.
                     when {
                         isCompleted -> Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = "Logged",
                             tint = SignalGreen,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
-
+                        // #6 (owner-spec): den NÆSTE handling er skærmens eneste
+                        // solide primary — filled 56dp-zone med hvidt check-ikon.
                         isFocused -> Box(
                             modifier = Modifier
-                                .size(22.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                        )
-
+                                .fillMaxSize()
+                                .background(
+                                    MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(8.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Log set",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                         else -> Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(24.dp)
                                 .border(
                                     2.dp,
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -1225,52 +1219,39 @@ fun SwipeAdjustCell(
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
-
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
-
-    // 🚀 STALE CLOSURE GUARD: Sikrer at pointerInput altid kalder nyeste lambda
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnCommit by rememberUpdatedState(onCommit)
-
     var rememberedValue by remember { mutableDoubleStateOf(currentValue) }
     var dragStartValue by remember { mutableDoubleStateOf(currentValue) }
     var totalDrag by remember { mutableFloatStateOf(0f) }
     var lastStep by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
-
     val showPlaceholder = !isDragging && currentValue == 0.0 && targetValue != null && !isCompleted
-
     LaunchedEffect(currentValue) { if (!isDragging) rememberedValue = currentValue }
-
     val displayText = when {
         showPlaceholder -> when (adjustType) {
             AdjustType.WEIGHT -> formatWeight(targetValue!!)
             AdjustType.REPS -> targetValue!!.toInt().toString()
             AdjustType.RPE -> formatRpe(targetValue!!.toFloat())
         }
-
         isDragging -> when (adjustType) {
             AdjustType.WEIGHT -> formatWeight(rememberedValue)
             AdjustType.REPS -> rememberedValue.toInt().toString()
             AdjustType.RPE -> formatRpe(rememberedValue.toFloat())
         }
-
         isActive -> activeInput?.currentValue?.ifEmpty { fallbackText } ?: fallbackText
         else -> fallbackText
     }
-
     val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
-
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha) else Color.Transparent)
-
-
             .pointerInput(isReadOnly) {
                 if (isReadOnly) return@pointerInput
                 detectTapGestures(
@@ -1308,12 +1289,11 @@ fun SwipeAdjustCell(
                         isDragging = false
                         currentOnCommit(rememberedValue)
                     }
-
-
                 )
             }
-    )
-    {
+    ) {
+        // #2 (audit AC1): Column spans the cell so the underline signifier can
+        // run the full cell width.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = displayText,
@@ -1329,7 +1309,6 @@ fun SwipeAdjustCell(
             )
             val isEditableLogged = isCompleted && !isReadOnly
             val isLockedReadOnly = isCompleted && isReadOnly
-
             val underlineStrong = isActive || isEditableLogged
             val underlineColor = when {
                 underlineStrong -> MaterialTheme.colorScheme.primary
@@ -1345,7 +1324,6 @@ fun SwipeAdjustCell(
             )
         }
     }
-
 }
 
 
@@ -1494,9 +1472,9 @@ fun PostSessionFlashScreen(
 ) {
     val haptic = LocalHapticFeedback.current
     var showAdvanceConfirm by remember { mutableStateOf(false) }
-    // #1 (A2): advance is a legitimate next action only once this week's split is
-    // complete. total == 0 = no split data -> fall back to always-available (guarded).
-    val isLastSessionInWeek = weekSessionsTotal == 0 || weekSessionsDone >= weekSessionsTotal
+
+    val effectiveDone = if (isToday) maxOf(weekSessionsDone, 1) else weekSessionsDone
+    val isLastSessionInWeek = weekSessionsTotal == 0 || effectiveDone >= weekSessionsTotal
     if (showAdvanceConfirm) {
         val rollsOver = activePeriodization?.isLastWeekInBlock == true
         val nextWeek = activePeriodization?.nextWeekInBlock ?: 1
@@ -1644,24 +1622,25 @@ fun PostSessionFlashScreen(
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     KpiBlock(
                         label = "Duration",
                         value = summary.durationMinutes.toString(),
                         unit = "MIN",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     KpiBlock(
                         label = "Volume",
                         value = formatTonnage(summary.totalTonnage),
                         unit = "KG",
                         footnote = volumeFootnote,
-                        contextNote = if (isNonTestingPhase && (summary.volumeDeltaKg ?: 0.0) < 0.0)
-                            "Lower volume expected in ${activePeriodization?.blockType?.displayName ?: "this phase"} (higher intensity)"
+
+                                contextNote = if (isNonTestingPhase && (summary.volumeDeltaKg ?: 0.0) < 0.0)
+                            "Lower volume = expected here"
                         else null,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1669,7 +1648,7 @@ fun PostSessionFlashScreen(
                         hasRpeData = summary.hasRpeData,
                         deviation = summary.avgSignedRpeDeviation,
                         matchPercent = summary.rpeCompliancePercent,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     val showBlockPRs = isNonTestingPhase && summary.blockPRsBroken >= 0
                     KpiBlock(
@@ -1683,7 +1662,7 @@ fun PostSessionFlashScreen(
                             !showBlockPRs && summary.prsBroken == 0 -> prFootnote
                             else -> null
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
             }
@@ -1709,7 +1688,7 @@ fun PostSessionFlashScreen(
                     if (isNonTestingPhase) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${activePeriodization?.blockType?.displayName ?: "This phase"} prioritises volume — block-relative comparison is more meaningful here.",
+                            text = "${activePeriodization?.blockType?.displayName ?: "This phase"} prioritises intensity over top weight — drops vs all-time are expected. This block's best is the fair comparison.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1724,7 +1703,6 @@ fun PostSessionFlashScreen(
                         summary.topBlockLiftDelta else summary.topLiftDelta
 
                     if (summary.totalCompletedSets == 0) {
-                        // ... eksisterende empty state ...
                     } else if (heroName != null && heroDelta != null) {
                         val delta = heroDelta
                         val (deltaColor, deltaBg, deltaSign) = when {
@@ -1843,6 +1821,7 @@ fun PostSessionFlashScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Wk ${activePeriodization.weekInBlock} · session $weekSessionsDone of $weekSessionsTotal",
+
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
@@ -1906,8 +1885,49 @@ fun PostSessionFlashScreen(
     }
 
 
-// ─── Private helpers (same file) ─────────────────────────────────────────────
 
+// #5 (audit): RPE as 0.5-step FilterChips (Hicks' law under fatigue), replacing free
+// key entry as the RPE editor. K18 SSOT colors; 48dp chip floor; horizontal scroll +
+// scroll-aware fade (U2). Commit-on-tap keeps it one-thumb.
+private val RPE_PICKER_VALUES = listOf(6.0f, 6.5f, 7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f)
+
+@Composable
+fun RpePickerRow(
+    selectedRpe: Float?,
+    onSelect: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scrollState = rememberScrollState()
+    val canLeft by remember { derivedStateOf { scrollState.canScrollBackward } }
+    val canRight by remember { derivedStateOf { scrollState.canScrollForward } }
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .scrollAwareFadeEdges(MaterialTheme.colorScheme.surface, canLeft, canRight)
+            .horizontalScroll(scrollState)
+            .padding(horizontal = ScreenPadding, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        RPE_PICKER_VALUES.forEach { v ->
+            IronLogFilterChip(
+                selected = selectedRpe != null && kotlin.math.abs(selectedRpe - v) < 0.001f,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelect(v)
+                },
+                modifier = Modifier.heightIn(min = ChipMinHeight),
+                label = {
+                    Text(
+                        formatRpe(v),
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            )
+        }
+    }
+}
 // VOL-01 (K2): round, do not truncate.
 private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
@@ -1929,14 +1949,15 @@ private fun KpiBlock(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = if (highlight) SignalGreen.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(
-            width = if (highlight || emphasis) 2.dp else 1.dp,
-            color = if (highlight) SignalGreenOnTint else CardHairline
+            width = if (emphasis) 2.dp else 1.dp,
+            color = CardHairline
         ),
         modifier = modifier
-    ) {
+    )
+    {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -1957,7 +1978,7 @@ private fun KpiBlock(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (highlight) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (highlight) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     maxLines = 1
@@ -2004,7 +2025,7 @@ private fun KpiBlock(
                 ) {
                     Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = contextNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    Text(text = contextNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

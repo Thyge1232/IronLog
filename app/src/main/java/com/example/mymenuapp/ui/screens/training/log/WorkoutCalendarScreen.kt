@@ -163,11 +163,20 @@ fun WorkoutCalendarScreen(
             }
         }
     }
-    // #3: notes save/clear confirmation. Separate effect on the same host; save and
-    // delete are mutually exclusive user actions so the two showSnackbar calls never
-    // collide in practice. No undo (history IS the structural undo via COPY TO CURRENT).
+
     LaunchedEffect(Unit) {
         viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.setDeletedEvent.collect {
+            val result = snackbarHostState.showSnackbar(
+                message = "Set deleted",
+                actionLabel = "UNDO",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoSetDelete()
+        }
     }
 
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
@@ -389,36 +398,41 @@ fun WorkoutCalendarScreen(
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 1.dp
+                // #10 (audit): muscle-strip foldes i State A (se U20-note ovenfor).
+                AnimatedVisibility(
+                    visible = !anyExpandedOnSettled,
+                    enter = expandVertically() + fadeIn(animationSpec = tween(150)),
+                    exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
                 ) {
-                    WeeklyVolumeBar(viewModel = viewModel)
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth(),
+                        shadowElevation = 1.dp
+                    ) {
+                        WeeklyVolumeBar(viewModel = viewModel)
+                    }
                 }
                 AnimatedVisibility(
                     visible = !anyExpandedOnSettled,
                     enter = expandVertically() + fadeIn(animationSpec = tween(150)),
                     exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
-
-
                 ) {
-                DateStrip(
-                    today = today,
-                    selectedDate = pageToDate(pagerState.currentPage),
-                    completedDayTypes = completedDayTypes,
-                    onDateSelected = { selectedDate ->
-                        val targetPage =
-                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
-                                .toInt(); scope.launch {
-                        pagerState.animateScrollToPage(
-                            targetPage
-                        )
-                    }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+                    DateStrip(
+                        today = today,
+                        selectedDate = pageToDate(pagerState.currentPage),
+                        completedDayTypes = completedDayTypes,
+                        onDateSelected = { selectedDate ->
+                            val targetPage =
+                                PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate)
+                                    .toInt(); scope.launch {
+                            pagerState.animateScrollToPage(
+                                targetPage
+                            )
+                        }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f),
@@ -460,14 +474,28 @@ fun WorkoutCalendarScreen(
                     val onLogSet = remember(
                         viewModel,
                         pageDate,
-                        haptic
+                        haptic,
+                        scope,
+                        snackbarHostState
                     ) {
                         { setId: Long, isCompleted: Boolean ->
-                            viewModel.toggleSetCompleted(
-                                setId,
-                                isCompleted,
-                                pageDate
-                            ); if (isCompleted) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.toggleSetCompleted(setId, isCompleted, pageDate)
+                            if (isCompleted) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                // #9 (audit): visible undo after log. The host shows one
+                                // snackbar at a time (new replaces old), so 15-20 logs
+                                // never stack. Undo = toggle back, no penalty.
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Set logged",
+                                        actionLabel = "UNDO",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.toggleSetCompleted(setId, false, pageDate)
+                                    }
+                                }
+                            }
                         }
                     }
                     val onUpdateSet = remember(
@@ -484,11 +512,9 @@ fun WorkoutCalendarScreen(
                             )
                         }
                     }
-                    val onDeleteSet = remember(
-                        viewModel,
-                        pageDate
-                    ) { { setId: Long -> viewModel.onDeleteSet(setId, pageDate) } }
-// Efter:
+
+                    val onDeleteSet = remember(viewModel, pageDate)
+                    { { setId: Long -> viewModel.deleteSetWithUndo(setId, pageDate) } }
                     val onReorder = remember(
                         viewModel,
                         pageDate
@@ -663,10 +689,14 @@ private fun CompactTimerButton(
     onClick: () -> Unit,
     secondary: Boolean = false
 ) {
+    // #6 (audit): Skip = FilledTonal, ikke mørkeste element. I DENNE theme er
+    // secondaryContainer GraphiteLight (#4B5563) = netop det mørke element der
+    // vandt squint-testen; tonal-rollen bæres derfor af tertiaryContainer
+    // (#E5E7EB lys / #374151 mørk) — navngiven theme-undtagelse, ikke ny hue.
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        color = if (secondary) MaterialTheme.colorScheme.secondaryContainer
+        color = if (secondary) MaterialTheme.colorScheme.tertiaryContainer
         else MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.height(48.dp).widthIn(min = 48.dp)
     ) {
@@ -678,7 +708,7 @@ private fun CompactTimerButton(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (secondary) MaterialTheme.colorScheme.onSecondaryContainer
+                color = if (secondary) MaterialTheme.colorScheme.onTertiaryContainer
                 else MaterialTheme.colorScheme.onPrimaryContainer
             )
         }

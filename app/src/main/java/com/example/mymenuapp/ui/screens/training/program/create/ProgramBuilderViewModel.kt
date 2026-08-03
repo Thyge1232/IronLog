@@ -5,13 +5,16 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatWeight
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -46,14 +50,6 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.math.roundToInt
-import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.data.models.getDefaultTarget
-import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
-import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlin.math.roundToInt
 
 // ─── TEMP ID GENERATOR ──────────────────────────────────────────────────────
 private val tempIdCounter = AtomicLong(-1L)
@@ -65,12 +61,14 @@ private data class ProgramSnapshot(
     val autoSyncTargets: Boolean,
     val blockType: BlockType,
     val weekInBlock: Int,
-    val progressionScheme: String
+    val progressionScheme: String,
+    val restDaysPerRotation: Int
 )
 data class BuilderSnackbar(val message: String, val withUndo: Boolean = false)
 
 // ─── UI STATE ───────────────────────────────────────────────────────────────
 data class ProgramBuilderUiState(
+    val restDaysPerRotation: Int = -1,
     val activeInput: ActiveInputTarget? = null,
     val blockType: BlockType = BlockType.ACCUMULATION,
     val progressionScheme: String = "RPE-based",
@@ -121,7 +119,6 @@ data class ExerciseSlotDraft(
     val notes: String? = null,
     val preferredIncrementKg: Float = 2.5f,
     val primaryMuscles: List<MuscleGroup> = emptyList()
-
 )
 
 // ─── VIEWMODEL ──────────────────────────────────────────────────────────────
@@ -148,7 +145,6 @@ class ProgramBuilderViewModel @Inject constructor(
     private val _deleteConfirmDayId = MutableStateFlow<Long?>(null)
     val deleteConfirmDayId: StateFlow<Long?> = _deleteConfirmDayId.asStateFlow()
 
-
     private var autoSaveJob: Job? = null
 
     // ✅ FIX 4: Mutex forhindrer race mellem triggerAutoSave() og saveProgramFinal()
@@ -162,8 +158,6 @@ class ProgramBuilderViewModel @Inject constructor(
 
     val jsonParser: Json = json
 
-
-    // Efter:
     private val _snackbarEvent = MutableSharedFlow<BuilderSnackbar>(extraBufferCapacity = 1)
     val snackbarEvent = _snackbarEvent.asSharedFlow()
 
@@ -172,12 +166,10 @@ class ProgramBuilderViewModel @Inject constructor(
     private var lastSaveSnapshot: ProgramSnapshot? = null
     private val _canUndo = MutableStateFlow(false)
     val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
-    // Efter:
+
     private var nameEditOpen = false
 
     // ── VOLUME-TARGETS-SSOT (dedupe hvis allerede til stede fra volume-targets-editor-runden) ──
-// effective = baseline * block volume-multiplier, coerce 2..36 — IDENTISK med log's
-// computeEffectiveTarget, så builder-overblik og log-volume-bar aldrig divergerer.
     private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
 
@@ -216,12 +208,19 @@ class ProgramBuilderViewModel @Inject constructor(
     fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }
     fun closePlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = false) } }
 
-
-
+    // FIX: Rettede type mismatch. Var tidligere `restDaysPerRotation = s.autoSyncTargets` (Boolean til Int)
     private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
         days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
-        blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme
+        blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme,
+        restDaysPerRotation = s.restDaysPerRotation
     )
+
+    fun setRestDaysPerRotation(days: Int) {
+        // View-only setting for volume-omregningen — IKKE isDirty/triggerAutoSave,
+        // da den ikke persisteres i ProgramTemplate.
+        _uiState.update { it.copy(restDaysPerRotation = days.coerceIn(-1, 7)) }
+    }
+
     private fun pushUndo() {
         val snap = snapshotOf(_uiState.value)
         if (undoStack.lastOrNull() == snap) return          // coalesce no-op re-entry
@@ -229,10 +228,12 @@ class ProgramBuilderViewModel @Inject constructor(
         while (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
         _canUndo.value = true
     }
+
     private fun finalizeUndo() {                            // drop snapshot if edit changed nothing
         if (undoStack.isNotEmpty() && undoStack.last() == snapshotOf(_uiState.value)) undoStack.removeLast()
         _canUndo.value = undoStack.isNotEmpty()
     }
+
     fun undo() {
         val snap = undoStack.removeLastOrNull() ?: return
         _canUndo.value = undoStack.isNotEmpty()
@@ -240,10 +241,12 @@ class ProgramBuilderViewModel @Inject constructor(
             it.copy(
                 days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
                 blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                restDaysPerRotation = snap.restDaysPerRotation, // FIX: Tilføjet for at gendanne state korrekt
                 activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
             )
         }
     }
+
     fun onNameEditEnd() { if (nameEditOpen) { nameEditOpen = false; finalizeUndo() } }
     private fun clearUndo() { undoStack.clear(); _canUndo.value = false; nameEditOpen = false }
 
@@ -254,7 +257,6 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── REORDER ────────────────────────────────────────────────────────────
-// ─── REORDER ────────────────────────────────────────────────────────────
     fun reorderDayByKey(fromDayId: Long, toDayId: Long) {
         if (fromDayId == toDayId) return
         _uiState.update { state ->
@@ -330,14 +332,12 @@ class ProgramBuilderViewModel @Inject constructor(
                         brand = ex.brand,
                         equipment = ex.equipment?.name,
                         rpe = "%.1f".format(Locale.US, state.blockType.weekConfig(state.weekInBlock).baseRpe),
-
                         progressionStrategyJson = createBlockDefaultJsonForWeek(
                             json, "8", state.blockType, state.weekInBlock, ex.preferredIncrementKg
                         ),
                         progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
                         preferredIncrementKg = ex.preferredIncrementKg,
                         primaryMuscles = ex.primaryMuscles
-
                     )
                 }
                 val updatedDays = state.days.map { day ->
@@ -386,6 +386,7 @@ class ProgramBuilderViewModel @Inject constructor(
     fun onAutoSyncEditClick() {
         _uiState.update { it.copy(showAutoSyncSheet = true) }
     }
+
     fun onAutoSyncDismiss() {
         _uiState.update { it.copy(showAutoSyncSheet = false) }
     }
@@ -489,9 +490,6 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private fun applyStep(target: ActiveInputTarget, multiplier: Int) {
         updateExerciseSlot(target.dayId, target.slotId) { slot ->
-            // #5 (audit / OI-5): WEIGHT step reads the per-exercise increment SSOT instead of
-            // a hardcoded 2.5f (K33: dumbbell 2.0, bodyweight 0.0, else preferredIncrementKg).
-            // No schema change; closes OI-5.
             val weightStep = _uiState.value.days.firstOrNull { it.id == target.dayId }
                 ?.exercises?.firstOrNull { it.id == target.slotId }?.preferredIncrementKg ?: 2.5f
             val step = when (target.field) {
@@ -557,7 +555,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     createHitStandardJson(json, slot) to rpe
                 }
                 ProgressionPreset.STRAIGHT_SETS -> {
-                    val rpe = slot.rpe.ifEmpty { "8.0" } // Bevarer den aktuelle RPE fra cellen
+                    val rpe = slot.rpe.ifEmpty { "8.0" }
                     createStraightSetsJson(json, slot) to rpe
                 }
                 ProgressionPreset.NONE   -> null to slot.rpe
@@ -709,7 +707,6 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── SLOT UPDATE (med autoSave-kontrol) ─────────────────────────────────
-    // ✅ FIX 2: Ny `autoSave` parameter — onNumpadInput kalder med false
     fun updateExerciseSlot(
         dayId: Long,
         slotId: Long,
@@ -976,6 +973,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 it.copy(
                     days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
                     blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                    restDaysPerRotation = snap.restDaysPerRotation, // FIX: Tilføjet for at gendanne state korrekt
                     activeInput = null, isSaving = true
                 )
             }

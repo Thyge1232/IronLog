@@ -131,6 +131,12 @@ WHERE pw.dayId = :dayId
     @Query("UPDATE planned_exercises SET isDeleted = 0 WHERE id = :plannedExerciseId")
     suspend fun restoreDeletedExercise(plannedExerciseId: Long)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSetRaw(set: SetInput): Long
+
+    @Query("UPDATE set_inputs SET setNumber = :setNumber WHERE id = :setId")
+    suspend fun updateSetNumber(setId: Long, setNumber: Int)
+
 
     @Query("UPDATE planned_exercises SET isDeleted = 1 WHERE id = :plannedExerciseId")
     suspend fun softDeleteExercise(plannedExerciseId: Long)

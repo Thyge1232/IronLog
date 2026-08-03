@@ -1,5 +1,6 @@
 package com.example.mymenuapp.data.repository
 
+import androidx.room.Query
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedWorkout
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +31,11 @@ class WorkoutRepository @Inject constructor(
                 .firstOrNull()?.personalRecord
         }
 
-    // app/src/main/java/com/example/mymenuapp/data/repository/WorkoutRepository.kt
-// Tilføj:
+    data class BlockPR(
+        val exerciseId: Long,
+        val blockType: String,
+        val blockBest1RM: Double
+    )
 
     suspend fun getBlockPRsForExercises(
         exerciseIds: List<Long>,
@@ -41,12 +45,11 @@ class WorkoutRepository @Inject constructor(
             .associate { it.exerciseId to it.blockBest1RM }
     }
 
-    suspend fun getBlockPRForExercise(
-        exerciseId: Long,
-        blockType: String
-    ): Double? = withContext(Dispatchers.IO) {
-        workoutDao.getBlockPRForExercise(exerciseId, blockType)
-    }
+
+
+
+
+
 
     suspend fun getSessionCountForExerciseSince(exerciseId: Long, since: LocalDate): Int =
         workoutDao.getSessionCountForExerciseSince(exerciseId, since)

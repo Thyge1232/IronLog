@@ -23,8 +23,9 @@ data class ProgramTemplate(
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "auto_sync_targets", defaultValue = "0")
     val autoSyncTargets: Boolean = false,
-
-
+    // -1 = auto (antag 7-dages uge). Ellers eksplicitte rest-days pr. rotation.
+    @ColumnInfo(name = "rest_days_per_rotation", defaultValue = "-1")
+    val restDaysPerRotation: Int = -1,
 )
 @Serializable
 @Entity(

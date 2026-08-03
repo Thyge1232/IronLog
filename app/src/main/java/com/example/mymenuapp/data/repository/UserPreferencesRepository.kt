@@ -51,6 +51,8 @@ class UserPreferencesRepository @Inject constructor(
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
 
+
+
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
         val hiddenSet = preferences[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()

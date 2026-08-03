@@ -26,6 +26,7 @@ import com.example.mymenuapp.data.local.migrations.MIGRATION_29_30
 import com.example.mymenuapp.data.local.migrations.MIGRATION_30_31
 import com.example.mymenuapp.data.local.migrations.MIGRATION_31_32
 import com.example.mymenuapp.data.local.migrations.MIGRATION_32_33
+import com.example.mymenuapp.data.local.migrations.MIGRATION_33_34
 import com.example.mymenuapp.data.local.migrations.MIGRATION_7_8
 import com.example.mymenuapp.data.local.migrations.MIGRATION_8_9
 import com.example.mymenuapp.data.local.migrations.MIGRATION_9_10
@@ -55,7 +56,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         DeloadSuggestion::class,
         DeloadModifier::class
     ],
-    version = 33,
+    version = 34,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -76,7 +77,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
             MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25,MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
             MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
-            MIGRATION_32_33
+            MIGRATION_32_33,MIGRATION_33_34
 
 
         )

@@ -2,6 +2,7 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -20,11 +21,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,6 +60,7 @@ import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
+import com.example.mymenuapp.ui.theme.TextBlue
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
 enum class RowEmphasis { Normal, Selected, Focused, Dragging }
@@ -368,7 +372,8 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
+        // #4: TextBlue ≈8.7:1 (lys) / ≈9:1 (mørk) — 7:1-målet under genskin.
+        color = TextBlue,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -424,37 +429,43 @@ internal fun RowCountBadge(count: Int) {
 internal fun RowProgressBadge(done: Int, total: Int) {
     val allDone = done == total
     val notStarted = done <= 0
-    // #8 (audit §4 Discrete): icon = primary status channel, fraction = redundant text
-    // channel (S10). Discrete completion (0/x, k/x, x/x) maps onto ring/dot/check-ring —
-    // grayscale-separable. U21 color semantics preserved (extension, not override).
-    val icon = when {
+    // #3 (audit): non-interactive status chip. The bare outline circle read as a
+    // radio/checkbox (misleading affordance). Chip container + always-visible
+    // fraction remove the control reading; no clickable/ripple, no clickable
+    // semantics. notStarted carries the number alone (text channel, S10);
+    // partial/done keep a grayscale-separable glyph. U21 colors preserved.
+    val statusIcon = when {
         allDone -> Icons.Filled.CheckCircle
-        notStarted -> Icons.Outlined.Circle
+        notStarted -> null
         else -> Icons.Filled.Circle
     }
-    val iconTint = when {
-        allDone -> SignalGreenOnTint
-        notStarted -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = when {
-                allDone -> "All sets logged"
-                notStarted -> "No sets logged"
-                else -> "In progress"
-            },
-            tint = iconTint,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = "$done/$total",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Surface(
+        color = Color.Transparent,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clearAndSetSemantics { contentDescription = "$done of $total sets logged" }
+        ) {
+            if (statusIcon != null) {
+                Icon(
+                    imageVector = statusIcon,
+                    contentDescription = null,
+                    tint = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(if (allDone) 14.dp else 10.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(
+                text = "$done/$total",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

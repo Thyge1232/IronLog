@@ -243,6 +243,10 @@ val IronLogAxisLabel = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+// #2 (audit): set-cell value tier. bodyLarge (16sp) failed the >=20sp gym-distance
+// requirement; raw fontSize in the cell would violate K13, so a named token is the
+// SSOT-safe fix. DataFont mono + tnum like the other data tiers.
+
 
 // ═════════════════════════════════════════════════════════════════
 // SHAPES
@@ -273,25 +277,27 @@ val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, b
 val AccentBarWidth = 4.dp
 val RowPaddingCompact = 8.dp
 
-// P4 (SSOT v7.8): hairline-kant til formular-sektioner (IndustrialSectionCard).
-// Løser Gestalt-closure i light mode hvor surfaceVariant (#F3F4F6) smelter sammen
-// med background (#E5E7EB). Genbruger eksisterende palette-tokens (ingen opfundne
-// hex). JUSTÉRBAR: peg på outline (#D1D5DB) for mildere/svagere kant, på DarkGray
-// (#4B5563) for hårdere. AA 3:1 er UMULIG mod nuværende light-baggrund uden hård
-// ramme eller mørkere baggrund = palette-redesign, ikke kode-fix (S5 device-verify).
+
 val CardHairlineLight = MediumGray     // #9CA3AF ≈ 2.1:1 mod background (synlig, ikke hård)
 val CardHairlineDark = GraphiteLight   // #4B5563 (synlig på mørkt surfaceVariant)
 // Efter: app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt  (tilføj UMIDDELBART EFTER CardHairline-blokken)
 val CardHairline: Color
     @Composable
     get() = if (isSystemInDarkTheme()) CardHairlineDark else CardHairlineLight
-// K12 fatigue-threshold tokens, mode-aware (same mechanism as `error` / `CardHairline`).
-// Bind color to VALUE (3% / 7%), consumed by BOTH legend dots and plot lines from this
-// single source so they can never diverge again (closes #1 hue-mismatch). Dark reuses the
-// raw signal colors (8-9:1 on dark surface). Light uses 700-shades for AA on the white card
-// (SignalYellow/SignalAmber are ~2:1 on white = invisible as thin lines / small dots), same
-// dark-palette convention as heatColor's 0xFFA16207. The two light shades stay hue-distinct
-// (olive-yellow vs rust-orange) so 3% and 7% remain separable by color, not only by position.
+
+
+val TextBlueLight = Color(0xFF1E40AF)
+val TextBlueDark = Color(0xFF93C5FD)
+val TextBlue: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) TextBlueDark else TextBlueLight
+
+
+val ControlBorderLight = DarkGray      // #4B5563 ≈ 7:1 mod surfaceVariant/background
+val ControlBorderDark = MediumGray     // #9CA3AF ≈ 6:1 mod dark surfaceVariant/surface
+val ControlBorder: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) ControlBorderDark else ControlBorderLight
 val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
 val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)
 val FatigueThreshold3: Color

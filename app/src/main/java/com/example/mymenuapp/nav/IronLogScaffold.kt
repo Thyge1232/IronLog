@@ -496,10 +496,13 @@ private fun CompactTimerButton(
     onClick: () -> Unit,
     secondary: Boolean = false
 ) {
+    // #6 (audit): Skip (secondary) demoted to neutral tonal — it was the darkest
+    // element on screen and won the squint-test against the set-log button.
+    // primaryContainer stays for ±30s; primary is unique to set-log.
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        color = if (secondary) MaterialTheme.colorScheme.secondaryContainer
+        color = if (secondary) MaterialTheme.colorScheme.tertiaryContainer
         else MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.height(48.dp).widthIn(min = 48.dp)
     ) {
@@ -511,7 +514,7 @@ private fun CompactTimerButton(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (secondary) MaterialTheme.colorScheme.onSecondaryContainer
+                color = if (secondary) MaterialTheme.colorScheme.onTertiaryContainer
                 else MaterialTheme.colorScheme.onPrimaryContainer
             )
         }

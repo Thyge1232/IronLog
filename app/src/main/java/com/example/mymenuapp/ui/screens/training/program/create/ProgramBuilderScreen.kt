@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,7 +64,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -96,6 +96,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -106,9 +108,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -216,11 +221,15 @@ fun ProgramBuilderScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val volumeSummary =
-        remember(uiState.days, uiState.muscleGroupTargets, uiState.hiddenMuscleGroups) {
+        remember(
+            uiState.days,
+            uiState.muscleGroupTargets,
+            uiState.hiddenMuscleGroups,
+            uiState.restDaysPerRotation
+        ) {
             buildPlannedVolumeSummary(
-                uiState.days,
-                uiState.muscleGroupTargets,
-                uiState.hiddenMuscleGroups
+                uiState.days, uiState.muscleGroupTargets, uiState.hiddenMuscleGroups,
+                uiState.restDaysPerRotation
             )
         }
 
@@ -709,13 +718,11 @@ fun ProgramBuilderScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                Icons.Default.Edit,
-                                "Open planned volume",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            // #13 (audit): trailing pencil REMOVED. Row is read-only (whole-row
+                            // clickable opens the sheet); a write-glyph on a read affordance is
+                            // the exact #8 violation we fixed on auto-sync. Teaser icon+text stay
+                            // the trailing status channel (S10 intact). Row's closing brace now
+                            // follows this Text directly.
                         }
                     }
                 }
@@ -929,6 +936,9 @@ fun ProgramBuilderScreen(
             if (uiState.showPlannedVolumeSheet) {
                 PlannedVolumeSheet(
                     summary = volumeSummary,
+                    isAuto = uiState.restDaysPerRotation < 0,
+                    onRestDaysChange = { viewModel.setRestDaysPerRotation(it) },
+                    onAutoReset = { viewModel.setRestDaysPerRotation(-1) },
                     onDismiss = { viewModel.closePlannedVolumeSheet() }
                 )
             }
@@ -1044,7 +1054,7 @@ fun DayHeader(
                     }
                 }
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(8.dp))
             Box {
                 RowTrailingIconButton(
                     onClick = { showDayMenu = true },
@@ -1433,6 +1443,7 @@ fun GridCell(
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
     var totalDrag by remember { mutableFloatStateOf(0f) }
     var lastStep by remember { mutableIntStateOf(0) }
+
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
     Box(
         modifier = modifier
@@ -1702,264 +1713,264 @@ private fun StrategyRow(
             }
         }
     }
-    }
+}
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    fun ProgramPeriodizationSheet(
-        current: ProgramPeriodization,
-        onDismiss: () -> Unit,
-        onSave: (BlockType, String, Int) -> Unit
-    ) {
-        var selectedBlockType by remember { mutableStateOf(current.blockType) }
-        var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
-        var week by remember { mutableIntStateOf(current.weekInBlock) }
-        val haptic = LocalHapticFeedback.current
-        var showClampMessage by remember { mutableStateOf(false) }
-        LaunchedEffect(selectedBlockType) {
-            val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
-            if (clamped != week) {
-                week = clamped
-                showClampMessage = true
-            }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProgramPeriodizationSheet(
+    current: ProgramPeriodization,
+    onDismiss: () -> Unit,
+    onSave: (BlockType, String, Int) -> Unit
+) {
+    var selectedBlockType by remember { mutableStateOf(current.blockType) }
+    var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
+    var week by remember { mutableIntStateOf(current.weekInBlock) }
+    val haptic = LocalHapticFeedback.current
+    var showClampMessage by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedBlockType) {
+        val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
+        if (clamped != week) {
+            week = clamped
+            showClampMessage = true
         }
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surface
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        // Scrollable content — weight(1f, fill=false) + footer udenfor = sticky-footer pattern
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
         ) {
-            // Scrollable content — weight(1f, fill=false) + footer udenfor = sticky-footer pattern
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = SheetPadding, vertical = 16.dp)
-            ) {
+            Text(
+                "Edit Training Block",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            IndustrialSectionCard {
                 Text(
-                    "Edit Training Block",
-                    style = MaterialTheme.typography.headlineSmall,
+                    "Block Type",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BlockType.entries.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowItems.forEach { type ->
+                                IronLogFilterChip(
+                                    selected = selectedBlockType == type,
+                                    onClick = {
+                                        selectedBlockType = type
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    label = {
+                                        Box(
+                                            Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(type.displayName, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            IndustrialStepperCard(
+                label = "Week in Block",
+                value = week.toString(),
+                onDecrease = {
+                    week = (week - 1).coerceAtLeast(1)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onIncrease = {
+                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                decreaseEnabled = week > 1,
+                increaseEnabled = week < selectedBlockType.maxWeeks
+            )
+            AnimatedVisibility(
+                visible = showClampMessage,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
                 Text(
-                    "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SignalOrange,
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                 )
-                Spacer(modifier = Modifier.height(24.dp))
-                IndustrialSectionCard {
+            }
+            LaunchedEffect(showClampMessage) {
+                if (showClampMessage) {
+                    delay(3000)
+                    showClampMessage = false
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            // PROGRESSION MODEL — info only (scheme chips removed, U6)
+            IndustrialSectionCard {
+                Text(
+                    "PROGRESSION MODEL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            // LIVE PREVIEW
+            val previewConfig = selectedBlockType.weekConfig(week)
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "Block Type",
+                        "WEEK $week PREVIEW",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BlockType.entries.chunked(2).forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowItems.forEach { type ->
-                                    IronLogFilterChip(
-                                        selected = selectedBlockType == type,
-                                        onClick = {
-                                            selectedBlockType = type
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        label = {
-                                            Box(
-                                                Modifier.fillMaxWidth(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(type.displayName, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                IndustrialStepperCard(
-                    label = "Week in Block",
-                    value = week.toString(),
-                    onDecrease = {
-                        week = (week - 1).coerceAtLeast(1)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    },
-                    onIncrease = {
-                        week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    decreaseEnabled = week > 1,
-                    increaseEnabled = week < selectedBlockType.maxWeeks
-                )
-                AnimatedVisibility(
-                    visible = showClampMessage,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
+                    PreviewRow(
+                        label = "Target RPE",
+                        value = "%.1f".format(Locale.US, previewConfig.baseRpe),
+                        isPrimary = true
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    )
+                    PreviewRow(
+                        label = "Volume",
+                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
+                        isPrimary = false
+                    )
                     Text(
-                        "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
+                        text = "100% = standard block volume",
                         style = MaterialTheme.typography.labelSmall,
-                        color = SignalOrange,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                     )
-                }
-                LaunchedEffect(showClampMessage) {
-                    if (showClampMessage) {
-                        delay(3000)
-                        showClampMessage = false
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                // PROGRESSION MODEL — info only (scheme chips removed, U6)
-                IndustrialSectionCard {
-                    Text(
-                        "PROGRESSION MODEL",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-                // LIVE PREVIEW
-                val previewConfig = selectedBlockType.weekConfig(week)
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "WEEK $week PREVIEW",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        PreviewRow(
-                            label = "Target RPE",
-                            value = "%.1f".format(Locale.US, previewConfig.baseRpe),
-                            isPrimary = true
-                        )
+                    if (previewConfig.backoffSets > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 8.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                         )
                         PreviewRow(
-                            label = "Volume",
-                            value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
+                            label = "Backoffs",
+                            // PB-8: reps er per-slot (ikke i block-config) → auditorens "2 × 3 @ −15%" ville
+                            // være fiktiv data. Ærlig parallel til Custom (der viser "2 × 8" + separat "-15%"
+                            // badge): substantiv + @-adskilt procent. U+2212 minus (K21). Custom URØRT (allerede compliant).
+                            value = "${previewConfig.backoffSets} backoffs @ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
                             isPrimary = false
                         )
-                        Text(
-                            text = "100% = standard block volume",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                        )
-                        if (previewConfig.backoffSets > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                            )
-                            PreviewRow(
-                                label = "Backoffs",
-                                // PB-8: reps er per-slot (ikke i block-config) → auditorens "2 × 3 @ −15%" ville
-                                // være fiktiv data. Ærlig parallel til Custom (der viser "2 × 8" + separat "-15%"
-                                // badge): substantiv + @-adskilt procent. U+2212 minus (K21). Custom URØRT (allerede compliant).
-                                value = "${previewConfig.backoffSets} backoffs @ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
-                                isPrimary = false
-                            )
-                        }
-                    }
-                }
-            }
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(SheetFooterPadding),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight),
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text("CANCEL", fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSave(selectedBlockType, progressionScheme, week)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight),
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(SheetFooterPadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text("CANCEL", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSave(selectedBlockType, progressionScheme, week)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
+}
 
 
-    @Composable
-    private fun PreviewRow(
-        label: String,
-        value: String,
-        isPrimary: Boolean
+@Composable
+private fun PreviewRow(
+    label: String,
+    value: String,
+    isPrimary: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+            color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
+            shape = RoundedCornerShape(6.dp)
         ) {
             Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
-                color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
-                shape = RoundedCornerShape(6.dp)
-            ) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
         }
     }
+}
 
-    // Efter: tilføj i bunden af ProgramBuilderScreen.kt
+// Efter: tilføj i bunden af ProgramBuilderScreen.kt
 // Vej A status pill. ON mirrors the ProgramRow ACTIVE badge (primaryContainer /
 // onPrimaryContainer) — primary is NOT a signal colour (K12), so this carries
 // "active/enabled" without stealing green from progress/PR semantics. OFF is the
@@ -1967,420 +1978,537 @@ private fun StrategyRow(
 // "ON"/"OFF" is a status CODE (like "ACTIVE"/"INT"), so labelSmall mono here is
 // the correct badge convention — NOT the #4 prose violation, which was a full
 // explanatory sentence set in mono on the face.
-    @Composable
-    private fun AutoSyncStatusPill(on: Boolean) {
-        val bg = if (on) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant
-        val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant
+@Composable
+private fun AutoSyncStatusPill(on: Boolean) {
+    val bg = if (on) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
 // #8 (audit): knob-dot removed — it read as a switch (double affordance). ON/OFF text is
 // the status channel; the row tap is the only control.
-        Surface(color = bg, shape = RoundedCornerShape(50)) {
-            Text(
-                text = if (on) "ON" else "OFF",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = fg,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-        }
+    Surface(color = bg, shape = RoundedCornerShape(50)) {
+        Text(
+            text = if (on) "ON" else "OFF",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
     }
+}
 
-    // Vej A settings sheet. Header-X follows the app's N2 sheet idiom
+// Vej A settings sheet. Header-X follows the app's N2 sheet idiom
 // (MuscleTargetEditorSheet / ExerciseNotesSheet). The prose explanation is Inter
 // bodyMedium — the correct home for the sentence that previously sat on the card
 // face in mono (#4). bodySmall is deliberately NOT used: this theme leaves it on
 // M3-default Roboto, not Inter (see K13 note already in this file).
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun AutoSyncSettingsSheet(
-        enabled: Boolean,
-        onToggle: (Boolean) -> Unit,
-        onDismiss: () -> Unit
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutoSyncSettingsSheet(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SheetPadding, vertical = 16.dp)
-                    .navigationBarsPadding()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Auto-Update Weights",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = SecondaryActionHeight),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Update weights after each workout",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp)
-                    )
-                    Switch(checked = enabled, onCheckedChange = onToggle)
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-    }
-
-    @Composable
-    private fun ActiveProgramBanner(onViewLog: () -> Unit) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), // K23 preview-tier
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
+                .navigationBarsPadding()
         ) {
             Row(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Default.Info,
-                    null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(12.dp))
                 Text(
-                    "You're editing the active program. Changes affect upcoming sessions this week — logged sets are never changed.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = "Auto-Update Weights",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onViewLog) { Text("VIEW LOG", fontWeight = FontWeight.Bold) }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(24.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    .clickable { onToggle(!enabled) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Update weights after each workout",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                Switch(checked = enabled, onCheckedChange = null)
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
+}
 
-    @Composable
-    private fun CellEditHint(onDismiss: () -> Unit) {
+@Composable
+private fun ActiveProgramBanner(onViewLog: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), // K23 preview-tier
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 4.dp)
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenPadding, vertical = 6.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.Default.TouchApp,
+                Icons.Default.Info,
                 null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
-                "Tap a cell to edit · swipe up/down to step",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "You're editing the active program. Changes affect upcoming sessions this week — logged sets are never changed.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(16.dp))
-            }
+            TextButton(onClick = onViewLog) { Text("VIEW LOG", fontWeight = FontWeight.Bold) }
         }
     }
+}
+
+@Composable
+private fun CellEditHint(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.TouchApp,
+            null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "Tap a cell to edit · swipe up/down to step",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(16.dp))
+        }
+    }
+}
 
 // #5/A-1: equipment whose weight lives on a discrete pin/plate stack (vs free weights that
 // accept 0.25/0.5 micro-plates). String-compared because ExerciseSlotDraft.equipment is the
 // enum's name, not the enum. BARBELL/DUMBBELL/BODYWEIGHT deliberately absent.
-    private val STACK_BOUND_EQUIPMENT = setOf("MACHINE", "CABLE", "KETTLEBELL", "BAND")
+private val STACK_BOUND_EQUIPMENT = setOf("MACHINE", "CABLE", "KETTLEBELL", "BAND")
 
-    // Returns an advisory "≈ X kg" label when `weightStr` is misaligned to `increment` on a
+// Returns an advisory "≈ X kg" label when `weightStr` is misaligned to `increment` on a
 // stack-bound machine, else null. K2 float-safe modulo (epsilon both sides). increment <= 0
 // (bodyweight proxy leak) and empty/non-numeric/"Auto" weights short-circuit to null.
-    private fun stackRoundWarning(
-        weightStr: String,
-        equipment: String?,
-        increment: Float
-    ): String? {
-        if (equipment !in STACK_BOUND_EQUIPMENT) return null
-        if (increment <= 0f) return null
-        val w = weightStr.toFloatOrNull() ?: return null
-        if (w <= 0f) return null
-        val rem = w % increment
-        val misaligned = rem > 1e-4f && (increment - rem) > 1e-4f
-        if (!misaligned) return null
-        val rounded = (w / increment).roundToInt() * increment
-        return "≈ ${formatWeight(rounded.toDouble())} kg"
-    }
+private fun stackRoundWarning(
+    weightStr: String,
+    equipment: String?,
+    increment: Float
+): String? {
+    if (equipment !in STACK_BOUND_EQUIPMENT) return null
+    if (increment <= 0f) return null
+    val w = weightStr.toFloatOrNull() ?: return null
+    if (w <= 0f) return null
+    val rem = w % increment
+    val misaligned = rem > 1e-4f && (increment - rem) > 1e-4f
+    if (!misaligned) return null
+    val rounded = (w / increment).roundToInt() * increment
+    return "≈ ${formatWeight(rounded.toDouble())} kg"
+}
 
-    // #5/A-1: K12-compliant warning chip — raw signal tint container + on-tint foreground
+// #5/A-1: K12-compliant warning chip — raw signal tint container + on-tint foreground
 // (amber-800 light / amber-400 dark) so icon AND text clear contrast on the row surface.
 // Two channels (icon + text) satisfy S10 without relying on colour alone.
-    @Composable
-    private fun StackRoundChip(label: String) {
-        Surface(
-            color = SignalAmber.copy(alpha = 0.12f),
-            shape = RoundedCornerShape(50),
-            modifier = Modifier.padding(top = 2.dp)
+@Composable
+private fun StackRoundChip(label: String) {
+    Surface(
+        color = SignalAmber.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.padding(top = 2.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Icon(
-                    Icons.Default.Warning,
-                    null,
-                    tint = SignalAmberOnTint,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(Modifier.width(3.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = SignalAmberOnTint,
-                    maxLines = 1
-                )
-            }
+            Icon(
+                Icons.Default.Warning,
+                null,
+                tint = SignalAmberOnTint,
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = SignalAmberOnTint,
+                maxLines = 1
+            )
         }
     }
+}
 
-    // ─── PLANNED VOLUME (per-muscle, per rotation) ────────────────────────────────
-    internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
-    internal data class PlannedVolumeRow(
-        val muscle: MuscleGroup, val planned: Int, val target: Int,
-        val status: VolumeRowStatus, val deltaPercent: Int
-    )
+internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
 
-    internal data class PlannedVolumeSummary(
-        val rows: List<PlannedVolumeRow>,   // trained (by |delta| desc) then not-trained (ordinal)
-        val trainingDays: Int, val totalPlannedSets: Int,
-        val onTarget: Boolean, val teaser: String
-    )
+internal data class PlannedVolumeRow(
+    val muscle: MuscleGroup,
+    val planned: Int,            // rå sets pr. rotation (stort tal — ændres IKKE af rest days)
+    val normalizedPerWeek: Int,  // planned skaleret til en uge — DET ENESTE tal der reagerer på rest days
+    val target: Int,             // FAST ugentligt target (SSOT fra LOG) — ændres ALDRIG af rotationen
+    val status: VolumeRowStatus,
+    val deltaPercent: Int
+)
 
-    // Sum targetSets per primary muscle across the rotation. Rest days (0 exercises) add 0
+internal data class PlannedVolumeSummary(
+    val rows: List<PlannedVolumeRow>,
+    val trainingDays: Int, val restDays: Int, val rotationDays: Int,
+    val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String
+)
+
+// Sum targetSets per primary muscle across the rotation. Rest days (0 exercises) add 0
 // automatically; an exercise with no muscles falls back to CORE (mirrors log's
 // getMuscleVolume so planned vs done compare on the same muscle assignment).
-    internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup, Int> {
-        val acc = mutableMapOf<MuscleGroup, Int>()
-        for (day in days) for (slot in day.exercises) {
-            val sets = slot.sets.toIntOrNull() ?: 0
-            if (sets <= 0) continue
-            val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
-            for (m in muscles) acc[m] = (acc[m] ?: 0) + sets
-        }
-        return acc
+internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup, Int> {
+    val acc = mutableMapOf<MuscleGroup, Int>()
+    for (day in days) for (slot in day.exercises) {
+        val sets = slot.sets.toIntOrNull() ?: 0
+        if (sets <= 0) continue
+        val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
+        for (m in muscles) acc[m] = (acc[m] ?: 0) + sets
     }
+    return acc
+}
 
-    // tolerance = owner's ±20% "ok" band (discrete teaser). The sheet bar uses the log
+// tolerance = owner's ±20% "ok" band (discrete teaser). The sheet bar uses the log
 // traffic-light scale separately (continuous share-of-target) — two intentional layers.
-    internal fun buildPlannedVolumeSummary(
-        days: List<WorkoutDayDraft>,
-        effectiveTargets: Map<MuscleGroup, Int>,
-        hidden: Set<MuscleGroup>,
-        tolerance: Float = 0.20f
-    ): PlannedVolumeSummary {
-        val planned = computePlannedVolume(days)
-        val trainingDays = days.count { it.exercises.isNotEmpty() }
-        val totalPlanned = planned.values.sum()
-        val tolPct = (tolerance * 100).roundToInt()
-        val trained = mutableListOf<PlannedVolumeRow>()
-        val notTrained = mutableListOf<PlannedVolumeRow>()
-        for (muscle in MuscleGroup.entries) {
-            if (muscle in hidden) continue
-            val p = planned[muscle] ?: 0
-            val t = effectiveTargets[muscle] ?: 0
-            if (p == 0 && t == 0) continue
-// the division is fractional and .roundToInt() resolves (Int has no roundToInt — that
-// was the receiver-mismatch compile error). Also fixes the silent truncation the old
-// integer division caused at the ±20% boundary.
-            val deltaPct = if (t > 0) (((p - t) * 100f) / t).roundToInt() else 0
-            val status = when {
-                p == 0 -> VolumeRowStatus.NOT_TRAINED
-                t <= 0 -> VolumeRowStatus.ON_TARGET                 // targets not loaded yet -> no false alarm
-                abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
-                p > t -> VolumeRowStatus.OVER
-                else -> VolumeRowStatus.UNDER
-            }
-            val row = PlannedVolumeRow(muscle, p, t, status, deltaPct)
-            if (p == 0) notTrained += row else trained += row
+internal fun buildPlannedVolumeSummary(
+    days: List<WorkoutDayDraft>,
+    effectiveTargets: Map<MuscleGroup, Int>,
+    hidden: Set<MuscleGroup>,
+    restDaysRaw: Int,
+    tolerance: Float = 0.20f
+): PlannedVolumeSummary {
+    val planned = computePlannedVolume(days)
+    val trainingDays = days.count { it.exercises.isNotEmpty() }
+    val restDays = if (restDaysRaw < 0) (7 - trainingDays).coerceAtLeast(0) else restDaysRaw
+    val rotationDays = (trainingDays + restDays).coerceAtLeast(1)
+    val weekFactor = rotationDays / 7f                      // Formel B-driver
+    val tolPct = (tolerance * 100).roundToInt()
+    val trained = mutableListOf<PlannedVolumeRow>()
+    val notTrained = mutableListOf<PlannedVolumeRow>()
+    for (muscle in MuscleGroup.entries) {
+        if (muscle in hidden) continue
+        val p = planned[muscle] ?: 0
+        val weeklyT = effectiveTargets[muscle] ?: 0
+        if (p == 0 && weeklyT == 0) continue
+        // SSOT (owner-beslutning): TARGET er det faste ugemål og flytter sig ALDRIG
+        // når rotationen ændres. I stedet normaliseres PLANNED-siden ned til en uge
+        // (planned * 7 / rotationDays) — flere rest days sænker kun det normaliserede
+        // tal. Status/delta sammenligner de to UGENUMRE.
+        val normalizedRaw = p * 7f / rotationDays
+        val normalized = normalizedRaw.roundToInt()
+        val deltaPct = if (weeklyT > 0) (((normalizedRaw - weeklyT) * 100f) / weeklyT).roundToInt() else 0
+        val status = when {
+            p == 0 -> VolumeRowStatus.NOT_TRAINED
+            weeklyT <= 0 -> VolumeRowStatus.ON_TARGET   // targets ikke loadet endnu -> ingen falsk alarm
+            abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
+            normalizedRaw > weeklyT -> VolumeRowStatus.OVER
+            else -> VolumeRowStatus.UNDER
         }
-        trained.sortByDescending { abs(it.deltaPercent) }
-        notTrained.sortBy { it.muscle.ordinal }
-        val alerts = trained.filter { it.status != VolumeRowStatus.ON_TARGET }
-            .sortedByDescending { abs(it.deltaPercent) }
-        val onTarget = alerts.isEmpty() && notTrained.isEmpty()
-        val teaser = when {
-            alerts.isNotEmpty() -> alerts.take(2).joinToString(" · ") { fmtVolumeAlert(it) }
-            notTrained.isNotEmpty() -> "${notTrained.size} not trained"
-            else -> "Volume on target"
-        }
-        return PlannedVolumeSummary(
-            trained + notTrained,
-            trainingDays,
-            totalPlanned,
-            onTarget,
-            teaser
+        val row = PlannedVolumeRow(
+            muscle = muscle,
+            planned = p,
+            normalizedPerWeek = normalized,
+            target = weeklyT,
+            status = status,
+            deltaPercent = deltaPct
         )
+        if (p == 0) notTrained += row else trained += row
     }
-
-    // K21 sign convention (− = U+2212). OVER/UNDER only — on-target rows carry no delta text.
-    private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
-        val code = muscleShortCode(r.muscle)
-        return when (r.status) {
-            VolumeRowStatus.OVER -> "$code +${r.deltaPercent}%"
-            VolumeRowStatus.UNDER -> "$code −${abs(r.deltaPercent)}%"
-            else -> code
+    trained.sortByDescending { abs(it.deltaPercent) }
+    notTrained.sortBy { it.muscle.ordinal }
+    val alerts = trained.filter { it.status != VolumeRowStatus.ON_TARGET }
+        .sortedByDescending { abs(it.deltaPercent) }
+    val onTarget = alerts.isEmpty() && notTrained.isEmpty()
+    // #12 (audit): never list several muscles — the 2nd was ellipsis-truncated mid-token
+    // ("HAM −…"). Show COUNT + the single worst gap (one complete token, so Ellipsis can
+    // only drop the worst wholesale — the count always survives). notTrained stays
+    // secondary and only surfaces when no trained muscle is off-target (priority unchanged
+    // from before → no regression on the not-trained case).
+    val worst = alerts.firstOrNull()
+    val teaser = when {
+        alerts.isNotEmpty() -> buildString {
+            append(fmtVolumeAlert(alerts.first()))
+            val hidden = (alerts.size - 1) + notTrained.size
+            if (hidden > 0) append(" · +$hidden more")
         }
-    }
 
-    // Log traffic-light scale (share of weekly target) — identical to WeeklyVolumeBar so the
+        notTrained.isNotEmpty() -> "${notTrained.size} not trained"
+        else -> "Volume on target"
+    }
+         return PlannedVolumeSummary(
+        rows = trained + notTrained,
+        trainingDays = trainingDays,
+        restDays = restDays,
+        rotationDays = rotationDays,
+        totalPlannedSets = planned.values.sum(),
+        onTarget = onTarget,
+        teaser = teaser
+    )
+}
+
+// K21 sign convention (− = U+2212). OVER/UNDER only — on-target rows carry no delta text.
+private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
+    val code = muscleShortCode(r.muscle)
+    return when (r.status) {
+        VolumeRowStatus.OVER -> "$code +${r.deltaPercent}%"
+        VolumeRowStatus.UNDER -> "$code −${abs(r.deltaPercent)}%"
+        else -> code
+    }
+}
+
+// Log traffic-light scale (share of weekly target) — identical to WeeklyVolumeBar so the
 // planned bar reads in the same visual language the lifter sees daily on LOG.
-    @Composable
-    private fun volumeBarColor(progress: Float): Color = when {
-        progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-        progress > 1.3f -> SignalOrange
-        progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
-        else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
-    }
+@Composable
+private fun volumeBarColor(progress: Float): Color = when {
+    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    progress > 1.3f -> SignalOrange
+    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
+    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
+}
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun PlannedVolumeSheet(summary: PlannedVolumeSummary, onDismiss: () -> Unit) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = 24.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Planned Volume",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Per program round · ${summary.trainingDays} training day${if (summary.trainingDays == 1) "" else "s"} · ${summary.totalPlannedSets} sets",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Default.Close,
-                            "Close",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "What this program delivers per muscle if you run every day once. Targets are your weekly goals (edit them from LOG → More → Edit Targets).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(16.dp))
-                if (summary.rows.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Add exercises to see planned volume.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 420.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        items(
-                            summary.rows,
-                            key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
-        val rawProgress = if (row.target > 0) row.planned.toFloat() / row.target else 0f
-        val notTrained = row.status == VolumeRowStatus.NOT_TRAINED
-        Row(
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlannedVolumeSheet(
+    summary: PlannedVolumeSummary,
+    isAuto: Boolean,
+    onRestDaysChange: (Int) -> Unit,
+    onAutoReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = 24.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1
-                )
-                Text(
-                    text = if (notTrained) "Not trained" else "Target ${row.target}/wk",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (notTrained) SignalAmberOnTint else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            // Planned count = the headline number the lifter asked to stop hand-counting.
-            Text(
-                text = row.planned.toString(),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(36.dp)
-            )
-            Spacer(Modifier.width(12.dp))
-            LinearProgressIndicator(
-                progress = { rawProgress.coerceIn(0f, 1f) },
+            Row(
                 modifier = Modifier
-                    .width(72.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
-                color = volumeBarColor(rawProgress),
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Rotation length", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "${summary.rotationDays} days (${summary.trainingDays} training + ${summary.restDays} rest)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (!isAuto) TextButton(onClick = onAutoReset) { Text("AUTO") }
+                IconButton(
+                    onClick = { onRestDaysChange(summary.restDays - 1) },
+                    enabled = summary.restDays > 0, modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp))
+                }
+                Text(
+                    "${summary.restDays}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(24.dp),
+                    textAlign = TextAlign.Center
+                )
+                IconButton(
+                    onClick = { onRestDaysChange(summary.restDays + 1) },
+                    enabled = summary.restDays < 7, modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Big number = planned sets per rotation. The fraction = normalised sets/week vs your fixed weekly target — only the normalised number moves when you change rest days. Targets are edited from LOG → More → Edit Targets.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(16.dp))
+            if (summary.rows.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Add exercises to see planned volume.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    items(
+                        summary.rows,
+                        key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
+                }
+            }
         }
     }
+}
+
+
+@Composable
+private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
+    val onTarget = row.status == VolumeRowStatus.ON_TARGET
+
+    val tierColor = if (onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint
+    val tierIcon = if (onTarget) Icons.Default.Check else Icons.Default.Warning
+    val tierText = when (row.status) {
+        VolumeRowStatus.ON_TARGET -> "On target"
+        VolumeRowStatus.UNDER -> "Under"
+        VolumeRowStatus.OVER -> "Over"
+        VolumeRowStatus.NOT_TRAINED -> "Not trained"
+    }
+    val ratio = "${row.normalizedPerWeek} / ${row.target} /wk"
+    // #12 (audit): the same computed gap the Row-3 teaser prints for the worst muscle,
+    // repeated per row (K21 sign; no muscle code — the name is already the title).
+    // on-target rows carry no % (matches the teaser, which never names on-target muscles).
+    val deltaText = when (row.status) {
+        VolumeRowStatus.OVER -> "+${row.deltaPercent}%"
+        VolumeRowStatus.UNDER -> "−${abs(row.deltaPercent)}%"   // U+2212
+        else -> null
+    }
+    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
+    val caption = buildAnnotatedString {
+        withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) { append(tierText) }
+        withStyle(SpanStyle(color = neutral)) { append(" · $ratio") }
+        if (deltaText != null) {
+            withStyle(
+                SpanStyle(
+                    color = tierColor,
+                    fontWeight = FontWeight.Bold
+                )
+            ) { append(" · $deltaText") }
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 1
+            )
+            // #11/#12: tier + ratio (+ gap) on one ellipsising line; the bar is now secondary.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(tierIcon, null, tint = tierColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+        // Planned count = the headline number the lifter asked to stop hand-counting.
+        // Stort tal = rå planned sets pr. rotation (uændret af rest days)
+        Text(
+            text = row.planned.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = DataFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(36.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        // Baren sammenligner de to ugenumre: normaliseret fill vs. fast-target tick
+        VolumeBar(planned = row.normalizedPerWeek, target = row.target)
+    }
+}
+
+// #13 (audit): secondary progress bar with a 100%-of-target tick. Normalised to
+// max(planned, target) so an over-target muscle fills PAST the tick and an under-target
+// muscle stops BEFORE it; on-target fills to the edge (tick merges with the rounded cap —
+// fine, the tier text already says "On target"). Track + fill + tick in one Canvas node;
+// rounded clip from the modifier. Colour scale kept (owner decision 1 = log parity); the
+// tick is the colour-independent affordance.
+@Composable
+private fun VolumeBar(planned: Int, target: Int) {
+    val rawProgress = if (target > 0) planned.toFloat() / target else 0f
+    val barMax = maxOf(planned, target, 1)
+    val fillFrac = (planned.toFloat() / barMax).coerceIn(0f, 1f)
+    val tickFrac = (target.toFloat() / barMax).coerceIn(0f, 1f)
+    val fillColor = volumeBarColor(rawProgress)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(
+        modifier = Modifier
+            .width(72.dp)
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+    ) {
+        val h = size.height
+        drawRect(color = trackColor, size = size)
+        drawRect(color = fillColor, size = Size(size.width * fillFrac, h))
+        val tx = (size.width * tickFrac).coerceIn(0f, size.width)
+        drawLine(
+            color = tickColor,
+            start = Offset(tx, 0f),
+            end = Offset(tx, h),
+            strokeWidth = 1.5.dp.toPx()
+        )
+    }
+}

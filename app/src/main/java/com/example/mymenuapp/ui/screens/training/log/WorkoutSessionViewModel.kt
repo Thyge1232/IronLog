@@ -127,6 +127,12 @@ data class ExerciseWithSets(
     val fatigueStatus: AnalyticsCalculator.FatigueStatus = AnalyticsCalculator.FatigueStatus.NEUTRAL
 )
 
+private data class SetUndoPayload(
+    val date: LocalDate,
+    val deletedSet: SetInput,
+    val originalOrder: List<Long>
+)
+
 @Immutable
 data class HistoricalWorkoutState(
     val date: LocalDate,
@@ -347,6 +353,11 @@ class WorkoutSessionViewModel @Inject constructor(
     // is an event, not state — mirrors the existing scrollToToday pattern. Screen shows
     // it on the existing SnackbarHost after the sheet has dismissed.
     private val _notesSaved = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    private var pendingSetUndo: SetUndoPayload? = null
+    private val _setDeletedEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val setDeletedEvent: SharedFlow<Unit> = _setDeletedEvent.asSharedFlow()
+
     val notesSaved: SharedFlow<String> = _notesSaved.asSharedFlow()
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
     private val _muscleVolumeTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -362,6 +373,7 @@ class WorkoutSessionViewModel @Inject constructor(
     val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
     private val _reactiveToday = MutableStateFlow(LocalDate.now())
     val reactiveToday: StateFlow<LocalDate> = _reactiveToday.asStateFlow()
+    private val _weekSessionsRefresh = MutableStateFlow(0)
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> {
         return withContext(Dispatchers.IO) {
@@ -822,17 +834,11 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
                 }
         }
-        // 11b. A2 (audit #1 conditioning): "last session of the program week" proxy.
-// The data model has NO program-week calendar (weekInBlock is a manual marker,
-// days are a fixed rotation), so this is a CONSERVATIVE ISO-week proxy:
-//   total = non-rest days in the active program's split
-//   done  = completed workouts for that program in the current ISO week (Mon–Sun)
-// Advance shows only when done >= total (total == 0 = no split -> always-available,
-// guarded). The just-finished session already counts (completed at report time).
+
         viewModelScope.launch {
             combine(
                 _state.map { state -> state.activeProgramPeriodization }.distinctUntilChanged(),
-                _reactiveToday   // StateFlow: already conflated/distinct — NO distinctUntilChanged()
+                _reactiveToday
             ) { periodization, today -> periodization to today }
                 .distinctUntilChanged()
                 .collect { (periodization, today) ->
@@ -1432,24 +1438,26 @@ class WorkoutSessionViewModel @Inject constructor(
                         val tpl = async {
                             if (missingTplIds.isNotEmpty()) exerciseRepository.getExercisesByIds(
                                 missingTplIds.toSet()
-                            ).associateBy { it.id } else emptyMap()
+                            ).associateBy { it.id } else emptyMap<Long, Exercise?>() // ✅ Eksplicit type
                         }
                         val hist = async {
                             if (templateIds.isNotEmpty()) loggingRepository.getExercisesHistory(
                                 templateIds, date
-                            ) else emptyMap()
+                            ) else emptyMap<Long, List<SetInput>>() // ✅ Eksplicit type
                         }
                         val prs = async {
                             if (missingPrIds.isNotEmpty()) loggingRepository.getPersonalRecordsForExercises(
                                 missingPrIds
-                            ) else emptyMap()
+                            ) else emptyMap<Long, Double>() // ✅ Eksplicit type
                         }
+
                         // ✅ FIX 1: async + await i samme coroutineScope
                         val blockPrs = async {
                             if (blockType != null && templateIds.isNotEmpty()) {
                                 workoutRepository.getBlockPRsForExercises(templateIds, blockType)
-                            } else emptyMap()
+                            } else emptyMap<Long, Double>() // ✅ FIX: Eksplicit type forhindrer 'Any'
                         }
+
                         Quad(tpl.await(), hist.await(), prs.await(), blockPrs.await())
                     }
 
@@ -2130,6 +2138,51 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    // ─── SET DELETE UNDO (#8 audit) ─────────────────────────────────────────
+    // Owner decision: immediate delete + Snackbar UNDO, in-memory re-insert (no
+    // soft-delete column, no migration). Payload captured BEFORE delete so undo
+    // restores the exact row incl. original id; numbering is restored from the
+    // pre-delete order (delete renumbers the tail down by one).
+    // ─── SET DELETE UNDO (#8, owner) ────────────────────────────────────────
+    // Immediate delete + Snackbar UNDO. In-memory re-insert, ingen migration:
+    // payload fanges FØR delete (originalt id + original rækkefølge); undo
+    // genindsætter rækken og genskaber setNumber fra originalOrder — delete's
+    // egen renumbering (deleteSetAndRenumber) er urørt.
+    fun deleteSetWithUndo(setId: Long, date: LocalDate) {
+        val page = _state.value.pageCache[date] ?: return
+        val ex = page.exercises.find { it.sets.any { s -> s.id == setId } } ?: return
+        val deleted = ex.sets.find { it.id == setId } ?: return
+        pendingSetUndo = SetUndoPayload(
+            date,
+            deleted,
+            ex.sets.sortedBy { it.setNumber }.map { it.id }
+        )
+        onDeleteSet(setId, date)
+        _setDeletedEvent.tryEmit(Unit)
+    }
+
+    fun undoSetDelete() {
+        val payload = pendingSetUndo ?: return
+        pendingSetUndo = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    loggingRepository.restoreSet(payload.deletedSet)
+                    payload.originalOrder.forEachIndexed { index, id ->
+                        loggingRepository.updateSetNumber(id, index + 1)
+                    }
+                }
+                invalidateCache(payload.date)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Set undo failed", e)
+                invalidateCache(payload.date)
+            }
+        }
+    }
+
+
     fun onDeleteSet(setId: Long, date: LocalDate) {
         viewModelScope.launch {
             var newFocusTarget: FocusTarget? = _activeFocusTarget.value
@@ -2793,6 +2846,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 Log.e(TAG, "Delete workout failed", e); invalidateCache(date)
             } finally {
                 _state.update { it.copy(isDeletingWorkout = false) }
+                _weekSessionsRefresh.update { it + 1 }   // #9 undo-paritet
             }
         }
     }
@@ -2996,7 +3050,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     val dbData = withContext(Dispatchers.IO) {
                         loggingRepository.getExercisesWithSetsSync(workout.id)
                     }
-// Efter: WorkoutSessionViewModel.kt, finishWorkout() DB-fallback-gren
                     exercisesForSummary = withContext(Dispatchers.IO) {
                         dbData.map { rel ->
                             val parsedStrategy =
@@ -3012,11 +3065,6 @@ class WorkoutSessionViewModel @Inject constructor(
                                             }.getOrNull()
                                         }
                                     }
-                            // SSOT parity with loadPageForDate: block-adjust the strategy so
-                            // calculateSessionSummary measures RPE compliance against the SAME
-                            // targetRpe the live page used (config.baseRpe for BLOCK_DEFAULT),
-                            // not the raw stored value. Without this the fallback path reports a
-                            // different compliance % than the normal path for the same session.
                             val parsedPreset = jsonToPreset(
                                 jsonParser = jsonParser,
                                 json = rel.exercise.progressionStrategyJson,
@@ -3145,17 +3193,14 @@ class WorkoutSessionViewModel @Inject constructor(
                     Pair(localTargetUpdates, localSlotUpdates)
                 }
 
-// Efter:
-                // Pakke B: compute the summary (=> duration + start anchor) BEFORE the
-                // complete-write so the four frozen fields come from the SAME single
-                // calculation the UI shows — no drift, no duplicate formula. Safe to move up:
-                // exercisesForSummary is an in-memory snapshot, unaffected by the DB complete.
                 val previousSessionVolume = withContext(Dispatchers.IO) {
                     workoutRepository.getPreviousSessionVolume(
                         dayId = workout.dayId,
                         beforeDate = workout.scheduledDate
                     )
                 }
+
+                // ✅ FIX: Fjernede 'excludeWorkoutId', da den ikke er en del af signaturen i WorkoutRepository
                 val blockPRs: Map<Long, Double> = if (periodization != null) {
                     val exerciseTemplateIds = exercisesForSummary
                         .map { it.exercise.exerciseId }
@@ -3171,9 +3216,10 @@ class WorkoutSessionViewModel @Inject constructor(
                         exercises = exercisesForSummary,
                         startTimeMillis = sessionStartTime,
                         previousSessionTonnage = previousSessionVolume,
-                        blockPRs = blockPRs  // NY
+                        blockPRs = blockPRs
                     )
                 }
+
                 loggingRepository.completeWorkoutAndProgressTargets(
                     workoutId = workout.id,
                     sleep = sleep,
@@ -3181,25 +3227,28 @@ class WorkoutSessionViewModel @Inject constructor(
                     fatigueRating = fatigueRating,
                     targetUpdates = targetUpdates,
                     slotUpdates = slotUpdates,
-                    // Pakke B snapshot: freeze periodization marker + duration onto the row so
-                    // block-PRs / history survive later program advances/deletes. duration 0 =>
-                    // unknown -> persist null (takeIf).
                     durationMinutes = summary.durationMinutes.takeIf { it > 0L },
                     blockType = periodization?.blockType?.name,
                     weekInBlock = periodization?.weekInBlock,
                     sessionStartedAt = summary.sessionStartedAt
                 )
+
+                // ✅ FIX: Erstattet udefineret '_weekSessionsRefresh' med ViewModel'ens etablerede trigger
+                _muscleVolumeTrigger.tryEmit(Unit)
+
+                // ✅ FIX: Rettede syntaxfejlen ">w(0)"
                 context.startService(
                     Intent(context, WorkoutTimerService::class.java).apply {
                         action = "ACTION_SKIP"
-                    })
+                    }
+                )
+
                 _state.update { current ->
                     val p = current.pageCache[date] ?: return@update current
                     val persistentDayTypes =
                         current.completedDayTypes as PersistentMap<LocalDate, String>
                     val dayType = p.workout?.dayType ?: "Custom"
                     p.workout?.let { w ->
-                        // ✅ FIX: Merge nextSessionTargets fra DB-persist tilbage til UI RAM (SSOT)
                         val updatesById = targetUpdates.associateBy { it.plannedExerciseId }
                         val mergedExercises = p.exercises.map { exWithSets ->
                             val update =
@@ -3236,7 +3285,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         showSurvey = false, isSessionFinished = true, sessionSummary = summary
                     )
                 }
-            }catch (e: CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Finish workout failed", e)

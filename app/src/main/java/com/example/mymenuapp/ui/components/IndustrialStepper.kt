@@ -37,16 +37,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import kotlinx.coroutines.NonCancellable.isActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 @Composable
 internal fun IndustrialStepperCard(
-    label: String, value: String,
-    onDecrease: () -> Unit, onIncrease: () -> Unit,
+    label: String,
+    value: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
     modifier: Modifier = Modifier,
-    decreaseEnabled: Boolean = true, increaseEnabled: Boolean = true,
-    repeatable: Boolean = true   // PB-1: Custom Reps/Backoffs + Edit Block Week
+    decreaseEnabled: Boolean = true,
+    increaseEnabled: Boolean = true,
+    repeatable: Boolean = true
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -74,11 +77,17 @@ internal fun IndustrialStepperCard(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(), // Knapper fylder kortets bredde ud til kanten
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IndustrialStepperButton(Icons.Default.Remove, onDecrease, Modifier.weight(1f), decreaseEnabled, repeatable)
-                IndustrialStepperButton(Icons.Default.Add, onIncrease, Modifier.weight(1f), increaseEnabled, repeatable)
+                IndustrialStepperButton(
+                    Icons.Default.Remove, onDecrease,
+                    Modifier.weight(1f), decreaseEnabled, repeatable
+                )
+                IndustrialStepperButton(
+                    Icons.Default.Add, onIncrease,
+                    Modifier.weight(1f), increaseEnabled, repeatable
+                )
             }
         }
     }
@@ -90,14 +99,13 @@ internal fun IndustrialStepperButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    repeatable: Boolean = false   // PB-1: default false bevarer eventuelle rå button-kald (K27)
+    repeatable: Boolean = false
 ) {
     val containerColor = if (enabled) MaterialTheme.colorScheme.secondaryContainer
     else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f)
     val tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
     else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
     if (repeatable) {
-        // Repeat-primitiven bærer tap+hold; Surface(onClick) ville dobbelt-fyre.
         RepeatablePressBox(
             onStep = onClick,
             enabled = enabled,
@@ -108,8 +116,13 @@ internal fun IndustrialStepperButton(
             Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
         }
     } else {
-        Surface(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
-            color = containerColor, modifier = modifier.height(48.dp)) {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            shape = MaterialTheme.shapes.medium,
+            color = containerColor,
+            modifier = modifier.height(48.dp)
+        ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
             }
@@ -117,6 +130,9 @@ internal fun IndustrialStepperButton(
     }
 }
 
+// PB-1 SSOT: hold-to-repeat (400ms initial / 90ms repeat). Structured concurrency:
+// finger-up → pressed=false (LaunchedEffect key skifter → while-loop cancelles);
+// sheet-dismiss → coroutine cancelles → finally sætter pressed=false.
 @Composable
 internal fun RepeatablePressBox(
     onStep: () -> Unit,
