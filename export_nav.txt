@@ -74,7 +74,7 @@ val bottomNavItems = listOf(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\nav\IronLogScaffold.kt
-DEPENDENCIES: com.example.mymenuapp.domain.TimerState, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.formatPeriodizationTag, com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState, com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel, com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight
+DEPENDENCIES: com.example.mymenuapp.domain.TimerState, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.formatPeriodizationTag, com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState, com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel, com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.TextBlue
 ================================================================================
 package com.example.mymenuapp.nav
 
@@ -231,6 +231,8 @@ fun IronLogScaffold(navController: NavHostController) {
                 CompactIndustrialTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
+                    subtitleColor = TextBlue,   // H2-#4: TextBlueLight #1E40AF ≈7,4:1 på surface (lys),
+                    // TextBlueDark #93C5FD i mørk theme – theme-aware token.
                     actions = {
                         Box {
                             IconButton(

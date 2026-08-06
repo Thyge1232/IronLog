@@ -97,8 +97,8 @@ internal fun IronLogRemovableChip(
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = subLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

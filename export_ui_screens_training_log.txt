@@ -1297,7 +1297,7 @@ fun TemplatePickerBottomSheet(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\log\WorkoutCalendarScreen.kt
-DEPENDENCIES: com.example.mymenuapp.ui.components.CustomNumpad, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.NumpadConfig
+DEPENDENCIES: com.example.mymenuapp.ui.components.CustomNumpad, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.NumpadConfig, com.example.mymenuapp.ui.screens.analytics.ExportEvent
 ================================================================================
 package com.example.mymenuapp.ui.screens.training.log
 
@@ -1320,6 +1320,8 @@ fun WorkoutCalendarScreen(
     val recentSessions by viewModel.recentSessionsFlow.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
+
+
     val haptic = LocalHapticFeedback.current
     var showSwipeHint by remember { mutableStateOf(true) }   // #3: deles på tværs af alle page-instanser
     val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle()
@@ -1340,6 +1342,8 @@ fun WorkoutCalendarScreen(
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
+
+
 
     val lifecycleOwner = LocalLifecycleOwner.current
     // TIMER = A: two independent signals. screenMounted = this screen (the only place
@@ -1982,7 +1986,7 @@ private fun NumpadOverlay(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\log\WorkoutSessionComponents.kt
-DEPENDENCIES: com.example.mymenuapp.data.models.SetInput, com.example.mymenuapp.domain.AnalyticsCalculator, com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.ui.components.formatPeriodizationTag, com.example.mymenuapp.ui.components.formatRpe, com.example.mymenuapp.ui.components.formatSignedRpeDev, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogGroupHeader, com.example.mymenuapp.ui.components.IronLogSecondaryButton, com.example.mymenuapp.ui.components.RowInstruction, com.example.mymenuapp.ui.components.RowMeta, com.example.mymenuapp.ui.components.RowProgressBadge, com.example.mymenuapp.ui.components.RowTitle, com.example.mymenuapp.ui.components.RowTrailingIconButton, com.example.mymenuapp.ui.components.scrollAwareFadeEdges, com.example.mymenuapp.ui.theme.CardHairline, com.example.mymenuapp.ui.theme.ChipMinHeight, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.DialogPadding, com.example.mymenuapp.ui.theme.EmptyStatePadding, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.PrimaryActionHeight, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SetRowHeight, com.example.mymenuapp.ui.theme.SheetPadding, com.example.mymenuapp.ui.theme.SignalAmber, com.example.mymenuapp.ui.theme.SignalAmberOnTint, com.example.mymenuapp.ui.theme.SignalGreen, com.example.mymenuapp.ui.theme.SignalGreenOnTint, com.example.mymenuapp.ui.theme.SignalRedOnTint
+DEPENDENCIES: com.example.mymenuapp.data.models.SetInput, com.example.mymenuapp.domain.AnalyticsCalculator, com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.ui.components.formatPeriodizationTag, com.example.mymenuapp.ui.components.formatRpe, com.example.mymenuapp.ui.components.formatSignedRpeDev, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogGroupHeader, com.example.mymenuapp.ui.components.IronLogSecondaryButton, com.example.mymenuapp.ui.components.RowInstruction, com.example.mymenuapp.ui.components.RowMeta, com.example.mymenuapp.ui.components.RowProgressBadge, com.example.mymenuapp.ui.components.RowTitle, com.example.mymenuapp.ui.components.RowTrailingIconButton, com.example.mymenuapp.ui.components.scrollAwareFadeEdges, com.example.mymenuapp.ui.theme.CardHairline, com.example.mymenuapp.ui.theme.ChipMinHeight, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.DialogPadding, com.example.mymenuapp.ui.theme.EmptyStatePadding, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.PrimaryActionHeight, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SetRowHeight, com.example.mymenuapp.ui.theme.SheetPadding, com.example.mymenuapp.ui.theme.SignalAmber, com.example.mymenuapp.ui.theme.SignalAmberOnTint, com.example.mymenuapp.ui.theme.SignalGreen, com.example.mymenuapp.ui.theme.SignalGreenOnTint, com.example.mymenuapp.ui.theme.SignalRedOnTint, com.example.mymenuapp.ui.theme.TextBlue
 ================================================================================
 package com.example.mymenuapp.ui.screens.training.log
 
@@ -3413,7 +3417,7 @@ fun PostSessionFlashScreen(
             Text(
                 "SESSION REPORT",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = TextBlue, // H2-#4: primary målte ~4,4:1 på background
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
             )
@@ -3437,33 +3441,6 @@ fun PostSessionFlashScreen(
                     if (isNonTestingPhase) "expected this phase" else "none this session"
                 } else null
 
-                val volumeFootnote = remember(summary) {
-                    buildString {
-                        append("all completed sets")
-                        summary.volumeDeltaKg?.let { d ->
-                            val prev = summary.previousSessionTonnage
-                            val ratio = if (prev != null && prev > 0.0) {
-                                summary.totalTonnage / prev
-                            } else 1.0
-                            val caution = when {
-                                ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
-                                ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
-                                else -> ""
-                            }
-                            val sign = if (d >= 0.0) "+" else "−"
-                            append("\n")
-                            append(
-                                "$sign${
-                                    String.format(
-                                        Locale.US,
-                                        "%,d",
-                                        kotlin.math.abs(d).roundToInt()
-                                    )
-                                } KG vs last same workout$caution"
-                            )
-                        }
-                    }
-                }
                 val volumeDeltaText = summary.volumeDeltaKg?.let { d ->
                     val sign = if (d >= 0.0) "+" else "−"
                     "$sign${String.format(Locale.US, "%,d", kotlin.math.abs(d).roundToInt())} KG"
@@ -3550,14 +3527,13 @@ fun PostSessionFlashScreen(
                     }
 
                     Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = TextBlue,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-
                     if (isNonTestingPhase) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "${activePeriodization?.blockType?.displayName ?: "This phase"} prioritises intensity over top weight — drops vs all-time are expected. This block's best is the fair comparison.",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -3676,11 +3652,11 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(activePeriodization.programName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(formatPeriodizationTag(activePeriodization.blockType.displayName, activePeriodization.weekInBlock), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(formatPeriodizationTag(activePeriodization.blockType.displayName, activePeriodization.weekInBlock), style = MaterialTheme.typography.labelSmall, color = TextBlue)
                         Spacer(modifier = Modifier.height(16.dp))
                         if (isLastSessionInWeek) {
                             // #2 (P3): advance is SECONDARY (outlined), never a parallel filled/tonal

@@ -1,11 +1,184 @@
 ﻿################################################################################
 # MAPPE: ui\components
 # BESKRIVELSE: Genbrugelige Compose UI-komponenter. Numpad, set rows, chips.
-# FILER: 13
+# FILER: 14
 ################################################################################
 
 ================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\components\BrandSelectorField.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.SheetPadding
+================================================================================
+package com.example.mymenuapp.ui.components
+
+
+private val BrandMenuMaxHeight = 280.dp
+private const val SHEET_THRESHOLD = 7
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BrandSelectorField(
+    brands: List<String>,
+    selectedBrand: String?,
+    onBrandSelected: (String?) -> Unit,
+    onExpandedChange: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val density = LocalDensity.current
+    val screenHeightPx = with(density) {
+        LocalConfiguration.current.screenHeightDp.dp.toPx()
+    }
+    val menuMaxPx = with(density) { BrandMenuMaxHeight.toPx() }
+    var spaceBelowPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+
+    fun closeAll() {
+        menuExpanded = false
+        showSheet = false
+        query = ""
+        onExpandedChange(false)
+    }
+    fun requestOpen() {
+        // A#2/B#1: anchored menu kun når der er plads; ellers sheet-fallback.
+        if (brands.size > SHEET_THRESHOLD || spaceBelowPx < menuMaxPx) {
+            showSheet = true
+            onExpandedChange(true)
+        } else {
+            menuExpanded = true
+            onExpandedChange(true)
+        }
+    }
+
+    ExposedDropdownMenuBox(
+        expanded = menuExpanded,
+        onExpandedChange = { want -> if (want) requestOpen() else closeAll() },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = selectedBrand ?: "",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Brand") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuExpanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor()
+                .onGloballyPositioned { coords ->
+                    spaceBelowPx = screenHeightPx - coords.boundsInWindow().bottom
+                }
+        )
+        ExposedDropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { closeAll() },
+            modifier = Modifier.heightIn(max = BrandMenuMaxHeight)
+        ) {
+            // A#1: engelsk streng. A#3/B#5: ikon + neutral farve (se anbefaling).
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "None (remove brand)",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = { onBrandSelected(null); closeAll() }
+            )
+            HorizontalDivider()
+            brands.forEach { brand ->
+                DropdownMenuItem(
+                    text = { Text(brand, color = MaterialTheme.colorScheme.onSurface) },
+                    trailingIcon = if (brand == selectedBrand) {
+                        {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else null,
+                    onClick = { onBrandSelected(brand); closeAll() }
+                )
+            }
+            // A#4: 12dp indre bund-padding, sidste item altid fuldt synligt.
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
+    if (showSheet) {
+        ModalBottomSheet(onDismissRequest = { closeAll() }) {
+            Column(Modifier.padding(horizontal = SheetPadding).padding(bottom = 24.dp)) {
+                Text(
+                    "Brand",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search brands...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                )
+                LazyColumn(modifier = Modifier.heightIn(max = BrandMenuMaxHeight)) {
+                    item {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "None (remove brand)",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = { onBrandSelected(null); closeAll() }
+                        )
+                    }
+                    items(brands.filter { it.contains(query, ignoreCase = true) }) { brand ->
+                        DropdownMenuItem(
+                            text = { Text(brand) },
+                            onClick = { onBrandSelected(brand); closeAll() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// B#2: scrim-overlay til screen-root; placeres EFTER content, FØR popup-lag.
+@Composable
+internal fun MenuScrimOverlay(visible: Boolean, onDismiss: () -> Unit) {
+    if (visible) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onDismiss() }
+        )
+    }
+}
+
+================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\ChipColors.kt
+DEPENDENCIES: com.example.mymenuapp.ui.theme.ChipMinHeight
 ================================================================================
 package com.example.mymenuapp.ui.components
 
@@ -18,6 +191,8 @@ internal fun ironLogChipColors(): SelectableChipColors =
         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
+
+
 
 @Composable
 internal fun IronLogFilterChip(
@@ -42,7 +217,7 @@ internal fun IronLogFilterChip(
                 label()
             }
         },
-        modifier = modifier,
+        modifier = modifier.heightIn(min = ChipMinHeight),
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
@@ -69,7 +244,9 @@ internal fun IronLogRemovableChip(
     IronLogFilterChip(
         selected = true,
         onClick = onRemove,
-        modifier = modifier,
+        // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]);
+        // 48dp min-højde via eksisterende token.
+        modifier = modifier.heightIn(min = ChipMinHeight),
         label = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text = label)
@@ -77,8 +254,8 @@ internal fun IronLogRemovableChip(
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = subLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -87,11 +264,20 @@ internal fun IronLogRemovableChip(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Remove $label",
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     )
 }
+
+@Composable
+internal fun ironLogAssistChipOutlineColors(): ChipColors =
+    AssistChipDefaults.assistChipColors(
+        containerColor = Color.Transparent,
+        labelColor = MaterialTheme.colorScheme.primary,
+        leadingIconContentColor = MaterialTheme.colorScheme.primary,
+        trailingIconContentColor = MaterialTheme.colorScheme.primary
+    )
 
 
 ================================================================================
@@ -517,6 +703,7 @@ package com.example.mymenuapp.ui.components
 @Composable
 internal fun IndustrialSectionCard(
     title: String? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.labelSmall,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     onHeaderClick: (() -> Unit)? = null,
@@ -552,7 +739,7 @@ internal fun IndustrialSectionCard(
                 ) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = titleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

@@ -6,10 +6,9 @@
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\screens\analytics\AiExportScreen.kt
-DEPENDENCIES: com.example.mymenuapp.domain.HardSetConstants, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.FlowChipGroup, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.ironLogAssistChipColors, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogRemovableChip, com.example.mymenuapp.ui.components.MetaBadges, com.example.mymenuapp.ui.components.RowChevron, com.example.mymenuapp.ui.theme.PrimaryActionHeight, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SheetPadding
+DEPENDENCIES: com.example.mymenuapp.domain.HardSetConstants, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.FlowChipGroup, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.ironLogAssistChipColors, com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogRemovableChip, com.example.mymenuapp.ui.components.MetaBadges, com.example.mymenuapp.ui.components.RowChevron, com.example.mymenuapp.ui.theme.ChipMinHeight, com.example.mymenuapp.ui.theme.ControlBorder, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.PrimaryActionHeight, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SheetPadding
 ================================================================================
 package com.example.mymenuapp.ui.screens.analytics
-
 
 
 private val GRANULARITIES = Granularity.entries
@@ -30,9 +29,35 @@ fun AiExportScreen(
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // A#2: undo- og info-snackbars fra ViewModel-events.
+    // Sekventiel collect = ingen stacked snackbars.
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)
+                is ExportEvent.ShowUndo -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = event.message,
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreExercise(event.exerciseId)
+                    }
+                }
+                else -> Unit // Share/Copy-events håndteres andet sted
+            }
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            )
+        },
         topBar = {
             Column {
                 CompactIndustrialTopBar(
@@ -94,21 +119,35 @@ fun AiExportScreen(
                     title = "Advanced Options",
                     onHeaderClick = { showAdvanced = !showAdvanced },
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val activeSummary = remember(uiState.config) {
-                                "${uiState.config.locale.name} · ${uiState.config.includedMetrics.size} selected"
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // B#4: ingen dubleret opsummering når ekspanderet.
+                            // A#8: ren status-tekst — ingen container, ingen chip-affordance,
+                            // ingen clickable bounds. Chunking bevares via divider.
+                            if (!showAdvanced) {
+                                Text(
+                                    text = uiState.config.locale.name.uppercase(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                                VerticalDivider(
+                                    modifier = Modifier.height(12.dp),
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                                Text(
+                                    text = "${uiState.config.includedMetrics.size}/${METRIC_TYPES.size} metrics",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
                             }
-                            Text(
-                                text = activeSummary,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
                             RowChevron(expanded = showAdvanced)
-
                         }
                     }
                 ) {
@@ -146,10 +185,12 @@ fun AiExportScreen(
                     PromptPreviewWithExportSection(
                         previewText = uiState.generatedPrompt,
                         isLoading = uiState.isLoading,
+                        lastUsedDestination = uiState.lastExportDestination,
                         onShowFull = { showFullPrompt = true },
                         onExportCsv = { viewModel.onShareCsvClicked() },
                         onChatGpt = { viewModel.onOpenInChatGptClicked() },
-                        onGemini = { viewModel.onOpenInGeminiClicked() }
+                        onGemini = { viewModel.onOpenInGeminiClicked() },
+                        onRecordDestination = { viewModel.recordExportDestination(it) }
                     )
                 }
             }
@@ -400,8 +441,10 @@ private fun TrendExerciseSection(
             onClick = onAdd,
             leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
             label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
-            colors = ironLogAssistChipColors(),
-            shape = RoundedCornerShape(50)
+            colors = ironLogAssistChipOutlineColors(),
+            border = BorderStroke(1.dp, ControlBorder),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.heightIn(min = ChipMinHeight)
         )
     }
 }
@@ -716,7 +759,9 @@ private fun AdvancedOptionsContent(
             Text(
                 text = granularityHelp,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -735,7 +780,7 @@ private fun AdvancedOptionsContent(
                 )
                 IconButton(
                     onClick = { showMetricHelpSheet = true },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
@@ -814,10 +859,12 @@ private fun AdvancedOptionsContent(
 private fun PromptPreviewWithExportSection(
     previewText: String,
     isLoading: Boolean,
+    lastUsedDestination: String?,
     onShowFull: () -> Unit,
     onExportCsv: () -> Unit,
     onChatGpt: () -> Unit,
-    onGemini: () -> Unit
+    onGemini: () -> Unit,
+    onRecordDestination: (String) -> Unit
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -855,7 +902,7 @@ private fun PromptPreviewWithExportSection(
             shape = MaterialTheme.shapes.medium,
             color = surfaceVariantColor,
             border = BorderStroke(1.dp, outlineVariantColor),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
         ) {
             Text(
                 text = annotatedPreview,
@@ -872,92 +919,51 @@ private fun PromptPreviewWithExportSection(
         HorizontalDivider(thickness = 0.5.dp, color = outlineVariantColor)
 
         // 3. M3-farveintegrerede eksportknapper
+        val primaryKey = lastUsedDestination ?: "gemini"
+        val primaryLabel = when (primaryKey) {
+            "csv" -> "CSV"
+            "chatgpt" -> "ChatGPT"
+            else -> "Gemini"
+        }
+// B#1: tekstlig begrundelse for den ene fremhævede knap.
+        Text(
+            text = "One-tap export: $primaryLabel (${if (lastUsedDestination == null) "default" else "last used"})",
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DataFontFamily),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onExportCsv()
-                },
+            ExportButton(
+                primary = primaryKey == "csv",
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("csv"); onExportCsv() },
                 enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(0.9f)
-                    .height(SecondaryActionHeight),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "CSV",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-
-            VerticalDivider(
-                modifier = Modifier.height(SecondaryActionHeight),
-                thickness = 1.dp,
-                color = outlineVariantColor
+                icon = Icons.Default.Download,
+                label = "CSV",
+                modifier = Modifier.weight(0.9f)
             )
-
-            FilledTonalButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onGemini()
-                },
+            ExportButton(
+                primary = primaryKey == "gemini",
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("gemini"); onGemini() },
                 enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(1.1f)
-                    .height(SecondaryActionHeight),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "Gemini",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-            }
-
-            FilledTonalButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onChatGpt()
-                },
+                icon = Icons.Default.AutoAwesome,
+                label = "Gemini",
+                modifier = Modifier.weight(1.1f)
+            )
+            ExportButton(
+                primary = primaryKey == "chatgpt",
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("chatgpt"); onChatGpt() },
                 enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(1.2f)
-                    .height(SecondaryActionHeight),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "ChatGPT",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+                icon = Icons.Default.OpenInBrowser,
+                label = "ChatGPT",
+                modifier = Modifier.weight(1.2f)
+            )
         }
+
     }
 }
 
@@ -1034,9 +1040,69 @@ private fun PeriodPresetsRow(
         if (helpText != null) {
             Text(
                 text = helpText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DataFontFamily),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun AdvancedSummaryBadge(text: String, container: Color, content: Color) {
+    Surface(color = container, shape = MaterialTheme.shapes.small) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = content,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun ExportButton(
+    primary: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    if (primary) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.height(PrimaryActionHeight),
+            shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(icon, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.height(PrimaryActionHeight),
+            shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            border = BorderStroke(1.dp, ControlBorder),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            Icon(icon, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -1068,11 +1134,13 @@ data class ExerciseWithSetsManual(
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
-    data class CopyAndOpenGemini(val prompt: String) : ExportEvent() // ✅ Gemini event tilføjet
-    data class ShowInfo(val message: String) : ExportEvent()   // #3
+    data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
+    data class ShowInfo(val message: String) : ExportEvent()
+    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent() // A#2: Tilføjet for undo Snackbar
 }
 
 data class AiExportUiState(
+    val lastExportDestination: String? = null,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val muscleTargets: Map<MuscleGroup, Int> = emptyMap(),
     val baselineTargets: Map<MuscleGroup, Int> = emptyMap(),
@@ -1115,6 +1183,11 @@ class AiExportViewModel @Inject constructor(
 
 
     init {
+        viewModelScope.launch {
+            userPrefsRepository.lastExportDestination.collect { dest ->
+                _uiState.update { it.copy(lastExportDestination = dest) }
+            }
+        }
         viewModelScope.launch {
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
@@ -1179,11 +1252,23 @@ class AiExportViewModel @Inject constructor(
     fun onExerciseToggled(id: Long, selected: Boolean) {
         val currentIds = _uiState.value.config.strengthTrendExerciseIds.toMutableSet()
         if (selected) currentIds.add(id) else currentIds.remove(id)
-
         updateConfig { it.copy(strengthTrendExerciseIds = currentIds) }
-
-        // Fire-and-forget persistens
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(currentIds) }
+        if (!selected) {
+            val name = _uiState.value.availableExercises.firstOrNull { it.id == id }?.name
+                ?: _uiState.value.orphanExerciseNames[id]
+                ?: "Exercise"
+            _events.tryEmit(ExportEvent.ShowUndo("Removed $name", id))
+        }
+    }
+
+    // A#2: undo genskaber exercise; display-order er derived (known + orphans sorted),
+// så positionen gendannes deterministisk. Preview regenereres via updateConfig.
+    fun restoreExercise(id: Long) = onExerciseToggled(id, true)
+
+    // A#3: persistér sidst brugte export-destination.
+    fun recordExportDestination(destination: String) {
+        viewModelScope.launch { userPrefsRepository.saveLastExportDestination(destination) }
     }
 
     fun selectActiveExercises() {

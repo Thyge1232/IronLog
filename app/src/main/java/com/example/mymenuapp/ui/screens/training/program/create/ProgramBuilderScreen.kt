@@ -152,6 +152,7 @@ import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalOrange
+import com.example.mymenuapp.ui.theme.SignalOrangeOnTint
 import com.example.mymenuapp.ui.theme.SignalRed
 import com.example.mymenuapp.ui.theme.SignalYellow
 import kotlinx.coroutines.delay
@@ -970,6 +971,7 @@ private fun dayHeaderIndex(
         index++ // header_${day.id}
         if (expandedDayId == day.id) {
             index++ // table_header_${day.id}
+            index++ // cell_hint_${day.id} (itemet eksisterer altid ved ekspanderet dag)
             index += day.exercises.size
         }
     }
@@ -1769,7 +1771,7 @@ fun ProgramPeriodizationSheet(
                 Text(
                     "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = SignalOrange,
+                    color = SignalOrangeOnTint,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                 )
             }
