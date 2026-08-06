@@ -578,7 +578,6 @@ FIL: app\src\main\java\com\example\mymenuapp\ui\components\FlowChipGroup.kt
 package com.example.mymenuapp.ui.components
 
 
-// Efter: FlowChipGroup.kt
 @Composable
 internal fun <T> FlowChipGroup(
     items: ImmutableList<T>,
@@ -586,9 +585,6 @@ internal fun <T> FlowChipGroup(
     onSelect: (T) -> Unit,
     multiSelect: Boolean = false,
     modifier: Modifier = Modifier,
-    // K27 + K31: label override so enum-driven groups can show curated UI text
-    // (e.g. MetricType.Program_CTX -> "Program Context") instead of the raw
-    // toString() transform. Default preserves every existing call-site's output.
     label: (T) -> String = { it.toString().replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() } }
 ) {
     FlowRow(
@@ -598,8 +594,7 @@ internal fun <T> FlowChipGroup(
     ) {
         items.forEach { item ->
             val isSelected = selected.contains(item)
-            // Cardinality marker now lives in IronLogFilterChip (single source);
-            // FlowChipGroup only forwards multiSelect + the curated label.
+
             IronLogFilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
@@ -703,7 +698,7 @@ package com.example.mymenuapp.ui.components
 @Composable
 internal fun IndustrialSectionCard(
     title: String? = null,
-    titleStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     onHeaderClick: (() -> Unit)? = null,
@@ -716,7 +711,7 @@ internal fun IndustrialSectionCard(
         border = BorderStroke(1.dp, CardHairline),
         shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
-    ){
+    ) {
         Column(
             modifier = Modifier.padding(
                 start = 16.dp,

@@ -29,7 +29,7 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 @Composable
 internal fun IndustrialSectionCard(
     title: String? = null,
-    titleStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     onHeaderClick: (() -> Unit)? = null,
@@ -42,7 +42,7 @@ internal fun IndustrialSectionCard(
         border = BorderStroke(1.dp, CardHairline),
         shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
-    ){
+    ) {
         Column(
             modifier = Modifier.padding(
                 start = 16.dp,

@@ -354,7 +354,7 @@ private fun PreviewRow(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\ProgramBuilderScreen.kt
-DEPENDENCIES: com.example.mymenuapp.data.models.MuscleGroup, com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.nav.Screen, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.CustomNumpad, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.IndustrialStepperCard, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogGroupHeader, com.example.mymenuapp.ui.components.IronLogRow, com.example.mymenuapp.ui.components.IronLogSecondaryButton, com.example.mymenuapp.ui.components.IronLogTextField, com.example.mymenuapp.ui.components.muscleShortCode, com.example.mymenuapp.ui.components.NumpadConfig, com.example.mymenuapp.ui.components.RowEmphasis, com.example.mymenuapp.ui.components.RowProgressionTag, com.example.mymenuapp.ui.components.RowSubtitle, com.example.mymenuapp.ui.components.RowTitle, com.example.mymenuapp.ui.components.RowTrailingIconButton, com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet, com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.RowPaddingCompact, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SheetFooterPadding, com.example.mymenuapp.ui.theme.SheetPadding, com.example.mymenuapp.ui.theme.SignalAmber, com.example.mymenuapp.ui.theme.SignalAmberOnTint, com.example.mymenuapp.ui.theme.SignalGreen, com.example.mymenuapp.ui.theme.SignalOrange, com.example.mymenuapp.ui.theme.SignalRed, com.example.mymenuapp.ui.theme.SignalYellow
+DEPENDENCIES: com.example.mymenuapp.data.models.MuscleGroup, com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.nav.Screen, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.CustomNumpad, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.IndustrialStepperCard, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogGroupHeader, com.example.mymenuapp.ui.components.IronLogRow, com.example.mymenuapp.ui.components.IronLogSecondaryButton, com.example.mymenuapp.ui.components.IronLogTextField, com.example.mymenuapp.ui.components.muscleShortCode, com.example.mymenuapp.ui.components.NumpadConfig, com.example.mymenuapp.ui.components.RowEmphasis, com.example.mymenuapp.ui.components.RowProgressionTag, com.example.mymenuapp.ui.components.RowSubtitle, com.example.mymenuapp.ui.components.RowTitle, com.example.mymenuapp.ui.components.RowTrailingIconButton, com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet, com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.RowPaddingCompact, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SheetFooterPadding, com.example.mymenuapp.ui.theme.SheetPadding, com.example.mymenuapp.ui.theme.SignalAmber, com.example.mymenuapp.ui.theme.SignalAmberOnTint, com.example.mymenuapp.ui.theme.SignalGreen, com.example.mymenuapp.ui.theme.SignalOrange, com.example.mymenuapp.ui.theme.SignalOrangeOnTint, com.example.mymenuapp.ui.theme.SignalRed, com.example.mymenuapp.ui.theme.SignalYellow
 ================================================================================
 package com.example.mymenuapp.ui.screens.training.program.create
 
@@ -1167,6 +1167,7 @@ private fun dayHeaderIndex(
         index++ // header_${day.id}
         if (expandedDayId == day.id) {
             index++ // table_header_${day.id}
+            index++ // cell_hint_${day.id} (itemet eksisterer altid ved ekspanderet dag)
             index += day.exercises.size
         }
     }
@@ -1966,7 +1967,7 @@ fun ProgramPeriodizationSheet(
                 Text(
                     "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = SignalOrange,
+                    color = SignalOrangeOnTint,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                 )
             }

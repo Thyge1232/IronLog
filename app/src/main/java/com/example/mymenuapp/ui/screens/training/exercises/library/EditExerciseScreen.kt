@@ -304,7 +304,8 @@ fun EditExerciseScreen(
                                     if (uiState.secondaryMuscles.isNotEmpty()) {
                                         Text(
                                             text = uiState.secondaryMuscles.size.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.titleMedium,
+
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(end = 4.dp)
@@ -376,6 +377,7 @@ fun EditExerciseScreen(
                         item(key = "advanced_details") {
                             IndustrialSectionCard(
                                 title = "Brand & Increment (optional)",
+
                                 onHeaderClick = { advancedExpanded = !advancedExpanded },
                                 trailing = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
