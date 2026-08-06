@@ -1,0 +1,30 @@
+﻿################################################################################
+# MAPPE: root
+# BESKRIVELSE: (ingen beskrivelse — tilføj i LayerDescriptions)
+# FILER: 1
+################################################################################
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\MainActivity.kt
+DEPENDENCIES: com.example.mymenuapp.data.local.AppDatabase, com.example.mymenuapp.nav.IronLogScaffold, com.example.mymenuapp.ui.theme.IronLogTheme
+================================================================================
+package com.example.mymenuapp
+
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var db: AppDatabase
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            IronLogTheme {
+                val navController = rememberNavController()
+                IronLogScaffold(navController = navController)
+            }
+        }
+    }
+}
+

@@ -1,0 +1,4101 @@
+﻿################################################################################
+# MAPPE: ui\screens\training\program\create
+# BESKRIVELSE: Compose screens og ViewModels. MVI state-håndtering, ghost set lifecycle, optimistic UI.
+# FILER: 6
+################################################################################
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\CustomProgressionBottomSheet.kt
+DEPENDENCIES: com.example.mymenuapp.domain.ProgressionStrategy, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.IndustrialStepperCard, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SheetFooterPadding, com.example.mymenuapp.ui.theme.SheetPadding
+================================================================================
+package com.example.mymenuapp.ui.screens.training.program.create
+
+
+private val RPE_PRESETS = persistentListOf(6.5f, 7.0f, 7.5f, 8.0f, 8.5f, 9.0f)
+
+private val BACKOFF_PRESETS = persistentListOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f)
+
+private fun sanitizeBackoffInvariant(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto =
+    if (s.backoffSetCount > 0 && s.backoffPercentage <= 0f) s.copy(backoffPercentage = 0.85f) else s
+private val RpeAutoSaver = listSaver<ProgressionStrategy.RpeAuto, Any>(
+    save = { listOf(it.targetRpe, it.targetReps, it.backoffPercentage, it.backoffSetCount, it.smallestIncrementKg) },
+    restore = { list ->
+        ProgressionStrategy.RpeAuto(
+            targetRpe = list[0] as Float,
+            targetReps = list[1] as Int,
+            backoffPercentage = list[2] as Float,
+            backoffSetCount = list[3] as Int,
+            smallestIncrementKg = list[4] as Float
+        )
+    }
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CustomProgressionBottomSheet(
+    jsonParser: Json,
+    initialJson: String?,
+    slot: ExerciseSlotDraft,
+    onDismiss: () -> Unit,
+    onSave: (newJson: String, newRpe: String, newReps: String, newIncrement: Float) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+
+    fun defaultStrategy() = ProgressionStrategy.RpeAuto(
+        targetRpe = 9.0f,
+        targetReps = 8,
+        backoffPercentage = 0.85f,
+        backoffSetCount = 1,
+        smallestIncrementKg = slot.preferredIncrementKg
+    )
+
+
+    var strategy by rememberSaveable(slot.id, initialJson, stateSaver = RpeAutoSaver) {
+        mutableStateOf(
+            if (initialJson.isNullOrEmpty()) {
+                ProgressionStrategy.RpeAuto(
+                    targetRpe = slot.rpe.toFloatOrNull() ?: 9.0f,
+                    targetReps = slot.reps.toIntOrNull() ?: 8,
+                    backoffPercentage = 0.85f,
+                    backoffSetCount = 1,
+                    smallestIncrementKg = slot.preferredIncrementKg
+                )
+            } else {
+                try {
+                    val parsed = jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
+                        ?: defaultStrategy()
+                    sanitizeBackoffInvariant(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
+                } catch (e: Exception) {
+                    defaultStrategy()
+                }
+            }
+        )
+    }
+
+    val backoffScrollState = rememberScrollState()
+    val backoffChipBounds = remember { mutableStateMapOf<Float, Pair<Float, Float>>() }
+    var backoffRowWidthPx by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(strategy.backoffPercentage) {
+        // Vent på at row width er kendt (onGloballyPositioned kan ikke være kaldt endnu)
+        snapshotFlow { backoffRowWidthPx }
+            .first { it > 0f }
+        // Vent på at chip bounds er kendt for den valgte procent
+        snapshotFlow { backoffChipBounds[strategy.backoffPercentage] }
+            .first { it != null }
+        val bounds = backoffChipBounds[strategy.backoffPercentage] ?: return@LaunchedEffect
+        val (left, right) = bounds
+        val target = ((left + right) / 2f - backoffRowWidthPx / 2f)
+            .coerceAtLeast(0f)
+            .roundToInt()
+        backoffScrollState.scrollTo(target)
+    }
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SheetPadding, vertical = 16.dp)
+            ) {
+                // ── HEADER ──
+                Text(
+                    "Custom Progression",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    slot.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                IndustrialSectionCard {
+                    Text(
+                        "Target RPE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RPE_PRESETS.chunked(3).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { rpe ->
+                                    IronLogFilterChip(
+                                        selected = strategy.targetRpe == rpe,
+                                        onClick = { strategy = strategy.copy(targetRpe = rpe) },
+                                        modifier = Modifier.weight(1f),
+                                        label = {
+                                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    "%.1f".format(Locale.US, rpe),
+                                                    fontWeight = if (strategy.targetRpe == rpe) FontWeight.Bold else FontWeight.Medium,
+                                                    fontFamily = DataFontFamily,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                // ── TARGET REPS & BACKOFF SETS (STEPPERS) ──
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IndustrialStepperCard(
+                        label = "Reps",
+                        value = strategy.targetReps.toString(),
+                        onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
+                        onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
+                        modifier = Modifier.weight(1f),
+                        decreaseEnabled = strategy.targetReps > 1
+                    )
+                    IndustrialStepperCard(
+                        label = "Backoffs",
+                        onIncrease = {
+                            strategy = sanitizeBackoffInvariant(
+                                strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
+                            )
+                        },
+                        value = strategy.backoffSetCount.toString(),
+                        onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(1)) },
+                        modifier = Modifier.weight(1f),
+                        decreaseEnabled = strategy.backoffSetCount > 1,
+                        increaseEnabled = strategy.backoffSetCount < 5
+                    )
+                }
+                // ── BACKOFF INTENSITY ──
+                if (strategy.backoffSetCount > 0) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    IndustrialSectionCard {
+                        Text(
+                            "Backoff Intensity",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
+                                .horizontalScroll(backoffScrollState)
+                                .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Efter — backoff
+                            BACKOFF_PRESETS.forEach { pct ->
+                                IronLogFilterChip(
+                                    selected = strategy.backoffPercentage == pct,
+                                    onClick = { strategy = strategy.copy(backoffPercentage = pct) },
+                                    // #5i: record each chip's content-x so the LaunchedEffect
+                                    // above can center the selected one. positionInParent() is
+                                    // layout-space (scroll-independent), which is what scrollTo
+                                    // expects as an offset.
+                                    modifier = Modifier.onGloballyPositioned { coords ->
+                                        val left = coords.positionInParent().x
+                                        backoffChipBounds[pct] = left to (left + coords.size.width)
+                                    },
+                                    label = {
+                                        Text(
+                                            "-${((1 - pct) * 100).roundToInt()}%",
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = DataFontFamily
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                // ── LIVE PREVIEW ──
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "Strategy Preview",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PreviewRow(
+                            label = "Top Set",
+                            volume = "1 × ${strategy.targetReps}",
+                            detail = "RPE ${"%.1f".format(Locale.US, strategy.targetRpe)}",
+                            isPrimary = true
+                        )
+                        if (strategy.backoffSetCount > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            )
+                            PreviewRow(
+                                label = "Backoffs",
+                                volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
+                                detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load",
+                                isPrimary = false
+                            )
+                        }
+                    }
+                }
+            }
+            // ── STICKY FOOTER ──
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(SheetFooterPadding),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Text("CANCEL", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+                            val rpeStr = "%.1f".format(Locale.US, strategy.targetRpe)
+                            val repsStr = strategy.targetReps.toString()
+                            onSave(jsonString, rpeStr, repsStr, strategy.smallestIncrementKg)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SecondaryActionHeight),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Text("APPLY STRATEGY", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun PreviewRow(
+    label: String,
+    volume: String,
+    detail: String,
+    isPrimary: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+                color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Text(
+            volume,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = DataFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
+            shape = MaterialTheme.shapes.small
+        ) {
+            Text(
+                detail,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\ProgramBuilderScreen.kt
+DEPENDENCIES: com.example.mymenuapp.data.models.MuscleGroup, com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.nav.Screen, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.CustomNumpad, com.example.mymenuapp.ui.components.formatWeight, com.example.mymenuapp.ui.components.IndustrialSectionCard, com.example.mymenuapp.ui.components.IndustrialStepperCard, com.example.mymenuapp.ui.components.IronLogFilterChip, com.example.mymenuapp.ui.components.IronLogGroupHeader, com.example.mymenuapp.ui.components.IronLogRow, com.example.mymenuapp.ui.components.IronLogSecondaryButton, com.example.mymenuapp.ui.components.IronLogTextField, com.example.mymenuapp.ui.components.muscleShortCode, com.example.mymenuapp.ui.components.NumpadConfig, com.example.mymenuapp.ui.components.RowEmphasis, com.example.mymenuapp.ui.components.RowProgressionTag, com.example.mymenuapp.ui.components.RowSubtitle, com.example.mymenuapp.ui.components.RowTitle, com.example.mymenuapp.ui.components.RowTrailingIconButton, com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet, com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization, com.example.mymenuapp.ui.theme.DataFontFamily, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.RowPaddingCompact, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SheetFooterPadding, com.example.mymenuapp.ui.theme.SheetPadding, com.example.mymenuapp.ui.theme.SignalAmber, com.example.mymenuapp.ui.theme.SignalAmberOnTint, com.example.mymenuapp.ui.theme.SignalGreen, com.example.mymenuapp.ui.theme.SignalOrange, com.example.mymenuapp.ui.theme.SignalRed, com.example.mymenuapp.ui.theme.SignalYellow
+================================================================================
+package com.example.mymenuapp.ui.screens.training.program.create
+
+
+enum class SlotField { WEIGHT, SETS, REPS, RPE }
+
+internal fun Modifier.scrollAwareFadeEdges(
+    color: Color,
+    canScrollLeft: Boolean,
+    canScrollRight: Boolean,
+    fadeFraction: Float = 0.08f
+): Modifier = drawWithContent {
+    drawContent()
+    val w = size.width.toFloat() // K3
+    val fadePx = w * fadeFraction
+    if (fadePx > 0f && canScrollLeft) {
+        drawRect(
+            brush = Brush.horizontalGradient(
+                0f to color, 1f to Color.Transparent,
+                startX = 0f, endX = fadePx
+            )
+        )
+    }
+    if (fadePx > 0f && canScrollRight) {
+        drawRect(
+            brush = Brush.horizontalGradient(
+                0f to Color.Transparent, 1f to color,
+                startX = w - fadePx, endX = w
+            )
+        )
+    }
+}
+
+internal fun Modifier.horizontalFadeEdges(
+    color: Color,
+    fadeFraction: Float = 0.08f
+): Modifier = scrollAwareFadeEdges(
+    color = color,
+    canScrollLeft = true,
+    canScrollRight = true,
+    fadeFraction = fadeFraction
+)
+
+@Immutable
+data class ActiveInputTarget(
+    val dayId: Long,
+    val slotId: Long,
+    val field: SlotField,
+    val isFirstKeystroke: Boolean = true
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun ProgramBuilderScreen(
+    onBack: () -> Unit,
+    onActivateProgram: (Long) -> Unit,
+    navController: NavController,
+    onNavigateToLog: () -> Unit = {},
+    viewModel: ProgramBuilderViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val volumeSummary =
+        remember(
+            uiState.days,
+            uiState.muscleGroupTargets,
+            uiState.hiddenMuscleGroups,
+            uiState.restDaysPerRotation
+        ) {
+            buildPlannedVolumeSummary(
+                uiState.days,
+                uiState.muscleGroupTargets,
+                uiState.hiddenMuscleGroups,
+                uiState.restDaysPerRotation
+            )
+        }
+
+    val listState = rememberLazyListState()
+    val fabVisible by remember {
+        derivedStateOf {
+            // FAB only visible when user is at the top of the list.
+            // Prevents overlap with "+" and chevron icons on rows near the bottom.
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 50
+        }
+    }
+    val focusManager = LocalFocusManager.current
+    val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
+    var showActiveSaveConfirm by remember { mutableStateOf(false) }
+    var showCellHint by remember { mutableStateOf(true) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromKeyStr = from.key as? String
+        val toKeyStr = to.key as? String
+        if (fromKeyStr != null && toKeyStr != null && fromKeyStr.startsWith("header_") && toKeyStr.startsWith(
+                "header_"
+            )
+        ) {
+            val fromDayId = fromKeyStr.removePrefix("header_").toLongOrNull()
+                ?: return@rememberReorderableLazyListState
+            val toDayId = toKeyStr.removePrefix("header_").toLongOrNull()
+                ?: return@rememberReorderableLazyListState
+            viewModel.reorderDayByKey(fromDayId, toDayId)
+        } else {
+            val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
+            val toId = to.key as? Long ?: return@rememberReorderableLazyListState
+            viewModel.reorderExerciseByKey(fromId, toId)
+        }
+    }
+
+    val haptic = LocalHapticFeedback.current
+    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+    BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
+
+    LaunchedEffect(Unit) {
+        viewModel.invalidInputEvent.collect {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    // #1 (audit): post-save UNDO. SnackbarDuration.Long = 10s (>=5000ms) + haptic on commit.
+    // Replaces "GO TO LOG" — LOG is one bottom-nav tap away; undo is the safety-critical slot.
+    LaunchedEffect(Unit) {
+        viewModel.saveSuccess.collect {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            val result = snackbarHostState.showSnackbar(
+                message = "Program saved",
+                actionLabel = "UNDO",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoLastSave()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.snackbarEvent.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.withUndo) "UNDO" else null,
+                duration = if (event.withUndo) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (event.withUndo && result == SnackbarResult.ActionPerformed) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.undo()
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.activeInput) {
+        uiState.activeInput?.let { target ->
+            val headerIdx = dayHeaderIndex(
+                days = uiState.days,
+                expandedDayId = uiState.expandedDayId,
+                targetDayId = target.dayId,
+                isOriginalActive = uiState.originalIsActive
+            )
+            if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(headerIdx)
+            }
+        }
+    }
+
+    val selectedIds: List<Long>? = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<List<Long>>("selected_exercises")
+    val addingToDayId = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<Long>("adding_to_day_id")
+
+    LaunchedEffect(selectedIds) {
+        if (selectedIds != null && addingToDayId != null) {
+            viewModel.onExercisesBatchSelected(addingToDayId, selectedIds)
+            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
+            navController.currentBackStackEntry?.savedStateHandle?.remove<Long>("adding_to_day_id")
+        }
+    }
+
+    if (uiState.showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDiscard() },
+            title = { Text("Discard Changes?", fontWeight = FontWeight.Bold) },
+            text = { Text("You have unsaved changes. Are you sure you want to leave?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.confirmDiscard()
+                    onBack()
+                }) {
+                    Text(
+                        "DISCARD",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDiscard() }) { Text("KEEP EDITING") }
+            }
+        )
+    }
+
+    if (showActiveSaveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showActiveSaveConfirm = false },
+            title = { Text("Save changes to active program?", fontWeight = FontWeight.Bold) },
+            text = { Text("These targets feed your upcoming sessions this week. Sets you have already logged are not changed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showActiveSaveConfirm = false
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.saveProgramFinal()
+                }) { Text("SAVE", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showActiveSaveConfirm = false }) { Text("CANCEL") }
+            }
+        )
+    }
+
+    if (deleteConfirmDayId != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDeleteDay() },
+            title = { Text("Delete Day?") },
+            text = { Text("All exercises in this day will be removed.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmDeleteDay() }) {
+                    Text("DELETE", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDeleteDay() }) { Text("CANCEL") }
+            }
+        )
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            val modeLabel = when {
+                uiState.isEditMode && uiState.originalIsActive -> "Editing Active Program"
+                uiState.isEditMode -> "Editing"
+                else -> "New program"
+            }
+            val topSubtitle = buildString {
+                append(modeLabel)
+                when {
+                    uiState.isEditMode && uiState.isDirty -> append(" · Unsaved")
+                    uiState.lastSavedText.isNotEmpty() -> append(" · ${uiState.lastSavedText}")
+                }
+            }
+            CompactIndustrialTopBar(
+                title = "PROGRAM BUILDER",
+                subtitle = topSubtitle,
+                // #4 (audit): status subtitle is metadata, not an action — neutral, not primary.
+                subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() },
+                actions = {
+                    if (canUndo) {
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.undo()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = "Undo",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionColor = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.large
+                )
+            }
+        },
+        floatingActionButton = {
+            if (uiState.activeInput == null && fabVisible) {
+                ExtendedFloatingActionButton(
+                    text = {
+                        Text(
+                            if (uiState.isSaving) "SAVING…" else "SAVE PROGRAM",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    },
+                    icon = {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    },
+                    onClick = {
+                        if (!uiState.canSave || uiState.isSaving) return@ExtendedFloatingActionButton
+                        if (uiState.originalIsActive && uiState.isDirty) {
+                            showActiveSaveConfirm = true
+                        } else {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.saveProgramFinal()
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.height(SecondaryActionHeight)
+                )
+            }
+        }
+    ) { innerPadding ->
+        Box(modifier = Modifier.padding(innerPadding)) {
+            val snackbarActive = snackbarHostState.currentSnackbarData != null
+
+            val bottomPadding = when {
+                uiState.activeInput != null -> 220.dp
+                snackbarActive -> 160.dp
+                else -> 104.dp
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding)
+            ) {
+                // 1. PROGRAM NAVN
+                item(key = "program_name_input") {
+                    val isNameError = uiState.programName.isBlank() && uiState.isDirty
+
+                    if (uiState.isEditMode) {
+                        IndustrialSectionCard(
+                            title = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        ) {
+                            BasicTextField(
+                                value = uiState.programName,
+                                onValueChange = viewModel::onProgramNameChange,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isNameError) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onBackground
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() }
+                            )
+                            if (isNameError) {
+                                Text(
+                                    text = "Program name required",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        IndustrialSectionCard(
+                            title = "Program Name *",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        ) {
+                            IronLogTextField(
+                                value = uiState.programName,
+                                onValueChange = viewModel::onProgramNameChange,
+                                placeholder = { Text("e.g. Push Pull Legs 4-Day") },
+                                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() },
+                                isError = isNameError
+                            )
+                            if (isNameError) {
+                                Text(
+                                    text = "Program name required",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. COMMAND CENTER (Konsolideret til én Surface)
+                item(key = "program_config") {
+                    val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
+                    val blockShortCode = when (uiState.blockType) {
+                        BlockType.ACCUMULATION -> "ACC"
+                        BlockType.INTENSIFICATION -> "INT"
+                        BlockType.PEAK -> "PEAK"
+                        BlockType.DELOAD -> "DELOAD"
+                    }
+                    IndustrialSectionCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                    ) {
+                        // Row 1 — periodization.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable { viewModel.onPeriodizationEditClick() },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Sync,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "$blockShortCode · Wk ${uiState.weekInBlock}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.Default.TrackChanges,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit block",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        // Row 2 — auto-sync as STATUS
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable { viewModel.onAutoSyncEditClick() },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Sync,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Auto-update weights",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            AutoSyncStatusPill(on = uiState.autoSyncTargets)
+                        }
+
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        // Row 3 — planned volume per muscle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable { viewModel.openPlannedVolumeSheet() },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.BarChart,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Planned Volume",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = volumeSummary.teaser,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // #1 (audit): persistent consequence banner — ONLY when editing the active program.
+                if (uiState.originalIsActive) {
+                    item(key = "active_program_banner") {
+                        ActiveProgramBanner(onViewLog = onNavigateToLog)
+                    }
+                }
+
+                uiState.days.forEachIndexed { index, day ->
+                    if (index > 0) {
+                        item(key = "day_spacer_${day.id}") {
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                    }
+
+                    stickyHeader(key = "header_${day.id}") {
+                        ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
+                            val haptic = LocalHapticFeedback.current
+                            LaunchedEffect(isDragging) {
+                                if (isDragging) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                            }
+                            val elevation by animateDpAsState(
+                                if (isDragging) 4.dp else 0.dp,
+                                label = "day_drag_elev"
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shadowElevation = elevation,
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+                            ) {
+                                DayHeader(
+                                    day = day,
+                                    isExpanded = uiState.expandedDayId == day.id,
+                                    dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                    onToggle = { viewModel.toggleDayExpanded(day.id) },
+                                    onNameChange = { viewModel.updateDayName(day.id, it) },
+                                    onAddExercise = {
+                                        navController.currentBackStackEntry?.savedStateHandle?.set(
+                                            "adding_to_day_id",
+                                            day.id
+                                        )
+                                        navController.navigate(
+                                            Screen.ExerciseLibrary(
+                                                isSelectionMode = true
+                                            )
+                                        )
+                                    },
+                                    onRemoveDay = { viewModel.requestDeleteDay(day.id) }
+                                )
+                            }
+                        }
+                    }
+
+                    if (uiState.expandedDayId == day.id) {
+                        stickyHeader(key = "table_header_${day.id}") {
+                            TableHeader()
+                        }
+                        item(key = "cell_hint_${day.id}") {
+                            if (showCellHint) CellEditHint(onDismiss = { showCellHint = false })
+                        }
+
+                        items(day.exercises, key = { it.id }) { slot ->
+                            val uniformRpe by remember(day.exercises) {
+                                derivedStateOf { day.exercises.map { it.rpe }.distinct().size <= 1 }
+                            }
+
+                            val onCellTap = remember(day.id, slot.id) {
+                                { field: SlotField ->
+                                    focusManager.clearFocus()
+                                    viewModel.onCellTapped(day.id, slot.id, field)
+                                }
+                            }
+                            val onSwipeStep = remember(day.id, slot.id) {
+                                { field: SlotField, delta: Int ->
+                                    viewModel.onSwipeStep(day.id, slot.id, field, delta)
+                                }
+                            }
+                            val onUpdatePreset = remember(day.id, slot.id) {
+                                { preset: ProgressionPreset ->
+                                    viewModel.applyPreset(day.id, slot.id, preset)
+                                }
+                            }
+                            val onRemove = remember(day.id, slot.id) {
+                                {
+                                    viewModel.removeExerciseFromDay(day.id, slot.id)
+                                }
+                            }
+                            val onSaveCustom = remember(day.id, slot.id) {
+                                { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
+                                    viewModel.applyCustomStrategy(
+                                        dayId,
+                                        slotId,
+                                        newJson,
+                                        newRpe,
+                                        newReps,
+                                        newIncrement
+                                    )
+                                }
+                            }
+                            val onSaveNotes = remember(day.id, slot.id) {
+                                { notes: String? -> viewModel.applyNotes(day.id, slot.id, notes) }
+                            }
+
+                            val isFocused by remember(slot.id) {
+                                derivedStateOf { uiState.activeInput?.slotId == slot.id }
+                            }
+                            val focusField by remember(slot.id) {
+                                derivedStateOf { uiState.activeInput?.takeIf { it.slotId == slot.id }?.field }
+                            }
+
+                            ReorderableItem(reorderableState, key = slot.id) { isDragging ->
+                                val haptic = LocalHapticFeedback.current
+                                LaunchedEffect(isDragging) {
+                                    if (isDragging) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                }
+                                val elevation by animateDpAsState(
+                                    if (isDragging) 4.dp else 0.dp,
+                                    label = "drag_elev"
+                                )
+
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shadowElevation = elevation,
+                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                                ) {
+                                    ExerciseGridRow(
+                                        slot = slot,
+                                        dayId = day.id,
+                                        jsonParser = viewModel.jsonParser,
+                                        dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                        isFocused = isFocused,
+                                        focusField = focusField,
+                                        onCellTap = onCellTap,
+                                        dimRpe = uniformRpe,
+                                        onSwipeStep = onSwipeStep,
+                                        onUpdatePreset = onUpdatePreset,
+                                        onRemove = onRemove,
+                                        onSaveCustom = onSaveCustom,
+                                        onSaveNotes = onSaveNotes,
+                                        onFetchHistoryNotes = { exId: Long ->
+                                            viewModel.getPreviousNotesForExercise(exId)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "add_day_btn") {
+                    IronLogSecondaryButton(
+                        text = "Add Training Day",
+                        icon = Icons.Default.Add,
+                        onClick = { viewModel.addDay() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding, vertical = 24.dp)
+                    )
+                }
+                item(key = "validation_feedback") {
+                    if (uiState.days.isEmpty() && uiState.isDirty) {
+                        Text(
+                            text = "Add at least one training day",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            // 5. PERIODIZATION SHEET
+            if (uiState.showPeriodizationSheet) {
+                ProgramPeriodizationSheet(
+                    current = ProgramPeriodization(
+                        programId = uiState.originalProgramId ?: 0L,
+                        programName = uiState.programName,
+                        blockType = uiState.blockType,
+                        weekInBlock = uiState.weekInBlock,
+                        currentWeek = uiState.currentWeek,
+                        progressionScheme = uiState.progressionScheme
+                    ),
+                    onDismiss = { viewModel.onPeriodizationDismiss() },
+                    onSave = { blockType, scheme, week ->
+                        viewModel.updatePeriodization(blockType, scheme, week)
+                    }
+                )
+            }
+            if (uiState.showAutoSyncSheet) {
+                AutoSyncSettingsSheet(
+                    enabled = uiState.autoSyncTargets,
+                    onToggle = viewModel::onToggleAutoSync,
+                    onDismiss = viewModel::onAutoSyncDismiss
+                )
+            }
+            if (uiState.showPlannedVolumeSheet) {
+                PlannedVolumeSheet(
+                    summary = volumeSummary,
+                    isAuto = uiState.restDaysPerRotation < 0,
+                    onRestDaysChange = { viewModel.setRestDaysPerRotation(it) },
+                    onAutoReset = { viewModel.setRestDaysPerRotation(-1) },
+                    onDismiss = { viewModel.closePlannedVolumeSheet() }
+                )
+            }
+
+            // 6. NUMPAD
+            AnimatedVisibility(
+                visible = uiState.activeInput != null,
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                uiState.activeInput?.let { active ->
+                    val weightInc = uiState.days.find { it.id == active.dayId }
+                        ?.exercises?.find { it.id == active.slotId }
+                        ?.preferredIncrementKg ?: 2.5f
+                    val step = when (active.field) {
+                        SlotField.WEIGHT -> formatWeight(weightInc.toDouble())
+                        SlotField.SETS, SlotField.REPS -> "1"
+                        SlotField.RPE -> "0.5"
+                    }
+                    CustomNumpad(
+                        config = NumpadConfig(
+                            decimalSeparatorEnabled = active.field != SlotField.REPS,
+                            contextStepAdd = "+$step",
+                            contextStepSub = "-$step",
+                            showNextButton = true,
+                            showDoneButton = true,
+                            onKeyPress = viewModel::onNumpadInput,
+                            onBackspace = viewModel::onNumpadBackspace,
+                            onContextAdd = { viewModel.onNumpadContextAdd(active) },
+                            onContextSub = { viewModel.onNumpadContextSub(active) },
+                            onNext = viewModel::onNumpadNext,
+                            onDone = viewModel::onNumpadDone
+                        ),
+                        modifier = Modifier
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ─── Underkomponenter ───────────────────────────────────────────────────────
+
+private fun dayHeaderIndex(
+    days: List<WorkoutDayDraft>,
+    expandedDayId: Long?,
+    targetDayId: Long,
+    isOriginalActive: Boolean
+): Int {
+    var index = 0
+    index++ // program_name_input
+    index++ // program_config
+    if (isOriginalActive) index++ // active_program_banner — KUN når originalIsActive
+    days.forEachIndexed { i, day ->
+        if (i > 0) index++ // day_spacer_${day.id}
+        if (day.id == targetDayId) return index
+        index++ // header_${day.id}
+        if (expandedDayId == day.id) {
+            index++ // table_header_${day.id}
+            index += day.exercises.size
+        }
+    }
+    return -1
+}
+
+@Composable
+fun DayHeader(
+    day: WorkoutDayDraft,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAddExercise: () -> Unit,
+    onRemoveDay: () -> Unit,
+    dragHandleModifier: Modifier? = null
+) {
+    var showDayMenu by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var renameText by remember(day.name) { mutableStateOf(day.name) }
+    IronLogGroupHeader(
+        expanded = isExpanded,
+        onClick = onToggle,
+        horizontalPadding = ScreenPadding,
+        dragHandleModifier = dragHandleModifier,
+        content = {
+            Column {
+                RowTitle(text = day.name)
+                val count = day.exercises.size
+                RowSubtitle(text = "$count ${if (count == 1) "Exercise" else "Exercises"}")
+            }
+        },
+        trailing = {
+            // REVIEW-fix: 16dp spacer between "+" (add, low-risk) and "⋮" (menu, potentially destructive).
+            // Reduces slip-risk during thumb-operated single-hand use on a fatigued user.
+            // Both buttons remain 48dp hit-rects, only the visual and physical gap increases.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable { onAddExercise() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Add,
+                                "Add exercise",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+                Box {
+                    RowTrailingIconButton(
+                        onClick = { showDayMenu = true },
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = "More options"
+                    )
+                    DropdownMenu(expanded = showDayMenu, onDismissRequest = { showDayMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Rename Day") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showDayMenu = false
+                                renameText = day.name
+                                showRenameDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showDayMenu = false
+                                onRemoveDay()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    )
+    if (showRenameDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Rename Day", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text("Day Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (renameText.isNotBlank()) {
+                            onNameChange(renameText.trim())
+                        }
+                        showRenameDialog = false
+                    }
+                ) {
+                    Text("SAVE", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) {
+                    Text("CANCEL")
+                }
+            }
+        )
+    }
+}
+
+private val SetsColWidth = 30.dp
+private val RepsColWidth = 30.dp
+private val KgColWidth = 50.dp
+private val RpeColWidth = 34.dp
+private val TrailingMenuWidth = 38.dp
+
+@Composable
+fun TableHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .padding(start = ScreenPadding, end = RowPaddingCompact),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "Exercise",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "Sets",
+            modifier = Modifier.width(SetsColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            "Reps",
+            modifier = Modifier.width(RepsColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            "Kg",
+            modifier = Modifier.width(KgColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            "RPE",
+            modifier = Modifier.width(RpeColWidth),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(modifier = Modifier.width(TrailingMenuWidth))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExerciseGridRow(
+    slot: ExerciseSlotDraft,
+    dayId: Long,
+    jsonParser: Json,
+    dragHandleModifier: Modifier? = null,
+    isFocused: Boolean,
+    focusField: SlotField?,
+    dimRpe: Boolean = false,
+    onCellTap: (SlotField) -> Unit,
+    onSwipeStep: (SlotField, Int) -> Unit,
+    onUpdatePreset: (ProgressionPreset) -> Unit,
+    onRemove: () -> Unit,
+    onSaveCustom: (dayId: Long, slotId: Long, json: String, rpe: String, reps: String, increment: Float) -> Unit,
+    onSaveNotes: (String?) -> Unit,
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
+) {
+    var showRowMenu by remember { mutableStateOf(false) }
+    var showStrategySheet by remember { mutableStateOf(false) }
+    var showCustomConfig by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showNotesDialog by remember { mutableStateOf(false) }
+    var notesText by remember { mutableStateOf("") }
+    val haptic = LocalHapticFeedback.current
+
+    val preset = slot.progressionPreset
+    val progressionIcon = when (preset) {
+        ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
+        ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
+        ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
+        ProgressionPreset.NONE -> Icons.Default.Edit
+        ProgressionPreset.CUSTOM -> Icons.Default.Settings
+    }
+    val progressionLabel = when (preset) {
+        ProgressionPreset.BLOCK_DEFAULT -> "Block Sync"
+        ProgressionPreset.HIT_STANDARD -> "HIT Standard"
+        ProgressionPreset.STRAIGHT_SETS -> "Straight Sets"
+        ProgressionPreset.NONE -> "Manual"
+        ProgressionPreset.CUSTOM -> "Custom"
+    }
+
+    IronLogRow(
+        emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,
+        startPadding = ScreenPadding,
+        endPadding = RowPaddingCompact,
+        onClick = null,
+        onLongClick = null,
+        dragHandleModifier = dragHandleModifier,
+        trailing = {
+            GridCell(
+                value = slot.sets,
+                isFocused = isFocused && focusField == SlotField.SETS,
+                modifier = Modifier.width(SetsColWidth),
+                onClick = { onCellTap(SlotField.SETS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) })
+            Spacer(Modifier.width(4.dp))
+            GridCell(
+                value = slot.reps,
+                isFocused = isFocused && focusField == SlotField.REPS,
+                modifier = Modifier.width(RepsColWidth),
+                onClick = { onCellTap(SlotField.REPS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
+            Spacer(Modifier.width(4.dp))
+
+            GridCell(
+                value = slot.weight.ifEmpty { "Auto" },
+                isFocused = isFocused && focusField == SlotField.WEIGHT,
+                modifier = Modifier.width(KgColWidth),
+                onClick = { onCellTap(SlotField.WEIGHT) },
+                placeholderStyle = slot.weight.isEmpty(),
+                onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) })
+            Spacer(Modifier.width(4.dp))
+            GridCell(
+                value = slot.rpe,
+                isFocused = isFocused && focusField == SlotField.RPE,
+                modifier = Modifier.width(RpeColWidth),
+                onClick = { onCellTap(SlotField.RPE) },
+                dimmed = dimRpe,
+                onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
+
+            Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
+                if (!slot.notes.isNullOrBlank()) {
+                    Icon(
+                        imageVector = Icons.Default.EditNote,
+                        contentDescription = "Has notes",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(2.dp))
+                }
+                RowTrailingIconButton(
+                    onClick = { showRowMenu = true },
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = "More options"
+                )
+
+                DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Progression Strategy…") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Tune,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = { showRowMenu = false; showStrategySheet = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (slot.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.EditNote,
+                                contentDescription = null,
+                                tint = if (slot.notes.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showRowMenu = false
+                            notesText = slot.notes.orEmpty()
+                            showNotesDialog = true
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = { showRowMenu = false; showDeleteConfirm = true }
+                    )
+                }
+            }
+        }
+    ) {
+        val subText = slot.brand?.takeIf { it.isNotBlank() }
+            ?: slot.equipment?.takeIf { it.isNotBlank() }?.lowercase()
+                ?.replaceFirstChar { it.uppercase() }
+
+        Column(
+            modifier = Modifier.padding(end = 8.dp)
+        ) {
+            RowTitle(
+                text = slot.exerciseName,
+                maxLines = 1
+            )
+            subText?.let { text ->
+                RowSubtitle(text = text)
+            }
+            RowProgressionTag(icon = progressionIcon, label = progressionLabel)
+            stackRoundWarning(
+                slot.weight,
+                slot.equipment,
+                slot.preferredIncrementKg
+            )?.let { label ->
+                StackRoundChip(label = label)
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete Exercise", fontWeight = FontWeight.Bold) },
+            text = { Text("${slot.exerciseName} will be deleted. Continue?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    onRemove()
+                }) {
+                    Text(
+                        "DELETE",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("CANCEL") }
+            }
+        )
+    }
+    if (showNotesDialog) {
+        ExerciseNotesSheet(
+            exerciseName = slot.exerciseName,
+            initialNotes = slot.notes.orEmpty(),
+            exerciseId = slot.exerciseId,
+            onDismiss = { showNotesDialog = false },
+            onSaveNotes = { newNotes ->
+                onSaveNotes(newNotes)
+                showNotesDialog = false
+            },
+            onFetchHistoryNotes = onFetchHistoryNotes
+        )
+    }
+
+    if (showStrategySheet) {
+        ProgressionStrategySheet(
+            currentPreset = slot.progressionPreset,
+            exerciseName = slot.exerciseName,
+            onSelectPreset = { selected -> onUpdatePreset(selected); showStrategySheet = false },
+            onOpenCustom = { showStrategySheet = false; showCustomConfig = true },
+            onDismiss = { showStrategySheet = false }
+        )
+    }
+    if (showCustomConfig) {
+        CustomProgressionBottomSheet(
+            jsonParser = jsonParser,
+            initialJson = slot.progressionStrategyJson,
+            slot = slot,
+            onDismiss = { showCustomConfig = false },
+            onSave = { newJson, newRpe, newReps, newIncrement ->
+                onSaveCustom(dayId, slot.id, newJson, newRpe, newReps, newIncrement)
+                showCustomConfig = false
+            }
+        )
+    }
+}
+
+@Composable
+fun GridCell(
+    value: String,
+    isFocused: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onSwipeStep: ((Int) -> Unit)? = null,
+    placeholderStyle: Boolean = false,
+    dimmed: Boolean = false
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val dragStepThresholdPx = with(density) { 35.dp.toPx() }
+    var totalDrag by remember { mutableFloatStateOf(0f) }
+    var lastStep by remember { mutableIntStateOf(0) }
+    var isDragging by remember { mutableStateOf(false) }
+    val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .background(
+                if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+                else Color.Transparent,
+                MaterialTheme.shapes.small
+            )
+            .clickable {
+                // Guard: ignore click if a drag gesture was just active.
+                // Prevents accidental cell-open after swipe-step.
+                if (!isDragging) onClick()
+            }
+            .pointerInput(Unit) {
+                if (updatedOnSwipeStep == null) return@pointerInput
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        totalDrag = 0f
+                        lastStep = 0
+                        isDragging = true
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount.y
+                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
+                        if (steps != lastStep) {
+                            val delta = steps - lastStep
+                            lastStep = steps
+                            updatedOnSwipeStep?.invoke(delta)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = value,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = DataFontFamily,
+                fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
+                color = when {
+                    placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+            )
+        )
+        if (isFocused) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.5f)
+                    .height(2.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp))
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProgressionStrategySheet(
+    currentPreset: ProgressionPreset,
+    exerciseName: String,
+    onSelectPreset: (ProgressionPreset) -> Unit,
+    onOpenCustom: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
+    val selectOrConfirm: (ProgressionPreset) -> Unit = { target ->
+        if (currentPreset == ProgressionPreset.CUSTOM && target != ProgressionPreset.CUSTOM) {
+            pendingOverwrite = target
+        } else {
+            onSelectPreset(target)
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Progression Strategy",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        exerciseName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        Icons.Default.Close, contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                "Controls how target RPE, backoffs, and automated weight adjustments are calculated for this exercise.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                "FOLLOWS BLOCK",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+            )
+            StrategyRow(
+                icon = Icons.Default.Link,
+                title = "Block Sync",
+                description = "Follows block RPE & backoff. Rewrites when the block changes.",
+                isSelected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
+                onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) }
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
+                "FIXED SCHEME",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+            )
+            StrategyRow(
+                icon = Icons.Default.FlashOn,
+                title = "HIT (RPE 9 + Backoffs)",
+                description = "Hard top set at RPE 9, then 2 backoffs at −15%.",
+                isSelected = currentPreset == ProgressionPreset.HIT_STANDARD,
+                onClick = { selectOrConfirm(ProgressionPreset.HIT_STANDARD) }
+            )
+            StrategyRow(
+                icon = Icons.Default.Remove,
+                title = "Straight Sets",
+                description = "Flat working sets at cell RPE, no backoffs.",
+                isSelected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
+                onClick = { selectOrConfirm(ProgressionPreset.STRAIGHT_SETS) }
+            )
+            StrategyRow(
+                icon = Icons.Default.Edit,
+                title = "None (Manual)",
+                description = "No auto-progression. You set every value; weights never auto-update.",
+                isSelected = currentPreset == ProgressionPreset.NONE,
+                onClick = { selectOrConfirm(ProgressionPreset.NONE) }
+            )
+            StrategyRow(
+                icon = Icons.Default.Settings,
+                title = "Custom…",
+                description = "Your own RPE, reps & backoffs; independent of block changes.",
+                isSelected = currentPreset == ProgressionPreset.CUSTOM,
+                onClick = onOpenCustom
+            )
+            if (pendingOverwrite != null) {
+                AlertDialog(
+                    onDismissRequest = { pendingOverwrite = null },
+                    title = { Text("Overwrite custom strategy?", fontWeight = FontWeight.Bold) },
+                    text = { Text("Switching to this preset discards your custom RPE, reps and backoffs for this exercise.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val t = pendingOverwrite
+                            pendingOverwrite = null
+                            if (t != null) onSelectPreset(t)
+                        }) {
+                            Text(
+                                "OVERWRITE",
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingOverwrite = null }) { Text("CANCEL") }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrategyRow(
+    icon: ImageVector, title: String, description: String,
+    isSelected: Boolean, onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val titleColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurface
+    val descColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .background(bg, MaterialTheme.shapes.medium)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            null,
+            tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = titleColor
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.labelSmall,
+                color = descColor,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+
+        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            if (isSelected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = "Current",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProgramPeriodizationSheet(
+    current: ProgramPeriodization,
+    onDismiss: () -> Unit,
+    onSave: (BlockType, String, Int) -> Unit
+) {
+    var selectedBlockType by remember { mutableStateOf(current.blockType) }
+    var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
+    var week by remember { mutableIntStateOf(current.weekInBlock) }
+    val haptic = LocalHapticFeedback.current
+    var showClampMessage by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedBlockType) {
+        val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
+        if (clamped != week) {
+            week = clamped
+            showClampMessage = true
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
+        ) {
+            Text(
+                "Edit Training Block",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            IndustrialSectionCard {
+                Text(
+                    "Block Type",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BlockType.entries.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowItems.forEach { type ->
+                                IronLogFilterChip(
+                                    selected = selectedBlockType == type,
+                                    onClick = {
+                                        selectedBlockType = type
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    label = {
+                                        Box(
+                                            Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(type.displayName, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            IndustrialStepperCard(
+                label = "Week in Block",
+                value = week.toString(),
+                onDecrease = {
+                    week = (week - 1).coerceAtLeast(1)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onIncrease = {
+                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                decreaseEnabled = week > 1,
+                increaseEnabled = week < selectedBlockType.maxWeeks
+            )
+            AnimatedVisibility(
+                visible = showClampMessage,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Text(
+                    "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SignalOrange,
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                )
+            }
+            LaunchedEffect(showClampMessage) {
+                if (showClampMessage) {
+                    delay(3000)
+                    showClampMessage = false
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            IndustrialSectionCard {
+                Text(
+                    "PROGRESSION MODEL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            val previewConfig = selectedBlockType.weekConfig(week)
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "WEEK $week PREVIEW",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PreviewRow(
+                        label = "Target RPE",
+                        value = "%.1f".format(Locale.US, previewConfig.baseRpe),
+                        isPrimary = true
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    )
+                    PreviewRow(
+                        label = "Volume",
+                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
+                        isPrimary = false
+                    )
+                    Text(
+                        text = "100% = standard block volume",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                    )
+                    if (previewConfig.backoffSets > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        )
+                        PreviewRow(
+                            label = "Backoffs",
+                            value = "${previewConfig.backoffSets} backoffs @ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
+                            isPrimary = false
+                        )
+                    }
+                }
+            }
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(SheetFooterPadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text("CANCEL", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSave(selectedBlockType, progressionScheme, week)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(SecondaryActionHeight),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewRow(
+    label: String,
+    value: String,
+    isPrimary: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+            color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(6.dp)
+        ) {
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoSyncStatusPill(on: Boolean) {
+    val bg = if (on) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(color = bg, shape = RoundedCornerShape(50)) {
+        Text(
+            text = if (on) "ON" else "OFF",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutoSyncSettingsSheet(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding, vertical = 16.dp)
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Auto-Update Weights",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(24.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    .clickable { onToggle(!enabled) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Update weights after each workout",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Switch(checked = enabled, onCheckedChange = onToggle)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun ActiveProgramBanner(onViewLog: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Info,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "You're editing the active program. Changes affect upcoming sessions this week — logged sets are never changed.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onViewLog) { Text("VIEW LOG", fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+private fun CellEditHint(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.TouchApp,
+            null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "Tap a cell to edit · swipe up/down to step",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+private val STACK_BOUND_EQUIPMENT = setOf("MACHINE", "CABLE", "KETTLEBELL", "BAND")
+
+private fun stackRoundWarning(
+    weightStr: String,
+    equipment: String?,
+    increment: Float
+): String? {
+    if (equipment !in STACK_BOUND_EQUIPMENT) return null
+    if (increment <= 0f) return null
+    val w = weightStr.toFloatOrNull() ?: return null
+    if (w <= 0f) return null
+    val rem = w % increment
+    val misaligned = rem > 1e-4f && (increment - rem) > 1e-4f
+    if (!misaligned) return null
+    val rounded = (w / increment).roundToInt() * increment
+    return "≈ ${formatWeight(rounded.toDouble())} kg"
+}
+
+@Composable
+private fun StackRoundChip(label: String) {
+    Surface(
+        color = SignalAmber.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.padding(top = 2.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        ) {
+            Icon(
+                Icons.Default.Warning,
+                null,
+                tint = SignalAmberOnTint,
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = SignalAmberOnTint,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
+
+internal data class PlannedVolumeRow(
+    val muscle: MuscleGroup,
+    val planned: Int,
+    val normalizedPerWeek: Int,
+    val target: Int,
+    val status: VolumeRowStatus,
+    val deltaPercent: Int
+)
+
+internal data class PlannedVolumeSummary(
+    val rows: List<PlannedVolumeRow>,
+    val trainingDays: Int, val restDays: Int, val rotationDays: Int,
+    val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String
+)
+
+internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup, Int> {
+    val acc = mutableMapOf<MuscleGroup, Int>()
+    for (day in days) for (slot in day.exercises) {
+        val sets = slot.sets.toIntOrNull() ?: 0
+        if (sets <= 0) continue
+        val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
+        for (m in muscles) acc[m] = (acc[m] ?: 0) + sets
+    }
+    return acc
+}
+
+internal fun buildPlannedVolumeSummary(
+    days: List<WorkoutDayDraft>,
+    effectiveTargets: Map<MuscleGroup, Int>,
+    hidden: Set<MuscleGroup>,
+    restDaysRaw: Int,
+    tolerance: Float = 0.20f
+): PlannedVolumeSummary {
+    val planned = computePlannedVolume(days)
+    val trainingDays = days.count { it.exercises.isNotEmpty() }
+    val restDays = if (restDaysRaw < 0) (7 - trainingDays).coerceAtLeast(0) else restDaysRaw
+    val rotationDays = (trainingDays + restDays).coerceAtLeast(1)
+    val tolPct = (tolerance * 100).roundToInt()
+    val trained = mutableListOf<PlannedVolumeRow>()
+    val notTrained = mutableListOf<PlannedVolumeRow>()
+    for (muscle in MuscleGroup.entries) {
+        if (muscle in hidden) continue
+        val p = planned[muscle] ?: 0
+        val weeklyT = effectiveTargets[muscle] ?: 0
+        if (p == 0 && weeklyT == 0) continue
+        val normalizedRaw = p * 7f / rotationDays
+        val normalized = normalizedRaw.roundToInt()
+        val deltaPct = if (weeklyT > 0) (((normalizedRaw - weeklyT) * 100f) / weeklyT).roundToInt() else 0
+        val status = when {
+            p == 0 -> VolumeRowStatus.NOT_TRAINED
+            weeklyT <= 0 -> VolumeRowStatus.ON_TARGET
+            abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
+            normalizedRaw > weeklyT -> VolumeRowStatus.OVER
+            else -> VolumeRowStatus.UNDER
+        }
+        val row = PlannedVolumeRow(
+            muscle = muscle,
+            planned = p,
+            normalizedPerWeek = normalized,
+            target = weeklyT,
+            status = status,
+            deltaPercent = deltaPct
+        )
+        if (p == 0) notTrained += row else trained += row
+    }
+    trained.sortByDescending { abs(it.deltaPercent) }
+    notTrained.sortBy { it.muscle.ordinal }
+    val alerts = trained.filter { it.status != VolumeRowStatus.ON_TARGET }
+        .sortedByDescending { abs(it.deltaPercent) }
+    val onTarget = alerts.isEmpty() && notTrained.isEmpty()
+
+    val totalPlanned = planned.values.sum()
+    val teaser = buildString {
+        append("$totalPlanned sets")
+        when {
+            alerts.isNotEmpty() -> append(" · ${alerts.size} off")
+            notTrained.isNotEmpty() -> append(" · ${notTrained.size} not trained")
+            else -> append(" · on target")
+        }
+    }
+    return PlannedVolumeSummary(trained + notTrained, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser)
+}
+
+private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
+    val code = muscleShortCode(r.muscle)
+    return when (r.status) {
+        VolumeRowStatus.OVER -> "$code +${r.deltaPercent}%"
+        VolumeRowStatus.UNDER -> "$code −${abs(r.deltaPercent)}%"
+        else -> code
+    }
+}
+
+@Composable
+private fun volumeBarColor(progress: Float): Color = when {
+    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    progress > 1.3f -> SignalOrange
+    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
+    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlannedVolumeSheet(
+    summary: PlannedVolumeSummary,
+    isAuto: Boolean,
+    onRestDaysChange: (Int) -> Unit,
+    onAutoReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = 24.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Planned Volume", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Per program round · ${summary.trainingDays} training day${if (summary.trainingDays == 1) "" else "s"} · ${summary.totalPlannedSets} sets",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Close, "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "What this program delivers per muscle if you run every day once. Targets are your weekly goals (edit them from LOG → More → Edit Targets).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rotation length", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text("${summary.trainingDays + summary.restDays} days (${summary.trainingDays} training + ${summary.restDays} rest)",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!isAuto) TextButton(onClick = onAutoReset) { Text("AUTO") }
+                IconButton(onClick = { onRestDaysChange(summary.restDays - 1) }, enabled = summary.restDays > 0,
+                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp)) }
+                Text("${summary.restDays}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                IconButton(onClick = { onRestDaysChange(summary.restDays + 1) }, enabled = summary.restDays < 7,
+                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp)) }
+            }
+            Spacer(Modifier.height(4.dp))
+
+            if (summary.rows.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                    Text("Add exercises to see planned volume.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(summary.rows, key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
+    val onTarget = row.status == VolumeRowStatus.ON_TARGET
+    val notTrained = row.status == VolumeRowStatus.NOT_TRAINED
+    val tierColor = if (onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint
+    val tierIcon = if (onTarget) Icons.Default.Check else Icons.Default.Warning
+    val tierText = when (row.status) {
+        VolumeRowStatus.ON_TARGET -> "On target"
+        VolumeRowStatus.OVER -> "Over +${row.deltaPercent}%"
+        VolumeRowStatus.UNDER -> "Under −${abs(row.deltaPercent)}%"
+        VolumeRowStatus.NOT_TRAINED -> "Not trained"
+    }
+    val caption = buildAnnotatedString {
+        withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) { append(tierText) }
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+            append(" · ${row.normalizedPerWeek} / ${row.target}")
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(tierIcon, null, tint = tierColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+        Text(
+            row.normalizedPerWeek.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = DataFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 36.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        VolumeBar(planned = row.normalizedPerWeek, target = row.target)
+    }
+}
+
+@Composable
+private fun VolumeBar(planned: Int, target: Int) {
+    val rawProgress = if (target > 0) planned.toFloat() / target else 0f
+    val barMax = maxOf(planned, target, 1)
+    val fillFrac = (planned.toFloat() / barMax).coerceIn(0f, 1f)
+    val tickFrac = (target.toFloat() / barMax).coerceIn(0f, 1f)
+    val fillColor = volumeBarColor(rawProgress)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(
+        modifier = Modifier
+            .width(72.dp)
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+    ) {
+        val h = size.height
+        drawRect(color = trackColor, size = size)
+        drawRect(color = fillColor, size = Size(size.width * fillFrac, h))
+        val tx = (size.width * tickFrac).coerceIn(0f, size.width)
+        drawLine(
+            color = tickColor,
+            start = Offset(tx, 0f),
+            end = Offset(tx, h),
+            strokeWidth = 1.5.dp.toPx()
+        )
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\ProgramBuilderViewModel.kt
+DEPENDENCIES: com.example.mymenuapp.data.models.ExerciseSlot, com.example.mymenuapp.data.models.getDefaultTarget, com.example.mymenuapp.data.models.MuscleGroup, com.example.mymenuapp.data.models.ProgramTemplate, com.example.mymenuapp.data.models.WorkoutDayTemplate, com.example.mymenuapp.data.repository.ExerciseRepository, com.example.mymenuapp.data.repository.LoggingRepository, com.example.mymenuapp.data.repository.MuscleGroupTargetRepository, com.example.mymenuapp.data.repository.ProgramRepository, com.example.mymenuapp.data.repository.TrainingProgramRepository, com.example.mymenuapp.data.repository.UserPreferencesRepository, com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.domain.ProgressionStrategy, com.example.mymenuapp.ui.components.formatWeight
+================================================================================
+package com.example.mymenuapp.ui.screens.training.program.create
+
+
+// ─── TEMP ID GENERATOR ──────────────────────────────────────────────────────
+private val tempIdCounter = AtomicLong(-1L)
+fun generateTempId(): Long = tempIdCounter.getAndDecrement()
+private const val UNDO_LIMIT = 25
+private data class ProgramSnapshot(
+    val days: ImmutableList<WorkoutDayDraft>,
+    val programName: String,
+    val autoSyncTargets: Boolean,
+    val blockType: BlockType,
+    val weekInBlock: Int,
+    val progressionScheme: String,
+    val restDaysPerRotation: Int
+)
+data class BuilderSnackbar(
+    val message: String,
+    val withUndo: Boolean = false,
+    val withRetry: Boolean = false   // B-11: save-fejl → synlig retry
+)
+
+// ─── UI STATE ───────────────────────────────────────────────────────────────
+data class ProgramBuilderUiState(
+    val restDaysPerRotation: Int = -1,
+    val activeInput: ActiveInputTarget? = null,
+    val blockType: BlockType = BlockType.ACCUMULATION,
+    val progressionScheme: String = "RPE-based",
+    val showPeriodizationSheet: Boolean = false,
+    val originalIsActive: Boolean = false,
+    val programName: String = "",
+    val days: ImmutableList<WorkoutDayDraft> = persistentListOf(),
+    val expandedDayId: Long? = null,
+    val isSaving: Boolean = false,
+    val isLoading: Boolean = false,
+    val canSave: Boolean = false,
+    val isDirty: Boolean = false,
+    val originalProgramId: Long? = null,
+    val draftProgramId: Long? = null,
+    val showDiscardDialog: Boolean = false,
+    val lastSavedText: String = "",
+    val currentWeek: Int = 1,
+    val weekInBlock: Int = 1,
+    val autoSyncTargets: Boolean = false,
+    val showAutoSyncSheet: Boolean = false,
+    val showPlannedVolumeSheet: Boolean = false,
+    val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
+    val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet()
+) {
+    val isEditMode: Boolean get() = originalProgramId != null
+}
+
+@Immutable
+data class WorkoutDayDraft(
+    val id: Long = generateTempId(),
+    val name: String = "",
+    val exercises: ImmutableList<ExerciseSlotDraft> = persistentListOf()
+)
+
+data class ExerciseSlotDraft(
+    val id: Long = generateTempId(),
+    val exerciseId: Long,
+    val exerciseName: String = "",
+    val brand: String? = null,
+    val equipment: String? = null,
+    val sets: String = "3",
+    val reps: String = "8",
+    val weight: String = "",
+    val rpe: String = "9.0",
+    val progressionStrategyJson: String? = null,
+    val progressionPreset: ProgressionPreset = ProgressionPreset.HIT_STANDARD,
+    val notes: String? = null,
+    val preferredIncrementKg: Float = 2.5f,
+    val primaryMuscles: List<MuscleGroup> = emptyList()
+)
+
+// ─── VIEWMODEL ──────────────────────────────────────────────────────────────
+@HiltViewModel
+class ProgramBuilderViewModel @Inject constructor(
+    @Named("ironlog_json") private val json: Json,
+    private val repository: ProgramRepository,
+    private val exerciseRepository: ExerciseRepository,
+    private val trainingProgramRepository: TrainingProgramRepository,
+    private val loggingRepository: LoggingRepository,
+    private val targetRepository: MuscleGroupTargetRepository,
+    private val userPrefsRepository: UserPreferencesRepository
+) : ViewModel() {
+
+    suspend fun getPreviousNotesForExercise(exerciseId: Long): List<Pair<String, String>> {
+        return withContext(Dispatchers.IO) {
+            loggingRepository.getPreviousNotesForExercise(exerciseId, LocalDate.now())
+        }
+    }
+
+    private val _uiState = MutableStateFlow(ProgramBuilderUiState())
+    val uiState = _uiState.asStateFlow()
+
+    private val _deleteConfirmDayId = MutableStateFlow<Long?>(null)
+    val deleteConfirmDayId: StateFlow<Long?> = _deleteConfirmDayId.asStateFlow()
+
+    private var autoSaveJob: Job? = null
+
+    // ✅ FIX 4: Mutex forhindrer race mellem triggerAutoSave() og saveProgramFinal()
+    private val saveMutex = Mutex()
+
+    private val _invalidInputEvent = MutableSharedFlow<Unit>()
+    val invalidInputEvent = _invalidInputEvent.asSharedFlow()
+
+    private val _saveSuccess = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val saveSuccess = _saveSuccess.asSharedFlow()
+
+    val jsonParser: Json = json
+
+    private val _snackbarEvent = MutableSharedFlow<BuilderSnackbar>(extraBufferCapacity = 1)
+    val snackbarEvent = _snackbarEvent.asSharedFlow()
+
+    // ─── UNDO (audit #1) — full-state snapshot stack, push on commit, never per keystroke ───
+    private val undoStack = ArrayDeque<ProgramSnapshot>()
+    private var lastSaveSnapshot: ProgramSnapshot? = null
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+
+    private var nameEditOpen = false
+
+    // ── VOLUME-TARGETS-SSOT (dedupe hvis allerede til stede fra volume-targets-editor-runden) ──
+    private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
+    private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
+
+    init {
+        viewModelScope.launch {
+            targetRepository.getAllTargetsFlow()
+                .catch { e -> Log.e("IronLog", "Targets flow crashed", e); emit(emptyMap()) }
+                .collect { _baselines.value = it }
+        }
+        viewModelScope.launch {
+            userPrefsRepository.userPreferencesFlow
+                .map { it.hiddenMuscleGroups }.distinctUntilChanged()
+                .collect { _hiddenMuscles.value = it }
+        }
+        viewModelScope.launch {
+            combine(
+                _baselines, _hiddenMuscles,
+                _uiState.map { it.blockType to it.weekInBlock }.distinctUntilChanged()
+            ) { baselines, hidden, (blockType, weekInBlock) ->
+                val multiplier = blockType.weekConfig(weekInBlock).volumeMultiplier
+                val effective = MuscleGroup.entries.associateWith { m ->
+                    (baselines[m]?.times(multiplier) ?: getDefaultTarget(m).toFloat())
+                        .roundToInt().coerceIn(2, 36)
+                }
+                Triple(baselines, effective, hidden)
+            }.collect { (baselines, effective, hidden) ->
+                _uiState.update { it.copy(
+                    muscleGroupTargetBaselines = baselines,
+                    muscleGroupTargets = effective,
+                    hiddenMuscleGroups = hidden
+                ) }
+            }
+        }
+    }
+
+    fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }
+    fun closePlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = false) } }
+
+    // FIX: Rettede type mismatch. Var tidligere `restDaysPerRotation = s.autoSyncTargets` (Boolean til Int)
+    private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
+        days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
+        blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme,
+        restDaysPerRotation = s.restDaysPerRotation
+    )
+
+    fun setRestDaysPerRotation(days: Int) {
+        // View-only setting for volume-omregningen — IKKE isDirty/triggerAutoSave,
+        // da den ikke persisteres i ProgramTemplate.
+        _uiState.update { it.copy(restDaysPerRotation = days.coerceIn(-1, 7)) }
+    }
+
+    private fun pushUndo() {
+        val snap = snapshotOf(_uiState.value)
+        if (undoStack.lastOrNull() == snap) return          // coalesce no-op re-entry
+        undoStack.addLast(snap)
+        while (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        _canUndo.value = true
+    }
+
+    private fun finalizeUndo() {                            // drop snapshot if edit changed nothing
+        if (undoStack.isNotEmpty() && undoStack.last() == snapshotOf(_uiState.value)) undoStack.removeLast()
+        _canUndo.value = undoStack.isNotEmpty()
+    }
+
+    fun undo() {
+        val snap = undoStack.removeLastOrNull() ?: return
+        _canUndo.value = undoStack.isNotEmpty()
+        _uiState.update {
+            it.copy(
+                days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
+                blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                restDaysPerRotation = snap.restDaysPerRotation, // FIX: Tilføjet for at gendanne state korrekt
+                activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
+            )
+        }
+    }
+
+    fun onNameEditEnd() { if (nameEditOpen) { nameEditOpen = false; finalizeUndo() } }
+    private fun clearUndo() { undoStack.clear(); _canUndo.value = false; nameEditOpen = false }
+
+    // ─── RESET ──────────────────────────────────────────────────────────────
+    fun resetForNewProgram() {
+        autoSaveJob?.cancel()
+        _uiState.value = ProgramBuilderUiState()
+    }
+
+    // ─── REORDER ────────────────────────────────────────────────────────────
+    fun reorderDayByKey(fromDayId: Long, toDayId: Long) {
+        if (fromDayId == toDayId) return
+        _uiState.update { state ->
+            val mutableDays = state.days.toMutableList()
+            val fromIndex = mutableDays.indexOfFirst { it.id == fromDayId }
+            val toIndex = mutableDays.indexOfFirst { it.id == toDayId }
+            if (fromIndex != -1 && toIndex != -1) {
+                val item = mutableDays.removeAt(fromIndex)
+                mutableDays.add(toIndex, item)
+                state.copy(days = mutableDays.toImmutableList(), isDirty = true)
+            } else {
+                state
+            }
+        }
+        triggerAutoSave()
+    }
+
+    fun applyNotes(dayId: Long, slotId: Long, notes: String?) {
+        updateExerciseSlot(dayId, slotId) { slot ->
+            slot.copy(notes = notes?.takeIf { it.isNotBlank() })
+        }
+    }
+
+    fun reorderExerciseByKey(fromSlotId: Long, toSlotId: Long) {
+        if (fromSlotId == toSlotId) return
+        _uiState.update { state ->
+            val updatedDays = state.days.map { day ->
+                val hasFrom = day.exercises.any { it.id == fromSlotId }
+                val hasTo = day.exercises.any { it.id == toSlotId }
+                if (hasFrom && hasTo) {
+                    val mutableExercises = day.exercises.toMutableList()
+                    val fromIndex = mutableExercises.indexOfFirst { it.id == fromSlotId }
+                    val toIndex = mutableExercises.indexOfFirst { it.id == toSlotId }
+                    val item = mutableExercises.removeAt(fromIndex)
+                    mutableExercises.add(toIndex, item)
+                    day.copy(exercises = mutableExercises.toImmutableList())
+                } else {
+                    day
+                }
+            }.toImmutableList()
+            state.copy(days = updatedDays, isDirty = true)
+        }
+        triggerAutoSave()
+    }
+
+    // ─── DELETE DAY ─────────────────────────────────────────────────────────
+    fun requestDeleteDay(dayId: Long) {
+        _deleteConfirmDayId.value = dayId
+    }
+
+    fun confirmDeleteDay() {
+        val id = _deleteConfirmDayId.value ?: return
+        _deleteConfirmDayId.value = null
+        removeDay(id)
+    }
+
+    fun cancelDeleteDay() {
+        _deleteConfirmDayId.value = null
+    }
+
+    // ─── BATCH ADD EXERCISES ────────────────────────────────────────────────
+    fun onExercisesBatchSelected(dayId: Long, exerciseIds: List<Long>) {
+        viewModelScope.launch {
+            val exercises = exerciseRepository.getExercisesByIds(exerciseIds.toSet())
+            val exerciseMap = exercises.associateBy { it.id }
+
+            _uiState.update { state ->
+                val newSlots = exerciseIds.mapNotNull { id ->
+                    val ex = exerciseMap[id] ?: return@mapNotNull null
+                    ExerciseSlotDraft(
+                        exerciseId = id,
+                        exerciseName = ex.name,
+                        brand = ex.brand,
+                        equipment = ex.equipment?.name,
+                        rpe = "%.1f".format(Locale.US, state.blockType.weekConfig(state.weekInBlock).baseRpe),
+                        progressionStrategyJson = createBlockDefaultJsonForWeek(
+                            json, "8", state.blockType, state.weekInBlock, ex.preferredIncrementKg
+                        ),
+                        progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+                        preferredIncrementKg = ex.preferredIncrementKg,
+                        primaryMuscles = ex.primaryMuscles
+                    )
+                }
+                val updatedDays = state.days.map { day ->
+                    if (day.id == dayId) day.copy(exercises = (day.exercises + newSlots).toImmutableList())
+                    else day
+                }.toImmutableList()
+                state.copy(days = updatedDays, isDirty = true, expandedDayId = dayId)
+            }
+            triggerAutoSave()
+        }
+    }
+
+    // ─── AUTO-SAVE ──────────────────────────────────────────────────────────
+    private fun triggerAutoSave() {
+        if (!_uiState.value.canSave) return
+        if (_uiState.value.originalProgramId != null) return
+
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch {
+            _uiState.update { it.copy(lastSavedText = "Saving...") }
+            delay(500)
+
+            val existingIsDraft = _uiState.value.draftProgramId?.let {
+                withContext(Dispatchers.IO) { repository.getProgramById(it)?.isDraft }
+            }
+            val isDraft = existingIsDraft ?: true
+            performSave(isDraft = isDraft)
+
+            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            _uiState.update { it.copy(lastSavedText = "Draft saved $time") }
+        }
+    }
+
+    // ─── CELL TAP / NUMPAD ──────────────────────────────────────────────────
+    fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
+        finalizeUndo()   // close prior cell/name edit (pop if it was a no-op)
+        pushUndo()       // before-snapshot for this cell edit (catches numpad keystrokes)
+        _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
+    }
+
+    fun onToggleAutoSync(enabled: Boolean) {
+        _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
+        triggerAutoSave()
+    }
+
+    fun onAutoSyncEditClick() {
+        _uiState.update { it.copy(showAutoSyncSheet = true) }
+    }
+
+    fun onAutoSyncDismiss() {
+        _uiState.update { it.copy(showAutoSyncSheet = false) }
+    }
+
+    fun onNumpadInput(value: String) {
+        val target = _uiState.value.activeInput ?: return
+
+        // ✅ FIX 2: autoSave = false — undgå autosave på hvert tastetryk
+        updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { slot ->
+            val current = when (target.field) {
+                SlotField.WEIGHT -> slot.weight
+                SlotField.SETS   -> slot.sets
+                SlotField.REPS   -> slot.reps
+                SlotField.RPE    -> slot.rpe
+            }
+
+            val candidate = if (target.isFirstKeystroke) value else current + value
+
+            val isValid = when (target.field) {
+                SlotField.SETS, SlotField.REPS ->
+                    candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
+                SlotField.WEIGHT ->
+                    candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "."
+                SlotField.RPE ->
+                    candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "." &&
+                            (candidate.toFloatOrNull() ?: 0f) in 0f..10f
+            }
+
+            if (isValid) {
+                val shouldShiftToCustom =
+                    target.field == SlotField.RPE &&
+                            (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
+                                    slot.progressionPreset == ProgressionPreset.HIT_STANDARD)
+
+                val updatedPreset =
+                    if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
+
+                when (target.field) {
+                    SlotField.WEIGHT -> slot.copy(weight = candidate, progressionPreset = updatedPreset)
+                    SlotField.SETS   -> slot.copy(sets = candidate, progressionPreset = updatedPreset)
+                    SlotField.REPS   -> slot.copy(reps = candidate, progressionPreset = updatedPreset)
+                    SlotField.RPE    -> slot.copy(rpe = candidate, progressionPreset = updatedPreset)
+                }
+            } else {
+                viewModelScope.launch { _invalidInputEvent.emit(Unit) }
+                slot
+            }
+        }
+
+        // ✅ Efter første tastetryk: skift til append-mode
+        if (target.isFirstKeystroke) {
+            _uiState.update { it.copy(activeInput = it.activeInput?.copy(isFirstKeystroke = false)) }
+        }
+    }
+
+    fun onNumpadBackspace() {
+        val target = _uiState.value.activeInput ?: return
+        updateExerciseSlot(target.dayId, target.slotId) { slot ->
+            val shouldShiftToCustom =
+                target.field == SlotField.RPE &&
+                        (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
+                                slot.progressionPreset == ProgressionPreset.HIT_STANDARD)
+            val updatedPreset =
+                if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
+
+            when (target.field) {
+                SlotField.WEIGHT -> slot.copy(weight = slot.weight.dropLast(1))
+                SlotField.SETS   -> slot.copy(sets = slot.sets.dropLast(1))
+                SlotField.REPS   -> slot.copy(reps = slot.reps.dropLast(1), progressionPreset = updatedPreset)
+                SlotField.RPE    -> slot.copy(rpe = slot.rpe.dropLast(1), progressionPreset = updatedPreset)
+            }
+        }
+    }
+
+    fun onNumpadDone() {
+        finalizeUndo()
+        _uiState.update { it.copy(activeInput = null) }
+    }
+
+    fun onNumpadNext() {
+        val current = _uiState.value.activeInput ?: return
+        pushUndo()       // boundary: undo steps field-by-field across NEXT
+        val fields = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
+        val nextIndex = (fields.indexOf(current.field) + 1) % fields.size
+        _uiState.update {
+            it.copy(
+                activeInput = current.copy(
+                    field = fields[nextIndex],
+                    isFirstKeystroke = true  // ✅ Næste felt starter med "erstat"-adfærd
+                )
+            )
+        }
+    }
+
+    fun onNumpadContextAdd(target: ActiveInputTarget) { applyStep(target, +1) }
+    fun onNumpadContextSub(target: ActiveInputTarget) { applyStep(target, -1) }
+
+    fun onSwipeStep(dayId: Long, slotId: Long, field: SlotField, multiplier: Int) {
+        applyStep(ActiveInputTarget(dayId, slotId, field), multiplier)
+    }
+
+    private fun applyStep(target: ActiveInputTarget, multiplier: Int) {
+        updateExerciseSlot(target.dayId, target.slotId) { slot ->
+            val weightStep = _uiState.value.days.firstOrNull { it.id == target.dayId }
+                ?.exercises?.firstOrNull { it.id == target.slotId }?.preferredIncrementKg ?: 2.5f
+            val step = when (target.field) {
+                SlotField.WEIGHT -> weightStep
+                SlotField.SETS   -> 1f
+                SlotField.REPS   -> 1f
+                SlotField.RPE    -> 0.5f
+            } * multiplier
+            val shouldShiftToCustom =
+                target.field == SlotField.RPE &&
+                        (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT ||
+                                slot.progressionPreset == ProgressionPreset.HIT_STANDARD)
+            val updatedPreset =
+                if (shouldShiftToCustom) ProgressionPreset.CUSTOM else slot.progressionPreset
+
+            when (target.field) {
+                SlotField.SETS -> {
+                    val current = slot.sets.toFloatOrNull() ?: 0f
+                    slot.copy(sets = (current + step).toInt().coerceAtLeast(1).toString())
+                }
+                SlotField.REPS -> {
+                    val current = slot.reps.toFloatOrNull() ?: 0f
+                    slot.copy(
+                        reps = (current + step).toInt().coerceAtLeast(1).toString(),
+                        progressionPreset = updatedPreset
+                    )
+                }
+                SlotField.WEIGHT -> {
+                    val current = slot.weight.toFloatOrNull() ?: 0f
+                    val newWeight = (current + step).coerceAtLeast(0f)
+                    val rounded = (newWeight * 100).roundToInt() / 100f
+                    slot.copy(weight = formatWeight(rounded.toDouble()))
+                }
+                SlotField.RPE -> {
+                    val current = slot.rpe.toFloatOrNull() ?: 8.0f
+                    val newRpe = (current + step).coerceIn(0f, 10f)
+                    slot.copy(
+                        rpe = "%.1f".format(Locale.US, newRpe),
+                        progressionPreset = updatedPreset
+                    )
+                }
+            }
+        }
+    }
+
+    // ─── PRESETS ────────────────────────────────────────────────────────────
+    fun applyPreset(dayId: Long, slotId: Long, preset: ProgressionPreset) {
+        updateExerciseSlot(dayId, slotId) { slot ->
+            val currentBlock = _uiState.value.blockType
+            val (newJson, newRpe) = when (preset) {
+                ProgressionPreset.BLOCK_DEFAULT -> {
+                    val currentWeekInBlock = _uiState.value.weekInBlock
+                    val rpe = String.format(
+                        Locale.US, "%.1f",
+                        currentBlock.weekConfig(currentWeekInBlock).baseRpe
+                    )
+                    createBlockDefaultJsonForWeek(
+                        json, slot.reps, currentBlock, currentWeekInBlock, slot.preferredIncrementKg
+                    ) to rpe
+                }
+                ProgressionPreset.HIT_STANDARD -> {
+                    val rpe = String.format(Locale.US, "%.1f", 9.0f)
+                    createHitStandardJson(json, slot) to rpe
+                }
+                ProgressionPreset.STRAIGHT_SETS -> {
+                    val rpe = slot.rpe.ifEmpty { "8.0" }
+                    createStraightSetsJson(json, slot) to rpe
+                }
+                ProgressionPreset.NONE   -> null to slot.rpe
+                ProgressionPreset.CUSTOM -> slot.progressionStrategyJson to slot.rpe
+            }
+            slot.copy(
+                progressionPreset = preset,
+                progressionStrategyJson = newJson,
+                rpe = newRpe
+            )
+        }
+        triggerAutoSave()
+    }
+
+    // ─── PERIODIZATION ──────────────────────────────────────────────────────
+    fun onPeriodizationEditClick() {
+        _uiState.update { it.copy(showPeriodizationSheet = true) }
+    }
+
+    fun onPeriodizationDismiss() {
+        _uiState.update { it.copy(showPeriodizationSheet = false) }
+    }
+
+    fun updatePeriodization(
+        blockType: BlockType,
+        progressionScheme: String,
+        weekInBlock: Int
+    ) {
+        _uiState.update { state ->
+            val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
+            val config = blockType.weekConfig(safeWeekInBlock)
+            val updatedDays = state.days.map { day ->
+                day.copy(exercises = day.exercises.map { slot ->
+                    if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
+                        val newJson = createBlockDefaultJsonForWeek(
+                            json, slot.reps, blockType, safeWeekInBlock, slot.preferredIncrementKg
+                        )
+                        slot.copy(
+                            rpe = "%.1f".format(Locale.US, config.baseRpe),
+                            progressionStrategyJson = newJson
+                        )
+                    } else slot
+                }.toImmutableList())
+            }.toImmutableList()
+            state.copy(
+                blockType = blockType,
+                progressionScheme = progressionScheme,
+                showPeriodizationSheet = false,
+                isDirty = true,
+                days = updatedDays,
+                weekInBlock = safeWeekInBlock
+            )
+        }
+        triggerAutoSave()
+    }
+
+    fun applyCustomStrategy(
+        dayId: Long, slotId: Long,
+        json: String, rpe: String, reps: String, increment: Float
+    ) {
+        updateExerciseSlot(dayId, slotId) { slot ->
+            slot.copy(
+                progressionStrategyJson = json,
+                rpe = rpe,
+                reps = reps,
+                progressionPreset = ProgressionPreset.CUSTOM,
+                preferredIncrementKg = increment
+            )
+        }
+        triggerAutoSave()
+    }
+
+    // ─── LOAD PROGRAM ───────────────────────────────────────────────────────
+    fun loadProgram(programId: Long) {
+        if (_uiState.value.originalProgramId == programId ||
+            _uiState.value.draftProgramId == programId
+        ) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val program = repository.getProgramById(programId) ?: return@launch
+                val blockType = BlockType.fromString(program.blockType ?: "")
+                val weekInBlock = program.weekInBlock
+
+                val daysWithSlots =
+                    trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
+                val allExerciseIds =
+                    daysWithSlots.flatMap { it.slots.map { s -> s.exerciseId } }.toSet()
+                val exerciseMap =
+                    exerciseRepository.getExercisesByIds(allExerciseIds).associateBy { it.id }
+
+                val dayDrafts = daysWithSlots.map { item ->
+                    val exerciseDrafts = item.slots.sortedBy { it.orderIndex }.map { slot ->
+                        val exercise = exerciseMap[slot.exerciseId]
+                        ExerciseSlotDraft(
+                            id = slot.id,
+                            exerciseId = slot.exerciseId,
+                            exerciseName = exercise?.name ?: "Unknown",
+                            brand = exercise?.brand,
+                            equipment = exercise?.equipment?.name,
+                            sets = slot.targetSets.toString(),
+                            reps = slot.targetReps.toString(),
+                            weight = slot.targetWeight?.let { formatWeight(it) } ?: "",
+                            rpe = slot.targetRpe?.toString() ?: "%.1f".format(
+                                Locale.US, blockType.weekConfig(weekInBlock).baseRpe
+                            ),
+                            progressionStrategyJson = slot.progressionStrategyJson,
+                            progressionPreset = slot.progressionPreset?.let { presetString ->
+                                runCatching { ProgressionPreset.valueOf(presetString) }
+                                    .getOrDefault(
+                                        jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock)
+                                    )
+                            } ?: jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock),
+                            notes = slot.notes,
+                            preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
+                            primaryMuscles = exercise?.primaryMuscles ?: emptyList()
+                        )
+                    }
+                    WorkoutDayDraft(
+                        id = item.day.id,
+                        name = item.day.name,
+                        exercises = exerciseDrafts.toImmutableList()
+                    )
+                }.toImmutableList()
+
+                _uiState.update { state ->
+                    state.copy(
+                        programName = program.name,
+                        days = dayDrafts,
+                        originalProgramId = if (program.isDraft) null else programId,
+                        draftProgramId = if (program.isDraft) programId else null,
+                        isLoading = false,
+                        isDirty = false,
+                        canSave = evaluateCanSave(program.name, dayDrafts),
+                        lastSavedText = if (program.isDraft) "Draft loaded" else "",
+                        originalIsActive = program.isActive,
+                        progressionScheme = program.progressionScheme ?: "RPE-based",
+                        currentWeek = program.currentWeek,
+                        weekInBlock = weekInBlock,
+                        blockType = blockType,
+                        autoSyncTargets = program.autoSyncTargets
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    // ─── SLOT UPDATE (med autoSave-kontrol) ─────────────────────────────────
+    fun updateExerciseSlot(
+        dayId: Long,
+        slotId: Long,
+        autoSave: Boolean = true,
+        update: (ExerciseSlotDraft) -> ExerciseSlotDraft
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                isDirty = true,
+                days = state.days.map { day ->
+                    if (day.id != dayId) day
+                    else day.copy(exercises = day.exercises.map { slot ->
+                        if (slot.id == slotId) update(slot) else slot
+                    }.toImmutableList())
+                }.toImmutableList()
+            )
+        }
+        if (autoSave) triggerAutoSave()
+    }
+
+    // ─── PROGRAM NAME / DAYS ────────────────────────────────────────────────
+    fun onProgramNameChange(newName: String) {
+        if (!nameEditOpen) { pushUndo(); nameEditOpen = true }
+        _uiState.update {
+            it.copy(
+                programName = newName,
+                isDirty = true,
+                canSave = evaluateCanSave(newName, it.days)
+            )
+        }
+        triggerAutoSave()
+    }
+
+    fun addDay() {
+        _uiState.update { state ->
+            val newDay = WorkoutDayDraft(name = "Day ${state.days.size + 1}")
+            val updatedDays = (state.days + newDay).toImmutableList()
+            state.copy(
+                days = updatedDays,
+                expandedDayId = newDay.id,
+                isDirty = true,
+                canSave = evaluateCanSave(state.programName, updatedDays)
+            )
+        }
+        triggerAutoSave()
+    }
+
+    fun removeDay(dayId: Long) {
+        _uiState.update { state ->
+            val updatedDays = state.days.filter { it.id != dayId }.toImmutableList()
+            state.copy(
+                days = updatedDays,
+                expandedDayId = if (state.expandedDayId == dayId) null else state.expandedDayId,
+                isDirty = true,
+                canSave = evaluateCanSave(state.programName, updatedDays)
+            )
+        }
+        triggerAutoSave()
+    }
+
+    fun updateDayName(dayId: Long, newName: String) {
+        _uiState.update { state ->
+            state.copy(
+                days = state.days.map { if (it.id == dayId) it.copy(name = newName) else it }
+                    .toImmutableList(),
+                isDirty = true
+            )
+        }
+        triggerAutoSave()
+    }
+
+    fun toggleDayExpanded(dayId: Long) {
+        _uiState.update { it.copy(expandedDayId = if (it.expandedDayId == dayId) null else dayId) }
+    }
+
+    fun removeExerciseFromDay(dayId: Long, slotId: Long) {
+        val slot = _uiState.value.days.find { it.id == dayId }
+            ?.exercises?.find { it.id == slotId } ?: return
+        pushUndo()
+        _uiState.update { state ->
+            state.copy(
+                days = state.days.map { day ->
+                    if (day.id == dayId) day.copy(
+                        exercises = day.exercises.filter { it.id != slotId }.toImmutableList()
+                    ) else day
+                }.toImmutableList(),
+                isDirty = true
+            )
+        }
+        viewModelScope.launch { _snackbarEvent.emit(BuilderSnackbar("Deleted: ${slot.exerciseName}", withUndo = true)) }
+        triggerAutoSave()
+    }
+
+    // ─── PROGRESSION JSON ───────────────────────────────────────────────────
+    private fun syncCustomStrategyJson(draft: ExerciseSlotDraft): String? {
+        val currentJson = draft.progressionStrategyJson ?: return null
+        return try {
+            val strategy =
+                json.decodeFromString<ProgressionStrategy>(currentJson) as? ProgressionStrategy.RpeAuto
+                    ?: return currentJson
+            val syncedStrategy = strategy.copy(
+                targetReps = draft.reps.toIntOrNull() ?: strategy.targetReps,
+                targetRpe = draft.rpe.toFloatOrNull() ?: strategy.targetRpe
+            )
+            json.encodeToString(ProgressionStrategy.serializer(), syncedStrategy)
+        } catch (e: Exception) {
+            Log.e("IronLog", "Failed to sync custom strategy JSON.", e)
+            currentJson
+        }
+    }
+
+    private suspend fun generateProgressionJson(draft: ExerciseSlotDraft): String? {
+        if (draft.progressionPreset == ProgressionPreset.NONE) return null
+        if (draft.progressionPreset == ProgressionPreset.CUSTOM) {
+            return syncCustomStrategyJson(draft)
+        }
+        val reps = draft.reps.ifBlank { "8" }
+        return when (draft.progressionPreset) {
+            ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(json, draft)
+            ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(json, draft)
+            ProgressionPreset.BLOCK_DEFAULT -> {
+                val currentBlock = _uiState.value.blockType
+                createBlockDefaultJsonForWeek(
+                    json, reps, currentBlock, _uiState.value.weekInBlock, draft.preferredIncrementKg
+                )
+            }
+            else -> null
+        }
+    }
+
+    private fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
+        name.isNotBlank() && days.isNotEmpty()
+
+    private suspend fun performSave(isDraft: Boolean): Long = saveMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val stateAtSave = _uiState.value
+
+            val daysWithSlots = stateAtSave.days.mapIndexed { index, dayDraft ->
+                val dayIdToSave = if (dayDraft.id < 0) 0L else dayDraft.id
+                WorkoutDayTemplate(
+                    id = dayIdToSave,
+                    programId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
+                    name = dayDraft.name,
+                    orderIndex = index
+                ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
+                    val jsonToSave = generateProgressionJson(exDraft)
+
+                    val strategyRpe: Float?
+                    val strategyReps: Int?
+                    if (!jsonToSave.isNullOrEmpty()) {
+                        val strategy = runCatching {
+                            json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
+                        }.getOrNull()
+                        strategyRpe = strategy?.targetRpe
+                        strategyReps = strategy?.targetReps
+                    } else {
+                        strategyRpe = null
+                        strategyReps = null
+                    }
+
+                    val slotIdToSave = if (exDraft.id < 0) 0L else exDraft.id
+
+                    ExerciseSlot(
+                        id = slotIdToSave,
+                        workoutDayId = 0,
+                        exerciseId = exDraft.exerciseId,
+                        orderIndex = slotIndex,
+                        targetSets = exDraft.sets.toIntOrNull() ?: 3,
+                        targetReps = exDraft.reps.toIntOrNull() ?: strategyReps ?: 8,
+                        targetRpe = exDraft.rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
+                        targetWeight = exDraft.weight.toDoubleOrNull(),
+                        notes = exDraft.notes?.takeIf { it.isNotBlank() },
+                        progressionStrategyJson = jsonToSave,
+                        progressionPreset = exDraft.progressionPreset.name
+                    )
+                }
+            }
+
+            val existingProgram =
+                stateAtSave.originalProgramId?.let { repository.getProgramById(it) }
+
+            val program = ProgramTemplate(
+                id = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
+                name = stateAtSave.programName,
+                isDraft = isDraft,
+                isActive = existingProgram?.isActive ?: stateAtSave.originalIsActive,
+                currentWeek = stateAtSave.currentWeek,
+                weekInBlock = stateAtSave.weekInBlock,
+                blockType = stateAtSave.blockType.name,
+                progressionScheme = stateAtSave.progressionScheme,
+                autoSyncTargets = stateAtSave.autoSyncTargets
+            )
+
+            val (savedProgramId, generatedIds) = withContext(NonCancellable) {
+                val result = repository.saveFullProgram(program, daysWithSlots)
+                if (isDraft) {
+                    _uiState.update { current ->
+                        if (current.draftProgramId == null) current.copy(draftProgramId = result.first)
+                        else current
+                    }
+                }
+                result
+            }
+
+            val dayIdMap = mutableMapOf<Long, Long>()
+            val slotIdMap = mutableMapOf<Long, Long>()
+
+            stateAtSave.days.forEachIndexed { dIndex, draftDay ->
+                val realDayId = generatedIds[dIndex].first
+                if (draftDay.id < 0) dayIdMap[draftDay.id] = realDayId
+
+                draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
+                    val realSlotId = generatedIds[dIndex].second.getOrNull(sIndex) ?: 0L
+                    if (draftSlot.id < 0) slotIdMap[draftSlot.id] = realSlotId
+                }
+            }
+
+            if (dayIdMap.isNotEmpty() || slotIdMap.isNotEmpty()) {
+                _uiState.update { currentState ->
+                    val updatedDays = currentState.days.map { liveDay ->
+                        val mappedDayId = dayIdMap[liveDay.id] ?: liveDay.id
+                        liveDay.copy(
+                            id = mappedDayId,
+                            exercises = liveDay.exercises.map { liveSlot ->
+                                val mappedSlotId = slotIdMap[liveSlot.id] ?: liveSlot.id
+                                liveSlot.copy(id = mappedSlotId)
+                            }.toImmutableList()
+                        )
+                    }.toImmutableList()
+                    currentState.copy(days = updatedDays)
+                }
+            }
+
+            savedProgramId
+        }
+    }
+
+    fun saveProgramFinal() {
+        if (!_uiState.value.canSave) return
+        lastSaveSnapshot = snapshotOf(_uiState.value)   // #1: capture BEFORE any mutation
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true) }
+            try {
+                autoSaveJob?.cancel()
+                val savedId = performSave(isDraft = false)
+                _uiState.update { current ->
+                    current.copy(isSaving = false, isDirty = false, originalProgramId = savedId, draftProgramId = null, lastSavedText = "")
+                }
+                clearUndo()   // in-memory edit stack consumed by save; snackbar UNDO is now the only revert
+                _saveSuccess.emit(savedId)
+            } catch (e: Exception) {
+                lastSaveSnapshot = null
+                _uiState.update { it.copy(isSaving = false) }
+                _snackbarEvent.emit(BuilderSnackbar("Save failed. Check storage and retry.", withRetry = true))
+            }
+        }
+    }
+
+    // #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
+// #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
+    fun undoLastSave() {
+        val snap = lastSaveSnapshot ?: return
+        lastSaveSnapshot = null
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
+                    blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                    restDaysPerRotation = snap.restDaysPerRotation,
+                    activeInput = null, isSaving = true
+                )
+            }
+            try {
+                performSave(isDraft = false)   // NonCancellable DB-write happens inside performSave (P0)
+                _uiState.update { it.copy(isSaving = false, isDirty = false) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false, isDirty = true) }
+                _snackbarEvent.emit(BuilderSnackbar("Revert failed. Check storage and retry.", withRetry = true))
+            }
+        }
+    }
+
+    // ─── DISCARD ────────────────────────────────────────────────────────────
+    fun requestDiscard() {
+        _uiState.update { it.copy(showDiscardDialog = true) }
+    }
+
+    fun cancelDiscard() {
+        _uiState.update { it.copy(showDiscardDialog = false) }
+    }
+
+    fun confirmDiscard() {
+        autoSaveJob?.cancel()
+        _uiState.update { it.copy(showDiscardDialog = false) }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\ProgressionUtils.kt
+DEPENDENCIES: com.example.mymenuapp.domain.BlockType, com.example.mymenuapp.domain.ProgressionStrategy
+================================================================================
+package com.example.mymenuapp.ui.screens.training.program.create
+
+
+enum class ProgressionPreset {
+    BLOCK_DEFAULT,
+    HIT_STANDARD,
+    STRAIGHT_SETS,
+    NONE,
+    CUSTOM
+}
+
+
+
+private const val RPE_TOLERANCE = 0.01f
+
+
+private fun classifyRpeAuto(
+    strategy: ProgressionStrategy.RpeAuto,
+    blockType: BlockType,
+    weekInBlock: Int
+): ProgressionPreset {
+    val config = blockType.weekConfig(weekInBlock)
+    val isBlockDefault = kotlin.math.abs(strategy.targetRpe - config.baseRpe) < RPE_TOLERANCE &&
+            kotlin.math.abs(strategy.backoffPercentage - config.backoffPercent) < RPE_TOLERANCE &&
+            strategy.backoffSetCount == config.backoffSets
+
+    return when {
+        isBlockDefault -> ProgressionPreset.BLOCK_DEFAULT
+
+        kotlin.math.abs(strategy.targetRpe - 9.0f) < RPE_TOLERANCE &&
+                kotlin.math.abs(strategy.backoffPercentage - 0.85f) < RPE_TOLERANCE &&
+                strategy.backoffSetCount == 2 -> ProgressionPreset.HIT_STANDARD
+
+        strategy.backoffSetCount == 0 -> ProgressionPreset.STRAIGHT_SETS
+
+        else -> ProgressionPreset.CUSTOM
+    }
+}
+
+fun jsonToPreset(
+    jsonParser: Json,
+    json: String?,
+    blockType: BlockType,
+    weekInBlock: Int
+): ProgressionPreset {
+    if (json.isNullOrEmpty()) return ProgressionPreset.HIT_STANDARD  // ✅ Konsistent med ExerciseSlotDraft default
+    val strategy = try {
+        jsonParser.decodeFromString<ProgressionStrategy>(json)
+    } catch (e: Exception) {
+        runCatching {
+            jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(json)
+        }.getOrNull() ?: return ProgressionPreset.CUSTOM
+    }
+    return when (strategy) {
+        is ProgressionStrategy.RpeAuto -> classifyRpeAuto(strategy, blockType, weekInBlock)
+    }
+}
+
+fun createBlockDefaultJsonForWeek(json: Json, reps: String, blockType: BlockType, weekInBlock: Int, increment: Float = 2.5f): String {
+    val config = blockType.weekConfig(weekInBlock)
+    val strategy = ProgressionStrategy.RpeAuto(
+        targetReps = reps.toIntOrNull() ?: 8,
+        targetRpe = config.baseRpe,
+        backoffPercentage = config.backoffPercent,
+        backoffSetCount = config.backoffSets,
+        smallestIncrementKg = increment // 🆕
+    )
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
+}
+
+
+
+fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
+    val strategy = ProgressionStrategy.RpeAuto(
+        targetRpe = 9.0f,
+        targetReps = slot.reps.toIntOrNull() ?: 8,
+        backoffPercentage = 0.85f,
+        backoffSetCount = 2,
+        smallestIncrementKg = slot.preferredIncrementKg
+    )
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
+}
+
+fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
+    val strategy = ProgressionStrategy.RpeAuto(
+        targetRpe = slot.rpe.toFloatOrNull() ?: 8.0f, // Anvender dynamisk RPE fra cellen
+        targetReps = slot.reps.toIntOrNull() ?: 8,
+        backoffPercentage = 0.0f,
+        backoffSetCount = 0,
+        smallestIncrementKg = slot.preferredIncrementKg
+    )
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
+}
+
+
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\TrainingProgramListScreen.kt
+DEPENDENCIES: com.example.mymenuapp.data.local.ProgramDao.ProgramSummary, com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.components.IronLogGroupHeader, com.example.mymenuapp.ui.components.IronLogRow, com.example.mymenuapp.ui.components.RowStatus, com.example.mymenuapp.ui.components.RowSubtitle, com.example.mymenuapp.ui.components.RowTitle, com.example.mymenuapp.ui.components.RowTrailingIconButton, com.example.mymenuapp.ui.theme.PrimaryActionHeight, com.example.mymenuapp.ui.theme.SecondaryActionHeight
+================================================================================
+package com.example.mymenuapp.ui.screens.training.program.create
+
+
+private fun formatRecency(lastTrainedDate: LocalDate?): String {
+    if (lastTrainedDate == null) return "Not started yet"
+    val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
+    return when {
+        days <= 0L -> "Trained today"
+        days == 1L -> "Last trained 1d ago"
+        days < 7L -> "Last trained ${days}d ago"
+        days < 30L -> "Last trained ${days / 7}w ago"
+        else -> "Last trained ${days / 30}mo ago"
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TrainingProgramListScreen(
+    onBack: () -> Unit,
+    onNavigateToProgramBuilder: (Long) -> Unit,
+    onCreateNewProgram: () -> Unit,
+    onStartWorkout: (Long) -> Unit,
+    viewModel: TrainingProgramListViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
+
+    LaunchedEffect(Unit) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is TrainingProgramListEffect.ShowError -> {
+                    snackbarHostState.showSnackbar(effect.message)
+                }
+
+                is TrainingProgramListEffect.NavigateToEdit -> {
+                    onNavigateToProgramBuilder(effect.programId)
+                }
+            }
+        }
+    }
+
+    if (uiState.showDeleteConfirmForId != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) },
+            title = { Text("Delete Program?", fontWeight = FontWeight.Bold) },
+            text = { Text("This will permanently remove the program and all associated training days.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
+                }) {
+                    Text(
+                        "DELETE",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) }) {
+                    Text("CANCEL")
+                }
+            }
+        )
+    }
+
+    if (uiState.showActivateConfirmForId != null) {
+        val activateName = uiState.programs
+            .find { it.program.id == uiState.showActivateConfirmForId }
+            ?.program?.name ?: "this program"
+        AlertDialog(
+            onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) },
+            title = { Text("Activate Program?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Set \"$activateName\" as your active program? Your next logged sessions will follow this program's plan.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
+                }) {
+                    Text(
+                        "ACTIVATE",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) }) {
+                    Text("CANCEL")
+                }
+            }
+        )
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionColor = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.large
+                )
+            }
+        },
+        topBar = {
+            CompactIndustrialTopBar(
+                title = "MY PROGRAMS",
+                onBack = onBack
+                // actions removed – CREATE now in FAB
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                expanded = true,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCreateNewProgram()
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                text = {
+                    Text(
+                        "Create Program",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.height(SecondaryActionHeight)
+            )
+        }
+    ) { innerPadding ->
+        if (uiState.isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            val (activePrograms, inactivePrograms) = uiState.programs.partition { it.program.isActive }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(bottom = 96.dp)   // #6: ≥88dp gulv; sidste række fri under FAB ved scroll-bund
+            ) {
+                if (activePrograms.isNotEmpty()) {
+                    stickyHeader(key = "active_header") {
+                        IronLogGroupHeader(uppercaseLabel = true, title = "ACTIVE")
+                    }
+                    items(
+                        items = activePrograms,
+                        key = { it.program.id }
+                    ) { summary ->
+                        ProgramRow(
+                            summary = summary,
+                            onEdit = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnEditProgram(summary.program.id)
+                                )
+                            },
+                            onActivate = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnActivateProgram(summary.program.id)
+                                )
+                            },
+                            onDelete = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
+                                )
+                            },
+                            onStartWorkout = { programId -> onStartWorkout(programId) }
+                        )
+                    }
+                }
+
+                if (inactivePrograms.isNotEmpty()) {
+                    item(key = "section_divider") {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                    stickyHeader(key = "inactive_header") {
+                        IronLogGroupHeader(uppercaseLabel = true, title = "ARCHIVE")
+                    }
+                    items(
+                        items = inactivePrograms,
+                        key = { it.program.id }
+                    ) { summary ->
+                        ProgramRow(
+                            summary = summary,
+                            onEdit = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnEditProgram(summary.program.id)
+                                )
+                            },
+                            onActivate = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnActivateProgram(summary.program.id)
+                                )
+                            },
+                            onDelete = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
+                                )
+                            },
+                            onStartWorkout = { programId -> onStartWorkout(programId) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgramRow(
+    summary: ProgramSummary,
+    onEdit: () -> Unit,
+    onActivate: () -> Unit,
+    onDelete: () -> Unit,
+    onStartWorkout: (Long) -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+
+    IronLogRow(
+        accentBar = summary.program.isActive,
+        minHeight = 64.dp,
+        onClick = onEdit,
+        trailing = {
+            Spacer(Modifier.width(8.dp))
+            // #1: ACTIVE → skærmens eneste solide primary (north star). 56dp =
+            // PrimaryActionHeight (K14). ARCHIVE → ingen persistent knap (#3);
+            // Activate flyttet til overflow (≤2 tap + confirm-dialog = slip-beskyttelse).
+            if (summary.program.isActive) {
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onStartWorkout(summary.program.id)
+                    },
+                    modifier = Modifier.height(PrimaryActionHeight),
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Continue",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+            // #5: RowTrailingIconButton = 48dp hit-rect (allerede SSOT); glyph 20dp
+            // bevaret (K16 — afviger bevidst fra audit's 24dp, se bro).
+            Box {
+                RowTrailingIconButton(
+                    onClick = { menuExpanded = true },
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = "More options"
+                )
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    if (!summary.program.isActive) {
+                        DropdownMenuItem(
+                            text = { Text("Activate") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onActivate()
+                            }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            onDelete()
+                            menuExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+    ) {
+        RowTitle(
+            text = summary.program.name,
+            maxLines = 2,
+            fontWeight = if (summary.program.isActive) FontWeight.Bold else FontWeight.Medium
+        )
+        val structure = remember(summary.daysCount, summary.exerciseCount) {
+            buildString {
+                append(summary.daysCount)
+                append(if (summary.daysCount == 1) " day" else " days")
+                append(" · ")
+                append(summary.exerciseCount)
+                append(if (summary.exerciseCount == 1) " exercise" else " exercises")
+            }
+        }
+        RowSubtitle(structure)
+        val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
+        RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
+
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\screens\training\program\create\TrainingProgramListViewModel.kt
+DEPENDENCIES: com.example.mymenuapp.data.local.ProgramDao.ProgramSummary, com.example.mymenuapp.data.repository.TrainingProgramRepository
+================================================================================
+package com.example.mymenuapp.ui.screens.training.program.create
+
+
+data class TrainingProgramListUiState(
+    val programs: List<ProgramSummary> = emptyList(),
+    val isLoading: Boolean = false,
+    val showDeleteConfirmForId: Long? = null,
+    val showActivateConfirmForId: Long? = null
+)
+
+sealed class TrainingProgramListEffect {
+    data class ShowError(val message: String) : TrainingProgramListEffect()
+    data class NavigateToEdit(val programId: Long) : TrainingProgramListEffect()
+}
+
+@HiltViewModel
+class TrainingProgramListViewModel @Inject constructor(
+    private val repository: TrainingProgramRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(TrainingProgramListUiState())
+    val uiState = _uiState.asStateFlow()
+
+    private val _effect = Channel<TrainingProgramListEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.getAllProgramsDaySummary()
+                .retry(1) { throwable ->
+                    delay(500)
+                    true
+                }
+                .catch { throwable ->
+                    _uiState.update { it.copy(isLoading = false) }
+                    _effect.send(TrainingProgramListEffect.ShowError(throwable.message ?: "Unknown error"))
+                }
+                .collect { data ->
+                    _uiState.update { it.copy(programs = data, isLoading = false) }
+                }        }
+    }
+
+    fun onEvent(event: TrainingProgramListEvent) {
+        when (event) {
+            is TrainingProgramListEvent.OnActivateProgram -> {
+                _uiState.update { it.copy(showActivateConfirmForId = event.programId) }
+            }
+            is TrainingProgramListEvent.OnConfirmActivateProgram -> {
+                val previousPrograms = _uiState.value.programs  // ← Snapshot til rollback
+                _uiState.update { state ->
+                    state.copy(
+                        showActivateConfirmForId = null,
+                        programs = state.programs.map { summary ->
+                            val shouldBeActive = summary.program.id == event.programId
+                            if (summary.program.isActive == shouldBeActive) {
+                                summary
+                            } else {
+                                summary.copy(program = summary.program.copy(isActive = shouldBeActive))
+                            }
+                        }
+                    )
+                }
+                viewModelScope.launch {
+                    try {
+                        repository.activateProgram(event.programId)
+                    } catch (e: Exception) {
+                        _uiState.update { it.copy(programs = previousPrograms) }
+                        _effect.send(TrainingProgramListEffect.ShowError(
+                            "Failed to activate program. Check storage."
+                        ))
+                    }
+                }
+            }
+            is TrainingProgramListEvent.OnDismissActivateDialog -> {
+                _uiState.update { it.copy(showActivateConfirmForId = null) }
+            }
+            is TrainingProgramListEvent.OnEditProgram -> {
+                viewModelScope.launch {
+                    _effect.send(TrainingProgramListEffect.NavigateToEdit(event.programId))
+                }
+            }
+            is TrainingProgramListEvent.OnRequestDeleteProgram -> {
+                _uiState.update { it.copy(showDeleteConfirmForId = event.programId) }
+            }
+            is TrainingProgramListEvent.OnConfirmDeleteProgram -> {
+                viewModelScope.launch {
+                    val isTargetActive = _uiState.value.programs.any {
+                        it.program.id == event.programId && it.program.isActive
+                    }
+
+                    if (isTargetActive) {
+                        _effect.send(TrainingProgramListEffect.ShowError(
+                            "Cannot delete the active program. Activate another program first."
+                        ))
+                    } else {
+                        try {
+                            repository.deleteProgram(event.programId)
+                        } catch (e: Exception) {
+                            _effect.send(TrainingProgramListEffect.ShowError(
+                                "Failed to delete program. Check storage."
+                            ))
+                        }
+                    }
+                    _uiState.update { it.copy(showDeleteConfirmForId = null) }
+                }
+            }
+            is TrainingProgramListEvent.OnDismissDeleteDialog -> {
+                _uiState.update { it.copy(showDeleteConfirmForId = null) }
+            }
+        }
+    }
+}
+
+sealed class TrainingProgramListEvent {
+    data class OnActivateProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnConfirmActivateProgram(val programId: Long) : TrainingProgramListEvent()
+    object OnDismissActivateDialog : TrainingProgramListEvent()
+    data class OnEditProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnRequestDeleteProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnConfirmDeleteProgram(val programId: Long) : TrainingProgramListEvent()
+    object OnDismissDeleteDialog : TrainingProgramListEvent()
+}
+

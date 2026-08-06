@@ -1,0 +1,169 @@
+﻿################################################################################
+# MAPPE: data\backup
+# BESKRIVELSE: (ingen beskrivelse — tilføj i LayerDescriptions)
+# FILER: 4
+################################################################################
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\data\backup\BackupPayload.kt
+DEPENDENCIES: com.example.mymenuapp.data.models.DeloadModifier, com.example.mymenuapp.data.models.DeloadSuggestion, com.example.mymenuapp.data.models.Exercise, com.example.mymenuapp.data.models.ExerciseSlot, com.example.mymenuapp.data.models.MuscleGroupTarget, com.example.mymenuapp.data.models.PlannedExercise, com.example.mymenuapp.data.models.PlannedWorkout, com.example.mymenuapp.data.models.ProgramTemplate, com.example.mymenuapp.data.models.RpeTrend, com.example.mymenuapp.data.models.SetInput, com.example.mymenuapp.data.models.WorkoutDayTemplate
+================================================================================
+package com.example.mymenuapp.data.backup
+
+
+@Serializable
+data class BackupPayload(
+    val formatVersion: Int = 1,
+    val exportedAtMillis: Long = 0L,
+    val dbVersion: Int = 32,
+    val exercises: List<Exercise> = emptyList(),
+    val programs: List<ProgramTemplate> = emptyList(),
+    val days: List<WorkoutDayTemplate> = emptyList(),
+    val slots: List<ExerciseSlot> = emptyList(),
+    val workouts: List<PlannedWorkout> = emptyList(),
+    val plannedExercises: List<PlannedExercise> = emptyList(),
+    val sets: List<SetInput> = emptyList(),
+    val muscleTargets: List<MuscleGroupTarget> = emptyList(),
+    val rpeTrends: List<RpeTrend> = emptyList(),
+    val deloadSuggestions: List<DeloadSuggestion> = emptyList(),
+    val deloadModifiers: List<DeloadModifier> = emptyList(),
+    val preferences: PreferencesSnapshot = PreferencesSnapshot()
+)
+
+@Serializable
+data class PreferencesSnapshot(
+    val barbellWeight: Double = 20.0,
+    val hiddenMuscleGroups: List<String> = emptyList(),
+    val favoriteExerciseIds: List<Long> = emptyList(),
+    val timerSoundEnabled: Boolean = true,
+    val hasSeenAiDisclaimer: Boolean = false,
+    val nextWorkoutIndex: Int = 0,
+    val startDate: String? = null
+)
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\data\backup\BackupScreen.kt
+DEPENDENCIES: com.example.mymenuapp.ui.components.CompactIndustrialTopBar, com.example.mymenuapp.ui.theme.PrimaryActionHeight, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight
+================================================================================
+package com.example.mymenuapp.ui.screens.backup
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BackupScreen(
+    onBack: () -> Unit,
+    viewModel: BackupViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { viewModel.onBackupUri(it) }
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) pendingRestoreUri = uri }
+
+    LaunchedEffect(uiState.message) {
+        uiState.message?.let { snackbarHostState.showSnackbar(it) }
+    }
+
+    if (pendingRestoreUri != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRestoreUri = null },
+            title = { Text("Replace all data?", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+            text = { Text("Restoring erases ALL current data and replaces it with the backup file. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = pendingRestoreUri
+                    pendingRestoreUri = null
+                    viewModel.onRestoreUri(uri)
+                }) { Text("RESTORE", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestoreUri = null }) { Text("CANCEL") } }
+        )
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = { CompactIndustrialTopBar(title = "BACKUP & RESTORE", onBack = onBack) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "Back up your training data to a JSON file you control (Downloads, Drive, Dropbox). Restore replaces all current data.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = { backupLauncher.launch("ironlog-backup-${LocalDate.now()}.json") },
+                enabled = !uiState.isWorking,
+                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight)
+            ) { Text("BACKUP DATA", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            OutlinedButton(
+                onClick = { restoreLauncher.launch(arrayOf("application/json", "*/*")) },
+                enabled = !uiState.isWorking,
+                modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight)
+            ) { Text("RESTORE FROM FILE", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            if (uiState.isWorking) {
+                CircularProgressIndicator(modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))
+            }
+        }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\data\backup\BackupViewModel.kt
+DEPENDENCIES: com.example.mymenuapp.data.repository.BackupRepository
+================================================================================
+package com.example.mymenuapp.ui.screens.backup
+
+
+@HiltViewModel
+class BackupViewModel @Inject constructor(
+    private val backupRepository: BackupRepository
+) : ViewModel() {
+    data class UiState(val isWorking: Boolean = false, val message: String? = null)
+    private val _uiState = MutableStateFlow(UiState())
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    fun onBackupUri(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true, message = null) }
+            backupRepository.exportBackup(uri)
+                .onSuccess { _uiState.update { it.copy(isWorking = false, message = "Backup complete") } }
+                .onFailure { e -> _uiState.update { it.copy(isWorking = false, message = "Backup failed: ${e.message}") } }
+        }
+    }
+
+    fun onRestoreUri(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true, message = null) }
+            backupRepository.importBackup(uri)
+                .onSuccess { _uiState.update { it.copy(isWorking = false, message = "Restore complete — restart recommended") } }
+                .onFailure { e -> _uiState.update { it.copy(isWorking = false, message = "Restore failed: ${e.message}") } }
+        }
+    }
+}
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\data\backup\LocalDateSerializer.kt
+================================================================================
+package com.example.mymenuapp.data.backup
+
+
+object LocalDateSerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}
+

@@ -1,0 +1,27 @@
+﻿################################################################################
+# MAPPE: MyMenuApp
+# BESKRIVELSE: (ingen beskrivelse — tilføj i LayerDescriptions)
+# FILER: 1
+################################################################################
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\MyMenuApp\MyMenuApp.kt
+DEPENDENCIES: com.example.mymenuapp.data.seed.DataSeeder
+================================================================================
+package com.example.mymenuapp
+
+
+@HiltAndroidApp
+class MyMenuApp : Application() {
+
+    @Inject lateinit var dataSeeder: DataSeeder
+
+    override fun onCreate() {
+        super.onCreate()
+
+        CoroutineScope(Dispatchers.IO).launch {
+            dataSeeder.seedDatabaseIfEmpty()
+        }
+    }
+}
+

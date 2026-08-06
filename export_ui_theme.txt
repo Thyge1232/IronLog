@@ -1,0 +1,364 @@
+﻿################################################################################
+# MAPPE: ui\theme
+# BESKRIVELSE: (ingen beskrivelse — tilføj i LayerDescriptions)
+# FILER: 1
+################################################################################
+
+================================================================================
+FIL: app\src\main\java\com\example\mymenuapp\ui\theme\Theme.kt
+DEPENDENCIES: com.example.mymenuapp.R
+================================================================================
+package com.example.mymenuapp.ui.theme
+
+
+
+
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold)
+)
+
+val DataFontFamily = FontFamily(
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
+)
+
+// ═════════════════════════════════════════════════════════════════
+// COLOR TOKENS
+// ═════════════════════════════════════════════════════════════════
+
+val SteelBlue = Color(0xFF2563EB)
+val SteelBlueDark = Color(0xFF1D4ED8)
+val SteelBlueLight = Color(0xFF3B82F6)
+val Graphite = Color(0xFF374151)
+val GraphiteLight = Color(0xFF4B5563)
+val GraphiteDark = Color(0xFF1F2937)
+val SignalOrange = Color(0xFFF97316)
+val SignalRed = Color(0xFFDC2626)
+val SignalRedDark = Color(0xFFF87171)
+val SignalGreen = Color(0xFF16A34A)
+val SignalAmber = Color(0xFFF59E0B)
+val SignalYellow = Color(0xFFEAB308)
+val PureWhite = Color(0xFFFFFFFF)
+
+val OffWhite = Color(0xFFF3F4F6)
+val SurfaceVariantLight = Color(0xFFF3F4F6)
+val LightGray = Color(0xFFD1D5DB)
+val MediumGray = Color(0xFF9CA3AF)
+val DarkGray = Color(0xFF4B5563)
+val Charcoal = Color(0xFF111827)
+val SurfaceLight = Color(0xFFFFFFFF)
+val ChartBlue = Color(0xFF2563EB)
+// Data-series color. Was 0xFFF97316 (= SignalOrange) which collided with the
+// fatigue sentiment + amber thresholds (K12: signal colors reserved for status).
+// Now reuses the neutral blue data token; primary is NOT a signal color (K12),
+// so blue data lines do not conflict with status semantics. Static val matches
+// the existing theme handling of SignalGreen/SignalOrange (no dark variant).
+val ChartLine = ChartBlue
+
+// ═════════════════════════════════════════════════════════════════
+// COLOR SCHEMES
+// ═════════════════════════════════════════════════════════════════
+
+private val LightColorScheme = lightColorScheme(
+    primary = SteelBlue,
+    onPrimary = PureWhite,
+    primaryContainer = Color(0xFFDBEAFE),
+    onPrimaryContainer = SteelBlueDark,
+    secondary = Graphite,
+    onSecondary = PureWhite,
+    secondaryContainer = GraphiteLight,
+    onSecondaryContainer = PureWhite,
+    tertiary = GraphiteLight,
+    onTertiary = PureWhite,
+    tertiaryContainer = Color(0xFFE5E7EB),
+    onTertiaryContainer = GraphiteDark,
+    background = Color(0xFFE9ECF0),
+    onBackground = Charcoal,
+    surface = SurfaceLight,
+    onSurface = Charcoal,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = Graphite,
+    error = SignalRed,
+    onError = PureWhite,
+    outline = LightGray,
+    outlineVariant = LightGray.copy(alpha = 0.5f),
+    inverseSurface = GraphiteDark,
+    inverseOnSurface = PureWhite,
+)
+
+private val DarkColorScheme = darkColorScheme(
+    primary = SteelBlueLight,
+    onPrimary = Charcoal,
+    primaryContainer = Color(0xFF1E3A5F),
+    onPrimaryContainer = Color(0xFFBFDBFE),
+    secondary = GraphiteLight,
+    onSecondary = PureWhite,
+    secondaryContainer = GraphiteDark,
+    onSecondaryContainer = PureWhite,
+    tertiary = GraphiteLight,
+    onTertiary = PureWhite,
+    tertiaryContainer = Color(0xFF374151),
+    onTertiaryContainer = OffWhite,
+    background = Color(0xFF0F0F0F),
+    onBackground = OffWhite,
+    surface = Color(0xFF1A1A1A),
+    onSurface = OffWhite,
+    surfaceVariant = Color(0xFF262626),
+    onSurfaceVariant = MediumGray,
+    error = SignalRedDark,
+    onError = Color(0xFF450A0A),
+    outline = Graphite,
+    outlineVariant = GraphiteDark,
+    inverseSurface = OffWhite,
+    inverseOnSurface = Charcoal,
+)
+
+// ═════════════════════════════════════════════════════════════════
+// TYPOGRAPHY CONFIGURATION
+// ═════════════════════════════════════════════════════════════════
+
+private val IronLogTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 48.sp,
+        lineHeight = 56.sp,
+        letterSpacing = (-0.5).sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-0.25).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 32.sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 26.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        fontFeatureSettings = "tnum"
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = DataFontFamily, // JetBrains Mono til tal og tags
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum"
+    ),
+    labelSmall = TextStyle(
+        fontFamily = DataFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum"
+    )
+)
+
+// Efter (ny token tilføjet umiddelbart efter)
+val IronLogLabelMicro = TextStyle(
+    fontFamily = DataFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 8.sp,
+    lineHeight = 10.sp,
+    letterSpacing = 0.5.sp,
+    fontFeatureSettings = "tnum"
+)
+
+// Efter:
+// Conscious override of the previous 10sp decision (K5 scope-distinction: this
+// is a new consistency decision, not a bug-fix). 10sp collapsed under gym glare;
+// 12sp is the smallest size that survives distance + reflection while staying a
+// chart-axis tier (still below labelMedium body). Contrast was already onSurface
+// in the screens (the audit's "onSurfaceVariant/AA-fail" claim was wrong), so
+// only size changes here.
+val IronLogAxisLabel = TextStyle(
+    fontFamily = DataFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 12.sp,
+    lineHeight = 14.sp,
+    letterSpacing = 0.5.sp,
+    fontFeatureSettings = "tnum"
+)
+
+// #2 (audit): set-cell value tier. bodyLarge (16sp) failed the >=20sp gym-distance
+// requirement; raw fontSize in the cell would violate K13, so a named token is the
+// SSOT-safe fix. DataFont mono + tnum like the other data tiers.
+
+
+// ═════════════════════════════════════════════════════════════════
+// SHAPES
+// ═════════════════════════════════════════════════════════════════
+
+private val IronLogShapes = androidx.compose.material3.Shapes(
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp)
+)
+
+val PrimaryActionHeight = 56.dp
+val SecondaryActionHeight = 48.dp
+val CellHeight = 44.dp
+val SetRowHeight = 56.dp
+val ChipMinHeight = 48.dp
+
+const val HighlightAlpha = 0.15f
+
+
+val ScreenPadding = 16.dp
+val SheetPadding = 20.dp
+val DialogPadding = 24.dp
+val EmptyStatePadding = 32.dp
+val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
+// Efter: ui/theme/Theme.kt
+val AccentBarWidth = 4.dp
+val RowPaddingCompact = 8.dp
+
+
+val CardHairlineLight = MediumGray     // #9CA3AF ≈ 2.1:1 mod background (synlig, ikke hård)
+val CardHairlineDark = GraphiteLight   // #4B5563 (synlig på mørkt surfaceVariant)
+// Efter: app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt  (tilføj UMIDDELBART EFTER CardHairline-blokken)
+val CardHairline: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) CardHairlineDark else CardHairlineLight
+
+
+val TextBlueLight = Color(0xFF1E40AF)
+val TextBlueDark = Color(0xFF93C5FD)
+val TextBlue: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) TextBlueDark else TextBlueLight
+
+
+val ControlBorderLight = DarkGray      // #4B5563 ≈ 7:1 mod surfaceVariant/background
+val ControlBorderDark = MediumGray     // #9CA3AF ≈ 6:1 mod dark surfaceVariant/surface
+val ControlBorder: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) ControlBorderDark else ControlBorderLight
+val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
+val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)
+val FatigueThreshold3: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalYellow else FatigueThreshold3Light
+val FatigueThreshold7: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalAmber else FatigueThreshold7Light
+
+// Efter: ui/theme/Theme.kt  — append after CardHairline (full on-tint SSOT)
+// K12 extension (SSOT): a signal-colored FOREGROUND (text OR icon) sitting on
+// its own signal-tint container must use these theme-aware "on-tint" shades,
+// never the raw signal val. Raw signal foreground on a 12-15% signal tint fails
+// WCAG — text AA 4.5:1 AND icon non-text 3:1 — because foreground and
+// background share a hue (measured: raw SignalGreen text on green-15% tint ≈
+// 2.8:1 light; raw icon on green-12% tint ≈ 2.9:1). Light = signal-800s, dark =
+// signal-400s: hue (scan-ability) preserved, contrast cleared both themes.
+// Container tints stay RAW signal (.copy(alpha)) — ONLY the foreground migrates.
+// Consumed by TokenTierBar (FIX 1) + ReadinessSynthesisBadge / CoachCornerCard /
+// PostSessionFlash delta badge (FIX 1b).
+val SignalGreenOnTintLight  = Color(0xFF166534) // green-800
+val SignalGreenOnTintDark   = Color(0xFF4ADE80) // green-400
+val SignalAmberOnTintLight  = Color(0xFF92400E) // amber-800
+val SignalAmberOnTintDark   = Color(0xFFFBBF24) // amber-400
+val SignalOrangeOnTintLight = Color(0xFF9A3412) // orange-800
+val SignalOrangeOnTintDark  = Color(0xFFFB923C) // orange-400
+val SignalRedOnTintLight    = Color(0xFF991B1B) // red-800   (NEW in 1b)
+val SignalRedOnTintDark     = Color(0xFFF87171) // red-400   (NEW in 1b)
+val SignalGreenOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalGreenOnTintDark else SignalGreenOnTintLight
+val SignalAmberOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalAmberOnTintDark else SignalAmberOnTintLight
+val SignalOrangeOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalOrangeOnTintDark else SignalOrangeOnTintLight
+val SignalRedOnTint: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) SignalRedOnTintDark else SignalRedOnTintLight
+
+
+// ═════════════════════════════════════════════════════════════════
+// MAIN THEME
+// ═════════════════════════════════════════════════════════════════
+
+@Composable
+fun IronLogTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            window.statusBarColor = colorScheme.surface.toArgb()
+            WindowCompat.getInsetsController(window, view)
+                .isAppearanceLightStatusBars = !darkTheme
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = IronLogTypography,
+        shapes = IronLogShapes,
+        content = content
+    )
+}
+
