@@ -759,7 +759,7 @@ internal fun IronLogSecondaryButton(
 
 ================================================================================
 FIL: app\src\main\java\com\example\mymenuapp\ui\components\IronLogRows.kt
-DEPENDENCIES: com.example.mymenuapp.ui.theme.AccentBarWidth, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SignalGreenOnTint
+DEPENDENCIES: com.example.mymenuapp.ui.theme.AccentBarWidth, com.example.mymenuapp.ui.theme.HighlightAlpha, com.example.mymenuapp.ui.theme.ScreenPadding, com.example.mymenuapp.ui.theme.SecondaryActionHeight, com.example.mymenuapp.ui.theme.SignalGreenOnTint, com.example.mymenuapp.ui.theme.TextBlue
 ================================================================================
 // Efter (ny fil): app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt
 package com.example.mymenuapp.ui.components
@@ -1075,9 +1075,8 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        // #4 (audit): primary on white ≈5.1:1 clears AA but not the 7:1 glare goal;
-        // onPrimaryContainer (SteelBlueDark light / #BFDBFE dark) ≈6.7:1.
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        // #4: TextBlue ≈8.7:1 (lys) / ≈9:1 (mørk) — 7:1-målet under genskin.
+        color = TextBlue,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis

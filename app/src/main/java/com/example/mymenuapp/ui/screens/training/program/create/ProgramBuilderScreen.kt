@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -217,7 +218,6 @@ fun ProgramBuilderScreen(
     onNavigateToLog: () -> Unit = {},
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
-
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val volumeSummary =
@@ -228,18 +228,26 @@ fun ProgramBuilderScreen(
             uiState.restDaysPerRotation
         ) {
             buildPlannedVolumeSummary(
-                uiState.days, uiState.muscleGroupTargets, uiState.hiddenMuscleGroups,
+                uiState.days,
+                uiState.muscleGroupTargets,
+                uiState.hiddenMuscleGroups,
                 uiState.restDaysPerRotation
             )
         }
 
     val listState = rememberLazyListState()
+    val fabVisible by remember {
+        derivedStateOf {
+            // FAB only visible when user is at the top of the list.
+            // Prevents overlap with "+" and chevron icons on rows near the bottom.
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 50
+        }
+    }
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
     var showActiveSaveConfirm by remember { mutableStateOf(false) }
-    var showCellHint by remember { mutableStateOf(true) }   // #3, per-session (U9)
+    var showCellHint by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
-
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromKeyStr = from.key as? String
@@ -263,14 +271,15 @@ fun ProgramBuilderScreen(
     val haptic = LocalHapticFeedback.current
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
+
     LaunchedEffect(Unit) {
         viewModel.invalidInputEvent.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
-// #1 (audit): post-save UNDO. SnackbarDuration.Long = 10s (>=5000ms) + haptic on commit.
-// Replaces "GO TO LOG" — LOG is one bottom-nav tap away; undo is the safety-critical slot.
+    // #1 (audit): post-save UNDO. SnackbarDuration.Long = 10s (>=5000ms) + haptic on commit.
+    // Replaces "GO TO LOG" — LOG is one bottom-nav tap away; undo is the safety-critical slot.
     LaunchedEffect(Unit) {
         viewModel.saveSuccess.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -299,7 +308,12 @@ fun ProgramBuilderScreen(
 
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
-            val headerIdx = dayHeaderIndex(uiState.days, uiState.expandedDayId, target.dayId)
+            val headerIdx = dayHeaderIndex(
+                days = uiState.days,
+                expandedDayId = uiState.expandedDayId,
+                targetDayId = target.dayId,
+                isOriginalActive = uiState.originalIsActive
+            )
             if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
                 listState.animateScrollToItem(headerIdx)
             }
@@ -342,6 +356,7 @@ fun ProgramBuilderScreen(
             }
         )
     }
+
     if (showActiveSaveConfirm) {
         AlertDialog(
             onDismissRequest = { showActiveSaveConfirm = false },
@@ -431,15 +446,7 @@ fun ProgramBuilderScreen(
             }
         },
         floatingActionButton = {
-            // #NY-1 / A-2 (audit): while the numpad is open the FAB sits on top of the
-            // numpad's DONE cell — the ONLY commit control for cell-edit, so the overlap
-            // blocks commit, not just cosmetics. Hiding the FAB during input exposes DONE;
-            // it returns the instant the numpad closes (activeInput -> null). Save cannot
-            // fire while hidden, so the #1 save-snackbar and an open numpad are mutually
-            // exclusive — no snackbar/FAB collision. Hard `if` (no AnimatedVisibility):
-            // Scaffold re-measures FAB size into innerPadding, and animating the slot would
-            // jitter the LazyColumn bottom inset. The numpad's own slide-in masks the swap.
-            if (uiState.activeInput == null) {
+            if (uiState.activeInput == null && fabVisible) {
                 ExtendedFloatingActionButton(
                     text = {
                         Text(
@@ -480,7 +487,6 @@ fun ProgramBuilderScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
-
             val snackbarActive = snackbarHostState.currentSnackbarData != null
 
             val bottomPadding = when {
@@ -488,12 +494,12 @@ fun ProgramBuilderScreen(
                 snackbarActive -> 160.dp
                 else -> 104.dp
             }
+
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
-
                 // 1. PROGRAM NAVN
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
@@ -556,13 +562,8 @@ fun ProgramBuilderScreen(
                         }
                     }
                 }
+
                 // 2. COMMAND CENTER (Konsolideret til én Surface)
-                // Efter: ProgramBuilderScreen.kt — ét kort, to rækker (period + auto-sync)
-                // 2. PROGRAM CONFIG — periodization + auto-sync flettet til ét kort.
-                // Hierarki-kompression: én "program-adfærd"-sektion i stedet for to
-                // kort der konkurrerer med indholdet. Ingen ny overflade, ingen ny
-                // state. Row 1 = period (klikbar → edit-sheet); Row 2 = auto-sync
-                // (Switch + kompakt label). Divider adskiller de to funktioner.
                 item(key = "program_config") {
                     val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
                     val blockShortCode = when (uiState.blockType) {
@@ -576,11 +577,7 @@ fun ProgramBuilderScreen(
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
-                        // Row 1 — periodization. heightIn = 48dp tap-target (gratis
-                        // P1-fix: den gamle Row var ~24dp høj = motorik-fejl).
-                        // onHeaderClick på cardet fjernet (K5): den var no-op fordi
-                        // title == null i IndustrialSectionCard; klikbarheden sad
-                        // allerede på den indre Row.
+                        // Row 1 — periodization.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -605,8 +602,6 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
-// #4 (audit): a READ value, not an action — demote to neutral so squint-test = "blue is
-// tappable". Local hierarchy fix; K12 untouched.
                             Icon(
                                 Icons.Default.TrackChanges,
                                 null,
@@ -621,7 +616,6 @@ fun ProgramBuilderScreen(
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
-
                             Spacer(Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Default.Edit,
@@ -630,20 +624,13 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        // Efter: samme sted
+
                         HorizontalDivider(
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
-                        // Row 2 — auto-sync as STATUS (Vej A). The card face now renders the
-                        // current state as a pill and the whole row taps into a settings
-                        // sheet — the SAME tap-model as Row 1 (read status → tap → sheet),
-                        // which dissolves the "one card, two tap-models" Gestalt tension
-                        // (#3). The Switch (the control) moves into the sheet; the prose
-                        // explanation moves with it as Inter bodyMedium (#4: a sentence is
-                        // prose, never mono labelSmall). Leading Sync icon mirrors Row 1 so
-                        // the two rows' left edges align. No height change — heightIn(48dp)
-                        // already dominated the old two-line row.
+
+                        // Row 2 — auto-sync as STATUS
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -667,18 +654,16 @@ fun ProgramBuilderScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-// #8 (audit): the whole row already taps into the settings sheet — the redundant pencil
-// is removed so the face shows status only. One affordance per mental action.
                             Spacer(Modifier.width(8.dp))
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
-                        // Row 3 — planned volume per muscle (read-only overview). Same tap-model
-                        // as Row 1/2 (whole row -> sheet). Teaser = ±20% tolerance (owner choice);
-                        // bar inside the sheet uses the log traffic-light scale (K12 parity).
+
                         HorizontalDivider(
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
+
+                        // Row 3 — planned volume per muscle
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -702,7 +687,6 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(Modifier.width(8.dp))
-                            // Teaser: icon + text (S10). Neutral check when on-target, amber warning otherwise.
                             Icon(
                                 imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
                                 contentDescription = null,
@@ -718,15 +702,9 @@ fun ProgramBuilderScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            // #13 (audit): trailing pencil REMOVED. Row is read-only (whole-row
-                            // clickable opens the sheet); a write-glyph on a read affordance is
-                            // the exact #8 violation we fixed on auto-sync. Teaser icon+text stay
-                            // the trailing status channel (S10 intact). Row's closing brace now
-                            // follows this Text directly.
                         }
                     }
                 }
-
 
                 // #1 (audit): persistent consequence banner — ONLY when editing the active program.
                 if (uiState.originalIsActive) {
@@ -735,9 +713,7 @@ fun ProgramBuilderScreen(
                     }
                 }
 
-
                 uiState.days.forEachIndexed { index, day ->
-
                     if (index > 0) {
                         item(key = "day_spacer_${day.id}") {
                             Spacer(modifier = Modifier.height(2.dp))
@@ -792,9 +768,7 @@ fun ProgramBuilderScreen(
                             if (showCellHint) CellEditHint(onDismiss = { showCellHint = false })
                         }
 
-
                         items(day.exercises, key = { it.id }) { slot ->
-
                             val uniformRpe by remember(day.exercises) {
                                 derivedStateOf { day.exercises.map { it.rpe }.distinct().size <= 1 }
                             }
@@ -820,7 +794,6 @@ fun ProgramBuilderScreen(
                                     viewModel.removeExerciseFromDay(day.id, slot.id)
                                 }
                             }
-// Efter:
                             val onSaveCustom = remember(day.id, slot.id) {
                                 { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
                                     viewModel.applyCustomStrategy(
@@ -843,6 +816,7 @@ fun ProgramBuilderScreen(
                             val focusField by remember(slot.id) {
                                 derivedStateOf { uiState.activeInput?.takeIf { it.slotId == slot.id }?.field }
                             }
+
                             ReorderableItem(reorderableState, key = slot.id) { isDragging ->
                                 val haptic = LocalHapticFeedback.current
                                 LaunchedEffect(isDragging) {
@@ -858,7 +832,7 @@ fun ProgramBuilderScreen(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shadowElevation = elevation,
-                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface // K23: Tier-1 surface baggrund (harmoniseret med Log)
+                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
                                 ) {
                                     ExerciseGridRow(
                                         slot = slot,
@@ -868,16 +842,14 @@ fun ProgramBuilderScreen(
                                         isFocused = isFocused,
                                         focusField = focusField,
                                         onCellTap = onCellTap,
-                                        dimRpe = uniformRpe,   // #10 — ny parameter
+                                        dimRpe = uniformRpe,
                                         onSwipeStep = onSwipeStep,
                                         onUpdatePreset = onUpdatePreset,
                                         onRemove = onRemove,
                                         onSaveCustom = onSaveCustom,
                                         onSaveNotes = onSaveNotes,
                                         onFetchHistoryNotes = { exId: Long ->
-                                            viewModel.getPreviousNotesForExercise(
-                                                exId
-                                            )
+                                            viewModel.getPreviousNotesForExercise(exId)
                                         }
                                     )
                                 }
@@ -908,7 +880,6 @@ fun ProgramBuilderScreen(
                 }
             }
 
-            // Efter: samme sted
             // 5. PERIODIZATION SHEET
             if (uiState.showPeriodizationSheet) {
                 ProgramPeriodizationSheet(
@@ -951,7 +922,6 @@ fun ProgramBuilderScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 uiState.activeInput?.let { active ->
-                    // #5 (audit/OI-5): label mirrors the per-exercise increment SSOT, not a hardcoded 2.5.
                     val weightInc = uiState.days.find { it.id == active.dayId }
                         ?.exercises?.find { it.id == active.slotId }
                         ?.preferredIncrementKg ?: 2.5f
@@ -987,13 +957,15 @@ fun ProgramBuilderScreen(
 private fun dayHeaderIndex(
     days: List<WorkoutDayDraft>,
     expandedDayId: Long?,
-    targetDayId: Long
+    targetDayId: Long,
+    isOriginalActive: Boolean
 ): Int {
     var index = 0
     index++ // program_name_input
-    index++ // program_config (periodization + auto-sync flettet til ét item)
+    index++ // program_config
+    if (isOriginalActive) index++ // active_program_banner — KUN når originalIsActive
     days.forEachIndexed { i, day ->
-        if (i > 0) index++ // Medregner day_spacer_${day.id} item
+        if (i > 0) index++ // day_spacer_${day.id}
         if (day.id == targetDayId) return index
         index++ // header_${day.id}
         if (expandedDayId == day.id) {
@@ -1003,7 +975,6 @@ private fun dayHeaderIndex(
     }
     return -1
 }
-
 
 @Composable
 fun DayHeader(
@@ -1018,12 +989,11 @@ fun DayHeader(
     var showDayMenu by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember(day.name) { mutableStateOf(day.name) }
-
     IronLogGroupHeader(
         expanded = isExpanded,
         onClick = onToggle,
         horizontalPadding = ScreenPadding,
-        dragHandleModifier = dragHandleModifier,   // tilføj på IronLogGroupHeader-kaldet
+        dragHandleModifier = dragHandleModifier,
         content = {
             Column {
                 RowTitle(text = day.name)
@@ -1032,72 +1002,77 @@ fun DayHeader(
             }
         },
         trailing = {
-
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable { onAddExercise() },
-                contentAlignment = Alignment.Center
+            // REVIEW-fix: 16dp spacer between "+" (add, low-risk) and "⋮" (menu, potentially destructive).
+            // Reduces slip-risk during thumb-operated single-hand use on a fatigued user.
+            // Both buttons remain 48dp hit-rects, only the visual and physical gap increases.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape,
-                    modifier = Modifier.size(28.dp)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable { onAddExercise() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Add,
-                            "Add exercise",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp)
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Add,
+                                "Add exercise",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+                Box {
+                    RowTrailingIconButton(
+                        onClick = { showDayMenu = true },
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = "More options"
+                    )
+                    DropdownMenu(expanded = showDayMenu, onDismissRequest = { showDayMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Rename Day") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showDayMenu = false
+                                renameText = day.name
+                                showRenameDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showDayMenu = false
+                                onRemoveDay()
+                            }
                         )
                     }
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Box {
-                RowTrailingIconButton(
-                    onClick = { showDayMenu = true },
-                    icon = Icons.Default.MoreVert,
-                    contentDescription = "More options"
-                )
-                DropdownMenu(expanded = showDayMenu, onDismissRequest = { showDayMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Rename Day") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Edit,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            showDayMenu = false
-                            renameText = day.name
-                            showRenameDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            showDayMenu = false
-                            onRemoveDay()
-                        }
-                    )
-                }
-            }
         }
     )
-
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
@@ -1193,7 +1168,7 @@ fun ExerciseGridRow(
     dragHandleModifier: Modifier? = null,
     isFocused: Boolean,
     focusField: SlotField?,
-    dimRpe: Boolean = false,   // #10: recede RPE cell when uniform across the day (K27 default)
+    dimRpe: Boolean = false,
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
@@ -1202,7 +1177,6 @@ fun ExerciseGridRow(
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
-
     var showRowMenu by remember { mutableStateOf(false) }
     var showStrategySheet by remember { mutableStateOf(false) }
     var showCustomConfig by remember { mutableStateOf(false) }
@@ -1263,7 +1237,7 @@ fun ExerciseGridRow(
                 isFocused = isFocused && focusField == SlotField.RPE,
                 modifier = Modifier.width(RpeColWidth),
                 onClick = { onCellTap(SlotField.RPE) },
-                dimmed = dimRpe,   // #10 — var: uniformRpe (out of scope)
+                dimmed = dimRpe,
                 onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
 
             Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
@@ -1306,8 +1280,9 @@ fun ExerciseGridRow(
                             )
                         },
                         onClick = {
-                            showRowMenu = false; notesText = slot.notes.orEmpty(); showNotesDialog =
-                            true
+                            showRowMenu = false
+                            notesText = slot.notes.orEmpty()
+                            showNotesDialog = true
                         }
                     )
                     HorizontalDivider()
@@ -1342,10 +1317,6 @@ fun ExerciseGridRow(
                 RowSubtitle(text = text)
             }
             RowProgressionTag(icon = progressionIcon, label = progressionLabel)
-            // #5/A-1 (audit): warn when a manually-entered weight cannot sit on a
-            // pin-loaded stack. Proxy = the lifter's own per-exercise increment (the only
-            // stack signal in the data model — no hardcoded plate size). Free weights and
-            // bodyweight never warn. Advisory only: the cell value is NOT rewritten here.
             stackRoundWarning(
                 slot.weight,
                 slot.equipment,
@@ -1354,9 +1325,7 @@ fun ExerciseGridRow(
                 StackRoundChip(label = label)
             }
         }
-
     }
-
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -1378,7 +1347,6 @@ fun ExerciseGridRow(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { Text("CANCEL") }
             }
-
         )
     }
     if (showNotesDialog) {
@@ -1418,16 +1386,6 @@ fun ExerciseGridRow(
     }
 }
 
-// Efter: app/.../program/create/ProgramBuilderScreen.kt
-// Efter: ProgramBuilderScreen.kt
-// TABLE-CLEANUP: reverted to the known-clean 18:04 cell. The always-on resting hairline
-// (CELL-SIGNIFIER) collided with IronLogRow's 0.5dp row divider into a "ruled-paper" double
-// line on most rows and read as a glitch where it didn't — noise, not signal, in a dense
-// table. The focus underline ALONE is the affordance (plus table context + numpad-on-tap).
-// The textAlign param (KG-ALIGN) is removed too: right-aligning only the data while the
-// header "Kg" stayed centered made the column look broken on a 50dp width. All four columns
-// go back to uniform center, matching their headers. Param removed (not defaulted) because
-// no call-site passes it after change 2 → no dead param (K5).
 @Composable
 fun GridCell(
     value: String,
@@ -1436,26 +1394,28 @@ fun GridCell(
     onClick: () -> Unit,
     onSwipeStep: ((Int) -> Unit)? = null,
     placeholderStyle: Boolean = false,
-    dimmed: Boolean = false   // #10: uniform-RPE noise reduction; default keeps existing calls (K27)
+    dimmed: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
     var totalDrag by remember { mutableFloatStateOf(0f) }
     var lastStep by remember { mutableIntStateOf(0) }
-
+    var isDragging by remember { mutableStateOf(false) }
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
     Box(
         modifier = modifier
-            // #3 (audit): 48dp tap target. K14 NAMED LOCAL EXCEPTION — CellHeight token is
-            // 44dp; a dense 4-col table cannot reach 48dp WIDTH, but height can and should.
             .height(48.dp)
             .background(
                 if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
                 else Color.Transparent,
                 MaterialTheme.shapes.small
             )
-            .clickable { onClick() }
+            .clickable {
+                // Guard: ignore click if a drag gesture was just active.
+                // Prevents accidental cell-open after swipe-step.
+                if (!isDragging) onClick()
+            }
             .pointerInput(Unit) {
                 if (updatedOnSwipeStep == null) return@pointerInput
                 detectDragGesturesAfterLongPress(
@@ -1463,6 +1423,7 @@ fun GridCell(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         totalDrag = 0f
                         lastStep = 0
+                        isDragging = true
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
@@ -1475,11 +1436,10 @@ fun GridCell(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                     },
-                    onDragEnd = {},
-                    onDragCancel = {}
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false }
                 )
             },
-
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1490,7 +1450,7 @@ fun GridCell(
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant   // #10
+                    dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )
@@ -1498,7 +1458,6 @@ fun GridCell(
         if (isFocused) {
             Box(
                 Modifier
-                    // K-CENTER: anchor centered under the now center-aligned digits.
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth(0.5f)
                     .height(2.dp)
@@ -1517,10 +1476,6 @@ private fun ProgressionStrategySheet(
     onOpenCustom: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    // #6 (SSOT v7.8): leaving CUSTOM silently discards the lifter's own RPE / reps /
-    // backoffs. Guard that overwrite with a confirm so it is never tacit. Switching among
-    // non-custom presets, or opening the Custom editor, never discards custom data and so
-    // needs no guard.
     var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
     val selectOrConfirm: (ProgressionPreset) -> Unit = { target ->
         if (currentPreset == ProgressionPreset.CUSTOM && target != ProgressionPreset.CUSTOM) {
@@ -1626,8 +1581,6 @@ private fun ProgressionStrategySheet(
                 isSelected = currentPreset == ProgressionPreset.CUSTOM,
                 onClick = onOpenCustom
             )
-            // #2′: the Delete row + its divider are REMOVED — Delete now lives in the row's
-            // MoreVert DropdownMenu (K28 pattern), not in this selector surface.
             if (pendingOverwrite != null) {
                 AlertDialog(
                     onDismissRequest = { pendingOverwrite = null },
@@ -1681,7 +1634,6 @@ private fun StrategyRow(
         Icon(
             icon,
             null,
-
             tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
@@ -1738,7 +1690,6 @@ fun ProgramPeriodizationSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        // Scrollable content — weight(1f, fill=false) + footer udenfor = sticky-footer pattern
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1829,7 +1780,6 @@ fun ProgramPeriodizationSheet(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            // PROGRESSION MODEL — info only (scheme chips removed, U6)
             IndustrialSectionCard {
                 Text(
                     "PROGRESSION MODEL",
@@ -1845,7 +1795,6 @@ fun ProgramPeriodizationSheet(
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
-            // LIVE PREVIEW
             val previewConfig = selectedBlockType.weekConfig(week)
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
@@ -1886,9 +1835,6 @@ fun ProgramPeriodizationSheet(
                         )
                         PreviewRow(
                             label = "Backoffs",
-                            // PB-8: reps er per-slot (ikke i block-config) → auditorens "2 × 3 @ −15%" ville
-                            // være fiktiv data. Ærlig parallel til Custom (der viser "2 × 8" + separat "-15%"
-                            // badge): substantiv + @-adskilt procent. U+2212 minus (K21). Custom URØRT (allerede compliant).
                             value = "${previewConfig.backoffSets} backoffs @ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
                             isPrimary = false
                         )
@@ -1934,7 +1880,6 @@ fun ProgramPeriodizationSheet(
     }
 }
 
-
 @Composable
 private fun PreviewRow(
     label: String,
@@ -1954,7 +1899,7 @@ private fun PreviewRow(
         )
 
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant, // Tonal baggrund for read-only preview
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(6.dp)
         ) {
             Text(
@@ -1970,22 +1915,12 @@ private fun PreviewRow(
     }
 }
 
-// Efter: tilføj i bunden af ProgramBuilderScreen.kt
-// Vej A status pill. ON mirrors the ProgramRow ACTIVE badge (primaryContainer /
-// onPrimaryContainer) — primary is NOT a signal colour (K12), so this carries
-// "active/enabled" without stealing green from progress/PR semantics. OFF is the
-// receded surfaceVariant tier. Both states stay visible (no invisible state).
-// "ON"/"OFF" is a status CODE (like "ACTIVE"/"INT"), so labelSmall mono here is
-// the correct badge convention — NOT the #4 prose violation, which was a full
-// explanatory sentence set in mono on the face.
 @Composable
 private fun AutoSyncStatusPill(on: Boolean) {
     val bg = if (on) MaterialTheme.colorScheme.primaryContainer
     else MaterialTheme.colorScheme.surfaceVariant
     val fg = if (on) MaterialTheme.colorScheme.onPrimaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
-// #8 (audit): knob-dot removed — it read as a switch (double affordance). ON/OFF text is
-// the status channel; the row tap is the only control.
     Surface(color = bg, shape = RoundedCornerShape(50)) {
         Text(
             text = if (on) "ON" else "OFF",
@@ -1997,11 +1932,6 @@ private fun AutoSyncStatusPill(on: Boolean) {
     }
 }
 
-// Vej A settings sheet. Header-X follows the app's N2 sheet idiom
-// (MuscleTargetEditorSheet / ExerciseNotesSheet). The prose explanation is Inter
-// bodyMedium — the correct home for the sentence that previously sat on the card
-// face in mono (#4). bodySmall is deliberately NOT used: this theme leaves it on
-// M3-default Roboto, not Inter (see K13 note already in this file).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AutoSyncSettingsSheet(
@@ -2056,11 +1986,9 @@ private fun AutoSyncSettingsSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
-                Switch(checked = enabled, onCheckedChange = null)
+                Switch(checked = enabled, onCheckedChange = onToggle)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -2070,7 +1998,7 @@ private fun AutoSyncSettingsSheet(
 @Composable
 private fun ActiveProgramBanner(onViewLog: () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f), // K23 preview-tier
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding, vertical = 4.dp)
@@ -2124,14 +2052,8 @@ private fun CellEditHint(onDismiss: () -> Unit) {
     }
 }
 
-// #5/A-1: equipment whose weight lives on a discrete pin/plate stack (vs free weights that
-// accept 0.25/0.5 micro-plates). String-compared because ExerciseSlotDraft.equipment is the
-// enum's name, not the enum. BARBELL/DUMBBELL/BODYWEIGHT deliberately absent.
 private val STACK_BOUND_EQUIPMENT = setOf("MACHINE", "CABLE", "KETTLEBELL", "BAND")
 
-// Returns an advisory "≈ X kg" label when `weightStr` is misaligned to `increment` on a
-// stack-bound machine, else null. K2 float-safe modulo (epsilon both sides). increment <= 0
-// (bodyweight proxy leak) and empty/non-numeric/"Auto" weights short-circuit to null.
 private fun stackRoundWarning(
     weightStr: String,
     equipment: String?,
@@ -2148,9 +2070,6 @@ private fun stackRoundWarning(
     return "≈ ${formatWeight(rounded.toDouble())} kg"
 }
 
-// #5/A-1: K12-compliant warning chip — raw signal tint container + on-tint foreground
-// (amber-800 light / amber-400 dark) so icon AND text clear contrast on the row surface.
-// Two channels (icon + text) satisfy S10 without relying on colour alone.
 @Composable
 private fun StackRoundChip(label: String) {
     Surface(
@@ -2184,9 +2103,9 @@ internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
 
 internal data class PlannedVolumeRow(
     val muscle: MuscleGroup,
-    val planned: Int,            // rå sets pr. rotation (stort tal — ændres IKKE af rest days)
-    val normalizedPerWeek: Int,  // planned skaleret til en uge — DET ENESTE tal der reagerer på rest days
-    val target: Int,             // FAST ugentligt target (SSOT fra LOG) — ændres ALDRIG af rotationen
+    val planned: Int,
+    val normalizedPerWeek: Int,
+    val target: Int,
     val status: VolumeRowStatus,
     val deltaPercent: Int
 )
@@ -2197,9 +2116,6 @@ internal data class PlannedVolumeSummary(
     val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String
 )
 
-// Sum targetSets per primary muscle across the rotation. Rest days (0 exercises) add 0
-// automatically; an exercise with no muscles falls back to CORE (mirrors log's
-// getMuscleVolume so planned vs done compare on the same muscle assignment).
 internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup, Int> {
     val acc = mutableMapOf<MuscleGroup, Int>()
     for (day in days) for (slot in day.exercises) {
@@ -2211,8 +2127,6 @@ internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup,
     return acc
 }
 
-// tolerance = owner's ±20% "ok" band (discrete teaser). The sheet bar uses the log
-// traffic-light scale separately (continuous share-of-target) — two intentional layers.
 internal fun buildPlannedVolumeSummary(
     days: List<WorkoutDayDraft>,
     effectiveTargets: Map<MuscleGroup, Int>,
@@ -2224,7 +2138,6 @@ internal fun buildPlannedVolumeSummary(
     val trainingDays = days.count { it.exercises.isNotEmpty() }
     val restDays = if (restDaysRaw < 0) (7 - trainingDays).coerceAtLeast(0) else restDaysRaw
     val rotationDays = (trainingDays + restDays).coerceAtLeast(1)
-    val weekFactor = rotationDays / 7f                      // Formel B-driver
     val tolPct = (tolerance * 100).roundToInt()
     val trained = mutableListOf<PlannedVolumeRow>()
     val notTrained = mutableListOf<PlannedVolumeRow>()
@@ -2233,16 +2146,12 @@ internal fun buildPlannedVolumeSummary(
         val p = planned[muscle] ?: 0
         val weeklyT = effectiveTargets[muscle] ?: 0
         if (p == 0 && weeklyT == 0) continue
-        // SSOT (owner-beslutning): TARGET er det faste ugemål og flytter sig ALDRIG
-        // når rotationen ændres. I stedet normaliseres PLANNED-siden ned til en uge
-        // (planned * 7 / rotationDays) — flere rest days sænker kun det normaliserede
-        // tal. Status/delta sammenligner de to UGENUMRE.
         val normalizedRaw = p * 7f / rotationDays
         val normalized = normalizedRaw.roundToInt()
         val deltaPct = if (weeklyT > 0) (((normalizedRaw - weeklyT) * 100f) / weeklyT).roundToInt() else 0
         val status = when {
             p == 0 -> VolumeRowStatus.NOT_TRAINED
-            weeklyT <= 0 -> VolumeRowStatus.ON_TARGET   // targets ikke loadet endnu -> ingen falsk alarm
+            weeklyT <= 0 -> VolumeRowStatus.ON_TARGET
             abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
             normalizedRaw > weeklyT -> VolumeRowStatus.OVER
             else -> VolumeRowStatus.UNDER
@@ -2262,34 +2171,19 @@ internal fun buildPlannedVolumeSummary(
     val alerts = trained.filter { it.status != VolumeRowStatus.ON_TARGET }
         .sortedByDescending { abs(it.deltaPercent) }
     val onTarget = alerts.isEmpty() && notTrained.isEmpty()
-    // #12 (audit): never list several muscles — the 2nd was ellipsis-truncated mid-token
-    // ("HAM −…"). Show COUNT + the single worst gap (one complete token, so Ellipsis can
-    // only drop the worst wholesale — the count always survives). notTrained stays
-    // secondary and only surfaces when no trained muscle is off-target (priority unchanged
-    // from before → no regression on the not-trained case).
-    val worst = alerts.firstOrNull()
-    val teaser = when {
-        alerts.isNotEmpty() -> buildString {
-            append(fmtVolumeAlert(alerts.first()))
-            val hidden = (alerts.size - 1) + notTrained.size
-            if (hidden > 0) append(" · +$hidden more")
-        }
 
-        notTrained.isNotEmpty() -> "${notTrained.size} not trained"
-        else -> "Volume on target"
+    val totalPlanned = planned.values.sum()
+    val teaser = buildString {
+        append("$totalPlanned sets")
+        when {
+            alerts.isNotEmpty() -> append(" · ${alerts.size} off")
+            notTrained.isNotEmpty() -> append(" · ${notTrained.size} not trained")
+            else -> append(" · on target")
+        }
     }
-         return PlannedVolumeSummary(
-        rows = trained + notTrained,
-        trainingDays = trainingDays,
-        restDays = restDays,
-        rotationDays = rotationDays,
-        totalPlannedSets = planned.values.sum(),
-        onTarget = onTarget,
-        teaser = teaser
-    )
+    return PlannedVolumeSummary(trained + notTrained, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser)
 }
 
-// K21 sign convention (− = U+2212). OVER/UNDER only — on-target rows carry no delta text.
 private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
     val code = muscleShortCode(r.muscle)
     return when (r.status) {
@@ -2299,8 +2193,6 @@ private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
     }
 }
 
-// Log traffic-light scale (share of weekly target) — identical to WeeklyVolumeBar so the
-// planned bar reads in the same visual language the lifter sees daily on LOG.
 @Composable
 private fun volumeBarColor(progress: Float): Color = when {
     progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -2329,110 +2221,77 @@ private fun PlannedVolumeSheet(
                 .padding(bottom = 24.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
+                    Text("Planned Volume", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Rotation length", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "${summary.rotationDays} days (${summary.trainingDays} training + ${summary.restDays} rest)",
+                        "Per program round · ${summary.trainingDays} training day${if (summary.trainingDays == 1) "" else "s"} · ${summary.totalPlannedSets} sets",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (!isAuto) TextButton(onClick = onAutoReset) { Text("AUTO") }
-                IconButton(
-                    onClick = { onRestDaysChange(summary.restDays - 1) },
-                    enabled = summary.restDays > 0, modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp))
-                }
-                Text(
-                    "${summary.restDays}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(24.dp),
-                    textAlign = TextAlign.Center
-                )
-                IconButton(
-                    onClick = { onRestDaysChange(summary.restDays + 1) },
-                    enabled = summary.restDays < 7, modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp))
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Close, "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Big number = planned sets per rotation. The fraction = normalised sets/week vs your fixed weekly target — only the normalised number moves when you change rest days. Targets are edited from LOG → More → Edit Targets.",
+                text = "What this program delivers per muscle if you run every day once. Targets are your weekly goals (edit them from LOG → More → Edit Targets).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
+
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rotation length", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text("${summary.trainingDays + summary.restDays} days (${summary.trainingDays} training + ${summary.restDays} rest)",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!isAuto) TextButton(onClick = onAutoReset) { Text("AUTO") }
+                IconButton(onClick = { onRestDaysChange(summary.restDays - 1) }, enabled = summary.restDays > 0,
+                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp)) }
+                Text("${summary.restDays}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                IconButton(onClick = { onRestDaysChange(summary.restDays + 1) }, enabled = summary.restDays < 7,
+                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp)) }
+            }
+            Spacer(Modifier.height(4.dp))
+
             if (summary.rows.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "Add exercises to see planned volume.",
+                Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                    Text("Add exercises to see planned volume.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    items(
-                        summary.rows,
-                        key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(summary.rows, key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
                 }
             }
         }
     }
 }
 
-
 @Composable
 private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
     val onTarget = row.status == VolumeRowStatus.ON_TARGET
-
+    val notTrained = row.status == VolumeRowStatus.NOT_TRAINED
     val tierColor = if (onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint
     val tierIcon = if (onTarget) Icons.Default.Check else Icons.Default.Warning
     val tierText = when (row.status) {
         VolumeRowStatus.ON_TARGET -> "On target"
-        VolumeRowStatus.UNDER -> "Under"
-        VolumeRowStatus.OVER -> "Over"
+        VolumeRowStatus.OVER -> "Over +${row.deltaPercent}%"
+        VolumeRowStatus.UNDER -> "Under −${abs(row.deltaPercent)}%"
         VolumeRowStatus.NOT_TRAINED -> "Not trained"
     }
-    val ratio = "${row.normalizedPerWeek} / ${row.target} /wk"
-    // #12 (audit): the same computed gap the Row-3 teaser prints for the worst muscle,
-    // repeated per row (K21 sign; no muscle code — the name is already the title).
-    // on-target rows carry no % (matches the teaser, which never names on-target muscles).
-    val deltaText = when (row.status) {
-        VolumeRowStatus.OVER -> "+${row.deltaPercent}%"
-        VolumeRowStatus.UNDER -> "−${abs(row.deltaPercent)}%"   // U+2212
-        else -> null
-    }
-    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     val caption = buildAnnotatedString {
         withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) { append(tierText) }
-        withStyle(SpanStyle(color = neutral)) { append(" · $ratio") }
-        if (deltaText != null) {
-            withStyle(
-                SpanStyle(
-                    color = tierColor,
-                    fontWeight = FontWeight.Bold
-                )
-            ) { append(" · $deltaText") }
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+            append(" · ${row.normalizedPerWeek} / ${row.target}")
         }
     }
     Row(
@@ -2443,16 +2302,17 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface, maxLines = 1
+                row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
             )
-            // #11/#12: tier + ratio (+ gap) on one ellipsising line; the bar is now secondary.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(tierIcon, null, tint = tierColor, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = caption,
+                    caption,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2460,10 +2320,8 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
                 )
             }
         }
-        // Planned count = the headline number the lifter asked to stop hand-counting.
-        // Stort tal = rå planned sets pr. rotation (uændret af rest days)
         Text(
-            text = row.planned.toString(),
+            row.normalizedPerWeek.toString(),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = DataFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -2471,20 +2329,13 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
             ),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(36.dp)
+            modifier = Modifier.widthIn(min = 36.dp)
         )
         Spacer(Modifier.width(12.dp))
-        // Baren sammenligner de to ugenumre: normaliseret fill vs. fast-target tick
         VolumeBar(planned = row.normalizedPerWeek, target = row.target)
     }
 }
 
-// #13 (audit): secondary progress bar with a 100%-of-target tick. Normalised to
-// max(planned, target) so an over-target muscle fills PAST the tick and an under-target
-// muscle stops BEFORE it; on-target fills to the edge (tick merges with the rounded cap —
-// fine, the tier text already says "On target"). Track + fill + tick in one Canvas node;
-// rounded clip from the modifier. Colour scale kept (owner decision 1 = log parity); the
-// tick is the colour-independent affordance.
 @Composable
 private fun VolumeBar(planned: Int, target: Int) {
     val rawProgress = if (target > 0) planned.toFloat() / target else 0f

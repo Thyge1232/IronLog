@@ -26,6 +26,7 @@ espressoCore = "3.6.1"
 appcompat = "1.7.1"
 firebaseAi = "17.14.0"
 material3 = "1.4.0"
+runtimeSaveable = "1.11.4"
 
 [libraries]
 # Compose BOM — controls ALL compose versions. No explicit compose versions below.
@@ -66,6 +67,7 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "j
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 firebase-ai = { group = "com.google.firebase", name = "firebase-ai", version.ref = "firebaseAi" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+androidx-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

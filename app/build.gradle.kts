@@ -88,6 +88,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
     implementation(libs.firebase.ai)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.runtime.saveable)
 
     // Room Database
     val roomVersion = "2.7.2"

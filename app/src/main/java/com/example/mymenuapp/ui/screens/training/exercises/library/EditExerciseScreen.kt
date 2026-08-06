@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,17 +24,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +57,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +77,7 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
 
 val brandPresets = listOf(
     "Hammer Strength", "Watson", "Gym80",
@@ -93,7 +100,10 @@ fun EditExerciseScreen(
     val coroutineScope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
     val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
+
+    // Hoisted state - overlever scroll
     var brandExpanded by remember { mutableStateOf(false) }
+
     val filteredBrands = remember(uiState.brand) {
         brandPresets.filter { it.contains(uiState.brand.trim(), ignoreCase = true) }
     }
@@ -157,6 +167,8 @@ fun EditExerciseScreen(
                         enabled = !uiState.isSaving,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding() // A#8: Safe insets
+                            .imePadding()            // A#8: IME overlap beskyttelse
                             .padding(BottomBarPadding)
                             .height(PrimaryActionHeight),
                         shape = MaterialTheme.shapes.medium
@@ -336,12 +348,34 @@ fun EditExerciseScreen(
                             title = "Brand & Increment (optional)",
                             onHeaderClick = { advancedExpanded = !advancedExpanded },
                             trailing = {
-                                Icon(
-                                    imageVector = if (advancedExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (advancedExpanded) "Collapse" else "Expand",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // B#3: Header summary
+                                    val summary = buildString {
+                                        if (uiState.brand.isNotBlank()) append(uiState.brand)
+                                        if (uiState.brand.isNotBlank() && uiState.preferredIncrementKg != 2.5f) append(" · ")
+                                        if (uiState.preferredIncrementKg != 2.5f) {
+                                            val inc = uiState.preferredIncrementKg
+                                            append(if (inc % 1.0f == 0.0f) "${inc.toInt()} kg" else "${inc} kg")
+                                        }
+                                    }
+                                    if (summary.isNotEmpty()) {
+                                        Text(
+                                            text = summary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(end = 6.dp)
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (advancedExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = if (advancedExpanded) "Collapse" else "Expand",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         ) {
                             AnimatedVisibility(visible = advancedExpanded) {
@@ -350,6 +384,7 @@ fun EditExerciseScreen(
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     // ---- BRAND (ny spinner) ----
+// ---- BRAND (ExposedDropdownMenuBox) ----
                                     Column {
                                         Text(
                                             "Brand",
@@ -359,68 +394,70 @@ fun EditExerciseScreen(
                                         )
                                         Spacer(Modifier.height(6.dp))
 
-                                        var brandExpanded by remember { mutableStateOf(false) }
-
-                                        OutlinedButton(
-                                            onClick = { brandExpanded = true },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = MaterialTheme.shapes.small
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = uiState.brand.ifBlank { "Vælg brand..." },
-                                                    color = if (uiState.brand.isBlank())
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    else
-                                                        MaterialTheme.colorScheme.onSurface,
-                                                    style = MaterialTheme.typography.bodyLarge
-                                                )
-                                                Icon(
-                                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = "Åbn brand-liste",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-
-                                        DropdownMenu(
+                                        ExposedDropdownMenuBox(
                                             expanded = brandExpanded,
-                                            onDismissRequest = { brandExpanded = false },
-                                            modifier = Modifier
-                                                .fillMaxWidth(0.85f)
-                                                .heightIn(max = 240.dp)
+                                            onExpandedChange = { brandExpanded = it }
                                         ) {
-                                            // Nulstil (fjern brand)
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        "Ingen (fjern brand)",
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                onClick = {
-                                                    viewModel.setBrand("")
-                                                    brandExpanded = false
-                                                }
+                                            OutlinedTextField(
+                                                value = uiState.brand.ifBlank { "Select brand..." }, // A#1: Engelsk
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text("Brand") },
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = brandExpanded) },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .menuAnchor()
                                             )
-                                            // Alle foruddefinerede brands
-                                            brandPresets.forEach { brand ->
+                                            ExposedDropdownMenu(
+                                                expanded = brandExpanded,
+                                                onDismissRequest = { brandExpanded = false },
+                                                modifier = Modifier.heightIn(max = 280.dp) // A#2: Max 280dp
+                                            ) {
+                                                // A#3 & B#5: Neutral farve + Delete ikon
                                                 DropdownMenuItem(
-                                                    text = { Text(brand, style = MaterialTheme.typography.bodyLarge) },
+                                                    text = {
+                                                        Text(
+                                                            "None (remove brand)",
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Default.DeleteOutline,
+                                                            null,
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    },
                                                     onClick = {
-                                                        viewModel.setBrand(brand)
+                                                        viewModel.setBrand("")
                                                         brandExpanded = false
                                                     }
                                                 )
+                                                HorizontalDivider()
+                                                brandPresets.forEach { brand ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(brand, style = MaterialTheme.typography.bodyLarge) },
+                                                        trailingIcon = {
+                                                            if (brand == uiState.brand) {
+                                                                Icon(
+                                                                    Icons.Default.Check,
+                                                                    null,
+                                                                    tint = MaterialTheme.colorScheme.primary,
+                                                                    modifier = Modifier.size(18.dp)
+                                                                )
+                                                            }
+                                                        },
+                                                        onClick = {
+                                                            viewModel.setBrand(brand)
+                                                            brandExpanded = false
+                                                        }
+                                                    )
+                                                }
+                                                Spacer(Modifier.height(12.dp)) // A#4: 12dp bund-padding
                                             }
                                         }
                                     }
-
                                     // ---- INCREMENT ----
                                     Column {
                                         Text(

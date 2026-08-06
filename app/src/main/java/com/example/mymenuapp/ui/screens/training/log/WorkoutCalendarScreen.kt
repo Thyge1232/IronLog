@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.screens.analytics.ExportEvent
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -91,6 +92,8 @@ fun WorkoutCalendarScreen(
     val recentSessions by viewModel.recentSessionsFlow.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
+
+
     val haptic = LocalHapticFeedback.current
     var showSwipeHint by remember { mutableStateOf(true) }   // #3: deles på tværs af alle page-instanser
     val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle()
@@ -111,6 +114,8 @@ fun WorkoutCalendarScreen(
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
+
+
 
     val lifecycleOwner = LocalLifecycleOwner.current
     // TIMER = A: two independent signals. screenMounted = this screen (the only place
@@ -474,27 +479,12 @@ fun WorkoutCalendarScreen(
                     val onLogSet = remember(
                         viewModel,
                         pageDate,
-                        haptic,
-                        scope,
-                        snackbarHostState
+                        haptic
                     ) {
                         { setId: Long, isCompleted: Boolean ->
                             viewModel.toggleSetCompleted(setId, isCompleted, pageDate)
                             if (isCompleted) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                // #9 (audit): visible undo after log. The host shows one
-                                // snackbar at a time (new replaces old), so 15-20 logs
-                                // never stack. Undo = toggle back, no penalty.
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "Set logged",
-                                        actionLabel = "UNDO",
-                                        duration = SnackbarDuration.Short
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) {
-                                        viewModel.toggleSetCompleted(setId, false, pageDate)
-                                    }
-                                }
                             }
                         }
                     }

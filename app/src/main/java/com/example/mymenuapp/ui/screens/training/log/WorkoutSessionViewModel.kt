@@ -349,10 +349,11 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _strategyParseCache = ConcurrentHashMap<String, ProgressionStrategy>()
 
     private val _scrollToTop = MutableSharedFlow<Unit>()
-    // #3: one-shot save/clear confirmation. SharedFlow (not a UiMeta flag) because it
-    // is an event, not state — mirrors the existing scrollToToday pattern. Screen shows
-    // it on the existing SnackbarHost after the sheet has dismissed.
+
     private val _notesSaved = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    private val _dbSyncError = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val dbSyncError: SharedFlow<String> = _dbSyncError.asSharedFlow()
 
     private var pendingSetUndo: SetUndoPayload? = null
     private val _setDeletedEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -597,17 +598,27 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     val state: StateFlow<WorkoutSessionState> = _state.asStateFlow()
+    // Tilføj efter _notesSaved declaration (omkring linje ~80):
+
     private val pageJobs = ConcurrentHashMap<LocalDate, Job>()
 
     init {
+
+
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 for (dbAction in toggleDbChannel) {
                     try {
                         dbAction.invoke()
                     } catch (e: Exception) {
-                        if (e is CancellationException) throw e // 🔥 Rethrow for at dræbe consumeren ved scope-cancel
-                        Log.e(TAG, "Unhandled exception in toggleDbChannel", e)
+                        if (e is CancellationException) throw e
+                        Log.e(TAG, "DB action failed, triggering rollback", e)
+                        _dbSyncError.tryEmit("Failed to save changes")
+                        withContext(Dispatchers.Main) {
+                            _state.value.pageCache.keys.toList().forEach { date ->
+                                invalidateCache(date)
+                            }
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -1803,36 +1814,44 @@ class WorkoutSessionViewModel @Inject constructor(
             }
             try {
                 val results = loggingRepository.insertExerciseBatch(batchInput)
-                results.forEachIndexed { index, result ->
+
+                // Byg alle clientId-opdateringer og patches først
+                val patches = results.mapIndexed { index, result ->
                     val tempItem = tempItems[index]
                     val clientId =
                         clientIdCache.remove(tempItem.exercise.id) ?: java.util.UUID.randomUUID()
                             .toString()
                     clientIdCache[result.plannedExerciseId] = clientId
-                    _state.update { current ->
-                        val page = current.pageCache[date] ?: return@update current
-                        val patched = page.exercises.map { ex ->
-                            if (ex.exercise.id == tempItem.exercise.id) {
-                                val mergedSets = ex.sets.map { set ->
-                                    if (result.setIdMap.containsKey(set.setNumber)) set.copy(
-                                        id = result.setIdMap[set.setNumber] ?: set.id,
-                                        plannedExerciseId = result.plannedExerciseId
-                                    ) else set
-                                }
-                                ex.copy(
-                                    exercise = ex.exercise.copy(id = result.plannedExerciseId),
-                                    sets = mergedSets.toImmutableList()
-                                )
-                            } else ex
-                        }
-                        val persistentCache =
-                            current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
-                        current.copy(
-                            pageCache = persistentCache.put(
-                                date, page.copy(exercises = patched.toImmutableList())
+                    tempItem.exercise.id to result
+                }
+
+                // Én samlet state update
+                _state.update { current ->
+                    val page = current.pageCache[date] ?: return@update current
+                    val patched = page.exercises.map { ex ->
+                        val patch = patches.find { it.first == ex.exercise.id }
+                        if (patch != null) {
+                            val (_, result) = patch
+                            val mergedSets = ex.sets.map { set ->
+                                if (result.setIdMap.containsKey(set.setNumber)) set.copy(
+                                    id = result.setIdMap[set.setNumber] ?: set.id,
+                                    plannedExerciseId = result.plannedExerciseId
+                                ) else set
+                            }
+                            ex.copy(
+                                exercise = ex.exercise.copy(id = result.plannedExerciseId),
+                                sets = mergedSets.toImmutableList()
                             )
-                        )
+                        } else ex
                     }
+                    val persistentCache =
+                        current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                    current.copy(
+                        pageCache = persistentCache.put(
+                            date, page.copy(exercises = patched.toImmutableList())
+                        )
+                    )
+
                 }
                 val catchUpUpdates =
                     _state.value.pageCache[date]?.exercises?.mapIndexed { idx, item ->
@@ -3310,7 +3329,8 @@ class WorkoutSessionViewModel @Inject constructor(
             val csv = StringBuilder("Date,Exercise,Set,Weight,Reps,RPE,Volume,e1RM\n")
             exercises.flatMap { it.sets }.filter { it.isCompleted }.forEach { s ->
                 val name = nameLookup[s.plannedExerciseId] ?: "Unknown"
-                csv.append("${workout.scheduledDate},$name,${s.setNumber},${s.weight},${s.reps},${s.rpe ?: ""},${s.volume},${s.estimated1RM}\n")
+                val safeName = "\"${name.replace("\"", "\"\"")}\""
+                csv.append("${workout.scheduledDate},$safeName,${s.setNumber},${s.weight},${s.reps},${s.rpe ?: ""},${s.volume},${s.estimated1RM}\n")
             }
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"

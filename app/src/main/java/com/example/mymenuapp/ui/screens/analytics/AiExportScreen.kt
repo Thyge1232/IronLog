@@ -1,5 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
-
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -76,6 +76,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,6 +98,10 @@ import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
+import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
+import com.example.mymenuapp.ui.theme.ChipMinHeight
+import com.example.mymenuapp.ui.theme.ControlBorder
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -130,7 +135,12 @@ fun AiExportScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            )
+        },
         topBar = {
             Column {
                 CompactIndustrialTopBar(
@@ -192,21 +202,24 @@ fun AiExportScreen(
                     title = "Advanced Options",
                     onHeaderClick = { showAdvanced = !showAdvanced },
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val activeSummary = remember(uiState.config) {
-                                "${uiState.config.locale.name} · ${uiState.config.includedMetrics.size} selected"
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // B#4: ingen dubleret opsummering når ekspanderet.
+                            if (!showAdvanced) {
+                                AdvancedSummaryBadge(
+                                    text = uiState.config.locale.name.uppercase(),
+                                    container = MaterialTheme.colorScheme.surfaceVariant,
+                                    content = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                AdvancedSummaryBadge(
+                                    text = "${uiState.config.includedMetrics.size}/${METRIC_TYPES.size} metrics",
+                                    container = MaterialTheme.colorScheme.primaryContainer,
+                                    content = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
                             }
-                            Text(
-                                text = activeSummary,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
                             RowChevron(expanded = showAdvanced)
-
                         }
                     }
                 ) {
@@ -244,10 +257,12 @@ fun AiExportScreen(
                     PromptPreviewWithExportSection(
                         previewText = uiState.generatedPrompt,
                         isLoading = uiState.isLoading,
+                        lastUsedDestination = uiState.lastExportDestination,
                         onShowFull = { showFullPrompt = true },
                         onExportCsv = { viewModel.onShareCsvClicked() },
                         onChatGpt = { viewModel.onOpenInChatGptClicked() },
-                        onGemini = { viewModel.onOpenInGeminiClicked() }
+                        onGemini = { viewModel.onOpenInGeminiClicked() },
+                        onRecordDestination = { viewModel.recordExportDestination(it) }
                     )
                 }
             }
@@ -498,8 +513,10 @@ private fun TrendExerciseSection(
             onClick = onAdd,
             leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
             label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
-            colors = ironLogAssistChipColors(),
-            shape = RoundedCornerShape(50)
+            colors = ironLogAssistChipOutlineColors(),
+            border = BorderStroke(1.dp, ControlBorder),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.heightIn(min = ChipMinHeight)
         )
     }
 }
@@ -640,7 +657,7 @@ private fun AiExportExercisePickerSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = 360.dp)
+                        .heightIn(max = 400.dp) // FIX BUG-008: Sikker højde i stedet for fillMaxHeight
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
@@ -912,10 +929,12 @@ private fun AdvancedOptionsContent(
 private fun PromptPreviewWithExportSection(
     previewText: String,
     isLoading: Boolean,
+    lastUsedDestination: String?,
     onShowFull: () -> Unit,
     onExportCsv: () -> Unit,
     onChatGpt: () -> Unit,
-    onGemini: () -> Unit
+    onGemini: () -> Unit,
+    onRecordDestination: (String) -> Unit
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -953,7 +972,7 @@ private fun PromptPreviewWithExportSection(
             shape = MaterialTheme.shapes.medium,
             color = surfaceVariantColor,
             border = BorderStroke(1.dp, outlineVariantColor),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
         ) {
             Text(
                 text = annotatedPreview,
@@ -970,92 +989,49 @@ private fun PromptPreviewWithExportSection(
         HorizontalDivider(thickness = 0.5.dp, color = outlineVariantColor)
 
         // 3. M3-farveintegrerede eksportknapper
+        val primaryKey = lastUsedDestination ?: "gemini"
+        val primaryLabel = when (primaryKey) {
+            "csv" -> "CSV"
+            "chatgpt" -> "ChatGPT"
+            else -> "Gemini"
+        }
+// B#1: tekstlig begrundelse for den ene fremhævede knap.
+        Text(
+            text = "One-tap export: $primaryLabel (${if (lastUsedDestination == null) "default" else "last used"})",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onExportCsv()
-                },
+            ExportButton(
+                primary = primaryKey == "csv",
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("csv"); onExportCsv() },
                 enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(0.9f)
-                    .height(SecondaryActionHeight),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "CSV",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-
-            VerticalDivider(
-                modifier = Modifier.height(SecondaryActionHeight),
-                thickness = 1.dp,
-                color = outlineVariantColor
+                icon = Icons.Default.Download,
+                label = "CSV",
+                modifier = Modifier.weight(0.9f)
             )
-
-            FilledTonalButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onGemini()
-                },
+            ExportButton(
+                primary = primaryKey == "gemini",
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("gemini"); onGemini() },
                 enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(1.1f)
-                    .height(SecondaryActionHeight),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "Gemini",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-            }
-
-            FilledTonalButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onChatGpt()
-                },
+                icon = Icons.Default.AutoAwesome,
+                label = "Gemini",
+                modifier = Modifier.weight(1.1f)
+            )
+            ExportButton(
+                primary = primaryKey == "chatgpt",
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("chatgpt"); onChatGpt() },
                 enabled = !isLoading,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(1.2f)
-                    .height(SecondaryActionHeight),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.OpenInBrowser, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "ChatGPT",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+                icon = Icons.Default.OpenInBrowser,
+                label = "ChatGPT",
+                modifier = Modifier.weight(1.2f)
+            )
         }
+
     }
 }
 
@@ -1132,9 +1108,69 @@ private fun PeriodPresetsRow(
         if (helpText != null) {
             Text(
                 text = helpText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DataFontFamily),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun AdvancedSummaryBadge(text: String, container: Color, content: Color) {
+    Surface(color = container, shape = MaterialTheme.shapes.small) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = content,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun ExportButton(
+    primary: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    if (primary) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.height(PrimaryActionHeight),
+            shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(icon, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.height(PrimaryActionHeight),
+            shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            border = BorderStroke(1.dp, ControlBorder),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            Icon(icon, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

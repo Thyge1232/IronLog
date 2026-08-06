@@ -2,6 +2,7 @@ package com.example.mymenuapp.data.repository
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.dataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -51,6 +52,18 @@ class UserPreferencesRepository @Inject constructor(
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
 
+    private val lastExportDestinationKey = stringPreferencesKey("last_export_destination")
+
+    val lastExportDestination: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[lastExportDestinationKey]
+    }
+
+    suspend fun saveLastExportDestination(destination: String?) {
+        context.dataStore.edit { prefs ->
+            if (destination == null) prefs.remove(lastExportDestinationKey)
+            else prefs[lastExportDestinationKey] = destination
+        }
+    }
 
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { preferences ->

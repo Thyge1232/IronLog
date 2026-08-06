@@ -454,17 +454,23 @@ class AnalyticsRepository @Inject constructor(
         val candidates = analyticsDao.getRepMaxCandidates(exerciseId)
         if (candidates.isEmpty()) return@withContext null
 
+        // 1. Tjek for faktisk 1-rep max (hvor weight er king)
         candidates.find { it.reps == 1 }?.let { candidate ->
             if (candidate.maxWeight > 0.0) return@withContext candidate.maxWeight
         }
 
+        // 2. Beregn e1RM for 2-5 reps kandidater sikkert i Kotlin (SSOT)
+        var bestE1RM = 0.0
         for (r in 2..5) {
             candidates.find { it.reps == r }?.let { candidate ->
                 val e1rm = OneRMCalculator.estimate1RM(candidate.maxWeight, candidate.reps, candidate.rpe)
-                if (e1rm > 0.0) return@withContext e1rm
+                if (e1rm > bestE1RM) bestE1RM = e1rm
             }
         }
 
+        if (bestE1RM > 0.0) return@withContext bestE1RM
+
+        // 3. Fallback til DB-kolonne KUN hvis ingen rå data kunne behandles (bør ikke ske)
         analyticsDao.getMaxEstimated1RM(exerciseId)
     }
 

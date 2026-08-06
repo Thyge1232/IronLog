@@ -14,9 +14,11 @@ class MuscleGroupTargetRepository @Inject constructor(
 ) {
     fun getAllTargetsFlow(): Flow<Map<MuscleGroup, Int>> =
         dao.getAllTargetsFlow().map { list ->
-            list.associate { target ->
-                MuscleGroup.valueOf(target.muscleGroup) to target.weeklyTarget
-            }
+            list.mapNotNull { target ->
+                runCatching { MuscleGroup.valueOf(target.muscleGroup) }
+                    .getOrNull()
+                    ?.let { it to target.weeklyTarget }
+            }.toMap()
         }
 
     suspend fun saveTargets(targets: Map<MuscleGroup, Int>) {

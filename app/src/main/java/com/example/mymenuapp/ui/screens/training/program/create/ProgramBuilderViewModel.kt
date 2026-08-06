@@ -64,7 +64,11 @@ private data class ProgramSnapshot(
     val progressionScheme: String,
     val restDaysPerRotation: Int
 )
-data class BuilderSnackbar(val message: String, val withUndo: Boolean = false)
+data class BuilderSnackbar(
+    val message: String,
+    val withUndo: Boolean = false,
+    val withRetry: Boolean = false   // B-11: save-fejl → synlig retry
+)
 
 // ─── UI STATE ───────────────────────────────────────────────────────────────
 data class ProgramBuilderUiState(
@@ -960,11 +964,13 @@ class ProgramBuilderViewModel @Inject constructor(
             } catch (e: Exception) {
                 lastSaveSnapshot = null
                 _uiState.update { it.copy(isSaving = false) }
+                _snackbarEvent.emit(BuilderSnackbar("Save failed. Check storage and retry.", withRetry = true))
             }
         }
     }
 
     // #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
+// #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
     fun undoLastSave() {
         val snap = lastSaveSnapshot ?: return
         lastSaveSnapshot = null
@@ -973,7 +979,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 it.copy(
                     days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
                     blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
-                    restDaysPerRotation = snap.restDaysPerRotation, // FIX: Tilføjet for at gendanne state korrekt
+                    restDaysPerRotation = snap.restDaysPerRotation,
                     activeInput = null, isSaving = true
                 )
             }
@@ -982,6 +988,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 _uiState.update { it.copy(isSaving = false, isDirty = false) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, isDirty = true) }
+                _snackbarEvent.emit(BuilderSnackbar("Revert failed. Check storage and retry.", withRetry = true))
             }
         }
     }

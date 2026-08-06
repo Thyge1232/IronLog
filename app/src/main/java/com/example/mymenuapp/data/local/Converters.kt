@@ -38,7 +38,8 @@ class Converters {
     @TypeConverter
     fun fromEquipmentType(type: EquipmentType?): String? = type?.name
     @TypeConverter
-    fun toEquipmentType(value: String?): EquipmentType? = value?.let { EquipmentType.valueOf(it) }
+    fun toEquipmentType(value: String?): EquipmentType? =
+        value?.let { runCatching { EquipmentType.valueOf(it) }.getOrNull() }
 
     @TypeConverter
     fun fromImmutableStringList(list: ImmutableList<String>?): String? = list?.joinToString(separator = "||")

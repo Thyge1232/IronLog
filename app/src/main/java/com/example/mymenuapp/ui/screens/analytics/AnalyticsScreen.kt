@@ -67,6 +67,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1194,67 +1196,6 @@ private fun ScopeCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ExerciseSelector(
-    exercises: List<ExerciseOption>, selectedId: Long?, onSelect: (Long) -> Unit
-) {
-    var showPicker by rememberSaveable { mutableStateOf(false) }
-    val selected = exercises.find { it.id == selectedId }
-
-    Card(
-        onClick = { showPicker = true },
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, CardHairline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(SecondaryActionHeight) // K14: Fikseret til standard 48.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = selected?.name ?: "Select exercise",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = "${exercises.size} exercises",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = "Change exercise",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(18.dp)
-            )
-        }
-    }
-
-    if (showPicker) {
-        AnalyticsExercisePickerSheet(
-            exercises = exercises,
-            selectedId = selectedId,
-            onSelect = { id ->
-                onSelect(id)
-                showPicker = false
-            },
-            onDismiss = { showPicker = false })
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1334,7 +1275,9 @@ private fun AnalyticsExercisePickerSheet(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxHeight(0.65f)
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 400.dp)
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id == selectedId
@@ -1504,7 +1447,12 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
     val label = muscleGroupLabel(entry.muscleGroup)
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                // FIX BUG-009: Accessibility state
+                stateDescription = "${entry.hardSets} af ${entry.weeklyTarget} sæt"
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

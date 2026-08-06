@@ -39,6 +39,7 @@ object ProgressionEngine {
         @Suppress("UNUSED_PARAMETER") volumeMultiplier: Double,
         maxTotalSets: Int
     ): Int {
+        if (maxTotalSets < 2) return 0 // Guard mod coerceIn(1, 0) crash
         return strategy.backoffSetCount.coerceIn(
             if (strategy.backoffSetCount > 0) 1 else 0,
             maxTotalSets - 1
@@ -55,6 +56,8 @@ object ProgressionEngine {
     ): List<BackoffMetrics> {
         if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
             return emptyList()
+
+        if (maxTotalSets < 2) return emptyList() // Guard mod custom logic crash
         val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
         val adjustedCount = if (isCustomStrategy) {
             strategy.backoffSetCount.coerceIn(1, maxTotalSets - 1)

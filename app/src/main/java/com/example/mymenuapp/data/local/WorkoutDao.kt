@@ -40,27 +40,41 @@ data class ExerciseNoteTuple(
 @Dao
 interface WorkoutDao {
 
-    // Efter:
-    // #19 SQL fix: the old query summed EVERY prior same-day workout (SUM over the whole
-    // WHERE-set; the trailing ORDER BY/LIMIT 1 on a scalar aggregate was a no-op), giving
-    // absurd deltas like -24 623 KG. Now sum only the sets of the single most recent
-    // completed workout for this day. No prior workout -> subquery NULL -> SUM NULL.
+    @Transaction
+    suspend fun insertSetAndRenumber(set: SetInput): Long {
+        val newId = insertSetRaw(set)
+        val allSets = getSetsForExerciseDirect(set.plannedExerciseId)
+            .sortedWith(compareBy({ it.setNumber }, { it.id }))
+        val now = System.currentTimeMillis()
+        val updates = mutableListOf<SetInput>()
+        allSets.forEachIndexed { index, s ->
+            val expected = index + 1
+            if (s.setNumber != expected) {
+                updates.add(s.copy(setNumber = expected, updatedAt = now))
+            }
+        }
+        if (updates.isNotEmpty()) {
+            updateSets(updates)
+        }
+        return newId
+    }
+
     @Query("""
-        SELECT SUM(s.volume)
+SELECT SUM(s.volume)
 FROM set_inputs s
 JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
 JOIN planned_workouts pw ON pe.workoutId = pw.id
 WHERE pw.dayId = :dayId
-  AND pw.isCompleted = 1
-  AND s.isCompleted = 1
-  AND pw.scheduledDate = (
-      SELECT MAX(pw2.scheduledDate)
-      FROM planned_workouts pw2
-      WHERE pw2.dayId = :dayId
-        AND pw2.isCompleted = 1
-        AND pw2.scheduledDate < :beforeDate
-  ) AND s.isCompleted = 1
-    """)
+AND pw.isCompleted = 1
+AND s.isCompleted = 1
+AND pw.scheduledDate = (
+    SELECT MAX(pw2.scheduledDate)
+    FROM planned_workouts pw2
+    WHERE pw2.dayId = :dayId
+    AND pw2.isCompleted = 1
+    AND pw2.scheduledDate < :beforeDate
+)
+""")
     suspend fun getPreviousCompletedVolumeForDay(dayId: Long, beforeDate: String): Double?
 
 
@@ -115,6 +129,24 @@ WHERE pw.dayId = :dayId
 
     @Query("DELETE FROM planned_exercises WHERE id = :exerciseId")
     suspend fun deletePlannedExercise(exerciseId: Long)
+
+    @Transaction
+    suspend fun renumberSetsForExercise(plannedExerciseId: Long) {
+        val sets = getSetsForExerciseDirect(plannedExerciseId).sortedBy { it.id }
+        val now = System.currentTimeMillis()
+        val renumbered = sets.mapIndexed { index, set ->
+            val expectedNumber = index + 1
+            if (set.setNumber != expectedNumber) {
+                set.copy(setNumber = expectedNumber, updatedAt = now)
+            } else {
+                set
+            }
+        }
+        val hasChanges = renumbered.zip(sets).any { (new, old) -> new.setNumber != old.setNumber }
+        if (hasChanges) {
+            updateSets(renumbered)
+        }
+    }
 
     // WorkoutDao
     @Query("""

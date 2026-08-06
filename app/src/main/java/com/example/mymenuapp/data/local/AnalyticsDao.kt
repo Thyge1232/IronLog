@@ -43,11 +43,12 @@ AND pe.isDeleted = 0
 
     @Query(
         """
-SELECT scheduledDate, dayType
-FROM planned_workouts
-WHERE dayType IS NOT NULL
-AND scheduledDate BETWEEN :start AND :end
-"""
+    SELECT scheduledDate, dayType
+    FROM planned_workouts
+    WHERE dayType IS NOT NULL
+    AND scheduledDate BETWEEN :start AND :end
+    AND isCompleted = 1
+    """
     )
     suspend fun getCompletedDayTypesInRange(
         start: LocalDate,
@@ -132,24 +133,24 @@ AND scheduledDate BETWEEN :start AND :end
 
     @Query(
         """
-    SELECT 
-        AVG(peak1RM) as recentAvg,
-        AVG(avgRpe) as avgFatigueIndicator,
-        COUNT(*) as sessionCount
+    SELECT
+    AVG(peak1RM) as recentAvg,
+    AVG(avgRpe) as avgFatigueIndicator,
+    COUNT(*) as sessionCount
     FROM (
         SELECT
-    pw.scheduledDate,
-    MAX(s.estimated1RM) as peak1RM,
-    AVG(s.rpe) as avgRpe
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-JOIN planned_workouts pw ON pe.workoutId = pw.id
-WHERE pe.exerciseId = :exerciseId
-AND s.isCompleted = 1
-AND pw.scheduledDate >= :recentStart
-AND pe.isDeleted = 0
-GROUP BY pw.scheduledDate
-    )
+        pw.scheduledDate,
+        MAX(s.estimated1RM) as peak1RM,
+        AVG(s.rpe) as avgRpe
+        FROM set_inputs s
+        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+        JOIN planned_workouts pw ON pe.workoutId = pw.id
+        WHERE pe.exerciseId = :exerciseId
+        AND s.isCompleted = 1
+        AND pw.scheduledDate >= :recentStart
+        AND pe.isDeleted = 0
+        GROUP BY pw.scheduledDate
+    ) AS sub_query
     """
     )
     suspend fun getRecentPerformance(exerciseId: Long, recentStart: LocalDate): StagnationMetrics?
@@ -157,19 +158,19 @@ GROUP BY pw.scheduledDate
     @Query(
         """
     SELECT AVG(peak1RM) as olderAvg
-FROM (
-    SELECT
+    FROM (
+        SELECT
         pw.scheduledDate,
         MAX(s.estimated1RM) as peak1RM
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pe.exerciseId = :exerciseId
-    AND s.isCompleted = 1
-    AND pw.scheduledDate BETWEEN :olderStart AND :olderEnd
-    AND pe.isDeleted = 0
-    GROUP BY pw.scheduledDate
-)
+        FROM set_inputs s
+        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+        JOIN planned_workouts pw ON pe.workoutId = pw.id
+        WHERE pe.exerciseId = :exerciseId
+        AND s.isCompleted = 1
+        AND pw.scheduledDate BETWEEN :olderStart AND :olderEnd
+        AND pe.isDeleted = 0
+        GROUP BY pw.scheduledDate
+    ) AS sub_query
     """
     )
     suspend fun getOlderPerformance(

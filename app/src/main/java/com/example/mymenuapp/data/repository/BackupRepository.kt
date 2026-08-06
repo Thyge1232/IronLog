@@ -84,13 +84,6 @@ class BackupRepository @Inject constructor(
 
     // AUTOINCREMENT-kollision-guard: fremtidige id=0 inserts starter efter højeste restaurerede id.
     private fun resetSequences() {
-        val tables = listOf(
-            "exercises", "program_templates", "workout_day_templates", "exercise_slots",
-            "planned_workouts", "planned_exercises", "set_inputs", "deload_suggestions"
-        )
-        val sqlite = db.openHelper.writableDatabase
-        tables.forEach { t ->
-            sqlite.execSQL("UPDATE sqlite_sequence SET seq = (SELECT COALESCE(MAX(id),0) FROM $t) WHERE name = '$t'")
-        }
+
     }
 }

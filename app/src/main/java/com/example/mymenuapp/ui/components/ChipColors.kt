@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.ChipMinHeight
 
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
@@ -31,6 +34,8 @@ internal fun ironLogChipColors(): SelectableChipColors =
         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
+
+
 
 @Composable
 internal fun IronLogFilterChip(
@@ -55,7 +60,7 @@ internal fun IronLogFilterChip(
                 label()
             }
         },
-        modifier = modifier,
+        modifier = modifier.heightIn(min = ChipMinHeight),
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
@@ -82,7 +87,9 @@ internal fun IronLogRemovableChip(
     IronLogFilterChip(
         selected = true,
         onClick = onRemove,
-        modifier = modifier,
+        // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]);
+        // 48dp min-højde via eksisterende token.
+        modifier = modifier.heightIn(min = ChipMinHeight),
         label = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text = label)
@@ -100,8 +107,17 @@ internal fun IronLogRemovableChip(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Remove $label",
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     )
 }
+
+@Composable
+internal fun ironLogAssistChipOutlineColors(): ChipColors =
+    AssistChipDefaults.assistChipColors(
+        containerColor = Color.Transparent,
+        labelColor = MaterialTheme.colorScheme.primary,
+        leadingIconContentColor = MaterialTheme.colorScheme.primary,
+        trailingIconContentColor = MaterialTheme.colorScheme.primary
+    )

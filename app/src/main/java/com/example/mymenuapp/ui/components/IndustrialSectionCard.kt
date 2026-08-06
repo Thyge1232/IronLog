@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 @Composable
 internal fun IndustrialSectionCard(
     title: String? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.labelSmall,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     onHeaderClick: (() -> Unit)? = null,
@@ -63,7 +65,7 @@ internal fun IndustrialSectionCard(
                 ) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = titleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

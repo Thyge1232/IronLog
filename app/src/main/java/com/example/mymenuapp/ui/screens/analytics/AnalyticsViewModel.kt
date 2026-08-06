@@ -563,11 +563,8 @@ class AnalyticsViewModel @Inject constructor(
                     .sortedByDescending { it.sessionCount }
 
                 val current = _selectedExercise.value
-                val newSelection = when {
-                    current != null && enriched.any { it.id == current } -> current
-                    current != null -> current
-                    else -> enriched.firstOrNull()?.id
-                }
+                val newSelection = current?.takeIf { id -> enriched.any { it.id == id } }
+                    ?: enriched.firstOrNull()?.id
                 if (newSelection != _selectedExercise.value) {
                     _selectedExercise.value = newSelection
                 }

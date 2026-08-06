@@ -43,10 +43,9 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    // #8 (audit): undo for immediate set delete — re-insert the exact row
-    // (original id, REPLACE) and restore per-row setNumber afterwards.
+
     suspend fun restoreSet(set: SetInput): Long = withContext(Dispatchers.IO) {
-        workoutDao.insertSetRaw(set)
+        workoutDao.insertSetAndRenumber(set)
     }
 
     suspend fun updateSetNumber(setId: Long, setNumber: Int) = withContext(Dispatchers.IO) {

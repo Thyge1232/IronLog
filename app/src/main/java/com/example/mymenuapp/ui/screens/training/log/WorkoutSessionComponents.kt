@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -7,9 +8,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +92,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +106,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,6 +150,7 @@ import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.SignalRedOnTint
+import com.example.mymenuapp.ui.theme.TextBlue
 import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -695,21 +704,21 @@ fun UnifiedSetRow(
                         modifier = Modifier
                             .weight(0.14f)
                             .fillMaxHeight()
-                            .pointerInput(isReadOnly, isDeleteMode) {
-                                if (isReadOnly) return@pointerInput
-                                detectTapGestures(
-                                    // #8 (owner): delete er øjeblikkelig; Snackbar
-                                    // UNDO er sikkerhedsnettet. Ingen modal confirm.
-                                    onTap = {
-                                        if (isDeleteMode) onDelete()
-                                    },
-                                    onLongPress = {
-                                        if (isDeleteMode) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onDelete()
-                                        }
-                                    }
-                                )
+                            .combinedClickable(
+                                enabled = !isReadOnly && isDeleteMode,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onDelete() },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onDelete()
+                                }
+                            )
+                            .semantics {
+                                if (isDeleteMode) {
+                                    role = Role.Button
+                                    contentDescription = "Delete set ${set.setNumber}"
+                                }
                             }
                     ) {
                         if (isDeleteMode) {
@@ -813,18 +822,21 @@ fun UnifiedSetRow(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        // #1: 56dp log-target bredde; højde = fillMaxHeight.
                         .width(56.dp)
                         .fillMaxHeight()
-
-                        .pointerInput(isReadOnly, isCompleted) {
-                            if (isReadOnly) return@pointerInput
-                            detectTapGestures(
-                                onTap = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    currentOnToggleCompleted(!currentIsCompleted)
-                                }
-                            )
+                        .clickable(
+                            enabled = !isReadOnly,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                currentOnToggleCompleted(!currentIsCompleted)
+                            }
+                        )
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = if (isCompleted) "Unlog set" else "Log set"
+                            stateDescription = if (isCompleted) "Logged" else "Not logged"
                         }
                 ) {
                     when {
@@ -1252,12 +1264,20 @@ fun SwipeAdjustCell(
         modifier = modifier
             .fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha) else Color.Transparent)
-            .pointerInput(isReadOnly) {
-                if (isReadOnly) return@pointerInput
-                detectTapGestures(
-                    onTap = { currentOnTap() },
-                    onLongPress = { currentOnLongPress?.invoke() }
-                )
+            .combinedClickable(
+                enabled = !isReadOnly,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { currentOnTap() },
+                onLongClick = { currentOnLongPress?.invoke() }
+            )
+            .semantics {
+                role = Role.Button
+                contentDescription = when (adjustType) {
+                    AdjustType.WEIGHT -> "Edit weight, currently $displayText"
+                    AdjustType.REPS -> "Edit reps, currently $displayText"
+                    AdjustType.RPE -> "Edit RPE, currently $displayText"
+                }
             }
             .pointerInput(isCompleted, isReadOnly) {
                 if (isCompleted || isReadOnly) return@pointerInput
@@ -1563,7 +1583,7 @@ fun PostSessionFlashScreen(
             Text(
                 "SESSION REPORT",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = TextBlue, // H2-#4: primary målte ~4,4:1 på background
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
             )
@@ -1587,31 +1607,20 @@ fun PostSessionFlashScreen(
                     if (isNonTestingPhase) "expected this phase" else "none this session"
                 } else null
 
-                val volumeFootnote = remember(summary) {
-                    buildString {
-                        append("all completed sets")
-                        summary.volumeDeltaKg?.let { d ->
-                            val prev = summary.previousSessionTonnage
-                            val ratio = if (prev != null && prev > 0.0) {
-                                summary.totalTonnage / prev
-                            } else 1.0
-                            val caution = when {
-                                ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
-                                ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
-                                else -> ""
-                            }
-                            val sign = if (d >= 0.0) "+" else "−"
-                            append("\n")
-                            append(
-                                "$sign${
-                                    String.format(
-                                        Locale.US,
-                                        "%,d",
-                                        kotlin.math.abs(d).roundToInt()
-                                    )
-                                } KG vs last same workout$caution"
-                            )
-                        }
+                val volumeDeltaText = summary.volumeDeltaKg?.let { d ->
+                    val sign = if (d >= 0.0) "+" else "−"
+                    "$sign${String.format(Locale.US, "%,d", kotlin.math.abs(d).roundToInt())} KG"
+                }
+                val volumeDeltaCaption = remember(summary) {
+                    if (summary.volumeDeltaKg == null) null else buildString {
+                        append("vs last same workout")
+                        val prev = summary.previousSessionTonnage
+                        val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
+                        append(when {
+                            ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
+                            ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
+                            else -> ""
+                        })
                     }
                 }
                 // #8-rest: lifts the headline did not surface (rep-gated in calculator).
@@ -1635,9 +1644,11 @@ fun PostSessionFlashScreen(
                         label = "Volume",
                         value = formatTonnage(summary.totalTonnage),
                         unit = "KG",
-                        footnote = volumeFootnote,
-
-                                contextNote = if (isNonTestingPhase && (summary.volumeDeltaKg ?: 0.0) < 0.0)
+                        footnote = "all completed sets",
+                        deltaText = volumeDeltaText,
+                        deltaPositive = (summary.volumeDeltaKg ?: 0.0) > 0.0,
+                        deltaCaption = volumeDeltaCaption,
+                        contextNote = if (isNonTestingPhase && (summary.volumeDeltaKg ?: 0.0) < 0.0)
                             "Lower volume = expected here"
                         else null,
                         modifier = Modifier.weight(1f).fillMaxHeight()
@@ -1682,14 +1693,13 @@ fun PostSessionFlashScreen(
                     }
 
                     Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = TextBlue,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-
                     if (isNonTestingPhase) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "${activePeriodization?.blockType?.displayName ?: "This phase"} prioritises intensity over top weight — drops vs all-time are expected. This block's best is the fair comparison.",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1756,13 +1766,51 @@ fun PostSessionFlashScreen(
                         }
 
                         // Sekundær sammenligning (all-time i non-testing, block i testing)
+// H1-#1 + H2-#5-fallback: divider + forklarende label gør øvelsesreferencerne
+// entydige uden datamodel-ændring; delta får samme chip-form som øvrige kg-deltaer.
                         if (isNonTestingPhase && summary.topLiftName != null && summary.topLiftDelta != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "All-time: ${summary.topLiftName} ${if (summary.topLiftDelta >= 0) "+" else "−"}${String.format(Locale.US, "%.1f", kotlin.math.abs(summary.topLiftDelta))} kg",
+                                text = if (summary.topLiftName == heroName) "All-time — same lift"
+                                else "For comparison — different lift",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "All-time: ${summary.topLiftName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    color = if (summary.topLiftDelta > 0.0) SignalGreen.copy(alpha = 0.15f)
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = MaterialTheme.shapes.medium
+                                ) {
+                                    Text(
+                                        text = "${if (summary.topLiftDelta >= 0.0) "+" else "−"}${
+                                            String.format(Locale.US, "%.1f", kotlin.math.abs(summary.topLiftDelta))
+                                        } KG",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = DataFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = if (summary.topLiftDelta > 0.0) SignalGreenOnTint
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1770,11 +1818,11 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(activePeriodization.programName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(formatPeriodizationTag(activePeriodization.blockType.displayName, activePeriodization.weekInBlock), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(formatPeriodizationTag(activePeriodization.blockType.displayName, activePeriodization.weekInBlock), style = MaterialTheme.typography.labelSmall, color = TextBlue)
                         Spacer(modifier = Modifier.height(16.dp))
                         if (isLastSessionInWeek) {
                             // #2 (P3): advance is SECONDARY (outlined), never a parallel filled/tonal
@@ -1829,7 +1877,6 @@ fun PostSessionFlashScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            ReportStatusChip(icon = Icons.Default.CheckCircle, text = "Closes the report")
                         }
                     }
 
@@ -1946,22 +1993,23 @@ private fun KpiBlock(
     emphasis: Boolean = false,
     footnote: String? = null,
     contextNote: String? = null,
+    deltaText: String? = null,
+    deltaPositive: Boolean = false,
+    deltaCaption: String? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
         color = if (highlight) SignalGreen.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(
-            width = if (emphasis) 2.dp else 1.dp,
-            color = CardHairline
-        ),
+        border = BorderStroke(width = if (emphasis) 2.dp else 1.dp, color = CardHairline),
         modifier = modifier
     )
     {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        )
+        {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
@@ -1977,7 +2025,7 @@ private fun KpiBlock(
                 }
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium, // H2-#3: min 12sp
                     color = if (highlight) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
@@ -2012,9 +2060,38 @@ private fun KpiBlock(
                     )
                 }
             }
+            // H1-#4: kg-delta i samme container-form som hero-chippen (shapes.medium,
+            // mono tnum). Neutral = surface-fill på surfaceVariant-kortet (kontrast),
+            // positive = success-tint. Aldrig error-farve for forventede fald.
+            if (deltaText != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    color = if (deltaPositive) SignalGreen.copy(alpha = 0.15f)
+                    else MaterialTheme.colorScheme.surface,
+                    border = if (deltaPositive) null
+                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Text(
+                        text = deltaText,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = DataFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (deltaPositive) SignalGreenOnTint
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            if (deltaCaption != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = deltaCaption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
             if (footnote != null) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(text = footnote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                Text(text = footnote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             if (contextNote != null) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -2023,9 +2100,11 @@ private fun KpiBlock(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = contextNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // H2-#2: dekorativt ikon (state-gap besvaret fra kode: ingen
+                    // onClick/contentDescription) -> 24dp visuel signifier, 8dp luft.
+                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = contextNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }
@@ -2049,9 +2128,9 @@ fun PostWorkoutSurveyDialog(
     // markWorkoutCompleteWithSurvey) is already Int?/Int?/Float?, so null flows
     // straight to the DB columns. An empty SegmentedGridRow (no fill) reads as
     // "unanswered"; the first tap turns a scale into a real observation.
-    var sleep by remember { mutableStateOf<Int?>(null) }
-    var stress by remember { mutableStateOf<Int?>(null) }
-    var rpe by remember { mutableStateOf<Float?>(null) }
+    var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
+    var stress by rememberSaveable { mutableStateOf<Int?>(null) }
+    var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
     var showCancelDialog by remember { mutableStateOf(false) }
     if (showCancelDialog) {
         AlertDialog(
@@ -2351,14 +2430,8 @@ private fun ReportStatusChip(icon: ImageVector, text: String) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
-// #3 (audit): RPE Match card with INVERTED hierarchy — the intuitive signal
-// (signed deviation vs plan) is the primary number; the raw match % is demoted
-// to a caption. Status is icon + TEXT in NEUTRAL color (P4 / K21 / K12: an RPE
-// deviation is information, not a progress/regress verdict — coloring it would
-// violate the deviation-neutral SSOT). Tolerance surfaced as text (B2 = EXACT
-// match per AnalyticsCalculator, NOT ±0.5). #6: 2dp neutral CardHairline border
-// (emphasis) so the squint-test isolates this card without a primaryContainer
-// fill (K23: primaryContainer = selectable/active, never "important stat").
+
+
 @Composable
 private fun RpeStatusKpiBlock(
     hasRpeData: Boolean,
@@ -2374,35 +2447,38 @@ private fun RpeStatusKpiBlock(
         deviation > 0f -> { statusLabel = "Over"; statusIcon = Icons.Default.ArrowUpward }
         else -> { statusLabel = "Under"; statusIcon = Icons.Default.ArrowDownward }
     }
-    val deviationText = if (hasRpeData && deviation != null) formatSignedRpeDev(deviation) else "—"
+    val deviationText = when {
+        !hasRpeData || deviation == null -> "—"
+        kotlin.math.abs(deviation) < 0.001f -> "±0.0"
+        else -> formatSignedRpeDev(deviation)
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(2.dp, CardHairline),
+        border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("RPE MATCH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
+            Text("RPE MATCH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(statusLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("RPE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text("RPE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text("vs plan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text(if (hasRpeData) "$matchPercent% match" else "—", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            if (hasRpeData) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Match = exact target RPE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
+            Text(if (hasRpeData) "$matchPercent% match" else "—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

@@ -28,10 +28,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,6 +50,7 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -115,26 +116,24 @@ fun CustomProgressionBottomSheet(
         )
     }
 
-// Efter: app/.../program/create/CustomProgressionBottomSheet.kt
-        // #5i (SSOT v7.8): auto-scroll the selected backoff-intensity chip into view on open /
-        // on selection change, so the chosen value is never hidden behind the right fade-edge.
-        // The fade stays as the intentional "more" signifier (U2 / K22); this only guarantees
-        // the SELECTED chip is visible. onGloballyPositioned records each chip's content-x and
-        // the row's visible width; we center the selection via the scroll state. Stable APIs
-        // only (no uncertain BringIntoView wiring) → compiles, and degrades to a no-op if the
-        // layout never reports (e.g. backoffSetCount == 0 hides the row).
-        val backoffScrollState = rememberScrollState()
-        val backoffChipBounds = remember { mutableStateMapOf<Float, Pair<Float, Float>>() }
-        var backoffRowWidthPx by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(strategy.backoffPercentage, backoffRowWidthPx) {
-            if (backoffRowWidthPx <= 0f) return@LaunchedEffect
-            val bounds = backoffChipBounds[strategy.backoffPercentage] ?: return@LaunchedEffect
-            val (left, right) = bounds
-            val target = ((left + right) / 2f - backoffRowWidthPx / 2f)
-                .coerceAtLeast(0f)
-                .roundToInt()
-            backoffScrollState.scrollTo(target)
-        }
+    val backoffScrollState = rememberScrollState()
+    val backoffChipBounds = remember { mutableStateMapOf<Float, Pair<Float, Float>>() }
+    var backoffRowWidthPx by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(strategy.backoffPercentage) {
+        // Vent på at row width er kendt (onGloballyPositioned kan ikke være kaldt endnu)
+        snapshotFlow { backoffRowWidthPx }
+            .first { it > 0f }
+        // Vent på at chip bounds er kendt for den valgte procent
+        snapshotFlow { backoffChipBounds[strategy.backoffPercentage] }
+            .first { it != null }
+        val bounds = backoffChipBounds[strategy.backoffPercentage] ?: return@LaunchedEffect
+        val (left, right) = bounds
+        val target = ((left + right) / 2f - backoffRowWidthPx / 2f)
+            .coerceAtLeast(0f)
+            .roundToInt()
+        backoffScrollState.scrollTo(target)
+    }
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             containerColor = MaterialTheme.colorScheme.surface

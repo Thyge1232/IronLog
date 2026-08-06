@@ -3,8 +3,8 @@ package com.example.mymenuapp.ui.screens.analytics
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -64,11 +64,13 @@ data class ExerciseWithSetsManual(
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
-    data class CopyAndOpenGemini(val prompt: String) : ExportEvent() // ✅ Gemini event tilføjet
-    data class ShowInfo(val message: String) : ExportEvent()   // #3
+    data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
+    data class ShowInfo(val message: String) : ExportEvent()
+    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent() // A#2: Tilføjet for undo Snackbar
 }
 
 data class AiExportUiState(
+    val lastExportDestination: String? = null,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val muscleTargets: Map<MuscleGroup, Int> = emptyMap(),
     val baselineTargets: Map<MuscleGroup, Int> = emptyMap(),
@@ -111,6 +113,11 @@ class AiExportViewModel @Inject constructor(
 
 
     init {
+        viewModelScope.launch {
+            userPrefsRepository.lastExportDestination.collect { dest ->
+                _uiState.update { it.copy(lastExportDestination = dest) }
+            }
+        }
         viewModelScope.launch {
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
@@ -175,11 +182,23 @@ class AiExportViewModel @Inject constructor(
     fun onExerciseToggled(id: Long, selected: Boolean) {
         val currentIds = _uiState.value.config.strengthTrendExerciseIds.toMutableSet()
         if (selected) currentIds.add(id) else currentIds.remove(id)
-
         updateConfig { it.copy(strengthTrendExerciseIds = currentIds) }
-
-        // Fire-and-forget persistens
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(currentIds) }
+        if (!selected) {
+            val name = _uiState.value.availableExercises.firstOrNull { it.id == id }?.name
+                ?: _uiState.value.orphanExerciseNames[id]
+                ?: "Exercise"
+            _events.tryEmit(ExportEvent.ShowUndo("Removed $name", id))
+        }
+    }
+
+    // A#2: undo genskaber exercise; display-order er derived (known + orphans sorted),
+// så positionen gendannes deterministisk. Preview regenereres via updateConfig.
+    fun restoreExercise(id: Long) = onExerciseToggled(id, true)
+
+    // A#3: persistér sidst brugte export-destination.
+    fun recordExportDestination(destination: String) {
+        viewModelScope.launch { userPrefsRepository.saveLastExportDestination(destination) }
     }
 
     fun selectActiveExercises() {
@@ -348,7 +367,7 @@ class AiExportViewModel @Inject constructor(
                     AiReportEngine.ActiveProgramContext(
                         name = program.name,
                         blockType = BlockType.fromString(program.blockType),
-                        week = program.currentWeek,
+                        week = program.weekInBlock.coerceAtLeast(1), // FIX BUG-005: Brug weekInBlock til scaling
                         scheme = program.progressionScheme ?: " ",
                         splitDescription = splitDesc,
                         programId = program.id,
@@ -393,13 +412,13 @@ class AiExportViewModel @Inject constructor(
 
 
 
+    // I generateCsvToFile funktionen:
     private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(Dispatchers.IO) {
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
         val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
             .associate { it.id to it.name }
-        // RPE adherence per workout via the promptEngine SSOT (EXACT-match semantics).
-        // Repeated on every set-row of a workout — same convention as sleep/stress/sessionRPE.
+
         val adherenceByWorkout: Map<Long, Int?> = allRows
             .groupBy { it.workoutId }
             .mapValues { (_, rows) ->
@@ -410,13 +429,23 @@ class AiExportViewModel @Inject constructor(
                     }
                 promptEngine.computeRpeAdherence(samples)?.percent
             }
+
         val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
             writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock,note\n")
-        }
 
+            // FIX BUG-001: Skriv faktiske datarækker
+            allRows.forEach { row ->
+                writer.write(buildCsvLine(row, nameMap, adherenceByWorkout))
+            }
+        }
         csvFile
     }
+
+// I loadData funktionen (ActiveProgramContext oprettelse):
+// FØR: week = program.currentWeek
+// EFTER:
+
     private fun buildCsvLine(
         row: WorkoutExerciseSetJoin,
         nameMap: Map<Long, String>,

@@ -127,7 +127,7 @@ class EditExerciseViewModel @Inject constructor(
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
                 if (currentExerciseId == -1L) currentExerciseId = savedId
-                _uiState.update { it.copy(isSaved = true) }
+                _uiState.update { it.copy(isSaved = true, isDirty = false) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { _uiState.update { it.copy(errorMessage = "Failed to save: ${e.message}") } }
             finally { _uiState.update { it.copy(isSaving = false) } }

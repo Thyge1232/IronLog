@@ -2,6 +2,7 @@ package com.example.mymenuapp.nav
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
@@ -45,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +68,8 @@ import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderVi
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.TextBlue
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.util.Locale
@@ -97,6 +102,9 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val onTimerSkip = remember(logViewModel) {
         { logViewModel?.timerManager?.skipTimer() ?: Unit }
+    }
+    val onTimerPreset = remember(logViewModel) {
+        { seconds: Int -> logViewModel?.startRestTimer(seconds) ?: Unit }
     }
     val onFinishClick = remember(logViewModel) {
         { logViewModel?.openSurvey() ?: Unit }
@@ -142,6 +150,14 @@ fun IronLogScaffold(navController: NavHostController) {
     var showTopBarMenu by remember { mutableStateOf(false) }
     var showEditConfirm by remember { mutableStateOf(false) }
     var showDeleteWorkoutConfirm by remember { mutableStateOf(false) }
+    val restDurationFlow = remember(logViewModel) {
+        logViewModel?.uiMetaFlow
+            ?.map { it.restTimerDuration }
+            ?.distinctUntilChanged()
+            ?: flowOf(180)
+    }
+    val restTimerDuration by restDurationFlow.collectAsStateWithLifecycle(initialValue = 180)
+
     if (showEditConfirm) {
         AlertDialog(
             onDismissRequest = { showEditConfirm = false },
@@ -210,6 +226,8 @@ fun IronLogScaffold(navController: NavHostController) {
                 CompactIndustrialTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
+                    subtitleColor = TextBlue,   // H2-#4: TextBlueLight #1E40AF ≈7,4:1 på surface (lys),
+                    // TextBlueDark #93C5FD i mørk theme – theme-aware token.
                     actions = {
                         Box {
                             IconButton(
@@ -341,6 +359,8 @@ fun IronLogScaffold(navController: NavHostController) {
                 AnimatedVisibility(visible = timerBarVisible) {
                     RestTimerBar(
                         secondsRemaining = timerState.secondsRemaining,
+                        selectedDuration = restTimerDuration,
+                        onPresetSelected = onTimerPreset,
                         onSub30 = { logViewModel?.timerManager?.addTime(-30) ?: Unit },
                         onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
@@ -423,6 +443,8 @@ fun IronLogScaffold(navController: NavHostController) {
 @Composable
 private fun RestTimerBar(
     secondsRemaining: Int,
+    selectedDuration: Int,
+    onPresetSelected: (Int) -> Unit,
     onSub30: () -> Unit,
     onAdd30: () -> Unit,
     onSkip: () -> Unit,
@@ -433,58 +455,116 @@ private fun RestTimerBar(
     val ss = secondsRemaining % 60
     val timeText = String.format(Locale.US, "%d:%02d", mm, ss)
 
+    // A+B (owner): selectable rest intervals. A preset resets the running timer
+    // to that duration AND remembers it as the default for the next logged set.
+    // restTimerDuration lives in the ViewModel only — no persistence.
+    val presets = remember { listOf(60, 90, 120, 180, 240) }
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SecondaryActionHeight)
-                .padding(horizontal = ScreenPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Timer,
-                contentDescription = "Rest timer",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SecondaryActionHeight)
+                    .padding(horizontal = ScreenPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Timer,
+                    contentDescription = "Rest timer",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.widthIn(min = 52.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                CompactTimerButton(
+                    label = "−30",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSub30()
+                    }
+                )
+                CompactTimerButton(
+                    label = "+30",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onAdd30()
+                    }
+                )
+                CompactTimerButton(
+                    label = "Skip",
+                    secondary = true,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSkip()
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                presets.forEach { preset ->
+                    TimerPresetChip(
+                        label = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
+                        selected = selectedDuration == preset,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPresetSelected(preset)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerPresetChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.height(SecondaryActionHeight)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        ) {
             Text(
-                text = timeText,
-                style = MaterialTheme.typography.titleMedium.copy(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.widthIn(min = 52.dp)
-            )
-            Spacer(Modifier.weight(1f))
-            // Owner override (compact): ±30s = 48dp height (was audit §1 56dp). 48dp is the
-            // WCAG-2.2-enhanced / K14 system floor, so touch-targets stay conformant while
-            // the bar collapses to a single line. Named override, not a silent K14 change.
-            CompactTimerButton(
-                label = "−30",
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSub30()
-                }
-            )
-            CompactTimerButton(
-                label = "+30",
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onAdd30()
-                }
-            )
-            CompactTimerButton(
-                label = "Skip",
-                secondary = true,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSkip()
-                }
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

@@ -47,12 +47,10 @@ class TimerManager @Inject constructor(
     init {
         scope.launch {
             val savedDeadline = userPrefsRepository.getTimerDeadline().first()
-            if (savedDeadline != null && savedDeadline > System.currentTimeMillis()) {
-                val remainingMs = savedDeadline - System.currentTimeMillis()
+            if (savedDeadline != null && savedDeadline > SystemClock.elapsedRealtime()) {
+                val remainingMs = savedDeadline - SystemClock.elapsedRealtime()
                 val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
-
-                val realtimeDeadline = SystemClock.elapsedRealtime() + remainingMs
-                deadlineElapsedMs.set(realtimeDeadline)
+                deadlineElapsedMs.set(savedDeadline)
                 _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
             } else if (savedDeadline != null) {
                 userPrefsRepository.clearTimerDeadline()
@@ -64,10 +62,8 @@ class TimerManager @Inject constructor(
         val newRealtimeDeadline = SystemClock.elapsedRealtime() + seconds * 1000L
         deadlineElapsedMs.set(newRealtimeDeadline)
         _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
-
-        val wallClockDeadline = System.currentTimeMillis() + seconds * 1000L
         scope.launch {
-            userPrefsRepository.saveTimerDeadline(wallClockDeadline)
+            userPrefsRepository.saveTimerDeadline(newRealtimeDeadline)
         }
     }
 
@@ -93,10 +89,8 @@ class TimerManager @Inject constructor(
             secondsRemaining = newRemaining,
             isRunning = true
         )
-
-        val newWallClockDeadline = System.currentTimeMillis() + newRemaining * 1000L
         scope.launch {
-            userPrefsRepository.saveTimerDeadline(newWallClockDeadline)
+            userPrefsRepository.saveTimerDeadline(deadlineElapsedMs.get())
         }
     }
 
