@@ -298,6 +298,29 @@ val ControlBorderDark = MediumGray     // #9CA3AF ≈ 6:1 mod dark surfaceVarian
 val ControlBorder: Color
     @Composable
     get() = if (isSystemInDarkTheme()) ControlBorderDark else ControlBorderLight
+
+// P-08: neutral, HØJ-kontrast handlingsflade til den næstvigtigste handling på en
+// skærm ("Create Program"), der skal skille sig ud fra baggrunden UDEN at blive
+// et andet solidt blåt element (P-03.2 / K23: kun ét solidt primary pr. skærm).
+// Ingen ny hue: begge flader er eksisterende grå vals fra denne fil.
+//   light: Graphite  #374151 mod background #E9ECF0 = 8,70:1 (AC1 ≥3:1)
+//          PureWhite #FFFFFF mod Graphite          = 10,31:1 (AC2 ≥4,5:1)
+//   dark:  LightGray #D1D5DB mod background #0F0F0F = 13,01:1
+//          Charcoal  #111827 mod LightGray          = 12,04:1
+// Hvorfor ikke M3-rollen `secondary`/`onSecondary`: den er Graphite i light, men
+// GraphiteLight (#4B5563) i dark, og den måler kun 2,53:1 mod dark background —
+// altså under AC1's 3:1. Rollen kan derfor ikke bære dette krav i begge temaer,
+// og et tema-bevidst par (samme mønster som ControlBorder/CardHairline ovenfor)
+// er den mindste løsning der holder.
+val NeutralActionContainerLight = Graphite      // #374151
+val NeutralActionContainerDark = LightGray      // #D1D5DB
+val NeutralActionContainer: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) NeutralActionContainerDark else NeutralActionContainerLight
+val NeutralActionContent: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) Charcoal else PureWhite
+
 val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
 val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)
 val FatigueThreshold3: Color

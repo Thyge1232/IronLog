@@ -62,14 +62,20 @@ import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.theme.NeutralActionContainer
+import com.example.mymenuapp.ui.theme.NeutralActionContent
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private fun formatRecency(lastTrainedDate: LocalDate?): String {
-    if (lastTrainedDate == null) return "Not started yet"
+// P-07: null-datoen har ikke længere en tekst. Den bar kun fraværet af data og
+// blev gentaget på fem rækker i træk; returnerer nu null, så kaldstedet kan
+// udelade linjen helt frem for at rendere en pladsholder. Returtypen er
+// String? netop for at "Not started yet" ikke overlever som død streng.
+private fun formatRecency(lastTrainedDate: LocalDate?): String? {
+    if (lastTrainedDate == null) return null
     val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
     return when {
         days <= 0L -> "Trained today"
@@ -211,8 +217,15 @@ fun TrainingProgramListScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                 },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                // P-08: knappen stod i primaryContainer (#DBEAFE) på background
+                // (#E9ECF0) — 1,19:1 flade mod baggrund, langt under AC1's 3:1.
+                // Nu et tema-bevidst NEUTRALT grå-par (se Theme.kt for målingerne):
+                // 8,70:1 flade/baggrund og 10,31:1 label/flade i light. Den bliver
+                // dermed tydelig uden at blive solid blå, så "Continue" forbliver
+                // skærmens eneste solide primary (AC3 / P-03.2). Position og
+                // størrelse er urørt — den bliver i tommelzonen nederst til højre.
+                containerColor = NeutralActionContainer,
+                contentColor = NeutralActionContent,
                 modifier = Modifier.height(SecondaryActionHeight)
             )
         }
@@ -277,9 +290,20 @@ fun TrainingProgramListScreen(
                     }
                     stickyHeader(key = "inactive_header") {
                         // P-05: samme neutralisering som ACTIVE ovenfor.
+                        // P-04: "ARCHIVE" beskrev ikke sit indhold — fem af seks
+                        // rækker var aldrig kørt, og "archive" læses som kasseret.
+                        // "INACTIVE" er komplementet til "ACTIVE" ovenfor og dækker
+                        // både aldrig-kørte og fravalgte programmer.
+                        // BEVIDST UDEN antal: `count`-parameteren findes på
+                        // komponenten, men den renderer et RowCountBadge i
+                        // primaryContainer/onPrimaryContainer — altså blå,
+                        // ikke-interaktiv tekst i selve sektionsoverskriften.
+                        // Det er præcis det FIX-P05-A forbyder ("blå må ikke bære
+                        // ikke-interaktiv TEKST"), så antallet må ikke sættes på
+                        // igen via `count`. Rækketællingen aflæses af listen selv.
                         IronLogGroupHeader(
                             uppercaseLabel = true,
-                            title = "ARCHIVE",
+                            title = "INACTIVE",
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -488,8 +512,19 @@ fun ProgramRow(
             }
         }
         RowSubtitle(structure)
+        // P-07: rækker uden træningshistorik får slet ingen status-linje — den
+        // frigjorte plads bliver til en kortere række, ikke til ekstra luft
+        // (Column'ens spacedBy(2.dp) forsvinder sammen med barnet). Rækker MED
+        // historik beholder deres recency uændret.
+        // FIX-P01-A holder: gulvet er `heightIn(min = ProgramRowMinHeight)` INDE i
+        // IronLogRow, og `height(IntrinsicSize.Min)` udenom spørger den samme
+        // kæde om dens minimum-intrinsic-højde — den er nu max(64dp, 46dp) = 64dp
+        // i stedet for max(64dp, 68dp) = 68dp. Rækken bliver altså 4dp lavere,
+        // men maxHeight er stadig BUNDET, så ⋮-ankerets fillMaxHeight() måler
+        // stadig hele rækken og menuen åbner stadig under dens underkant.
         val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
-        RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
-
+        if (recency != null) {
+            RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
+        }
     }
 }
