@@ -1,0 +1,284 @@
+package com.example.mymenuapp.ui.screens.training.log
+
+import android.content.Context
+import com.example.mymenuapp.data.repository.AnalyticsRepository
+import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.ProgramRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferences
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * Covers the numpad / active-input path — the "tired brain" data entry that the whole
+ * app is designed around. These functions operate purely on the active-input state, so
+ * they are exercisable without standing up the full page cache (which requires a live DB).
+ */
+class WorkoutSessionViewModelTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
+    private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
+    private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
+    private val programRepository = mockk<ProgramRepository>(relaxed = true)
+    private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
+    private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
+    private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
+    private val timerManager = mockk<TimerManager>(relaxed = true)
+    private val context = mockk<Context>(relaxed = true)
+
+    private lateinit var viewModel: WorkoutSessionViewModel
+
+    @Before
+    fun setUp() {
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(
+                startDate = null,
+                nextWorkoutIndex = 0,
+                hasSeenAiDisclaimer = false,
+                barbellWeight = 20.0
+            )
+        )
+        every { userPrefsRepository.getSessionStart() } returns flowOf(null)
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
+        every { timerManager.timerState } returns MutableStateFlow(com.example.mymenuapp.domain.TimerState())
+        coEvery { loggingRepository.getNextScheduledDayId() } returns null
+
+        viewModel = WorkoutSessionViewModel(
+            loggingRepository, userPrefsRepository, trainingProgramRepository,
+            exerciseRepository, programRepository, targetRepository, analyticsRepository,
+            workoutRepository, timerManager, Json { ignoreUnknownKeys = true }, context,
+            testDispatcher, testDispatcher, testDispatcher
+        )
+    }
+
+    private fun activateWeightInput(initialValue: String = "100") {
+        viewModel.setActiveInput(1L, 10L, AdjustType.WEIGHT, initialValue)
+    }
+
+    // ── setting / clearing the active input ─────────────────────────
+
+    @Test
+    fun `activating an input records the target and defaults the weight increment to 2·5kg`() {
+        // No page cache is loaded, so there is no exercise template to read a preferred
+        // increment from — it must fall back rather than crash or read as zero.
+        viewModel.setActiveInput(exerciseId = 1L, setId = 10L, type = AdjustType.WEIGHT, initialValue = "100")
+
+        val input = viewModel.activeInput.value!!
+        assertEquals(1L, input.exerciseId)
+        assertEquals(10L, input.setId)
+        assertEquals(AdjustType.WEIGHT, input.type)
+        assertEquals("100", input.currentValue)
+        assertEquals(2.5, input.weightIncrement, 0.0)
+        assertTrue(input.isFirstKeystroke)
+    }
+
+    @Test
+    fun `clearing the active input drops it entirely`() {
+        activateWeightInput()
+
+        viewModel.clearActiveInput()
+
+        assertNull(viewModel.activeInput.value)
+    }
+
+    // ── numpad keystrokes ───────────────────────────────────────────
+
+    @Test
+    fun `the first keystroke REPLACES the prefilled value rather than appending to it`() {
+        // This is the core tired-brain affordance: tapping a set showing 100kg and typing
+        // "8" must mean 8, not 1008.
+        activateWeightInput("100")
+
+        viewModel.onNumpadKeyPress("8")
+
+        assertEquals("8", viewModel.activeInput.value!!.currentValue)
+        assertFalse(viewModel.activeInput.value!!.isFirstKeystroke)
+    }
+
+    @Test
+    fun `subsequent keystrokes append`() {
+        activateWeightInput("100")
+
+        viewModel.onNumpadKeyPress("8")
+        viewModel.onNumpadKeyPress("5")
+
+        assertEquals("85", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `a second decimal point is rejected instead of producing an unparseable value`() {
+        activateWeightInput("100")
+        viewModel.onNumpadKeyPress("8")
+        viewModel.onNumpadKeyPress(".")
+        viewModel.onNumpadKeyPress("5")
+
+        viewModel.onNumpadKeyPress(".")
+
+        assertEquals("8.5", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `a leading decimal point is allowed as the first keystroke`() {
+        activateWeightInput("100")
+
+        viewModel.onNumpadKeyPress(".")
+
+        assertEquals(".", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `keystrokes with no active input are ignored`() {
+        viewModel.onNumpadKeyPress("5")
+
+        assertNull(viewModel.activeInput.value)
+    }
+
+    // ── backspace ───────────────────────────────────────────────────
+
+    @Test
+    fun `backspace removes the last character`() {
+        activateWeightInput("100")
+        viewModel.onNumpadKeyPress("8")
+        viewModel.onNumpadKeyPress("5")
+
+        viewModel.onNumpadBackspace()
+
+        assertEquals("8", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `backspacing to empty re-arms the first-keystroke replace behaviour`() {
+        // Otherwise the next digit would append to an empty string but leave the field in
+        // "already typing" mode, which matters if the user then backs out and retypes.
+        activateWeightInput("100")
+        viewModel.onNumpadKeyPress("8")
+
+        viewModel.onNumpadBackspace()
+
+        val input = viewModel.activeInput.value!!
+        assertEquals("", input.currentValue)
+        assertTrue(input.isFirstKeystroke)
+    }
+
+    @Test
+    fun `backspace on an already-empty value is a no-op`() {
+        viewModel.setActiveInput(1L, 10L, AdjustType.WEIGHT, "")
+
+        viewModel.onNumpadBackspace()
+
+        assertEquals("", viewModel.activeInput.value!!.currentValue)
+    }
+
+    // ── context +/- stepping ────────────────────────────────────────
+
+    @Test
+    fun `weight steps by the increment`() {
+        activateWeightInput("100")
+
+        viewModel.onContextAdd()
+
+        assertEquals("102.5", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `reps step by whole numbers and render without a decimal`() {
+        viewModel.setActiveInput(1L, 10L, AdjustType.REPS, "8")
+
+        viewModel.onContextAdd()
+
+        assertEquals("9", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `RPE steps by the 0·5 domain convention`() {
+        viewModel.setActiveInput(1L, 10L, AdjustType.RPE, "8")
+
+        viewModel.onContextAdd()
+
+        assertEquals("8.5", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `stepping down subtracts the same increment`() {
+        activateWeightInput("100")
+
+        viewModel.onContextSub()
+
+        assertEquals("97.5", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `stepping below zero clamps at zero rather than going negative`() {
+        activateWeightInput("1")
+
+        viewModel.onContextSub()
+
+        assertEquals("0", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `a whole-number weight renders without a trailing decimal`() {
+        activateWeightInput("97.5")
+
+        viewModel.onContextAdd()
+
+        assertEquals("100", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
+    fun `stepping marks the value as typed, so the next keystroke appends instead of replacing`() {
+        activateWeightInput("100")
+
+        viewModel.onContextAdd()
+
+        assertFalse(viewModel.activeInput.value!!.isFirstKeystroke)
+    }
+
+    @Test
+    fun `stepping with no active input does nothing`() {
+        viewModel.onContextAdd()
+        viewModel.onContextSub()
+
+        assertNull(viewModel.activeInput.value)
+    }
+
+    // ── commit ──────────────────────────────────────────────────────
+
+    @Test
+    fun `committing always clears the active input, even when the page is not cached`() {
+        // Guards against the numpad staying stuck open if the commit target has gone away.
+        activateWeightInput("100")
+
+        viewModel.commitActiveInput(LocalDate.of(2026, 1, 1))
+
+        assertNull(viewModel.activeInput.value)
+    }
+}
