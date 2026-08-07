@@ -139,6 +139,14 @@ interface ProgramDao {
     @Query("DELETE FROM program_templates WHERE id = :programId")
     suspend fun deleteProgramById(programId: Long)
 
+    // P-13: målrettet navne-opdatering frem for getProgramById + @Update. En
+    // read-modify-write ville skulle læse hele rækken og skrive den tilbage,
+    // hvilket overskriver felter som en anden skriver (isActive, weekInBlock)
+    // kan have ændret imellem læsning og skrivning. Ingen skemaændring, altså
+    // ingen migration.
+    @Query("UPDATE program_templates SET name = :name WHERE id = :programId")
+    suspend fun renameProgram(programId: Long, name: String)
+
     @Transaction
     suspend fun activateProgram(programId: Long) {
         clearAllActive()

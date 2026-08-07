@@ -200,10 +200,22 @@ kontroller under en flade, mens den samme verbum-etiket står fuldt læselig
 15dp derfra. Gestalt closure gør de klippede knapper til visuel støj snarere
 end til information.
 
-**Ønsket tilstand**
-Menufladen må ikke efterlade delvist synlige, afklippede kontroller. Enten
-dæmpes/dækkes det underliggende indhold entydigt (scrim), eller også
+**Ønsket tilstand — PRÆCISERET ved REVIEW af Trin B-PLAN**
+Menufladen må ikke efterlade fragmenter der stadig aflæses som selvstændige
+kontroller. Kravet er PERCEPTUELT, ikke geometrisk: overlappet må gerne
+bestå, hvis det overlappede indhold entydigt er trådt tilbage til grund.
+Enten dæmpes det underliggende indhold (scrim), eller også
 placeres/dimensioneres fladen så den ikke halverer en knap.
+
+**Hvorfor perceptuelt og ikke geometrisk.** Skadesmodellen i "Analyse"
+ovenfor er figur/grund, ikke overlap: en halv kontrol er støj, fordi øjet
+forsøger at lukke den (Gestalt closure) og fejler. Et fragment der er trådt
+tilbage til grund, forsøger øjet ikke at lukke. Et geometrisk krav ville
+desuden være uopfyldeligt inden for `DropdownMenu`: Activate-knapperne fylder
+x 578–889 px, og menuen hænger fra ⋮ i højre kant, så enhver brugbar
+menubredde skærer knapkolonnen. Kun en menu smallere end 69dp ville undgå
+det. Et geometrisk krav ville altså tvinge et komponentskifte for et
+polish-ID — uproportionalt.
 
 **Afhængighed — OMSKREVET ved REVIEW af Trin A**
 Den tidligere ordlyd ("løses billigst SAMMEN med P-12: den halverede
@@ -214,18 +226,47 @@ punkter og dermed omtrent sin nuværende højde. Der kommer ingen gratis
 halvering. FIX-P02-A skal derfor løses på egne præmisser — som et
 placerings-/scrim-problem, ikke som et biprodukt af P-12.
 
-**Acceptkriterier — udvidet**
+**Acceptkriterier — OMSKREVET ved REVIEW af Trin B-PLAN**
 
-1. Screenshot med åben menu viser ingen delvist afklippet knap-etiket.
-2. Ophavsrækken er stadig udækket (P-01.2 uændret).
-3. **[NY]** Intet delvist dækket element efterlader et synligt fragment med
-   ≥3:1 kontrast mod sin baggrund. Dækkes "+ Create Program", skal den enten
-   være helt dækket, helt synlig, eller ligge under en scrim der bringer
-   fragmentet under 3:1. En 11dp grafitstribe uden etiket opfylder ingen af
-   delene.
-4. **[NY]** Verificeres på MINDST TO ankre: en række midt i listen og den
-   nederste inaktive række. ID'et er ankerafhængigt, og ét screenshot har to
-   gange nu skjult det aktuelle symptom.
+Den tidligere AC1 ("viser ingen delvist afklippet knap-etiket") er ophævet.
+Den var geometrisk formuleret, modsagde ID'ets egen "Ønsket tilstand", som
+udtrykkeligt tilbød scrim, og modsagde den tidligere AC3, som udtrykkeligt
+tilbød scrim. Tre steder i samme ID, to læsninger. Erstattet af:
+
+1. **Figur/grund.** Intet delvist dækket element må efterlade et fragment
+   der aflæses som en selvstændig kontrol. Operationaliseret: fragmentets
+   kontrast mod sin UMIDDELBARE OMGIVELSE — rækkefladen for en knap,
+   sidefladen for FAB'en — målt **<3:1 i BEGGE temaer**. Geometrisk overlap
+   er tilladt. Figur-status er ikke.
+2. **Intern læsbarhed er IKKE et kriterium.** At ordet "Acti" stadig kan
+   læses inde i et nedtonet fragment er tilladt og forventet. At kræve
+   fragmentets interne kontrast under 3:1 ville kræve alpha ≥0,55 og gøre
+   skærmen næsten sort bag en rækkemenu — modal-vægt for en dropdown, og
+   selvstændigt et Von Restorff-brud. Dette er den præcise grænse builders
+   spørgsmål handlede om; den ligger her.
+3. Ophavsrækken er stadig udækket OG **udæmpet** (P-01.2 uændret). Scrimmen
+   må ikke røre den — det er dens markering.
+4. Scrimmens egen kant må ikke falde midt i et element, og må ikke skabe
+   synlig banding i tomme områder. Verificeres på screenshot, ikke i kode.
+5. Verificeres på MINDST TO ankre: en række midt i listen og den nederste
+   inaktive række. ID'et er ankerafhængigt, og ét screenshot har to gange nu
+   skjult det aktuelle symptom.
+6. Verificeres i BEGGE temaer, jf. den stående regel fra FIX-P08-B.
+
+**Målte grænseværdier — brug disse, genberegn dem ikke**
+
+Sort scrim, sRGB-blanding, målt på de leverede screenshots. Alle tal er
+fragment mod umiddelbar omgivelse:
+
+| alpha | Light kant/række | Light FAB/bg | Dark kant/række | Dark FAB/bg |
+|---|---|---|---|---|
+| 0,00 | 4,36 | 4,08 | 5,21 | 3,96 |
+| 0,40 | **3,12 FEJLER** | 2,97 | 2,45 | 2,04 |
+| 0,45 | 2,90 | 2,74 | 2,23 | 1,89 |
+| 0,50 | 2,64 | 2,54 | 2,00 | 1,73 |
+
+FAB-tallene forudsætter FIX-P08-B (#6B7280). Derfor skal FIX-P08-B ligge
+FØR denne fix, som allerede specificeret i Trin B's rækkefølge.
 
 ---
 
@@ -976,6 +1017,12 @@ Card, SearchBar. Altså langt ud over MY PROGRAMS.
 begge schemes, bygget af den eksisterende neutrale grå vals, så de danner en
 monoton lysheds-trappe. Ingen ny farve opfindes.
 
+**[TILFØJET ved REVIEW af Trin B-PLAN]** `scrim` er ligeledes usat og falder
+tilbage på M3-baseline. Baseline er her ren sort og dermed harmløs, så det er
+ikke en defekt på linje med ovenstående — men rollen skal sættes eksplicit i
+samme omgang, så ingen fremtidig komponent bygger på en fallback ingen har
+auditeret. FIX-P02-A's scrim skal indtil da bruge sort direkte, ikke rollen.
+
 **Do not**
 
 - Ret det IKKE ved at sætte `surfaceContainer` for sig og lade de øvrige
@@ -1221,6 +1268,68 @@ label. Kørt om som arealmiddel fejler AC3 i BEGGE temaer. Se FIX-P08-B.
 
 Bevaret her frem for slettet, fordi den var bindende i én runde og forklarer
 hvorfor Trin A blev meldt kode-komplet med kun ét evidenspunkt udestående.
+
+---
+
+# REVIEW-AFGØRELSER — Trin B (PLAN)
+
+Truffet på builders PLAN for Trin B, før implementering. De afgør
+fortolkningsspørgsmål, ikke resultater.
+
+## FIX-P02-B — scrim godkendt som løsningsvej; AC1 omskrevet
+
+Builders fortolkning er **korrekt**, og ID'et bliver i Trin B. En scrim
+opfylder AC1. Skadesmodellen er figur/grund, ikke geometri — se den
+præciserede "Ønsket tilstand" og de omskrevne acceptkriterier under
+FIX-P02-A.
+
+Builders tre arkitektur-begrundelser for pr.-element-scrim frem for
+fuldskærms-scrim er efterprøvet fra disk og holder alle tre: FAB'en ligger i
+`floatingActionButton`-slotten (`TrainingProgramListScreen.kt:199`), altså
+uden for content; bottom nav ejes af `IronLogScaffold.kt:357`, en ydre
+scaffold; og en fuldskærms-scrim ville dæmpe ophavsrækken og dermed bryde
+P-01.2. Pr.-element er den rigtige mekanik.
+
+**Alpha 0,50 med gulv 0,45 er korrekt — men builder målte det forkerte
+element.** Builder beregnede FAB-fragmentet. Det bindende element er
+**Activate-knappens kant mod sin rækkeflade i LIGHT**, som er det dårligst
+dæmpede fragment i hele opsætningen. Målt: 0,40 giver 3,12 og FEJLER; 0,45
+giver 2,90 og passerer med 3 % margen; 0,50 giver 2,64. FAB'en er
+tværtimod det BEDST dæmpede fragment (2,54 light / 1,73 dark). Gulvet på
+0,45 er altså reelt et gulv, og strammere end builder vidste. Sænk det ikke.
+
+**Scrim-farven skal sættes eksplicit til sort — læn den ikke på
+`colorScheme.scrim`.** Builder har ret i at M3-baseline for `scrim` er ren
+sort og dermed ufarlig, i modsætning til P-14's `surfaceContainer`. Men at
+bygge på en rolle, der ikke er sat i skemaerne, er præcis det mønster P-14
+dokumenterer som en fejlkilde. `scrim` er tilføjet P-14's liste over roller,
+der skal sættes eksplicit.
+
+**FAB-skjul under åben menu: AFVIST.** Se begrundelsen i FIX-P02-C.
+
+## FIX-P02-C — FAB-skjul afvist
+
+Builders supplerende forslag om at skjule "+ Create Program" mens menuen er
+åben tages IKKE med. Fem grunde:
+
+- Det er redundant. FAB-fragmentet er efter scrim det bedst dæmpede element
+  på skærmen (2,54 light / 1,73 dark mod grænsen 3:1). Det er ikke problemet.
+- Det løser ikke AC1. De afklippede Activate-knapper ved ankre midt i listen
+  er uberørte — builder skriver det selv.
+- To mekanismer for ét problem. Det er nøjagtig den redundans jeg afviste i
+  P-12; afgørelsen skal være konsistent med sig selv.
+- Motion uden årsag. Persona-reglen om reduced motion gælder: et element
+  nederst til højre forsvinder, fordi løfteren åbnede en menu på række tre.
+  Gulf of Evaluation — virkningen har ingen synlig forbindelse til
+  handlingen.
+- Ankerinkonsistens. Skal det være forudsigeligt, må det ske ubetinget, også
+  ved ankre hvor menuen slet ikke er i nærheden af FAB'en.
+
+Genåbnes kun hvis FAB-fragmentet mod forventning måler ≥3:1 efter scrim.
+
+---
+
+# REVIEW-AFGØRELSER — Trin A (fortsat)
 
 ## FIX-P08-B — AC3 fejler i begge temaer; fladen dæmpes
 

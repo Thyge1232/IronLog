@@ -252,3 +252,183 @@ To af de fem ID'er ændrer INGEN kode:
   JetBrains Mono, og "Activate" står derfor stadig i to skrifter på
   screenshot 12. Det er en KENDT, allokeret defekt (P-10), ikke en
   forglemmelse i Trin A.
+
+---
+
+# Review evidence needed — TRIN B (P-13, P-12, FIX-P08-B)
+
+Skærm: MY PROGRAMS (`TrainingProgramListScreen`).
+
+**FIX-P02-A er IKKE med i denne runde.** Den afventer en fortolkningsafgørelse
+fra reviewer og skal måles på den flade FIX-P08-B efterlader, altså efter denne
+runde. Menufladen overlapper derfor stadig indholdet under sit anker præcis som
+beskrevet i FIX-P02-A — det er bevidst, ikke en regression. Menuen har dog
+ændret højde (Activate ud, Rename ind → uændret punktantal), så HVAD den dækker
+kan have flyttet sig marginalt.
+
+**Filnavns-konvention.** Reviewer noterede i handoffet at tidligere afsnit her
+skrev `programs-list-…` mens filerne på disk hedder `programs-liste-…`, og at
+det krævede `programs-menu-efter-fase3.png` derfor aldrig blev fundet. Dette
+afsnit bruger **`programs-liste-…`**, altså den konvention der faktisk er på
+disk. Retter man den anden vej, skal screenshot 7–12 omdøbes med.
+
+**Dark er ikke valgfrit.** Stående regel efter FIX-P08-B: denne skærms
+kontrast-AC'er verificeres i BEGGE temaer.
+
+## Påkrævede screenshots
+
+13. `programs-liste-efter-trinb.png`
+    Hele listen, LUKKET menu, **light mode**. Hoved-evidens for FIX-P08-B.
+    Skal vise: "+ Create Program" står nu på en MIDDEL grå flade (#6B7280),
+    ikke den mørke grafit fra Trin A. Alt andet på listen er uændret.
+
+14. `programs-liste-dark-efter-trinb.png`
+    Samme billede i **dark mode**. FIX-P08-B AC4 kræver begge temaer, og det
+    var dark der afslørede fejlen: FAB'en var 2,63–2,78× tungere end
+    "Continue". Bemærk at FAB'en i dark ikke længere er LYS på mørk bund —
+    polaritetsvendingen var en del af årsagen.
+
+15. `programs-menu-inaktiv-efter-trinb.png`
+    Menu åben på en INAKTIV række **midt i listen** (fx "Bro Split"), light.
+    Hoved-evidens for P-12 og P-13. Skal vise, i denne rækkefølge:
+    programnavn som overskrift → divider → **Rename** med blyant-ikon →
+    24dp-gruppeskel → **Delete** rød med papirkurv. Der må **intet
+    Activate-punkt** være.
+
+16. `programs-menu-aktiv-efter-trinb.png`
+    Menu åben på den AKTIVE række ("Upper/Lower Bench"), light.
+    P-12 AC4 + P-13 AC2: menuen skal være IDENTISK opbygget med screenshot 15
+    — overskrift, divider, Rename, gruppeskel, Delete. Før Trin B manglede den
+    aktive rækkes menu både Activate og gruppeskellet; nu er de to rækketypers
+    menuer ens. Sammenlign de to screenshots direkte.
+
+17. `programs-rename-dialog-efter-trinb.png`
+    Rename-dialogen, åbnet fra ⋮ → Rename på en navngiven række.
+    Skal vise: titel "Rename Program" (konstaterende, ikke spørgende), ÉT
+    OutlinedTextField forudfyldt med det nuværende navn, navnet **markeret**
+    (så ét tastetryk overskriver), tastaturet fremme, og knapperne
+    CANCEL + RENAME. RENAME er `primary`, ikke rød.
+
+18. `programs-rename-dialog-tom-efter-trinb.png`
+    Samme dialog efter at feltet er ryddet (eller kun indeholder mellemrum).
+    Skal vise at RENAME-knappen er **deaktiveret** — constraint frem for
+    fejlbesked. Der må ikke vises en fejltekst.
+
+19. `programs-liste-omdoebt-efter-trinb.png`
+    Listen umiddelbart efter en gennemført omdøbning, LUKKET menu.
+    P-13 AC4: navnet er ændret i rækken, og `ProgramBuilderScreen` har ikke
+    været åbnet undervejs. Scroll-positionen skal være den samme som før
+    dialogen. Tag den helst på en række midt i listen, så scroll kan aflæses.
+
+20. `programs-menu-deuteranopi-efter-trinb.png`
+    Deuteranopi-simulering af screenshot 15.
+    P-13 AC6 + P-02.3: Rename og Delete skal stadig kunne skelnes på ikonet
+    alene (blyant mod papirkurv), ikke kun på farve.
+
+## Målinger reviewer skal foretage
+
+### FIX-P08-B
+
+- **AC1**: FAB-fladen mod background målt ≥3:1 i BEGGE temaer.
+  Forventet **4,08:1** light (#6B7280 mod #E9ECF0) og **3,97:1** dark
+  (#6B7280 mod #0F0F0F). Før: 8,70:1 / 13,01:1.
+- **AC2**: label mod flade målt ≥4,5:1 i begge temaer. Forventet **4,83:1**
+  (PureWhite på #6B7280). Bemærk fælden: `OffWhite` #F3F4F6 måler kun 4,39:1
+  på denne flade og ville fejle — labelen er eksplicit `PureWhite`, også i
+  dark, hvor `onSurface` netop er OffWhite.
+- **AC3**: squint-test som **arealmiddel** over elementets fodaftryk minus
+  lokal baggrundsring, ved r=12/24/40 px. FAB'ens delta må ikke overstige
+  Continues med mere end 20 % i noget tema ved nogen radius. Handoffets
+  simulering forudsagde: light vipper til Continue (1,10–1,12× i Continues
+  favør), dark falder fra 2,7× til 1,07–1,17×. Måles på screenshot 13 og 14.
+- **Ingen ny hue**: `SlateGray` #6B7280 er gray-500, den manglende sprosse
+  mellem `MediumGray` #9CA3AF (gray-400) og `GraphiteLight` #4B5563
+  (gray-600) på den vals paletten allerede bruger.
+- **Note om kollapset**: `NeutralActionContainerLight`/`-Dark` og den
+  `isSystemInDarkTheme()`-baserede getter er **slettet**. Begge tokens er nu
+  plain `val`s med én værdi i begge temaer, fordi #6B7280 bærer AC1 og AC2 i
+  begge på én gang. Blast radius er ét kaldsted (FAB'en); ingen anden fil
+  refererer tokenparret.
+
+### P-12
+
+- **AC1**: screenshot 15 viser overskrift + Rename + Delete og **intet**
+  Activate-punkt.
+- **AC2**: rækkens egen Activate-knap udløser stadig bekræftelsesdialogen med
+  programnavn. Verificeres ved et faktisk tryk, ikke på screenshot —
+  `onActivate` er bevaret på `ProgramRow`, og dialogen er urørt.
+- **AC3**: P-02.1 (≥16dp mellem den konstruktive og den destruktive gruppe,
+  implementeret som 12dp+12dp = 24dp), P-02.2 (punkthøjde ≥48dp) og P-02.3
+  (papirkurv-ikon) genmåles på screenshot 15. Gruppeskellet adskiller nu
+  Rename fra Delete i stedet for Activate fra Delete — det er igen et reelt
+  skel mellem konstruktiv og destruktiv.
+- **AC4**: screenshot 16 — den aktive rækkes menu viser også Rename.
+- **Implementationsnote**: `HorizontalDivider(padding vertical = 12.dp)` er
+  FLYTTET UD af den fjernede `if (!isActive)`-blok. Den var før betinget og
+  fandtes derfor kun på inaktive rækker; nu står den altid mellem Rename og
+  Delete. Det er derfor de to menuer er blevet identiske.
+
+### P-13
+
+- **AC1**: Rename er menuens ØVERSTE punkt, med ikon, over gruppeskellet;
+  Delete er stadig sidst, rød, med papirkurv. Screenshot 15.
+- **AC2**: samme på den aktive række. Screenshot 16.
+- **AC3**: dialogen har ét tekstfelt, forudfyldt, med bekræft + annullér.
+  Screenshot 17.
+- **AC4**: navnet er ændret i listen uden at `ProgramBuilderScreen` har været
+  åbnet. Screenshot 19. Rækkeklik → åbn program er UÆNDRET; Rename er en
+  tilføjelse, ikke en erstatning.
+- **AC5**: Rename-punktets højde målt ≥48dp (implementeret som
+  `heightIn(min = 48.dp)`, samme gulv som Delete), og afstanden til
+  Delete-gruppen målt ≥16dp.
+- **AC6**: deuteranopi — blyant mod papirkurv. Screenshot 20. Rename-ikonet
+  er tintet `onSurface`, aldrig `error`; det er den samme dobbeltkodning og
+  samme 18dp-glyph som det fjernede Activate-punkt havde.
+- **Skyggerisiko fra handoffet, skal tjekkes**: et nyt navn ændrer rækkens
+  titelbredde og kan udløse ombrud. Omdøb i screenshot 19 til et navn der er
+  langt nok til to linjer, og genmål mod P-11's AC1 (rækken må ikke overstige
+  den aktive rækkes højde).
+- **Navnet ét sted og alle steder** (regressionstjek-punktet tilføjet efter
+  P-13): efter en omdøbning skal det nye navn stå i rækken, i menuens
+  overskrift, i delete-dialogen, i activate-dialogen og i begge
+  `contentDescription`-strenge. Alle fem læser samme `summary.program.name`
+  fra state, som opdateres af Room-flow'et — men det skal ses, ikke antages.
+
+## Regressionstjek — beskyttede ID'er
+
+- **FIX-P01-A**: kæden `height(IntrinsicSize.Min)` + `heightIn(min)` +
+  `fillMaxHeight()` på ⋮-ankeret er **urørt**. Menuen ligger stadig inde i den
+  samme `Box`. Verificér på screenshot 15 og 16: menuen åbner stadig UNDER
+  ophavsrækkens underkant, og ⋮ sidder stadig lodret centreret.
+- **P-01**: menuens programnavn-overskrift og ophavsrækkens tonale
+  `Focused`-markering er urørte. `menuExpanded` er stadig lokal state i
+  `ProgramRow` — den er bevidst IKKE hoistet i denne runde; det hører til
+  FIX-P02-A.
+- **P-03**: rækkens Activate-knap, dens 48dp og dens `contentDescription` er
+  urørte.
+- **P-05**: `labelColor = onSurface` på begge sektionsoverskrifter.
+- **P-04**: overskriften hedder stadig "INACTIVE", stadig uden antal.
+- **P-07**: `formatRecency` returnerer stadig `String?`, og ingen
+  "Not started yet"-linjer må dukke op igen.
+- **P-02 AC2/AC3**: begge menupunkter ≥48dp og Delete med papirkurv.
+- Den aktive rækkes accent-bar, bottom nav, og rækkeklik → åbn program:
+  uændrede.
+
+## Verifikation kørt af builder
+
+`./gradlew testDebugUnitTest assembleDebug` i én invokation: **BUILD
+SUCCESSFUL**, 316 tests, 0 failures, 0 errors, 0 skipped. Heraf 5 nye i
+`TrainingProgramListViewModelTest` (dialog-triaden, trim+persist, den
+defensive blank-guard, og uændret-navn-springer-skrivningen over).
+
+## Ude af scope — ret det ikke
+
+- **FIX-P02-A**: menufladen dækker stadig indholdet under sit anker, og
+  "+ Create Program" kan stadig blive delvist afklippet. Fragmentets kontrast
+  er dog faldet fra 8,70:1 til 4,08:1 som bivirkning af FIX-P08-B — det er
+  stadig over ID'ets 3:1-grænse, så det **løser den ikke**. Egen opgave.
+- **FASE 5 (P-09, P-10, P-14)**: menufladen er stadig M3's lilla
+  baseline-`surfaceContainer` (#F3EDF7) på screenshot 15/16, og
+  delete-dialogen stadig #ECE6F0. Det er P-14, kendt og allokeret. Brug
+  IKKE denne rundes menu-screenshots som bevis for eller imod P-14.
+  `IronLogSecondaryButton`s mono-label (P-10) er ligeledes urørt.

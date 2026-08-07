@@ -20,7 +20,11 @@ data class TrainingProgramListUiState(
     val programs: List<ProgramSummary> = emptyList(),
     val isLoading: Boolean = false,
     val showDeleteConfirmForId: Long? = null,
-    val showActivateConfirmForId: Long? = null
+    val showActivateConfirmForId: Long? = null,
+    // P-13: samme mønster som de to ovenfor — dialogen ejes af state, ikke af
+    // rækken. Selve tekstfeltets indhold hører derimod i dialog-composablen:
+    // det er transient redigeringstilstand, ikke skærmtilstand.
+    val showRenameForId: Long? = null
 )
 
 sealed class TrainingProgramListEffect {
@@ -122,6 +126,39 @@ class TrainingProgramListViewModel @Inject constructor(
             is TrainingProgramListEvent.OnDismissDeleteDialog -> {
                 _uiState.update { it.copy(showDeleteConfirmForId = null) }
             }
+            is TrainingProgramListEvent.OnRequestRenameProgram -> {
+                _uiState.update { it.copy(showRenameForId = event.programId) }
+            }
+            is TrainingProgramListEvent.OnConfirmRenameProgram -> {
+                val newName = event.newName.trim()
+                val currentName = _uiState.value.programs
+                    .find { it.program.id == event.programId }
+                    ?.program?.name
+
+                // Defensiv guard: dialogens confirm-knap er allerede disabled ved
+                // tomt/kun-whitespace navn, men invarianten "et program kan ikke få
+                // tomt navn" må ikke afhænge af UI'et. Uændret navn efter trim er
+                // ikke en fejl — det er bare ingen ændring, og en skrivning til
+                // disk for den ville kun bruge en transaktion på ingenting.
+                if (newName.isBlank() || newName == currentName) {
+                    _uiState.update { it.copy(showRenameForId = null) }
+                    return
+                }
+
+                _uiState.update { it.copy(showRenameForId = null) }
+                viewModelScope.launch {
+                    try {
+                        repository.renameProgram(event.programId, newName)
+                    } catch (e: Exception) {
+                        _effect.send(TrainingProgramListEffect.ShowError(
+                            "Failed to rename program. Check storage."
+                        ))
+                    }
+                }
+            }
+            is TrainingProgramListEvent.OnDismissRenameDialog -> {
+                _uiState.update { it.copy(showRenameForId = null) }
+            }
         }
     }
 }
@@ -134,4 +171,7 @@ sealed class TrainingProgramListEvent {
     data class OnRequestDeleteProgram(val programId: Long) : TrainingProgramListEvent()
     data class OnConfirmDeleteProgram(val programId: Long) : TrainingProgramListEvent()
     object OnDismissDeleteDialog : TrainingProgramListEvent()
+    data class OnRequestRenameProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnConfirmRenameProgram(val programId: Long, val newName: String) : TrainingProgramListEvent()
+    object OnDismissRenameDialog : TrainingProgramListEvent()
 }

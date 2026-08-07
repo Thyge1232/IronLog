@@ -62,6 +62,10 @@ val OffWhite = Color(0xFFF3F4F6)
 val SurfaceVariantLight = Color(0xFFF3F4F6)
 val LightGray = Color(0xFFD1D5DB)
 val MediumGray = Color(0xFF9CA3AF)
+// FIX-P08-B: gray-500 — den manglende sprosse mellem MediumGray (gray-400) og
+// GraphiteLight/DarkGray (gray-600) på den Tailwind-grå vals paletten allerede
+// bruger. Ingen ny hue; en udfyldt sprosse i en eksisterende vals.
+val SlateGray = Color(0xFF6B7280)
 val DarkGray = Color(0xFF4B5563)
 val Charcoal = Color(0xFF111827)
 val SurfaceLight = Color(0xFFFFFFFF)
@@ -299,27 +303,31 @@ val ControlBorder: Color
     @Composable
     get() = if (isSystemInDarkTheme()) ControlBorderDark else ControlBorderLight
 
-// P-08: neutral, HØJ-kontrast handlingsflade til den næstvigtigste handling på en
-// skærm ("Create Program"), der skal skille sig ud fra baggrunden UDEN at blive
-// et andet solidt blåt element (P-03.2 / K23: kun ét solidt primary pr. skærm).
-// Ingen ny hue: begge flader er eksisterende grå vals fra denne fil.
-//   light: Graphite  #374151 mod background #E9ECF0 = 8,70:1 (AC1 ≥3:1)
-//          PureWhite #FFFFFF mod Graphite          = 10,31:1 (AC2 ≥4,5:1)
-//   dark:  LightGray #D1D5DB mod background #0F0F0F = 13,01:1
-//          Charcoal  #111827 mod LightGray          = 12,04:1
-// Hvorfor ikke M3-rollen `secondary`/`onSecondary`: den er Graphite i light, men
-// GraphiteLight (#4B5563) i dark, og den måler kun 2,53:1 mod dark background —
-// altså under AC1's 3:1. Rollen kan derfor ikke bære dette krav i begge temaer,
-// og et tema-bevidst par (samme mønster som ControlBorder/CardHairline ovenfor)
-// er den mindste løsning der holder.
-val NeutralActionContainerLight = Graphite      // #374151
-val NeutralActionContainerDark = LightGray      // #D1D5DB
-val NeutralActionContainer: Color
-    @Composable
-    get() = if (isSystemInDarkTheme()) NeutralActionContainerDark else NeutralActionContainerLight
-val NeutralActionContent: Color
-    @Composable
-    get() = if (isSystemInDarkTheme()) Charcoal else PureWhite
+// P-08: neutral handlingsflade til den næstvigtigste handling på en skærm
+// ("Create Program"), der skal skille sig ud fra baggrunden UDEN at blive et
+// andet solidt blåt element (P-03.2 / K23: kun ét solidt primary pr. skærm).
+//
+// FIX-P08-B: værdien er DÆMPET fra det tema-bevidste Graphite/LightGray-par til
+// én enkelt gray-500. Det gamle par overopfyldte AC1's gulv på 3:1 med 8,70:1
+// (light) og 13,01:1 (dark), og præcis det overskud betalte P-08 AC3: målt som
+// arealmiddel over elementets fodaftryk var FAB'en skærmens tungeste element i
+// BEGGE temaer (1,07–1,09× i light, 2,63–2,78× i dark), ikke "Continue".
+//
+// SlateGray rammer begge krav i begge temaer med ÉN værdi, og gør dermed både
+// splittet og `isSystemInDarkTheme()`-getteren overflødig:
+//   light: SlateGray #6B7280 mod background #E9ECF0 = 4,08:1 (AC1 ≥3:1)
+//   dark:  SlateGray #6B7280 mod background #0F0F0F = 3,97:1 (AC1 ≥3:1)
+//   label: PureWhite #FFFFFF mod SlateGray          = 4,83:1 (AC2 ≥4,5:1)
+//
+// To fælder, begge målt:
+//   - Labelen SKAL være PureWhite. `OffWhite` (#F3F4F6) måler kun 4,39:1 på
+//     denne flade og FEJLER AC2 — og i dark er `onSurface` netop OffWhite.
+//   - Gå ikke til gray-600 #4B5563 for at vinde AC3 tydeligere: den måler
+//     2,54:1 mod dark background og fejler AC1.
+// Derfor heller ikke M3-rollen `secondary`/`onSecondary`: den er Graphite i
+// light, men GraphiteLight (#4B5563) i dark = 2,53:1, altså samme fejl.
+val NeutralActionContainer = SlateGray    // #6B7280
+val NeutralActionContent = PureWhite      // #FFFFFF
 
 val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
 val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)

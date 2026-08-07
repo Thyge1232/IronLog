@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -13,9 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -28,6 +32,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -42,11 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -173,6 +183,26 @@ fun TrainingProgramListScreen(
         )
     }
 
+    // P-13: omdøbning kostede før en fuld navigation til ProgramBuilderScreen —
+    // appens tungeste skærm — for en ét-felts opgave. Dialogen holder løfteren
+    // på listen og på samme scroll-position. Navnet slås op på samme måde som
+    // de to dialoger ovenfor; ingen ny mekanisme.
+    val renameId = uiState.showRenameForId
+    if (renameId != null) {
+        val currentName = uiState.programs
+            .find { it.program.id == renameId }
+            ?.program?.name ?: ""
+        RenameProgramDialog(
+            currentName = currentName,
+            onDismiss = { viewModel.onEvent(TrainingProgramListEvent.OnDismissRenameDialog) },
+            onConfirm = { newName ->
+                viewModel.onEvent(
+                    TrainingProgramListEvent.OnConfirmRenameProgram(renameId, newName)
+                )
+            }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
@@ -219,11 +249,15 @@ fun TrainingProgramListScreen(
                 },
                 // P-08: knappen stod i primaryContainer (#DBEAFE) på background
                 // (#E9ECF0) — 1,19:1 flade mod baggrund, langt under AC1's 3:1.
-                // Nu et tema-bevidst NEUTRALT grå-par (se Theme.kt for målingerne):
-                // 8,70:1 flade/baggrund og 10,31:1 label/flade i light. Den bliver
-                // dermed tydelig uden at blive solid blå, så "Continue" forbliver
-                // skærmens eneste solide primary (AC3 / P-03.2). Position og
-                // størrelse er urørt — den bliver i tommelzonen nederst til højre.
+                // FIX-P08-B: det tema-bevidste grå-par der afløste den, ramte
+                // 8,70:1/13,01:1 og overopfyldte dermed AC1's gulv så meget at
+                // FAB'en blev skærmens TUNGESTE element i begge temaer — AC3
+                // fejlede. Nu ét enkelt gray-500 (se Theme.kt for målingerne):
+                // 4,08:1 light / 3,97:1 dark flade mod baggrund, 4,83:1 label mod
+                // flade. Stadig tydelig, stadig ikke solid blå, men ikke længere
+                // tungere end "Continue", som forbliver skærmens eneste solide
+                // primary (AC3 / P-03.2). Position og størrelse er urørt — den
+                // bliver i tommelzonen nederst til højre.
                 containerColor = NeutralActionContainer,
                 contentColor = NeutralActionContent,
                 modifier = Modifier.height(SecondaryActionHeight)
@@ -268,6 +302,11 @@ fun TrainingProgramListScreen(
                             onActivate = {
                                 viewModel.onEvent(
                                     TrainingProgramListEvent.OnActivateProgram(summary.program.id)
+                                )
+                            },
+                            onRename = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
                                 )
                             },
                             onDelete = {
@@ -323,6 +362,11 @@ fun TrainingProgramListScreen(
                                     TrainingProgramListEvent.OnActivateProgram(summary.program.id)
                                 )
                             },
+                            onRename = {
+                                viewModel.onEvent(
+                                    TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
+                                )
+                            },
                             onDelete = {
                                 viewModel.onEvent(
                                     TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
@@ -337,6 +381,92 @@ fun TrainingProgramListScreen(
     }
 }
 
+/**
+ * P-13: Rename-dialogen. Følger de to eksisterende AlertDialogs på skærmen —
+ * titel i Bold, TextButton med versal label, "CANCEL" som dismiss.
+ *
+ * Confirm-knappen er `primary`, ikke `error`: Rename er ikke destruktiv, og
+ * titlen er konstaterende ("Rename Program"), ikke et spørgsmål som de to
+ * bekræftelsesdialoger — der SPØRGES ikke om lov, der redigeres.
+ *
+ * Tekstfeltets tilstand (TextFieldValue, markering, fokus) bor her og ikke i
+ * ViewModel'en: det er transient redigeringstilstand, som forsvinder med
+ * dialogen. ViewModel'en ejer kun HVILKET program der omdøbes.
+ */
+@Composable
+private fun RenameProgramDialog(
+    currentName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+    // TextFieldValue frem for String: markeringen er en del af værdien, og
+    // selection = hele navnet betyder at ét tastetryk overskriver det (spec:
+    // "forudfyldt med det nuværende navn og markeret"). Med en ren String kan
+    // markeringen ikke sættes.
+    var fieldValue by remember(currentName) {
+        mutableStateOf(
+            TextFieldValue(
+                text = currentName,
+                selection = TextRange(0, currentName.length)
+            )
+        )
+    }
+    // Constraint frem for fejlbesked (Norman): knappen er død ved tomt eller
+    // kun-whitespace navn i stedet for at fejle bagefter. ViewModel'en holder
+    // den samme invariant uafhængigt af denne knap.
+    val canConfirm = fieldValue.text.isNotBlank()
+
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename Program", fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = fieldValue,
+                onValueChange = { fieldValue = it },
+                // Et programnavn er én linje; Done frem for et newline, så
+                // tastaturets bekræft-tast gør det samme som knappen og
+                // dialogen kan lukkes enhåndigt uden at flytte tommelen.
+                singleLine = true,
+                label = { Text("Program name") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = { if (canConfirm) onConfirm(fieldValue.text) }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(fieldValue.text) },
+                enabled = canConfirm
+            ) {
+                Text(
+                    "RENAME",
+                    // Farven følger enabled-tilstanden manuelt, fordi den er sat
+                    // eksplicit på Text'en (samme mønster som DELETE/ACTIVATE
+                    // ovenfor) og derfor ikke arver TextButton's disabled-farve.
+                    color = if (canConfirm) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CANCEL")
+            }
+        }
+    )
+}
+
 // P-01: rækkehøjden er delt mellem IronLogRow og ⋮-ankeret, så menuen hænger
 // fast på hele rækken og ikke kun på ikonets egne 48dp. Bemærk: dette er
 // rækkens MINIMUM (IronLogRow bruger heightIn), ikke dens højde — ankeret må
@@ -348,6 +478,7 @@ fun ProgramRow(
     summary: ProgramSummary,
     onEdit: () -> Unit,
     onActivate: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit,
     onStartWorkout: (Long) -> Unit
 ) {
@@ -377,9 +508,10 @@ fun ProgramRow(
             // #1: ACTIVE → skærmens eneste solide primary (north star). 56dp =
             // PrimaryActionHeight (K14). P-03: ARCHIVE har nu en SYNLIG sekundær
             // Activate — outlined/tonal, 48dp (SecondaryActionHeight), aldrig solid
-            // blå, så Continue forbliver skærmens eneste solide primary. Activate
-            // bliver desuden liggende i ⋮-menuen; knappen er en genvej, ikke en
-            // flytning (menuens confirm-dialog er stadig slip-beskyttelsen).
+            // blå, så Continue forbliver skærmens eneste solide primary.
+            // P-12: knappen er efter Trin B den ENESTE vej til Activate — menuens
+            // duplikat er fjernet. Bekræftelsesdialogen ligger på denne vej og er
+            // uændret; den er stadig slip-beskyttelsen.
             if (summary.program.isActive) {
                 Button(
                     onClick = {
@@ -454,27 +586,43 @@ fun ProgramRow(
                     // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
                     RowMenuHeader(summary.program.name)
                     HorizontalDivider()
-                    if (!summary.program.isActive) {
-                        DropdownMenuItem(
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            text = { Text("Activate") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onActivate()
-                            }
-                        )
-                        // P-02: 12dp over + 12dp under = 24dp luft mellem den
-                        // konstruktive og den destruktive gruppe.
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                    }
+                    // P-12: menuens Activate er FJERNET. Den var funktionelt
+                    // identisk med rækkens egen Activate-knap ~15dp derfra —
+                    // samme onActivate, samme bekræftelsesdialog, altid samtidig
+                    // synlige. Der fandtes ingen tilstand hvor menuens vej var
+                    // den eneste. Rækkens knap og dens dialog er urørte.
+                    // P-13: Rename overtager pladsen som menuens konstruktive
+                    // punkt — på BÅDE aktive og inaktive rækker, derfor uden
+                    // isActive-betingelse. Det er nu grunden til at menuen
+                    // overhovedet findes: den har et selvstændigt, ikke-
+                    // destruktivt formål frem for ren redundans.
+                    DropdownMenuItem(
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        text = { Text("Rename") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Edit,
+                                null,
+                                // onSurface, ALDRIG error: Rename hører ikke til
+                                // den destruktive gruppe. Samme dobbeltkodning
+                                // (ikon + tekst) og samme 18dp-glyph som det
+                                // Activate-punkt der er fjernet ovenfor, så
+                                // punktet kan skelnes fra Delete uden farvesyn.
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onRename()
+                        }
+                    )
+                    // P-02: 12dp over + 12dp under = 24dp luft mellem den
+                    // konstruktive og den destruktive gruppe. Flyttet UD af den
+                    // fjernede isActive-blok, så skellet nu altid står mellem
+                    // Rename og Delete — menuen er dermed identisk på begge
+                    // rækketyper. P-02 AC1 adskiller igen noget reelt.
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                     DropdownMenuItem(
                         // P-02: eksplicit gulv, så begge punkter er lige høje og
                         // ≥48dp-kravet overlever en M3-opgradering.

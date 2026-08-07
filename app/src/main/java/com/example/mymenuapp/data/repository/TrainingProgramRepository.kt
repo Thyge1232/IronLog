@@ -41,6 +41,13 @@ class TrainingProgramRepository @Inject constructor(
         programDao.deleteProgramById(programId)
     }
 
+    // P-13: samme stil som activateProgram/deleteProgram ovenfor — Room kører
+    // selv suspend-DAO-kald af sin egen executor, så der wrappes ikke i
+    // withContext her. Navnet er trimmet af kaldstedet.
+    suspend fun renameProgram(programId: Long, name: String) {
+        programDao.renameProgram(programId, name)
+    }
+
 
     suspend fun getExercise(exerciseId: Long): Exercise? =
         withContext(ioDispatcher) {
