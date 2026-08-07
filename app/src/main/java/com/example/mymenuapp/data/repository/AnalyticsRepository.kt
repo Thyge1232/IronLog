@@ -34,10 +34,15 @@ data class PeriodComparison(
     val currentVolume: Double,
     val previousVolume: Double,
     val volumeChange: Float,
-    val frequencyChange: Float,
     val intensityChange: Float,
     val oneRMChange: Float,
-    val stagnationLevel: StagnationStatus
+    val stagnationLevel: StagnationStatus,
+    /**
+     * False when the previous period holds no sessions to compare against. Every change field
+     * above is 0f in that case — calculatePercentChange returns 0 for a zero denominator — so
+     * without this flag "no baseline" and "no change" are the same number on screen.
+     */
+    val hasPreviousBaseline: Boolean
 )
 
 enum class StagnationStatus {
@@ -53,8 +58,13 @@ data class MuscleVolumeStats(
     val muscleGroup: MuscleGroup,
     val hardSets: Int,
     val totalSets: Int,
-    val volume: Double,
-    val max1RM: Double?
+    /**
+     * Tonnage attributed to this muscle. A set counts in FULL for every primary muscle it
+     * trains, so these deliberately sum to more than the session's actual tonnage — a bench
+     * press set is real work for both chest and triceps. Used only to rank the heatmap rows;
+     * do not surface it as a volume figure without deciding what it should mean first.
+     */
+    val volume: Double
 )
 
 
@@ -65,6 +75,13 @@ class AnalyticsRepository @Inject constructor(
 ) {
 
     private companion object {
+        /**
+         * The day the pre-existing training history was imported from another app. Rows before
+         * it were never "completed" in this app's sense, so queries that require isCompleted
+         * exempt them. One business rule — it used to be spelled out at three call sites.
+         */
+        val IMPORT_CUTOFF: LocalDate = LocalDate.of(2026, 4, 23)
+
         const val PROGRESSING_1RM_THRESHOLD = 2.5f
         const val REGRESSING_1RM_THRESHOLD = -5f
         const val SLOWING_1RM_THRESHOLD = -2.5f
@@ -72,20 +89,30 @@ class AnalyticsRepository @Inject constructor(
         const val REGRESSING_VOLUME_THRESHOLD = -10f
         const val SLOWING_VOLUME_THRESHOLD = -5f
     }
+    /**
+     * @param expectVolumeDrop true when the lifter is in a deload block. A deload IS a large
+     *   planned volume drop, and the volume thresholds below fire on volume ALONE — so without
+     *   this the app diagnosed a deload as a regression and recommended a deload. When set, the
+     *   volume signal is neutralised entirely (it must not read as progress either) and the
+     *   verdict rests on the strength trend, which is the thing a deload is not supposed to
+     *   damage.
+     */
     private fun evaluateStagnationStatus(
         volumeChange: Float,
         oneRMChange: Float,
         currentWorkouts: Int,
-        previousWorkouts: Int
+        previousWorkouts: Int,
+        expectVolumeDrop: Boolean = false
     ): StagnationStatus {
         if (previousWorkouts == 0 && currentWorkouts == 0) return StagnationStatus.NO_DATA
         if (previousWorkouts == 0 || currentWorkouts == 0) return StagnationStatus.INSUFFICIENT_DATA
+        val volumeSignal = if (expectVolumeDrop) 0f else volumeChange
         return when {
-            volumeChange < REGRESSING_VOLUME_THRESHOLD || oneRMChange < REGRESSING_1RM_THRESHOLD
+            volumeSignal < REGRESSING_VOLUME_THRESHOLD || oneRMChange < REGRESSING_1RM_THRESHOLD
                 -> StagnationStatus.REGRESSING
-            volumeChange < SLOWING_VOLUME_THRESHOLD || oneRMChange < SLOWING_1RM_THRESHOLD
+            volumeSignal < SLOWING_VOLUME_THRESHOLD || oneRMChange < SLOWING_1RM_THRESHOLD
                 -> StagnationStatus.SLOWING
-            volumeChange > PROGRESSING_VOLUME_THRESHOLD || oneRMChange > PROGRESSING_1RM_THRESHOLD
+            volumeSignal > PROGRESSING_VOLUME_THRESHOLD || oneRMChange > PROGRESSING_1RM_THRESHOLD
                 -> StagnationStatus.PROGRESSING
             else -> StagnationStatus.PLATEAU
         }
@@ -100,7 +127,7 @@ class AnalyticsRepository @Inject constructor(
     }
     fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {
         val endDate = LocalDate.now()
-        val importDateCutoff = LocalDate.of(2026, 4, 23)
+        val importDateCutoff = IMPORT_CUTOFF
 
         return if (weeks >= 52) {
             analyticsDao.getMonthlyVolumeTrends(startDate, endDate, exerciseId, importDateCutoff)
@@ -115,7 +142,7 @@ class AnalyticsRepository @Inject constructor(
         val rows = analyticsDao.getWorkoutDataDirect(
             start = start,
             end = end,
-            legacyCutoff = LocalDate.of(2026, 4, 23)
+            legacyCutoff = IMPORT_CUTOFF
         )
         val workoutMap = mutableMapOf<Long, WorkoutAggregate>()
         val exerciseMap = mutableMapOf<String, ExerciseAggregate>()
@@ -205,7 +232,8 @@ class AnalyticsRepository @Inject constructor(
     suspend fun comparePeriodsForExercise(
         exerciseId: Long,
         currentWeeks: Int,
-        previousWeeks: Int = 0
+        previousWeeks: Int = 0,
+        expectVolumeDrop: Boolean = false
     ): PeriodComparison {
         val now = LocalDate.now()
         val prevWeeks = if (previousWeeks == 0) currentWeeks else previousWeeks
@@ -226,7 +254,8 @@ class AnalyticsRepository @Inject constructor(
             volumeChange = volumeChange,
             oneRMChange = oneRMChangePct,
             currentWorkouts = current.workoutCount,
-            previousWorkouts = previous.workoutCount
+            previousWorkouts = previous.workoutCount,
+            expectVolumeDrop = expectVolumeDrop
         )
         return PeriodComparison(
             currentWorkouts = current.workoutCount,
@@ -234,10 +263,10 @@ class AnalyticsRepository @Inject constructor(
             currentVolume = current.totalVolume,
             previousVolume = previous.totalVolume,
             volumeChange = volumeChange,
-            frequencyChange = calculatePercentChange(current.workoutCount, previous.workoutCount),
             intensityChange = calculatePercentChange(current.highIntensitySets, previous.highIntensitySets),
             oneRMChange = oneRMChangeKg,
-            stagnationLevel = stagnationLevel
+            stagnationLevel = stagnationLevel,
+            hasPreviousBaseline = previous.workoutCount > 0
         )
     }
 
@@ -297,7 +326,7 @@ class AnalyticsRepository @Inject constructor(
     fun exportWorkoutDataFlow(
         start: LocalDate,
         end: LocalDate,
-        legacyCutoff: LocalDate = LocalDate.of(2026, 4, 23) // 🚨 Din faktiske import dato
+        legacyCutoff: LocalDate = IMPORT_CUTOFF
     ): Flow<List<WorkoutExerciseSetJoin>> {
         return analyticsDao.exportWorkoutDataFlow(start, end, legacyCutoff)
     }
@@ -312,13 +341,17 @@ class AnalyticsRepository @Inject constructor(
 
     suspend fun detectStagnation(
         exerciseId: Long,
-        weeks: Int = 4
+        weeks: Int = 4,
+        expectVolumeDrop: Boolean = false
     ): StagnationStatus {
         val now = LocalDate.now()
         val daysInPeriod = (weeks * 7).coerceAtLeast(14).toLong()
         val recentStart = now.minusDays(daysInPeriod)
         val olderStart = now.minusDays(daysInPeriod * 2)
-        val olderEnd = now.minusDays(daysInPeriod)
+        // One day short of recentStart. getVolumeForExerciseInRange uses an inclusive BETWEEN,
+        // so an olderEnd equal to recentStart put the boundary day's volume in BOTH windows and
+        // dragged volumeChange towards zero. The e1RM windows below are already disjoint.
+        val olderEnd = recentStart.minusDays(1)
 
         // Both windows are built from daily top sets with e1RM RECOMPUTED from weight/reps/rpe,
         // the same basis as the strength chart and Form Gap. The SQL this replaces averaged
@@ -356,13 +389,15 @@ class AnalyticsRepository @Inject constructor(
             volumeChange = volumeChange,
             oneRMChange = oneRMChange,
             currentWorkouts = recent.size,
-            previousWorkouts = older.size
+            previousWorkouts = older.size,
+            expectVolumeDrop = expectVolumeDrop
         )
     }
 
     suspend fun comparePeriods(
         currentWeeks: Int,
-        previousWeeks: Int = 0
+        previousWeeks: Int = 0,
+        expectVolumeDrop: Boolean = false
     ): PeriodComparison {
         val now = LocalDate.now()
         val prevWeeks = if (previousWeeks == 0) currentWeeks else previousWeeks
@@ -386,7 +421,8 @@ class AnalyticsRepository @Inject constructor(
             volumeChange = volumeChange,
             oneRMChange = oneRMChangePct,
             currentWorkouts = current.workoutCount,
-            previousWorkouts = previous.workoutCount
+            previousWorkouts = previous.workoutCount,
+            expectVolumeDrop = expectVolumeDrop
         )
         return PeriodComparison(
             currentWorkouts = current.workoutCount,
@@ -394,10 +430,10 @@ class AnalyticsRepository @Inject constructor(
             currentVolume = current.totalVolume,
             previousVolume = previous.totalVolume,
             volumeChange = volumeChange,
-            frequencyChange = calculatePercentChange(current.workoutCount, previous.workoutCount),
             intensityChange = calculatePercentChange(current.highIntensitySets, previous.highIntensitySets),
             oneRMChange = oneRMChangeKg,
-            stagnationLevel = stagnationLevel
+            stagnationLevel = stagnationLevel,
+            hasPreviousBaseline = previous.workoutCount > 0
         )
     }
 
@@ -420,10 +456,15 @@ class AnalyticsRepository @Inject constructor(
                         // heatmap count matches the AI-prompt count exactly. isCompleted = true
                         // is guaranteed by getCompletedSetsForPeriod's WHERE s.isCompleted = 1 —
                         // the row-type no longer carries the gate.
-                        hardSets = current.hardSets + if (HardSetConstants.isHardSet(set.rpe, isCompleted = true)) 1 else 0,
+                        hardSets = current.hardSets + if (
+                            HardSetConstants.isHardSet(
+                                rpe = set.rpe,
+                                isCompleted = true, // guaranteed by the query's WHERE clause
+                                isAutoGenerated = set.isAutoGenerated
+                            )
+                        ) 1 else 0,
                         totalSets = current.totalSets + 1,
-                        volume = current.volume + set.volume,
-                        max1RM = maxOf(current.max1RM, set.estimated1RM)
+                        volume = current.volume + set.volume
                     )
                 }
             }
@@ -433,8 +474,7 @@ class AnalyticsRepository @Inject constructor(
                     muscleGroup = muscle,
                     hardSets = stats.hardSets,
                     totalSets = stats.totalSets,
-                    volume = stats.volume,
-                    max1RM = if (stats.max1RM > 0) stats.max1RM else null
+                    volume = stats.volume
                 )
             }.sortedByDescending { it.volume }
         }.flowOn(ioDispatcher)
@@ -443,8 +483,7 @@ class AnalyticsRepository @Inject constructor(
     private data class MuscleStatsAccumulator(
         val hardSets: Int = 0,
         val totalSets: Int = 0,
-        val volume: Double = 0.0,
-        val max1RM: Double = 0.0
+        val volume: Double = 0.0
     )
 
     /**
@@ -528,19 +567,21 @@ class AnalyticsRepository @Inject constructor(
         val candidates = analyticsDao.getRepMaxCandidates(exerciseId)
         if (candidates.isEmpty()) return@withContext null
 
+        // getRepMaxCandidates now groups by reps AND rpe, so a rep count can appear several
+        // times — once per RPE it was logged at. `find` would have taken whichever row came
+        // first; these take the best across all of them.
+
         // 1. Tjek for faktisk 1-rep max (hvor weight er king)
-        candidates.find { it.reps == 1 }?.let { candidate ->
-            if (candidate.maxWeight > 0.0) return@withContext candidate.maxWeight
-        }
+        candidates.filter { it.reps == 1 }
+            .maxOfOrNull { it.maxWeight }
+            ?.takeIf { it > 0.0 }
+            ?.let { return@withContext it }
 
         // 2. Beregn e1RM for 2-5 reps kandidater sikkert i Kotlin (SSOT)
-        var bestE1RM = 0.0
-        for (r in 2..5) {
-            candidates.find { it.reps == r }?.let { candidate ->
-                val e1rm = OneRMCalculator.estimate1RM(candidate.maxWeight, candidate.reps, candidate.rpe)
-                if (e1rm > bestE1RM) bestE1RM = e1rm
-            }
-        }
+        val bestE1RM = candidates
+            .filter { it.reps in 2..5 }
+            .maxOfOrNull { OneRMCalculator.estimate1RM(it.maxWeight, it.reps, it.rpe) }
+            ?: 0.0
 
         if (bestE1RM > 0.0) return@withContext bestE1RM
 

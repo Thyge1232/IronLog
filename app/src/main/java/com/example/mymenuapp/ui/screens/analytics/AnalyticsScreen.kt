@@ -42,6 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -218,6 +219,18 @@ fun AnalyticsScreen(
         )
         {
 
+            // isLoading was set by the ViewModel and read by nothing, so the screen sat on empty
+            // placeholders with no sign that anything was happening. Thin bar rather than a
+            // spinner overlay: the cards below are still readable while it loads.
+            if (uiState.isLoading) {
+                item {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding)
+                    )
+                }
+            }
             item {
                 ScopeCard(
                     selectedPeriod = uiState.selectedPeriod,
@@ -1282,17 +1295,31 @@ private fun CoachCornerCard(
     val stripTint = if (highFatigue) SignalOrange else tint
     val stripFg = if (highFatigue) SignalOrangeOnTint else onTint
     val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
-    val stripText = if (highFatigue) "HIGH FATIGUE (>7%) — monitor recovery" else verdict.headline
+    // Threshold interpolated, not spelled out — the string used to hardcode "7%" beside a
+    // constant that could move without it.
+    val stripText = if (highFatigue) {
+        "HIGH FATIGUE (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — monitor recovery"
+    } else verdict.headline
 
     val oneRmColor = kpiDeltaColor(kpiData.oneRMChangeKg, verdict.tone)
+    // "—" rather than "+0.0%" when there is no previous period. A zero delta and an absent
+    // comparison are different facts, and the tiles rendered them identically.
     val volText = remember(kpiData) {
-        "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%"
+        if (!kpiData.hasPreviousBaseline) "—"
+        else "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%"
     }
     val oneRMText = remember(kpiData) {
-        "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg"
+        if (!kpiData.hasPreviousBaseline) "—"
+        else "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg"
     }
     val fatigueText = remember(kpiData) { "${String.format(Locale.US, "%.1f", kpiData.fatiguePercent)}%" }
-    val baseLabel = remember(kpiData) { if (kpiData.baselineWeeks > 0) "vs prev ${kpiData.baselineWeeks}w" else null }
+    val baseLabel = remember(kpiData) {
+        when {
+            !kpiData.hasPreviousBaseline -> "no earlier data"
+            kpiData.baselineWeeks > 0 -> "vs prev ${kpiData.baselineWeeks}w"
+            else -> null
+        }
+    }
 
     Card(
         modifier = modifier,
@@ -1384,7 +1411,9 @@ private fun CoachCornerCard(
                 KpiTile(
                     label = "Form Gap",
                     value = fatigueText,
-                    sublabel = "latest · vs trend",
+                    // Was "vs trend" — left behind when the gap moved from an EMA deviation to
+                    // an acute-vs-chronic comparison.
+                    sublabel = "latest · vs baseline",
                     color = when {
                         !kpiData.formGapReliable -> MaterialTheme.colorScheme.onSurfaceVariant
                         kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT -> SignalOrange

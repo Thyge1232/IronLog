@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
@@ -26,15 +27,7 @@ class AnalyticsRepositoryTest {
         highIntensitySets: Int = 5
     ) = PeriodSummaryStats(
         workoutCount = workoutCount,
-        totalSets = 10,
         totalVolume = totalVolume,
-        avgVolumePerSet = if (workoutCount > 0) totalVolume / 10 else 0.0,
-        // The stored-column peak is deliberately absurd. Nothing may read it any more: peaks
-        // are recomputed from raw sets via getPeakCandidatesInRange, and a test that still
-        // depended on this number would be testing the bug that was removed.
-        peak1RM = 9_999.0,
-        avgWorking1RM = 9_999.0,
-        avgRpe = 8.0,
         highIntensitySets = highIntensitySets
     )
 
@@ -115,8 +108,8 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `the period peak is recomputed, never read from the stored column`() = runTest {
-        // stats() carries peak1RM = 9999. If that column were still in play the delta would be
-        // zero and this would report PLATEAU.
+        // PeriodSummaryStats no longer carries a peak at all — the stored-column aggregate was
+        // removed with it. The delta below can only come from the recomputed candidates.
         coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
             stats(workoutCount = 4, totalVolume = 1000.0),
             stats(workoutCount = 4, totalVolume = 1000.0)
@@ -174,7 +167,90 @@ class AnalyticsRepositoryTest {
         assertEquals(StagnationStatus.PLATEAU, result.stagnationLevel)
     }
 
+    @Test
+    fun `a deload's planned volume drop is not read as regression`() = runTest {
+        // A 30% volume drop alone clears the -10% regression threshold, and the thresholds are
+        // OR'd — so during a deload block the app diagnosed the deload and recommended a
+        // deload. Strength is flat here, which is what a deload is supposed to preserve.
+        coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
+            stats(workoutCount = 3, totalVolume = 700.0),
+            stats(workoutCount = 4, totalVolume = 1000.0) // -30% volume
+        )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(100.0)), listOf(peak(100.0)))
+
+        val duringDeload = repository.comparePeriods(currentWeeks = 4, expectVolumeDrop = true)
+
+        assertEquals(StagnationStatus.PLATEAU, duringDeload.stagnationLevel)
+    }
+
+    @Test
+    fun `the same volume drop outside a deload still reports REGRESSING`() = runTest {
+        coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
+            stats(workoutCount = 3, totalVolume = 700.0),
+            stats(workoutCount = 4, totalVolume = 1000.0)
+        )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(100.0)), listOf(peak(100.0)))
+
+        val normal = repository.comparePeriods(currentWeeks = 4, expectVolumeDrop = false)
+
+        assertEquals(StagnationStatus.REGRESSING, normal.stagnationLevel)
+    }
+
+    @Test
+    fun `a deload does not silence a real strength drop`() = runTest {
+        // Suppressing the volume signal must not suppress the one that matters.
+        coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
+            stats(workoutCount = 3, totalVolume = 700.0),
+            stats(workoutCount = 4, totalVolume = 1000.0)
+        )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(90.0)), listOf(peak(100.0))) // -10% strength
+
+        val result = repository.comparePeriods(currentWeeks = 4, expectVolumeDrop = true)
+
+        assertEquals(StagnationStatus.REGRESSING, result.stagnationLevel)
+    }
+
+    @Test
+    fun `an absent previous period is flagged rather than reported as zero change`() = runTest {
+        coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
+            stats(workoutCount = 3, totalVolume = 500.0),
+            PeriodSummaryStats.zero()
+        )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returns emptyList()
+
+        val result = repository.comparePeriods(currentWeeks = 4)
+
+        // Every delta is 0f here because the denominator was zero, not because nothing changed.
+        assertEquals(0f, result.volumeChange, 0.0f)
+        assertFalse(result.hasPreviousBaseline)
+    }
+
     // ── getActualPR ─────────────────────────────────────────────────
+
+    @Test
+    fun `a rep count logged at several RPEs contributes its best e1RM, not its first row`() = runTest {
+        // getRepMaxCandidates groups by reps AND rpe now, so one rep count can return several
+        // rows. The old `find` took whichever came first.
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+            AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 80.0, rpe = null, maxE1RM = 0.0),
+            AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
+        )
+
+        assertEquals(100.0, repository.getActualPR(1L)!!, 0.001)
+    }
+
+    @Test
+    fun `the heaviest single wins across RPE variants of one rep`() = runTest {
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 140.0, rpe = 8f, maxE1RM = 0.0),
+            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 150.0, rpe = 10f, maxE1RM = 0.0)
+        )
+
+        assertEquals(150.0, repository.getActualPR(1L)!!, 0.0)
+    }
 
     @Test
     fun `no rep-max candidates returns null`() = runTest {

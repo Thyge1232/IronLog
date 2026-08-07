@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -126,7 +127,12 @@ data class AnalyticsKpiData(
     // heatmap: AnalyticsDao.highIntensitySets resolves a missing RPE to 8.0 exactly as
     // HardSetConstants.isHardSet does, so the RPE-less imported history counts as trained
     // work in both places instead of scoring zero in one of them.
-    val intensityChangePercent: Float = 0f
+    val intensityChangePercent: Float = 0f,
+    /**
+     * False when there is no previous period to compare against. All three delta figures are
+     * 0f in that case, and "+0.0%" reads as "flat" when it means "cannot be known".
+     */
+    val hasPreviousBaseline: Boolean = true
 )
 
 private data class VolumePlotData(
@@ -457,7 +463,14 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     private fun setupExerciseFilterFlow() {
-        combine(_allExercises, _selectedPeriod) { all, period -> all to period }.debounce(300L)
+        combine(_allExercises, _selectedPeriod) { all, period -> all to period }
+            // _allExercises starts empty and is filled by loadAvailableExercises. If that read
+            // outruns the 300 ms debounce, the empty seed emission gets through: the picker is
+            // built from nothing, the selection resolves to null, and the whole screen then
+            // re-resolves a moment later when the real list lands. There is nothing to choose
+            // from in that state, so there is nothing to publish either.
+            .filter { (all, _) -> all.isNotEmpty() }
+            .debounce(300L)
             .flatMapLatest { (all, period) ->
                 val end = LocalDate.now()
                 val start = end.minusWeeks(period.weeks.toLong())
@@ -577,15 +590,23 @@ class AnalyticsViewModel @Inject constructor(
     ) {
         try {
             withContext(ioDispatcher) {
+                // A deload block is a planned volume drop. Without telling the repository, the
+                // volume thresholds fire on their own and the screen recommends a deload to a
+                // lifter who is already deloading.
+                val inDeload = _activeBlockType.value == BlockType.DELOAD
+
                 val comparison = if (exerciseId != null) {
                     analyticsRepository.comparePeriodsForExercise(
                         exerciseId = exerciseId,
                         currentWeeks = period.weeks,
-                        previousWeeks = period.weeks
+                        previousWeeks = period.weeks,
+                        expectVolumeDrop = inDeload
                     )
                 } else {
                     analyticsRepository.comparePeriods(
-                        currentWeeks = period.weeks, previousWeeks = period.weeks
+                        currentWeeks = period.weeks,
+                        previousWeeks = period.weeks,
+                        expectVolumeDrop = inDeload
                     )
                 }
 
@@ -593,7 +614,8 @@ class AnalyticsViewModel @Inject constructor(
                 val stagnation = exerciseId?.let { id ->
                     val detected = analyticsRepository.detectStagnation(
                         exerciseId = id,
-                        weeks = period.weeks
+                        weeks = period.weeks,
+                        expectVolumeDrop = inDeload
                     )
                     if (detected != StagnationStatus.INSUFFICIENT_DATA) detected
                     else comparison.stagnationLevel
@@ -624,7 +646,8 @@ class AnalyticsViewModel @Inject constructor(
                         workoutCount = comparison.currentWorkouts,
                         baselineWeeks = period.weeks,
                         inHighVolumeBlock = inHighVolumeBlock,
-                        intensityChangePercent = comparison.intensityChange
+                        intensityChangePercent = comparison.intensityChange,
+                        hasPreviousBaseline = comparison.hasPreviousBaseline
                     )
                 }
 

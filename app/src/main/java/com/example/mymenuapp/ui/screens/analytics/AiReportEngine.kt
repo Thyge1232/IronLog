@@ -32,8 +32,12 @@ class AiReportEngine @Inject constructor(
 // Consumed by BOTH the prompt (generatePrompt) and the CSV export
 // (AiExportViewModel) so prompt / CSV / calculator can never diverge.
     data class RpeAdherence(
+        /** On-target share of the sets that CARRY an RPE — an execution figure. */
         val percent: Int,
         val onTarget: Int,
+        /** Sets with an RPE. The denominator behind [percent]. */
+        val rated: Int,
+        /** All completed manual sets, rated or not. */
         val total: Int,
         val avgDeviation: Float?
     )
@@ -63,12 +67,29 @@ class AiReportEngine @Inject constructor(
                 if (kotlin.math.abs(signed) < 0.001f) onTarget++
             }
         }
+        // Denominator is the RATED sets, not every set. Counting unrated sets against the
+        // percentage capped a lifter who logs RPE on half their work at 50% adherence however
+        // perfectly they hit target — and the prompt reported that to the model as poor
+        // execution rather than as partial logging. Coverage is reported separately.
         return RpeAdherence(
-            percent = (onTarget * 100) / samples.size,
+            percent = if (devSamples > 0) (onTarget * 100) / devSamples else 0,
             onTarget = onTarget,
+            rated = devSamples,
             total = samples.size,
             avgDeviation = if (devSamples > 0) (sumDev / devSamples).toFloat() else null
         )
+    }
+
+    private companion object {
+        /** Sessions averaged at each end of a strength trend instead of taking single days. */
+        const val ENDPOINT_SESSIONS = 3
+
+        /**
+         * Below this the move is called a plateau. Relative because one rep is worth ~3% of
+         * e1RM regardless of the load, so a fixed kilo band means different things on a 150kg
+         * bench and a 40kg raise.
+         */
+        const val NOISE_BAND_PERCENT = 2.5
     }
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -185,7 +206,19 @@ class AiReportEngine @Inject constructor(
                 }
                 computeRpeAdherence(adherenceSamples)?.let { adh ->
                     val devPart = adh.avgDeviation?.let { " · avg ${formatSignedRpeDev(it)} vs target" } ?: ""
-                    builder.appendLine(" > RPE adherence: ${adh.percent}% on-target (${adh.onTarget}/${adh.total})$devPart")
+                    if (adh.rated == 0) {
+                        builder.appendLine(" > RPE adherence: no RPE logged (0/${adh.total} sets rated)")
+                    } else {
+                        // Two separate facts: how well the rated sets hit target, and how much
+                        // of the session was rated at all. Merging them made a logging gap look
+                        // like an execution failure.
+                        val coverage =
+                            if (adh.rated < adh.total) " · ${adh.rated}/${adh.total} sets rated" else ""
+                        builder.appendLine(
+                            " > RPE adherence: ${adh.percent}% on-target " +
+                                    "(${adh.onTarget}/${adh.rated} rated sets)$coverage$devPart"
+                        )
+                    }
                 }
                 w.exercises.forEach { ex ->
                     val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
@@ -201,7 +234,10 @@ class AiReportEngine @Inject constructor(
                                     OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                                 val e1rmStr = when {
                                     set.rpe != null -> " (e1RM: ${e1rm.fmt()})"
-                                    set.reps in 5..12 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
+                                    // No RPE was logged, so estimate1RM assumed zero reps in
+                                    // reserve — that is RPE 10, not 9. The label used to claim 9
+                                    // while the arithmetic said 10.
+                                    set.reps in 5..12 -> " (e1RM: ${e1rm.fmt()} assumes RPE10)"
                                     else -> ""
                                 }
                                 val rpeDisplay = set.rpe?.fmt() ?: "N/A"
@@ -214,7 +250,7 @@ class AiReportEngine @Inject constructor(
                                 val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
                                 val e1rmStr = when {
                                     rpe != null -> " (e1RM: ${e1rm.fmt()})"
-                                    reps in 5..12 -> " (e1RM: ${e1rm.fmt()} est. RPE9)"
+                                    reps in 5..12 -> " (e1RM: ${e1rm.fmt()} assumes RPE10)"
                                     else -> ""
                                 }
                                 val prefix = if (list.size > 1) "${list.size}x " else ""
@@ -268,13 +304,25 @@ class AiReportEngine @Inject constructor(
                 val sortedWeeks = freqWeeks.toSortedMap()
                 val maxDetailWeeks = 8
 
-                val totalSessions = sortedWeeks.values.sumOf { it.size }
-                val totalRestDays = sortedWeeks.values.sumOf { days ->
-                    7 - days.map { it.dayOfWeek }.toSet().size
-                }
                 val currentWeekKey = LocalDate.now().let {
                     it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
                             it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                }
+
+                // ONE definition of a rest day, used for both the per-week lines and the
+                // average. The average previously used `7 - daysTrained` while the per-week
+                // lines used `daysPassed - daysTrained`, so an in-progress week was counted two
+                // different ways in the same section.
+                fun restDaysIn(weekKey: Int, days: List<LocalDate>): Int {
+                    val daysTrained = days.map { it.dayOfWeek }.toSet().size
+                    val daysElapsed =
+                        if (weekKey == currentWeekKey) LocalDate.now().dayOfWeek.value else 7
+                    return (daysElapsed - daysTrained).coerceAtLeast(0)
+                }
+
+                val totalSessions = sortedWeeks.values.sumOf { it.size }
+                val totalRestDays = sortedWeeks.entries.sumOf { (key, days) ->
+                    restDaysIn(key, days)
                 }
                 sortedWeeks.toList().takeLast(maxDetailWeeks).forEach { (key, days) ->
                     val year = key / 100
@@ -282,8 +330,7 @@ class AiReportEngine @Inject constructor(
                     val sessions = days.size
                     val daysTrained = days.map { it.dayOfWeek }.sorted().toSet()
                     val isCurrentWeek = key == currentWeekKey
-                    val daysPassed = if (isCurrentWeek) LocalDate.now().dayOfWeek.value else 7
-                    val restDays = daysPassed - daysTrained.size
+                    val restDays = restDaysIn(key, days)
                     val dayNames = when {
                         daysTrained.isEmpty() && isCurrentWeek -> "NO SESSIONS YET"
                         daysTrained.isEmpty() -> "MISSED WEEK"
@@ -361,16 +408,25 @@ class AiReportEngine @Inject constructor(
                 .entries.sortedBy { it.key }
 
             if (daily.size >= 2) {
-                val firstEntry = daily.first()
-                val lastEntry = daily.last()
-                val firstVal = firstEntry.value
-                val lastVal = lastEntry.value
+                // Endpoints averaged over up to three sessions each, not read off single days.
+                // First-vs-last made the whole verdict turn on two data points out of a
+                // twelve-week export: one bad session at either end flipped PROG to REGRESS
+                // while every session in between was discarded.
+                val edge = minOf(ENDPOINT_SESSIONS, daily.size / 2).coerceAtLeast(1)
+                val firstWindow = daily.take(edge)
+                val lastWindow = daily.takeLast(edge)
+                val firstVal = firstWindow.map { it.value }.average()
+                val lastVal = lastWindow.map { it.value }.average()
                 val diff = lastVal - firstVal
                 val pct = if (firstVal > 0) (diff / firstVal) * 100.0 else 0.0
 
                 // ✅ FIX D: Tjek om RPE-kilden er konsistent mellem første og sidste datapunkt
-                val isFirstLogged = isRpeLoggedForExerciseOnDate(workouts, exId, firstEntry.key)
-                val isLastLogged = isRpeLoggedForExerciseOnDate(workouts, exId, lastEntry.key)
+                val isFirstLogged = firstWindow.any {
+                    isRpeLoggedForExerciseOnDate(workouts, exId, it.key)
+                }
+                val isLastLogged = lastWindow.any {
+                    isRpeLoggedForExerciseOnDate(workouts, exId, it.key)
+                }
 
                 val consistencyFlag = if (isFirstLogged != isLastLogged) {
                     " [MIXED RPE SOURCES: Compare with caution]"
@@ -378,15 +434,19 @@ class AiReportEngine @Inject constructor(
                     ""
                 }
 
+                // Relative, not absolute. A flat ±2.5kg band called a 1.7% move on a 150kg
+                // bench "progress" and a 6% move on a 40kg raise the same thing.
                 val arrow = when {
-                    diff >= 2.5 -> "↑ PROG"
-                    diff <= -2.5 -> "↓ REGRESS"
-                    else -> "→ PLATEAU (noise ±2.5kg)"
+                    pct >= NOISE_BAND_PERCENT -> "↑ PROG"
+                    pct <= -NOISE_BAND_PERCENT -> "↓ REGRESS"
+                    else -> "→ PLATEAU (within ±$NOISE_BAND_PERCENT% noise)"
                 }
 
                 builder.appendLine(
                     "- $name: ${firstVal.fmt()} → ${lastVal.fmt()}kg " +
-                            "$arrow (${diff.fmt()}kg, ${pct.fmt()}%)$consistencyFlag"
+                            "$arrow (${diff.fmt()}kg, ${pct.fmt()}%) " +
+                            "[mean of first $edge vs last $edge of ${daily.size} sessions]" +
+                            consistencyFlag
                 )
             } else if (daily.size == 1) {
                 builder.appendLine("- $name: ${daily.first().value.fmt()}kg (single data point, no trend yet)")

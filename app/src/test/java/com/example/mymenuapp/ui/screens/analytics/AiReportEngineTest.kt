@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +86,42 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("BICEPS"))
         assertTrue(prompt.contains("+3.0 sec"))
         assertTrue("with an honest zero on the primary count", prompt.contains("0.0 sets"))
+    }
+
+    @Test
+    fun `RPE adherence is measured over rated sets, not every set`() {
+        // Four sets, two rated, both exactly on target. Counting the unrated two against the
+        // percentage capped this at 50% and told the model the lifter executed badly, when the
+        // only shortfall was in logging.
+        val adherence = engine.computeRpeAdherence(
+            listOf(
+                8f to 8f,
+                8f to 8f,
+                null to 8f,
+                null to 8f
+            )
+        )!!
+
+        assertEquals(100, adherence.percent)
+        assertEquals(2, adherence.rated)
+        assertEquals(4, adherence.total)
+    }
+
+    @Test
+    fun `a session with no RPE at all reports no adherence rather than zero percent`() {
+        val adherence = engine.computeRpeAdherence(listOf(null to 8f, null to 8f))!!
+
+        // 0% would read as "missed every target"; the honest statement is that none were rated.
+        assertEquals(0, adherence.rated)
+        assertEquals(2, adherence.total)
+    }
+
+    @Test
+    fun `off-target rated sets still lower the percentage`() {
+        val adherence = engine.computeRpeAdherence(listOf(8f to 8f, 9.5f to 8f))!!
+
+        assertEquals(50, adherence.percent)
+        assertEquals(2, adherence.rated)
     }
 
     @Test
