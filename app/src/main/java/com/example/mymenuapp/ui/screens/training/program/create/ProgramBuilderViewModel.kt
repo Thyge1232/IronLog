@@ -22,7 +22,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -134,11 +134,12 @@ class ProgramBuilderViewModel @Inject constructor(
     private val trainingProgramRepository: TrainingProgramRepository,
     private val loggingRepository: LoggingRepository,
     private val targetRepository: MuscleGroupTargetRepository,
-    private val userPrefsRepository: UserPreferencesRepository
+    private val userPrefsRepository: UserPreferencesRepository,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     suspend fun getPreviousNotesForExercise(exerciseId: Long): List<Pair<String, String>> {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             loggingRepository.getPreviousNotesForExercise(exerciseId, LocalDate.now())
         }
     }
@@ -365,7 +366,7 @@ class ProgramBuilderViewModel @Inject constructor(
             delay(500)
 
             val existingIsDraft = _uiState.value.draftProgramId?.let {
-                withContext(Dispatchers.IO) { repository.getProgramById(it)?.isDraft }
+                withContext(ioDispatcher) { repository.getProgramById(it)?.isDraft }
             }
             val isDraft = existingIsDraft ?: true
             performSave(isDraft = isDraft)
@@ -845,7 +846,7 @@ class ProgramBuilderViewModel @Inject constructor(
         name.isNotBlank() && days.isNotEmpty()
 
     private suspend fun performSave(isDraft: Boolean): Long = saveMutex.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val stateAtSave = _uiState.value
 
             val daysWithSlots = stateAtSave.days.mapIndexed { index, dayDraft ->

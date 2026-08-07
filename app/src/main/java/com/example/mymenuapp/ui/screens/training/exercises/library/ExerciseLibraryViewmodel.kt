@@ -9,7 +9,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import javax.inject.Named
 
 sealed interface ExerciseListItem {
     val sortKey: String
@@ -55,7 +56,9 @@ data class ExerciseLibraryUiState(
 @HiltViewModel
 class ExerciseLibraryViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
-    private val userPrefsRepository: UserPreferencesRepository
+    private val userPrefsRepository: UserPreferencesRepository,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
@@ -92,7 +95,7 @@ class ExerciseLibraryViewModel @Inject constructor(
     }
 
     fun loadExercises() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 _allExercises.value = exerciseRepository.getAllExercisesWithPerformance()
                 _hasInitialLoadCompleted.value = true
@@ -263,7 +266,7 @@ class ExerciseLibraryViewModel @Inject constructor(
             filterFavoritesOnly = favOnly
         )
     }
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),

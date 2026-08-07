@@ -1,0 +1,300 @@
+package com.example.mymenuapp.data.repository
+
+import com.example.mymenuapp.data.local.AppDatabase
+import com.example.mymenuapp.data.local.ExerciseDao
+import com.example.mymenuapp.data.local.PlannedExerciseWithSets
+import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.domain.ProgressionStrategy
+import androidx.room.withTransaction
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.slot
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import java.time.LocalDate
+
+class LoggingRepositoryTest {
+
+    private val workoutDao = mockk<WorkoutDao>()
+    private val programDao = mockk<ProgramDao>()
+    private val exerciseDao = mockk<ExerciseDao>(relaxed = true)
+    private val db = mockk<AppDatabase>(relaxed = true)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val testDispatcher = kotlinx.coroutines.test.UnconfinedTestDispatcher()
+
+    @Before
+    fun stubRoomTransactions() {
+        // db.withTransaction {} is a Room extension function, not a virtual method on
+        // AppDatabase — mocking `db` alone doesn't intercept it. The real implementation
+        // dispatches through a transaction executor that a bare mock can't service, which
+        // leaves the coroutine forever suspended (UncompletedCoroutinesError). Replacing
+        // the extension function itself makes it just run the block directly.
+        mockkStatic("androidx.room.RoomDatabaseKt")
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            // Extension function -> the receiver (db) is arg 0 on the JVM, the block is arg 1.
+            secondArg<suspend () -> Any?>().invoke()
+        }
+    }
+
+    @After
+    fun unstubRoomTransactions() {
+        unmockkStatic("androidx.room.RoomDatabaseKt")
+    }
+
+    private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher)
+
+    private fun day(id: Long, orderIndex: Int, programId: Long = 1L) = WorkoutDayTemplate(
+        id = id,
+        programId = programId,
+        name = "Day $orderIndex",
+        orderIndex = orderIndex
+    )
+
+    private fun program(id: Long = 1L) = ProgramTemplate(id = id, name = "Test Program")
+
+    private fun completedWorkout(dayId: Long) = PlannedWorkout(
+        id = 99L,
+        scheduledDate = LocalDate.of(2026, 1, 1),
+        programId = 1L,
+        dayId = dayId,
+        dayType = null,
+        isCompleted = true
+    )
+
+    @Test
+    fun `no active program returns null`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns null
+
+        assertNull(repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `an active program with no configured days returns null`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns emptyList()
+
+        assertNull(repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `no completed workout yet returns the first day in the rotation`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns listOf(day(10L, 0), day(11L, 1), day(12L, 2))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns null
+
+        assertEquals(10L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `the day after the last completed one is returned mid-rotation`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns listOf(day(10L, 0), day(11L, 1), day(12L, 2))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns completedWorkout(dayId = 10L)
+
+        assertEquals(11L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `the rotation wraps back to the first day after the last one`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns listOf(day(10L, 0), day(11L, 1), day(12L, 2))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns completedWorkout(dayId = 12L)
+
+        assertEquals(10L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `a last-completed day no longer present in the rotation also wraps to the first day`() = runTest {
+        // The day may have been removed from the program's template since it was completed.
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns listOf(day(10L, 0), day(11L, 1))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns completedWorkout(dayId = 999L)
+
+        assertEquals(10L, repository.getNextScheduledDayId())
+    }
+
+    // ── copyFullWorkout ─────────────────────────────────────────────
+
+    private val sourceDate = LocalDate.of(2026, 1, 1)
+    private val targetDate = LocalDate.of(2026, 1, 8)
+    private val sourceWorkout = PlannedWorkout(
+        id = 1L,
+        scheduledDate = sourceDate,
+        programId = 1L,
+        dayId = 10L,
+        dayType = null,
+        isCompleted = true
+    )
+
+    private fun plannedExercise(
+        targetReps: Int = 5,
+        targetRpe: Float? = 8.0f,
+        nextSessionTargetWeight: Double? = null,
+        nextSessionTargetReps: Int? = null,
+        nextSessionTargetRpe: Float? = null,
+        progressionStrategyJson: String? = null
+    ) = PlannedExercise(
+        id = 1L,
+        exerciseId = 100L,
+        workoutId = sourceWorkout.id,
+        order = 1,
+        targetSets = 3,
+        targetReps = targetReps,
+        targetRpe = targetRpe,
+        nextSessionTargetWeight = nextSessionTargetWeight,
+        nextSessionTargetReps = nextSessionTargetReps,
+        nextSessionTargetRpe = nextSessionTargetRpe,
+        progressionStrategyJson = progressionStrategyJson
+    )
+
+    private fun manualSet(setNumber: Int, weight: Double, reps: Int, rpe: Float?) = SetInput(
+        plannedExerciseId = 1L,
+        setNumber = setNumber,
+        reps = reps,
+        rpe = rpe,
+        weight = weight,
+        isCompleted = true,
+        isAutoGenerated = false,
+        volume = weight * reps,
+        estimated1RM = 0.0
+    )
+
+    private fun stubHappyPathCopy(
+        exercise: PlannedExercise,
+        sets: List<SetInput>,
+        newWorkoutId: Long = 500L
+    ) {
+        coEvery { workoutDao.getWorkoutByDate(sourceDate) } returns sourceWorkout
+        coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns
+            listOf(PlannedExerciseWithSets(exercise, sets))
+        coEvery { workoutDao.getWorkoutByDate(targetDate) } returns null
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns newWorkoutId
+    }
+
+    @Test
+    fun `copying from a date with no source workout throws`() = runTest {
+        coEvery { workoutDao.getWorkoutByDate(sourceDate) } returns null
+
+        try {
+            repository.copyFullWorkout(sourceDate, targetDate)
+            fail("Expected an IllegalStateException")
+        } catch (e: IllegalStateException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun `an existing target workout without forceOverwrite returns a conflict and changes nothing`() = runTest {
+        coEvery { workoutDao.getWorkoutByDate(sourceDate) } returns sourceWorkout
+        coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns emptyList()
+        coEvery { workoutDao.getWorkoutByDate(targetDate) } returns
+            PlannedWorkout(id = 77L, scheduledDate = targetDate, programId = 1L, dayId = 10L, dayType = null)
+
+        val result = repository.copyFullWorkout(sourceDate, targetDate, forceOverwrite = false)
+
+        assertEquals(LoggingRepository.CopyWorkoutResult.Conflict(77L), result)
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutCascade(any()) }
+        coVerify(exactly = 0) { workoutDao.insertPlannedWorkout(any()) }
+    }
+
+    @Test
+    fun `forceOverwrite deletes the existing target workout before copying`() = runTest {
+        coEvery { workoutDao.getWorkoutByDate(sourceDate) } returns sourceWorkout
+        coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns emptyList()
+        coEvery { workoutDao.getWorkoutByDate(targetDate) } returns
+            PlannedWorkout(id = 77L, scheduledDate = targetDate, programId = 1L, dayId = 10L, dayType = null)
+        coEvery { workoutDao.deleteWorkoutCascade(77L) } just Runs
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 500L
+        coEvery { workoutDao.copyWorkoutTransaction(any(), any(), any()) } just Runs
+
+        val result = repository.copyFullWorkout(sourceDate, targetDate, forceOverwrite = true)
+
+        assertEquals(LoggingRepository.CopyWorkoutResult.Success(500L), result)
+        coVerify { workoutDao.deleteWorkoutCascade(77L) }
+    }
+
+    @Test
+    fun `a backoff-strategy exercise copies as a single set built from the plan, not the last logged values`() = runTest {
+        val strategyJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
+        )
+        val exercise = plannedExercise(
+            nextSessionTargetWeight = 105.0,
+            nextSessionTargetReps = 6,
+            nextSessionTargetRpe = 7.5f,
+            progressionStrategyJson = strategyJson
+        )
+        // What was actually lifted last time — must NOT leak into the copy.
+        val loggedSet = manualSet(setNumber = 1, weight = 100.0, reps = 5, rpe = 9.0f)
+        stubHappyPathCopy(exercise, listOf(loggedSet))
+        val captured = slot<List<PlannedExerciseWithSets>>()
+        coEvery { workoutDao.copyWorkoutTransaction(any(), any(), capture(captured)) } just Runs
+
+        repository.copyFullWorkout(sourceDate, targetDate)
+
+        val preparedSets = captured.captured.single().sets
+        assertEquals(1, preparedSets.size)
+        assertEquals(105.0, preparedSets[0].weight, 0.0)
+        assertEquals(6, preparedSets[0].reps)
+        assertEquals(7.5f, preparedSets[0].rpe)
+    }
+
+    @Test
+    fun `with no progression strategy, existing manual sets keep their own weight, reps, and RPE`() = runTest {
+        // Regression guard for the bug documented in LoggingRepository's own comment:
+        // this branch must NOT overwrite weight/reps/rpe with the plan's targets.
+        val exercise = plannedExercise(progressionStrategyJson = null)
+        val setA = manualSet(setNumber = 1, weight = 100.0, reps = 5, rpe = 8.0f)
+        val setB = manualSet(setNumber = 2, weight = 95.0, reps = 5, rpe = 8.5f)
+        stubHappyPathCopy(exercise, listOf(setA, setB))
+        val captured = slot<List<PlannedExerciseWithSets>>()
+        coEvery { workoutDao.copyWorkoutTransaction(any(), any(), capture(captured)) } just Runs
+
+        repository.copyFullWorkout(sourceDate, targetDate)
+
+        val preparedSets = captured.captured.single().sets
+        assertEquals(2, preparedSets.size)
+        assertEquals(100.0, preparedSets[0].weight, 0.0)
+        assertEquals(8.0f, preparedSets[0].rpe)
+        assertEquals(95.0, preparedSets[1].weight, 0.0)
+        assertEquals(8.5f, preparedSets[1].rpe)
+        assertFalse(preparedSets[0].isCompleted) // reset for the new session
+    }
+
+    @Test
+    fun `a non-positive nextSessionTargetReps falls back to the exercise's own target reps`() = runTest {
+        val exercise = plannedExercise(
+            targetReps = 8,
+            nextSessionTargetReps = 0, // invalid sentinel, must not be used as-is
+            progressionStrategyJson = null
+        )
+        stubHappyPathCopy(exercise, emptyList())
+        val captured = slot<List<PlannedExerciseWithSets>>()
+        coEvery { workoutDao.copyWorkoutTransaction(any(), any(), capture(captured)) } just Runs
+
+        repository.copyFullWorkout(sourceDate, targetDate)
+
+        val preparedSets = captured.captured.single().sets
+        assertEquals(3, preparedSets.size) // no manual sets to copy -> blank-slate default of 3
+        assertEquals(8, preparedSets[0].reps)
+    }
+}

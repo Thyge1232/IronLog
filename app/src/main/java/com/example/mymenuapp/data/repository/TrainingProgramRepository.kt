@@ -4,17 +4,18 @@ import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Singleton
 class TrainingProgramRepository @Inject constructor(
-
     private val programDao: ProgramDao,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
 
     fun getActiveProgramFlow(): Flow<ProgramTemplate?> = programDao.getActiveProgramFlow()
@@ -42,7 +43,7 @@ class TrainingProgramRepository @Inject constructor(
 
 
     suspend fun getExercise(exerciseId: Long): Exercise? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             programDao.getExerciseById(exerciseId)
         }
 

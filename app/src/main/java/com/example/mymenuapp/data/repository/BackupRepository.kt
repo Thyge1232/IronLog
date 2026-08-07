@@ -6,22 +6,24 @@ import androidx.room.withTransaction
 import com.example.mymenuapp.data.backup.BackupPayload
 import com.example.mymenuapp.data.local.AppDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: AppDatabase,
-    private val userPrefsRepository: UserPreferencesRepository
+    private val userPrefsRepository: UserPreferencesRepository,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val backupDao by lazy { db.backupDao() }
     private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
-    suspend fun exportBackup(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun exportBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
         runCatching {
             val payload = BackupPayload(
                 exportedAtMillis = System.currentTimeMillis(),
@@ -44,7 +46,7 @@ class BackupRepository @Inject constructor(
         }
     }
 
-    suspend fun importBackup(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun importBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
         runCatching {
             val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
                 ?: error("Cannot open input stream")

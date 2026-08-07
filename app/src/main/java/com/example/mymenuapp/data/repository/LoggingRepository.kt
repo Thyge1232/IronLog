@@ -12,7 +12,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -30,13 +30,14 @@ class LoggingRepository @Inject constructor(
     private val exerciseDao: ExerciseDao,
     private val db: AppDatabase,
 
-    @Named("ironlog_json") private val jsonParser: Json
+    @Named("ironlog_json") private val jsonParser: Json,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 
 ) {
     suspend fun getPreviousNotesForExercise(
         templateExerciseId: Long,
         date: LocalDate
-    ): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+    ): List<Pair<String, String>> = withContext(ioDispatcher) {
         val formatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
         workoutDao.getPreviousNotesForExercise(templateExerciseId, date).map { tuple ->
             tuple.date.format(formatter) to tuple.notes
@@ -44,16 +45,16 @@ class LoggingRepository @Inject constructor(
     }
 
 
-    suspend fun restoreSet(set: SetInput): Long = withContext(Dispatchers.IO) {
+    suspend fun restoreSet(set: SetInput): Long = withContext(ioDispatcher) {
         workoutDao.insertSetAndRenumber(set)
     }
 
-    suspend fun updateSetNumber(setId: Long, setNumber: Int) = withContext(Dispatchers.IO) {
+    suspend fun updateSetNumber(setId: Long, setNumber: Int) = withContext(ioDispatcher) {
         workoutDao.updateSetNumber(setId, setNumber)
     }
 
     suspend fun migrateLegacyBackoffs() {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             db.withTransaction {
                 val exercises = workoutDao.getExercisesNeedingMigration()
                 if (exercises.isEmpty()) return@withTransaction
@@ -78,7 +79,7 @@ class LoggingRepository @Inject constructor(
     }
 
     suspend fun updateExerciseNotes(plannedExerciseId: Long, notes: String?) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.updateExerciseNotes(plannedExerciseId, notes)
         }
     }
@@ -89,7 +90,7 @@ class LoggingRepository @Inject constructor(
         targetSets: Int = 3,
         targetReps: Int = 8,
         targetRpe: Float = 8.0f
-    ): List<Long> = withContext(Dispatchers.IO) {
+    ): List<Long> = withContext(ioDispatcher) {
         db.withTransaction {
             val currentEx = workoutDao.getPlannedExerciseById(plannedExerciseId)
                 ?: return@withTransaction emptyList()
@@ -132,7 +133,7 @@ class LoggingRepository @Inject constructor(
         sourceDate: LocalDate,
         targetDate: LocalDate,
         forceOverwrite: Boolean = false
-    ): CopyWorkoutResult = withContext(Dispatchers.IO) {
+    ): CopyWorkoutResult = withContext(ioDispatcher) {
         db.withTransaction {
             val sourceWorkout = workoutDao.getWorkoutByDate(sourceDate)
                 ?: throw IllegalStateException("No source workout for $sourceDate")
@@ -291,13 +292,13 @@ class LoggingRepository @Inject constructor(
 
 
     suspend fun deleteExercise(plannedExerciseId: Long) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.softDeleteExercise(plannedExerciseId)
         }
     }
 
     suspend fun restoreExercise(plannedExerciseId: Long) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.restoreDeletedExercise(plannedExerciseId)
         }
     }
@@ -308,17 +309,17 @@ class LoggingRepository @Inject constructor(
     // ═══════════════════════════════════════════════════════════
 
     suspend fun getWorkoutByDate(date: LocalDate): PlannedWorkout? =
-        withContext(Dispatchers.IO) { workoutDao.getWorkoutByDate(date) }
+        withContext(ioDispatcher) { workoutDao.getWorkoutByDate(date) }
 
     suspend fun getExercisesWithSetsSync(workoutId: Long): List<PlannedExerciseWithSets> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.getExercisesWithSetsDirect(workoutId)
         }
 
     suspend fun createSessionFromScratch(
         date: LocalDate,
         batch: List<Pair<PlannedExercise, List<SetInput>>>
-    ): Long = withContext(Dispatchers.IO) {
+    ): Long = withContext(ioDispatcher) {
         db.withTransaction {
             val workoutId = workoutDao.getWorkoutByDate(date)?.id
                 ?: workoutDao.insertPlannedWorkout(
@@ -342,7 +343,7 @@ class LoggingRepository @Inject constructor(
         date: LocalDate,
         forceOverwrite: Boolean = false
     ): CreateSessionResult {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
             val slots = dayWithSlots.slots.sortedBy { it.orderIndex }
 
@@ -462,7 +463,7 @@ class LoggingRepository @Inject constructor(
     }
 
     suspend fun deleteWorkoutCascade(workoutId: Long) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.deleteWorkoutCascade(workoutId)
         }
     }
@@ -473,7 +474,7 @@ class LoggingRepository @Inject constructor(
     // ═══════════════════════════════════════════════════════════
 
     suspend fun updateSetAtomically(setId: Long, weight: Double, reps: Int, rpe: Float?) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val metrics = SetMetricsCalculator.calculate(weight, reps, rpe)
             workoutDao.updateSetMetrics(
                 id = setId,
@@ -488,25 +489,25 @@ class LoggingRepository @Inject constructor(
     }
 
     suspend fun getRecentCompletedSessions(limit: Int = 15): List<PlannedWorkout> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.getRecentCompletedWorkouts(limit)
         }
 
 
     suspend fun updateExerciseOrders(updates: List<ExerciseOrderUpdate>) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.updateAllExerciseOrders(updates)
         }
     }
 
     suspend fun deleteSet(setId: Long) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.deleteSetAndRenumber(setId)
         }
     }
 
     suspend fun addSetToExerciseAndReturnId(plannedExerciseId: Long, templateSet: SetInput): Long {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             // Sørg for at ID er 0 så Room autogenererer
             val setToInsert = templateSet.copy(id = 0L)
             val insertedIds = workoutDao.insertSets(listOf(setToInsert))
@@ -517,7 +518,7 @@ class LoggingRepository @Inject constructor(
 
 
     suspend fun updateSetCompleted(setId: Long, completed: Boolean) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.updateCompleted(setId, completed, System.currentTimeMillis())
         }
     }
@@ -526,7 +527,7 @@ class LoggingRepository @Inject constructor(
     // NAVIGATION - Find næste dag i program rotation
     // ═══════════════════════════════════════════════════════════
 
-    suspend fun getNextScheduledDayId(): Long? = withContext(Dispatchers.IO) {
+    suspend fun getNextScheduledDayId(): Long? = withContext(ioDispatcher) {
         val activeProgram = programDao.getActiveProgram() ?: return@withContext null
         val days = programDao.getDaysForProgramSync(activeProgram.id)
         if (days.isEmpty()) return@withContext null
@@ -549,7 +550,7 @@ class LoggingRepository @Inject constructor(
     // Tilføj denne metode i LoggingRepository
     suspend fun insertExerciseBatch(
         items: List<Pair<PlannedExercise, List<SetInput>>>
-    ): List<InsertExerciseResult> = withContext(Dispatchers.IO) {
+    ): List<InsertExerciseResult> = withContext(ioDispatcher) {
         db.withTransaction {
             items.map { (exercise, sets) ->
                 val exId = workoutDao.insertExercise(exercise)
@@ -566,7 +567,7 @@ class LoggingRepository @Inject constructor(
     // ═══════════════════════════════════════════════════════════
 
     suspend fun getExercisesHistory(exerciseIds: List<Long>, currentDate: LocalDate): Map<Long, List<SetInput>> {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             if (exerciseIds.isEmpty()) return@withContext emptyMap()
             workoutDao.getHistoryForExercises(exerciseIds, currentDate).groupBy(
                 keySelector = { it.exerciseTemplateId },
@@ -576,13 +577,13 @@ class LoggingRepository @Inject constructor(
     }
 
     suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): Map<Long, Double> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             workoutDao.getPersonalRecordsForExercises(exerciseIds)
                 .associate { it.exerciseId to it.personalRecord }
         }
 
     suspend fun createBlankSession(date: LocalDate): Long {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             val existing = workoutDao.getWorkoutByDate(date)
             if (existing != null) {
                 // Workout findes allerede – brug dens ID
@@ -629,7 +630,7 @@ class LoggingRepository @Inject constructor(
         blockType: String? = null,
         weekInBlock: Int? = null,
         sessionStartedAt: Long? = null
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(ioDispatcher) {
         db.withTransaction {
             workoutDao.markWorkoutCompleteWithSurvey(
                 workoutId, sleep, stress, fatigueRating,
