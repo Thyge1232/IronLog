@@ -79,6 +79,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.ReadinessTone
@@ -1276,7 +1277,8 @@ private fun CoachCornerCard(
         ReadinessIcon.SPEED -> Icons.Default.Speed
     }
     // Recovery channel overrides the strip only when fatigue is critical.
-    val highFatigue = kpiData.formGapReliable && kpiData.fatiguePercent > 7f
+    val highFatigue =
+        kpiData.formGapReliable && kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT
     val stripTint = if (highFatigue) SignalOrange else tint
     val stripFg = if (highFatigue) SignalOrangeOnTint else onTint
     val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
@@ -1385,8 +1387,9 @@ private fun CoachCornerCard(
                     sublabel = "latest · vs trend",
                     color = when {
                         !kpiData.formGapReliable -> MaterialTheme.colorScheme.onSurfaceVariant
-                        kpiData.fatiguePercent > 7f -> SignalOrange
-                        kpiData.fatiguePercent > 3f -> SignalOrange.copy(alpha = 0.7f)
+                        kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT -> SignalOrange
+                        kpiData.fatiguePercent > FormGapCalculator.NOTABLE_GAP_PERCENT ->
+                            SignalOrange.copy(alpha = 0.7f)
                         else -> SignalGreen
                     }
                 )

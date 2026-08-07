@@ -60,6 +60,18 @@ object FormGapCalculator {
     /** Below this share of RPE-carrying sessions, Form Gap cannot carry fatigue semantics. */
     const val RPE_RELIABLE_THRESHOLD = 50
 
+    /**
+     * The two lines drawn on the chart, and the only thresholds anything should compare a gap
+     * against. With Brzycki one rep is worth ~3% of e1RM across the working rep range, so these
+     * are literally "one rep below form" and "two reps below form".
+     *
+     * SSOT: these were previously three separate literals — the chart's threshold series in
+     * AnalyticsViewModel, the KPI tint in CoachCornerCard, and the verdict wording. Three copies
+     * of one number is three chances for the screen to disagree with itself.
+     */
+    const val NOTABLE_GAP_PERCENT = 3f
+    const val HIGH_GAP_PERCENT = 7f
+
     /** Compliance is judged over this many trailing sessions, not the whole window. */
     const val COMPLIANCE_TRAILING_SESSIONS = 8
 

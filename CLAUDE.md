@@ -173,7 +173,7 @@ they do not prove the full app (resources, manifest, packaging) still builds.
     `FormGapCalculator` take `today` as a parameter so this edge can be asserted in a
     test instead of being inferred from a screenshot.
 
-## Current test coverage (295 tests)
+## Current test coverage (298 tests)
 
 - **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
   app). Includes `TimerManager`, and the three analytics chart engines

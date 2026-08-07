@@ -2,6 +2,7 @@ package com.example.mymenuapp.domain
 
 import com.example.mymenuapp.data.repository.StagnationStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,9 +18,14 @@ class ReadinessAdvisorTest {
         isHighVolume: Boolean = false,
         inHighVolumeBlock: Boolean = false,
         oneRMChangeKg: Float = 0f,
-        weeks: Int = 4
+        weeks: Int = 4,
+        // Default to a corroborated, reliable gap so the existing branches are exercised as
+        // before; the tests that care about the fatigue channel set it explicitly.
+        fatiguePercent: Float = 8f,
+        fatigueReliable: Boolean = true
     ) = ReadinessAdvisor.verdictFor(
-        stagnation, volumeChange, isHighVolume, inHighVolumeBlock, oneRMChangeKg, weeks
+        stagnation, volumeChange, isHighVolume, inHighVolumeBlock, oneRMChangeKg, weeks,
+        fatiguePercent, fatigueReliable
     )
 
     @Test
@@ -93,6 +99,55 @@ class ReadinessAdvisorTest {
 
         assertEquals(ReadinessTone.WARN, result.tone)
         assertTrue(result.headline.contains("transient"))
+    }
+
+    @Test
+    fun `a falling peak with intact form is not called fatigue`() {
+        // The case that exposed the bug: 1RM down, but Form Gap at 1% and trustworthy. The old
+        // wording asserted "with high fatigue" as fixed prose, three lines above a green 1.0%.
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 1f
+        )
+
+        assertEquals(ReadinessTone.WARN, result.tone)
+        assertFalse(
+            "must not claim fatigue the gap does not show",
+            result.detail.contains("high fatigue")
+        )
+        assertTrue(result.detail.contains("Form Gap"))
+        assertTrue(result.headline.contains("form intact"))
+    }
+
+    @Test
+    fun `a corroborated gap keeps the deload recommendation and quotes the number`() {
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 7.4f
+        )
+
+        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertTrue(result.detail.contains("high fatigue"))
+        assertTrue("the claim should carry its evidence", result.detail.contains("7.4%"))
+    }
+
+    @Test
+    fun `an unreliable gap neither claims fatigue nor rules it out`() {
+        // Too few recent sessions carry an RPE. Absence of evidence is not evidence of
+        // freshness, so this must not take the "form intact" exit either.
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 0f,
+            fatigueReliable = false
+        )
+
+        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertFalse(result.detail.contains("high fatigue"))
+        assertFalse(result.headline.contains("form intact"))
+        assertTrue(result.detail.contains("Deload recommended"))
     }
 
     @Test

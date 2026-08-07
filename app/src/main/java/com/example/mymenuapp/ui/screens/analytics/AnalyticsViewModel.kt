@@ -306,8 +306,10 @@ class AnalyticsViewModel @Inject constructor(
                 fatigueModelProducer.runTransaction {
                     lineSeries {
                         series(x = plotData.xs, y = plotData.ys)
-                        series(listOf(0f, maxX), listOf(3f, 3f))
-                        series(listOf(0f, maxX), listOf(7f, 7f))
+                        val notable = FormGapCalculator.NOTABLE_GAP_PERCENT
+                        val high = FormGapCalculator.HIGH_GAP_PERCENT
+                        series(listOf(0f, maxX), listOf(notable, notable))
+                        series(listOf(0f, maxX), listOf(high, high))
                     }
                 }
                 val comp = plotData.rpeCompliancePercent
@@ -546,18 +548,32 @@ class AnalyticsViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupInsightsFlow() {
-        combine(_selectedPeriod, _selectedExercise) { period, exId ->
-            period to exId
-        }.flatMapLatest { (period, exId) ->
+        // The Form Gap is part of the input now, not just a neighbouring tile, so the verdict
+        // has to recompute when it lands. The fatigue flow finishes independently of this one:
+        // keyed on period and exercise alone, the first pass would read a fatigue of 0 and
+        // conclude "form intact" before the gap had been measured at all.
+        // Safe against feedback: loadInsights writes volume, 1RM, workouts, baseline, block and
+        // intensity into _kpiData but never fatiguePercent or formGapReliable, so this
+        // distinctUntilChanged cannot be retriggered by its own output.
+        val fatigueSignal = _kpiData
+            .map { it.fatiguePercent to it.formGapReliable }
+            .distinctUntilChanged()
+
+        combine(_selectedPeriod, _selectedExercise, fatigueSignal) { period, exId, fatigue ->
+            Triple(period, exId, fatigue)
+        }.flatMapLatest { (period, exId, fatigue) ->
             flow {
-                loadInsights(period, exId)
+                loadInsights(period, exId, fatigue.first, fatigue.second)
                 emit(Unit)
             }
         }.launchIn(viewModelScope)
     }
 
     private suspend fun loadInsights(
-        period: ChartPeriod, exerciseId: Long?
+        period: ChartPeriod,
+        exerciseId: Long?,
+        fatiguePercent: Float,
+        fatigueReliable: Boolean
     ) {
         try {
             withContext(ioDispatcher) {
@@ -597,7 +613,9 @@ class AnalyticsViewModel @Inject constructor(
                     isHighVolume = isHighVolume,
                     inHighVolumeBlock = inHighVolumeBlock,
                     oneRMChangeKg = comparison.oneRMChange.toFloat(),
-                    weeks = period.weeks
+                    weeks = period.weeks,
+                    fatiguePercent = fatiguePercent,
+                    fatigueReliable = fatigueReliable
                 )
                 _kpiData.update { current ->
                     current.copy(
@@ -636,14 +654,18 @@ class AnalyticsViewModel @Inject constructor(
         isHighVolume: Boolean,
         inHighVolumeBlock: Boolean,
         oneRMChangeKg: Float,
-        weeks: Int
+        weeks: Int,
+        fatiguePercent: Float,
+        fatigueReliable: Boolean
     ): ReadinessVerdict = ReadinessAdvisor.verdictFor(
         stagnation = stagnation,
         volumeChange = volumeChange,
         isHighVolume = isHighVolume,
         inHighVolumeBlock = inHighVolumeBlock,
         oneRMChangeKg = oneRMChangeKg,
-        weeks = weeks
+        weeks = weeks,
+        fatiguePercent = fatiguePercent,
+        fatigueReliable = fatigueReliable
     )
 
     fun onEvent(event: AnalyticsEvent) {
