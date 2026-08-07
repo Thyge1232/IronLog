@@ -580,14 +580,18 @@ private fun FatigueCard(
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
                 if (isYearly) ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
                 else (periodDays - 1).toDouble()
-            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
-                val span = if (maxY == minY) 10.0 else (maxY - minY)
-                return (minY - span * 0.15).coerceAtLeast(-100.0)
-            }
-            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
-                val span = if (maxY == minY) 10.0 else (maxY - minY)
-                return (maxY + span * 0.15).coerceAtMost(100.0)
-            }
+            // Form Gap is clamped at 0 by FormGapCalculator — a session at or above trend
+            // scores zero, never a negative. The old 15% bottom headroom therefore reserved
+            // plot area for values that cannot occur, at the cost of resolution where the
+            // small gaps that matter actually live.
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
+
+            // Whole percent at the top, so the topmost label is exact. Pinning the range
+            // alone is NOT enough to make the rest exact — see the step-based item placer on
+            // the start axis, which is what actually guarantees integer labels.
+            // The 3% and 7% threshold series are always plotted, so maxY is never below 7.
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double =
+                Math.ceil(maxY + 0.5).coerceAtMost(100.0)
         }
     }
     val bottomAxis = HorizontalAxis.rememberBottom(
@@ -678,7 +682,18 @@ private fun FatigueCard(
                     ),
                     startAxis = VerticalAxis.rememberStart(
                         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-                        valueFormatter = { _, value, _ -> "${value.toInt()}%" }
+                        // round, not truncate: the step placer below makes every label a whole
+                        // percent, but rounding means a stray 2.999 reads "3%" and not "2%".
+                        valueFormatter = { _, value, _ -> "${Math.round(value)}%" },
+                        // The axis used to let Vico choose the step from the plot height. It
+                        // picked fractional steps — 1.4, then 1.6 — and the labels were rounded
+                        // to whole percents on top of that, so evenly spaced gridlines read
+                        // 0/1/2/4/5/7 and 0/2/3/5/6/8: the "3%" gridline was really 3.2, and the
+                        // dashed 3% threshold sat visibly beside its own label. Asking for a
+                        // 1-percent step fixes it whatever the height, because Vico reduces an
+                        // over-dense axis to a MULTIPLE of the requested step — 2 or 3, never
+                        // 1.6 — so every label stays a whole number.
+                        itemPlacer = remember { VerticalAxis.ItemPlacer.step({ 1.0 }, true) }
                     ),
                     bottomAxis = bottomAxis,
                     marker = rememberAnalyticsMarker(markerFormatter)
