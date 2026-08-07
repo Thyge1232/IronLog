@@ -181,3 +181,28 @@ they do not prove the full app (resources, manifest, packaging) still builds.
   the parts of
   `WorkoutSessionViewModel` that need a populated page cache (set logging, page loading,
   finish-workout). Those need either a fake page-cache seam or an in-memory Room DB.
+
+## UX pipeline
+
+The workflow itself is specified in `AGENTS.md`, imported here rather than summarised:
+
+@AGENTS.md
+
+`AGENTS.md` is OpenCode's project-instructions file, which Claude Code does not read on its
+own — the import above is what pulls it in, so both tools run from one description instead
+of two that drift. Edit `AGENTS.md` when the workflow changes; never restate it here.
+
+What follows is the part that is specific to running this under Claude Code, and therefore
+does not belong in `AGENTS.md`.
+
+The roles are ported to `.claude/agents/{reviewer,builder,qa}.md`, prompts byte-identical
+to `.opencode/agents/`; `/ux-flow` in `.claude/commands/` drives them. One thing does not
+survive the port — OpenCode's path-based `permission:` rules have no per-agent equivalent
+here, so "builder must not read `docs/screenshots/`" is an instruction in the agent's own
+prompt, not something the harness enforces. A builder report citing visual detail absent
+from the handoff means the rule was broken: discard it and rerun the step.
+
+Agents and commands are registered at **session start**. Adding, deleting or restoring
+these files mid-session does not re-register them; that needs a restart. Keep `.claude/`
+tracked on `main` so a branch switch cannot delete it out from under a running session —
+which has already happened once.
