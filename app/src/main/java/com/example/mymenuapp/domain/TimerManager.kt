@@ -2,8 +2,8 @@ package com.example.mymenuapp.domain
 
 import android.os.SystemClock
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 data class TimerState(
@@ -26,9 +27,10 @@ data class TimerState(
 
 @Singleton
 class TimerManager @Inject constructor(
-    private val userPrefsRepository: UserPreferencesRepository
+    private val userPrefsRepository: UserPreferencesRepository,
+    @Named("io_dispatcher") ioDispatcher: CoroutineDispatcher,
 ) {
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val scope = CoroutineScope(ioDispatcher + SupervisorJob())
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
     val deadline: Long get() = deadlineElapsedMs.get()

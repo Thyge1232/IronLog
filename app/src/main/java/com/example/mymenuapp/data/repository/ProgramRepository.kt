@@ -8,23 +8,25 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import androidx.room.withTransaction
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Singleton
 class ProgramRepository @Inject constructor(
     private val programDao: ProgramDao,
-    private val db: AppDatabase
+    private val db: AppDatabase,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
     suspend fun saveFullProgram(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
-    ): Pair<Long, List<Pair<Long, List<Long>>>> = withContext(Dispatchers.IO) {
+    ): Pair<Long, List<Pair<Long, List<Long>>>> = withContext(ioDispatcher) {
         db.withTransaction {
             val programId = programDao.insertProgram(program)
 
@@ -45,18 +47,18 @@ class ProgramRepository @Inject constructor(
     }
 
     suspend fun getProgramById(id: Long): ProgramTemplate? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             programDao.getProgramById(id)
         }
 
     suspend fun updateProgram(program: ProgramTemplate) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             programDao.updateProgram(program)
         }
     }
 
     suspend fun getSlotsForDay(dayId: Long): List<ExerciseSlot> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             programDao.getSlotsForDaySync(dayId)
         }
 

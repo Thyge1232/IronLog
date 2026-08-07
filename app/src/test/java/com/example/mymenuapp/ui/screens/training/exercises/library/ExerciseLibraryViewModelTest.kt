@@ -1,0 +1,279 @@
+package com.example.mymenuapp.ui.screens.training.exercises.library
+
+import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
+import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class ExerciseLibraryViewModelTest {
+
+    // One shared dispatcher/scheduler for Main, io, default, AND runTest's own body —
+    // otherwise advanceUntilIdle() only advances runTest's private scheduler and the
+    // combine() pipeline's debounce(300), running on a *different* island, never fires.
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    private val exerciseRepository = mockk<ExerciseRepository>()
+    private val userPrefsRepository = mockk<UserPreferencesRepository>()
+    private lateinit var viewModel: ExerciseLibraryViewModel
+
+    private fun meta(
+        id: Long,
+        name: String,
+        muscle: MuscleGroup = MuscleGroup.CHEST,
+        equipment: EquipmentType? = EquipmentType.BARBELL,
+        brand: String? = null
+    ) = ExerciseWithMeta(
+        exercise = Exercise(
+            id = id,
+            name = name,
+            primaryMuscles = listOf(muscle),
+            equipment = equipment,
+            brand = brand
+        ),
+        lastWeight = null,
+        lastReps = null
+    )
+
+    private fun setUp(exercises: List<ExerciseWithMeta>, favoriteIds: Set<Long> = emptySet()) {
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns exercises
+        every { userPrefsRepository.getFavoriteExerciseIds() } returns flowOf(favoriteIds)
+        coEvery { userPrefsRepository.toggleFavoriteExercise(any()) } just Runs
+        coEvery { exerciseRepository.softDeleteExercise(any()) } just Runs
+        viewModel = ExerciseLibraryViewModel(exerciseRepository, userPrefsRepository, testDispatcher, testDispatcher)
+    }
+
+    @Before
+    fun defaultSetUp() {
+        setUp(emptyList())
+    }
+
+    @Test
+    fun `starting a selection with an item enables selection mode and selects it`() {
+        viewModel.startSelectionWithItem(7L)
+
+        assertTrue(viewModel.selectionMode.value)
+        assertEquals(setOf(7L), viewModel.selectedIds.value)
+    }
+
+    @Test
+    fun `turning off selection mode clears the selected ids`() {
+        viewModel.startSelectionWithItem(7L)
+
+        viewModel.toggleSelectionMode(false)
+
+        assertFalse(viewModel.selectionMode.value)
+        assertTrue(viewModel.selectedIds.value.isEmpty())
+    }
+
+    @Test
+    fun `toggling selection adds and removes ids normally`() {
+        viewModel.toggleExerciseSelection(1L)
+        viewModel.toggleExerciseSelection(2L)
+        assertEquals(setOf(1L, 2L), viewModel.selectedIds.value)
+
+        viewModel.toggleExerciseSelection(1L) // already selected -> removed
+
+        assertEquals(setOf(2L), viewModel.selectedIds.value)
+    }
+
+    @Test
+    fun `swap mode always replaces the selection with a single id`() {
+        viewModel.toggleExerciseSelection(1L)
+        viewModel.toggleExerciseSelection(2L)
+
+        viewModel.toggleExerciseSelection(3L, isSwapMode = true)
+
+        assertEquals(setOf(3L), viewModel.selectedIds.value)
+    }
+
+    @Test
+    fun `requesting delete sets the confirm id, cancel clears it without touching the repository`() {
+        viewModel.requestDelete(9L)
+        assertEquals(9L, viewModel.deleteConfirmId.value)
+
+        viewModel.cancelDelete()
+
+        assertNull(viewModel.deleteConfirmId.value)
+        coVerify(exactly = 0) { exerciseRepository.softDeleteExercise(any()) }
+    }
+
+    @Test
+    fun `confirming delete calls the repository and clears the confirm id`() {
+        viewModel.requestDelete(9L)
+
+        viewModel.confirmDelete()
+
+        assertNull(viewModel.deleteConfirmId.value)
+        coVerify { exerciseRepository.softDeleteExercise(9L) }
+    }
+
+    @Test
+    fun `confirming delete with no pending id does nothing`() {
+        viewModel.confirmDelete()
+
+        coVerify(exactly = 0) { exerciseRepository.softDeleteExercise(any()) }
+    }
+
+    @Test
+    fun `toggling favorite delegates straight to the preferences repository`() {
+        viewModel.toggleFavorite(42L)
+
+        coVerify { userPrefsRepository.toggleFavoriteExercise(42L) }
+    }
+
+    @Test
+    fun `opening and closing the brand picker updates the active group`() {
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "bench_BARBELL",
+            name = "Bench Press",
+            equipment = null,
+            variants = emptyList()
+        )
+
+        viewModel.openBrandPicker(group)
+        assertEquals(group, viewModel.activeBrandPickerGroup.value)
+
+        viewModel.closeBrandPicker()
+        assertNull(viewModel.activeBrandPickerGroup.value)
+    }
+
+    // ── uiState pipeline (search/filter/group/favorites) ────────────
+    // Now that Dispatchers.IO/Default are injected instead of hardcoded, loadExercises()
+    // is deterministic under a test dispatcher, so this previously-unreachable pipeline
+    // can be exercised directly.
+
+    @Test
+    fun `exercises with the same name and equipment collapse into a variant group`() = runTest(testDispatcher) {
+        setUp(
+            listOf(
+                meta(1L, "Bench Press", equipment = EquipmentType.BARBELL, brand = "Rogue"),
+                meta(2L, "Bench Press", equipment = EquipmentType.BARBELL, brand = "Eleiko"),
+                meta(3L, "Squat", equipment = EquipmentType.BARBELL)
+            )
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val items = viewModel.uiState.value.groupedExercises[MuscleGroup.CHEST].orEmpty()
+
+        val variantGroup = items.filterIsInstance<ExerciseListItem.VariantGroup>().single()
+        assertEquals("Bench Press", variantGroup.name)
+        assertEquals(2, variantGroup.variants.size)
+        assertTrue(items.any { it is ExerciseListItem.Single && it.meta.exercise.name == "Squat" })
+    }
+
+    @Test
+    fun `search matches by name, brand, and equipment, case-insensitively`() = runTest(testDispatcher) {
+        setUp(
+            listOf(
+                meta(1L, "Bench Press", brand = "Rogue"),
+                meta(2L, "Squat", brand = "Eleiko"),
+                meta(3L, "Deadlift", equipment = EquipmentType.MACHINE)
+            )
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("rogue")
+        advanceUntilIdle() // let the 300ms search debounce elapse in virtual time
+
+        val allItems = viewModel.uiState.value.groupedExercises.values.flatten()
+        assertEquals(1, allItems.size)
+        assertTrue(allItems.any { it is ExerciseListItem.Single && it.meta.exercise.name == "Bench Press" })
+    }
+
+    @Test
+    fun `muscle and equipment filters combine with AND semantics`() = runTest(testDispatcher) {
+        setUp(
+            listOf(
+                meta(1L, "Bench Press", muscle = MuscleGroup.CHEST, equipment = EquipmentType.BARBELL),
+                meta(2L, "Chest Fly", muscle = MuscleGroup.CHEST, equipment = EquipmentType.MACHINE),
+                meta(3L, "Squat", muscle = MuscleGroup.QUADS, equipment = EquipmentType.BARBELL)
+            )
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.setMuscleFilter(MuscleGroup.CHEST)
+        viewModel.setEquipmentTypeFilter(EquipmentType.BARBELL)
+
+        val allItems = viewModel.uiState.value.groupedExercises.values.flatten()
+        assertEquals(1, allItems.size)
+        assertTrue(allItems.any { it is ExerciseListItem.Single && it.meta.exercise.name == "Bench Press" })
+    }
+
+    @Test
+    fun `favorites-only filter keeps a variant group if any variant is favorited`() = runTest(testDispatcher) {
+        setUp(
+            exercises = listOf(
+                meta(1L, "Bench Press", equipment = EquipmentType.BARBELL, brand = "Rogue"),
+                meta(2L, "Bench Press", equipment = EquipmentType.BARBELL, brand = "Eleiko"),
+                meta(3L, "Squat")
+            ),
+            favoriteIds = setOf(2L) // only the Eleiko variant is favorited
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.setFavoritesOnlyFilter(true)
+
+        val allItems = viewModel.uiState.value.groupedExercises.values.flatten()
+        val variantGroup = allItems.filterIsInstance<ExerciseListItem.VariantGroup>().single()
+        assertEquals(2, variantGroup.variants.size) // the group itself isn't filtered internally
+        assertTrue(allItems.none { it is ExerciseListItem.Single && it.meta.exercise.name == "Squat" })
+    }
+
+    @Test
+    fun `favorited items sort before non-favorited ones within a muscle group`() = runTest(testDispatcher) {
+        setUp(
+            exercises = listOf(
+                meta(1L, "Ab Wheel", muscle = MuscleGroup.CORE),
+                meta(2L, "Zzz Crunch", muscle = MuscleGroup.CORE)
+            ),
+            favoriteIds = setOf(2L) // alphabetically last, but favorited
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val items = viewModel.uiState.value.groupedExercises[MuscleGroup.CORE].orEmpty()
+
+        assertEquals("Zzz Crunch", (items.first() as ExerciseListItem.Single).meta.exercise.name)
+    }
+
+    @Test
+    fun `exercises with no primary muscle are grouped under CORE`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Farmer's Carry", muscle = MuscleGroup.CORE).let {
+            it.copy(exercise = it.exercise.copy(primaryMuscles = emptyList()))
+        }))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val items = viewModel.uiState.value.groupedExercises[MuscleGroup.CORE].orEmpty()
+
+        assertEquals(1, items.size)
+    }
+}

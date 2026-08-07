@@ -17,7 +17,7 @@ import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +41,7 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
@@ -152,7 +153,9 @@ class AnalyticsViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val exerciseRepository: ExerciseRepository,
     private val targetRepository: MuscleGroupTargetRepository,
-    private val trainingProgramRepository: TrainingProgramRepository
+    private val trainingProgramRepository: TrainingProgramRepository,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
 
@@ -318,7 +321,7 @@ class AnalyticsViewModel @Inject constructor(
                             hasData = scatterY.any { it > 0f },
                             historicalPR = effectivePR
                         )
-                    }.flowOn(Dispatchers.Default)
+                    }.flowOn(defaultDispatcher)
             }.onEach { plotData ->
                     if (plotData.hasData) {
                         oneRMModelProducer.runTransaction {
@@ -438,7 +441,7 @@ class AnalyticsViewModel @Inject constructor(
                     }
             }
             FatiguePlotData(xs, ys, hasData = ys.isNotEmpty(), rpeCompliancePercent = rpeCompliancePercent)
-        }.flowOn(Dispatchers.Default).onEach { plotData ->
+        }.flowOn(defaultDispatcher).onEach { plotData ->
             if (plotData.hasData) {
                 val maxX = plotData.xs.maxOrNull() ?: 0f
                 fatigueModelProducer.runTransaction {
@@ -509,7 +512,7 @@ class AnalyticsViewModel @Inject constructor(
                         weeks = sel.period.weeks,
                         startDate = sel.startDate
                     )
-                }.flowOn(Dispatchers.Default)
+                }.flowOn(defaultDispatcher)
         }.onEach { plot ->
             volumeModelProducer.runTransaction {
                 columnSeries { series(x = plot.xs, y = plot.ys) }
@@ -552,7 +555,7 @@ class AnalyticsViewModel @Inject constructor(
                 val end = LocalDate.now()
                 val start = end.minusWeeks(period.weeks.toLong())
                 flow {
-                    val frequencies = withContext(Dispatchers.IO) {
+                    val frequencies = withContext(ioDispatcher) {
                         analyticsRepository.getExercisesUsedInPeriod(start, end)
                     }
                     emit(all to frequencies)
@@ -581,7 +584,7 @@ class AnalyticsViewModel @Inject constructor(
         combine(
             _heatmapWeekStart.flatMapLatest { weekStart ->
                 analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
-                    .flowOn(Dispatchers.IO)
+                    .flowOn(ioDispatcher)
             }, _muscleTargets
         ) { muscleStats, targets ->
             muscleStats to targets
@@ -629,7 +632,7 @@ class AnalyticsViewModel @Inject constructor(
         period: ChartPeriod, exerciseId: Long?
     ) {
         try {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 val comparison = if (exerciseId != null) {
                     analyticsRepository.comparePeriodsForExercise(
                         exerciseId = exerciseId,

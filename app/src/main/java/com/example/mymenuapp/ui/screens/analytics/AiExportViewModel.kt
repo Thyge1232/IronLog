@@ -21,7 +21,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
+import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
@@ -99,7 +100,9 @@ class AiExportViewModel @Inject constructor(
     private val promptEngine: AiReportEngine,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val targetRepository: com.example.mymenuapp.data.repository.MuscleGroupTargetRepository, // ✅ NY
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AiExportUiState())
@@ -238,9 +241,9 @@ class AiExportViewModel @Inject constructor(
 
                 val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
                 val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
-                val frequencyDeferred = async(Dispatchers.IO) { analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd) }
-                val activeProgramDeferred = async(Dispatchers.IO) { trainingProgramRepository.getActiveProgramFlow().first() }
-                val baselineTargetsDeferred = async(Dispatchers.IO) { targetRepository.getAllTargetsFlow().first() }
+                val frequencyDeferred = async(ioDispatcher) { analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd) }
+                val activeProgramDeferred = async(ioDispatcher) { trainingProgramRepository.getActiveProgramFlow().first() }
+                val baselineTargetsDeferred = async(ioDispatcher) { targetRepository.getAllTargetsFlow().first() }
 
                 val exerciseLookup = exerciseLookupDeferred.await()
                 val sessionCountMap = mutableMapOf<Long, Int>()
@@ -290,7 +293,7 @@ class AiExportViewModel @Inject constructor(
                 }
 
                 // CPU-tung aggregation - kør på Default dispatcher
-                val weeklyVolume = withContext(Dispatchers.Default) {
+                val weeklyVolume = withContext(defaultDispatcher) {
                     workoutsForUi.groupBy { workout ->
                         val d = workout.workout.scheduledDate
                         val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
@@ -322,7 +325,7 @@ class AiExportViewModel @Inject constructor(
                 val availableIdSet = availableOptions.map { it.id }.toSet()
                 val orphanIds = savedIds - availableIdSet
                 val orphanNames = if (orphanIds.isNotEmpty()) {
-                    withContext(Dispatchers.IO) {
+                    withContext(ioDispatcher) {
                         exerciseRepository.getExercisesByIds(orphanIds).associate { it.id to it.name }
                     }
                 } else emptyMap()
@@ -356,7 +359,7 @@ class AiExportViewModel @Inject constructor(
                 val programContext = activeProgram?.let { program ->
                     val splitDesc = cachedSplitDescription?.takeIf { cachedSplitProgramId == program.id }
                         ?: run {
-                            val days = withContext(Dispatchers.IO) {
+                            val days = withContext(ioDispatcher) {
                                 trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
                             }
                             buildSplitDescription(days)
@@ -413,7 +416,7 @@ class AiExportViewModel @Inject constructor(
 
 
     // I generateCsvToFile funktionen:
-    private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(Dispatchers.IO) {
+    private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(ioDispatcher) {
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
         val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
@@ -485,7 +488,7 @@ class AiExportViewModel @Inject constructor(
 
     private fun scheduleGeneration() {
         generateJob?.cancel()
-        generateJob = viewModelScope.launch(Dispatchers.Default) {
+        generateJob = viewModelScope.launch(defaultDispatcher) {
             _uiState.update { it.copy(isGenerating = true) }
             try {
                 delay(300)

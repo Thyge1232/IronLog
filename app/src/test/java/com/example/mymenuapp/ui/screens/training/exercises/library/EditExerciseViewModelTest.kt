@@ -1,0 +1,196 @@
+package com.example.mymenuapp.ui.screens.training.exercises.library
+
+import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import io.mockk.slot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class EditExerciseViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val exerciseRepository = mockk<ExerciseRepository>()
+    private lateinit var viewModel: EditExerciseViewModel
+
+    @Before
+    fun setUp() {
+        viewModel = EditExerciseViewModel(exerciseRepository)
+    }
+
+    private fun existingExercise(
+        primaryMuscles: List<MuscleGroup> = listOf(MuscleGroup.CHEST),
+        secondaryMuscles: List<MuscleGroup> = listOf(MuscleGroup.TRICEPS)
+    ) = Exercise(
+        id = 5L,
+        name = "Bench Press",
+        primaryMuscles = primaryMuscles,
+        secondaryMuscles = secondaryMuscles,
+        isCustom = false,
+        equipment = EquipmentType.BARBELL,
+        brand = "Rogue",
+        preferredIncrementKg = 2.5f
+    )
+
+    @Test
+    fun `loading a new exercise (id -1) starts blank and marks it as custom`() {
+        viewModel.loadExercise(-1L)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertTrue(state.originalIsCustom)
+        assertEquals("", state.name)
+    }
+
+    @Test
+    fun `loading an existing exercise populates state and excludes the primary muscle from secondaries`() {
+        // Primary muscle appears in both lists on the source data — the ViewModel must
+        // de-duplicate it out of secondaryMuscles rather than showing it in both places.
+        val exercise = existingExercise(
+            primaryMuscles = listOf(MuscleGroup.CHEST),
+            secondaryMuscles = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS)
+        )
+        coEvery { exerciseRepository.getExerciseById(5L) } returns exercise
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("Bench Press", state.name)
+        assertEquals(MuscleGroup.CHEST, state.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS), state.secondaryMuscles)
+        assertFalse(state.originalIsCustom)
+        assertEquals(2.5f, state.preferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `loading an exercise that no longer exists reports an error`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns null
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("Exercise not found", state.errorMessage)
+    }
+
+    @Test
+    fun `setting equipment to the same type again toggles it off without changing the increment`() {
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+        viewModel.setPreferredIncrement(4f)
+
+        viewModel.setEquipment(EquipmentType.DUMBBELL) // toggle off
+
+        val state = viewModel.uiState.value
+        assertNull(state.equipment)
+        assertEquals(4f, state.preferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `picking a new equipment type from none uses that type's default increment`() {
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2.0f, viewModel.uiState.value.preferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `switching to bodyweight always zeroes the increment`() {
+        viewModel.setEquipment(EquipmentType.BARBELL)
+        viewModel.setPreferredIncrement(5f)
+
+        viewModel.setEquipment(EquipmentType.BODYWEIGHT)
+
+        assertEquals(0f, viewModel.uiState.value.preferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `switching between two non-bodyweight equipment types keeps a custom increment`() {
+        // A deliberately customized increment must survive an equipment swap between two
+        // "normal" types — it should only ever be reset by the zero or none-selected cases.
+        viewModel.setEquipment(EquipmentType.BARBELL)
+        viewModel.setPreferredIncrement(1.25f)
+
+        viewModel.setEquipment(EquipmentType.MACHINE)
+
+        assertEquals(1.25f, viewModel.uiState.value.preferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `setting the primary muscle removes it from the secondary muscle set`() {
+        viewModel.toggleSecondaryMuscle(MuscleGroup.SHOULDERS)
+        viewModel.toggleSecondaryMuscle(MuscleGroup.TRICEPS)
+
+        viewModel.setPrimaryMuscle(MuscleGroup.SHOULDERS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.SHOULDERS, state.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS), state.secondaryMuscles)
+    }
+
+    @Test
+    fun `saving with a blank name fails validation without calling the repository`() {
+        viewModel.updateName("   ")
+        viewModel.setPrimaryMuscle(MuscleGroup.CHEST)
+
+        val accepted = viewModel.saveExercise()
+
+        assertFalse(accepted)
+        assertTrue(viewModel.uiState.value.showValidationErrors)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    @Test
+    fun `saving with no primary muscle fails validation`() {
+        viewModel.updateName("Squat")
+
+        val accepted = viewModel.saveExercise()
+
+        assertFalse(accepted)
+        assertTrue(viewModel.uiState.value.showValidationErrors)
+    }
+
+    @Test
+    fun `saving a valid new exercise trims the name, nulls a blank brand, and marks it custom`() {
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 42L
+
+        viewModel.updateName("  Squat  ")
+        viewModel.setPrimaryMuscle(MuscleGroup.QUADS)
+        viewModel.setBrand("   ")
+
+        val accepted = viewModel.saveExercise()
+
+        assertTrue(accepted)
+        assertEquals("Squat", captured.captured.name)
+        assertNull(captured.captured.brand)
+        assertTrue(captured.captured.isCustom)
+        assertEquals(0L, captured.captured.id) // -1L sentinel maps to 0L (Room auto-generate)
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    @Test
+    fun `saving an existing exercise preserves its original isCustom flag`() {
+        val exercise = existingExercise()
+        coEvery { exerciseRepository.getExerciseById(5L) } returns exercise
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+
+        viewModel.saveExercise()
+
+        assertFalse(captured.captured.isCustom) // was a built-in exercise, must stay one
+        assertEquals(5L, captured.captured.id)
+    }
+}

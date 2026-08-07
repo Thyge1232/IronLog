@@ -56,7 +56,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -330,7 +330,10 @@ class WorkoutSessionViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     val timerManager: TimerManager,
     @Named("ironlog_json") private val jsonParser: Json,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
+    @Named("main_dispatcher") private val mainDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     companion object {
@@ -377,7 +380,7 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _weekSessionsRefresh = MutableStateFlow(0)
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             try {
                 loggingRepository.getPreviousNotesForExercise(templateExerciseId, date)
             } catch (e: Exception) {
@@ -605,7 +608,7 @@ class WorkoutSessionViewModel @Inject constructor(
     init {
 
 
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 for (dbAction in toggleDbChannel) {
                     try {
@@ -614,7 +617,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         if (e is CancellationException) throw e
                         Log.e(TAG, "DB action failed, triggering rollback", e)
                         _dbSyncError.tryEmit("Failed to save changes")
-                        withContext(Dispatchers.Main) {
+                        withContext(mainDispatcher) {
                             _state.value.pageCache.keys.toList().forEach { date ->
                                 invalidateCache(date)
                             }
@@ -638,7 +641,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
         // 2. Legacy Migration
-        val migrationJob = viewModelScope.launch(Dispatchers.IO) {
+        val migrationJob = viewModelScope.launch(ioDispatcher) {
             try {
                 loggingRepository.migrateLegacyBackoffs()
             } catch (e: Exception) {
@@ -647,7 +650,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
         // 3. Reorder Channel (NonCancellable drain)
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 for ((date, updates) in _reorderChannel) {
                     try {
@@ -765,7 +768,7 @@ class WorkoutSessionViewModel @Inject constructor(
                             ); emit(emptyList())
                         }.map { statsList ->
                             statsList.associateBy({ it.muscleGroup }, { it.hardSets })
-                        }.flowOn(Dispatchers.IO)
+                        }.flowOn(ioDispatcher)
                 }.collect { statsMap -> _muscleStats.value = statsMap }
         }
 
@@ -812,7 +815,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
         viewModelScope.launch {
             trainingProgramRepository.getActiveProgramFlow()
-                .catch { e -> Log.e(TAG, "ActiveProgram flow crashed", e) }.flowOn(Dispatchers.IO)
+                .catch { e -> Log.e(TAG, "ActiveProgram flow crashed", e) }.flowOn(ioDispatcher)
                 .distinctUntilChanged { old, new ->
                     old?.name == new?.name && old?.blockType == new?.blockType && old?.currentWeek == new?.currentWeek && old?.weekInBlock == new?.weekInBlock
                 }.collect { program ->
@@ -858,14 +861,14 @@ class WorkoutSessionViewModel @Inject constructor(
                         return@collect
                     }
                     try {
-                        val total = withContext(Dispatchers.IO) {
+                        val total = withContext(ioDispatcher) {
                             trainingProgramRepository
                                 .getWorkoutDaysForProgram(periodization.programId).first()
                                 .count { day -> !day.isRestDay }
                         }
                         val weekStart = today.with(DayOfWeek.MONDAY)
                         val weekEnd = weekStart.plusDays(6)
-                        val done = withContext(Dispatchers.IO) {
+                        val done = withContext(ioDispatcher) {
                             workoutRepository.getCompletedWorkoutsSince(periodization.programId, weekStart)
                         }.count { workout -> workout.scheduledDate in weekStart..weekEnd }
                         _state.update { current -> current.copy(weekSessionsDone = done, weekSessionsTotal = total) }
@@ -905,7 +908,7 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     private fun preloadCompletedDayTypes() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             val today = LocalDate.now()
             val start = today.minusDays(45)
             val end = today.plusDays(45)
@@ -1146,7 +1149,7 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     private fun observeNextDayTemplate() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             combine(userPrefsRepository.userPreferencesFlow.map { it.nextWorkoutIndex }
                 .distinctUntilChanged(),
                 trainingProgramRepository.getActiveProgramFlow()) { index, program -> index to program }.collect { (index, program) ->
@@ -1379,7 +1382,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun preloadDates(visibleDates: Set<LocalDate>) {
         val today = LocalDate.now()
         val protectedDates = visibleDates + setOf(today, today.minusDays(1), today.plusDays(1))
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             val rangeStart = visibleDates.minOrNull() ?: return@launch
             val rangeEnd = visibleDates.maxOrNull() ?: return@launch
             val delta = analyticsRepository.getCompletedDayTypesInRange(rangeStart, rangeEnd)
@@ -1432,7 +1435,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 // ═══════════════════════════════════════════════════════
                 // PHASE 1: DB + IO
                 // ═══════════════════════════════════════════════════════
-                val dbResult: PageLoadDbResult? = withContext(Dispatchers.IO) {
+                val dbResult: PageLoadDbResult? = withContext(ioDispatcher) {
                     val workout =
                         loggingRepository.getWorkoutByDate(date) ?: return@withContext null
 
@@ -1490,7 +1493,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 // ═══════════════════════════════════════════════════════
                 val pageState: WorkoutPageState =
                     if (dbResult == null) WorkoutPageState.empty(date)
-                    else withContext(Dispatchers.Default) {
+                    else withContext(defaultDispatcher) {
                         val workout = dbResult.workout
                         val exercisesWithSets = dbResult.exercisesWithSets
                         val tplSnapshot = dbResult.tplSnapshot
@@ -1667,7 +1670,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                     }
                     if (_state.value.pageCache.size > 25 || _strategyParseCache.size > 100) {
-                        viewModelScope.launch(Dispatchers.Default) { pruneSupportCaches() }
+                        viewModelScope.launch(defaultDispatcher) { pruneSupportCaches() }
                     }
                     _muscleVolumeTrigger.tryEmit(Unit)
                 }
@@ -1697,7 +1700,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                     }
                     if (_state.value.pageCache.size > 25 || _strategyParseCache.size > 100) {
-                        viewModelScope.launch(Dispatchers.Default) { pruneSupportCaches() }
+                        viewModelScope.launch(defaultDispatcher) { pruneSupportCaches() }
                     }
                 }
             }
@@ -1712,7 +1715,7 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             val missingIds = exerciseIds.filter { it !in _templateCache.value }.toSet()
             if (missingIds.isNotEmpty()) {
-                val fetched = withContext(Dispatchers.IO) {
+                val fetched = withContext(ioDispatcher) {
                     exerciseRepository.getExercisesByIds(missingIds).associateBy { it.id }
                 }
                 _templateCache.update { it + fetched }
@@ -2185,7 +2188,7 @@ class WorkoutSessionViewModel @Inject constructor(
         pendingSetUndo = null
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     loggingRepository.restoreSet(payload.deletedSet)
                     payload.originalOrder.forEachIndexed { index, id ->
                         loggingRepository.updateSetNumber(id, index + 1)
@@ -2652,12 +2655,12 @@ class WorkoutSessionViewModel @Inject constructor(
                     if (mutation.isFirstComplete) {
                         val startTimeToSave = _state.value.sessionStartTime
                         if (startTimeToSave > 0L) {
-                            viewModelScope.launch(Dispatchers.IO) {
+                            viewModelScope.launch(ioDispatcher) {
                                 userPrefsRepository.saveSessionStart(startTimeToSave, date)
                             }
                         }
                     } else if (mutation.didUndoSet1 && _state.value.sessionStartTime == 0L) {
-                        viewModelScope.launch(Dispatchers.IO) {
+                        viewModelScope.launch(ioDispatcher) {
                             userPrefsRepository.clearSessionStart()
                         }
                     }
@@ -2873,7 +2876,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun confirmSwapFromLibrary(plannedExerciseId: Long, newTemplateId: Long, date: LocalDate) {
         viewModelScope.launch {
             val newTemplate = _templateCache.value[newTemplateId]
-                ?: withContext(Dispatchers.IO) { trainingProgramRepository.getExercise(newTemplateId) }
+                ?: withContext(ioDispatcher) { trainingProgramRepository.getExercise(newTemplateId) }
             if (newTemplate == null) {
                 Log.e(
                     TAG, "confirmSwapFromLibrary: template $newTemplateId not found"
@@ -2881,7 +2884,7 @@ class WorkoutSessionViewModel @Inject constructor(
             }
             try {
                 // ✅ Fang de nye Set-ID'er fra databasen
-                val newSetIds = withContext(Dispatchers.IO) {
+                val newSetIds = withContext(ioDispatcher) {
                     loggingRepository.swapExerciseInWorkout(plannedExerciseId, newTemplateId)
                 }
 
@@ -3066,10 +3069,10 @@ class WorkoutSessionViewModel @Inject constructor(
                 val progressionData: List<Pair<PlannedExercise, SetInput?>>
 
                 if (page.exercises.isEmpty() || page.isLoading) {
-                    val dbData = withContext(Dispatchers.IO) {
+                    val dbData = withContext(ioDispatcher) {
                         loggingRepository.getExercisesWithSetsSync(workout.id)
                     }
-                    exercisesForSummary = withContext(Dispatchers.IO) {
+                    exercisesForSummary = withContext(ioDispatcher) {
                         dbData.map { rel ->
                             val parsedStrategy =
                                 rel.exercise.progressionStrategyJson?.takeIf { it.isNotBlank() }
@@ -3116,7 +3119,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
                 }
 
-                val (targetUpdates, slotUpdates) = withContext(Dispatchers.IO) {
+                val (targetUpdates, slotUpdates) = withContext(ioDispatcher) {
                     val activeProgram = periodization?.programId?.let { programId ->
                         programRepository.getProgramById(programId)
                     }
@@ -3212,7 +3215,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     Pair(localTargetUpdates, localSlotUpdates)
                 }
 
-                val previousSessionVolume = withContext(Dispatchers.IO) {
+                val previousSessionVolume = withContext(ioDispatcher) {
                     workoutRepository.getPreviousSessionVolume(
                         dayId = workout.dayId,
                         beforeDate = workout.scheduledDate
@@ -3230,7 +3233,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     )
                 } else emptyMap()
 
-                val summary = withContext(Dispatchers.Default) {
+                val summary = withContext(defaultDispatcher) {
                     AnalyticsCalculator.calculateSessionSummary(
                         exercises = exercisesForSummary,
                         startTimeMillis = sessionStartTime,

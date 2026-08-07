@@ -14,13 +14,14 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 
@@ -57,6 +58,7 @@ data class MuscleVolumeStats(
 @Singleton
 class AnalyticsRepository @Inject constructor(
     private val analyticsDao: AnalyticsDao,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
 
     private companion object {
@@ -89,7 +91,7 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getCompletedDayTypesInRange(
         start: LocalDate,
         end: LocalDate
-    ): Map<LocalDate, String> = withContext(Dispatchers.IO) {
+    ): Map<LocalDate, String> = withContext(ioDispatcher) {
         analyticsDao.getCompletedDayTypesInRange(start, end)
             .associate { it.scheduledDate to it.dayType }
     }
@@ -106,7 +108,7 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getCompletedWorkoutsAggregated(
         start: LocalDate,
         end: LocalDate
-    ): List<WorkoutAggregate> = withContext(Dispatchers.IO) {
+    ): List<WorkoutAggregate> = withContext(ioDispatcher) {
         val rows = analyticsDao.getWorkoutDataDirect(
             start = start,
             end = end,
@@ -192,7 +194,7 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getExercisesUsedInPeriod(
         start: LocalDate,
         end: LocalDate
-    ): List<Pair<Long, Int>> = withContext(Dispatchers.IO) {
+    ): List<Pair<Long, Int>> = withContext(ioDispatcher) {
         analyticsDao.getExerciseFrequenciesInPeriod(start, end)
             .map { it.exerciseId to it.sessionCount }
     }
@@ -257,12 +259,12 @@ class AnalyticsRepository @Inject constructor(
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
         return analyticsDao.getDailyTopSets(exerciseId, startDate)
-            .map { it.toSession1RMPoints() }.flowOn(Dispatchers.IO)
+            .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
     }
 
     fun getSession1RMProgressionFull(exerciseId: Long): Flow<List<Session1RMPoint>> =
         analyticsDao.getAllDailyTopSets(exerciseId)
-            .map { it.toSession1RMPoints() }.flowOn(Dispatchers.IO)
+            .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
 
 
 
@@ -398,7 +400,7 @@ class AnalyticsRepository @Inject constructor(
                     max1RM = if (stats.max1RM > 0) stats.max1RM else null
                 )
             }.sortedByDescending { it.volume }
-        }.flowOn(Dispatchers.IO)
+        }.flowOn(ioDispatcher)
     }
 
     private data class MuscleStatsAccumulator(
@@ -429,7 +431,7 @@ class AnalyticsRepository @Inject constructor(
     )
 
     suspend fun getAllUsedExerciseIds(): List<Long> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             analyticsDao.getAllUsedExerciseIds()
         }
 
@@ -437,7 +439,7 @@ class AnalyticsRepository @Inject constructor(
         exerciseIds: Set<Long>,
         start: LocalDate,
         end: LocalDate
-    ): Map<Long, List<Pair<LocalDate, Double>>> = withContext(Dispatchers.IO) {
+    ): Map<Long, List<Pair<LocalDate, Double>>> = withContext(ioDispatcher) {
         analyticsDao.getExtended1RMTrendData(exerciseIds.toList(), start, end)
             .groupBy { it.exerciseId }
             .mapValues { (_, list) ->
@@ -446,11 +448,11 @@ class AnalyticsRepository @Inject constructor(
     }
 
     suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             analyticsDao.getCompletedWorkoutDatesInRange(start, end)
         }
 
-    suspend fun getActualPR(exerciseId: Long): Double? = withContext(Dispatchers.IO) {
+    suspend fun getActualPR(exerciseId: Long): Double? = withContext(ioDispatcher) {
         val candidates = analyticsDao.getRepMaxCandidates(exerciseId)
         if (candidates.isEmpty()) return@withContext null
 
