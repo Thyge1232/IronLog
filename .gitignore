@@ -117,6 +117,15 @@ coverage.exec
 ironlog-backup-*.json
 
 # ========================
+# Claude Code worktrees
+# ========================
+# .claude/ itself is tracked ON PURPOSE (see CLAUDE.md) so a branch switch cannot
+# delete the ux-flow agents mid-session. EnterWorktree, however, creates worktrees
+# inside .claude/worktrees/ — a full second checkout with its own multi-GB build/
+# output, one `git add -A` away from being committed into a tracked directory.
+.claude/worktrees/
+
+# ========================
 # Miscellaneous
 # ========================
 *.hprof
