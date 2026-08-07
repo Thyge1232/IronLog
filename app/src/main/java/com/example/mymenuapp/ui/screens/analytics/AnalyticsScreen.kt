@@ -651,7 +651,11 @@ private fun FatigueCard(
         Column(Modifier.padding(16.dp)) {
             Text(text = "$FORM_GAP_SERIES_LABEL (%)", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "Last 10 days vs the 6 weeks before them · flat = at or above baseline",
+                // Says what the number MEANS, not how it is computed. The method line it
+                // replaced ("last 10 days vs the 6 weeks before them") was accurate and still
+                // left a lifter unable to say what the chart was for.
+                text = "How much weaker you are now than 2–8 weeks ago · " +
+                        "flat = at or above baseline",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -661,9 +665,13 @@ private fun FatigueCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // The thresholds carry their own translation: with Brzycki, one rep is worth
+                // ~3% of e1RM across the working rep range, so these two lines are literally
+                // "one rep down" and "two reps down". That is the unit a lifter thinks in, and
+                // it turns an abstract percentage into something they can act on.
                 LegendItem(color = ChartLine, text = FORM_GAP_SERIES_LABEL)
-                LegendItem(color = threshold3, text = "3%")
-                LegendItem(color = threshold7, text = "7%")
+                LegendItem(color = threshold3, text = "3% ≈ 1 rep")
+                LegendItem(color = threshold7, text = "7% ≈ 2 reps")
             }
 // honesty note — same flag source as the gate, so it can never disagree with the KPI tint
             val comp = uiState.formGapRpeCompliance
