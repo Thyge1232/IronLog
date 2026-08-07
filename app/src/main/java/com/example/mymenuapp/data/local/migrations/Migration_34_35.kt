@@ -139,8 +139,11 @@ private fun hasCuesColumn(db: SupportSQLiteDatabase): Boolean {
  * more obvious `ORDER BY abs(w.createdAt - orphan.createdAt) LIMIT 1`: SQLite resolves
  * correlated references in a subquery's `WHERE` but not in its `ORDER BY`, so the tidier
  * form fails with `no such column: orphan.createdAt`.
+ *
+ * Idempotent, and MIGRATION_35_36 relies on that: it selects orphans, so a second run over
+ * a repaired database matches nothing and inserts nothing.
  */
-private fun recreateMissingParentWorkouts(db: SupportSQLiteDatabase) {
+internal fun recreateMissingParentWorkouts(db: SupportSQLiteDatabase) {
     db.execSQL(
         """
         INSERT INTO `planned_workouts` (
