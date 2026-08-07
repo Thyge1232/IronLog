@@ -432,3 +432,196 @@ defensive blank-guard, og uændret-navn-springer-skrivningen over).
   delete-dialogen stadig #ECE6F0. Det er P-14, kendt og allokeret. Brug
   IKKE denne rundes menu-screenshots som bevis for eller imod P-14.
   `IronLogSecondaryButton`s mono-label (P-10) er ligeledes urørt.
+
+---
+
+# Review evidence needed — TRIN B, sidste ID (FIX-P02-A)
+
+Skærm: MY PROGRAMS (`TrainingProgramListScreen`).
+
+Dette er Trin B's afsluttende ID. P-13, P-12 og FIX-P08-B er implementeret og
+committet (`61a828d`) forud for det; FAB-tallene i FIX-P02-A's grænseværdi-tabel
+forudsætter FIX-P08-B's `SlateGray` #6B7280 og kan ikke måles uden den.
+
+**Filnavns-konvention:** `programs-…-efter-fix-p02a.png`, altså `programs-liste-`
+(dansk) som i Trin B-afsnittet ovenfor, ikke `programs-list-`.
+
+**Dark er ikke valgfrit.** Stående regel fra FIX-P08-B, og FIX-P02-A's AC1 og AC6
+kræver det udtrykkeligt: kontrasten skal måles i BEGGE temaer.
+
+**ID'et er ankerafhængigt.** AC5 kræver mindst TO ankre. HVAD menufladen klipper
+afhænger af hvilken række der åbnes: et anker midt i listen klipper de følgende
+rækkers Activate-knapper, et anker nederst klipper "+ Create Program". Ét
+screenshot har to gange skjult det aktuelle symptom — derfor begge, i begge
+temaer.
+
+## Hvad der er implementeret (så målingerne kan tolkes)
+
+- Menuens åbenhed er **hoistet** fra `ProgramRow`s lokale `menuExpanded` til
+  `openMenuForId: Long?` på skærmniveau (`remember`, ikke ViewModel — transient
+  view-state). `ProgramRow` tager nu `isMenuOpen` + `isDimmed` +
+  `onMenuOpen`/`onMenuDismiss`, og `RowEmphasis.Focused` er afledt af
+  `isMenuOpen` i stedet for af lokal state.
+- Dæmpningen er en **pr.-element-scrim**, ikke et fuldskærms-overlay. Den lægges
+  på: alle rækker UNDTAGEN ophavsrækken, begge sticky headers, sektions-divideren
+  og FAB'en. Tomrum mellem elementer er UDÆMPEDE — det er derfor AC4 kan holde.
+- Scrimmen er en **ren draw-modifier** (`Modifier.drawWithContent` +
+  `drawOutline`), aldrig en wrapper-composable eller en padding. Ingen ny
+  layout-node, derfor ingen mulighed for at flytte FIX-P01-A's intrinsiske kæde.
+- Farven er **eksplicit `Color.Black`**, ikke `colorScheme.scrim`. Den rolle er
+  usat i denne app (P-14) og ville falde tilbage på M3's baseline.
+- Alpha er **0,50** med 0,45 som reelt gulv.
+
+## Påkrævede screenshots
+
+21. `programs-menu-inaktiv-midt-efter-fix-p02a.png`
+    Menu åben på en INAKTIV række **midt i listen** (fx "Bro Split"),
+    **light mode**. Dette er ankeret der klipper de følgende rækkers
+    Activate-knapper. Skal vise: ophavsrækken udæmpet og tonal-markeret, alt
+    andet trådt tilbage til grund.
+
+22. `programs-menu-inaktiv-nederst-efter-fix-p02a.png`
+    Menu åben på den **NEDERSTE inaktive række** (fx "Push Pull Legs"),
+    **light mode**. Dette er ankeret der klipper "+ Create Program" — 86,7 % af
+    FAB'en dækket, en 11,3dp stribe tilbage. Det er hovedevidensen for
+    FAB-fragmentets måling.
+
+23. `programs-menu-inaktiv-midt-dark-efter-fix-p02a.png`
+    Samme som 21, **dark mode**.
+
+24. `programs-menu-inaktiv-nederst-dark-efter-fix-p02a.png`
+    Samme som 22, **dark mode**.
+
+25. `programs-menu-aktiv-efter-fix-p02a.png`
+    Menu åben på den AKTIVE række ("Upper/Lower Bench"), light.
+    Regressionsevidens: den aktive række er nu ophavsrækken og skal derfor være
+    UDÆMPET inkl. sin accent-bar og sin "Continue"; de inaktive rækker under den
+    er dæmpede. Menuens opbygning skal være uændret fra screenshot 16.
+
+26. `programs-liste-lukket-efter-fix-p02a.png`
+    Hele listen med LUKKET menu, light. Regressionstjek: **ingen dæmpning må
+    hænge tilbage** på nogen række, header, divider eller på FAB'en, og
+    FIX-P08-B's #6B7280 skal måle sine 4,08:1 uændret. Sammenlign direkte med
+    screenshot 13.
+
+## Målinger reviewer skal foretage
+
+### FIX-P02-A AC1 — figur/grund, fragment mod UMIDDELBAR OMGIVELSE, <3:1
+
+Målepunkterne er de to fragmenttyper ID'et beskriver. Omgivelsen er den
+UMIDDELBARE: rækkefladen for en knap, sidefladen for FAB'en — ikke skærmen som
+helhed. Forventede værdier ved alpha 0,50, fra handoffets tabel:
+
+| Målepunkt | Screenshot | Tema | Forventet | Grænse |
+|---|---|---|---|---|
+| Activate-knappens kant mod sin rækkeflade | 21 | light | **2,64:1** | <3:1 |
+| Activate-knappens kant mod sin rækkeflade | 23 | dark | **2,00:1** | <3:1 |
+| FAB-fladen mod background | 22 | light | **2,54:1** | <3:1 |
+| FAB-fladen mod background | 24 | dark | **1,73:1** | <3:1 |
+
+Til reference, udæmpet (alpha 0,00): 4,36 / 5,21 for kant/række og 4,08 / 3,96
+for FAB/bg. Det er de tal der fejlede.
+
+**Det bindende element er Activate-knappens kant mod sin rækkeflade i light** —
+det dårligst dæmpede fragment i hele opsætningen, ikke FAB'en. FAB'en er
+tværtimod det BEDST dæmpede. Fejler noget, fejler light kant/række først; mål
+den først.
+
+**Alpha-gulvet er reelt: 0,45.** Ved 0,40 måler light kant/række 3,12 og FEJLER.
+Foreslå ikke en sænkning uden at genmåle præcis det punkt.
+
+### FIX-P02-A AC2 — intern læsbarhed er IKKE et kriterium
+
+Ordet "Acti" er stadig læseligt inde i fragmentet: **3,01 light / 3,69 dark**.
+Det er TILLADT og forventet. Fejl ikke ID'et på det. At kræve fragmentets
+interne kontrast under 3:1 ville kræve alpha ≥0,55–0,60 og gøre skærmen næsten
+sort bag en rækkemenu — modal vægt for en dropdown, og selvstændigt et Von
+Restorff-brud.
+
+### FIX-P02-A AC3 — ophavsrækken udækket OG udæmpet
+
+På screenshot 21, 22 og 25: ophavsrækken må hverken være overlappet af
+menufladen eller bære dæmpningen. Mål dens `RowEmphasis.Focused`-flade
+(primary @ `HighlightAlpha` 0.15) og dens titel mod nabo-rækkernes tilsvarende —
+ophavsrækkens skal stå på sine udæmpede værdier, naboernes på de dæmpede.
+Det er P-01.2 uændret; scrimmen må ikke røre den, for den ER dens markering.
+
+### FIX-P02-A AC4 — scrimmens kant
+
+- Scrimmens kant må ikke falde midt i et element. Dæmpningen er lagt pr. element,
+  så hver kant falder på en elementgrænse; verificér det på screenshot, ikke i
+  kode.
+- Ingen synlig banding i tomme områder. Tomrummet mellem elementer og under
+  listen er bevidst UDÆMPET, og sektions-dividerens dæmpning ligger efter dens
+  8dp padding, altså på selve 1dp-linjen og ikke på tomrummet omkring den.
+- Bemærk med vilje: `IronLogRow`s egen 0,5dp bunddivider tegnes uden for den
+  modifier rækken modtager og er derfor UDÆMPET. Det er en hårlinje i
+  `outlineVariant`, ikke et fragment af en kontrol, og ligger uden for AC1's
+  målepunkter. Registreret her, så det ikke genopdages som et fund.
+
+### FIX-P02-A AC5 og AC6
+
+- **AC5**: begge ankre er dækket af screenshot 21/23 (midt i listen) og 22/24
+  (nederste inaktive række).
+- **AC6**: begge temaer er dækket af 21+23 og 22+24.
+
+## Regressionstjek — beskyttede ID'er
+
+- **FIX-P01-A**: kæden `Modifier.height(IntrinsicSize.Min)` +
+  `heightIn(min = ProgramRowMinHeight)` + `fillMaxHeight()` på ⋮-ankeret er
+  **urørt**. Scrimmen er tilføjet som `drawWithContent` EFTER
+  `height(IntrinsicSize.Min)` i samme kæde; en draw-modifier har ingen
+  layout-node og kan ikke ændre en intrinsisk måling. Reviewer har verificeret
+  kæden til 0,00–0,18dp afvigelse — genmål den på screenshot 21 og 25: menuen
+  skal stadig åbne UNDER ophavsrækkens underkant, og ⋮ skal stadig sidde lodret
+  centreret. Tag gerne et supplerende skud på det to-linjede navn
+  (`Upper/Lower Bench Specialization Block A`), som er den strengere test.
+- **P-01.2**: ophavsrækken udækket OG udæmpet — se AC3 ovenfor.
+- **P-01.1**: menuens programnavn-overskrift er urørt.
+- **P-03**: rækkens Activate-knap er urørt — samme 48dp, samme outlined/tonale
+  udseende, samme `contentDescription` med programnavn. Den er dæmpet på de
+  IKKE-valgte rækker og udæmpet på ophavsrækken; dens egne farveroller er ikke
+  ændret.
+- **P-05**: `labelColor = onSurface` på begge sektionsoverskrifter er urørt.
+  Kun headerens tegning dæmpes, ikke dens token.
+- **P-02 AC1/AC2/AC3**: 24dp mellem den konstruktive og den destruktive gruppe,
+  punkthøjde ≥48dp, papirkurv-ikon. Menuens indhold er slet ikke rørt af dette
+  ID — genmål på screenshot 21.
+- **P-13**: Rename-punktet og Rename-dialogen er urørte. Verificér at Rename
+  stadig lukker menuen: menupunktets `onClick` kalder nu `onMenuDismiss()` i
+  stedet for at sætte lokal state, hvilket er den samme handling ét niveau oppe.
+- **P-12**: intet Activate-punkt i menuen, og menuen er stadig identisk på
+  aktive og inaktive rækker (screenshot 21 mod 25).
+- **FIX-P08-B**: `SlateGray` #6B7280 på FAB'en er urørt. Dæmpningen tegnes OVEN
+  PÅ knappen mens menuen er åben og forsvinder helt når den lukkes — mål
+  4,08:1 igen på screenshot 26.
+- **Interaktion**: ⋮ på række A mens menuen står åben på række B. Dropdown'en
+  konsumerer outside taps, så det første tryk lukker menuen (`onMenuDismiss` →
+  `openMenuForId = null`) og dæmpningen forsvinder i samme frame. Der må ikke
+  kunne stå to menuer åbne, og der må ikke blive en dæmpning hængende uden en
+  åben menu.
+- Den aktive rækkes accent-bar, bottom nav, og rækkeklik → åbn program:
+  uændrede.
+
+## Verifikation kørt af builder
+
+`./gradlew testDebugUnitTest assembleDebug` i én invokation: **BUILD SUCCESSFUL
+in 23s**, 49 actionable tasks. `testDebugUnitTest`: **316 tests, 0 failures,
+0 errors, 0 skipped** — uændret mod Trin B's baseline. FIX-P02-A tilføjer ingen
+tests: ændringen er ren Compose-tegning og state-hoisting uden testbar
+ViewModel-overflade, og `ProgramRow` er en Composable uden instrumenterings-setup
+i dette repo.
+
+## Ude af scope — ret det ikke
+
+- **FASE 5 (P-09, P-10, P-14)**: menufladen er STADIG M3's lilla
+  baseline-`surfaceContainer` (#F3EDF7), og delete-dialogen #ECE6F0 — også på
+  denne rundes screenshots, hvor menuen nu er det eneste udæmpede element ved
+  siden af ophavsrækken og derfor mere iøjnefaldende end før. Det er P-14,
+  kendt og allokeret, og reviewer har netop tilføjet `scrim` til P-14's liste
+  over usatte roller. Brug IKKE disse screenshots som bevis for eller imod P-14.
+  `IronLogSecondaryButton`s mono-label (P-10) er ligeledes urørt, så "Activate"
+  står stadig i to skrifter.
+- **Analytics**: `ui/screens/analytics/*`, `AnalyticsDao.kt`,
+  `AnalyticsRepository.kt`, `domain/ReadinessTrend.kt` og
+  `docs/analytics-audit.md` er ikke rørt.

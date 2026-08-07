@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -96,6 +102,74 @@ private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     }
 }
 
+// FIX-P02-A: dropdown-fladen tegnes oven på indholdet under sit anker og
+// efterlader fragmenter — halve Activate-knapper, eller en 11,3dp stribe af
+// "+ Create Program" — der stadig aflæses som selvstændige kontroller.
+//
+// Kravet er PERCEPTUELT, ikke geometrisk (handoffets "Ønsket tilstand"):
+// overlappet må gerne bestå, hvis det overlappede indhold entydigt er trådt
+// tilbage til grund. Skadesmodellen er figur/grund — en halv kontrol er støj
+// fordi øjet forsøger at lukke den (Gestalt closure) og fejler; et fragment på
+// grund forsøger øjet ikke at lukke. En geometrisk løsning er desuden ikke
+// mulig inden for DropdownMenu: Activate-knapperne fylder x 578–889 px, og
+// enhver brugbar menubredde skærer den kolonne — kun en menu under 69dp ville
+// undgå det, altså et komponentskifte for et polish-ID.
+//
+// Sort, og EKSPLICIT sort frem for `colorScheme.scrim`: den rolle er ikke sat i
+// denne app, så den ville falde tilbage på M3's baseline. Baseline er ren sort
+// i dag og dermed harmløs, men at bygge på en usat rolle er præcis det mønster
+// P-14 dokumenterer som fejlkilde.
+private val MenuScrimColor = Color.Black
+
+// Reviewers målinger, fragment mod UMIDDELBAR OMGIVELSE, i begge temaer. Det
+// bindende element er Activate-knappens kant mod sin rækkeflade i light — det
+// dårligst dæmpede fragment i hele opsætningen, ikke FAB'en:
+//
+//   alpha 0,40 → 3,12 light kant/række           FEJLER AC1's 3:1-grænse
+//   alpha 0,45 → 2,90 light kant/række           (det reelle gulv)
+//   alpha 0,50 → 2,64 light kant/række · 2,54 FAB/bg · 2,00 dark kant/række
+//
+// 0,50 er valgt med 0,45 som gulv; sænk den ikke. Der er også et loft: AC2
+// fastslår at fragmentets INTERNE læsbarhed IKKE er et kriterium ("Acti" må
+// gerne stadig kunne læses inde i fragmentet). At slukke den ville kræve alpha
+// ≥0,55–0,60 og give en rækkemenu modal vægt — selvstændigt et Von
+// Restorff-brud.
+private const val MenuScrimAlpha = 0.50f
+
+/**
+ * FIX-P02-A: dæmpningen er en REN draw-modifier, aldrig en wrapper-composable
+ * eller en padding. `drawWithContent` tilføjer ingen layout-node og kan derfor
+ * ikke flytte den intrinsiske måling — FIX-P01-A's kæde
+ * `height(IntrinsicSize.Min)` + `heightIn(min = ProgramRowMinHeight)` +
+ * `fillMaxHeight()` på ⋮-ankeret er verificeret til 0,00–0,18dp afvigelse og må
+ * ikke rykke sig. Alt der tilføjer et layout-niveau kan gøre præcis det.
+ *
+ * Dæmpningen lægges PR. ELEMENT, ikke som fuldskærms-overlay. To grunde:
+ * ophavsrækken skal blive udækket OG udæmpet (P-01.2 / AC3) — dæmpningen må
+ * ikke røre den, for den er dens markering; og de tomme områder mellem
+ * elementer skal blive udæmpede, så scrimmens egen kant aldrig falder midt i et
+ * element og ikke skaber synlig banding i tomrum (AC4).
+ *
+ * `shape` findes fordi FAB'en er afrundet: vores draw-modifier ligger uden for
+ * komponentens egen clip, så en `drawRect` ville lægge sorte hjørnefirkanter
+ * uden for dens flade.
+ */
+private fun Modifier.menuScrim(
+    dimmed: Boolean,
+    shape: Shape = RectangleShape
+): Modifier = if (!dimmed) {
+    this
+} else {
+    this.drawWithContent {
+        drawContent()
+        drawOutline(
+            outline = shape.createOutline(size, layoutDirection, this),
+            color = MenuScrimColor,
+            alpha = MenuScrimAlpha
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainingProgramListScreen(
@@ -108,6 +182,18 @@ fun TrainingProgramListScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
+
+    // FIX-P02-A: menuens åbenhed er hoistet fra ProgramRow op på skærmen, fordi
+    // dæmpningen af de ØVRIGE elementer (de andre rækker, begge sticky headers,
+    // sektions-divideren og FAB'en) kræver at de kender den. `Long?` frem for et
+    // `Boolean` pr. række: id'et udpeger samtidig ophavsrækken, som er den ene
+    // ting der IKKE må dæmpes.
+    //
+    // Den bliver på skærmniveau og går IKKE i ViewModel'en. Menuens åbenhed er
+    // transient view-state — den skal dø med denne composition, ikke overleve i
+    // en state holder der også ejer programmerne.
+    var openMenuForId by remember { mutableStateOf<Long?>(null) }
+    val anyMenuOpen = openMenuForId != null
 
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
@@ -260,7 +346,17 @@ fun TrainingProgramListScreen(
                 // bliver i tommelzonen nederst til højre.
                 containerColor = NeutralActionContainer,
                 contentColor = NeutralActionContent,
-                modifier = Modifier.height(SecondaryActionHeight)
+                // FIX-P02-A: FAB'en er det element menufladen halverer ved et
+                // anker nederst i listen — 86,7 % dækket, en 11,3dp stribe
+                // tilbage. Dæmpes derfor sammen med resten af grunden. Efter
+                // FIX-P08-B er den tværtimod det BEDST dæmpede fragment
+                // (2,54 mod rækkekantens 2,64 i light), men den skal med, ellers
+                // står den tilbage som skærmens eneste udæmpede figur ved siden
+                // af ophavsrækken. Formen sendes eksplicit, så dæmpningen følger
+                // knappens afrunding og ikke dens bounding box.
+                modifier = Modifier
+                    .height(SecondaryActionHeight)
+                    .menuScrim(anyMenuOpen, FloatingActionButtonDefaults.extendedFabShape)
             )
         }
     ) { innerPadding ->
@@ -282,7 +378,11 @@ fun TrainingProgramListScreen(
                         // P-05: sektionsoverskrifter er statisk tekst og må ikke bære
                         // handlingsfarven. Versal + Bold bevares som hierarkisignal;
                         // kun hue'en flyttes til den neutrale onSurface.
+                        // FIX-P02-A: headeren er sticky og kan derfor ligge lige over
+                        // eller under menufladen. Den dæmpes med resten af grunden;
+                        // `labelColor` er urørt, kun dens tegning dæmpes.
                         IronLogGroupHeader(
+                            modifier = Modifier.menuScrim(anyMenuOpen),
                             uppercaseLabel = true,
                             title = "ACTIVE",
                             labelColor = MaterialTheme.colorScheme.onSurface
@@ -294,6 +394,16 @@ fun TrainingProgramListScreen(
                     ) { summary ->
                         ProgramRow(
                             summary = summary,
+                            // FIX-P02-A: åbenheden kommer nu udefra. Rækken kender
+                            // ikke listen — skærmen fortæller den om DEN bærer
+                            // menuen (og dermed P-01's Focused-markering, uændret)
+                            // eller er trådt tilbage til grund. Ophavsrækken er
+                            // aldrig dæmpet: isDimmed er falsk præcis når
+                            // isMenuOpen er sand (AC3 / P-01.2).
+                            isMenuOpen = openMenuForId == summary.program.id,
+                            isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
+                            onMenuOpen = { openMenuForId = summary.program.id },
+                            onMenuDismiss = { openMenuForId = null },
                             onEdit = {
                                 viewModel.onEvent(
                                     TrainingProgramListEvent.OnEditProgram(summary.program.id)
@@ -324,7 +434,13 @@ fun TrainingProgramListScreen(
                         HorizontalDivider(
                             thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            // FIX-P02-A: dæmpningen ligger EFTER padding, så den
+                            // rammer selve 1dp-linjen og ikke de 8dp tomrum omkring
+                            // den. AC4: scrimmen må ikke skabe synlig banding i
+                            // tomme områder.
+                            modifier = Modifier
+                                .padding(vertical = 8.dp)
+                                .menuScrim(anyMenuOpen)
                         )
                     }
                     stickyHeader(key = "inactive_header") {
@@ -340,7 +456,9 @@ fun TrainingProgramListScreen(
                         // Det er præcis det FIX-P05-A forbyder ("blå må ikke bære
                         // ikke-interaktiv TEKST"), så antallet må ikke sættes på
                         // igen via `count`. Rækketællingen aflæses af listen selv.
+                        // FIX-P02-A: samme dæmpning som ACTIVE-headeren ovenfor.
                         IronLogGroupHeader(
+                            modifier = Modifier.menuScrim(anyMenuOpen),
                             uppercaseLabel = true,
                             title = "INACTIVE",
                             labelColor = MaterialTheme.colorScheme.onSurface
@@ -352,6 +470,16 @@ fun TrainingProgramListScreen(
                     ) { summary ->
                         ProgramRow(
                             summary = summary,
+                            // FIX-P02-A: åbenheden kommer nu udefra. Rækken kender
+                            // ikke listen — skærmen fortæller den om DEN bærer
+                            // menuen (og dermed P-01's Focused-markering, uændret)
+                            // eller er trådt tilbage til grund. Ophavsrækken er
+                            // aldrig dæmpet: isDimmed er falsk præcis når
+                            // isMenuOpen er sand (AC3 / P-01.2).
+                            isMenuOpen = openMenuForId == summary.program.id,
+                            isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
+                            onMenuOpen = { openMenuForId = summary.program.id },
+                            onMenuDismiss = { openMenuForId = null },
                             onEdit = {
                                 viewModel.onEvent(
                                     TrainingProgramListEvent.OnEditProgram(summary.program.id)
@@ -476,13 +604,21 @@ private val ProgramRowMinHeight = 64.dp
 @Composable
 fun ProgramRow(
     summary: ProgramSummary,
+    // FIX-P02-A: menuens åbenhed var før `var menuExpanded by remember` her.
+    // Den er hoistet til skærmen, fordi de øvrige elementer skal dæmpes mens
+    // den er åben, og en række ikke kan kende sine søskende. Rækken tager to
+    // uafhængige flag frem for ét: `isMenuOpen` (jeg bærer menuen) og
+    // `isDimmed` (en ANDEN bærer den). De er aldrig sande samtidig.
+    isMenuOpen: Boolean,
+    isDimmed: Boolean,
+    onMenuOpen: () -> Unit,
+    onMenuDismiss: () -> Unit,
     onEdit: () -> Unit,
     onActivate: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onStartWorkout: (Long) -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     IronLogRow(
@@ -496,12 +632,21 @@ fun ProgramRow(
         // en state i IronLogRow: ren layout-mekanik, ingen ekstra frame, og
         // ingen feedback-loop (et anker hvis højde stammer fra rækkens højde
         // ville låse rækken fast på sit hidtil højeste indhold).
-        modifier = Modifier.height(IntrinsicSize.Min),
+        // FIX-P02-A: `menuScrim` er en ren draw-modifier og lægges EFTER
+        // height(IntrinsicSize.Min), men tilføjer intet layout-niveau — den kan
+        // derfor ikke flytte FIX-P01-A's kæde. Ophavsrækken får aldrig
+        // dæmpningen (isDimmed er falsk for den), så P-01.2's markering står
+        // udæmpet tilbage som den eneste figur på skærmen ved siden af menuen.
+        modifier = Modifier
+            .height(IntrinsicSize.Min)
+            .menuScrim(isDimmed),
         accentBar = summary.program.isActive,
         minHeight = ProgramRowMinHeight,
         // P-01: mens menuen er åben, bærer ophavsrækken en tonal flade
         // (RowEmphasis.Focused = eksisterende primary/HighlightAlpha — ingen ny hue).
-        emphasis = if (menuExpanded) RowEmphasis.Focused else RowEmphasis.Normal,
+        // FIX-P02-A: afledt af parameteren i stedet for lokal state; markeringen
+        // og dens token er uændrede.
+        emphasis = if (isMenuOpen) RowEmphasis.Focused else RowEmphasis.Normal,
         onClick = onEdit,
         trailing = {
             Spacer(Modifier.width(8.dp))
@@ -574,13 +719,13 @@ fun ProgramRow(
                 contentAlignment = Alignment.Center
             ) {
                 RowTrailingIconButton(
-                    onClick = { menuExpanded = true },
+                    onClick = onMenuOpen,
                     icon = Icons.Default.MoreVert,
                     contentDescription = "More options for ${summary.program.name}"
                 )
                 DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
+                    expanded = isMenuOpen,
+                    onDismissRequest = onMenuDismiss,
                     offset = DpOffset(0.dp, 4.dp)
                 ) {
                     // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
@@ -613,7 +758,7 @@ fun ProgramRow(
                             )
                         },
                         onClick = {
-                            menuExpanded = false
+                            onMenuDismiss()
                             onRename()
                         }
                     )
@@ -638,7 +783,7 @@ fun ProgramRow(
                         },
                         onClick = {
                             onDelete()
-                            menuExpanded = false
+                            onMenuDismiss()
                         }
                     )
                 }
