@@ -85,6 +85,7 @@ import com.example.mymenuapp.domain.ReadinessVerdict
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ChartLine
@@ -226,6 +227,16 @@ fun AnalyticsScreen(
                         .padding(horizontal = ScreenPadding)
                 )
             }
+            // The screen silently changes subject halfway down: everything from Coach's Corner
+            // to Volume obeys the exercise + period picker, the heatmap obeys neither. These two
+            // headers make that boundary visible instead of leaving the lifter to infer it from
+            // a card subtitle.
+            item {
+                IronLogGroupHeader(
+                    uppercaseLabel = true,
+                    title = "THIS LIFT · ${selectedExerciseName ?: "ALL EXERCISES"}"
+                )
+            }
             item {
                 CoachCornerCard(
                     verdict = uiState.readinessVerdict,
@@ -259,15 +270,24 @@ fun AnalyticsScreen(
                 VolumeCard(
                     uiState = uiState,
                     volumeModelProducer = viewModel.volumeModelProducer,
+                    kpiData = kpiData,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
                 )
             }
             item {
+                IronLogGroupHeader(
+                    uppercaseLabel = true,
+                    title = if (uiState.muscleHeatmapIsCurrentWeek) "WHOLE BODY · THIS WEEK"
+                    else "WHOLE BODY · LAST WEEK"
+                )
+            }
+            item {
                 MuscleHeatmapSection(
-                    title = if (uiState.muscleHeatmapIsCurrentWeek) "Whole-Body Balance (This Week)"
-                    else "Whole-Body Balance (Last Week)",
+                    // Week and scope now live in the group header above, so the card title no
+                    // longer repeats them.
+                    title = "Whole-Body Balance",
                     entries = uiState.muscleHeatmap,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -348,10 +368,14 @@ private fun StrengthCard(
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
                 return if (isYearly) {
                     // Month-index space (x = months + intra-month fraction): right edge is
-                    // the month count, matching the ViewModel's xMax.
+                    // the month count, matching the ViewModel's monthCount exactly — edit the
+                    // two together or the last dot falls outside the plotted range.
+                    // Right edge is the CURRENT month; it used to be now.plusMonths(1), which
+                    // reserved a slot for a month that has not happened yet and left this chart
+                    // one month wider than Fatigue and Volume directly below it.
                     ChronoUnit.MONTHS.between(
                         startDate,
-                        LocalDate.now().plusMonths(1).withDayOfMonth(1)
+                        LocalDate.now().withDayOfMonth(1)
                     ).toDouble()
                 } else {
                     (periodDays - 1).toDouble()
@@ -432,6 +456,27 @@ private fun StrengthCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
+            // Distance to PR: the one number on this screen that is motivating rather than
+            // diagnostic. Both halves are already in uiState — the PR line is drawn from
+            // historicalPR and latestOneRM is the right end of the same scatter — so this
+            // costs no query. On the yearly view "latest" is the current month's peak, which
+            // is why the wording avoids claiming it was the last session.
+            val pr = uiState.historicalPR
+            val latest = uiState.latestOneRM
+            if (pr != null && pr > 0.0 && latest != null && latest > 0f) {
+                val gap = pr.toFloat() - latest
+                val atPr = gap <= 0.05f
+                Text(
+                    text = if (atPr) String.format(Locale.US, "At PR · %.1f kg", pr)
+                    else String.format(Locale.US, "%.1f kg from PR · %.1f kg", gap, pr),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (atPr) SignalGreen else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
             Row(
                 modifier = Modifier.padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -443,7 +488,7 @@ private fun StrengthCard(
                     style = LegendStyle.Dot
                 )
                 LegendItem(color = ChartLine, text = "EMA Trend", style = LegendStyle.SolidLine)
-                if (uiState.historicalPR != null && uiState.historicalPR!! > 0) {
+                if (pr != null && pr > 0.0) {
                     LegendItem(
                         color = SignalGreen,
                         text = "Lifted PR",
@@ -740,6 +785,7 @@ private fun rememberAnalyticsMarker(
 private fun VolumeCard(
     uiState: AnalyticsUiState,
     volumeModelProducer: CartesianChartModelProducer,
+    kpiData: AnalyticsKpiData,
     modifier: Modifier = Modifier
 ) {
     val isMonthly = uiState.selectedPeriod.weeks >= 52
@@ -763,10 +809,15 @@ private fun VolumeCard(
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
                 if (isMonthly) {
+                    // No coerceAtMost(11) here. The ViewModel emits a bar for every month from
+                    // startDate through the current month inclusive — 13 columns at x = 0..12 —
+                    // so clamping the right edge to 11 pushed the CURRENT month's bar outside the
+                    // range and it never rendered on the 1-year view. Same expression as the
+                    // Strength and Fatigue cards, so all three yearly charts now share an x-axis.
                     ChronoUnit.MONTHS.between(
                         startDate.withDayOfMonth(1),
                         LocalDate.now().withDayOfMonth(1)
-                    ).coerceAtMost(11).toDouble()
+                    ).toDouble()
                 } else {
                     (periodDays - 1).toDouble()
                 }
@@ -836,8 +887,32 @@ private fun VolumeCard(
                 text = "Weekly tonnage (completed sets)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = 2.dp)
             )
+            // Tonnage alone cannot say whether a heavier week was heavier work or just more
+            // of it, so the intensity side of the same comparison sits with it rather than in
+            // a fourth KPI tile (three tiles already fill the Coach's Corner row on a phone).
+            // "Hard sets" is the same population the heatmap counts — both now resolve a
+            // missing RPE to 8.0 (HardSetConstants / the COALESCE in AnalyticsDao), so the two
+            // numbers on this screen cannot contradict each other.
+            if (kpiData.baselineWeeks > 0) {
+                val intensityText = remember(kpiData) {
+                    val sign = if (kpiData.intensityChangePercent >= 0) "+" else ""
+                    "Hard sets $sign${
+                        String.format(Locale.US, "%.0f", kpiData.intensityChangePercent)
+                    }% vs prev ${kpiData.baselineWeeks}w"
+                }
+                Text(
+                    text = intensityText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            } else {
+                Spacer(Modifier.height(10.dp))
+            }
             CartesianChartHost(
                 chart = rememberCartesianChart(
                     rememberColumnCartesianLayer(
@@ -902,7 +977,7 @@ private fun MuscleHeatmapSection(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
             Text(
-                text = "Hard sets vs weekly target · all muscles, ignores selected exercise",
+                text = "Hard sets vs weekly target · ▲▼ = change from last week",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -1448,13 +1523,22 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
     val emptyColor = MaterialTheme.colorScheme.surfaceVariant
     val color = heatColor(progress, emptyColor)
     val label = muscleGroupLabel(entry.muscleGroup)
+    val delta = entry.previousHardSets?.let { entry.hardSets - it }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 // FIX BUG-009: Accessibility state
-                stateDescription = "${entry.hardSets} af ${entry.weeklyTarget} sæt"
+                stateDescription = buildString {
+                    append("${entry.hardSets} af ${entry.weeklyTarget} sæt")
+                    when {
+                        delta == null -> {}
+                        delta > 0 -> append(", $delta flere end sidste uge")
+                        delta < 0 -> append(", ${-delta} færre end sidste uge")
+                        else -> append(", uændret fra sidste uge")
+                    }
+                }
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1503,6 +1587,23 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.width(44.dp), textAlign = TextAlign.End,
             color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
+        )
+        // Direction vs last week. Deliberately NOT colour-coded: more sets than last week is
+        // only "good" while you are under target, and this column cannot know that. Compliance
+        // already has two channels (the heat gradient and the target tick), so the arrow adds
+        // a third — direction — without asserting a judgement the number does not support.
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = when {
+                delta == null -> ""
+                delta > 0 -> "▲$delta"
+                delta < 0 -> "▼${-delta}"
+                else -> "–"
+            },
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.width(34.dp), textAlign = TextAlign.End
         )
     }
 }

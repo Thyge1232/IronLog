@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.Session1RMPoint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -421,14 +422,6 @@ class AnalyticsRepository @Inject constructor(
         if (current == null || previous == null) return 0f
         return (current - previous).toFloat()
     }
-
-    data class Session1RMPoint(
-        val date: LocalDate,
-        val raw1RM: Float,
-        val topWeight: Float,
-        val hasRpe: Boolean,
-        val topRpe: Float? = null
-    )
 
     suspend fun getAllUsedExerciseIds(): List<Long> =
         withContext(ioDispatcher) {

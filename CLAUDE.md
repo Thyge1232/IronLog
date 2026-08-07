@@ -163,10 +163,23 @@ they do not prove the full app (resources, manifest, packaging) still builds.
     counting down from ~120 hours. Both clocks come from the injected `TimeSource`;
     `TimerManagerTest` guards the reboot case in both directions.
 
-## Current test coverage (262 tests)
+12. **The yearly x-axis is computed twice — in the chart card and in the ViewModel — and
+    the two must agree.** Each of the three analytics charts derives its own right edge:
+    `MONTHS.between(startDate, now.withDayOfMonth(1))`. If a card's `getMaxX` and the
+    series it plots disagree, points silently fall outside the range and never render —
+    no crash, no warning, just a missing dot. That shipped once as a `coerceAtMost(11)`
+    in `VolumeCard` against a ViewModel emitting 13 columns, which hid the current
+    month's bar on the 1-year view entirely. `OneRmTrendCalculator` and
+    `FormGapCalculator` take `today` as a parameter so this edge can be asserted in a
+    test instead of being inferred from a screenshot.
+
+## Current test coverage (282 tests)
 
 - **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
-  app). Includes `TimerManager`.
+  app). Includes `TimerManager`, and the two analytics chart engines
+  (`OneRmTrendCalculator`, `FormGapCalculator`) extracted from `AnalyticsViewModel` —
+  EMA warm-up seeding, the light-day RPE filter, trailing RPE compliance, and the
+  yearly month-index aggregation are all pinned there.
 - **Repositories** — `LoggingRepository` (incl. `copyFullWorkout`'s branching),
   `AnalyticsRepository` (stagnation classification, `getActualPR` fallback chain),
   `BackupRepository` (stream failures, foreign-key restoration on a failed restore),
@@ -176,9 +189,9 @@ they do not prove the full app (resources, manifest, packaging) still builds.
   exercise picker, undo safety net).
 - **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
   pure DAO delegation with no logic; tests would only assert that MockK works.
-- **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`;
-  the substantial logic was extracted to `ReadinessAdvisor` and is covered there), and
-  the parts of
+- **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`; the
+  substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
+  `FormGapCalculator`, all covered there), and the parts of
   `WorkoutSessionViewModel` that need a populated page cache (set logging, page loading,
   finish-workout). Those need either a fake page-cache seam or an in-memory Room DB.
 

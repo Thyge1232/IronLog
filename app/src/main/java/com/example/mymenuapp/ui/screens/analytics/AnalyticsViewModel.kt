@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.annotation.SuppressLint
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,7 +12,11 @@ import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.FormGapCalculator
+import com.example.mymenuapp.domain.OneRmTrend
+import com.example.mymenuapp.domain.OneRmTrendCalculator
 import com.example.mymenuapp.domain.ReadinessAdvisor
+import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
@@ -41,7 +44,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.inject.Inject
@@ -56,7 +58,13 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
 // Hjælpeklasse for at samle data
 
 data class MuscleHeatmapEntry(
-    val muscleGroup: MuscleGroup, val hardSets: Int, val weeklyTarget: Int
+    val muscleGroup: MuscleGroup,
+    val hardSets: Int,
+    val weeklyTarget: Int,
+    // Same muscle, one week earlier. The live flow always supplies a number (absent from
+    // last week's stats = 0 hard sets trained, which is a real answer, not a missing one).
+    // Nullable only so the trend column can be left off in previews and tests.
+    val previousHardSets: Int? = null
 )
 
 data class AnalyticsUiState(
@@ -78,6 +86,9 @@ data class AnalyticsUiState(
     val errorMessage: String? = null,
     val hasFatigueData: Boolean = false,
     val historicalPR: Double? = null,
+    // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
+    // historicalPR it gives the screen "x kg from PR" without a second query.
+    val latestOneRM: Float? = null,
     val formGapRpeCompliance: Int? = null
 )
 
@@ -96,16 +107,12 @@ data class AnalyticsKpiData(
     val fatiguePercent: Float = 0f,
     val baselineWeeks: Int = 0,
     val formGapReliable: Boolean = true,
-    val inHighVolumeBlock: Boolean = false
-)
-
-private data class OneRMPlotData(
-    val scatterX: List<Float>,
-    val scatterY: List<Float>,
-    val trendX: List<Float>,
-    val trendY: List<Float>,
-    val hasData: Boolean,
-    val historicalPR: Double? = null
+    val inHighVolumeBlock: Boolean = false,
+    // Change in hard sets between the two compared periods. Same population as the muscle
+    // heatmap: AnalyticsDao.highIntensitySets resolves a missing RPE to 8.0 exactly as
+    // HardSetConstants.isHardSet does, so the RPE-less imported history counts as trained
+    // work in both places instead of scoring zero in one of them.
+    val intensityChangePercent: Float = 0f
 )
 
 private data class VolumePlotData(
@@ -117,26 +124,13 @@ private data class VolumePlotData(
 )
 
 
-data class FatiguePlotData(
-    val xs: List<Float>,
-    val ys: List<Float>,
-    val hasData: Boolean,
-    val rpeCompliancePercent: Int? = null
-)
-
 sealed class AnalyticsEvent {
     data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
 }
-private const val RPE_COMPLIANCE_TRAILING_SESSIONS = 8
-// Trend-deviation form trend. 0.18 ≈ half-life ~3.5 sessions: a stable baseline that does
-// NOT absorb a real dip, yet smooths single-session rep-noise. Tune 0.15 = more sensitive,
-// 0.20 = more tolerant.
-private const val FATIGUE_TREND_ALPHA = 0.18f
-// Below this top-set RPE share, Form Gap cannot carry fatigue semantics -> gate the badge/KPI.
-private const val RPE_RELIABLE_THRESHOLD = 50
-private const val RPE_HARD_THRESHOLD = 6.5f
 
+// The plot maths, its tuning constants and its result types now live in domain/ — see
+// OneRmTrendCalculator and FormGapCalculator, which are unit-tested directly.
 
 private data class SelectionInfo(
     val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate
@@ -219,103 +213,20 @@ class AnalyticsViewModel @Inject constructor(
 
         selectionFlow.flatMapLatest { sel ->
             if (sel.exerciseId == null) {
-                flowOf(OneRMPlotData(emptyList(), emptyList(), emptyList(), emptyList(), false))
+                flowOf(OneRmTrend(emptyList(), emptyList(), emptyList(), emptyList(), false))
             } else {
+                // 26 extra weeks of history feed the calculator's EMA warm-up; they are not
+                // plotted. See OneRmTrendCalculator.
                 val totalWeeks = sel.period.weeks + 26
                 val actualPR = analyticsRepository.getActualPR(sel.exerciseId)
 
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, totalWeeks)
                     .map { points ->
-                        // Single alpha for every period. The old yearly 0.10 was the "pancake":
-                        // on 12 monthly peaks alpha 0.10 has a ~6.6-month half-life (memory
-                        // N = 2/0.10 - 1 = 19 months > the 12-point window), so the EMA trend
-                        // sat permanently ~6 months behind the scatter and read as a flat line.
-                        // 0.30 -> N ≈ 5.7 months ≈ half the yearly window = the same RELATIVE
-                        // responsiveness the 4w/3m views already have on sessions, so the trend
-                        // tracks form with ~2-month lag instead of 6. The warm-up loop above
-                        // also runs on this alpha (per-session), which is correct: it seeds the
-                        // yearly trend from recent form, not a slow average of old data.
-                        // Non-yearly is unchanged (already 0.30). Tune here if the yearly line
-                        // feels too jagged (try 0.25) or still too laggy (try 0.35).
-                        val alpha = 0.30f
-                        val isYearly = sel.period.weeks >= 52
-                        val periodDays = (sel.period.weeks * 7).toFloat()
-
-                        // Adaptiv warmup (uændret)
-                        val minWarmupSessions = 8
-                        val prePeriodPoints =
-                            points.filter { it.date < sel.startDate }.sortedBy { it.date }
-                        val effectiveWarmupStart = if (prePeriodPoints.size >= minWarmupSessions) {
-                            prePeriodPoints.takeLast(minWarmupSessions).first().date
-                        } else {
-                            val extendedStart = sel.startDate.minusWeeks(26)
-                            points.filter { it.date >= extendedStart && it.date < sel.startDate }
-                                .sortedBy { it.date }.let { extended ->
-                                    if (extended.size >= minWarmupSessions) extended.takeLast(
-                                        minWarmupSessions
-                                    ).first().date
-                                    else extended.firstOrNull()?.date ?: sel.startDate.minusWeeks(4)
-                                }
-                        }
-
-                        var ema: Float? = null
-                        points.filter { it.date >= effectiveWarmupStart && it.date < sel.startDate }
-                            .sortedBy { it.date }.forEach { point ->
-                                ema = if (ema == null) point.raw1RM
-                                else alpha * point.raw1RM + (1f - alpha) * ema!!
-                            }
-
-                        val scatterX = mutableListOf<Float>()
-                        val scatterY = mutableListOf<Float>()
-                        val trendX = mutableListOf<Float>()
-                        val trendY = mutableListOf<Float>()
-                        if (isYearly) {
-                            // #8 root fix: aggregate to whole-month indices so xStep == 1 and the
-                            // screen's aligned(spacing = 1) yields one tick per month — parity with
-                            // Fatigue/Volume, which both plot on integer-month x. monthCount uses
-                            // now.plusMonths(1).withDayOfMonth(1) as the right edge — MATCHING the
-                            // screen's StrengthCard.getMaxX exactly (do not "simplify" to
-                            // now.withDayOfMonth(1) without changing the screen too). Holes (no data
-                            // in a month) skip the dot but NOT the axis tick (aligned is
-                            // entry-independent). Aggregating also resolves the yearly overplot
-                            // clumps (#5b).
-                            val monthCount = ChronoUnit.MONTHS.between(
-                                sel.startDate, LocalDate.now().plusMonths(1).withDayOfMonth(1)
-                            ).toInt()
-                            val monthlyPeak = points.filter { it.date >= sel.startDate }
-                                .groupBy { ChronoUnit.MONTHS.between(sel.startDate, it.date).toInt() }
-                                .mapValues { (_, pts) -> pts.maxOf { it.raw1RM } }
-                            var emaM: Float? = ema // continue smoothing from the warm-up value
-                            for (m in 0..monthCount) {
-                                val peak = monthlyPeak[m] ?: continue
-                                scatterX.add(m.toFloat()); scatterY.add(peak)
-                                emaM = if (emaM == null) peak else alpha * peak + (1f - alpha) * emaM!!
-                                trendX.add(m.toFloat()); trendY.add(emaM!!)
-                            }
-                        } else {
-                            points.filter { it.date >= sel.startDate }.sortedBy { it.date }
-                                .forEach { point ->
-                                    val dayIdx =
-                                        ChronoUnit.DAYS.between(sel.startDate, point.date).toFloat()
-                                    if (dayIdx !in 0f..periodDays) return@forEach
-                                    scatterX.add(dayIdx)
-                                    scatterY.add(point.raw1RM)
-                                    ema = if (ema == null) point.raw1RM
-                                    else alpha * point.raw1RM + (1f - alpha) * ema!!
-                                    trendX.add(dayIdx)
-                                    trendY.add(ema!!)
-                                }
-
-                        }
-
-                        val effectivePR = (actualPR ?: scatterY.maxOrNull()?.toDouble())?.takeIf { it > 0.0 }
-                        OneRMPlotData(
-                            scatterX,
-                            scatterY,
-                            trendX,
-                            trendY,
-                            hasData = scatterY.any { it > 0f },
-                            historicalPR = effectivePR
+                        OneRmTrendCalculator.compute(
+                            points = points,
+                            startDate = sel.startDate,
+                            periodWeeks = sel.period.weeks,
+                            actualPR = actualPR
                         )
                     }.flowOn(defaultDispatcher)
             }.onEach { plotData ->
@@ -336,14 +247,17 @@ class AnalyticsViewModel @Inject constructor(
                     }
                     _uiState.update {
                         it.copy(
-                            hasOneRMData = plotData.hasData, historicalPR = plotData.historicalPR
+                            hasOneRMData = plotData.hasData,
+                            historicalPR = plotData.historicalPR,
+                            // scatterY is built in ascending x order in both branches, so the
+                            // last element is the most recent session (or month peak, yearly).
+                            latestOneRM = plotData.scatterY.lastOrNull()
                         )
                     }
                 }
         }.launchIn(viewModelScope)
     }
 
-    @SuppressLint("SuspiciousIndentation")
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFatigueChartFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
@@ -354,89 +268,16 @@ class AnalyticsViewModel @Inject constructor(
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
-            if (sel.exerciseId == null) flowOf(emptyList<AnalyticsRepository.Session1RMPoint>() to sel)
-            // Full history ON PURPOSE: trend EMA needs a long warm-up before the window.
+            if (sel.exerciseId == null) flowOf(emptyList<Session1RMPoint>() to sel)
+            // Full history ON PURPOSE: the trend EMA needs a long warm-up before the window.
             else analyticsRepository.getSession1RMProgressionFull(sel.exerciseId)
                 .map { points -> points to sel }
         }.map { (points, sel) ->
-            val startDate = sel.startDate
-            val isYearly = sel.period.weeks >= 52
-            val periodDays = (sel.period.weeks * 7).toFloat()
-
-            // ── trend-deviation + light-day RPE disambiguation (single pass) ──────────
-            // anchor = rolling EMA of session-max e1RM = recent form trend.
-            // rawGap = one-step-ahead deviation below that trend (clamped at 0 above trend).
-            // A low-weight day is hidden ONLY when it was not a hard effort:
-            //   low weight + RPE >= 7  -> hard light day  -> KEPT  (real deviation)
-            //   low weight + RPE <7 / no RPE -> technique/easy -> HIDDEN
-            // On 0%-RPE history topRpe is null, so low-weight days hide by weight alone
-            // (the honest default: we cannot tell technique from fatigue without RPE).
-            var trend: Float? = null
-            var seriousTopW: Float? = null
-            var seriousCount = 0
-            val anchored = mutableListOf<Pair<AnalyticsRepository.Session1RMPoint, Float>>()
-            points.sortedBy { it.date }.forEach { point ->
-                val w = point.topWeight
-                val lowWeight = seriousCount >= 3 && seriousTopW != null && seriousTopW!! > 0f &&
-                        w > 0f && w < 0.85f * seriousTopW!!
-                val hardEffort = point.topRpe != null && point.topRpe!! >= RPE_HARD_THRESHOLD
-                if (lowWeight && !hardEffort) return@forEach   // invisible
-                if (w > 0f) {
-                    seriousCount++
-                    if (!lowWeight) seriousTopW =
-                        if (seriousTopW == null) w else 0.2f * w + 0.8f * seriousTopW!!
-                }
-                val rawGap = if (trend != null && trend!! > 0f)
-                    ((trend!! - point.raw1RM) / trend!! * 100f).coerceAtLeast(0f) else 0f
-                trend = if (trend == null) point.raw1RM
-                else FATIGUE_TREND_ALPHA * point.raw1RM + (1f - FATIGUE_TREND_ALPHA) * trend!!
-                anchored.add(point to rawGap)
-            }
-
-            // P1: compliance over the TRAILING N surviving sessions, not the whole plot
-            // window. Whole-window punished 1y forever (48 points, ~12 with RPE = 24% < 50%
-            // -> KPI greyed + "unreliable" note) even though the lifter's CURRENT form is
-            // RPE-measured. Trailing answers the honest question "are you logging RPE now?":
-            // if the last 8 trained sessions carry RPE, the moment is reliable regardless of
-            // RPE-less history. anchored is chronological over surviving sessions, so
-            // takeLast is the most recent trained (non-light-day-hidden) sessions.
-
-            val trailing = anchored.takeLast(RPE_COMPLIANCE_TRAILING_SESSIONS)
-            val rpeCompliancePercent: Int? =
-                if (trailing.isNotEmpty())
-                    (trailing.count { it.first.hasRpe } * 100) / trailing.size else null
-
-            val xs = mutableListOf<Float>()
-            val ys = mutableListOf<Float>()
-                if (isYearly) {
-                    // OFFBYONE fix: plot on month-indices relative to startDate — the SAME x-space
-                    // the screen's FatigueCard axis + valueFormatter use (x -> startDate.plusMonths(x)).
-                    // The old (11 - i) scheme pinned x=0 to "11 months before now", but the screen pins
-                    // x=0 to startDate = now.minusWeeks(52).withDayOfMonth(1); the mismatch shifted every
-                    // yearly Form Gap label by one month (a spike you read as "J" was really the prior
-                    // month). monthCount mirrors the screen's getMaxX edge (now.withDayOfMonth(1)) so the
-                    // right axis tick and the last plotted month agree. worst-per-month aggregation kept.
-                    val monthCount = ChronoUnit.MONTHS.between(
-                        startDate, LocalDate.now().withDayOfMonth(1)
-                    ).toInt()
-                    val monthlyWorst = anchored
-                        .filter { (pt, _) -> !pt.date.isBefore(startDate) }
-                        .groupBy { (pt, _) -> ChronoUnit.MONTHS.between(startDate, pt.date).toInt() }
-                        .mapValues { (_, pts) -> pts.maxOf { it.second } }
-                    for (m in 0..monthCount) {
-                        monthlyWorst[m]?.let { v -> xs.add(m.toFloat()); ys.add(v) }
-                    }
-                } else {
-                // Raw trend-deviation — same signal the yearly branch already plots.
-                // A real dip now reaches the 3%/7% thresholds in the session it happens,
-                // instead of being attenuated ~88% by the removed deviation-EMA.
-                anchored.filter { (pt, _) -> !pt.date.isBefore(startDate) }
-                    .forEach { (point, rawGap) ->
-                        val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
-                        if (dayIndex in 0f..periodDays) { xs.add(dayIndex); ys.add(rawGap) }
-                    }
-            }
-            FatiguePlotData(xs, ys, hasData = ys.isNotEmpty(), rpeCompliancePercent = rpeCompliancePercent)
+            FormGapCalculator.compute(
+                points = points,
+                startDate = sel.startDate,
+                periodWeeks = sel.period.weeks
+            )
         }.flowOn(defaultDispatcher).onEach { plotData ->
             if (plotData.hasData) {
                 val maxX = plotData.xs.maxOrNull() ?: 0f
@@ -449,10 +290,11 @@ class AnalyticsViewModel @Inject constructor(
                 }
                 val comp = plotData.rpeCompliancePercent
                 // ONE flag drives note + KPI tint + badge — no more note/tint disagreement.
+                // The calculator decides reliability; the ViewModel only forwards it.
                 _kpiData.update {
                     it.copy(
                         fatiguePercent = plotData.ys.last(),
-                        formGapReliable = comp == null || comp >= RPE_RELIABLE_THRESHOLD
+                        formGapReliable = plotData.reliable
                     )
                 }
                 _uiState.update { it.copy(hasFatigueData = true, formGapRpeCompliance = comp) }
@@ -577,20 +419,43 @@ class AnalyticsViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupMuscleHeatmapFlow() {
+        val thisWeekStats = _heatmapWeekStart.flatMapLatest { weekStart ->
+            analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+                .flowOn(ioDispatcher)
+        }
+        // The same parameterised Flow, shifted one week back. A snapshot of "this week" alone
+        // cannot answer the question the heatmap is actually asked — am I catching up on this
+        // muscle or falling further behind — and reusing getMuscleVolume costs no new DAO query.
+        val lastWeekStats = _heatmapWeekStart.flatMapLatest { weekStart ->
+            val previousStart = weekStart.minusWeeks(1)
+            analyticsRepository.getMuscleVolume(previousStart, previousStart.plusDays(6))
+                .flowOn(ioDispatcher)
+        }
         combine(
-            _heatmapWeekStart.flatMapLatest { weekStart ->
-                analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
-                    .flowOn(ioDispatcher)
-            }, _muscleTargets
-        ) { muscleStats, targets ->
-            muscleStats to targets
-        }.onEach { (muscleStats, targets) ->
-                val entries = muscleStats.map { stat ->
+            thisWeekStats, lastWeekStats, _muscleTargets
+        ) { muscleStats, previousStats, targets ->
+            Triple(muscleStats, previousStats, targets)
+        }.onEach { (muscleStats, previousStats, targets) ->
+                val thisWeek = muscleStats.associate { it.muscleGroup to it.hardSets }
+                val lastWeek = previousStats.associate { it.muscleGroup to it.hardSets }
+                // Union of both weeks, not just this one. A muscle that went from 12 hard sets
+                // to zero drops out of muscleStats entirely, and silently vanishing is the worst
+                // possible rendering of the one regression the lifter most needs to see. Order
+                // follows this week's volume ranking (getMuscleVolume sorts by volume desc);
+                // muscles trained only last week are appended after it, as 0/target.
+                // Guarded on a non-empty week ON PURPOSE: on a Monday morning the union would
+                // otherwise turn a clean "nothing logged yet" placeholder into ten zero rows all
+                // marked down-arrow, which reads as a collapse rather than as a week not started.
+                val orderedMuscles = if (muscleStats.isEmpty()) emptyList() else
+                    muscleStats.map { it.muscleGroup } +
+                            previousStats.map { it.muscleGroup }
+                                .filterNot { thisWeek.containsKey(it) }
+                val entries = orderedMuscles.map { muscle ->
                     MuscleHeatmapEntry(
-                        muscleGroup = stat.muscleGroup,
-                        hardSets = stat.hardSets,
-                        weeklyTarget = targets[stat.muscleGroup]
-                            ?: getDefaultTarget(stat.muscleGroup)
+                        muscleGroup = muscle,
+                        hardSets = thisWeek[muscle] ?: 0,
+                        weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
+                        previousHardSets = lastWeek[muscle] ?: 0
                     )
                 }
                 val currentWeekStart =
@@ -673,7 +538,8 @@ class AnalyticsViewModel @Inject constructor(
                         oneRMChangeKg = comparison.oneRMChange,
                         workoutCount = comparison.currentWorkouts,
                         baselineWeeks = period.weeks,
-                        inHighVolumeBlock = inHighVolumeBlock
+                        inHighVolumeBlock = inHighVolumeBlock,
+                        intensityChangePercent = comparison.intensityChange
                     )
                 }
 
