@@ -37,7 +37,7 @@ data class UserPreferences(
 
 @Singleton
 class UserPreferencesRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+    private val dataStore: DataStore<Preferences>
 ) {
     private val TIMER_SOUND_ENABLED_KEY = booleanPreferencesKey("timer_sound_enabled")
     private val TIMER_DEADLINE_KEY = longPreferencesKey("timer_deadline_ms")
@@ -54,19 +54,19 @@ class UserPreferencesRepository @Inject constructor(
 
     private val lastExportDestinationKey = stringPreferencesKey("last_export_destination")
 
-    val lastExportDestination: Flow<String?> = context.dataStore.data.map { prefs ->
+    val lastExportDestination: Flow<String?> = dataStore.data.map { prefs ->
         prefs[lastExportDestinationKey]
     }
 
     suspend fun saveLastExportDestination(destination: String?) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             if (destination == null) prefs.remove(lastExportDestinationKey)
             else prefs[lastExportDestinationKey] = destination
         }
     }
 
 
-    val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { preferences ->
+    val userPreferencesFlow: Flow<UserPreferences> = dataStore.data.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
         val hiddenSet = preferences[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
         val hiddenMuscles = hiddenSet.mapNotNull {
@@ -84,7 +84,7 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     suspend fun exportSnapshot(): PreferencesSnapshot =
-        context.dataStore.data.first().let { p ->
+        dataStore.data.first().let { p ->
             PreferencesSnapshot(
                 barbellWeight = p[BARBELL_WEIGHT_KEY] ?: 20.0,
                 hiddenMuscleGroups = (p[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()).toList(),
@@ -98,7 +98,7 @@ class UserPreferencesRepository @Inject constructor(
         }
 
     suspend fun importSnapshot(s: PreferencesSnapshot) {
-        context.dataStore.edit { p ->
+        dataStore.edit { p ->
             p[BARBELL_WEIGHT_KEY] = s.barbellWeight
             p[HIDDEN_MUSCLE_GROUPS_KEY] = s.hiddenMuscleGroups.toSet()
             p[FAVORITE_EXERCISES_KEY] = s.favoriteExerciseIds.map { it.toString() }.toSet()
@@ -110,13 +110,13 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     suspend fun saveSessionStart(time: Long, date: LocalDate) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[SESSION_START_TIME_KEY] = time
             prefs[SESSION_START_DATE_KEY] = date.toString()
         }
     }
 
-    fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = context.dataStore.data.map { prefs ->
+    fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = dataStore.data.map { prefs ->
         val time = prefs[SESSION_START_TIME_KEY]
         val dateString = prefs[SESSION_START_DATE_KEY]
         if (time != null && dateString != null) {
@@ -124,32 +124,32 @@ class UserPreferencesRepository @Inject constructor(
         } else null
     }
     suspend fun clearSessionStart() {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs.remove(SESSION_START_TIME_KEY)
             prefs.remove(SESSION_START_DATE_KEY)
         }
     }
     suspend fun saveTimerDeadline(deadlineMs: Long) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[TIMER_DEADLINE_KEY] = deadlineMs
         }
     }
 
-    fun getTimerDeadline(): Flow<Long?> = context.dataStore.data.map { prefs ->
+    fun getTimerDeadline(): Flow<Long?> = dataStore.data.map { prefs ->
         prefs[TIMER_DEADLINE_KEY]
     }
 
     suspend fun clearTimerDeadline() {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs.remove(TIMER_DEADLINE_KEY)
         }
     }
-    fun getAiSelectedExercises(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
+    fun getAiSelectedExercises(): Flow<Set<Long>> = dataStore.data.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
 
     suspend fun toggleMuscleVisibility(muscle: MuscleGroup) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
             val newSet = if (current.contains(muscle.name)) {
                 current - muscle.name
@@ -161,13 +161,13 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     suspend fun saveAiSelectedExercises(ids: Set<Long>) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[AI_SELECTED_EXERCISES] = ids.map { it.toString() }.toSet()
         }
     }
 
     suspend fun setHasSeenAiDisclaimer(seen: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[HAS_SEEN_AI_DISCLAIMER_KEY] = seen
         }
     }
@@ -185,13 +185,13 @@ class UserPreferencesRepository @Inject constructor(
 
 
     suspend fun setBarbellWeight(weight: Double) {
-        context.dataStore.edit { prefs -> prefs[BARBELL_WEIGHT_KEY] = weight }
+        dataStore.edit { prefs -> prefs[BARBELL_WEIGHT_KEY] = weight }
     }
-    fun getFavoriteExerciseIds(): Flow<Set<Long>> = context.dataStore.data.map { prefs ->
+    fun getFavoriteExerciseIds(): Flow<Set<Long>> = dataStore.data.map { prefs ->
         prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
     suspend fun toggleFavoriteExercise(id: Long) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[FAVORITE_EXERCISES_KEY] ?: emptySet()
             val key = id.toString()
             prefs[FAVORITE_EXERCISES_KEY] = if (current.contains(key)) current - key else current + key

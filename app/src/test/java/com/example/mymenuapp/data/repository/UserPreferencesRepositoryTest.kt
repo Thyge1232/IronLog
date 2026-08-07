@@ -1,0 +1,177 @@
+package com.example.mymenuapp.data.repository
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.example.mymenuapp.data.backup.PreferencesSnapshot
+import com.example.mymenuapp.data.models.MuscleGroup
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * Uses a real in-memory DataStore rather than a mock, so these exercise the actual
+ * read/write round-trip (key names, defaults, serialization of sets) instead of just
+ * asserting that a mock was called. Possible only because the repository now takes a
+ * DataStore directly instead of deriving one from a Context.
+ */
+class UserPreferencesRepositoryTest {
+
+    private class FakeDataStore : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = state
+
+        override suspend fun updateData(
+            transform: suspend (t: Preferences) -> Preferences
+        ): Preferences {
+            val updated = transform(state.value)
+            state.value = updated
+            return updated
+        }
+    }
+
+    private val dataStore = FakeDataStore()
+    private val repository = UserPreferencesRepository(dataStore)
+
+    @Test
+    fun `an empty store yields the documented defaults, not nulls or zeroes`() = runTest {
+        val prefs = repository.userPreferencesFlow.first()
+
+        assertNull(prefs.startDate)
+        assertEquals(0, prefs.nextWorkoutIndex)
+        assertEquals(false, prefs.hasSeenAiDisclaimer)
+        assertEquals(20.0, prefs.barbellWeight, 0.0) // standard olympic bar
+        assertTrue(prefs.isTimerSoundEnabled)        // sound on unless turned off
+        assertTrue(prefs.hiddenMuscleGroups.isEmpty())
+    }
+
+    @Test
+    fun `barbell weight round-trips`() = runTest {
+        repository.setBarbellWeight(15.0)
+
+        assertEquals(15.0, repository.userPreferencesFlow.first().barbellWeight, 0.0)
+    }
+
+    @Test
+    fun `toggling a favorite adds it, toggling again removes it`() = runTest {
+        repository.toggleFavoriteExercise(42L)
+        assertEquals(setOf(42L), repository.getFavoriteExerciseIds().first())
+
+        repository.toggleFavoriteExercise(42L)
+
+        assertTrue(repository.getFavoriteExerciseIds().first().isEmpty())
+    }
+
+    @Test
+    fun `favorites persist independently of each other`() = runTest {
+        repository.toggleFavoriteExercise(1L)
+        repository.toggleFavoriteExercise(2L)
+
+        repository.toggleFavoriteExercise(1L)
+
+        assertEquals(setOf(2L), repository.getFavoriteExerciseIds().first())
+    }
+
+    @Test
+    fun `toggling muscle visibility hides then unhides the group`() = runTest {
+        repository.toggleMuscleVisibility(MuscleGroup.CALVES)
+        assertEquals(setOf(MuscleGroup.CALVES), repository.userPreferencesFlow.first().hiddenMuscleGroups)
+
+        repository.toggleMuscleVisibility(MuscleGroup.CALVES)
+
+        assertTrue(repository.userPreferencesFlow.first().hiddenMuscleGroups.isEmpty())
+    }
+
+    @Test
+    fun `an unrecognised stored muscle group name is dropped rather than crashing the whole flow`() = runTest {
+        // Guards against a renamed/removed enum constant in a future version bricking
+        // preferences loading for everyone who had it stored.
+        repository.importSnapshot(
+            PreferencesSnapshot(hiddenMuscleGroups = listOf("CHEST", "NOT_A_REAL_MUSCLE"))
+        )
+
+        val hidden = repository.userPreferencesFlow.first().hiddenMuscleGroups
+
+        assertEquals(setOf(MuscleGroup.CHEST), hidden)
+    }
+
+    @Test
+    fun `session start round-trips and can be cleared`() = runTest {
+        val date = LocalDate.of(2026, 3, 14)
+        repository.saveSessionStart(time = 1234L, date = date)
+        assertEquals(1234L to date, repository.getSessionStart().first())
+
+        repository.clearSessionStart()
+
+        assertNull(repository.getSessionStart().first())
+    }
+
+    @Test
+    fun `a half-written session start reports as absent rather than a partial pair`() = runTest {
+        repository.saveSessionStart(time = 1234L, date = LocalDate.of(2026, 3, 14))
+        repository.clearSessionStart()
+        // Only the time is present now — the date half is gone.
+        repository.saveTimerDeadline(999L) // unrelated write, keeps the store non-empty
+
+        assertNull(repository.getSessionStart().first())
+    }
+
+    @Test
+    fun `timer deadline round-trips and can be cleared`() = runTest {
+        repository.saveTimerDeadline(5000L)
+        assertEquals(5000L, repository.getTimerDeadline().first())
+
+        repository.clearTimerDeadline()
+
+        assertNull(repository.getTimerDeadline().first())
+    }
+
+    @Test
+    fun `last export destination can be set and then unset with null`() = runTest {
+        repository.saveLastExportDestination("gemini")
+        assertEquals("gemini", repository.lastExportDestination.first())
+
+        repository.saveLastExportDestination(null)
+
+        assertNull(repository.lastExportDestination.first())
+    }
+
+    @Test
+    fun `export then import restores every field, including a null start date`() = runTest {
+        repository.setBarbellWeight(15.0)
+        repository.toggleFavoriteExercise(7L)
+        repository.toggleMuscleVisibility(MuscleGroup.CALVES)
+        repository.setHasSeenAiDisclaimer(true)
+        val exported = repository.exportSnapshot()
+
+        val freshRepository = UserPreferencesRepository(FakeDataStore())
+        freshRepository.importSnapshot(exported)
+
+        val restored = freshRepository.exportSnapshot()
+        assertEquals(exported, restored)
+        assertNull(restored.startDate)
+    }
+
+    @Test
+    fun `importing a snapshot with a start date sets it, and a later null import clears it`() = runTest {
+        repository.importSnapshot(PreferencesSnapshot(startDate = "2026-01-15"))
+        assertEquals(LocalDate.of(2026, 1, 15), repository.userPreferencesFlow.first().startDate)
+
+        repository.importSnapshot(PreferencesSnapshot(startDate = null))
+
+        assertNull(repository.userPreferencesFlow.first().startDate)
+    }
+
+    @Test
+    fun `ai selected exercises round-trip as a set of ids`() = runTest {
+        repository.saveAiSelectedExercises(setOf(3L, 9L))
+
+        assertEquals(setOf(3L, 9L), repository.getAiSelectedExercises().first())
+    }
+}
