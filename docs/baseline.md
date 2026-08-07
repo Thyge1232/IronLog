@@ -1,0 +1,38 @@
+# Baseline
+
+Tal som agenter skal kunne slå op frem for at huske. Opdateres af den agent
+der ændrer tallet, i samme commit som ændringen.
+
+Baggrund: gennem én arbejdsdag blev test-antallet videregivet mundtligt som
+262, 282, 292 og 302 — alle forkerte på det tidspunkt de blev brugt. Tallet
+levede i beskeder i stedet for i en fil, og hver agent arvede den forrige
+agents forældede version. To agenter opdagede selv afvigelsen ved at tælle i
+kilden; det er den adfærd der forventes.
+
+## Unit-tests
+
+| Dato | Antal | Kommando | Ændret af |
+|---|---|---|---|
+| 2026-08-07 | **316** | `./gradlew testDebugUnitTest` | UX-pipeline, Trin B (`61a828d`) — +5 i `TrainingProgramListViewModelTest` |
+
+Tallet tælles i `app/build/test-results/testDebugUnitTest/*.xml`, ikke i
+Gradles konsol-output — en UP-TO-DATE kørsel udskriver intet og beviser
+ingenting. Tving en reel kørsel med `--rerun` eller `cleanTestDebugUnitTest`
+hvis du skal bruge tallet som evidens.
+
+## Skema
+
+| | |
+|---|---|
+| Room-version i `AppDatabase` | **36** |
+| Telefonens `user_version` pr. 2026-08-07 | **36** |
+
+Installerer du en build hvis skema er ÆLDRE end telefonens, nægter Room at
+åbne databasen og appen crasher ved start. Der er ingen
+`fallbackToDestructiveMigration` i projektet, så data går ikke tabt — men
+appen starter ikke. Læs telefonens version med:
+
+```
+adb shell run-as com.example.ironlog od -A d -t u1 -j 60 -N 4 \
+  databases/ironlog_database.db
+```

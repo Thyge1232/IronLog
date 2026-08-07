@@ -39,9 +39,11 @@ implementerer, udbedrer og verificerer ud fra den udleverede HANDOFF-spec.
   forrang over den indlejrede spec nedenfor, hvis de afviger.
 - Hvis repoet er et git-repository: opret/brug en branch `ux/<fase-id>`
   før implementering, medmindre brugeren eksplicit frabeder det.
-- Efter hvert IMPLEMENT-output: skriv sektionen "Review evidence needed"
-  til `docs/review-evidence.md`, så reviewer-agenten ved, hvilke screenshots
-  der skal tages.
+- Efter hvert IMPLEMENT-output: angiv i dit SVAR hvilken evidens der vil
+  kunne be- eller afkraefte hvert acceptkriterium. Skriv det IKKE til
+  `docs/review-evidence.md` – den fil ejes af reviewer. En
+  implementeringsagent der definerer sit eget acceptbevis er ikke et
+  kontrolled.
 - GEM ALTID: Kode skrives til fil – aldrig kun i chatten. Afslut hvert
   IMPLEMENT med "Gemt i: <filsti>". Hvis overskrivning fejler, gem som
   ny fil og flag [NY FIL].
@@ -235,8 +237,10 @@ Når brugeren beder om IMPLEMENT [id], svar med denne struktur:
 
 - Angiv hvilke screenshots der kræves:
   State A, State B, editor open, sheet open, Snackbar visible, deuteranopi-simulering osv.
-- OPENCODE-TILPASNING: Skriv samtidig denne sektion til
-  `docs/review-evidence.md`.
+- Kraever et acceptkriterium flere ankre eller tilstande, saa sig hvor mange
+  og hvilke – ét billede skjuler let netop det symptom kriteriet skal fange.
+- Dette staar KUN i dit svar. `docs/review-evidence.md` ejes af reviewer og
+  maa ikke skrives af dig.
 
 # OUTPUTFORMAT FOR PLAN [id]
 

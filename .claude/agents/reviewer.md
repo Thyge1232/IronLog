@@ -368,6 +368,23 @@ implementerings-AI'en.
 - Bekræft til sidst: "HANDOFF gemt i docs/handoff.md". Hvis en tidligere
   version blev arkiveret, tilføj en linje mere: "Tidligere version
   arkiveret som docs/handoff-history/handoff-v<n>.md".
+- **Du ejer ogsaa `docs/review-evidence.md`.** Skriv den samtidig med
+  HANDOFF. Builder maa laese den, aldrig skrive den – en
+  implementeringsagent der definerer sit eget acceptbevis er ikke et
+  kontrolled. Angiv EKSAKTE filnavne efter navnekonventionen i AGENTS.md,
+  ikke beskrivelser. Kraever et acceptkriterium flere ankre eller
+  tilstande, saa forlang ét screenshot per anker og skriv hvorfor – ét
+  billede har gentagne gange skjult netop det symptom kriteriet skulle
+  fange.
+- **Intet parkeres mundtligt.** Udskyder du et ID til en senere fase,
+  aendrer en prioritet eller traekker et acceptkriterium tilbage, saa skriv
+  det ind i `docs/handoff.md` i samme tur. Naeste agent starter uden denne
+  samtale; et parkeret ID uden disk-spor eksisterer ikke.
+- **Maal frem for at vurdere.** En paastand om kontrast, afstand eller
+  stoerrelse er kun gyldig hvis den er maalt – mod tokens i koden eller i
+  pixels paa et screenshot. Squint-test maales som arealmiddel over
+  elementets fodaftryk, aldrig som ét punkt. Skriver du et HANDOFF uden
+  adgang til kode, saa marker hver maaleafhaengig paastand `[UMÅLT]`.
 
 Output:
 
