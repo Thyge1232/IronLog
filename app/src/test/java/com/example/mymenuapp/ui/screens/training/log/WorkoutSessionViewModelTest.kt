@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -280,5 +283,136 @@ class WorkoutSessionViewModelTest {
         viewModel.commitActiveInput(LocalDate.of(2026, 1, 1))
 
         assertNull(viewModel.activeInput.value)
+    }
+
+    // ── exercise picker ─────────────────────────────────────────────
+
+    private fun exercise(
+        id: Long,
+        name: String,
+        muscle: MuscleGroup = MuscleGroup.CHEST,
+        equipment: EquipmentType? = EquipmentType.BARBELL,
+        brand: String? = null
+    ) = Exercise(
+        id = id,
+        name = name,
+        primaryMuscles = listOf(muscle),
+        equipment = equipment,
+        brand = brand
+    )
+
+    private fun stubPickerLibrary(vararg exercises: Exercise) {
+        every { exerciseRepository.allExercises } returns flowOf(exercises.toList())
+    }
+
+    @Test
+    fun `a blank picker query returns the whole library, grouped by primary muscle`() {
+        stubPickerLibrary(
+            exercise(1L, "Bench Press", MuscleGroup.CHEST),
+            exercise(2L, "Squat", MuscleGroup.QUADS)
+        )
+
+        viewModel.filterExercisePicker("")
+
+        val results = viewModel.state.value.exercisePickerResults
+        assertEquals(1, results[MuscleGroup.CHEST]?.size)
+        assertEquals(1, results[MuscleGroup.QUADS]?.size)
+    }
+
+    @Test
+    fun `the picker matches on exercise name, case-insensitively`() {
+        stubPickerLibrary(
+            exercise(1L, "Bench Press"),
+            exercise(2L, "Squat", MuscleGroup.QUADS)
+        )
+
+        viewModel.filterExercisePicker("bench")
+
+        val all = viewModel.state.value.exercisePickerResults.values.flatten()
+        assertEquals(listOf("Bench Press"), all.map { it.name })
+    }
+
+    @Test
+    fun `the picker also matches on brand, equipment, and muscle name`() {
+        stubPickerLibrary(
+            exercise(1L, "Press", brand = "Rogue"),
+            exercise(2L, "Curl", equipment = EquipmentType.CABLE, muscle = MuscleGroup.BICEPS),
+            exercise(3L, "Extension", muscle = MuscleGroup.TRICEPS, equipment = null)
+        )
+
+        viewModel.filterExercisePicker("rogue")
+        assertEquals(listOf("Press"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.name })
+
+        viewModel.filterExercisePicker("cable")
+        assertEquals(listOf("Curl"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.name })
+
+        viewModel.filterExercisePicker("triceps")
+        assertEquals(listOf("Extension"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.name })
+    }
+
+    @Test
+    fun `picker query whitespace is trimmed before matching`() {
+        stubPickerLibrary(exercise(1L, "Bench Press"))
+
+        viewModel.filterExercisePicker("   bench   ")
+
+        assertEquals(1, viewModel.state.value.exercisePickerResults.values.flatten().size)
+    }
+
+    @Test
+    fun `the raw query is kept in state so the search field keeps showing what was typed`() {
+        stubPickerLibrary(exercise(1L, "Bench Press"))
+
+        viewModel.filterExercisePicker("  bench  ")
+
+        assertEquals("  bench  ", viewModel.state.value.exercisePickerQuery)
+    }
+
+    @Test
+    fun `exercises with no primary muscle are grouped under CORE`() {
+        every { exerciseRepository.allExercises } returns flowOf(
+            listOf(Exercise(id = 1L, name = "Farmer's Carry", primaryMuscles = emptyList()))
+        )
+
+        viewModel.filterExercisePicker("")
+
+        assertEquals(1, viewModel.state.value.exercisePickerResults[MuscleGroup.CORE]?.size)
+    }
+
+    @Test
+    fun `toggling picker selection adds then removes an id`() {
+        viewModel.toggleExercisePicker(5L)
+        assertEquals(setOf(5L), viewModel.state.value.exercisePickerSelected)
+
+        viewModel.toggleExercisePicker(5L)
+
+        assertTrue(viewModel.state.value.exercisePickerSelected.isEmpty())
+    }
+
+    @Test
+    fun `multiple picker selections accumulate`() {
+        viewModel.toggleExercisePicker(1L)
+        viewModel.toggleExercisePicker(2L)
+
+        assertEquals(setOf(1L, 2L), viewModel.state.value.exercisePickerSelected)
+    }
+
+    @Test
+    fun `single-select replaces the whole selection, for the swap flow`() {
+        viewModel.toggleExercisePicker(1L)
+        viewModel.toggleExercisePicker(2L)
+
+        viewModel.selectSingleExercisePicker(9L)
+
+        assertEquals(setOf(9L), viewModel.state.value.exercisePickerSelected)
+    }
+
+    @Test
+    fun `clearing the picker selection empties it`() {
+        viewModel.toggleExercisePicker(1L)
+
+        viewModel.clearExercisePickerSelection()
+
+        assertTrue(viewModel.state.value.exercisePickerSelected.isEmpty())
     }
 }
