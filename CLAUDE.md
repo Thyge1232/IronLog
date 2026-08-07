@@ -141,7 +141,19 @@ they do not prove the full app (resources, manifest, packaging) still builds.
   `UserPreferencesRepositoryTest`) and exercise the true read/write round-trip instead
   of asserting against mocks.
 
-10. **The rest timer has two clocks and they are not interchangeable.** Deadlines are
+10. **Stub EVERY `Flow` a ViewModel's `init{}` touches — a missed one fails a
+    *different* test file.** `mockk(relaxed = true)` returns a *mock Flow* for an
+    unstubbed Flow-returning function, and calling `.first()`/`.collect {}` on that
+    throws. Inside `viewModelScope.launch` there is no handler, so the exception escapes
+    the test class entirely and `runTest` reports it against whichever coroutine-based
+    test runs *next*, as `UncaughtExceptionsBeforeTest: There were uncaught exceptions
+    before the test started`. This happened for real: a missing
+    `every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())`
+    in `AiExportViewModelTest` made `ExerciseLibraryViewModelTest` fail, while
+    `AiExportViewModelTest` itself passed. Diagnose it by running the *failing* test in
+    isolation — if it passes alone, the culprit is an earlier file, not the reported one.
+
+11. **The rest timer has two clocks and they are not interchangeable.** Deadlines are
     *persisted* as wall-clock (`System.currentTimeMillis()`) because that survives a
     reboot; the running countdown uses `elapsedRealtime()` because that is immune to the
     user or NTP moving the system clock mid-rest. Persisting elapsed-realtime is a real
@@ -151,7 +163,7 @@ they do not prove the full app (resources, manifest, packaging) still builds.
     counting down from ~120 hours. Both clocks come from the injected `TimeSource`;
     `TimerManagerTest` guards the reboot case in both directions.
 
-## Current test coverage (211 tests)
+## Current test coverage (242 tests)
 
 - **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
   app). Includes `TimerManager`.
@@ -164,6 +176,8 @@ they do not prove the full app (resources, manifest, packaging) still builds.
   exercise picker, undo safety net).
 - **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
   pure DAO delegation with no logic; tests would only assert that MockK works.
-- **Not yet covered** — `AiExportViewModel`, `AnalyticsViewModel`, and the parts of
+- **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`;
+  the substantial logic was extracted to `ReadinessAdvisor` and is covered there), and
+  the parts of
   `WorkoutSessionViewModel` that need a populated page cache (set logging, page loading,
   finish-workout). Those need either a fake page-cache seam or an in-memory Room DB.
