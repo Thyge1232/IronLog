@@ -3,10 +3,10 @@ package com.example.mymenuapp.domain
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 
 object AnalyticsCalculator {
-    // #17: e1RM from a high-rep top set is noise (Epley/Brzycki validated to ~10-12 reps;
-    // a 20-rep top set yields phantom swings like -63.9 KG on a machine). The e1RM-delta
-    // report (hero + list) is gated on this ceiling. PR counting is NOT gated.
-    private const val E1RM_RELIABLE_REP_CEILING = 12
+    // #17: e1RM from a high-rep top set is noise. The e1RM-delta report (hero + list) is gated
+    // on this ceiling; PR counting is NOT gated. The constant now lives on OneRMCalculator so
+    // the analytics comparisons are held to the same bar — see the note there.
+    private const val E1RM_RELIABLE_REP_CEILING = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
 
     fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {
         if (historicalE1RM <= 0.0 || currentE1RM <= 0.0) return FatigueStatus.NEUTRAL

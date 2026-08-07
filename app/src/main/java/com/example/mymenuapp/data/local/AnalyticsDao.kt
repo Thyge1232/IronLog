@@ -486,6 +486,48 @@ ORDER BY s.reps ASC
     )
     suspend fun getRepMaxCandidates(exerciseId: Long): List<RepMaxCandidate>
 
+    data class PeakCandidate(
+        val reps: Int,
+        val rpe: Float?,
+        val maxWeight: Double
+    )
+
+    /**
+     * Heaviest set per (reps, rpe) combination in a date range — the raw material for a period
+     * peak e1RM computed in Kotlin.
+     *
+     * Exists because the aggregated `MAX(s.estimated1RM)` in getPeriodSummary reads the STORED
+     * e1RM column, which goes stale whenever an RPE is filled in after the set was saved. The
+     * charts and getActualPR all recompute from weight/reps/rpe; the period comparison that
+     * drives Coach's Corner was the last consumer still trusting the column, so the same lift
+     * could show one number on the strength chart and a different one in the KPI row.
+     *
+     * Grouped by reps AND rpe on purpose: grouping by reps alone (as getRepMaxCandidates does)
+     * leaves SQLite free to pair the max weight with some other row's RPE.
+     */
+    @Query(
+        """
+    SELECT s.reps AS reps, s.rpe AS rpe, MAX(s.weight) AS maxWeight
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pw.scheduledDate >= :startDate
+      AND pw.scheduledDate <= :endDate
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
+      AND s.weight > 0
+      AND s.reps BETWEEN 1 AND :repCeiling
+      AND (:exerciseId IS NULL OR pe.exerciseId = :exerciseId)
+    GROUP BY s.reps, s.rpe
+    """
+    )
+    suspend fun getPeakCandidatesInRange(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        exerciseId: Long?,
+        repCeiling: Int
+    ): List<PeakCandidate>
+
     @Query(
         """
 SELECT MAX(s.estimated1RM)

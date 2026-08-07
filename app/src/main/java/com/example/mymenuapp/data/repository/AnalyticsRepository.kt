@@ -18,6 +18,7 @@ import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.SessionReadiness
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -215,9 +216,12 @@ class AnalyticsRepository @Inject constructor(
             ?: PeriodSummaryStats.zero()
         val previous = analyticsDao.getPeriodSummaryForExercise(exerciseId, previousStart, previousEnd)
             ?: PeriodSummaryStats.zero()
+        // Peaks come from peak1RMInRange, not from the summary's stored-column MAX — see there.
+        val currentPeak = peak1RMInRange(currentStart, now, exerciseId)
+        val previousPeak = peak1RMInRange(previousStart, previousEnd, exerciseId)
         val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
-        val oneRMChangeKg = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)
-        val oneRMChangePct = calculatePercentChange(current.peak1RM ?: 0.0, previous.peak1RM ?: 0.0)
+        val oneRMChangeKg = calculateAbsoluteChange(currentPeak, previousPeak)
+        val oneRMChangePct = calculatePercentChange(currentPeak ?: 0.0, previousPeak ?: 0.0)
         val stagnationLevel = evaluateStagnationStatus(
             volumeChange = volumeChange,
             oneRMChange = oneRMChangePct,
@@ -316,20 +320,28 @@ class AnalyticsRepository @Inject constructor(
         val olderStart = now.minusDays(daysInPeriod * 2)
         val olderEnd = now.minusDays(daysInPeriod)
 
-        val recent = analyticsDao.getRecentPerformance(
-            exerciseId = exerciseId,
-            recentStart = recentStart
-        )
-        if (recent == null || recent.recentAvg == null || recent.recentAvg == 0.0 || recent.sessionCount < 2)
-            return StagnationStatus.INSUFFICIENT_DATA
+        // Both windows are built from daily top sets with e1RM RECOMPUTED from weight/reps/rpe,
+        // the same basis as the strength chart and Form Gap. The SQL this replaces averaged
+        // MAX(s.estimated1RM) — the stored column — so the verdict box could recommend a deload
+        // off numbers that no other part of the screen agreed with. `first()` reads the Flow
+        // once; duplicating its twenty-line top-set subquery as a suspend variant would be the
+        // worse trade.
+        val points = analyticsDao.getDailyTopSets(exerciseId, olderStart)
+            .first()
+            .toSession1RMPoints()
 
-        val older = analyticsDao.getOlderPerformance(
-            exerciseId = exerciseId,
-            olderStart = olderStart,
-            olderEnd = olderEnd
-        ) ?: return StagnationStatus.INSUFFICIENT_DATA
+        // Disjoint windows. The SQL used `>= recentStart` for one and an inclusive BETWEEN
+        // ending on the same date for the other, so a session on the boundary counted twice.
+        val recent = points.filter { !it.date.isBefore(recentStart) }
+        val older = points.filter { !it.date.isBefore(olderStart) && it.date.isBefore(recentStart) }
+        if (recent.size < 2) return StagnationStatus.INSUFFICIENT_DATA
+        if (older.isEmpty()) return StagnationStatus.INSUFFICIENT_DATA
 
-        val oneRMChange = (((recent.recentAvg - older) / older) * 100).toFloat()
+        val recentAvg = recent.map { it.raw1RM.toDouble() }.average()
+        val olderAvg = older.map { it.raw1RM.toDouble() }.average()
+        if (recentAvg <= 0.0 || olderAvg <= 0.0) return StagnationStatus.INSUFFICIENT_DATA
+
+        val oneRMChange = (((recentAvg - olderAvg) / olderAvg) * 100).toFloat()
 
         val weeksFactor = daysInPeriod / 7.0
         val recentWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0) / weeksFactor
@@ -337,11 +349,14 @@ class AnalyticsRepository @Inject constructor(
 
         val volumeChange = calculatePercentChange(recentWeeklyVolume, olderWeeklyVolume)
 
+        // Real session counts. This used to pass `previousWorkouts = 1` — a literal, invented
+        // to slip past the zero-guard inside evaluateStagnationStatus. The guard is now
+        // satisfied honestly: `older` is checked non-empty above, so its size is at least 1.
         return evaluateStagnationStatus(
             volumeChange = volumeChange,
             oneRMChange = oneRMChange,
-            currentWorkouts = recent.sessionCount,
-            previousWorkouts = 1
+            currentWorkouts = recent.size,
+            previousWorkouts = older.size
         )
     }
 
@@ -361,9 +376,12 @@ class AnalyticsRepository @Inject constructor(
         val previous = analyticsDao.getPeriodSummary(previousStart, previousEnd)
             ?: PeriodSummaryStats.zero()
 
+        // Peaks come from peak1RMInRange, not from the summary's stored-column MAX — see there.
+        val currentPeak = peak1RMInRange(currentStart, now, exerciseId = null)
+        val previousPeak = peak1RMInRange(previousStart, previousEnd, exerciseId = null)
         val volumeChange = calculatePercentChange(current.totalVolume, previous.totalVolume)
-        val oneRMChangeKg = calculateAbsoluteChange(current.peak1RM, previous.peak1RM)      // til KPI (absolut)
-        val oneRMChangePct = calculatePercentChange(current.peak1RM ?: 0.0, previous.peak1RM ?: 0.0) // til stagnation
+        val oneRMChangeKg = calculateAbsoluteChange(currentPeak, previousPeak)               // til KPI (absolut)
+        val oneRMChangePct = calculatePercentChange(currentPeak ?: 0.0, previousPeak ?: 0.0) // til stagnation
         val stagnationLevel = evaluateStagnationStatus(
             volumeChange = volumeChange,
             oneRMChange = oneRMChangePct,
@@ -428,6 +446,32 @@ class AnalyticsRepository @Inject constructor(
         val volume: Double = 0.0,
         val max1RM: Double = 0.0
     )
+
+    /**
+     * Peak e1RM in a range, recomputed from raw sets on the SSOT formula and filtered to reps
+     * the estimator is actually validated for. Replaces `PeriodSummaryStats.peak1RM`, which
+     * reads the stored e1RM column — stale whenever an RPE was added after the set was saved —
+     * and had no rep ceiling, so one 15-rep back-off set could set a phantom period peak and
+     * make the next block look like a regression.
+     */
+    private suspend fun peak1RMInRange(
+        start: LocalDate,
+        end: LocalDate,
+        exerciseId: Long?
+    ): Double? {
+        val candidates = analyticsDao.getPeakCandidatesInRange(
+            startDate = start,
+            endDate = end,
+            exerciseId = exerciseId,
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+        )
+        var best = 0.0
+        candidates.forEach { candidate ->
+            val e1rm = OneRMCalculator.estimate1RM(candidate.maxWeight, candidate.reps, candidate.rpe)
+            if (e1rm > best) best = e1rm
+        }
+        return best.takeIf { it > 0.0 }
+    }
 
     private fun calculatePercentChange(current: Number, previous: Number): Float {
         val curr = current.toDouble()

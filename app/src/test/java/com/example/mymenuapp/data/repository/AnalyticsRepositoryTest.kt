@@ -1,15 +1,18 @@
 package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.PeriodSummaryStats
-import com.example.mymenuapp.data.local.StagnationMetrics
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
 
 class AnalyticsRepositoryTest {
 
@@ -20,17 +23,39 @@ class AnalyticsRepositoryTest {
     private fun stats(
         workoutCount: Int = 1,
         totalVolume: Double = 1000.0,
-        peak1RM: Double? = 100.0,
         highIntensitySets: Int = 5
     ) = PeriodSummaryStats(
         workoutCount = workoutCount,
         totalSets = 10,
         totalVolume = totalVolume,
         avgVolumePerSet = if (workoutCount > 0) totalVolume / 10 else 0.0,
-        peak1RM = peak1RM,
-        avgWorking1RM = peak1RM,
+        // The stored-column peak is deliberately absurd. Nothing may read it any more: peaks
+        // are recomputed from raw sets via getPeakCandidatesInRange, and a test that still
+        // depended on this number would be testing the bug that was removed.
+        peak1RM = 9_999.0,
+        avgWorking1RM = 9_999.0,
         avgRpe = 8.0,
         highIntensitySets = highIntensitySets
+    )
+
+    /** Brzycki at 3 reps with no RPE divides by 0.9444, so this weight yields exactly [e1rm]. */
+    private fun weightFor(e1rm: Double) = e1rm * 0.9444
+
+    /** A peak candidate whose recomputed e1RM is exactly [e1rm]. */
+    private fun peak(e1rm: Double) =
+        AnalyticsDao.PeakCandidate(reps = 3, rpe = null, maxWeight = weightFor(e1rm))
+
+    /**
+     * A daily top set whose recomputed e1RM is exactly [e1rm]. `estimated1RM` is left at zero on
+     * purpose — if the repository ever reads the stored column again instead of recomputing,
+     * every stagnation test here collapses to INSUFFICIENT_DATA.
+     */
+    private fun topSet(daysAgo: Long, e1rm: Double) = DailyRawSet(
+        date = LocalDate.now().minusDays(daysAgo),
+        weight = weightFor(e1rm),
+        reps = 3,
+        rpe = null,
+        estimated1RM = 0.0
     )
 
     // ── comparePeriods / evaluateStagnationStatus ──────────────────
@@ -38,6 +63,7 @@ class AnalyticsRepositoryTest {
     @Test
     fun `no data in either period reports NO_DATA`() = runTest {
         coEvery { analyticsDao.getPeriodSummary(any(), any()) } returns null
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returns emptyList()
 
         val result = repository.comparePeriods(currentWeeks = 4)
 
@@ -50,6 +76,7 @@ class AnalyticsRepositoryTest {
             stats(workoutCount = 3),   // current has data
             PeriodSummaryStats.zero()  // previous has none
         )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returns emptyList()
 
         val result = repository.comparePeriods(currentWeeks = 4)
 
@@ -59,9 +86,11 @@ class AnalyticsRepositoryTest {
     @Test
     fun `a volume drop past the regressing threshold reports REGRESSING`() = runTest {
         coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
-            stats(workoutCount = 4, totalVolume = 800.0, peak1RM = 100.0),
-            stats(workoutCount = 4, totalVolume = 1000.0, peak1RM = 100.0) // -20% volume
+            stats(workoutCount = 4, totalVolume = 800.0),
+            stats(workoutCount = 4, totalVolume = 1000.0) // -20% volume
         )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(100.0)), listOf(peak(100.0))) // flat 1RM
 
         val result = repository.comparePeriods(currentWeeks = 4)
 
@@ -72,21 +101,59 @@ class AnalyticsRepositoryTest {
     @Test
     fun `a strong 1RM gain reports PROGRESSING even with flat volume`() = runTest {
         coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
-            stats(workoutCount = 4, totalVolume = 1000.0, peak1RM = 105.0),
-            stats(workoutCount = 4, totalVolume = 1000.0, peak1RM = 100.0) // +5% 1RM, flat volume
+            stats(workoutCount = 4, totalVolume = 1000.0),
+            stats(workoutCount = 4, totalVolume = 1000.0)
         )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(105.0)), listOf(peak(100.0))) // +5% 1RM
 
         val result = repository.comparePeriods(currentWeeks = 4)
 
         assertEquals(StagnationStatus.PROGRESSING, result.stagnationLevel)
+        assertEquals(5.0f, result.oneRMChange, 0.01f)
+    }
+
+    @Test
+    fun `the period peak is recomputed, never read from the stored column`() = runTest {
+        // stats() carries peak1RM = 9999. If that column were still in play the delta would be
+        // zero and this would report PLATEAU.
+        coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
+            stats(workoutCount = 4, totalVolume = 1000.0),
+            stats(workoutCount = 4, totalVolume = 1000.0)
+        )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(90.0)), listOf(peak(100.0))) // -10 kg, -10%
+
+        val result = repository.comparePeriods(currentWeeks = 4)
+
+        assertEquals(-10.0f, result.oneRMChange, 0.01f)
+        assertEquals(StagnationStatus.REGRESSING, result.stagnationLevel)
+    }
+
+    @Test
+    fun `sets above the reliable rep ceiling never reach the peak calculation`() = runTest {
+        coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
+            stats(workoutCount = 4), stats(workoutCount = 4)
+        )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returns emptyList()
+
+        repository.comparePeriods(currentWeeks = 4)
+
+        // The ceiling is applied in SQL, so the guarantee worth pinning is that the repository
+        // asks for it — a high-rep back-off set must not be able to set a phantom period peak.
+        io.mockk.coVerify {
+            analyticsDao.getPeakCandidatesInRange(any(), any(), any(), repCeiling = 12)
+        }
     }
 
     @Test
     fun `small changes within all thresholds report PLATEAU`() = runTest {
         coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
-            stats(workoutCount = 4, totalVolume = 1010.0, peak1RM = 100.5),
-            stats(workoutCount = 4, totalVolume = 1000.0, peak1RM = 100.0) // +1% volume, +0.5% 1RM
+            stats(workoutCount = 4, totalVolume = 1010.0),
+            stats(workoutCount = 4, totalVolume = 1000.0) // +1% volume
         )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returnsMany
+            listOf(listOf(peak(100.5)), listOf(peak(100.0))) // +0.5% 1RM
 
         val result = repository.comparePeriods(currentWeeks = 4)
 
@@ -96,9 +163,10 @@ class AnalyticsRepositoryTest {
     @Test
     fun `a zero previous volume does not crash the percent-change calculation`() = runTest {
         coEvery { analyticsDao.getPeriodSummary(any(), any()) } returnsMany listOf(
-            stats(workoutCount = 2, totalVolume = 500.0, peak1RM = null),
-            stats(workoutCount = 2, totalVolume = 0.0, peak1RM = null)
+            stats(workoutCount = 2, totalVolume = 500.0),
+            stats(workoutCount = 2, totalVolume = 0.0)
         )
+        coEvery { analyticsDao.getPeakCandidatesInRange(any(), any(), any(), any()) } returns emptyList()
 
         val result = repository.comparePeriods(currentWeeks = 4)
 
@@ -156,38 +224,74 @@ class AnalyticsRepositoryTest {
     }
 
     // ── detectStagnation ────────────────────────────────────────────
+    // Now driven by daily top sets with e1RM recomputed from weight/reps/rpe — the same basis
+    // as the strength chart and Form Gap — rather than by an AVG over the stored column.
 
     @Test
-    fun `no recent performance data reports INSUFFICIENT_DATA`() = runTest {
-        coEvery { analyticsDao.getRecentPerformance(1L, any()) } returns null
+    fun `no sessions at all reports INSUFFICIENT_DATA`() = runTest {
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(emptyList())
 
         assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L))
     }
 
     @Test
     fun `fewer than 2 recent sessions reports INSUFFICIENT_DATA`() = runTest {
-        coEvery { analyticsDao.getRecentPerformance(1L, any()) } returns
-            StagnationMetrics(recentAvg = 100.0, avgFatigueIndicator = null, sessionCount = 1)
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(topSet(daysAgo = 3, e1rm = 100.0)) // one recent session, nothing older
+        )
 
         assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L))
     }
 
     @Test
-    fun `no older performance to compare against reports INSUFFICIENT_DATA`() = runTest {
-        coEvery { analyticsDao.getRecentPerformance(1L, any()) } returns
-            StagnationMetrics(recentAvg = 100.0, avgFatigueIndicator = null, sessionCount = 3)
-        coEvery { analyticsDao.getOlderPerformance(1L, any(), any()) } returns null
+    fun `no older sessions to compare against reports INSUFFICIENT_DATA`() = runTest {
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(
+                topSet(daysAgo = 3, e1rm = 100.0),
+                topSet(daysAgo = 10, e1rm = 100.0),
+                topSet(daysAgo = 20, e1rm = 100.0)
+            ) // all inside the recent 28-day window
+        )
 
         assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L))
     }
 
     @Test
-    fun `a clear e1RM regression against older performance is detected`() = runTest {
-        coEvery { analyticsDao.getRecentPerformance(1L, any()) } returns
-            StagnationMetrics(recentAvg = 90.0, avgFatigueIndicator = null, sessionCount = 3)
-        coEvery { analyticsDao.getOlderPerformance(1L, any(), any()) } returns 100.0 // -10%
+    fun `a clear e1RM regression against older sessions is detected`() = runTest {
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(
+                topSet(daysAgo = 3, e1rm = 90.0),    // recent window: mean 90
+                topSet(daysAgo = 14, e1rm = 90.0),
+                topSet(daysAgo = 35, e1rm = 100.0),  // older window: mean 100
+                topSet(daysAgo = 45, e1rm = 100.0)
+            )
+        )
         coEvery { analyticsDao.getVolumeForExerciseInRange(1L, any(), any()) } returns 1000.0
 
+        // -10% on the recomputed scale. Every stored estimated1RM above is 0.0, so this can
+        // only pass if the repository recomputed.
+        assertEquals(StagnationStatus.REGRESSING, repository.detectStagnation(1L))
+    }
+
+    @Test
+    fun `a session on the window boundary is counted once, not twice`() = runTest {
+        // The session at exactly recentStart belongs to the RECENT window and to that window
+        // only. The SQL this replaced used `>= recentStart` for one window and an inclusive
+        // BETWEEN ending on the same date for the other, so a boundary session landed in both
+        // and quietly pulled the two averages towards each other.
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(
+                topSet(daysAgo = 3, e1rm = 94.0),
+                topSet(daysAgo = 28, e1rm = 94.0),  // exactly on recentStart
+                topSet(daysAgo = 40, e1rm = 100.0),
+                topSet(daysAgo = 50, e1rm = 100.0)
+            )
+        )
+        coEvery { analyticsDao.getVolumeForExerciseInRange(1L, any(), any()) } returns 1000.0
+
+        // Recent 94 against older 100 is -6%, past the -5% regression threshold. Were the
+        // boundary session double-counted into the older window too, older would be 98 and the
+        // change only -4.08% — SLOWING, a materially softer verdict.
         assertEquals(StagnationStatus.REGRESSING, repository.detectStagnation(1L))
     }
 }
