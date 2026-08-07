@@ -117,6 +117,15 @@ coverage.exec
 ironlog-backup-*.json
 
 # ========================
+# Generated source dumps
+# ========================
+# export_*.txt are regenerated code/dependency dumps (project index, per-package source
+# listings). Commit 3baa072 deleted them from the working tree but never committed the
+# deletion, so git kept asking about twenty files nobody wanted — and the next run of
+# whatever produces them would have added them straight back.
+export_*.txt
+
+# ========================
 # Claude Code worktrees
 # ========================
 # .claude/ itself is tracked ON PURPOSE (see CLAUDE.md) so a branch switch cannot
