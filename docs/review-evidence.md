@@ -137,3 +137,118 @@ og står stadig på 4,11:1.
 Dette er et cross-screen farvetoken-problem, ikke et MY PROGRAMS-problem, og
 en rettelse rører to skærme der ikke er auditeret i denne runde. Reviewer bør
 specificere det som selvstændigt ID med sin egen fase.
+
+---
+
+# Review evidence needed — Fase 3+4, TRIN A (P-04, P-06, P-07, P-11, P-08)
+
+Skærm: MY PROGRAMS (`TrainingProgramListScreen`).
+Alle screenshots tages i **light mode**. Dark mode er ude af scope for denne
+runde; P-08's dark-værdier er beregnet i koden (se `Theme.kt`) og kræver ikke
+eget screenshot her.
+
+Trin A er den sammenslåede Fase 3+4 MINUS P-12 og FIX-P02-A, som ligger i
+TRIN B i en senere runde. **Menuen er derfor uændret i denne runde** — den
+har stadig sit Activate-punkt, og menufladen overlapper stadig som beskrevet i
+FIX-P02-A. Det er bevidst, ikke en regression.
+
+To af de fem ID'er ændrer INGEN kode:
+
+- **P-06** er et rent verifikations-ID. `RowStatus` og `RowSubtitle` står
+  begge allerede på `onSurfaceVariant` (#374151 i light) mod background
+  (#E9ECF0) = **8,70:1** light / **7,55:1** dark. AC1 (≥4,5:1, mål 7:1) og
+  AC2 (layout og skriftstørrelse uændret) er opfyldt uden ændring. Reviewer
+  måler efter på screenshot 10.
+- **P-11** er en MÅLING sammen med P-07, ikke en rettelse.
+  `IronLogSecondaryButton`s `contentPadding` er urørt.
+
+## Påkrævede screenshots
+
+10. `programs-list-efter-fase3.png`
+    Hele listen, LUKKET menu, light mode. Hoved-evidensen for Trin A.
+    Skal vise: sektionsoverskriften hedder nu **"INACTIVE"** (ikke "ARCHIVE",
+    og uden tal-badge); ingen "Not started yet"-linjer nogen steder;
+    PPL/UL Hybrid viser stadig sin "Last trained 1mo ago"; "+ Create Program"
+    står nu på en mørk grafit-flade med hvid label.
+
+11. `programs-list-langt-navn-efter-fase3.png`
+    Listen med det to-linjede program (`Upper/Lower Bench Specialization
+    Block A`) synligt, LUKKET menu.
+    Dette er P-11's eneste evidens — se målingerne nedenfor.
+
+12. `programs-menu-efter-fase3.png`
+    Menu åben på en inaktiv række, light mode.
+    Regressionstjek af Fase 1 efter at P-07 har fjernet et barn fra rækkens
+    content-`Column`: ophavsrækken er stadig tonal-markeret, menuen åbner
+    stadig UNDER rækkens underkant, og ⋮ sidder stadig lodret centreret.
+
+## Målinger reviewer skal foretage
+
+- **P-04.1**: overskriften er ikke "ARCHIVE". (Implementeret som "INACTIVE".)
+- **P-04.2**: antal rækker er uændret — seks inaktive.
+- **P-04 (note)**: der er BEVIDST intet antal i overskriften.
+  `IronLogGroupHeader`s `count`-parameter renderer et `RowCountBadge` i
+  primaryContainer/onPrimaryContainer, dvs. blå ikke-interaktiv tekst i
+  overskriften — præcis det FIX-P05-A forbyder. Handoffets "overvej at vise
+  antal" er derfor fravalgt, ikke overset. Kodekommentaren ved kaldstedet
+  siger hvorfor.
+- **P-06.1**: status- og struktur-linje målt ≥4,5:1. Forventet 8,70:1 (light).
+- **P-06.2**: layout og skriftstørrelse uændret (12sp Inter, som før).
+- **P-06 AC3** (tilføjet af FIX-P05-B): squint-test — kan "INACTIVE" stadig
+  skelnes fra rækketitlen? Begge bærer `onSurface`; adskillelsen ligger i
+  versaler, grad (labelLarge 14sp mod bodyLarge 16sp), 12dp vertikal padding
+  og `surfaceVariant`-båndet. Fejler den, rettes den via letterSpacing, grad
+  eller båndkontrast — ikke via hue.
+- **P-07.1**: ingen "Not started yet" nogen steder på screenshot 10.
+- **P-07.2**: PPL/UL Hybrid viser stadig sin recency-linje.
+- **P-07.3**: listen er målbart kortere. Forventet **4dp pr. række**, altså
+  ~20dp over de fem historikløse rækker. Regnestykket: en tre-linjes række
+  måler 24 + 2 + 20 + 2 + 20 = 68dp; en to-linjes måler 24 + 2 + 20 = 46dp og
+  rammer dermed gulvet `ProgramRowMinHeight` = 64dp. **Gulvet er efter
+  brugerbeslutning IKKE sænket** — de resterende ~18dp er bevidst efterladt
+  som touch-margen. Reviewer afgør om AC3 tæller som indfriet på 4dp.
+- **P-11.1**: på screenshot 11 må den to-linjede række ikke overstige den
+  aktive rækkes højde. **Builder-beregning: 70dp mod 68dp — ID'et fejler sit
+  AC med 2dp.** En to-linjes titel måler 2×24 + 2 + 20 = 70dp (over gulvet på
+  64dp); den aktive række er uændret tre-linjet = 68dp. Reviewer skal afgøre
+  om 2dp er en reel forskel eller støj, og om P-11 dermed skal specificeres
+  som selvstændig rettelse. Ingen af de seks seedede programnavne ombryder,
+  så screenshot 11 kræver det manuelt oprettede lange navn.
+- **P-08.1**: "+ Create Program"-fladen mod background målt ≥3:1.
+  Forventet **8,70:1** (Graphite #374151 mod background #E9ECF0). Før: 1,19:1.
+- **P-08.2**: label mod flade målt ≥4,5:1. Forventet **10,31:1**
+  (PureWhite på Graphite).
+- **P-08.3**: "Continue" er stadig skærmens visuelt tungeste element.
+  Knappen er NEUTRAL grå, ikke solid blå, og er 48dp mod Continues 56dp —
+  P-03.2 ("kun ét solidt blåt element") er dermed også uændret.
+- **P-08 (note)**: `secondary`/`onSecondary`-rollen kunne ikke bruges. Den er
+  Graphite i light, men GraphiteLight (#4B5563) i dark, hvor den kun måler
+  2,53:1 mod dark background — under AC1. Derfor et tema-bevidst par
+  (`NeutralActionContainer`/`NeutralActionContent` i `Theme.kt`), bygget af
+  eksisterende grå vals. Ingen ny hue.
+
+## Regressionstjek — beskyttede ID'er fra lukkede faser
+
+- **FIX-P01-A**: kæden `Modifier.height(IntrinsicSize.Min)` +
+  `heightIn(min = ProgramRowMinHeight)` + `fillMaxHeight()` på ⋮-ankeret er
+  urørt. P-07 fjerner et barn fra content-`Column`'en, hvilket kun ændrer
+  rækkens *intrinsic* minimumshøjde (68 → 64dp via gulvet). `maxHeight` er
+  stadig bundet af `IntrinsicSize.Min`, så ankerets `fillMaxHeight()` måler
+  stadig rækkens faktiske højde. Verificeres på screenshot 12 (menu åbner
+  under rækken) og 11 (to-linjet navn: ⋮ stadig lodret centreret).
+- **P-03**: rækkens Activate-knap er urørt — samme 48dp, samme
+  outlined/tonal udseende, samme `contentDescription` med programnavn.
+- **P-05**: `labelColor = onSurface` er bevaret på BEGGE headers. Kun
+  ARCHIVE-headerens *tekst* er ændret, ikke dens farve.
+- **P-01/P-02**: menuen er slet ikke rørt i Trin A.
+- Den aktive rækkes accent-bar, bottom nav, og rækkeklik→åbn program:
+  uændrede.
+
+## Ude af scope — ret det ikke
+
+- **TRIN B (P-12 + FIX-P02-A)**: menuens redundante Activate og den
+  overlappende menuflade. Senere runde.
+- **FASE 5 (P-09, P-10)**: `IronLogSecondaryButton`s label står stadig i
+  JetBrains Mono, og "Activate" står derfor stadig i to skrifter på
+  screenshot 12. Det er en KENDT, allokeret defekt (P-10), ikke en
+  forglemmelse i Trin A.
