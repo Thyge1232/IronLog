@@ -163,7 +163,7 @@ they do not prove the full app (resources, manifest, packaging) still builds.
     counting down from ~120 hours. Both clocks come from the injected `TimeSource`;
     `TimerManagerTest` guards the reboot case in both directions.
 
-## Current test coverage (242 tests)
+## Current test coverage (262 tests)
 
 - **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
   app). Includes `TimerManager`.
