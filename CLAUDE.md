@@ -132,20 +132,38 @@ they do not prove the full app (resources, manifest, packaging) still builds.
 - `PlateCalculator` was intentionally removed from the app (the object body is empty in
   `domain/PlateCalculator.kt` on purpose) — don't resurrect it or its tests without
   confirming with the user first.
-- `TimerManager` and `WorkoutTimerService` are NOT unit-testable as-is:
-  `SystemClock.elapsedRealtime()` is a real Android framework call with no plain-JVM
-  substitute, and `WorkoutTimerService` additionally depends on
-  `NotificationManager`/`AudioManager`. Fixing the dispatcher alone (already done for
-  `TimerManager`) does not unblock this — it needs either Robolectric or an injected
-  `Clock`/time-source abstraction, neither of which has been added yet.
+- `TimerManager` is now testable via the injected `TimeSource` (see rule #10). Its
+  companion `WorkoutTimerService` is still NOT unit-testable — it is an Android
+  `Service` bound to `NotificationManager`/`AudioManager`, which a dispatcher or
+  time-source injection does not help with; it would need Robolectric.
+- `UserPreferencesRepository` takes an injected `DataStore<Preferences>` rather than a
+  `Context`, so its tests use a real in-memory `DataStore` (see the `FakeDataStore` in
+  `UserPreferencesRepositoryTest`) and exercise the true read/write round-trip instead
+  of asserting against mocks.
 
-## Current test coverage (as of the dispatcher-injection refactor)
+10. **The rest timer has two clocks and they are not interchangeable.** Deadlines are
+    *persisted* as wall-clock (`System.currentTimeMillis()`) because that survives a
+    reboot; the running countdown uses `elapsedRealtime()` because that is immune to the
+    user or NTP moving the system clock mid-rest. Persisting elapsed-realtime is a real
+    bug that shipped once already (commit `2caff73` reverted the correct version): it
+    counts from boot and resets to zero on restart, so a stored deadline read back after
+    a reboot looks hours in the future — reopening the app mid-rest showed a timer
+    counting down from ~120 hours. Both clocks come from the injected `TimeSource`;
+    `TimerManagerTest` guards the reboot case in both directions.
 
-Fully covered: all of `domain/` except `TimerManager`/`PlateCalculator` (removed).
-Repositories: `LoggingRepository` (incl. `copyFullWorkout`'s branching logic),
-`AnalyticsRepository` (stagnation classification, `getActualPR` fallback chain).
-ViewModels: `EditExerciseViewModel`, `ExerciseLibraryViewModel`. Not yet covered:
-`AiExportViewModel`, `AnalyticsViewModel`, `ProgramBuilderViewModel`,
-`WorkoutSessionViewModel` (by far the largest and most central — the active-workout
-screen), and the smaller repositories (`ExerciseRepository`, `ProgramRepository`,
-`BackupRepository`, `TrainingProgramRepository`, `UserPreferencesRepository`).
+## Current test coverage (211 tests)
+
+- **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
+  app). Includes `TimerManager`.
+- **Repositories** — `LoggingRepository` (incl. `copyFullWorkout`'s branching),
+  `AnalyticsRepository` (stagnation classification, `getActualPR` fallback chain),
+  `BackupRepository` (stream failures, foreign-key restoration on a failed restore),
+  `ProgramRepository` (replace-vs-append on save), `UserPreferencesRepository`.
+- **ViewModels** — `EditExerciseViewModel`, `ExerciseLibraryViewModel`,
+  `ProgramBuilderViewModel`, and `WorkoutSessionViewModel` (numpad/active-input path,
+  exercise picker, undo safety net).
+- **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
+  pure DAO delegation with no logic; tests would only assert that MockK works.
+- **Not yet covered** — `AiExportViewModel`, `AnalyticsViewModel`, and the parts of
+  `WorkoutSessionViewModel` that need a populated page cache (set logging, page loading,
+  finish-workout). Those need either a fake page-cache seam or an in-memory Room DB.

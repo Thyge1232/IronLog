@@ -16,6 +16,7 @@ import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -414,5 +415,107 @@ class WorkoutSessionViewModelTest {
         viewModel.clearExercisePickerSelection()
 
         assertTrue(viewModel.state.value.exercisePickerSelected.isEmpty())
+    }
+
+    // ── undo safety net ─────────────────────────────────────────────
+
+    @Test
+    fun `deleting an exercise arms the undo snackbar with the target and date`() {
+        val date = LocalDate.of(2026, 1, 1)
+
+        viewModel.deleteExercise(plannedExerciseId = 5L, date = date)
+
+        val state = viewModel.state.value
+        assertTrue(state.showUndoSnackbar)
+        assertEquals(5L, state.deletedExerciseId)
+        assertEquals(date, state.deletedDate)
+    }
+
+    @Test
+    fun `undoing an exercise delete restores it and disarms the snackbar`() {
+        val date = LocalDate.of(2026, 1, 1)
+        viewModel.deleteExercise(plannedExerciseId = 5L, date = date)
+
+        viewModel.undoDeleteExercise()
+
+        coVerify { loggingRepository.restoreExercise(5L) }
+        val state = viewModel.state.value
+        assertFalse(state.showUndoSnackbar)
+        assertNull(state.deletedExerciseId)
+        assertNull(state.deletedDate)
+    }
+
+    @Test
+    fun `undoing with nothing pending does not call the repository`() {
+        viewModel.undoDeleteExercise()
+
+        coVerify(exactly = 0) { loggingRepository.restoreExercise(any()) }
+    }
+
+    @Test
+    fun `dismissing the snackbar clears the pending undo so it cannot be triggered later`() {
+        viewModel.deleteExercise(plannedExerciseId = 5L, date = LocalDate.of(2026, 1, 1))
+
+        viewModel.dismissUndoSnackbar()
+
+        val state = viewModel.state.value
+        assertFalse(state.showUndoSnackbar)
+        assertNull(state.deletedExerciseId)
+        assertNull(state.deletedDate)
+    }
+
+    @Test
+    fun `undoing a set delete with nothing pending does not restore anything`() {
+        viewModel.undoSetDelete()
+
+        coVerify(exactly = 0) { loggingRepository.restoreSet(any()) }
+    }
+
+    @Test
+    fun `deleting a set on a page that is not cached is a no-op rather than a crash`() {
+        viewModel.deleteSetWithUndo(setId = 99L, date = LocalDate.of(2026, 1, 1))
+
+        coVerify(exactly = 0) { loggingRepository.deleteSet(any()) }
+    }
+
+    // ── simple UI state toggles ─────────────────────────────────────
+
+    @Test
+    fun `the target editor opens and closes`() {
+        viewModel.openTargetEditor()
+        assertTrue(viewModel.state.value.showTargetEditor)
+
+        viewModel.closeTargetEditor()
+
+        assertFalse(viewModel.state.value.showTargetEditor)
+    }
+
+    @Test
+    fun `the post-workout survey opens and closes`() {
+        viewModel.openSurvey()
+        assertTrue(viewModel.state.value.showSurvey)
+
+        viewModel.closeSurvey()
+
+        assertFalse(viewModel.state.value.showSurvey)
+    }
+
+    @Test
+    fun `bottom nav visibility is toggleable, so the timer can hide it mid-session`() {
+        viewModel.setBottomNavVisible(false)
+        assertFalse(viewModel.isBottomNavVisible.value)
+
+        viewModel.setBottomNavVisible(true)
+
+        assertTrue(viewModel.isBottomNavVisible.value)
+    }
+
+    @Test
+    fun `editing a completed session is an explicit opt-in`() {
+        assertFalse(viewModel.state.value.isEditingCompletedSession)
+
+        viewModel.setEditCompletedSession(true)
+
+        assertTrue(viewModel.state.value.isEditingCompletedSession)
     }
 }
