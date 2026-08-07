@@ -238,6 +238,10 @@ internal fun IronLogGroupHeader(
     expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
     tonal: Boolean = true,
     containerColor: Color? = null,
+    // P-05: additiv override af LABEL-farven (ikke containerColor). null = uændret
+    // adfærd, så de øvrige kaldsteder er visuelt urørte; kun kaldsteder der
+    // eksplicit sender en værdi, flytter sig væk fra primary.
+    labelColor: Color? = null,
     horizontalPadding: Dp = ScreenPadding,
     verticalPadding: Dp = 12.dp,
     onClick: (() -> Unit)? = null,
@@ -288,8 +292,9 @@ internal fun IronLogGroupHeader(
                         style = if (uppercaseLabel) MaterialTheme.typography.labelLarge
                         else MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        color = if (uppercaseLabel) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
+                        color = labelColor
+                            ?: if (uppercaseLabel) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)

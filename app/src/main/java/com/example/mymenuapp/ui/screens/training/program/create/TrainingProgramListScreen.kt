@@ -44,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,7 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RowEmphasis
 import com.example.mymenuapp.ui.components.RowMenuHeader
 import com.example.mymenuapp.ui.components.RowStatus
@@ -229,7 +232,14 @@ fun TrainingProgramListScreen(
             ) {
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {
-                        IronLogGroupHeader(uppercaseLabel = true, title = "ACTIVE")
+                        // P-05: sektionsoverskrifter er statisk tekst og må ikke bære
+                        // handlingsfarven. Versal + Bold bevares som hierarkisignal;
+                        // kun hue'en flyttes til den neutrale onSurface.
+                        IronLogGroupHeader(
+                            uppercaseLabel = true,
+                            title = "ACTIVE",
+                            labelColor = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     items(
                         items = activePrograms,
@@ -266,7 +276,12 @@ fun TrainingProgramListScreen(
                         )
                     }
                     stickyHeader(key = "inactive_header") {
-                        IronLogGroupHeader(uppercaseLabel = true, title = "ARCHIVE")
+                        // P-05: samme neutralisering som ACTIVE ovenfor.
+                        IronLogGroupHeader(
+                            uppercaseLabel = true,
+                            title = "ARCHIVE",
+                            labelColor = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     items(
                         items = inactivePrograms,
@@ -336,8 +351,11 @@ fun ProgramRow(
         trailing = {
             Spacer(Modifier.width(8.dp))
             // #1: ACTIVE → skærmens eneste solide primary (north star). 56dp =
-            // PrimaryActionHeight (K14). ARCHIVE → ingen persistent knap (#3);
-            // Activate flyttet til overflow (≤2 tap + confirm-dialog = slip-beskyttelse).
+            // PrimaryActionHeight (K14). P-03: ARCHIVE har nu en SYNLIG sekundær
+            // Activate — outlined/tonal, 48dp (SecondaryActionHeight), aldrig solid
+            // blå, så Continue forbliver skærmens eneste solide primary. Activate
+            // bliver desuden liggende i ⋮-menuen; knappen er en genvej, ikke en
+            // flytning (menuens confirm-dialog er stadig slip-beskyttelsen).
             if (summary.program.isActive) {
                 Button(
                     onClick = {
@@ -361,6 +379,31 @@ fun ProgramRow(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
+            } else {
+                // P-03: knappen bærer sit programnavn for TalkBack, så seks ens
+                // "Activate" i listen ikke bliver uskelnelige. Let haptik
+                // (TextHandleMove) = samme tap-konvention som rækkeklik; LongPress
+                // er reserveret til de tunge handlinger (Continue / Create).
+                // icon = null: teksten alene, så knappen ikke låner Continue's
+                // ▶-glyph og dermed dens visuelle vægt.
+                IronLogSecondaryButton(
+                    text = "Activate",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onActivate()
+                    },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Activate ${summary.program.name}"
+                    },
+                    icon = null,
+                    // Rækkefladen er tonal (surfaceVariant/Focused), ikke ren
+                    // background — primary på den flade er for svag. Fuld
+                    // onPrimaryContainer + primary-kant løfter kontrasten uden at
+                    // introducere en ny hue.
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    borderColor = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(8.dp))
             }
             // #5: RowTrailingIconButton = 48dp hit-rect (allerede SSOT); glyph 20dp
             // bevaret (K16 — afviger bevidst fra audit's 24dp, se bro).
