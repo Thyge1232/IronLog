@@ -80,6 +80,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ReadinessIcon
+import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -96,6 +97,7 @@ import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.SignalOrange
@@ -276,18 +278,25 @@ fun AnalyticsScreen(
                         .padding(horizontal = ScreenPadding)
                 )
             }
+            // The two cards below share a scope (the whole body) but not a window: readiness
+            // follows the period picker, the heatmap is always a single week. So the heading
+            // carries the scope and each card states its own window.
             item {
-                IronLogGroupHeader(
-                    uppercaseLabel = true,
-                    title = if (uiState.muscleHeatmapIsCurrentWeek) "WHOLE BODY · THIS WEEK"
-                    else "WHOLE BODY · LAST WEEK"
+                IronLogGroupHeader(uppercaseLabel = true, title = "WHOLE BODY")
+            }
+            item {
+                ReadinessCard(
+                    uiState = uiState,
+                    readinessModelProducer = viewModel.readinessModelProducer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
                 )
             }
             item {
                 MuscleHeatmapSection(
-                    // Week and scope now live in the group header above, so the card title no
-                    // longer repeats them.
-                    title = "Whole-Body Balance",
+                    title = if (uiState.muscleHeatmapIsCurrentWeek) "Whole-Body Balance (This Week)"
+                    else "Whole-Body Balance (Last Week)",
                     entries = uiState.muscleHeatmap,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -795,6 +804,176 @@ private fun rememberAnalyticsMarker(
     )
 }
 
+
+/**
+ * The post-session survey over time — the only chart on this screen that MEASURES fatigue
+ * instead of inferring it from performance. Sits under the whole-body heading because sleep,
+ * stress and session RPE belong to the day, not to the lift selected at the top.
+ */
+@Composable
+private fun ReadinessCard(
+    uiState: AnalyticsUiState,
+    readinessModelProducer: CartesianChartModelProducer,
+    modifier: Modifier = Modifier
+) {
+    val channels = uiState.readinessChannels
+    if (!channels.hasAny) {
+        EmptyChartPlaceholder(
+            "No sleep, stress or session-RPE logged in this period",
+            modifier
+        )
+        return
+    }
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val periodDays = uiState.selectedPeriod.weeks * 7
+    val isYearly = uiState.selectedPeriod.weeks >= 52
+    val startDate = remember(uiState.selectedPeriod) {
+        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (isYearly) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+
+    // Fixed 0..10. The scale is bounded by definition, so pinning it keeps the line's height
+    // meaningful when switching periods instead of silently rescaling to whatever was logged.
+    val rangeProvider = remember(isYearly, periodDays, startDate) {
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+                if (isYearly)
+                    ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
+                else (periodDays - 1).toDouble()
+
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                ReadinessTrendCalculator.WORST.toDouble()
+        }
+    }
+
+    // Same x-space and the same tick spacing as FatigueCard directly above, so a spike in one
+    // sits above the matching week in the other.
+    val bottomAxis = HorizontalAxis.rememberBottom(
+        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        valueFormatter = { _, value, _ ->
+            if (isYearly) {
+                val date = startDate.plusMonths(value.toLong())
+                when (date.month) {
+                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
+                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
+                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
+                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
+                    else -> ""
+                }
+            } else {
+                val date = startDate.plusDays(value.toLong())
+                val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                if (date.year != startDate.year) "${date.year}-W$weekNum" else "W$weekNum"
+            }
+        },
+        itemPlacer = remember(isYearly, periodDays) {
+            HorizontalAxis.ItemPlacer.aligned(
+                spacing = { if (isYearly) 1 else 7 }, addExtremeLabelPadding = true
+            )
+        }
+    )
+
+    val fatigueColor = ChartLine
+    val stressColor = SignalOrange
+    val sleepColor = SignalAmber
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+    val markerFormatter = remember(startDate, isYearly, channels) {
+        analyticsMarkerFormatter(
+            xLabel = { markerXLabel(startDate, isYearly, it) },
+            yLabel = { "%.1f".format(Locale.US, it) },
+            seriesNames = buildList {
+                if (channels.fatigue) add("Session RPE")
+                if (channels.stress) add("Life stress")
+                if (channels.sleep) add("Sleep debt")
+            }
+        )
+    }
+
+    // Built OUTSIDE buildList on purpose: inside it the receiver is a MutableList, and Vico's
+    // fill(Color) then resolves to kotlin.collections.fill instead — which returns Unit and
+    // fails with a type error several lines away from the actual cause.
+    val fatigueLine = LineCartesianLayer.rememberLine(
+        fill = LineCartesianLayer.LineFill.single(fill(fatigueColor)),
+        stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+    )
+    val stressLine = LineCartesianLayer.rememberLine(
+        fill = LineCartesianLayer.LineFill.single(fill(stressColor)),
+        stroke = LineCartesianLayer.LineStroke.continuous(thickness = 2.dp)
+    )
+    val sleepLine = LineCartesianLayer.rememberLine(
+        fill = LineCartesianLayer.LineFill.single(fill(sleepColor)),
+        stroke = LineCartesianLayer.LineStroke.dashed(
+            thickness = 2.dp, dashLength = 5.dp, gapLength = 3.dp
+        )
+    )
+    // Same flags and same order the ViewModel used to emit the series, so colours cannot drift
+    // onto the wrong channel when a question goes unanswered.
+    val lines = listOfNotNull(
+        fatigueLine.takeIf { channels.fatigue },
+        stressLine.takeIf { channels.stress },
+        sleepLine.takeIf { channels.sleep }
+    )
+
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, CardHairline),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(text = "Reported Readiness", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "What you logged after each session · higher = worse · " +
+                        "sleep and stress are 1–5, shown doubled",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Row(
+                modifier = Modifier.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (channels.fatigue) {
+                    LegendItem(color = fatigueColor, text = "Session RPE", style = LegendStyle.SolidLine)
+                }
+                if (channels.stress) {
+                    LegendItem(color = stressColor, text = "Life stress", style = LegendStyle.SolidLine)
+                }
+                if (channels.sleep) {
+                    LegendItem(color = sleepColor, text = "Sleep debt", style = LegendStyle.DashedLine)
+                }
+            }
+            CartesianChartHost(
+                chart = rememberCartesianChart(
+                    rememberLineCartesianLayer(
+                        // List overload — the line list and the emitted series are associated
+                        // by index, and both are built from uiState.readinessChannels.
+                        lineProvider = series(lines),
+                        rangeProvider = rangeProvider
+                    ),
+                    startAxis = VerticalAxis.rememberStart(
+                        label = rememberTextComponent(
+                            color = labelColor, textSize = IronLogAxisLabel.fontSize
+                        ),
+                        valueFormatter = { _, value, _ -> "${Math.round(value)}" },
+                        itemPlacer = remember { VerticalAxis.ItemPlacer.step({ 2.0 }, true) }
+                    ),
+                    bottomAxis = bottomAxis,
+                    marker = rememberAnalyticsMarker(markerFormatter)
+                ),
+                modelProducer = readinessModelProducer,
+                zoomState = zoomState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+            )
+        }
+    }
+}
 
 @Composable
 private fun VolumeCard(

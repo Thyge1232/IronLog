@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.Session1RMPoint
+import com.example.mymenuapp.domain.SessionReadiness
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -266,6 +267,23 @@ class AnalyticsRepository @Inject constructor(
     fun getSession1RMProgressionFull(exerciseId: Long): Flow<List<Session1RMPoint>> =
         analyticsDao.getAllDailyTopSets(exerciseId)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
+
+    /**
+     * The post-session survey over a date range. Whole-body by design — sleep, stress and how
+     * hard a session felt are properties of the day, not of whichever lift is selected above.
+     */
+    fun getSessionReadiness(start: LocalDate, end: LocalDate): Flow<List<SessionReadiness>> =
+        analyticsDao.getSessionReadinessInRange(start, end)
+            .map { rows ->
+                rows.map { row ->
+                    SessionReadiness(
+                        date = row.scheduledDate,
+                        sleepQuality = row.sleepQuality,
+                        lifeStress = row.lifeStress,
+                        sessionFatigue = row.sessionFatigueRating
+                    )
+                }
+            }.flowOn(ioDispatcher)
 
 
 

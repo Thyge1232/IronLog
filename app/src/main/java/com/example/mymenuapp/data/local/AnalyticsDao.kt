@@ -539,7 +539,39 @@ ORDER BY pw.scheduledDate ASC
 """
     )
     fun getDailyTopSets(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
+
+    // The post-session survey, and nothing else. The other routes to these three columns
+    // (getWorkoutDataDirect, exportWorkoutDataFlow) drag the whole set-level join along,
+    // which is far too heavy for three numbers per session.
+    // isCompleted = 1 with no legacy-cutoff exemption is deliberate: the pre-2026-04-23
+    // history was imported from an app that never captured sleep, stress or session RPE, so
+    // those rows carry nothing to plot. The NOT NULL guard drops sessions where the survey
+    // was skipped — a gap in the line is the honest rendering of a question not answered.
+    @Query(
+        """
+    SELECT scheduledDate, sleepQuality, lifeStress, sessionFatigueRating
+    FROM planned_workouts
+    WHERE scheduledDate >= :startDate
+      AND scheduledDate <= :endDate
+      AND isCompleted = 1
+      AND (sleepQuality IS NOT NULL
+           OR lifeStress IS NOT NULL
+           OR sessionFatigueRating IS NOT NULL)
+    ORDER BY scheduledDate ASC
+    """
+    )
+    fun getSessionReadinessInRange(
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<SessionReadinessRow>>
 }
+
+data class SessionReadinessRow(
+    val scheduledDate: LocalDate,
+    val sleepQuality: Int?,
+    val lifeStress: Int?,
+    val sessionFatigueRating: Float?
+)
 
 data class DailyRawSet(
     val date: LocalDate,

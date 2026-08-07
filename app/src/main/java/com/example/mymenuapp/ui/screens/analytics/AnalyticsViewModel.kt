@@ -16,6 +16,7 @@ import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.OneRmTrend
 import com.example.mymenuapp.domain.OneRmTrendCalculator
 import com.example.mymenuapp.domain.ReadinessAdvisor
+import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTone
@@ -89,8 +90,21 @@ data class AnalyticsUiState(
     // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
     // historicalPR it gives the screen "x kg from PR" without a second query.
     val latestOneRM: Float? = null,
-    val formGapRpeCompliance: Int? = null
+    val formGapRpeCompliance: Int? = null,
+    val readinessChannels: ReadinessChannels = ReadinessChannels()
 )
+
+/**
+ * Which post-session survey questions the lifter actually answered in this window. Drives the
+ * legend and the line colours, so a missing channel cannot silently take another one's colour.
+ */
+data class ReadinessChannels(
+    val fatigue: Boolean = false,
+    val stress: Boolean = false,
+    val sleep: Boolean = false
+) {
+    val hasAny: Boolean get() = fatigue || stress || sleep
+}
 
 data class ExerciseOption(
     val id: Long,
@@ -155,6 +169,19 @@ class AnalyticsViewModel @Inject constructor(
     val volumeModelProducer = CartesianChartModelProducer()
     val oneRMModelProducer = CartesianChartModelProducer()
     val fatigueModelProducer = CartesianChartModelProducer()
+    val readinessModelProducer = CartesianChartModelProducer()
+
+    /**
+     * Left edge of the plotted window: Monday-aligned for week-based periods, first-of-month
+     * for the yearly one. Every chart derives its x from this, so they must all derive it the
+     * same way — this expression was already copied verbatim into three selection flows before
+     * the readiness chart would have made it four.
+     */
+    private fun windowStart(period: ChartPeriod): LocalDate {
+        val base = LocalDate.now().minusWeeks(period.weeks.toLong())
+        return if (period.weeks >= 52) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
 
 
     private val _selectedExercise = MutableStateFlow<Long?>(null)
@@ -177,6 +204,7 @@ class AnalyticsViewModel @Inject constructor(
         setupVolumeChartFlow()
         setupOneRMChartFlow()
         setupFatigueChartFlow()
+        setupReadinessFlow()
 // Efter:
         viewModelScope.launch {
             combine(
@@ -205,10 +233,7 @@ class AnalyticsViewModel @Inject constructor(
         val selectionFlow = combine(
             _selectedPeriod, _selectedExercise
         ) { period, exId ->
-            val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
-            val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
-            else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            SelectionInfo(period, exId, adjustedStart)
+            SelectionInfo(period, exId, windowStart(period))
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
@@ -261,10 +286,7 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFatigueChartFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
-            val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
-            val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
-            else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            SelectionInfo(period, exId, adjustedStart)
+            SelectionInfo(period, exId, windowStart(period))
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
@@ -306,15 +328,60 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
+    /**
+     * Deliberately keyed on the PERIOD ONLY, not the selected exercise. Sleep, life stress and
+     * how hard a session felt are properties of the day, not of whichever lift is picked at the
+     * top — which is why this card belongs under the whole-body heading and not with the
+     * per-lift charts.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupReadinessFlow() {
+        _selectedPeriod.flatMapLatest { period ->
+            val start = windowStart(period)
+            analyticsRepository.getSessionReadiness(start, LocalDate.now())
+                .map { sessions ->
+                    ReadinessTrendCalculator.compute(
+                        sessions = sessions,
+                        startDate = start,
+                        periodWeeks = period.weeks
+                    )
+                }
+        }.flowOn(defaultDispatcher).onEach { trend ->
+            if (trend.hasData) {
+                // Emitted in a fixed order, and the screen builds its line list from the same
+                // channel flags — so a lifter who logs stress but skips sleep cannot end up
+                // with the sleep colour drawn over their stress data.
+                readinessModelProducer.runTransaction {
+                    lineSeries {
+                        if (trend.sessionFatigue.hasData)
+                            series(trend.sessionFatigue.xs, trend.sessionFatigue.ys)
+                        if (trend.lifeStress.hasData)
+                            series(trend.lifeStress.xs, trend.lifeStress.ys)
+                        if (trend.sleepDebt.hasData)
+                            series(trend.sleepDebt.xs, trend.sleepDebt.ys)
+                    }
+                }
+            } else {
+                readinessModelProducer.runTransaction { lineSeries { } }
+            }
+            _uiState.update {
+                it.copy(
+                    readinessChannels = ReadinessChannels(
+                        fatigue = trend.sessionFatigue.hasData,
+                        stress = trend.lifeStress.hasData,
+                        sleep = trend.sleepDebt.hasData
+                    )
+                )
+            }
+        }.launchIn(viewModelScope)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupVolumeChartFlow() {
         val selectionFlow = combine(
             _selectedPeriod, _selectedExercise
         ) { period, exId ->
-            val baseDate = LocalDate.now().minusWeeks(period.weeks.toLong())
-            val adjustedStart = if (period.weeks >= 52) baseDate.withDayOfMonth(1)
-            else baseDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            SelectionInfo(period, exId, adjustedStart)
+            SelectionInfo(period, exId, windowStart(period))
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->

@@ -173,13 +173,14 @@ they do not prove the full app (resources, manifest, packaging) still builds.
     `FormGapCalculator` take `today` as a parameter so this edge can be asserted in a
     test instead of being inferred from a screenshot.
 
-## Current test coverage (282 tests)
+## Current test coverage (291 tests)
 
 - **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
-  app). Includes `TimerManager`, and the two analytics chart engines
-  (`OneRmTrendCalculator`, `FormGapCalculator`) extracted from `AnalyticsViewModel` —
-  EMA warm-up seeding, the light-day RPE filter, trailing RPE compliance, and the
-  yearly month-index aggregation are all pinned there.
+  app). Includes `TimerManager`, and the three analytics chart engines
+  (`OneRmTrendCalculator`, `FormGapCalculator`, `ReadinessTrendCalculator`) extracted
+  from `AnalyticsViewModel` — EMA warm-up seeding, the light-day RPE filter, trailing
+  RPE compliance, the sleep-orientation flip, and the yearly month-index aggregation
+  are all pinned there.
 - **Repositories** — `LoggingRepository` (incl. `copyFullWorkout`'s branching),
   `AnalyticsRepository` (stagnation classification, `getActualPR` fallback chain),
   `BackupRepository` (stream failures, foreign-key restoration on a failed restore),
