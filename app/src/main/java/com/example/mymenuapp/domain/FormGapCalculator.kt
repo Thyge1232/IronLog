@@ -17,21 +17,42 @@ data class FormGap(
 )
 
 /**
- * Measures how far a lift's session performance falls below its own recent trend — the signal
- * the Analytics screen shows as "Form Gap".
+ * Measures how far a lift's recent performance sits below its own established baseline — the
+ * signal the Analytics screen shows as "Form Gap".
  *
- * Extracted from `AnalyticsViewModel` unchanged. This is the arithmetic that decides whether a
- * lifter is told they are fatigued, so it is worth testing on its own terms rather than through
- * a ViewModel; `today` is a parameter so the yearly branch's month window can be pinned in a
- * test. See [ReadinessAdvisor] for the same split applied to the coaching verdict.
+ * This is a fatigue LEVEL, not a change detector. It compares an acute window against a chronic
+ * one that ENDS WHERE THE ACUTE WINDOW BEGINS, so the baseline cannot absorb the dip it is
+ * meant to measure.
+ *
+ * That distinction is the whole point. The previous implementation compared each session
+ * against a rolling EMA that was then updated *with* that session, so a lifter who dropped 5%
+ * and stayed there saw 5.0 → 4.1 → 3.4 → 2.8 → 2.3: the reading fell below the 3% line by the
+ * fourth session while the lifter was still 5% down. Sustained fatigue — the exact state a
+ * deload decision turns on — erased itself, and it did so fastest on the long views where it
+ * was least visible. Splitting the windows fixes it: a sustained drop now reads its true depth
+ * until it rolls out of the chronic window and genuinely becomes the new normal.
+ *
+ * `today` is a parameter so the yearly branch's month window can be pinned in a test. See
+ * [ReadinessAdvisor] for the same split applied to the coaching verdict, and
+ * [ReadinessTrendCalculator] for the measured — rather than inferred — companion signal.
  */
 object FormGapCalculator {
 
     /**
-     * Trend EMA weight. 0.18 ~ half-life 3.5 sessions: a stable baseline that does NOT absorb a
-     * real dip, yet smooths single-session rep noise. 0.15 = more sensitive, 0.20 = more tolerant.
+     * "Recent form": the window whose mean is tested against the baseline. Ten days is roughly
+     * three sessions on a twice-weekly lift, so one bad day moves it by about a third rather
+     * than swinging the whole reading — this is a level, and it should not twitch.
      */
-    const val TREND_ALPHA = 0.18f
+    const val ACUTE_WINDOW_DAYS = 10L
+
+    /**
+     * The baseline, measured over the six weeks BEFORE the acute window. It never overlaps the
+     * acute window, which is what stops it absorbing a dip.
+     */
+    const val CHRONIC_WINDOW_DAYS = 42L
+
+    /** Below this many baseline sessions there is nothing honest to compare against. */
+    const val MIN_CHRONIC_SESSIONS = 3
 
     /** At or above this top-set RPE, a light day was still a hard effort and stays visible. */
     const val RPE_HARD_THRESHOLD = 6.5f
@@ -57,18 +78,17 @@ object FormGapCalculator {
         val isYearly = periodWeeks >= 52
         val periodDays = (periodWeeks * 7).toFloat()
 
-        // ── trend-deviation + light-day RPE disambiguation (single pass) ──────────────────
-        // trend  = rolling EMA of session-max e1RM = recent form.
-        // rawGap = one-step-ahead deviation BELOW that trend (clamped at 0 when above it).
+        // ── light-day RPE disambiguation ─────────────────────────────────────────────────
         // A low-weight day is hidden ONLY when it was not a hard effort:
-        //   low weight + RPE >= 6.5      -> hard light day    -> KEPT (real deviation)
+        //   low weight + RPE >= 6.5      -> hard light day    -> KEPT (a real shortfall)
         //   low weight + RPE < 6.5 / none -> technique or easy -> HIDDEN
         // On RPE-less history topRpe is null, so light days hide on weight alone — the honest
         // default, since without RPE there is no way to tell technique work from fatigue.
-        var trend: Float? = null
+        // Hidden sessions count towards neither window: a deliberate easy day must not drag the
+        // baseline down and then be read back as fatigue.
         var seriousTopWeight: Float? = null
         var seriousCount = 0
-        val anchored = mutableListOf<Pair<Session1RMPoint, Float>>()
+        val surviving = mutableListOf<Session1RMPoint>()
 
         points.sortedBy { it.date }.forEach { point ->
             val weight = point.topWeight
@@ -86,23 +106,43 @@ object FormGapCalculator {
                         if (runningSerious == null) weight else 0.2f * weight + 0.8f * runningSerious
                 }
             }
+            surviving.add(point)
+        }
 
-            val currentTrend = trend
-            val rawGap = if (currentTrend != null && currentTrend > 0f)
-                ((currentTrend - point.raw1RM) / currentTrend * 100f).coerceAtLeast(0f) else 0f
-            trend = if (currentTrend == null) point.raw1RM
-            else TREND_ALPHA * point.raw1RM + (1f - TREND_ALPHA) * currentTrend
-            anchored.add(point to rawGap)
+        // ── acute vs chronic ─────────────────────────────────────────────────────────────
+        // For each session, how far its recent form sits below the baseline that PRECEDED that
+        // form. The two windows never overlap, so the baseline is fixed while a dip plays out.
+        // Clamped at 0: outperforming the baseline is not negative fatigue, it is just not
+        // fatigue. Sessions without enough baseline behind them are not plotted at all — an
+        // absent point is honest, a zero would read as "measured, and you are fine".
+        val anchored = mutableListOf<Pair<Session1RMPoint, Float>>()
+        surviving.forEach { point ->
+            val acuteFrom = point.date.minusDays(ACUTE_WINDOW_DAYS)
+            val chronicFrom = acuteFrom.minusDays(CHRONIC_WINDOW_DAYS)
+
+            val acute = surviving.filter { it.date > acuteFrom && it.date <= point.date }
+            val chronic = surviving.filter { it.date > chronicFrom && it.date <= acuteFrom }
+            if (acute.isEmpty() || chronic.size < MIN_CHRONIC_SESSIONS) return@forEach
+
+            val chronicMean = chronic.map { it.raw1RM.toDouble() }.average()
+            if (chronicMean <= 0.0) return@forEach
+            val acuteMean = acute.map { it.raw1RM.toDouble() }.average()
+
+            val gap = ((chronicMean - acuteMean) / chronicMean * 100.0)
+                .coerceAtLeast(0.0)
+                .toFloat()
+            anchored.add(point to gap)
         }
 
         // Compliance over the TRAILING sessions, not the whole plot window. Whole-window
         // punished the 1-year view forever (48 points, ~12 with RPE = 24% < 50% -> the KPI greyed
         // out) even when the lifter's CURRENT form is fully RPE-measured. Trailing answers the
-        // honest question: "are you logging RPE now?" `anchored` is chronological over surviving
-        // sessions, so takeLast is the most recent genuinely trained ones.
-        val trailing = anchored.takeLast(COMPLIANCE_TRAILING_SESSIONS)
+        // honest question: "are you logging RPE now?" Measured over `surviving` rather than
+        // `anchored`: whether RPE is being logged is a fact about recent training, and it does
+        // not stop being true for sessions too early in the history to have a baseline yet.
+        val trailing = surviving.takeLast(COMPLIANCE_TRAILING_SESSIONS)
         val rpeCompliancePercent: Int? =
-            if (trailing.isNotEmpty()) (trailing.count { it.first.hasRpe } * 100) / trailing.size
+            if (trailing.isNotEmpty()) (trailing.count { it.hasRpe } * 100) / trailing.size
             else null
 
         val xs = mutableListOf<Float>()
@@ -111,22 +151,24 @@ object FormGapCalculator {
 
         if (isYearly) {
             // Month indices relative to startDate — the SAME x-space the screen's FatigueCard axis
-            // and value formatter use (x -> startDate.plusMonths(x)). Worst gap per month wins,
-            // because a month is summarised by its worst session, not its average one.
+            // and value formatter use (x -> startDate.plusMonths(x)).
+            // MEAN per month, not the worst session. Taking the maximum made one hard day paint
+            // a whole month as a bad patch, so the yearly view read as a row of unrelated spikes
+            // rather than as periods of fatigue — which is the one thing a year of data should
+            // be able to show. Matches ReadinessTrendCalculator, which is plotted beside it.
             val monthCount = ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toInt()
-            val monthlyWorst = inWindow
+            val monthlyMean = inWindow
                 .groupBy { (point, _) -> ChronoUnit.MONTHS.between(startDate, point.date).toInt() }
-                .mapValues { (_, monthPoints) -> monthPoints.maxOf { it.second } }
+                .mapValues { (_, monthPoints) ->
+                    monthPoints.map { it.second.toDouble() }.average().toFloat()
+                }
             for (month in 0..monthCount) {
-                monthlyWorst[month]?.let { worst ->
+                monthlyMean[month]?.let { mean ->
                     xs.add(month.toFloat())
-                    ys.add(worst)
+                    ys.add(mean)
                 }
             }
         } else {
-            // Raw trend-deviation — the same signal the yearly branch plots. A real dip reaches
-            // the 3%/7% thresholds in the session it happens, rather than being attenuated by a
-            // second smoothing pass over the deviation itself.
             inWindow.forEach { (point, rawGap) ->
                 val dayIndex = ChronoUnit.DAYS.between(startDate, point.date).toFloat()
                 if (dayIndex in 0f..periodDays) {

@@ -8,11 +8,13 @@ import org.junit.Test
 import java.time.LocalDate
 
 /**
- * Characterisation tests for the Form Gap engine, extracted from `AnalyticsViewModel`.
+ * Tests for the Form Gap engine: an acute window measured against a chronic one that ends
+ * where the acute window begins.
  *
- * This is the arithmetic that decides whether a lifter is told they are fatigued, so the cases
- * below pin the behaviour that is easy to break silently: the light-day filter, the trailing
- * compliance window, and the clamp that keeps an above-trend session from reading as a dip.
+ * The case that matters most is [a sustained drop keeps its depth instead of fading]. The
+ * previous EMA implementation folded each dip back into its own baseline, so a lifter who
+ * dropped 5% and stayed there watched the reading decay 5.0 → 4.1 → 3.4 → 2.8 → 2.3 and fall
+ * under the 3% line while nothing had actually recovered.
  */
 class FormGapCalculatorTest {
 
@@ -31,7 +33,18 @@ class FormGapCalculatorTest {
         topRpe = rpe
     )
 
-    /** `count` weekly sessions of identical, unremarkable work — a flat baseline to perturb. */
+    /** Sessions every three days — roughly a twice-weekly lift — over a span of day offsets. */
+    private fun block(
+        fromDay: Long,
+        toDay: Long,
+        e1rm: Float,
+        rpe: Float? = null
+    ): List<Session1RMPoint> = generateSequence(fromDay) { it + 3L }
+        .takeWhile { it <= toDay }
+        .map { point(start.plusDays(it), e1rm, rpe = rpe) }
+        .toList()
+
+    /** `count` weekly sessions of identical work — enough for compliance, not for a baseline. */
     private fun steadySessions(count: Int, rpe: Float? = null) =
         (0 until count).map { point(start.plusWeeks(it.toLong()), 100f, rpe = rpe) }
 
@@ -49,75 +62,97 @@ class FormGapCalculatorTest {
     }
 
     @Test
-    fun `first session has no gap because there is no trend to fall below yet`() {
+    fun `a lift with no baseline behind it plots nothing at all`() {
+        // Four sessions over twelve days: plenty to draw a line from, nothing to compare
+        // against. An absent point is honest; a zero would read as "measured, and you're fine".
         val result = FormGapCalculator.compute(
-            points = listOf(point(start, 100f)), startDate = start, periodWeeks = 4
+            points = block(0, 9, 100f), startDate = start, periodWeeks = 4
         )
 
-        assertEquals(listOf(0f), result.ys)
+        assertFalse(result.hasData)
     }
 
     @Test
-    fun `a drop below the trend becomes a positive gap`() {
+    fun `a sustained drop keeps its depth instead of fading`() {
+        // Twenty sessions at 100, then a drop to 95 that never recovers.
+        val history = block(0, 57, 100f)
+        val dropped = block(60, 90, 95f)
+
         val result = FormGapCalculator.compute(
-            points = listOf(
-                point(start, 100f),
-                point(start.plusWeeks(1), 100f),
-                point(start.plusWeeks(2), 90f)
-            ),
-            startDate = start,
-            periodWeeks = 4
+            points = history + dropped, startDate = start, periodWeeks = 16
         )
 
-        assertEquals(3, result.ys.size)
-        assertEquals(0f, result.ys[0], 0.001f)
-        assertEquals(0f, result.ys[1], 0.001f)
-        // Trend still sits at 100, so 90 is a 10% shortfall.
-        assertEquals(10f, result.ys[2], 0.01f)
+        // Twelve days into the drop. Acute = the four sessions at 95; chronic = the 42 days
+        // ending ten days back, thirteen of them at 100 and one at 95 -> 99.64.
+        val twelveDaysIn = result.ys[result.xs.indexOf(72f)]
+        assertEquals(4.66f, twelveDaysIn, 0.05f)
+
+        // The point of the rewrite: still clearly above the 3% line. The EMA it replaced read
+        // about 2.3% by this stage and had already dropped the lifter below the threshold.
+        assertTrue(
+            "a 5% drop must still register above the 3% threshold two weeks in",
+            twelveDaysIn > 3f
+        )
     }
 
     @Test
-    fun `beating the trend clamps to zero rather than going negative`() {
+    fun `beating the baseline clamps to zero rather than going negative`() {
+        val history = block(0, 57, 100f)
+        val improved = block(60, 75, 110f)
+
         val result = FormGapCalculator.compute(
-            points = listOf(point(start, 100f), point(start.plusWeeks(1), 110f)),
-            startDate = start,
-            periodWeeks = 4
+            points = history + improved, startDate = start, periodWeeks = 16
         )
 
-        assertEquals(0f, result.ys[1], 0.001f)
+        assertEquals(0f, result.ys[result.xs.indexOf(72f)], 0.001f)
+    }
+
+    @Test
+    fun `history before the window feeds the baseline without being plotted`() {
+        val history = block(0, 57, 100f)
+        val dropped = block(60, 90, 95f)
+        val windowStart = start.plusDays(60)
+
+        val result = FormGapCalculator.compute(
+            points = history + dropped, startDate = windowStart, periodWeeks = 8
+        )
+
+        // Nothing before the window is plotted — x is measured from windowStart — but the
+        // sessions there are what the plotted points are measured against.
+        assertTrue(result.hasData)
+        assertTrue("x is relative to the window start", result.xs.all { it >= 0f })
+        assertTrue("without the earlier baseline this would be zero", result.ys.any { it > 3f })
     }
 
     @Test
     fun `a light day without RPE is hidden rather than read as fatigue`() {
-        // Four sessions establish a ~100kg working weight; the fifth at 80kg is under the 85%
-        // line. With no RPE there is no way to tell deload from technique work, so it is dropped.
+        // A 80kg top set against a ~100kg working weight, with no RPE to say it was hard.
         val result = FormGapCalculator.compute(
-            points = steadySessions(4) + point(start.plusWeeks(4), 80f, weight = 80f),
+            points = block(0, 57, 100f) + point(start.plusDays(60), 80f, weight = 80f),
             startDate = start,
-            periodWeeks = 8
+            periodWeeks = 16
         )
 
-        assertEquals(4, result.ys.size)
+        assertFalse("the light day must not be plotted", result.xs.contains(60f))
     }
 
     @Test
     fun `a light day logged as a hard effort is kept`() {
         val result = FormGapCalculator.compute(
-            points = steadySessions(4) +
-                    point(start.plusWeeks(4), 80f, weight = 80f, rpe = 7f),
+            points = block(0, 57, 100f) +
+                    point(start.plusDays(60), 80f, weight = 80f, rpe = 7f),
             startDate = start,
-            periodWeeks = 8
+            periodWeeks = 16
         )
 
         // Same session, same weight — the RPE is the only difference, and it makes the dip real.
-        assertEquals(5, result.ys.size)
-        assertTrue("a hard light day should register a gap", result.ys.last() > 0f)
+        assertTrue("the hard light day must be plotted", result.xs.contains(60f))
+        assertTrue(result.ys[result.xs.indexOf(60f)] > 0f)
     }
 
     @Test
     fun `compliance looks at the trailing sessions, not the whole window`() {
-        // Four RPE-less sessions of history followed by eight RPE-logged ones. Judged over the
-        // whole window this would be 67% and drifting; judged over the trailing eight it is 100%.
+        // Judged over the whole window this would be 67%; over the trailing eight it is 100%.
         // The distinction is why a lifter who starts logging RPE is not punished for their past.
         val history = (0 until 4).map { point(start.plusWeeks(it.toLong()), 100f) }
         val recent = (4 until 12).map { point(start.plusWeeks(it.toLong()), 100f, rpe = 8f) }
@@ -157,42 +192,54 @@ class FormGapCalculatorTest {
     }
 
     @Test
-    fun `yearly view keeps the worst session of each month`() {
-        val yearStart = LocalDate.of(2025, 1, 1)
-
+    fun `compliance is measured even when there is no baseline to plot against`() {
+        // Whether RPE is being logged is a fact about recent training; it does not stop being
+        // true for sessions too early in the history to have a baseline behind them.
         val result = FormGapCalculator.compute(
-            points = listOf(
-                point(LocalDate.of(2025, 1, 10), 100f),
-                point(LocalDate.of(2025, 1, 20), 90f),  // January's worst
-                point(LocalDate.of(2025, 3, 10), 95f)   // nothing in February
-            ),
-            startDate = yearStart,
-            periodWeeks = 52,
-            today = LocalDate.of(2025, 12, 15)
+            points = steadySessions(4, rpe = 8f), startDate = start, periodWeeks = 8
         )
 
-        assertEquals(listOf(0f, 2f), result.xs)
-        assertEquals(2, result.ys.size)
-        assertEquals(10f, result.ys[0], 0.01f)
-        // Trend has decayed to 98.2 by March, so 95 is a 3.26% shortfall.
-        assertEquals(3.26f, result.ys[1], 0.01f)
+        assertFalse(result.hasData)
+        assertEquals(100, result.rpeCompliancePercent)
     }
 
     @Test
-    fun `sessions before the window seed the trend without being plotted`() {
-        val result = FormGapCalculator.compute(
-            points = listOf(
-                point(start.minusWeeks(2), 100f),
-                point(start.minusWeeks(1), 100f),
-                point(start, 90f)
-            ),
-            startDate = start,
-            periodWeeks = 4
+    fun `yearly view takes each month's mean, not its worst session`() {
+        val yearStart = LocalDate.of(2025, 1, 1)
+        // Baseline through February, then an uneven March: some sessions down, some fine.
+        val baseline = generateSequence(LocalDate.of(2024, 11, 1)) { it.plusDays(3) }
+            .takeWhile { it < LocalDate.of(2025, 3, 1) }
+            .map { point(it, 100f) }
+            .toList()
+        val march = listOf(
+            point(LocalDate.of(2025, 3, 4), 90f),
+            point(LocalDate.of(2025, 3, 10), 100f),
+            point(LocalDate.of(2025, 3, 18), 92f),
+            point(LocalDate.of(2025, 3, 26), 100f)
+        )
+        val points = baseline + march
+
+        val perSession = FormGapCalculator.compute(
+            points = points,
+            startDate = LocalDate.of(2025, 3, 1),
+            periodWeeks = 5,
+            today = LocalDate.of(2025, 3, 31)
+        )
+        val yearly = FormGapCalculator.compute(
+            points = points,
+            startDate = yearStart,
+            periodWeeks = 52,
+            today = LocalDate.of(2025, 3, 31)
         )
 
-        // Only the in-window session is plotted, but it is measured against the trend the two
-        // earlier ones built — a first point with no history would have read as a flat zero.
-        assertEquals(1, result.ys.size)
-        assertEquals(10f, result.ys[0], 0.01f)
+        val marchValue = yearly.ys[yearly.xs.indexOf(2f)]
+        assertEquals(
+            "March must be the mean of its sessions",
+            perSession.ys.average().toFloat(), marchValue, 0.01f
+        )
+        assertTrue(
+            "and strictly below the worst one, or it is still a max in disguise",
+            marchValue < perSession.ys.max()
+        )
     }
 }

@@ -572,7 +572,12 @@ private fun FatigueCard(
     modifier: Modifier = Modifier
 ) {
     if (!uiState.hasFatigueData) {
-        EmptyChartPlaceholder("No fatigue data for selected exercise & period", modifier)
+        // Form Gap needs a baseline BEHIND the recent window, so a lift with only a few weeks
+        // of history has nothing to compare against — say so, rather than implying no fatigue.
+        EmptyChartPlaceholder(
+            "Not enough history on this lift yet — Form Gap needs about 8 weeks",
+            modifier
+        )
         return
     }
     val labelColor = MaterialTheme.colorScheme.onSurface
@@ -646,7 +651,7 @@ private fun FatigueCard(
         Column(Modifier.padding(16.dp)) {
             Text(text = "$FORM_GAP_SERIES_LABEL (%)", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "Distance below rolling form trend · flat = on or above trend",
+                text = "Last 10 days vs the 6 weeks before them · flat = at or above baseline",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
