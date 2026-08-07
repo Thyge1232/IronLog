@@ -51,7 +51,18 @@ data class WorkoutWithExercisesAndSetsManual(
     val exercises: List<ExerciseWithSetsManual>
 )
 data class WeeklyVolumeData(
+    /**
+     * Hard sets where the muscle is a PRIMARY mover — the same count the analytics heatmap
+     * shows, and the count the weekly targets were calibrated against.
+     */
     val muscleVolumes: Map<MuscleGroup, Double>,
+    /**
+     * Secondary involvement at 0.5 sets each. Kept apart from [muscleVolumes] because the two
+     * used to be summed and then compared against a primary-only target: a muscle that is often
+     * secondary (triceps, biceps, hamstrings) read as far over target in the AI prompt while the
+     * app's own heatmap showed it under. Same question, same target, two answers.
+     */
+    val secondaryVolumes: Map<MuscleGroup, Double> = emptyMap(),
     val avgRpe: Float?
 )
 data class ExerciseWithSetsManual(
@@ -300,7 +311,8 @@ class AiExportViewModel @Inject constructor(
                         val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
                         weekYear * 100 + week
                     }.mapValues { (_, weekWorkouts) ->
-                        val acc = mutableMapOf<MuscleGroup, Double>()
+                        val primary = mutableMapOf<MuscleGroup, Double>()
+                        val secondary = mutableMapOf<MuscleGroup, Double>()
                         val rpeList = mutableListOf<Float>()
 
                         weekWorkouts.forEach { w ->
@@ -309,13 +321,20 @@ class AiExportViewModel @Inject constructor(
                                 hardSets.forEach { set ->
                                     set.rpe?.let { rpeList.add(it) }
                                     val details = exerciseLookup[ex.exercise.exerciseId]
-                                    details?.primaryMuscles?.forEach { m -> acc[m] = (acc[m] ?: 0.0) + 1.0 }
-                                    details?.secondaryMuscles?.forEach { m -> acc[m] = (acc[m] ?: 0.0) + 0.5 }
+                                    // Kept in separate buckets — see WeeklyVolumeData. Summing
+                                    // them and comparing the total to a primary-only target is
+                                    // what made the prompt and the heatmap disagree.
+                                    details?.primaryMuscles?.forEach { m ->
+                                        primary[m] = (primary[m] ?: 0.0) + 1.0
+                                    }
+                                    details?.secondaryMuscles?.forEach { m ->
+                                        secondary[m] = (secondary[m] ?: 0.0) + 0.5
+                                    }
                                 }
                             }
                         }
                         val avgRpe = if (rpeList.isNotEmpty()) rpeList.average().toFloat() else null
-                        WeeklyVolumeData(acc, avgRpe)
+                        WeeklyVolumeData(primary, secondary, avgRpe)
                     }
                 }
 

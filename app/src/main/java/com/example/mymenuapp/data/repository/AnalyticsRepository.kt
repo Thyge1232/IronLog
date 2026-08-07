@@ -490,15 +490,32 @@ class AnalyticsRepository @Inject constructor(
             analyticsDao.getAllUsedExerciseIds()
         }
 
+    /**
+     * Best e1RM per day per exercise, recomputed from raw sets. Feeds the AI export's strength
+     * trend, which previously read the stored e1RM column — the one every chart on the analytics
+     * screen deliberately avoids.
+     */
     suspend fun getExtended1RMTrendData(
         exerciseIds: Set<Long>,
         start: LocalDate,
         end: LocalDate
     ): Map<Long, List<Pair<LocalDate, Double>>> = withContext(ioDispatcher) {
-        analyticsDao.getExtended1RMTrendData(exerciseIds.toList(), start, end)
+        analyticsDao.getExtended1RMCandidates(
+            exerciseIds = exerciseIds.toList(),
+            start = start,
+            end = end,
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+        )
             .groupBy { it.exerciseId }
-            .mapValues { (_, list) ->
-                list.map { it.date to it.maxE1RM }.sortedBy { it.first }
+            .mapValues { (_, rows) ->
+                rows.groupBy { it.date }
+                    .mapNotNull { (date, sameDay) ->
+                        val best = sameDay.maxOf {
+                            OneRMCalculator.estimate1RM(it.maxWeight, it.reps, it.rpe)
+                        }
+                        if (best > 0.0) date to best else null
+                    }
+                    .sortedBy { it.first }
             }
     }
 

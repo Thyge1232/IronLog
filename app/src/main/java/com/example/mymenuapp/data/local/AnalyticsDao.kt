@@ -283,29 +283,52 @@ AND pe.isDeleted = 0
     )
     suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate>
 
-    // Returnerer e1RM per dag per øvelse for de valgte id'er i et givet vindue
+    data class ExerciseDateCandidate(
+        val date: LocalDate,
+        val exerciseId: Long,
+        val reps: Int,
+        val rpe: Float?,
+        val maxWeight: Double
+    )
+
+    /**
+     * Raw material for a per-day, per-exercise e1RM trend, recomputed in Kotlin.
+     *
+     * Replaces a `MAX(s.estimated1RM)` aggregate. The AI export was the last consumer reading
+     * the stored e1RM column, and it did so in a particularly wasteful way: AiReportEngine
+     * already recomputed the trend correctly from the exported workouts, then overwrote that
+     * result with these values wherever they existed.
+     *
+     * Grouped by reps AND rpe so a max weight is never paired with another set's RPE, and
+     * filtered to the reliable rep range so a high-rep back-off set cannot define a trend point.
+     */
     @Query(
         """
     SELECT
-    pw.scheduledDate AS date,
-    pe.exerciseId,
-    MAX(s.estimated1RM) AS maxE1RM
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-JOIN planned_workouts pw ON pe.workoutId = pw.id
-WHERE pe.exerciseId IN (:exerciseIds)
-AND pw.scheduledDate BETWEEN :start AND :end
-AND s.isCompleted = 1
-AND pe.isDeleted = 0
-GROUP BY pw.scheduledDate, pe.exerciseId
-ORDER BY pw.scheduledDate ASC
-"""
+        pw.scheduledDate AS date,
+        pe.exerciseId AS exerciseId,
+        s.reps AS reps,
+        s.rpe AS rpe,
+        MAX(s.weight) AS maxWeight
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId IN (:exerciseIds)
+      AND pw.scheduledDate BETWEEN :start AND :end
+      AND s.isCompleted = 1
+      AND pe.isDeleted = 0
+      AND s.weight > 0
+      AND s.reps BETWEEN 1 AND :repCeiling
+    GROUP BY pw.scheduledDate, pe.exerciseId, s.reps, s.rpe
+    ORDER BY pw.scheduledDate ASC
+    """
     )
-    suspend fun getExtended1RMTrendData(
+    suspend fun getExtended1RMCandidates(
         exerciseIds: List<Long>,
         start: LocalDate,
-        end: LocalDate
-    ): List<ExerciseDateMax1RM>
+        end: LocalDate,
+        repCeiling: Int
+    ): List<ExerciseDateCandidate>
 
     @Query(
         """
@@ -623,11 +646,6 @@ data class DailyRawSet(
     val estimated1RM: Double   // SSOT e1RM — samme metrik som scatter/PR
 )
 
-data class ExerciseDateMax1RM(
-    val date: LocalDate,
-    val exerciseId: Long,
-    val maxE1RM: Double
-)
 
 
 // Efter: data/local/AnalyticsDao.kt
