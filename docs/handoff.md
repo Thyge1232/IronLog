@@ -1,543 +1,360 @@
+# HANDOFF — "MY PROGRAMS"
+
 ## HEADER
 
-**App-kontekst**
+**Kilde**
 
-- Skærm: aktiv træningslog ("LOG"-fane), program "UPPER/LOWER BENCH",
-  "Intensification · Wk 1".
-- Designsprog: light theme, nær-hvide surfaces, blå primary, monospace
-  typografi gennemgående, tynde dividers, minimal elevation.
-- Eksisterende mønstre:
-  - Ekspanderbare exercise-cards med navn, udstyr, Plan-linje, Last-linje,
-    status-tæller, overflow og chevron.
-  - Sættabel med SET/KG/REPS/RPE/✓.
-  - ADD SET / REMOVE SETS som text buttons.
-  - Rest-timer-bar med timer, −30/+30 tonal buttons og Skip som mørk filled.
-  - Add Exercise som outlined button.
-  - Ugestrip MON–FRI.
-  - Muscle-volume-strip CHE/BCK/… med mini-bars.
-  - Bottom nav: AI/ANALYTICS/LOG/PROGRAMS/LIBRARY.
-- To states:
-  - State A = aktiv workout, timer synlig, bottom nav skjult.
-  - State B = oversigt.
+- Screenshot: `docs/screenshots/programs-menu-foer.png` (1080×2400, fysisk telefon).
+- Dette er den ENESTE kilde til denne runde. Der er ikke læst kode. Alle
+  placeringer er derfor beskrevet VISUELT — builder lokaliserer selv
+  composables ud fra beskrivelsen.
+- Forrige `handoff.md` (LOG-skærmen, #1–#10) er snapshottet til
+  `docs/handoff-history/handoff-v1.md` og er ikke længere aktiv spec.
 
-**Persona-nøglekrav**
+**Hvad screenshottet viser**
 
-- Erfaren løfter.
-- "Træt hjerne": fysisk/mental udmattelse, sved/kridt, rysten, høj musik.
-- Situationel motorisk og kognitiv nedsættelse.
-- Enhåndsbetjening er standard.
-- Genskin fra centerlys.
-- Kritiske data – aktuelt sæt, vægt, RPE – skal aflæses på under 2 sekunder.
-- Ingen onboarding.
-- Ingen gamification.
+- Top bar: tilbage-pil, lodret blå accent, "MY PROGRAMS" i fed versal.
+- Sektion "ACTIVE" (blå versal på tonal grå flade).
+  - Én række: "Upper/Lower Bench" / "5 days · 29 exercises" /
+    "Last trained 2d ago". Lodret blå accent-bar i venstre kant. Til højre en
+    solid blå "▶ Continue" og en ⋮.
+- Sektion "ARCHIVE" (blå versal).
+  - Seks rækker: 5×5 Strength, Arnold Split, Bro Split, Full Body 3x,
+    PPL/UL Hybrid, Push Pull Legs. Hver med struktur-linje og status-linje.
+    Fem viser "Not started yet"; PPL/UL Hybrid viser "Last trained 1mo ago".
+  - Hver række har KUN en ⋮ til højre. Ingen synlig primærhandling.
+- Åben dropdown-menu i højre side med "▶ Activate" og "🗑 Delete" (rød).
+  Menuen svæver hen over rækkerne, vertikalt spændende fra Full Body 3x ned
+  over PPL/UL Hybrid.
+- "+ Create Program" som lys blå tonal knap nederst til højre.
+- Bottom nav: AI / ANALYTICS / LOG / PROGRAMS (valgt, blå pille) / LIBRARY.
 
-**Overordnede constraints**
+**Persona**
 
-- HANDOFF er spec-only; implementerings-AI'en skriver kode.
-- Touch targets: ≥48dp standard; 56–64dp for handlinger umiddelbart efter et
-  tungt sæt.
-- Kontrast: ≥4,5:1 for tekst; mål ≥7:1 for kritiske tal.
-- Feedback: 100–400ms; haptik på kritiske handlinger.
-- Jakobs lov: bevar række/sæt-paradigmet og monospace-datasproget.
-- Ingen redesign af konventionen.
-- M3-vokabular som reference: FilterChip, AssistChip, FilledTonalButton,
-  ModalBottomSheet, Snackbar, surfaceContainerHigh.
-- Hvert ID skal kunne shippes selvstændigt, undtagen hvor afhængigheder er
-  angivet.
-- Verificering sker efterfølgende med REVIEW på nye screenshots af State A og
-  State B.
+Erfaren løfter, træt hjerne, enhåndsbetjening, genskin fra centerlys, ingen
+onboarding. Kritisk info skal aflæses under 2 sekunder.
 
-# ID-SPECIFIK IMPLEMENTERINGS-SPEC
+**Constraints**
 
-## #1 | Set-log-target for lille
-
-**Problem**
-Check/ring-kontroller i sættabellen er omkring 30dp – under alle standarder,
-og det er primærhandlingen efter et tungt sæt.
-
-**Placering**
-✓-kolonnen i ekspanderet sættabel, State A.
-
-**Princip**
-Fitts' lov, WCAG 2.2 target size, motorisk degradering.
-
-**Severity**
-Critical.
-
-**Implementation intent**
-
-- Hit-target for log-kontrollen skal være mindst 56×56dp pr. sætrække.
-- Visuelt ikon må forblive 24–28dp, hvis nødvendigt, men padding/hit rect skal
-  nå 56dp.
-- Sikr mindst 8dp luft til naboelementer, hvor det er muligt.
-- Rækkehøjde må vokse til ca. 64–72dp, hvis det kræves for target size.
-- Tilføj haptisk feedback ved successful log.
-- Bevar grøn check + hvidt ikon som farve+ikon-mønster.
-- Tilføj accessibility semantics for log/toggle-handlingen.
-
-**Do not**
-
-- Gør ikke hele rækken klikbar, hvis det introducerer fejlklik.
-- Fjern ikke den visuelle check-status.
-- Ændr ikke monospace-tallene.
-- Introducer ikke ny farvepalette.
-
-**Acceptkriterier**
-
-1. Hit-target målt via semantics/inspector er ≥56dp i begge retninger.
-2. Screenshot viser ingen overlap mellem tap-zoner og synlig luft ≥8dp.
-3. Grøn check + hvidt ikon bevares.
-4. Manuel test bekræfter haptik ved log.
+- Spec-only. Builder skriver koden.
+- Touch targets ≥48dp; 56–64dp for handlinger under træthed.
+- Kontrast ≥4,5:1 for tekst; mål 7:1 for kritiske tal.
+- Ingen nye hues uden for den eksisterende palet.
+- Bevar row/sektion-paradigmet. Intet redesign.
+- Hvert ID skal kunne shippes selvstændigt hvor intet andet er angivet.
 
 ---
 
-## #2 | Svag redigerings-affordance på KG/REPS/RPE
+# ID-SPECIFIK SPEC
+
+## P-01 | Menuen viser ikke hvilket program den tilhører
+
+**Severity: HØJ**
 
 **Problem**
-Kort underline er eneste signifier; "hvordan ændrer jeg vægt?" er ikke
-aflæselig.
+Den åbne dropdown svæver mellem to rækker uden nogen visuel binding til sin
+ophavsrække. Ingen fremhævning, ingen anker-trekant, ingen dæmpning af de
+øvrige rækker. På billedet er det ikke muligt at afgøre, om menuen hører til
+Full Body 3x eller PPL/UL Hybrid — og menuen indeholder Delete.
 
 **Placering**
-KG/REPS/RPE-celler i sættabellen.
+Dropdown-menuen udløst af ⋮ i en program-række.
 
-**Princip**
-Norman signifiers, Gulf of Execution.
+**Ønsket tilstand**
 
-**Severity**
-Major.
-
-**Implementation intent**
-
-- Hver KG/REPS/RPE-celle skal have en tap-zone på mindst 48dp.
-- Underline skal være 2dp og spænde over cellens bredde.
-- Tap skal åbne stepper eller ModalBottomSheet.
-- Keyboard må aldrig være default editor.
-- Tal forbliver ≥20sp monospace og høj kontrast, mål 7:1.
-- Editor skal kunne betjenes enhåndigt.
+- Ophavsrækken skal være entydigt markeret, mens menuen er åben — fx tonal
+  container på rækken, eller scrim over resten af listen.
+- Menuen skal bære programnavnet som ikke-klikbar overskrift øverst,
+  fx "Full Body 3x" i fed, adskilt af divider.
+- Menuen må ikke dække sin egen ophavsrække.
 
 **Do not**
 
-- Åbn ikke keyboard som første handling.
-- Ændr ikke typografi eller datapræsentation.
-- Introducer ikke fri tekstinput som primær inputmetode.
+- Løs det ikke kun med en anker-pil; navnet i menuen er det bærende signal.
+- Introducér ikke ny farve til markeringen — brug eksisterende tonal flade.
 
 **Acceptkriterier**
 
-1. Screenshot viser underline over cellens bredde.
-2. Screenshot af åbnet editor viser stepper/sheet uden tastatur.
-3. Talstørrelse og farve er uændret.
+1. Screenshot med åben menu viser programnavnet i menuens top.
+2. Ophavsrækken er visuelt markeret og ikke dækket.
+3. Ingen ny hue introduceret.
 
 ---
 
-## #3 | Ambigu statuscirkel "0/3"/"1/2"
+## P-02 | Delete ligger umiddelbart under Activate
+
+**Severity: HØJ**
 
 **Problem**
-Cirklen ligner checkbox/radio uden at være det.
+Menuens to punkter er konstruktiv (Activate) og destruktiv (Delete), stablet
+lodret med kun en tynd divider imellem og tilsyneladende ens rækkehøjde. Rødt
+er eneste differentiering. Under træthed og med én hånd er det en slip væk fra
+at slette et program.
 
 **Placering**
-Exercise-header, højre side før overflow.
+Dropdown-menuen, de to menupunkter.
 
-**Princip**
-Norman misleading affordance.
+**Ønsket tilstand**
 
-**Severity**
-Major.
-
-**Implementation intent**
-
-- Erstat cirklen med en non-interactive AssistChip/outlined chip.
-- Chip skal vise tal som "1/2".
-- Ingen ripple.
-- Ingen tap-funktion.
-- Ingen clickable semantics.
-- Accessibility label skal formidle status, fx "1 af 2 sæt gennemført".
-- Mini progress-ring er tilladt, hvis tal altid forbliver synligt.
+- Mindst 16dp visuel adskillelse mellem Activate og Delete, ud over divideren.
+- Delete placeres sidst og adskilles i egen visuel gruppe.
+- Menupunkternes højde skal være ≥48dp.
+- Rødt må ikke være eneste signal: Delete beholder papirkurv-ikonet, så
+  handlingen aflæses uden farvesyn.
 
 **Do not**
 
-- Gør ikke chippen til en knap.
-- Brug ikke kun farve eller ring til at vise status.
-- Fjern ikke statusinformation fra headeren.
+- Fjern ikke Delete fra menuen.
+- Gør ikke Delete til den visuelt tungeste post.
 
 **Acceptkriterier**
 
-1. Screenshot viser ingen radio-lignende cirkel, men chip med tal.
-2. Manuel test viser ingen ripple/state-change ved tap.
-3. Deuteranopi-simulering viser, at status aflæses via tal.
+1. Screenshot viser ≥16dp luft mellem de to grupper.
+2. Menupunkthøjde målt ≥48dp.
+3. Deuteranopi-simulering: Delete er stadig identificerbar via ikon.
 
 ---
 
-## #4 | Kontrast på Last-/Plan-linjer
+## P-03 | Archive-rækker har ingen synlig handling
+
+**Severity: HØJ**
 
 **Problem**
-Lys grå "Last:" og mellemblå "Plan:" falder under genskin.
+De seks archive-rækker viser kun ⋮. Skærmens eneste synlige verber er
+"Continue" på den aktive række og "Create Program". At skifte program — det
+mest sandsynlige ærinde på en skærm der hedder MY PROGRAMS — er gemt bag et
+ikon uden label.
 
 **Placering**
-Exercise-headerens to sekundære linjer.
+Højre side af hver række i ARCHIVE-sektionen.
 
-**Princip**
-WCAG AA 4,5:1, mål 7:1 under situationel nedsættelse.
+**Ønsket tilstand**
 
-**Severity**
-Major.
-
-**Implementation intent**
-
-- Last-tekst skal op på mindst 4,5:1, gerne tættere på 7:1 for kritiske tal.
-- Plan-blå skal op på mindst 4,5:1.
-- RPE-tallet efter "@" skal have høj kontrast, mål 7:1.
-- Brug eksisterende farveroller, hvis muligt.
-- Bevar layout og typografi.
+- Hver archive-række får en synlig sekundær handling til aktivering, fx en
+  outlined eller tonal "Activate"-knap, højde ≥48dp.
+- Den må ikke konkurrere visuelt med den aktive rækkes solide blå "Continue"
+  — den forbliver skærmens eneste solide primary.
+- ⋮ bevares til de øvrige handlinger.
 
 **Do not**
 
-- Introducer ikke nye hues.
-- Ændr ikke font weight kraftigt, medmindre kontrast kræver det.
-- Ændr ikke informationens rækkefølge.
+- Gør ikke hele rækken til aktiverings-tap.
+- Gør ikke archive-knappen solid blå.
+
+**Acceptkriterier**
+
+1. Screenshot viser en synlig aktiverings-handling på hver archive-række.
+2. Kun ét solidt blåt element på skærmen (Continue).
+3. Knaphøjde målt ≥48dp.
+
+---
+
+## P-04 | "ARCHIVE" beskriver ikke sit indhold
+
+**Severity: MEDIUM**
+
+**Problem**
+Fem af de seks rækker under ARCHIVE viser "Not started yet". Det er ikke et
+arkiv — det er brugerens bibliotek af programmer, der aldrig er kørt.
+"Archive" signalerer kasseret/afsluttet og får ubrugte programmer til at ligne
+affald.
+
+**Placering**
+Sektionsoverskriften under den aktive række.
+
+**Ønsket tilstand**
+
+- Omdøb til en betegnelse der dækker indholdet, fx "ALL PROGRAMS" eller
+  "INACTIVE".
+- Overvej at vise antal i overskriften, fx "INACTIVE · 6".
+
+**Do not**
+
+- Introducér ikke en tredje sektion.
+- Ændr ikke sorteringen som del af dette ID.
+
+**Acceptkriterier**
+
+1. Screenshot viser en overskrift der ikke er "ARCHIVE".
+2. Antal rækker er uændret.
+
+---
+
+## P-05 | Blå bruges både til labels og til handlinger
+
+**Severity: MEDIUM**
+
+**Problem**
+Samme blå bærer: top-bar-accent, "ACTIVE"-label, "ARCHIVE"-label, den aktive
+rækkes accent-bar, "Continue", "Create Program" og PROGRAMS i bottom nav.
+Sektionsoverskrifter er statisk tekst uden handling, men bærer handlingsfarven.
+Det udvander "blå = tryk her" på præcis den skærm hvor ét tryk starter
+træningen og et andet sletter et program.
+
+**Placering**
+Sektionsoverskrifterne ACTIVE og ARCHIVE.
+
+**Ønsket tilstand**
+
+- Sektionsoverskrifter skifter til en neutral rolle — onSurfaceVariant eller
+  onSurface — og beholder versal + fed som hierarkisignal.
+- Blå reserveres til interaktive elementer og til den aktive rækkes accent-bar.
+
+**Do not**
+
+- Fjern ikke versalerne; hierarkiet må ikke svækkes.
+- Rør ikke accent-baren på den aktive række.
+
+**Acceptkriterier**
+
+1. Screenshot viser ikke-blå sektionsoverskrifter.
+2. Blå optræder kun på interaktive elementer plus accent-baren.
+3. Sektionerne er stadig visuelt adskilt fra rækkerne.
+
+---
+
+## P-06 | Status-linjen er skærmens svageste tekst
+
+**Severity: MEDIUM**
+
+**Problem**
+"5 days · 29 exercises" og "Last trained 2d ago" står i lys grå på nær-hvid.
+Recency er det felt der fortæller hvilket program der reelt er i brug, og det
+er samtidig den mest udvaskede tekst i billedet. Under genskin forsvinder den.
+
+**Placering**
+Linje to og tre i hver program-række, begge sektioner.
+
+**Ønsket tilstand**
+
+- Status-linjen ("Last trained …" / "Not started yet") op på mindst 4,5:1,
+  mål 7:1.
+- Struktur-linjen ("N days · M exercises") må forblive sekundær, men skal
+  ramme mindst 4,5:1.
+- Brug eksisterende farveroller. Layout og typografi uændret.
+
+**Do not**
+
+- Introducér ikke nye hues.
+- Forøg ikke fontstørrelsen for at kompensere for kontrast.
 
 **Acceptkriterier**
 
 1. Farveaflæsning på nyt screenshot giver ≥4,5:1 for begge linjer.
-2. Layout/typografi er uændret.
-3. Information er ikke farveafhængig, men ren læsbarhed.
+2. Layout og skriftstørrelse er uændret.
 
 ---
 
-## #5 | RPE som frit tal-input
+## P-07 | "Not started yet" gentages fem gange
+
+**Severity: LAV**
 
 **Problem**
-Præcist taste-input af 0.5-steps under træthed er slip-følsomt.
+Fem identiske grå linjer under hinanden. De bærer ingen information ud over
+fraværet af data og optager en tredjedel af hver rækkes højde.
 
 **Placering**
-RPE-celle i sættabellen, ekspanderet view.
+Status-linjen i archive-rækker uden træningshistorik.
 
-**Princip**
-Hicks lov, domænekonvention, motorisk træthed.
+**Ønsket tilstand**
 
-**Severity**
-Major.
-
-**Implementation intent**
-
-- RPE-editor skal være en horisontal FilterChip-række fra 6.0 til 10.0 i
-  0.5-steps.
-- Chip-højde skal være mindst 48dp.
-- Plan-RPE skal være pre-selected.
-- Selected chip skal være filled primary med onPrimary-tekst ≥4,5:1.
-- Unselected chips skal have ≥4,5:1 kontrast.
-- Horisontal scroll tillades ved pladsmangel.
-- Chips skal have accessibility semantics for selected state.
+- Udelad linjen helt når programmet aldrig er kørt, så rækken bliver to
+  linjer i stedet for tre.
+- Rækker MED historik beholder deres recency-linje.
+- Den frigjorte plads skal give kortere rækker, ikke ekstra luft.
 
 **Do not**
 
-- Brug ikke numeric keyboard som default.
-- Fjern ikke 0.5-steps.
-- Gør ikke chip-højde lavere end 48dp.
-- Vælg ikke en dropdown som primær løsning.
+- Erstat ikke med en anden pladsholder-tekst.
+- Skjul ikke recency på rækker der faktisk har historik.
 
 **Acceptkriterier**
 
-1. Screenshot viser chip-række med 0.5-labels og korrekt default.
-2. Chip-højde målt ≥48dp.
-3. Unselected chips har ≥4,5:1 kontrast.
-
-**Afhængighed**
-Bygger på #2, fordi RPE-cellen først skal have redigerings-affordance.
+1. Screenshot viser ingen "Not started yet"-linjer.
+2. PPL/UL Hybrid viser stadig sin recency.
+3. Listen er målbart kortere.
 
 ---
 
-## #6 | Aktivt sæt er ikke visuelt isoleret
+## P-08 | "Create Program" er svag for sin vigtighed
+
+**Severity: LAV**
 
 **Problem**
-Squint-test peger på Skip og grøn check – ikke på næste handling.
+Knappen står i lys blå på lys baggrund nederst til højre. Den er skærmens
+næstvigtigste handling, men har den laveste kontrast af alle knapper og
+flyder sammen med baggrunden.
 
 **Placering**
-Aktiv, ikke-logget sætrække, State A, samt Skip i timer-bar.
+Nederste højre hjørne, over bottom nav.
 
-**Princip**
-Von Restorff, Nielsen #1.
+**Ønsket tilstand**
 
-**Severity**
-Major.
-
-**Implementation intent**
-
-- Aktiv sætrække skal have en tonal container, fx surfaceContainerHigh.
-- Aktiv log-kontrol skal være filled primary, 56dp, med hvidt check-ikon.
-- Skip skal nedgraderes til FilledTonalButton.
-- Primærfarven skal entydigt ligge hos set-log, ikke timer-Skip.
-- Kontrast på aktiv række skal stadig opfylde tekstkrav.
+- Hæv kontrasten mellem knapflade og baggrund til mindst 3:1.
+- Labelfarve mod knapflade mindst 4,5:1.
+- Den må stadig ikke overdøve "Continue".
 
 **Do not**
 
-- Gør ikke Skip til mørkeste eller mest mættede element.
-- Fremhæv ikke timeren på bekostning af sætlogning.
-- Ændr ikke inaktive rækker unødigt.
+- Gør den ikke solid blå.
+- Flyt den ikke væk fra tommelzonen nederst til højre.
 
 **Acceptkriterier**
 
-1. Sløret screenshot: første fixation er aktiv rækkes log-knap.
-2. Skip er ikke længere det mørkeste/mest dominerende element.
-3. Øvrige rækker er visuelt uændrede.
-
-**Afhængighed**
-Bygger på #1, fordi target size skal være på plads før visuel prominens.
+1. Knapflade mod baggrund målt ≥3:1.
+2. Label mod flade målt ≥4,5:1.
+3. "Continue" er stadig det visuelt tungeste element.
 
 ---
 
-## #7 | Plate math ligger hos brugeren
+# IMPLEMENTERINGSRÆKKEFØLGE
 
-**Problem**
-"33.75"/"67.5" uden skivevisning flytter kompleksitet til løfteren.
+## Fase 1 — Destruktiv sikkerhed
 
-**Placering**
-KG-celle → ny ModalBottomSheet.
+P-01, P-02.
 
-**Princip**
-Teslers lov.
+Gate: menuen navngiver sit program, ophavsrækken er markeret, Delete er
+adskilt og ≥48dp.
 
-**Severity**
-Major.
+## Fase 2 — Handlingsklarhed
 
-**Implementation intent**
+P-03, P-05.
 
-- Tap på KG åbner ModalBottomSheet.
-- Sheet skal vise plate-kombination for aktuel vægt.
-- Eksempelformat: "67.5 = 2×20 + 2×10 + 2×2.5".
-- Bar-/collar-antagelse skal være eksplicit i sheet.
-- Stepper ±2.5 skal have targets ≥56dp.
-- Forslag til næste hop baseret på Plan/Last kan vises.
-- Sheet skal kunne lukkes enhåndigt fra bund-zone.
-- Aritmetik skal være korrekt i forhold til KG-værdien.
+Gate: archive-rækker har synlig aktivering; kun ét solidt blåt element;
+sektionsoverskrifter er neutrale.
 
-**Do not**
+## Fase 3 — Læsbarhed og støj
 
-- Kræv ikke brugeren regner plader i hovedet.
-- Placer ikke primære sheet-handlinger i topzone.
-- Luk ikke sheet med små targets.
-- Hardcode ikke forkert bar/collar uden flag.
+P-06, P-07, P-04.
 
-**Acceptkriterier**
+Gate: kontrast-AC opfyldt; ingen tomme status-linjer; sektionsnavn dækker
+indhold.
 
-1. Screenshot af sheet viser kombinationstekst, der matcher KG-værdien
-   aritmetisk.
-2. Stepper-targets målt ≥56dp.
-3. Sheet kan lukkes enhåndigt.
+## Fase 4 — Polish
 
-**Afhængighed**
-Bygger på #2, fordi KG-cellen skal have tap-affordance.
+P-08.
 
----
-
-## #8 | REMOVE SETS uden undo
-
-**Problem**
-Destruktiv handling uden sikkerhedsnet, placeret ved siden af ADD SET.
-
-**Placering**
-"REMOVE SETS"-knappen under sættabellen.
-
-**Princip**
-Nielsen #5 fejlforebyggelse, slips under træthed.
-
-**Severity**
-Minor.
-
-**Implementation intent**
-
-- Remove udføres straks.
-- Vis Snackbar i 4–5 sekunder med action "Fortryd".
-- Undo skal genskabe præcis samme sæt.
-- Snackbar skal placeres over timer-bar og må ikke dække sættabellen.
-- Ingen modal confirm.
-- Del Snackbar-infrastruktur med #9, hvor muligt.
-
-**Do not**
-
-- Brug ikke modal confirm som primært sikkerhedsnet.
-- Slet ikke sæt uden undo-buffer.
-- Dæk ikke aktiv sætlogning med Snackbar.
-
-**Acceptkriterier**
-
-1. Screenshot efter tap viser Snackbar med "Fortryd".
-2. Manuel test viser, at undo genskaber sæt.
-3. Snackbar ligger over timer-bar og dækker ikke sættabellen.
-
----
-
-## #9 | Fejllogget sæt kan ikke fortrydes hurtigt
-
-**Problem**
-Når et sæt logges forkert (forkert vægt, reps eller RPE tastet under et
-hårdt sæt), findes der ingen hurtig fortrydelsesvej fra den aktive skærm –
-løfteren skal enten redigere cellerne manuelt eller navigere væk.
-
-**Placering**
-Logget sætrække i sættabellen, State A, umiddelbart efter tap på
-log-kontrollen (#1).
-
-**Princip**
-Nielsen #5 fejlforebyggelse, slips under træthed, Norman undo/recovery.
-
-**Severity**
-Minor.
-
-**Implementation intent**
-
-- Efter log af et sæt vises en Snackbar med action "Fortryd" i 4–5
-  sekunder, samme mønster og infrastruktur som #8.
-- Fortryd genskaber sættet til ulogget tilstand med præcis samme
-  vægt/reps/RPE-værdier som før tap.
-- Snackbar må ikke dække sættabellen og skal placeres over timer-bar.
-- Kun ét aktivt Snackbar ad gangen – et nyt log-tap eller REMOVE SETS
-  erstatter en verserende Snackbar i stedet for at stable dem.
-- Ingen modal confirm ved log – fortrydelsen skal være reaktiv (efter
-  handlingen), ikke forebyggende, for ikke at bremse primærflowet.
-
-**Do not**
-
-- Tilføj ikke en bekræftelsesdialog før log – det ville modarbejde #1's
-  hurtighedskrav.
-- Byg ikke en separat Snackbar-komponent – genbrug #8's infrastruktur.
-- Lad ikke Snackbar dække aktiv sætlogning eller timer.
-
-**Acceptkriterier**
-
-1. Screenshot efter log-tap viser Snackbar med "Fortryd".
-2. Manuel test viser at fortryd genskaber præcis samme sætdata.
-3. Kun én Snackbar er synlig ad gangen ved hurtigt på hinanden følgende
-   handlinger.
-
-**Afhængighed**
-Bygger på #1 og deler infrastruktur med #8.
-
-**[GENSKABT]** — denne ID var refereret i den oprindelige seed (i #8's
-"Del Snackbar-infrastruktur med #9" og i Fase 4) men var aldrig selv
-defineret. Ovenstående er rekonstrueret ud fra de referencer og appens
-hårde krav om fortrydelse af fejloggede sæt. Behandles som [GENSKABT]
-indtil reviewer har bekræftet den ved næste ANALYSÉR/REVIEW.
-
----
-
-## #10 | Muscle-strip støjer midt i passet
-
-**Problem**
-Afskåret "QU", meget små bars og små labels har lav handlingsværdi under
-sættet.
-
-**Placering**
-Øverste strip under header, State A og B.
-
-**Princip**
-Progressive disclosure, Nielsen #8 minimalisme.
-
-**Severity**
-Minor.
-
-**Implementation intent**
-
-- I State A: fold strippen til én chip-række ≤40dp eller skjul den.
-- Ingen trunkerede labels som "QU".
-- Fuld volume-data skal stadig findes i State B eller efter pas.
-- Frigiv mindst 56dp vertikal plads til sættabellen, hvor muligt.
-- Bevar analytics-funktionaliteten globalt.
-
-**Do not**
-
-- Fjern ikke feature permanent.
-- Skjul ikke data uden adgang til det i State B/efter pas.
-- Introducer ikke nye analytics-komponenter.
-
-**Acceptkriterier**
-
-1. State A-screenshot viser ingen trunkeret "QU".
-2. Sætområdet har målbart større vertikal plads.
-3. State B viser stadig fuld volume-data.
-
-# IMPLEMENTERINGSRÆKKEFØLGE OG AFHÆNGIGHEDER
-
-## Fase 1 – Critical + quick wins
-
-Implementér:
-
-- #1
-- #4
-
-Gate:
-
-- #1 target size verificeret.
-- #4 kontrast verificeret.
-- Monospace-datasprog intakt.
-- Ingen nye farver uden for paletten.
-
-## Fase 2 – Primærflow-prominens + statusklarhed
-
-Implementér:
-
-- #6, afhænger af #1
-- #3
-
-Gate:
-
-- Aktiv række er første visuelle fixation.
-- Skip er nedgraderet.
-- Statuscirkel er erstattet af non-interactive chip.
-- Ingen utilsigtede clickable status-elementer.
-
-## Fase 3 – Inputmønstre og systemansvar
-
-Implementér:
-
-- #2 først
-- Derefter #7, afhænger af #2
-- #5 kan parallelliseres med #7, men afhænger også af #2
-
-Gate:
-
-- KG/REPS/RPE har tydelig editor-affordance.
-- Keyboard er ikke default.
-- RPE-chips fungerer i 0.5-steps.
-- Plate math vises korrekt.
-
-## Fase 4 – Sikkerhedsnet og fælles Snackbar
-
-Implementér:
-
-- #8 og #9 samlet
-
-Gate:
-
-- Undo fungerer for både remove og log.
-- Snackbar-position er korrekt.
-- Ingen modal confirm.
-- Haptik verificeret manuelt.
-
-## Fase 5 – Polish
-
-Implementér:
-
-- #10
-
-Gate:
-
-- State A er mere fokuseret.
-- State B bevarer data.
-- Ingen trunkering.
-- Sættabellen har mere plads.
+Gate: kontrast-AC opfyldt uden at forstyrre Continue-hierarkiet.
 
 # REGRESSIONSTJEK PR. FASE
 
-For hver fase skal du verificere eller beskrive test af:
-
-- Monospace-datasprog intakt.
+- Den aktive række beholder sin accent-bar i venstre kant.
+- "Continue" forbliver skærmens eneste solide primary.
+- Bottom nav er uændret og PROGRAMS forbliver markeret.
+- Rækkeklik åbner stadig programmet.
+- ⋮ forbliver ≥48dp.
 - Ingen nye hues uden for paletten.
-- Ingen Snackbar/timer-bar-kollision.
-- Sættabellen ikke skubbet under fold eller bag navigation.
-- Bottom nav forbliver skjult i State A, hvis A5 stadig gælder.
-- Eksisterende exercise-card expand/collapse ikke brudt.
-- ADD SET fungerer stadig.
-- REMOVE SETS ikke utilsigtet ændret uden for #8.
-- Rest-timer stadig aflæselig.
-- Strong/Hevy-konventioner bevaret efter Jakobs lov.
-- Ingen nye network dependencies i kritisk logning.
+- Ingen række falder under 48dp højde efter P-07.
+
+# ÅBNE ID'ER
+
+1. P-01 — Menuen viser ikke hvilket program den tilhører (HØJ)
+2. P-02 — Delete ligger umiddelbart under Activate (HØJ)
+3. P-03 — Archive-rækker har ingen synlig handling (HØJ)
+4. P-04 — "ARCHIVE" beskriver ikke sit indhold (MEDIUM)
+5. P-05 — Blå bruges både til labels og til handlinger (MEDIUM)
+6. P-06 — Status-linjen er skærmens svageste tekst (MEDIUM)
+7. P-07 — "Not started yet" gentages fem gange (LAV)
+8. P-08 — "Create Program" er svag for sin vigtighed (LAV)
+
+Alle otte er åbne. Ingen implementeret.

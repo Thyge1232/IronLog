@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -50,6 +51,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -308,6 +311,27 @@ internal fun IronLogGroupHeader(
     if (!tonal && explicitColor == null) {   // divider udenfor Surface (original adfærd)
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+// ─── MENU HEADER ────────────────────────────────────────────────────────────
+// P-01: en overflow-menu skal navngive sin ophavsrække. Ikke-klikbar overskrift
+// øverst i DropdownMenu, adskilt fra menupunkterne af en divider på call-site.
+// widthIn(max) holder menuen på DropdownMenu-bredde ved lange programnavne;
+// heading() gør den til navigations-landmark og aldrig til en knap for TalkBack.
+@Composable
+internal fun RowMenuHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .widthIn(max = 240.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { heading() }
+    )
 }
 
 @Composable

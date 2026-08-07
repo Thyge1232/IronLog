@@ -2,9 +2,12 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +53,8 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.RowEmphasis
+import com.example.mymenuapp.ui.components.RowMenuHeader
 import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
@@ -99,10 +105,17 @@ fun TrainingProgramListScreen(
     }
 
     if (uiState.showDeleteConfirmForId != null) {
+        // P-01 (Fase 1-gate "destruktiv sikkerhed"): menuen navngiver sit program,
+        // men menuen lukker når Delete trykkes. Dialogen er det SIDSTE checkpoint
+        // før permanent datatab og skal derfor bære navnet videre. Samme opslag
+        // som Activate-dialogen nedenfor — ingen ny mekanisme.
+        val deleteName = uiState.programs
+            .find { it.program.id == uiState.showDeleteConfirmForId }
+            ?.program?.name ?: "this program"
         AlertDialog(
             onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) },
             title = { Text("Delete Program?", fontWeight = FontWeight.Bold) },
-            text = { Text("This will permanently remove the program and all associated training days.") },
+            text = { Text("This will permanently remove \"$deleteName\" and all associated training days.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
@@ -285,6 +298,12 @@ fun TrainingProgramListScreen(
     }
 }
 
+// P-01: rækkehøjden er delt mellem IronLogRow og ⋮-ankeret, så menuen hænger
+// fast på hele rækken og ikke kun på ikonets egne 48dp. Bemærk: dette er
+// rækkens MINIMUM (IronLogRow bruger heightIn), ikke dens højde — ankeret må
+// derfor ikke hardcodes til denne værdi, se FIX-P01-A i ProgramRow.
+private val ProgramRowMinHeight = 64.dp
+
 @Composable
 fun ProgramRow(
     summary: ProgramSummary,
@@ -297,8 +316,22 @@ fun ProgramRow(
     val haptic = LocalHapticFeedback.current
 
     IronLogRow(
+        // FIX-P01-A: rækken er heightIn(min), ikke height — et to-linjers
+        // programnavn gør den højere end ProgramRowMinHeight. IntrinsicSize.Min
+        // binder rækkens højde til dens egen målte indholdshøjde (gulvet på 64dp
+        // overlever, fordi heightIn ligger indenfor og coercer opad) og gør
+        // samtidig maxHeight BUNDET for børnene — det er præcis det, en
+        // LazyColumn ellers ikke giver, og dermed det der får fillMaxHeight()
+        // på ⋮-ankeret nedenfor til at virke. Valgt frem for at måle højden til
+        // en state i IronLogRow: ren layout-mekanik, ingen ekstra frame, og
+        // ingen feedback-loop (et anker hvis højde stammer fra rækkens højde
+        // ville låse rækken fast på sit hidtil højeste indhold).
+        modifier = Modifier.height(IntrinsicSize.Min),
         accentBar = summary.program.isActive,
-        minHeight = 64.dp,
+        minHeight = ProgramRowMinHeight,
+        // P-01: mens menuen er åben, bærer ophavsrækken en tonal flade
+        // (RowEmphasis.Focused = eksisterende primary/HighlightAlpha — ingen ny hue).
+        emphasis = if (menuExpanded) RowEmphasis.Focused else RowEmphasis.Normal,
         onClick = onEdit,
         trailing = {
             Spacer(Modifier.width(8.dp))
@@ -331,18 +364,32 @@ fun ProgramRow(
             }
             // #5: RowTrailingIconButton = 48dp hit-rect (allerede SSOT); glyph 20dp
             // bevaret (K16 — afviger bevidst fra audit's 24dp, se bro).
-            Box {
+            // P-01: ankeret fylder rækkens fulde højde, så menuen åbner under
+            // ophavsrækken frem for midt i den. contentAlignment = Center holder
+            // ⋮-glyphen på sin oprindelige plads — uden den glider den opad.
+            // FIX-P01-A: fillMaxHeight() i stedet for height(ProgramRowMinHeight),
+            // så ankeret følger rækkens FAKTISKE højde også når titlen ombryder
+            // til to linjer. Virker kun sammen med IntrinsicSize.Min ovenfor.
+            Box(
+                modifier = Modifier.fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
                 RowTrailingIconButton(
                     onClick = { menuExpanded = true },
                     icon = Icons.Default.MoreVert,
-                    contentDescription = "More options"
+                    contentDescription = "More options for ${summary.program.name}"
                 )
                 DropdownMenu(
                     expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
+                    onDismissRequest = { menuExpanded = false },
+                    offset = DpOffset(0.dp, 4.dp)
                 ) {
+                    // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
+                    RowMenuHeader(summary.program.name)
+                    HorizontalDivider()
                     if (!summary.program.isActive) {
                         DropdownMenuItem(
+                            modifier = Modifier.heightIn(min = 48.dp),
                             text = { Text("Activate") },
                             leadingIcon = {
                                 Icon(
@@ -357,9 +404,14 @@ fun ProgramRow(
                                 onActivate()
                             }
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        // P-02: 12dp over + 12dp under = 24dp luft mellem den
+                        // konstruktive og den destruktive gruppe.
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                     }
                     DropdownMenuItem(
+                        // P-02: eksplicit gulv, så begge punkter er lige høje og
+                        // ≥48dp-kravet overlever en M3-opgradering.
+                        modifier = Modifier.heightIn(min = 48.dp),
                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
