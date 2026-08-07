@@ -239,6 +239,21 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     Worktrees remove the hazard structurally — see the `.gitignore` note on
     `.claude/worktrees/`.
 
+19. **On a shared branch, EITHER agent's push publishes BOTH agents' commits — so every
+    commit must be fit to be public the moment it is made.** Neither agent has to do
+    anything for this: `git push ux/fase-1` carries every commit on the branch. On
+    2026-08-07 all eleven analytics commits reached `origin` without Claude ever running
+    `push`, because the other agent pushed the branch they share. One of them
+    (`c20bc0d`) carried "NOT yet verified on device" in its own message.
+
+    The practical rule is therefore about committing, not pushing: **do not commit work
+    whose message has to apologise for it.** Verify first, or leave it uncommitted. "I'll
+    check it before I push" is not available here — the decision about when work becomes
+    public is not yours to make on a branch you share.
+
+    This is not the same hazard as rule 18. That one is about sweeping up the other
+    agent's files; this one is about your own files leaving before you meant them to.
+
 ## UX pipeline
 
 The workflow itself is specified in `AGENTS.md`, imported here rather than summarised:
