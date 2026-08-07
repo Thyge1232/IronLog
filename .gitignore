@@ -56,15 +56,17 @@ keystore.properties
 # ========================
 # Android Studio / IntelliJ IDEA
 # ========================
-.idea/
+# NOTE: this must be `.idea/*`, not `.idea/`. Git cannot re-include a file whose
+# parent directory is excluded, so the `!.idea/codeStyles/` negation below is a
+# no-op under `.idea/` — the shared code style silently stops being tracked.
+.idea/*
 *.iws
 *.ipr
 *.iml
 out/
 .idea_modules/
-# Keep a few necessary .idea files (optional)
+# Keep the shared code style tracked — it should be identical on every machine.
 !.idea/codeStyles/
-!.idea/runConfigurations/
 
 # ========================
 # OS generated files
@@ -108,6 +110,11 @@ coverage.exec
 # Kotlin
 # ========================
 .kotlin/
+
+# ========================
+# App data exports (real training history — never commit)
+# ========================
+ironlog-backup-*.json
 
 # ========================
 # Miscellaneous
