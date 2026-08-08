@@ -16,3 +16,19 @@ sealed interface ProgressionStrategy {
         val smallestIncrementKg: Float = 2.5f
     ) : ProgressionStrategy
 }
+
+/**
+ * Which progression a slot was set up with. Stored per slot and, unlike the back-off count inside
+ * the strategy, NOT rewritten when the block week changes — which is what makes it the durable
+ * answer to "is this a main lift".
+ *
+ * Lives in domain rather than in the builder package because the logging side needs it too: it
+ * decides whether a slot's volume is the block's business or the multiplier's.
+ */
+enum class ProgressionPreset {
+    BLOCK_DEFAULT,
+    HIT_STANDARD,
+    STRAIGHT_SETS,
+    NONE,
+    CUSTOM
+}

@@ -42,7 +42,7 @@ import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.services.WorkoutTimerService
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.screens.training.program.create.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.screens.training.program.create.jsonToPreset
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext

@@ -126,6 +126,7 @@ import androidx.navigation.NavController
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.BlockType
@@ -2387,9 +2388,12 @@ private fun countableSets(slot: ExerciseSlotDraft, json: Json, volumeMultiplier:
 
     val declared = (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0)
     if (!ProgressionEngine.producesBackoffs(strategy)) {
-        // Same scaling the session applies, so the builder's figure is what will be trained.
-        val scaled = ProgressionEngine.scaleAccessorySets(declared, volumeMultiplier)
-        return if (topCounts) scaled else 0
+        // Same rule the session applies, so the builder's figure is what will be trained: a main
+        // lift keeps its programmed sets, everything else follows the block's multiplier.
+        val counted =
+            if (ProgressionEngine.isMainLift(slot.progressionPreset, strategy)) declared
+            else ProgressionEngine.scaleAccessorySets(declared, volumeMultiplier)
+        return if (topCounts) counted else 0
     }
     // Back-offs are floored at the threshold by ProgressionEngine, so they always count; only the
     // top set can drop out, and it is exactly one of the generated sets.

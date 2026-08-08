@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import kotlinx.collections.immutable.toImmutableList
@@ -37,12 +38,19 @@ class PlannedVolumeSummaryTest {
     private fun day(name: String, vararg slots: ExerciseSlotDraft) =
         WorkoutDayDraft(name = name, exercises = slots.toList().toImmutableList())
 
+    /**
+     * A plain accessory. The preset is explicit because ExerciseSlotDraft defaults to
+     * HIT_STANDARD, which is a top-set-plus-back-offs progression and therefore a main lift —
+     * exempt from the block's volume scaling. A fixture that left the default in place was
+     * quietly testing a main lift while claiming to test an accessory.
+     */
     private fun slot(sets: Int, vararg muscles: MuscleGroup, rpe: String = "9.0") =
         ExerciseSlotDraft(
             exerciseId = 1L,
             sets = sets.toString(),
             rpe = rpe,
-            primaryMuscles = muscles.toList()
+            primaryMuscles = muscles.toList(),
+            progressionPreset = ProgressionPreset.STRAIGHT_SETS
         )
 
     /** A slot whose progression generates back-offs, exactly as the logging side will read it. */
@@ -376,6 +384,39 @@ class PlannedVolumeSummaryTest {
 
         assertEquals("1 top + 2 back-offs, untouched by the multiplier", 3,
             summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
+    }
+
+    @Test
+    fun `a main lift keeps its sets in a taper week that has stripped its back-offs`() {
+        // Peak zeroes back-offs, so the slot no longer looks like a back-off slot at all. Without
+        // the preset it would be read as an accessory and cut by 60% — the one exercise a peak
+        // exists to keep intact.
+        val mainLift = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "2",
+            rpe = "9.0",
+            primaryMuscles = listOf(MuscleGroup.QUADS),
+            progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+            progressionStrategyJson = json.encodeToString<ProgressionStrategy>(
+                ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 0, backoffPercentage = 0f)
+            )
+        )
+        val accessory = slot(sets = 4, MuscleGroup.CALVES)
+            .copy(progressionPreset = ProgressionPreset.STRAIGHT_SETS)
+
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", mainLift, accessory)),
+            effectiveTargets = mapOf(MuscleGroup.QUADS to 8, MuscleGroup.CALVES to 5),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json,
+            volumeMultiplier = 0.40f
+        )
+
+        assertEquals("the main lift is untouched", 2,
+            summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
+        assertEquals("the accessory tapers", 2,
+            summary.rows.first { it.muscle == MuscleGroup.CALVES }.planned)
     }
 
     @Test

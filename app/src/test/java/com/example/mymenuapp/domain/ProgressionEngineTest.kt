@@ -148,6 +148,36 @@ class ProgressionEngineTest {
         (1..12).forEach { assertEquals(it, ProgressionEngine.scaleAccessorySets(it, 1.0f)) }
     }
 
+    // ── telling a main lift from an accessory ───────────────────────────────
+
+    @Test
+    fun `a main lift is still recognised in the weeks that carry no back-offs`() {
+        // The whole reason this reads the preset. Intensification week 3, both Peak weeks and
+        // Deload all zero the back-off count, so producesBackoffs cannot separate a deadlift from
+        // a lateral raise in exactly the stretch where the taper depends on the difference.
+        val strippedOfBackoffs = defaultStrategy.copy(backoffSetCount = 0, backoffPercentage = 0f)
+        assertFalse(ProgressionEngine.producesBackoffs(strippedOfBackoffs))
+
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.BLOCK_DEFAULT, strippedOfBackoffs))
+        assertFalse(ProgressionEngine.isMainLift(ProgressionPreset.STRAIGHT_SETS, strippedOfBackoffs))
+    }
+
+    @Test
+    fun `every progression except straight sets and none counts as a main lift`() {
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.BLOCK_DEFAULT, null))
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.HIT_STANDARD, null))
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.CUSTOM, null))
+        assertFalse(ProgressionEngine.isMainLift(ProgressionPreset.STRAIGHT_SETS, null))
+        assertFalse(ProgressionEngine.isMainLift(ProgressionPreset.NONE, null))
+    }
+
+    @Test
+    fun `a slot saved before the preset column existed falls back to the old inference`() {
+        assertTrue(ProgressionEngine.isMainLift(null, defaultStrategy))
+        assertFalse(ProgressionEngine.isMainLift(null, defaultStrategy.copy(backoffSetCount = 0)))
+        assertFalse(ProgressionEngine.isMainLift(null, null))
+    }
+
     @Test
     fun `the Intensification week two to three transition drops a set rather than reviving one`() {
         // The concrete case this guards: week 2 plans one top set plus one back-off, week 3 is

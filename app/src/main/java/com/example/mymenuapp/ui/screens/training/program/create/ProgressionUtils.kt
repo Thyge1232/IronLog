@@ -3,15 +3,9 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import android.util.Log
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionPreset
 import kotlinx.serialization.json.Json
 
-enum class ProgressionPreset {
-    BLOCK_DEFAULT,
-    HIT_STANDARD,
-    STRAIGHT_SETS,
-    NONE,
-    CUSTOM
-}
 
 
 

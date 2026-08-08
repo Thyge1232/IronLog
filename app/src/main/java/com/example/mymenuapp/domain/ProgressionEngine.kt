@@ -82,6 +82,25 @@ object ProgressionEngine {
         return Math.round(programmedSets * volumeMultiplier).coerceAtLeast(1)
     }
 
+    /**
+     * Whether the block already governs this slot's volume through its back-off count, and the
+     * multiplier must therefore keep its hands off.
+     *
+     * Read from the preset, not from whether back-offs exist right now. Intensification week 3,
+     * every Peak week and Deload all set backoffSets to zero, so the live back-off count cannot
+     * tell a deadlift from a lateral raise in precisely the four weeks where the difference
+     * decides whether the taper happens. The preset survives those weeks: updatePeriodization
+     * rewrites the strategy JSON and the RPE, never the preset.
+     *
+     * A slot saved before the preset column existed has none, so the old inference stands in.
+     */
+    fun isMainLift(preset: ProgressionPreset?, strategy: ProgressionStrategy?): Boolean =
+        when (preset) {
+            null -> producesBackoffs(strategy)
+            ProgressionPreset.STRAIGHT_SETS, ProgressionPreset.NONE -> false
+            else -> true
+        }
+
     fun calculateNextSessionTarget(
         strategy: ProgressionStrategy.RpeAuto,
         lastTopSet: TopSetData?,

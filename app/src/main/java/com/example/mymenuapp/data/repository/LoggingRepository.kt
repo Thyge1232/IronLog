@@ -11,6 +11,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.CoroutineDispatcher
@@ -418,12 +419,17 @@ class LoggingRepository @Inject constructor(
                     val strategy = slot.progressionStrategyJson?.let { parsedStrategies[it] }
 
                     val hasBackoffs = ProgressionEngine.producesBackoffs(strategy)
+                    val preset = slot.progressionPreset
+                        ?.let { runCatching { ProgressionPreset.valueOf(it) }.getOrNull() }
 
-                    // A back-off slot follows the block through the strategy's back-off count, so
-                    // its top set stays at one; everything else is scaled here instead.
-                    val setsToGenerate =
-                        if (hasBackoffs) 1
-                        else ProgressionEngine.scaleAccessorySets(slot.targetSets, volumeMultiplier)
+                    val setsToGenerate = when {
+                        // One top set; the back-offs are appended below.
+                        hasBackoffs -> 1
+                        // A main lift in a week whose block config carries no back-offs. The block
+                        // has already had its say by zeroing them, so the multiplier stays out.
+                        ProgressionEngine.isMainLift(preset, strategy) -> slot.targetSets
+                        else -> ProgressionEngine.scaleAccessorySets(slot.targetSets, volumeMultiplier)
+                    }
 
 // Efter: samme sted
                     val topHistorySet = historySets.firstOrNull()
