@@ -2175,8 +2175,17 @@ internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
 
 internal data class PlannedVolumeRow(
     val muscle: MuscleGroup,
+    /** Sets the program delivers in one whole rotation. */
     val planned: Int,
-    val normalizedPerWeek: Int,
+    /**
+     * The weekly target expressed over the same rotation. Both numbers are therefore in
+     * rotation units, and the denominator matches the one the analytics heatmap and the
+     * logging bar show — so "planned 12" and "done 4 of 12" can be read against each other.
+     *
+     * This used to work the other way round: planned sets were scaled DOWN to a weekly rate
+     * and compared against the raw weekly target, while every other screen scaled the target
+     * UP to the rotation. Same ratio, different denominators, nothing comparable.
+     */
     val target: Int,
     val status: VolumeRowStatus,
     val deltaPercent: Int
@@ -2224,21 +2233,25 @@ internal fun buildPlannedVolumeSummary(
         val p = planned[muscle] ?: 0
         val weeklyT = effectiveTargets[muscle] ?: 0
         if (p == 0 && weeklyT == 0) continue
-        val normalizedRaw = p * 7f / rotationDays
-        val normalized = normalizedRaw.roundToInt()
-        val deltaPct = if (weeklyT > 0) (((normalizedRaw - weeklyT) * 100f) / weeklyT).roundToInt() else 0
+        // Scale the TARGET onto the rotation, rather than the plan down to a week. Same ratio
+        // either way, but this leaves both numbers in the units the rest of the app counts in,
+        // so the planned figure here and the running count on the analytics heatmap share a
+        // denominator and can actually be compared.
+        val rotationTarget = RotationCalculator.scaleWeeklyTarget(weeklyT, rotationDays)
+        val deltaPct =
+            if (rotationTarget > 0) (((p - rotationTarget) * 100f) / rotationTarget).roundToInt()
+            else 0
         val status = when {
             p == 0 -> VolumeRowStatus.NOT_TRAINED
-            weeklyT <= 0 -> VolumeRowStatus.ON_TARGET
+            rotationTarget <= 0 -> VolumeRowStatus.ON_TARGET
             abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
-            normalizedRaw > weeklyT -> VolumeRowStatus.OVER
+            p > rotationTarget -> VolumeRowStatus.OVER
             else -> VolumeRowStatus.UNDER
         }
         val row = PlannedVolumeRow(
             muscle = muscle,
             planned = p,
-            normalizedPerWeek = normalized,
-            target = weeklyT,
+            target = rotationTarget,
             status = status,
             deltaPercent = deltaPct
         )
@@ -2316,7 +2329,10 @@ private fun PlannedVolumeSheet(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "What this program delivers per muscle if you run every day once. Targets are your weekly goals (edit them from LOG → More → Edit Targets).",
+                text = "What this program delivers per muscle if you run every day once. " +
+                        "Targets are your weekly goals scaled onto this rotation, so these " +
+                        "numbers line up with the muscle bar and the analytics heatmap " +
+                        "(edit the goals from LOG → More → Edit Targets).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -2366,7 +2382,7 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
     val caption = buildAnnotatedString {
         withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) { append(tierText) }
         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-            append(" · ${row.normalizedPerWeek} / ${row.target}")
+            append(" · ${row.planned} / ${row.target}")
         }
     }
     Row(
@@ -2396,7 +2412,7 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
             }
         }
         Text(
-            row.normalizedPerWeek.toString(),
+            row.planned.toString(),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = DataFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -2407,7 +2423,7 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
             modifier = Modifier.widthIn(min = 36.dp)
         )
         Spacer(Modifier.width(12.dp))
-        VolumeBar(planned = row.normalizedPerWeek, target = row.target)
+        VolumeBar(planned = row.planned, target = row.target)
     }
 }
 
