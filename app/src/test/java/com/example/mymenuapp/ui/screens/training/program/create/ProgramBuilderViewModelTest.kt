@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -281,6 +282,27 @@ class ProgramBuilderViewModelTest {
         viewModel.updatePeriodization(BlockType.INTENSIFICATION, "RPE-based", weekInBlock = 3)
 
         assertEquals("kun hovedsæt, not the stale 9", "1", setsOfFirstSlot())
+    }
+
+    @Test
+    fun `a custom strategy takes the column over on the same terms as a block one`() {
+        // The lock hangs on the strategy, not on the preset label, so Custom must behave
+        // identically. It matters more here than elsewhere: CustomProgressionBottomSheet coerces
+        // the back-off count to at least one, so a Custom slot always has back-offs and its Sets
+        // cell is permanently derived.
+        addBlockDefaultExercise()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        val customJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(targetRpe = 8f, targetReps = 6, backoffSetCount = 3)
+        )
+
+        viewModel.applyCustomStrategy(dayId, slotId, customJson, rpe = "8.0", reps = "6", increment = 2.5f)
+
+        val slot = viewModel.uiState.value.days.first().exercises.first()
+        assertEquals(ProgressionPreset.CUSTOM, slot.progressionPreset)
+        assertEquals("still one top set, three back-offs on top", "1", slot.sets)
     }
 
     @Test

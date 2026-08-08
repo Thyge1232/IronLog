@@ -114,11 +114,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -1334,10 +1336,20 @@ fun ExerciseGridRow(
     // A slot with back-offs gets exactly one top set plus the strategy's back-offs, so its Sets
     // value is derived, not chosen. Locking the cell is the visible half of that; the ViewModel
     // keeps the stored number in step whenever the strategy is rewritten.
-    val setsOwnedByStrategy = remember(slot.progressionStrategyJson) {
-        ProgressionEngine.producesBackoffs(
-            slot.progressionStrategyJson
-                ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+    val backoffStrategy = remember(slot.progressionStrategyJson) {
+        slot.progressionStrategyJson
+            ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+            ?.takeIf { ProgressionEngine.producesBackoffs(it) } as? ProgressionStrategy.RpeAuto
+    }
+    val setsOwnedByStrategy = backoffStrategy != null
+    var showSetsInfo by remember { mutableStateOf(false) }
+
+    if (showSetsInfo && backoffStrategy != null) {
+        BackoffSetsInfoDialog(
+            strategy = backoffStrategy,
+            topWeight = slot.weight.toDoubleOrNull(),
+            topRpe = slot.rpe.toFloatOrNull() ?: backoffStrategy.targetRpe,
+            onDismiss = { showSetsInfo = false }
         )
     }
 
@@ -1361,9 +1373,12 @@ fun ExerciseGridRow(
                 value = slot.sets,
                 isFocused = isFocused && focusField == SlotField.SETS,
                 modifier = Modifier.width(SetsColWidth),
-                onClick = { onCellTap(SlotField.SETS) },
+                onClick = {
+                    if (setsOwnedByStrategy) showSetsInfo = true else onCellTap(SlotField.SETS)
+                },
                 onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) },
-                locked = setsOwnedByStrategy)
+                locked = setsOwnedByStrategy,
+                marker = if (setsOwnedByStrategy) "*" else null)
             Spacer(Modifier.width(4.dp))
             GridCell(
                 value = slot.reps,
@@ -1535,6 +1550,59 @@ fun ExerciseGridRow(
     }
 }
 
+/**
+ * Explains a Sets cell the row does not own.
+ *
+ * The back-off figures come from [ProgressionEngine.calculatePreviewBackoffs] rather than being
+ * re-derived here, so this cannot drift from what the session will actually generate — which is
+ * the whole failure mode the locked cell exists to prevent.
+ */
+@Composable
+private fun BackoffSetsInfoDialog(
+    strategy: ProgressionStrategy.RpeAuto,
+    topWeight: Double?,
+    topRpe: Float,
+    onDismiss: () -> Unit
+) {
+    val backoffs = remember(strategy, topWeight, topRpe) {
+        if (topWeight != null && topWeight > 0.0) {
+            ProgressionEngine.calculatePreviewBackoffs(
+                topWeight = topWeight,
+                topRpe = topRpe,
+                strategy = strategy
+            )
+        } else emptyList()
+    }
+    val count = backoffs.size.takeIf { it > 0 } ?: strategy.backoffSetCount
+    val percent = (strategy.backoffPercentage * 100).roundToInt()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        title = { Text("Back-off sets", style = MaterialTheme.typography.titleSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (backoffs.isEmpty()) {
+                    // No top weight set yet, so the engine has nothing to scale from.
+                    Text(
+                        "$count × $percent% of the top set",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = DataFontFamily
+                    )
+                } else {
+                    backoffs.forEach {
+                        Text(
+                            "${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = DataFontFamily
+                        )
+                    }
+                }
+            }
+        }
+    )
+}
+
 @Composable
 fun GridCell(
     value: String,
@@ -1545,10 +1613,13 @@ fun GridCell(
     placeholderStyle: Boolean = false,
     dimmed: Boolean = false,
     /**
-     * The cell shows a number this screen does not own. Tap and swipe-step are both dropped rather
-     * than made no-ops, so the cell cannot accept an edit it will silently discard.
+     * The cell shows a number this screen does not own. Swipe-step is dropped so the cell cannot
+     * accept an edit it would silently discard; the tap stays live and is expected to explain the
+     * number instead of editing it.
      */
-    locked: Boolean = false
+    locked: Boolean = false,
+    /** Small superscript hint that the value is derived — carries the tap affordance. */
+    marker: String? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -1565,7 +1636,7 @@ fun GridCell(
                 else Color.Transparent,
                 MaterialTheme.shapes.small
             )
-            .clickable(enabled = !locked) {
+            .clickable {
                 // Guard: ignore click if a drag gesture was just active.
                 // Prevents accidental cell-open after swipe-step.
                 if (!isDragging) onClick()
@@ -1596,8 +1667,20 @@ fun GridCell(
             },
         contentAlignment = Alignment.Center
     ) {
+        val markerColor = MaterialTheme.colorScheme.primary
         Text(
-            text = value,
+            text = buildAnnotatedString {
+                append(value)
+                if (marker != null) {
+                    withStyle(
+                        SpanStyle(
+                            color = markerColor,
+                            fontSize = 10.sp,
+                            baselineShift = BaselineShift.Superscript
+                        )
+                    ) { append(marker) }
+                }
+            },
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = DataFontFamily,
