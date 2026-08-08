@@ -139,10 +139,9 @@ class ComputeToggleMutationTest {
     private fun toggle(
         page: WorkoutPageState,
         setId: Long,
-        isCompleted: Boolean,
-        volumeMultiplier: Double = 1.0
+        isCompleted: Boolean
     ) = viewModel.computeToggleMutation(
-        page, setId, isCompleted, null, volumeMultiplier
+        page, setId, isCompleted, null
     ) { _, _, _ -> null }
 
     // ── completing a set ────────────────────────────────────────────
@@ -407,7 +406,7 @@ class ComputeToggleMutationTest {
         val p = page(exerciseWithSets(sets = listOf(set(10L, 1), set(11L, 2))))
         val expected = FocusTarget(exerciseId = 1L, setNumber = 2)
 
-        val result = viewModel.computeToggleMutation(p, 10L, true, null, 1.0) { updatedPage, _, _ ->
+        val result = viewModel.computeToggleMutation(p, 10L, true, null) { updatedPage, _, _ ->
             // The finder must see the just-completed state, not the stale page — otherwise
             // it would hand focus straight back to the set that was just ticked.
             assertTrue(updatedPage.exercises.single().sets.first { it.id == 10L }.isCompleted)

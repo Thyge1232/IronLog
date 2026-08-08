@@ -65,43 +65,29 @@ object ProgressionEngine {
     fun calculateNextSessionTarget(
         strategy: ProgressionStrategy.RpeAuto,
         lastTopSet: TopSetData?,
-        failureStreak: Int = 0,
-        volumeMultiplier: Double = 1.0  // Beholdes i signaturen for backwards compat, bruges ikke
+        failureStreak: Int = 0
     ): NextSessionTarget {
         val targetWeight = calculateTargetWeight(strategy, lastTopSet, failureStreak)
         return NextSessionTarget(weight = targetWeight, reps = strategy.targetReps, rpe = strategy.targetRpe)
-    }
-
-    private fun computeBackoffCount(
-        strategy: ProgressionStrategy.RpeAuto,
-        @Suppress("UNUSED_PARAMETER") volumeMultiplier: Double,
-        maxTotalSets: Int
-    ): Int {
-        if (maxTotalSets < 2) return 0 // Guard mod coerceIn(1, 0) crash
-        return strategy.backoffSetCount.coerceIn(
-            if (strategy.backoffSetCount > 0) 1 else 0,
-            maxTotalSets - 1
-        )
     }
 
     fun calculatePreviewBackoffs(
         topWeight: Double,
         topRpe: Float,
         strategy: ProgressionStrategy.RpeAuto,
-        volumeMultiplier: Double = 1.0,
-        maxTotalSets: Int = 20,
-        isCustomStrategy: Boolean = false
+        maxTotalSets: Int = 20
     ): List<BackoffMetrics> {
         if (topWeight <= 0.0 || strategy.backoffSetCount <= 0 || strategy.backoffPercentage <= 0f)
             return emptyList()
 
-        if (maxTotalSets < 2) return emptyList() // Guard mod custom logic crash
+        if (maxTotalSets < 2) return emptyList() // Guard mod coerceIn(1, 0) crash
         val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
-        val adjustedCount = if (isCustomStrategy) {
-            strategy.backoffSetCount.coerceIn(1, maxTotalSets - 1)
-        } else {
-            computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
-        }
+        // There used to be a separate branch here for custom strategies, and a computeBackoffCount
+        // helper for the rest. They could only ever differ at backoffSetCount == 0, which the
+        // early return above has already excluded — so four call sites were passing an
+        // isCustomStrategy flag that decided nothing, alongside a volumeMultiplier the helper
+        // suppressed as unused.
+        val adjustedCount = strategy.backoffSetCount.coerceIn(1, maxTotalSets - 1)
         val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
         // Floored at the hard-set threshold, not at a literal 7. A back-off is real work and
         // must count towards volume targets; writing the same number in two places meant that
