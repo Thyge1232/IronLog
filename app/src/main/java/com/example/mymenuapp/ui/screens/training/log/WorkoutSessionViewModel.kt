@@ -33,6 +33,8 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TopSetData
@@ -339,7 +341,16 @@ class WorkoutSessionViewModel @Inject constructor(
     companion object {
         private const val MAX_PAGE_CACHE_SIZE = 30
         private const val TAG = "IronLog"
+
+        /** Enough history behind the viewed day to find its rotation boundary. */
+        private const val ROTATION_LOOKBACK_DAYS = 90L
     }
+
+    /**
+     * The rotation window the muscle bar counts over. Internal on purpose: the bar shows only
+     * the numbers, so this exists to scale the targets onto the rotation, not to be displayed.
+     */
+    private val _rotationWindow = MutableStateFlow<RotationRange?>(null)
 
 
     private val _reorderChannel =
@@ -757,16 +768,44 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 10. Muscle Volume Stats
+        // 10. Muscle Volume Stats — windowed on the ROTATION containing the day being viewed,
+        // not on its calendar week. A Monday–Sunday window resets at a boundary the program does
+        // not have: on an 8-day rotation it catches four training days some weeks and five
+        // in others, so the bar swung ±20% on identical training. See RotationCalculator.
         viewModelScope.launch {
-            _state.map { it.currentPageDate.with(DayOfWeek.MONDAY) }.distinctUntilChanged()
-                .flatMapLatest { weekStart ->
-                    analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+            combine(
+                _state.map { it.currentPageDate }.distinctUntilChanged(),
+                trainingProgramRepository.getActiveProgramFlow()
+            ) { pageDate, program -> pageDate to program }
+                .flatMapLatest { (pageDate, program) ->
+                    if (program == null) {
+                        // No program means no rotation to speak of; keep the calendar week.
+                        val weekStart = pageDate.with(DayOfWeek.MONDAY)
+                        analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+                    } else {
+                        combine(
+                            trainingProgramRepository.getWorkoutDaysForProgram(program.id),
+                            analyticsRepository.getCompletedSessionDays(
+                                programId = program.id,
+                                since = pageDate.minusDays(ROTATION_LOOKBACK_DAYS)
+                            )
+                        ) { days, sessions ->
+                            RotationCalculator.windowContaining(
+                                sessions = sessions,
+                                trainingDays = days.count { !it.isRestDay },
+                                restDaysPerRotation = program.restDaysPerRotation,
+                                restDaysInList = days.count { it.isRestDay },
+                                date = pageDate
+                            )
+                        }.distinctUntilChanged().flatMapLatest { window ->
+                            _rotationWindow.value = window
+                            analyticsRepository.getMuscleVolume(window.start, window.end)
+                        }
+                    }
                         .catch { e ->
-                            Log.e(
-                                TAG, "MuscleVolume flow crashed", e
-                            ); emit(emptyList())
-                        }.map { statsList ->
+                            Log.e(TAG, "MuscleVolume flow crashed", e); emit(emptyList())
+                        }
+                        .map { statsList ->
                             statsList.associateBy({ it.muscleGroup }, { it.hardSets })
                         }.flowOn(ioDispatcher)
                 }.collect { statsMap -> _muscleStats.value = statsMap }
@@ -788,10 +827,25 @@ class WorkoutSessionViewModel @Inject constructor(
                     st.pageCache[st.currentPageDate]?.exercises
                         ?.mapNotNull { ex -> ex.template?.primaryMuscles }
                         ?.flatten()?.toSet() ?: emptySet<MuscleGroup>()
-                }.distinctUntilChanged()
-            ) { statsMap, targets, periodization, hidden, dayMuscles ->
+                }.distinctUntilChanged(),
+                _rotationWindow
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val statsMap = values[0] as Map<MuscleGroup, Int>
+                @Suppress("UNCHECKED_CAST")
+                val targets = values[1] as Map<MuscleGroup, Int>
+                val periodization = values[2] as ProgramPeriodization?
+                @Suppress("UNCHECKED_CAST")
+                val hidden = values[3] as Set<MuscleGroup>
+                @Suppress("UNCHECKED_CAST")
+                val dayMuscles = values[4] as Set<MuscleGroup>
+                val window = values[5] as RotationRange?
+
                 val isAuto =
                     periodization?.weekConfig?.volumeMultiplier?.let { it != 1.0f } ?: false
+                // The weekly target expressed over this rotation, so the bar compares like with
+                // like. Without it an 8-day rotation reads as overtraining on every muscle.
+                val rotationDays = window?.lengthDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS
                 // N1: include the day's muscles even with no hard-set stats / saved
                 // target yet, so e.g. QUADS surfaces on a LOWER day instead of hiding
                 // behind the horizontal fade. The hidden-toggle still wins.
@@ -801,7 +855,10 @@ class WorkoutSessionViewModel @Inject constructor(
                         MuscleVolume(
                             muscleGroup = muscle,
                             hardSetsDone = statsMap[muscle] ?: 0,
-                            weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
+                            weeklyTarget = RotationCalculator.scaleWeeklyTarget(
+                                weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
+                                lengthDays = rotationDays
+                            ),
                             isAutoAdjusted = isAuto
                         )
                     }

@@ -414,7 +414,7 @@ fun WorkoutCalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shadowElevation = 1.dp
                     ) {
-                        WeeklyVolumeBar(viewModel = viewModel)
+                        RotationVolumeBar(viewModel = viewModel)
                     }
                 }
                 AnimatedVisibility(

@@ -165,6 +165,78 @@ class RotationCalculatorTest {
         assertEquals(8, result.dayInRotation)
     }
 
+    // ── windowContaining: the rotation a given day falls inside ─────
+
+    @Test
+    fun `a past day resolves to its own complete rotation, not to the current one`() {
+        // The logging screen browses a calendar, so "which rotation" depends on the day being
+        // viewed. A day inside the previous cycle must return that cycle, ended at its own
+        // boundary — otherwise scrolling back a week shows this week's numbers.
+        val result = RotationCalculator.windowContaining(
+            sessions = listOf(
+                session(daysAgo = 12, order = 0),
+                session(daysAgo = 11, order = 1),
+                session(daysAgo = 4, order = 0),
+                session(daysAgo = 3, order = 1)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            date = today.minusDays(10),
+            today = today
+        )
+
+        assertTrue(result.anchored)
+        assertEquals(today.minusDays(12), result.start)
+        assertEquals(today.minusDays(5), result.end) // day before the next rotation opens
+        assertFalse("a finished rotation is not the running one", result.isCurrent)
+    }
+
+    @Test
+    fun `the rotation containing today stops at today, not at its natural end`() {
+        // A running count must not reach into days that have not happened.
+        val result = RotationCalculator.windowContaining(
+            sessions = listOf(session(daysAgo = 2, order = 0), session(daysAgo = 1, order = 1)),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            date = today,
+            today = today
+        )
+
+        assertEquals(today.minusDays(2), result.start)
+        assertEquals(today, result.end)
+        assertTrue(result.isCurrent)
+    }
+
+    @Test
+    fun `a day before any logged session falls back to a rolling window`() {
+        val result = RotationCalculator.windowContaining(
+            sessions = listOf(session(daysAgo = 2, order = 0)),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            date = today.minusDays(40),
+            today = today
+        )
+
+        assertFalse(result.anchored)
+        assertEquals(8, result.lengthDays)
+        assertEquals(today.minusDays(40), result.end)
+    }
+
+    @Test
+    fun `a boundary further back than one rotation is not stretched to reach the day`() {
+        // A long break. Anchoring would report a rotation tens of days long.
+        val result = RotationCalculator.windowContaining(
+            sessions = listOf(session(daysAgo = 40, order = 0)),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            date = today,
+            today = today
+        )
+
+        assertFalse(result.anchored)
+        assertEquals(today.minusDays(7), result.start)
+    }
+
     @Test
     fun `sessions arriving out of order are sorted before the boundary is read`() {
         val result = RotationCalculator.resolve(

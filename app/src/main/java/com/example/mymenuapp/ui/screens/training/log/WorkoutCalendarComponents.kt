@@ -99,8 +99,14 @@ fun NoWorkoutContent(
 }
 
 
+/**
+ * Hard sets per muscle over the ROTATION containing the day on screen — not its calendar week.
+ * Renamed from WeeklyVolumeBar: a Monday–Sunday window resets at a boundary an 8-day program
+ * does not have, and the bar swung ±20% on identical training as the cycle drifted against the
+ * week. Targets are scaled onto the rotation, so these numbers match the analytics heatmap.
+ */
 @Composable
-fun WeeklyVolumeBar(viewModel: WorkoutSessionViewModel) {
+fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     if (muscleVolumes.isEmpty()) return
 

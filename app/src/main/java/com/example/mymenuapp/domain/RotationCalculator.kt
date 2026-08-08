@@ -30,6 +30,19 @@ data class RotationWindow(
 }
 
 /**
+ * A concrete rotation window, for callers that ask about a particular date rather than "now".
+ */
+data class RotationRange(
+    val start: LocalDate,
+    val end: LocalDate,
+    val lengthDays: Int,
+    /** False when the boundary could not be inferred and a rolling window stood in for it. */
+    val anchored: Boolean,
+    /** True when the window reaches today, so the count inside it is still running. */
+    val isCurrent: Boolean
+)
+
+/**
  * Works out the current rotation from the sessions actually logged.
  *
  * A calendar week is the wrong window for any program whose rotation is not seven days. On an
@@ -65,12 +78,7 @@ object RotationCalculator {
     ): RotationWindow {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
 
-        val ordered = sessions.sortedBy { it.date }
-        // Index of each session that started a new cycle: the first one, and every session whose
-        // order index failed to advance on the one before it.
-        val boundaries = ordered.indices.filter { i ->
-            i == 0 || ordered[i].orderIndex <= ordered[i - 1].orderIndex
-        }
+        val boundaries = boundaryDates(sessions)
 
         if (boundaries.isEmpty()) {
             // No sessions at all — fall back to a rolling window ending today.
@@ -83,7 +91,7 @@ object RotationCalculator {
             )
         }
 
-        val inferredStart = ordered[boundaries.last()].date
+        val inferredStart = boundaries.last()
         val elapsed = ChronoUnit.DAYS.between(inferredStart, today).toInt()
 
         // A boundary older than one rotation means the lifter has drifted off the program — a
@@ -101,10 +109,7 @@ object RotationCalculator {
 
         // The previous complete rotation runs from the boundary before this one up to the day
         // before the current one starts.
-        val previousStart = boundaries
-            .dropLast(1)
-            .lastOrNull()
-            ?.let { ordered[it].date }
+        val previousStart = boundaries.dropLast(1).lastOrNull()
 
         return RotationWindow(
             lengthDays = length,
@@ -113,6 +118,67 @@ object RotationCalculator {
             previousStart = previousStart,
             previousEnd = previousStart?.let { inferredStart.minusDays(1) },
             anchored = true
+        )
+    }
+
+    /**
+     * The dates on which a rotation started: the first logged session, and every session whose
+     * program-day order failed to advance on the one before it. Shared by [resolve] and
+     * [windowContaining] so the analytics heatmap and the logging screen's muscle bar can never
+     * disagree about where a rotation begins.
+     */
+    private fun boundaryDates(sessions: List<RotationSession>): List<LocalDate> {
+        val ordered = sessions.sortedBy { it.date }
+        return ordered.indices
+            .filter { i -> i == 0 || ordered[i].orderIndex <= ordered[i - 1].orderIndex }
+            .map { ordered[it].date }
+    }
+
+    /**
+     * The rotation that [date] falls inside — for screens that browse a calendar rather than
+     * always meaning "now".
+     *
+     * A past rotation is returned complete; the one containing today stops at today, because a
+     * running count must not include days that have not happened. [RotationRange.isCurrent] says
+     * which of the two it is, so the caller can label a partial count as partial.
+     */
+    fun windowContaining(
+        sessions: List<RotationSession>,
+        trainingDays: Int,
+        restDaysPerRotation: Int,
+        restDaysInList: Int = 0,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ): RotationRange {
+        val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
+        val boundaries = boundaryDates(sessions)
+        val startIndex = boundaries.indexOfLast { !it.isAfter(date) }
+
+        // Either nothing was logged before this date, or the nearest boundary is further back
+        // than a whole rotation — a break in training, or days run badly out of order. Anchoring
+        // to it would report a thirty-day "rotation", so fall back to a rolling window and let
+        // `anchored` tell the caller not to present it as a rotation.
+        val start = boundaries.getOrNull(startIndex)
+        if (start == null || ChronoUnit.DAYS.between(start, date) >= length) {
+            val rollingStart = date.minusDays((length - 1).toLong())
+            return RotationRange(
+                start = rollingStart,
+                end = minOf(date, today),
+                lengthDays = length,
+                anchored = false,
+                isCurrent = !date.isBefore(today)
+            )
+        }
+
+        val next = boundaries.getOrNull(startIndex + 1)
+        val naturalEnd = start.plusDays((length - 1).toLong())
+        val end = if (next != null) minOf(next.minusDays(1), naturalEnd) else naturalEnd
+        return RotationRange(
+            start = start,
+            end = minOf(end, today),
+            lengthDays = length,
+            anchored = true,
+            isCurrent = !end.isBefore(today)
         )
     }
 
