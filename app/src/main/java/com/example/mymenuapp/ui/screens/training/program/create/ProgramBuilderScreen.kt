@@ -40,8 +40,10 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import com.example.mymenuapp.ui.screens.training.log.MuscleTargetEditorSheet
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
@@ -734,7 +736,55 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // Row 4 — planned volume per muscle
+                        // Row 4 — weekly targets. Reachable here because this is where "am I
+                        // hitting my targets" is the live question, and the builder used to
+                        // answer it by printing directions to another screen. The subtitle says
+                        // they are global on purpose: MuscleGroupTarget is keyed on the muscle
+                        // alone, so editing one changes what EVERY program is measured against,
+                        // and it saves immediately rather than waiting for Save Program.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable { viewModel.openTargetEditor() },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Tune,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "Weekly targets",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "Shared by all programs · saved straight away",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        // Row 5 — planned volume per muscle
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -777,12 +827,10 @@ fun ProgramBuilderScreen(
                     }
                 }
 
-                // #1 (audit): persistent consequence banner — ONLY when editing the active program.
-                if (uiState.originalIsActive) {
-                    item(key = "active_program_banner") {
-                        ActiveProgramBanner(onViewLog = onNavigateToLog)
-                    }
-                }
+                // The "You're editing the active program" banner lived here. Removed: it cost
+                // four lines above the fold on every visit to say something the top bar already
+                // says with two words ("Editing Active Program"), and the save dialog repeats
+                // the consequence at the moment it actually matters.
 
                 uiState.days.forEachIndexed { index, day ->
                     if (index > 0) {
@@ -975,6 +1023,20 @@ fun ProgramBuilderScreen(
                     onDismiss = viewModel::onAutoSyncDismiss
                 )
             }
+            if (uiState.showTargetEditor) {
+                // The logging screen's editor, reused as-is. Targets are global, so there is
+                // nothing program-specific to configure here.
+                MuscleTargetEditorSheet(
+                    currentBaselines = uiState.muscleGroupTargetBaselines,
+                    effectiveTargets = uiState.muscleGroupTargets,
+                    hiddenMuscles = uiState.hiddenMuscleGroups,
+                    activeBlock = uiState.blockType,
+                    onDismiss = { viewModel.closeTargetEditor() },
+                    onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
+                    onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }
+                )
+            }
+
             if (uiState.showPlannedVolumeSheet) {
                 PlannedVolumeSheet(
                     summary = volumeSummary,
@@ -2331,8 +2393,7 @@ private fun PlannedVolumeSheet(
             Text(
                 text = "What this program delivers per muscle if you run every day once. " +
                         "Targets are your weekly goals scaled onto this rotation, so these " +
-                        "numbers line up with the muscle bar and the analytics heatmap " +
-                        "(edit the goals from LOG → More → Edit Targets).",
+                        "numbers line up with the muscle bar and the analytics heatmap.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

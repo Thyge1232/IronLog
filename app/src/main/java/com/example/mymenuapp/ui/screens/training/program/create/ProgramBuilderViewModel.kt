@@ -96,7 +96,8 @@ data class ProgramBuilderUiState(
     val showPlannedVolumeSheet: Boolean = false,
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
-    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet()
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
+    val showTargetEditor: Boolean = false
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
 }
@@ -208,6 +209,28 @@ class ProgramBuilderViewModel @Inject constructor(
                 ) }
             }
         }
+    }
+
+    /**
+     * The same editor the logging screen opens. Reachable from here because the builder is
+     * where "am I hitting my targets" is the live question — but the targets themselves are
+     * NOT part of the program: MuscleGroupTarget is keyed on the muscle alone, one row each,
+     * shared by every program. Editing them here changes what all your programs are measured
+     * against, which is why the row says so and the save is immediate rather than riding along
+     * with the program's own save.
+     */
+    fun openTargetEditor() { _uiState.update { it.copy(showTargetEditor = true) } }
+    fun closeTargetEditor() { _uiState.update { it.copy(showTargetEditor = false) } }
+
+    fun saveMuscleGroupTargets(targets: Map<MuscleGroup, Int>) {
+        viewModelScope.launch {
+            runCatching { targetRepository.saveTargets(targets) }
+                .onFailure { Log.e("IronLog", "Saving muscle targets failed", it) }
+        }
+    }
+
+    fun toggleMuscleVisibility(muscle: MuscleGroup) {
+        viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
     }
 
     fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }
