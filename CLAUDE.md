@@ -254,6 +254,54 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     This is not the same hazard as rule 18. That one is about sweeping up the other
     agent's files; this one is about your own files leaving before you meant them to.
 
+20. **Editing the user's own data through the app's UI is a last resort — price it out
+    loud before starting.** On 2026-08-08 lowering ten muscle baselines meant 34 stepper
+    presses driven over adb, on a live training database, and it had to be done twice
+    because the first save never landed. The user could have done it in ten seconds. The
+    code change (`getDefaultTarget`) was the right *durable* fix but was inert for them,
+    because saved rows in `muscle_group_targets` override the defaults — which was
+    already known from Quads reading 10 against a default of 14.
+
+    So: say which of the three routes applies before touching anything — code default
+    (only affects rows that do not exist), a data migration (heavier, and on a real
+    training history rarely worth it), or the UI (theirs to do, usually). Do not discover
+    halfway through that you picked the expensive one.
+
+21. **`adb shell input tap` does not press Compose steppers, and a write is not saved
+    until you have seen it saved.** The `+`/`−` buttons in `MuscleTargetEditorSheet`
+    ignore an instant tap entirely; they need a held press
+    (`input swipe X Y X Y 120`). Twelve taps that changed nothing looked exactly like
+    twelve taps landing on the wrong coordinates, which sent the diagnosis in the wrong
+    direction. Worse, `Save All` appeared to work and did not: the values were still the
+    old ones when the sheet was reopened much later. **Re-read the value from a fresh
+    screenshot after saving**, and never report a device-side change as done on the
+    strength of having pressed the button. See [[adb-screenshots]].
+
+22. **A number that moved and cannot be explained is a question for the user, not a
+    theory to construct.** Planned Volume went 64 → 63 between two screenshots. Several
+    turns went into deriving why, ending in the speculation that a scrolling swipe had
+    stepped a cell and altered the user's program. It had not — the user had edited it
+    themselves, and said so twice, the second time in capitals. Constructing an
+    "I may have damaged your data" theory in public is expensive and alarming, and one
+    question would have closed it immediately. Ask early; park it in writing if the
+    answer does not come.
+
+23. **A review that quotes your own comments back is not corroboration.** Two AI reviews
+    of `BlockType.kt` and `MuscleGroupTarget.kt` praised the reasoning, cited Mujika and
+    the 40-60% taper band, and called the cycle mean "genialt designet" — all of which
+    had been written into those files' comments an hour earlier. Both then missed the
+    thing that mattered, that the multiplier moved the target and not the plan, because
+    two files do not show it. Weigh external feedback by what it checked, not by how
+    much of it agrees.
+
+24. **Ask why a correct-looking result is correct, not just whether it is.** The
+    main-lift exemption originally keyed off "does this slot produce back-offs", which is
+    false for every exercise during Intensification week 3, both Peak weeks and Deload.
+    It still behaved correctly — but only because a main lift's stored set count is one
+    and `scaleAccessorySets` floors at one. Correct by coincidence, and it would have
+    broken the first time a main lift carried two programmed sets. The durable signal was
+    `progression_preset`, which block changes never rewrite.
+
 ## UX pipeline
 
 The workflow itself is specified in `AGENTS.md`, imported here rather than summarised:
