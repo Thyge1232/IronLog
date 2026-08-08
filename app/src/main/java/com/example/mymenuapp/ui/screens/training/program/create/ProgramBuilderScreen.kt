@@ -234,14 +234,17 @@ fun ProgramBuilderScreen(
             uiState.days,
             uiState.muscleGroupTargets,
             uiState.hiddenMuscleGroups,
-            uiState.restDaysPerRotation
+            uiState.restDaysPerRotation,
+            uiState.blockType,
+            uiState.weekInBlock
         ) {
             buildPlannedVolumeSummary(
                 uiState.days,
                 uiState.muscleGroupTargets,
                 uiState.hiddenMuscleGroups,
                 uiState.restDaysPerRotation,
-                viewModel.jsonParser
+                viewModel.jsonParser,
+                uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier
             )
         }
 
@@ -2341,11 +2344,15 @@ internal data class PlannedVolumeSummary(
  * An unparseable target RPE counts, matching HardSetConstants' treatment of a missing RPE on a
  * logged set: absence of a number is not evidence of easy work.
  */
-internal fun computePlannedVolume(days: List<WorkoutDayDraft>, json: Json): Map<MuscleGroup, Int> {
+internal fun computePlannedVolume(
+    days: List<WorkoutDayDraft>,
+    json: Json,
+    volumeMultiplier: Float
+): Map<MuscleGroup, Int> {
     val acc = mutableMapOf<MuscleGroup, Int>()
     for (day in days) for (slot in day.exercises) {
         val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
-        val counted = countableSets(slot, json)
+        val counted = countableSets(slot, json, volumeMultiplier)
         if (counted <= 0) continue
         for (m in muscles) acc[m] = (acc[m] ?: 0) + counted
     }
@@ -2365,7 +2372,7 @@ internal fun computePlannedVolume(days: List<WorkoutDayDraft>, json: Json): Map<
  * Back-offs are floored at [HardSetConstants.RPE_THRESHOLD] by ProgressionEngine, so they always
  * clear the bar even when the top set is planned lighter than it — hence the two are gated apart.
  */
-private fun countableSets(slot: ExerciseSlotDraft, json: Json): Int {
+private fun countableSets(slot: ExerciseSlotDraft, json: Json, volumeMultiplier: Float): Int {
     val strategy = slot.progressionStrategyJson
         ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
             as? ProgressionStrategy.RpeAuto
@@ -2380,7 +2387,9 @@ private fun countableSets(slot: ExerciseSlotDraft, json: Json): Int {
 
     val declared = (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0)
     if (!ProgressionEngine.producesBackoffs(strategy)) {
-        return if (topCounts) declared else 0
+        // Same scaling the session applies, so the builder's figure is what will be trained.
+        val scaled = ProgressionEngine.scaleAccessorySets(declared, volumeMultiplier)
+        return if (topCounts) scaled else 0
     }
     // Back-offs are floored at the threshold by ProgressionEngine, so they always count; only the
     // top set can drop out, and it is exactly one of the generated sets.
@@ -2394,9 +2403,10 @@ internal fun buildPlannedVolumeSummary(
     hidden: Set<MuscleGroup>,
     restDaysRaw: Int,
     json: Json,
+    volumeMultiplier: Float,
     tolerance: Float = 0.20f
 ): PlannedVolumeSummary {
-    val planned = computePlannedVolume(days, json)
+    val planned = computePlannedVolume(days, json, volumeMultiplier)
     val trainingDays = days.count { it.exercises.isNotEmpty() }
     // Same derivation the analytics heatmap uses. It was duplicated here, and when the active
     // program's rest-day count said "auto" both screens quietly computed a seven-day rotation

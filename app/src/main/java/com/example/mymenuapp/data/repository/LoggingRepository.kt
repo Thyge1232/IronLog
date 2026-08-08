@@ -340,7 +340,9 @@ class LoggingRepository @Inject constructor(
     suspend fun createSessionFromTemplate(
         templateDayId: Long,
         date: LocalDate,
-        forceOverwrite: Boolean = false
+        forceOverwrite: Boolean = false,
+        /** The active block week's volume multiplier; 1.0 when no program is periodised. */
+        volumeMultiplier: Float = 1.0f
     ): CreateSessionResult {
         return withContext(ioDispatcher) {
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
@@ -417,7 +419,11 @@ class LoggingRepository @Inject constructor(
 
                     val hasBackoffs = ProgressionEngine.producesBackoffs(strategy)
 
-                    val setsToGenerate = if (hasBackoffs) 1 else slot.targetSets
+                    // A back-off slot follows the block through the strategy's back-off count, so
+                    // its top set stays at one; everything else is scaled here instead.
+                    val setsToGenerate =
+                        if (hasBackoffs) 1
+                        else ProgressionEngine.scaleAccessorySets(slot.targetSets, volumeMultiplier)
 
 // Efter: samme sted
                     val topHistorySet = historySets.firstOrNull()

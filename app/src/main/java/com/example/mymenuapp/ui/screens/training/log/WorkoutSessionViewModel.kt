@@ -546,12 +546,17 @@ class WorkoutSessionViewModel @Inject constructor(
         )
     )
 
+    private fun getVolumeMultiplier(): Float =
+        _state.value.activeProgramPeriodization?.weekConfig?.volumeMultiplier ?: 1.0f
+
     fun requestCreateWorkoutFromTemplate(
         templateDayId: Long, date: LocalDate, forceOverwrite: Boolean = false
     ) {
         viewModelScope.launch {
             when (val result =
-                loggingRepository.createSessionFromTemplate(templateDayId, date, forceOverwrite)) {
+                loggingRepository.createSessionFromTemplate(
+                    templateDayId, date, forceOverwrite, getVolumeMultiplier()
+                )) {
                 is CreateSessionResult.Success -> {
                     invalidateCache(date)
 
@@ -573,7 +578,9 @@ class WorkoutSessionViewModel @Inject constructor(
         val date = _state.value.pendingTemplateDate ?: return
         _state.update { it.copy(showTemplateOverwriteDialog = false) }
         viewModelScope.launch {
-            loggingRepository.createSessionFromTemplate(dayId, date, forceOverwrite = true)
+            loggingRepository.createSessionFromTemplate(
+                dayId, date, forceOverwrite = true, volumeMultiplier = getVolumeMultiplier()
+            )
 
             invalidateCache(date)
         }

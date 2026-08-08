@@ -82,7 +82,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 3,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
@@ -104,7 +105,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 2, // 5 + 2 = 7
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
@@ -128,7 +130,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.BACK to 14),
             hidden = emptySet(),
             restDaysRaw = 3,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
@@ -149,7 +152,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.BICEPS to 14),
             hidden = emptySet(),
             restDaysRaw = 3,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         val biceps = summary.rows.first { it.muscle == MuscleGroup.BICEPS }
@@ -173,7 +177,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 6, // 1 + 6 = a 7-day rotation
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(6, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
@@ -193,7 +198,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.BACK to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.BACK }.planned)
@@ -206,7 +212,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(5, summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
@@ -224,7 +231,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
@@ -240,7 +248,8 @@ class PlannedVolumeSummaryTest {
                 effectiveTargets = mapOf(MuscleGroup.BACK to 14),
                 hidden = emptySet(),
                 restDaysRaw = 6,
-                json = json
+                json = json,
+                volumeMultiplier = 1.0f
             ).rows.first { it.muscle == MuscleGroup.BACK }.planned
         }
 
@@ -256,7 +265,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
@@ -273,7 +283,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.BICEPS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(2, summary.rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
@@ -289,7 +300,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.HAMSTRINGS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.HAMSTRINGS }.planned)
@@ -309,10 +321,61 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.SHOULDERS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.SHOULDERS }.planned)
+    }
+
+    // ── the block reaches the plan, not only the target ─────────────
+
+    @Test
+    fun `a taper week reduces the planned sets, not just the goal`() {
+        // Peak week 2 at 0.40: four programmed accessory sets become two. Before this the plan
+        // stayed at four while the target dropped to 40%, so the sheet reported a large overshoot
+        // that the lifter could only fix by ignoring their own program.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", slot(sets = 4, MuscleGroup.CHEST))),
+            effectiveTargets = mapOf(MuscleGroup.CHEST to 8),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json,
+            volumeMultiplier = 0.40f
+        )
+
+        assertEquals(2, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
+    fun `an overreach week raises the planned sets`() {
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", slot(sets = 4, MuscleGroup.BACK))),
+            effectiveTargets = mapOf(MuscleGroup.BACK to 10),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json,
+            volumeMultiplier = 1.50f
+        )
+
+        assertEquals(6, summary.rows.first { it.muscle == MuscleGroup.BACK }.planned)
+    }
+
+    @Test
+    fun `a back-off slot is not scaled twice`() {
+        // Back-off slots already follow the block through WeekConfig.backoffSets. Scaling them
+        // here as well would move the same sets a second time.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", backoffSlot(sets = 1, MuscleGroup.QUADS, backoffSetCount = 2))),
+            effectiveTargets = mapOf(MuscleGroup.QUADS to 8),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json,
+            volumeMultiplier = 1.50f
+        )
+
+        assertEquals("1 top + 2 back-offs, untouched by the multiplier", 3,
+            summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
     }
 
     @Test
@@ -327,7 +390,8 @@ class PlannedVolumeSummaryTest {
             effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
             restDaysRaw = -1,
-            json = json
+            json = json,
+            volumeMultiplier = 1.0f
         )
 
         assertEquals(3, summary.trainingDays)
