@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
@@ -257,7 +256,6 @@ fun ProgramBuilderScreen(
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
     var showActiveSaveConfirm by remember { mutableStateOf(false) }
-    var showCellHint by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
@@ -889,10 +887,6 @@ fun ProgramBuilderScreen(
                         stickyHeader(key = "table_header_${day.id}") {
                             TableHeader()
                         }
-                        item(key = "cell_hint_${day.id}") {
-                            if (showCellHint) CellEditHint(onDismiss = { showCellHint = false })
-                        }
-
                         items(day.exercises, key = { it.id }) { slot ->
                             val uniformRpe by remember(day.exercises) {
                                 derivedStateOf { day.exercises.map { it.rpe }.distinct().size <= 1 }
@@ -2259,33 +2253,6 @@ private fun ActiveProgramBanner(onViewLog: () -> Unit) {
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onViewLog) { Text("VIEW LOG", fontWeight = FontWeight.Bold) }
-        }
-    }
-}
-
-@Composable
-private fun CellEditHint(onDismiss: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Default.TouchApp,
-            null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            "Tap a cell to edit · swipe up/down to step",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(16.dp))
         }
     }
 }
