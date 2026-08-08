@@ -221,9 +221,13 @@ class ProgramBuilderViewModel @Inject constructor(
     )
 
     fun setRestDaysPerRotation(days: Int) {
-        // View-only setting for volume-omregningen — IKKE isDirty/triggerAutoSave,
-        // da den ikke persisteres i ProgramTemplate.
-        _uiState.update { it.copy(restDaysPerRotation = days.coerceIn(-1, 7)) }
+        // This IS persisted on ProgramTemplate, and it decides how long a rotation is for the
+        // analytics heatmap as well as for planned volume here — so it has to mark the program
+        // dirty like any other structural edit. The old comment claimed it was view-only, which
+        // was true only because the save path had been leaving it out.
+        pushUndo()
+        _uiState.update { it.copy(restDaysPerRotation = days.coerceIn(-1, 7), isDirty = true) }
+        triggerAutoSave()
     }
 
     private fun pushUndo() {
@@ -698,6 +702,9 @@ class ProgramBuilderViewModel @Inject constructor(
                         canSave = evaluateCanSave(program.name, dayDrafts),
                         lastSavedText = if (program.isDraft) "Draft loaded" else "",
                         originalIsActive = program.isActive,
+                        // Was never read back, so reopening a program always reset the rotation
+                        // to "auto" no matter what had been set.
+                        restDaysPerRotation = program.restDaysPerRotation,
                         progressionScheme = program.progressionScheme ?: "RPE-based",
                         currentWeek = program.currentWeek,
                         weekInBlock = weekInBlock,
@@ -902,7 +909,12 @@ class ProgramBuilderViewModel @Inject constructor(
                 weekInBlock = stateAtSave.weekInBlock,
                 blockType = stateAtSave.blockType.name,
                 progressionScheme = stateAtSave.progressionScheme,
-                autoSyncTargets = stateAtSave.autoSyncTargets
+                autoSyncTargets = stateAtSave.autoSyncTargets,
+                // Omitting this meant every save wrote the default -1 back over whatever the
+                // lifter had set, and the analytics heatmap — which reads the persisted value —
+                // could only ever see "auto". An 8-day rotation was recomputed as 7 on both
+                // screens, in the same direction, with nothing on screen to suggest it.
+                restDaysPerRotation = stateAtSave.restDaysPerRotation
             )
 
             val (savedProgramId, generatedIds) = withContext(NonCancellable) {

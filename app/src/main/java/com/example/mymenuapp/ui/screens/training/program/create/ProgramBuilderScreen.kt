@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -120,6 +121,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -664,7 +666,75 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // Row 3 — planned volume per muscle
+                        // Row 3 — rotation length. On the front page, not buried in the volume
+                        // sheet: it defines what a "rotation" means for the analytics heatmap
+                        // too, so it is a property of the program, not of one view of it. It
+                        // sat inside a sheet titled "Planned Volume", which is not where anyone
+                        // looks to describe their program's structure.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.CalendarMonth,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "Rotation length",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                // Always the resolved rotation, never the -1 sentinel. An "AUTO"
+                                // chip said nothing about what it would do — and what it did was
+                                // silently assume a seven-day week, which is exactly how an
+                                // 8-day rotation came to be computed as 7 on two screens at
+                                // once. A number that is wrong can be seen; a hidden rule that
+                                // is wrong cannot. Touching ± writes the resolved value, so the
+                                // sentinel disappears the first time anyone looks at it.
+                                Text(
+                                    text = "${volumeSummary.trainingDays + volumeSummary.restDays} days · " +
+                                            "${volumeSummary.trainingDays} training + ${volumeSummary.restDays} rest",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    // Two lines: the stepper takes about a third of the row, and
+                                    // on one line the sentence lost the word "rest" — leaving
+                                    // "5 training + 2", which reads as an unfinished sum.
+                                    maxLines = 2
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays - 1) },
+                                enabled = volumeSummary.restDays > 0,
+                                modifier = Modifier.size(48.dp)
+                            ) { Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp)) }
+                            Text(
+                                "${volumeSummary.restDays}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(24.dp),
+                                textAlign = TextAlign.Center
+                            )
+                            IconButton(
+                                onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays + 1) },
+                                enabled = volumeSummary.restDays < 7,
+                                modifier = Modifier.size(48.dp)
+                            ) { Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp)) }
+                        }
+
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        // Row 4 — planned volume per muscle
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2138,8 +2208,14 @@ internal fun buildPlannedVolumeSummary(
 ): PlannedVolumeSummary {
     val planned = computePlannedVolume(days)
     val trainingDays = days.count { it.exercises.isNotEmpty() }
-    val restDays = if (restDaysRaw < 0) (7 - trainingDays).coerceAtLeast(0) else restDaysRaw
-    val rotationDays = (trainingDays + restDays).coerceAtLeast(1)
+    // Same derivation the analytics heatmap uses. It was duplicated here, and when the active
+    // program's rest-day count said "auto" both screens quietly computed a seven-day rotation
+    // for a lifter training on eight — wrong in the same direction, in two places.
+    val rotationDays = RotationCalculator.rotationLength(
+        trainingDays = trainingDays,
+        restDaysPerRotation = restDaysRaw
+    )
+    val restDays = (rotationDays - trainingDays).coerceAtLeast(0)
     val tolPct = (tolerance * 100).roundToInt()
     val trained = mutableListOf<PlannedVolumeRow>()
     val notTrained = mutableListOf<PlannedVolumeRow>()
@@ -2253,13 +2329,10 @@ private fun PlannedVolumeSheet(
                     Text("${summary.trainingDays + summary.restDays} days (${summary.trainingDays} training + ${summary.restDays} rest)",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!isAuto) TextButton(onClick = onAutoReset) { Text("AUTO") }
-                IconButton(onClick = { onRestDaysChange(summary.restDays - 1) }, enabled = summary.restDays > 0,
-                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp)) }
-                Text("${summary.restDays}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
-                IconButton(onClick = { onRestDaysChange(summary.restDays + 1) }, enabled = summary.restDays < 7,
-                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp)) }
+                // Read-only here. The rotation is a property of the PROGRAM, so it is edited on
+                // the builder's front page; this sheet shows it because the numbers below are
+                // divided by it. Two editable copies of one setting is how it ends up disagreeing
+                // with itself.
             }
             Spacer(Modifier.height(4.dp))
 

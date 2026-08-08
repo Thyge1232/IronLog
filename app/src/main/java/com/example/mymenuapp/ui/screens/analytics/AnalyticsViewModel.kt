@@ -9,6 +9,7 @@ import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
@@ -17,6 +18,8 @@ import com.example.mymenuapp.domain.OneRmTrend
 import com.example.mymenuapp.domain.OneRmTrendCalculator
 import com.example.mymenuapp.domain.ReadinessAdvisor
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
+import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.RotationWindow
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTone
@@ -27,6 +30,7 @@ import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,16 +66,31 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
 data class MuscleHeatmapEntry(
     val muscleGroup: MuscleGroup,
     val hardSets: Int,
+    /** The weekly target scaled onto the current rotation — 14/week over 8 days is 16. */
     val weeklyTarget: Int,
-    // Same muscle, one week earlier. The live flow always supplies a number (absent from
-    // last week's stats = 0 hard sets trained, which is a real answer, not a missing one).
-    // Nullable only so the trend column can be left off in previews and tests.
+    /**
+     * The same muscle in the previous COMPLETE rotation. Null when no earlier rotation has
+     * finished; 0 means it finished and this muscle was not trained in it. The two must not
+     * render alike.
+     */
     val previousHardSets: Int? = null
+)
+
+/** How far into the rotation the heatmap's running count has got. */
+data class RotationInfo(
+    val lengthDays: Int = 7,
+    val dayInRotation: Int = 1,
+    /**
+     * False when the rotation boundary could not be inferred from the logged sessions and a
+     * rolling window was used instead. The screen says so rather than implying precision.
+     */
+    val anchored: Boolean = false,
+    val hasPreviousRotation: Boolean = false
 )
 
 data class AnalyticsUiState(
     val isLoading: Boolean = false,
-    val muscleHeatmapIsCurrentWeek: Boolean = true,
+    val rotation: RotationInfo = RotationInfo(),
     val selectedExerciseId: Long? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_4_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
@@ -195,11 +214,54 @@ class AnalyticsViewModel @Inject constructor(
     private val _kpiData = MutableStateFlow(AnalyticsKpiData())
     val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
-    private val _heatmapWeekStart = MutableStateFlow(
-        LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    )
+    /**
+     * Bumped on resume so the rotation is recomputed against the real date. Replaces the old
+     * Monday-anchored week start: a calendar week is the wrong window for any rotation that is
+     * not seven days long. See RotationCalculator.
+     */
+    private val _today = MutableStateFlow(LocalDate.now())
     private val _muscleTargets = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _activeBlockType = MutableStateFlow<BlockType?>(null)
+
+    /** Enough history to see the current rotation and the one before it, with room to spare. */
+    private val rotationLookbackDays = 90L
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val rotationWindow: Flow<RotationWindow> =
+        combine(trainingProgramRepository.getActiveProgramFlow(), _today) { program, today ->
+            program to today
+        }.flatMapLatest { (program, today) ->
+            if (program == null) {
+                // No active program: nothing defines a rotation, so fall back to a rolling week.
+                flowOf(
+                    RotationCalculator.resolve(
+                        sessions = emptyList(),
+                        trainingDays = 0,
+                        restDaysPerRotation = -1,
+                        today = today
+                    )
+                )
+            } else {
+                combine(
+                    trainingProgramRepository.getWorkoutDaysForProgram(program.id),
+                    analyticsRepository.getCompletedSessionDays(
+                        programId = program.id,
+                        since = today.minusDays(rotationLookbackDays)
+                    )
+                ) { days, sessions ->
+                    // Both representations are handed over; RotationCalculator decides which
+                    // one counts. Passing only the training-day count and the separate number
+                    // would double the rest the day rest days become real days in the list.
+                    RotationCalculator.resolve(
+                        sessions = sessions,
+                        trainingDays = days.count { !it.isRestDay },
+                        restDaysPerRotation = program.restDaysPerRotation,
+                        restDaysInList = days.count { it.isRestDay },
+                        today = today
+                    )
+                }
+            }
+        }.distinctUntilChanged().flowOn(defaultDispatcher)
 
 
     init {
@@ -501,60 +563,80 @@ class AnalyticsViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupMuscleHeatmapFlow() {
-        val thisWeekStats = _heatmapWeekStart.flatMapLatest { weekStart ->
-            analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+        // What has been taken SO FAR in the rotation currently running — a running count, not a
+        // rate. It is naturally low early in a rotation, which is why the screen shows how far
+        // in you are and compares against the previous COMPLETE rotation rather than pretending
+        // to know what "on pace" means. Volume is not evenly spread inside a rotation: all the
+        // chest work might sit on day 2, so a pace-adjusted target would look precise and be
+        // invented.
+        val currentStats = rotationWindow.flatMapLatest { window ->
+            analyticsRepository.getMuscleVolume(window.currentStart, _today.value)
                 .flowOn(ioDispatcher)
         }
-        // The same parameterised Flow, shifted one week back. A snapshot of "this week" alone
-        // cannot answer the question the heatmap is actually asked — am I catching up on this
-        // muscle or falling further behind — and reusing getMuscleVolume costs no new DAO query.
-        val lastWeekStats = _heatmapWeekStart.flatMapLatest { weekStart ->
-            val previousStart = weekStart.minusWeeks(1)
-            analyticsRepository.getMuscleVolume(previousStart, previousStart.plusDays(6))
+        // The last rotation that actually finished. Null until a second one has begun — a
+        // half-finished rotation is not a fair comparison for a half-finished rotation.
+        val previousStats = rotationWindow.flatMapLatest { window ->
+            val range = window.previousRange
+            if (range == null) flowOf(emptyList())
+            else analyticsRepository.getMuscleVolume(range.first, range.second)
                 .flowOn(ioDispatcher)
         }
         combine(
-            thisWeekStats, lastWeekStats, _muscleTargets
-        ) { muscleStats, previousStats, targets ->
-            Triple(muscleStats, previousStats, targets)
-        }.onEach { (muscleStats, previousStats, targets) ->
-                val thisWeek = muscleStats.associate { it.muscleGroup to it.hardSets }
-                val lastWeek = previousStats.associate { it.muscleGroup to it.hardSets }
-                // Union of both weeks, not just this one. A muscle that went from 12 hard sets
-                // to zero drops out of muscleStats entirely, and silently vanishing is the worst
-                // possible rendering of the one regression the lifter most needs to see. Order
-                // follows this week's volume ranking (getMuscleVolume sorts by volume desc);
-                // muscles trained only last week are appended after it, as 0/target.
-                // Guarded on a non-empty week ON PURPOSE: on a Monday morning the union would
-                // otherwise turn a clean "nothing logged yet" placeholder into ten zero rows all
-                // marked down-arrow, which reads as a collapse rather than as a week not started.
+            currentStats, previousStats, _muscleTargets, rotationWindow
+        ) { muscleStats, previousRotation, targets, window ->
+            RotationHeatmapInputs(muscleStats, previousRotation, targets, window)
+        }.onEach { (muscleStats, previousRotation, targets, window) ->
+                val thisRotation = muscleStats.associate { it.muscleGroup to it.hardSets }
+                val lastRotation = previousRotation.associate { it.muscleGroup to it.hardSets }
+                // Union of both rotations, not just this one. A muscle that went from 12 hard
+                // sets to zero drops out of muscleStats entirely, and silently vanishing is the
+                // worst possible rendering of the one regression the lifter most needs to see.
+                // Guarded on a non-empty rotation ON PURPOSE: on day one the union would turn a
+                // clean "nothing logged yet" placeholder into ten zero rows all marked down.
                 val orderedMuscles = if (muscleStats.isEmpty()) emptyList() else
                     muscleStats.map { it.muscleGroup } +
-                            previousStats.map { it.muscleGroup }
-                                .filterNot { thisWeek.containsKey(it) }
+                            previousRotation.map { it.muscleGroup }
+                                .filterNot { thisRotation.containsKey(it) }
                 val entries = orderedMuscles.map { muscle ->
+                    val weekly = targets[muscle] ?: getDefaultTarget(muscle)
                     MuscleHeatmapEntry(
                         muscleGroup = muscle,
-                        hardSets = thisWeek[muscle] ?: 0,
-                        weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
-                        previousHardSets = lastWeek[muscle] ?: 0
+                        hardSets = thisRotation[muscle] ?: 0,
+                        // The weekly target expressed over this rotation. Without this, every
+                        // rotation longer than a week reads as overtraining and every shorter
+                        // one as slacking.
+                        weeklyTarget = RotationCalculator.scaleWeeklyTarget(
+                            weeklyTarget = weekly,
+                            lengthDays = window.lengthDays
+                        ),
+                        previousHardSets = window.previousRange?.let { lastRotation[muscle] ?: 0 }
                     )
                 }
-                val currentWeekStart =
-                    LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 _uiState.update {
                     it.copy(
                         muscleHeatmap = entries,
-                        muscleHeatmapIsCurrentWeek = _heatmapWeekStart.value == currentWeekStart
+                        rotation = RotationInfo(
+                            lengthDays = window.lengthDays,
+                            dayInRotation = window.dayInRotation,
+                            anchored = window.anchored,
+                            hasPreviousRotation = window.previousRange != null
+                        )
                     )
                 }
             }.launchIn(viewModelScope)
     }
 
+    private data class RotationHeatmapInputs(
+        val current: List<MuscleVolumeStats>,
+        val previous: List<MuscleVolumeStats>,
+        val targets: Map<MuscleGroup, Int>,
+        val window: RotationWindow
+    )
+
     fun refreshHeatmapWeek() {
-        val newWeekStart = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        if (_heatmapWeekStart.value != newWeekStart) {
-            _heatmapWeekStart.value = newWeekStart
+        val now = LocalDate.now()
+        if (_today.value != now) {
+            _today.value = now
         }
     }
 

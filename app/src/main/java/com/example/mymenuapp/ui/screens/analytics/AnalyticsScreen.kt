@@ -296,7 +296,18 @@ fun AnalyticsScreen(
             // follows the period picker, the heatmap is always a single week. So the heading
             // carries the scope and each card states its own window.
             item {
-                IronLogGroupHeader(uppercaseLabel = true, title = "WHOLE BODY")
+                // The rotation, not the calendar week. On an 8-day rotation a Mon–Sun window
+                // holds four training days some weeks and five in others, so the heading has to
+                // say which window the numbers below belong to.
+                val rot = uiState.rotation
+                IronLogGroupHeader(
+                    uppercaseLabel = true,
+                    title = if (rot.anchored) {
+                        "WHOLE BODY · ROTATION DAY ${rot.dayInRotation}/${rot.lengthDays}"
+                    } else {
+                        "WHOLE BODY · LAST ${rot.lengthDays} DAYS"
+                    }
+                )
             }
             item {
                 ReadinessCard(
@@ -309,8 +320,8 @@ fun AnalyticsScreen(
             }
             item {
                 MuscleHeatmapSection(
-                    title = if (uiState.muscleHeatmapIsCurrentWeek) "Whole-Body Balance (This Week)"
-                    else "Whole-Body Balance (Last Week)",
+                    title = "Whole-Body Balance",
+                    rotation = uiState.rotation,
                     entries = uiState.muscleHeatmap,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1179,10 +1190,13 @@ private fun VolumeCard(
 
 @Composable
 private fun MuscleHeatmapSection(
-    title: String, entries: List<MuscleHeatmapEntry>, modifier: Modifier = Modifier
+    title: String,
+    rotation: RotationInfo,
+    entries: List<MuscleHeatmapEntry>,
+    modifier: Modifier = Modifier
 ) {
     if (entries.isEmpty()) {
-        EmptyChartPlaceholder("No completed sets recorded for this week", modifier)
+        EmptyChartPlaceholder("No completed sets recorded yet this rotation", modifier)
         return
     }
     Card(
@@ -1198,7 +1212,16 @@ private fun MuscleHeatmapSection(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
             Text(
-                text = "Hard sets vs weekly target · ▲▼ = change from last week",
+                // Says what the running count means and what it is measured against, because
+                // both changed: the window is the rotation, and the target was scaled onto it.
+                text = buildString {
+                    append("Hard sets so far this rotation, vs your weekly target over ")
+                    append("${rotation.lengthDays} days")
+                    if (rotation.hasPreviousRotation) append(" · ▲▼ = change from last rotation")
+                    if (!rotation.anchored) {
+                        append(" · rotation start unknown, showing a rolling window")
+                    }
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)

@@ -1,6 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-
+import com.example.mymenuapp.ui.theme.TextBlue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -1715,11 +1715,13 @@ fun PostSessionFlashScreen(
                     if (summary.totalCompletedSets == 0) {
                     } else if (heroName != null && heroDelta != null) {
                         val delta = heroDelta
-                        val (deltaColor, deltaBg, deltaSign) = when {
-                            delta > 0.0 -> Triple(SignalGreenOnTint, SignalGreen.copy(alpha = 0.15f), "+")
-                            delta < 0.0 && !isNonTestingPhase -> Triple(SignalRedOnTint, MaterialTheme.colorScheme.error.copy(alpha = 0.15f), "−")
-                            delta < 0.0 -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, "−")
-                            else -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, "")
+                        // Colour and background now come from KgDeltaChip — the shared recipe.
+                        // Only the sign is still decided here. Zero deliberately gets no sign,
+                        // so a session that matched its best reads "0.0 KG" and not "+0.0 KG".
+                        val deltaSign = when {
+                            delta > 0.0 -> "+"
+                            delta < 0.0 -> "−"
+                            else -> ""
                         }
 
                         val selectionReason = when {
@@ -1755,14 +1757,11 @@ fun PostSessionFlashScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Surface(color = deltaBg, shape = MaterialTheme.shapes.medium) {
-                                Text(deltaText,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = DataFontFamily, fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"),
-                                    color = deltaColor,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                            }
+                            // `delta` is the non-null local from the guard above; reaching for
+                            // summary.topLiftDelta here is what made this a nullable-receiver
+                            // error, and it would also have re-derived a string that already
+                            // exists.
+                            KgDeltaChip(text = deltaText, positive = delta > 0.0)
                         }
 
                         // Sekundær sammenligning (all-time i non-testing, block i testing)
@@ -1975,6 +1974,39 @@ fun RpePickerRow(
         }
     }
 }
+
+// #10 (REVIEW): SSOT for kg-delta-chips. Positive = success-tint; neutral =
+// surfaceVariant filled. 1dp outlineVariant-hairline tilføjes på neutral for at
+// holde chippen separabel på KPI-kortets surfaceVariant-baggrund (fill alene
+// ville flyde i ét med kortet). Samme recipe begge steder = samme container.
+@Composable
+private fun KgDeltaChip(
+    text: String,
+    positive: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (positive) SignalGreen.copy(alpha = 0.15f)
+        else MaterialTheme.colorScheme.surfaceVariant,
+        border = if (positive) null
+        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = DataFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = if (positive) SignalGreenOnTint
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
 // VOL-01 (K2): round, do not truncate.
 private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
@@ -2063,28 +2095,10 @@ private fun KpiBlock(
             // H1-#4: kg-delta i samme container-form som hero-chippen (shapes.medium,
             // mono tnum). Neutral = surface-fill på surfaceVariant-kortet (kontrast),
             // positive = success-tint. Aldrig error-farve for forventede fald.
-            if (deltaText != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    color = if (deltaPositive) SignalGreen.copy(alpha = 0.15f)
-                    else MaterialTheme.colorScheme.surface,
-                    border = if (deltaPositive) null
-                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Text(
-                        text = deltaText,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = DataFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (deltaPositive) SignalGreenOnTint
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
+if (deltaText != null) {
+    Spacer(modifier = Modifier.height(6.dp))
+    KgDeltaChip(text = deltaText, positive = deltaPositive)
+}   
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = deltaCaption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

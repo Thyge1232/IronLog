@@ -230,6 +230,33 @@ AND pe.isDeleted = 0
     )
     suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate>
 
+    data class CompletedSessionDay(
+        val scheduledDate: LocalDate,
+        val orderIndex: Int
+    )
+
+    /**
+     * Completed sessions with the position of the program day they ran, so the rotation boundary
+     * can be inferred. Nothing records which rotation a session belonged to — sessions are
+     * created one at a time for a chosen date — so the order the days were run in is the only
+     * signal available. See RotationCalculator.
+     */
+    @Query(
+        """
+    SELECT pw.scheduledDate AS scheduledDate, wdt.orderIndex AS orderIndex
+    FROM planned_workouts pw
+    JOIN workout_day_templates wdt ON pw.dayId = wdt.id
+    WHERE pw.isCompleted = 1
+      AND pw.programId = :programId
+      AND pw.scheduledDate >= :since
+    ORDER BY pw.scheduledDate ASC
+    """
+    )
+    fun getCompletedSessionDays(
+        programId: Long,
+        since: LocalDate
+    ): Flow<List<CompletedSessionDay>>
+
     data class ExerciseDateCandidate(
         val date: LocalDate,
         val exerciseId: Long,

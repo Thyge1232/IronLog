@@ -213,10 +213,16 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
-    fun `rest days is a view-only setting and does not mark the program dirty`() {
+    fun `changing rest days marks the program dirty so the rotation is actually saved`() {
+        // This test used to assert the opposite — that rest days were "view-only" and left the
+        // program clean. That was true, and it was the bug: the save path omitted the field, so
+        // every save wrote the default back and the analytics heatmap, which reads the persisted
+        // value, could only ever see "auto". A lifter on an 8-day rotation had it computed as 7
+        // on both screens.
         viewModel.setRestDaysPerRotation(3)
 
-        assertFalse(viewModel.uiState.value.isDirty)
+        assertEquals(3, viewModel.uiState.value.restDaysPerRotation)
+        assertTrue("rest days define the rotation; it has to persist", viewModel.uiState.value.isDirty)
     }
 
     // ── reset ───────────────────────────────────────────────────────

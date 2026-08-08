@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.SessionReadiness
 import kotlinx.coroutines.CoroutineDispatcher
@@ -300,6 +301,18 @@ class AnalyticsRepository @Inject constructor(
     fun getSession1RMProgressionFull(exerciseId: Long): Flow<List<Session1RMPoint>> =
         analyticsDao.getAllDailyTopSets(exerciseId)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
+
+    /**
+     * Completed sessions paired with the order of the program day they ran, for inferring where
+     * the current rotation began. See [com.example.mymenuapp.domain.RotationCalculator].
+     */
+    fun getCompletedSessionDays(
+        programId: Long,
+        since: LocalDate
+    ): Flow<List<RotationSession>> =
+        analyticsDao.getCompletedSessionDays(programId, since)
+            .map { rows -> rows.map { RotationSession(it.scheduledDate, it.orderIndex) } }
+            .flowOn(ioDispatcher)
 
     /**
      * The post-session survey over a date range. Whole-body by design — sleep, stress and how

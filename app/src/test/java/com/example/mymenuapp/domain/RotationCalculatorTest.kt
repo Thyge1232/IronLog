@@ -1,0 +1,184 @@
+package com.example.mymenuapp.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * The rotation is not stored anywhere — sessions are created one at a time for a chosen date —
+ * so everything here rests on inferring the cycle boundary from the order the program's days
+ * were actually run in. These pin that inference, including the cases where it gives up.
+ */
+class RotationCalculatorTest {
+
+    private val today: LocalDate = LocalDate.of(2026, 8, 8)
+
+    private fun session(daysAgo: Long, order: Int) =
+        RotationSession(today.minusDays(daysAgo), order)
+
+    // ── rotation length ─────────────────────────────────────────────
+
+    @Test
+    fun `explicit rest days define the rotation`() {
+        // The user's case: 5 training days + 3 rest = an 8-day rotation that will never line up
+        // with a calendar week.
+        assertEquals(8, RotationCalculator.rotationLength(trainingDays = 5, restDaysPerRotation = 3))
+    }
+
+    @Test
+    fun `auto rest days pad out to a seven-day week`() {
+        // -1 is the "auto" sentinel, and must behave exactly as the program builder's volume
+        // sheet does, or the two screens disagree about how long a rotation is.
+        assertEquals(7, RotationCalculator.rotationLength(trainingDays = 4, restDaysPerRotation = -1))
+        assertEquals(7, RotationCalculator.rotationLength(trainingDays = 6, restDaysPerRotation = -1))
+    }
+
+    @Test
+    fun `a program with more training days than a week does not collapse`() {
+        assertEquals(9, RotationCalculator.rotationLength(trainingDays = 9, restDaysPerRotation = -1))
+    }
+
+    @Test
+    fun `no program falls back to a week`() {
+        assertEquals(7, RotationCalculator.rotationLength(trainingDays = 0, restDaysPerRotation = -1))
+    }
+
+    // ── target scaling ──────────────────────────────────────────────
+
+    @Test
+    fun `a weekly target scales onto the rotation`() {
+        // 14 sets a week over 8 days is 16 — the number the heatmap must compare against, or a
+        // longer rotation looks like overtraining every time.
+        assertEquals(16, RotationCalculator.scaleWeeklyTarget(weeklyTarget = 14, lengthDays = 8))
+        assertEquals(14, RotationCalculator.scaleWeeklyTarget(weeklyTarget = 14, lengthDays = 7))
+        assertEquals(10, RotationCalculator.scaleWeeklyTarget(weeklyTarget = 14, lengthDays = 5))
+    }
+
+    // ── boundary inference ──────────────────────────────────────────
+
+    @Test
+    fun `the rotation starts where the day order stops advancing`() {
+        // Days 1-2-3-4 then 1-2 again: the second run of day 1 opened the current rotation.
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 9, order = 0),
+                session(daysAgo = 8, order = 1),
+                session(daysAgo = 6, order = 2),
+                session(daysAgo = 5, order = 3),
+                session(daysAgo = 3, order = 0),   // wrap — current rotation begins here
+                session(daysAgo = 2, order = 1)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertTrue(result.anchored)
+        assertEquals(today.minusDays(3), result.currentStart)
+        assertEquals(4, result.dayInRotation) // 3 days elapsed, so today is day 4 of 8
+    }
+
+    @Test
+    fun `the previous rotation is the stretch before the current one begins`() {
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 9, order = 0),
+                session(daysAgo = 8, order = 1),
+                session(daysAgo = 3, order = 0),
+                session(daysAgo = 2, order = 1)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertEquals(today.minusDays(9), result.previousStart)
+        // Ends the day before the current rotation opens — the two must not overlap, or the
+        // comparison counts the boundary day twice.
+        assertEquals(today.minusDays(4), result.previousEnd)
+    }
+
+    @Test
+    fun `a skipped day does not look like a new rotation`() {
+        // Day 2 never happened. The order still ascends, so this is one rotation, not two.
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 5, order = 0),
+                session(daysAgo = 4, order = 1),
+                session(daysAgo = 2, order = 3)  // skipped order 2
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertTrue(result.anchored)
+        assertEquals(today.minusDays(5), result.currentStart)
+        assertNull("only one rotation has happened", result.previousStart)
+    }
+
+    @Test
+    fun `there is no previous rotation until a second one has begun`() {
+        val result = RotationCalculator.resolve(
+            sessions = listOf(session(daysAgo = 2, order = 0), session(daysAgo = 1, order = 1)),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertNull(result.previousStart)
+        assertNull(result.previousRange)
+    }
+
+    // ── giving up honestly ──────────────────────────────────────────
+
+    @Test
+    fun `a boundary older than one rotation is not trusted`() {
+        // A long break. Anchoring to a wrap from forty days ago would report a forty-day
+        // "rotation"; a rolling window is the honest answer, and `anchored` says so.
+        val result = RotationCalculator.resolve(
+            sessions = listOf(session(daysAgo = 40, order = 0), session(daysAgo = 39, order = 1)),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertFalse(result.anchored)
+        assertEquals(8, result.lengthDays)
+        assertEquals(today.minusDays(7), result.currentStart)
+    }
+
+    @Test
+    fun `no sessions at all yields a rolling window rather than a crash`() {
+        val result = RotationCalculator.resolve(
+            sessions = emptyList(),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertFalse(result.anchored)
+        assertEquals(today.minusDays(7), result.currentStart)
+        assertEquals(8, result.dayInRotation)
+    }
+
+    @Test
+    fun `sessions arriving out of order are sorted before the boundary is read`() {
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 2, order = 1),
+                session(daysAgo = 9, order = 0),
+                session(daysAgo = 3, order = 0),
+                session(daysAgo = 8, order = 1)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertEquals(today.minusDays(3), result.currentStart)
+    }
+}
