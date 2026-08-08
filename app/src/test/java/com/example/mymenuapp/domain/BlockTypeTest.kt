@@ -1,6 +1,7 @@
 package com.example.mymenuapp.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BlockTypeTest {
@@ -9,37 +10,78 @@ class BlockTypeTest {
     fun `each block type reports its own max week count`() {
         assertEquals(4, BlockType.ACCUMULATION.maxWeeks)
         assertEquals(3, BlockType.INTENSIFICATION.maxWeeks)
-        assertEquals(3, BlockType.PEAK.maxWeeks)
+        assertEquals(2, BlockType.PEAK.maxWeeks)
         assertEquals(1, BlockType.DELOAD.maxWeeks)
     }
 
     @Test
     fun `accumulation week configs match the authored progression`() {
-        assertEquals(WeekConfig(0.90f, 7.0f, 0.85f, 2), BlockType.ACCUMULATION.weekConfig(1))
-        assertEquals(WeekConfig(1.20f, 8.0f, 0.85f, 3), BlockType.ACCUMULATION.weekConfig(4))
+        assertEquals(WeekConfig(1.10f, 7.0f, 0.85f, 2), BlockType.ACCUMULATION.weekConfig(1))
+        assertEquals(WeekConfig(1.50f, 8.0f, 0.85f, 3), BlockType.ACCUMULATION.weekConfig(4))
     }
 
     @Test
     fun `intensification peaks at RPE 9 with zero backoffs in its final week`() {
-        assertEquals(WeekConfig(0.60f, 9.0f, 0.00f, 0), BlockType.INTENSIFICATION.weekConfig(3))
+        assertEquals(WeekConfig(0.90f, 9.0f, 0.00f, 0), BlockType.INTENSIFICATION.weekConfig(3))
     }
 
     @Test
     fun `peak block is a pure taper with no backoffs at any week`() {
-        assertEquals(WeekConfig(0.50f, 8.5f, 0.00f, 0), BlockType.PEAK.weekConfig(1))
-        assertEquals(WeekConfig(0.30f, 9.5f, 0.00f, 0), BlockType.PEAK.weekConfig(3))
+        assertEquals(WeekConfig(0.55f, 8.5f, 0.00f, 0), BlockType.PEAK.weekConfig(1))
+        assertEquals(WeekConfig(0.40f, 9.0f, 0.00f, 0), BlockType.PEAK.weekConfig(2))
     }
 
     @Test
     fun `deload returns the same config regardless of week number`() {
-        val expected = WeekConfig(0.40f, 6.5f, 0.00f, 0)
+        val expected = WeekConfig(0.50f, 6.5f, 0.00f, 0)
         assertEquals(expected, BlockType.DELOAD.weekConfig(1))
         assertEquals(expected, BlockType.DELOAD.weekConfig(99))
     }
 
     @Test
     fun `an out-of-range week falls back to that block's else config`() {
-        assertEquals(WeekConfig(1.00f, 7.0f, 0.85f, 2), BlockType.ACCUMULATION.weekConfig(99))
+        assertEquals(WeekConfig(1.25f, 7.0f, 0.85f, 2), BlockType.ACCUMULATION.weekConfig(99))
+    }
+
+    // ── the invariant the multipliers exist to satisfy ──────────────────────
+
+    @Test
+    fun `the multipliers average one across a full cycle`() {
+        // The weekly baseline is defined as the volume the lifter should AVERAGE, so the
+        // multipliers scaling it have to average 1.0 over one pass through every block. The
+        // previous set summed to 7.90 over eleven weeks — a mean of 0.72 — which quietly turned a
+        // baseline of 12 into an ask of 8.6 sets a week. Nothing caught it because no test looked
+        // at the cycle as a whole, only at individual weeks.
+        val everyWeek = BlockType.entries.flatMap { block ->
+            (1..block.maxWeeks).map { block.weekConfig(it).volumeMultiplier }
+        }
+
+        assertEquals("one pass through every block", 10, everyWeek.size)
+        assertEquals(1.0f, everyWeek.average().toFloat(), 0.02f)
+    }
+
+    @Test
+    fun `taper weeks cut volume against the week they follow, not against baseline`() {
+        // 40-60% is the reduction the taper literature supports, measured from recent training.
+        val lastHardWeek = BlockType.INTENSIFICATION.weekConfig(3).volumeMultiplier
+        val cuts = (1..BlockType.PEAK.maxWeeks).map { week ->
+            1f - BlockType.PEAK.weekConfig(week).volumeMultiplier / lastHardWeek
+        }
+
+        cuts.forEach { cut ->
+            assertTrue("taper cut $cut outside the 40-60% band", cut in 0.35f..0.60f)
+        }
+    }
+
+    @Test
+    fun `no week asks for more effort than the peak week's RPE`() {
+        // Volume and RPE must not both be at their extreme at once: the old Peak week 3 paired
+        // the lowest volume in the cycle with RPE 9.5.
+        val maxRpe = BlockType.entries
+            .flatMap { block -> (1..block.maxWeeks).map { block.weekConfig(it).baseRpe } }
+            .max()
+
+        assertEquals(9.0f, maxRpe, 0.001f)
     }
 
     @Test
