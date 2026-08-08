@@ -1,8 +1,15 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+import kotlinx.serialization.modules.subclass
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,15 +21,50 @@ import org.junit.Test
  */
 class PlannedVolumeSummaryTest {
 
+    // Mirrors DatabaseModule's @Named("ironlog_json") provider — the polymorphic module is what
+    // lets a stored strategy decode back to RpeAuto at all.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true
+        serializersModule = SerializersModule {
+            polymorphic(ProgressionStrategy::class) {
+                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+            }
+        }
+    }
+
     private fun day(name: String, vararg slots: ExerciseSlotDraft) =
         WorkoutDayDraft(name = name, exercises = slots.toList().toImmutableList())
 
-    private fun slot(sets: Int, vararg muscles: MuscleGroup) =
+    private fun slot(sets: Int, vararg muscles: MuscleGroup, rpe: String = "9.0") =
         ExerciseSlotDraft(
             exerciseId = 1L,
             sets = sets.toString(),
+            rpe = rpe,
             primaryMuscles = muscles.toList()
         )
+
+    /** A slot whose progression generates back-offs, exactly as the logging side will read it. */
+    private fun backoffSlot(
+        sets: Int,
+        vararg muscles: MuscleGroup,
+        targetRpe: Float = 9.0f,
+        backoffSetCount: Int = 2,
+        backoffPercentage: Float = 0.85f
+    ) = ExerciseSlotDraft(
+        exerciseId = 1L,
+        sets = sets.toString(),
+        rpe = targetRpe.toString(),
+        primaryMuscles = muscles.toList(),
+        progressionStrategyJson = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(
+                targetRpe = targetRpe,
+                backoffSetCount = backoffSetCount,
+                backoffPercentage = backoffPercentage
+            )
+        )
+    )
 
     @Test
     fun `the target is scaled onto the rotation, not the plan down to a week`() {
@@ -39,7 +81,8 @@ class PlannedVolumeSummaryTest {
             ),
             effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
-            restDaysRaw = 3
+            restDaysRaw = 3,
+            json = json
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
@@ -60,7 +103,8 @@ class PlannedVolumeSummaryTest {
             ),
             effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
-            restDaysRaw = 2 // 5 + 2 = 7
+            restDaysRaw = 2, // 5 + 2 = 7
+            json = json
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
@@ -83,7 +127,8 @@ class PlannedVolumeSummaryTest {
             ),
             effectiveTargets = mapOf(MuscleGroup.BACK to 14),
             hidden = emptySet(),
-            restDaysRaw = 3
+            restDaysRaw = 3,
+            json = json
         )
 
         val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
@@ -103,11 +148,171 @@ class PlannedVolumeSummaryTest {
             ),
             effectiveTargets = mapOf(MuscleGroup.BICEPS to 14),
             hidden = emptySet(),
-            restDaysRaw = 3
+            restDaysRaw = 3,
+            json = json
         )
 
         val biceps = summary.rows.first { it.muscle == MuscleGroup.BICEPS }
         assertEquals(VolumeRowStatus.OVER, biceps.status)
+    }
+
+    // ── only work at RPE 7 or above counts, on both sides ───────────
+
+    @Test
+    fun `a set planned below the hard-set threshold is not counted`() {
+        // The logged side only ever counted RPE 7 and up. Planning something as light work and
+        // having it counted here would have shown as a shortfall in execution instead.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(
+                day(
+                    "A",
+                    slot(sets = 6, MuscleGroup.CHEST, rpe = "9.0"),
+                    slot(sets = 6, MuscleGroup.CHEST, rpe = "6.0")
+                )
+            ),
+            effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6, // 1 + 6 = a 7-day rotation
+            json = json
+        )
+
+        assertEquals(6, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
+    fun `a back-off planned at exactly the threshold still counts`() {
+        // ProgressionEngine floors back-offs at HardSetConstants.RPE_THRESHOLD, and isHardSet
+        // compares with >=, so the boundary case is the normal case for back-off work.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(
+                day(
+                    "A",
+                    slot(sets = 4, MuscleGroup.BACK, rpe = HardSetConstants.RPE_THRESHOLD.toString())
+                )
+            ),
+            effectiveTargets = mapOf(MuscleGroup.BACK to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.BACK }.planned)
+    }
+
+    @Test
+    fun `an unparseable target RPE counts rather than silently vanishing`() {
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", slot(sets = 5, MuscleGroup.QUADS, rpe = ""))),
+            effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(5, summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
+    }
+
+    // ── back-off sets are additional to the top set, not carved out of the column ───────────
+
+    @Test
+    fun `a back-off slot plans the top set plus its back-offs, not the sets column`() {
+        // LoggingRepository materialises one top set for a back-off slot and generates the
+        // back-offs on top of it, so the sets column is not what gets trained. Counting the
+        // column reported one hard set where three will be done.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", backoffSlot(sets = 1, MuscleGroup.CHEST, backoffSetCount = 2))),
+            effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
+    fun `the sets column is ignored entirely once a slot has back-offs`() {
+        // Same strategy, wildly different column: both produce 1 + 2. If this ever starts
+        // tracking the column again, the two figures have drifted apart once more.
+        val counts = listOf(1, 5, 12).map { columnValue ->
+            buildPlannedVolumeSummary(
+                days = listOf(day("A", backoffSlot(sets = columnValue, MuscleGroup.BACK))),
+                effectiveTargets = mapOf(MuscleGroup.BACK to 14),
+                hidden = emptySet(),
+                restDaysRaw = 6,
+                json = json
+            ).rows.first { it.muscle == MuscleGroup.BACK }.planned
+        }
+
+        assertEquals(listOf(3, 3, 3), counts)
+    }
+
+    @Test
+    fun `a strategy with no back-offs falls back to the sets column`() {
+        // backoffSetCount = 0 means hasBackoffs is false in LoggingRepository too, so the column
+        // is authoritative again — the plain path must not be dragged into the back-off one.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", backoffSlot(sets = 4, MuscleGroup.QUADS, backoffSetCount = 0))),
+            effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
+    }
+
+    @Test
+    fun `back-offs still count when the top set is planned below the threshold`() {
+        // ProgressionEngine floors back-off RPE at the threshold regardless of how light the top
+        // set is, so a top set at RPE 6 drops out while its two back-offs remain real work.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(
+                day("A", backoffSlot(sets = 1, MuscleGroup.BICEPS, targetRpe = 6.0f, backoffSetCount = 2))
+            ),
+            effectiveTargets = mapOf(MuscleGroup.BICEPS to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(2, summary.rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+    }
+
+    @Test
+    fun `a zero back-off percentage means no back-offs are generated`() {
+        // LoggingRepository requires backoffPercentage > 0 as well as a non-zero count.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(
+                day("A", backoffSlot(sets = 4, MuscleGroup.HAMSTRINGS, backoffPercentage = 0f))
+            ),
+            effectiveTargets = mapOf(MuscleGroup.HAMSTRINGS to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.HAMSTRINGS }.planned)
+    }
+
+    @Test
+    fun `an unparseable strategy falls back to the sets column rather than vanishing`() {
+        val broken = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "3",
+            rpe = "9.0",
+            primaryMuscles = listOf(MuscleGroup.SHOULDERS),
+            progressionStrategyJson = "{ not json at all"
+        )
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(day("A", broken)),
+            effectiveTargets = mapOf(MuscleGroup.SHOULDERS to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            json = json
+        )
+
+        assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.SHOULDERS }.planned)
     }
 
     @Test
@@ -121,7 +326,8 @@ class PlannedVolumeSummaryTest {
             ),
             effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
-            restDaysRaw = -1
+            restDaysRaw = -1,
+            json = json
         )
 
         assertEquals(3, summary.trainingDays)

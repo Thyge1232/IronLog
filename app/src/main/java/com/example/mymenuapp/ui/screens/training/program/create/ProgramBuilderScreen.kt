@@ -123,6 +123,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
@@ -236,7 +238,8 @@ fun ProgramBuilderScreen(
                 uiState.days,
                 uiState.muscleGroupTargets,
                 uiState.hiddenMuscleGroups,
-                uiState.restDaysPerRotation
+                uiState.restDaysPerRotation,
+                viewModel.jsonParser
             )
         }
 
@@ -2259,15 +2262,60 @@ internal data class PlannedVolumeSummary(
     val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String
 )
 
-internal fun computePlannedVolume(days: List<WorkoutDayDraft>): Map<MuscleGroup, Int> {
+/**
+ * Planned HARD sets per muscle — sets whose target RPE reaches [HardSetConstants.RPE_THRESHOLD].
+ *
+ * The filter used to be absent: every planned set counted regardless of the RPE it was planned
+ * at, while the analytics heatmap and the muscle bar only ever counted logged work at RPE 7 or
+ * above. With both figures now shown against the same target, planning something as light work
+ * would have looked like a shortfall in execution rather than what it is.
+ *
+ * An unparseable target RPE counts, matching HardSetConstants' treatment of a missing RPE on a
+ * logged set: absence of a number is not evidence of easy work.
+ */
+internal fun computePlannedVolume(days: List<WorkoutDayDraft>, json: Json): Map<MuscleGroup, Int> {
     val acc = mutableMapOf<MuscleGroup, Int>()
     for (day in days) for (slot in day.exercises) {
-        val sets = slot.sets.toIntOrNull() ?: 0
-        if (sets <= 0) continue
         val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
-        for (m in muscles) acc[m] = (acc[m] ?: 0) + sets
+        val counted = countableSets(slot, json)
+        if (counted <= 0) continue
+        for (m in muscles) acc[m] = (acc[m] ?: 0) + counted
     }
     return acc
+}
+
+/**
+ * How many hard sets this slot will actually produce in a session.
+ *
+ * A back-off slot does not produce [ExerciseSlotDraft.sets] sets. LoggingRepository materialises
+ * exactly one top set for it (`setsToGenerate = if (hasBackoffs) 1 else slot.targetSets`) and the
+ * back-offs are generated on top of that from the strategy — so the number in the sets column is
+ * not merely incomplete for these slots, it is unused. Counting it here was reading a figure the
+ * logging side ignores: a slot showing "1" against a strategy with two back-offs plans three hard
+ * sets and was reported as one.
+ *
+ * Back-offs are floored at [HardSetConstants.RPE_THRESHOLD] by ProgressionEngine, so they always
+ * clear the bar even when the top set is planned lighter than it — hence the two are gated apart.
+ */
+private fun countableSets(slot: ExerciseSlotDraft, json: Json): Int {
+    val strategy = slot.progressionStrategyJson
+        ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+            as? ProgressionStrategy.RpeAuto
+
+    // The strategy is the authority on target RPE where one exists, matching AiReportEngine;
+    // slot.rpe is the plain-slot case. An unparseable RPE counts, as a missing RPE does on a
+    // logged set: absence of a number is not evidence of easy work.
+    val topRpe = strategy?.targetRpe
+        ?: slot.rpe.toFloatOrNull()
+        ?: HardSetConstants.RPE_THRESHOLD
+    val topCounts = topRpe >= HardSetConstants.RPE_THRESHOLD
+
+    val backoffCount = strategy
+        ?.takeIf { it.backoffPercentage > 0f && it.backoffSetCount > 0 }
+        ?.backoffSetCount
+        ?: return if (topCounts) (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0) else 0
+
+    return (if (topCounts) 1 else 0) + backoffCount
 }
 
 internal fun buildPlannedVolumeSummary(
@@ -2275,9 +2323,10 @@ internal fun buildPlannedVolumeSummary(
     effectiveTargets: Map<MuscleGroup, Int>,
     hidden: Set<MuscleGroup>,
     restDaysRaw: Int,
+    json: Json,
     tolerance: Float = 0.20f
 ): PlannedVolumeSummary {
-    val planned = computePlannedVolume(days)
+    val planned = computePlannedVolume(days, json)
     val trainingDays = days.count { it.exercises.isNotEmpty() }
     // Same derivation the analytics heatmap uses. It was duplicated here, and when the active
     // program's rest-day count said "auto" both screens quietly computed a seven-day rotation

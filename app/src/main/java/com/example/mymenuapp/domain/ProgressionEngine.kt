@@ -65,7 +65,11 @@ object ProgressionEngine {
             computeBackoffCount(strategy, volumeMultiplier, maxTotalSets)
         }
         val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
-        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(7.0f)
+        // Floored at the hard-set threshold, not at a literal 7. A back-off is real work and
+        // must count towards volume targets; writing the same number in two places meant that
+        // raising the threshold would have silently stopped every back-off from counting, with
+        // nothing to catch it.
+        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(HardSetConstants.RPE_THRESHOLD)
         return (0 until adjustedCount).map {
             BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
         }
