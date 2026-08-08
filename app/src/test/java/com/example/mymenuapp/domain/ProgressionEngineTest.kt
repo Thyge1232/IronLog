@@ -1,6 +1,8 @@
 package com.example.mymenuapp.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProgressionEngineTest {
@@ -77,5 +79,61 @@ class ProgressionEngineTest {
     fun `floorToIncrement rounds down to the nearest increment`() {
         assertEquals(100.0, ProgressionEngine.floorToIncrement(101.3, 2.5f), 0.0)
         assertEquals(102.5, ProgressionEngine.floorToIncrement(102.5, 2.5f), 0.0)
+    }
+
+    // ── who owns the set count ──────────────────────────────────────────────
+
+    @Test
+    fun `a strategy with back-offs owns the set count and ignores the column`() {
+        val strategy = defaultStrategy.copy(backoffSetCount = 2)
+        assertTrue(ProgressionEngine.producesBackoffs(strategy))
+        // 1 top set plus two back-offs, whatever the builder's column happens to say.
+        assertEquals(3, ProgressionEngine.generatedSetCount(strategy, targetSets = 1))
+        assertEquals(3, ProgressionEngine.generatedSetCount(strategy, targetSets = 12))
+    }
+
+    @Test
+    fun `zero back-off sets hands the count back to the column`() {
+        val strategy = defaultStrategy.copy(backoffSetCount = 0)
+        assertFalse(ProgressionEngine.producesBackoffs(strategy))
+        assertEquals(4, ProgressionEngine.generatedSetCount(strategy, targetSets = 4))
+    }
+
+    @Test
+    fun `a zero back-off percentage also hands the count back`() {
+        // Both halves of the condition matter: Intensification week 3 zeroes percentage and count
+        // together, and Peak zeroes them for every week.
+        val strategy = defaultStrategy.copy(backoffPercentage = 0f)
+        assertFalse(ProgressionEngine.producesBackoffs(strategy))
+        assertEquals(4, ProgressionEngine.generatedSetCount(strategy, targetSets = 4))
+    }
+
+    @Test
+    fun `no strategy at all leaves the column in charge`() {
+        assertFalse(ProgressionEngine.producesBackoffs(null))
+        assertEquals(5, ProgressionEngine.generatedSetCount(null, targetSets = 5))
+    }
+
+    @Test
+    fun `the Intensification week two to three transition drops a set rather than reviving one`() {
+        // The concrete case this guards: week 2 plans one top set plus one back-off, week 3 is
+        // "kun hovedsæt". The builder's stored column follows the strategy across that edge, so
+        // the number the logging side generates and the number the builder shows stay equal.
+        val week2 = BlockType.INTENSIFICATION.weekConfig(2)
+        val week3 = BlockType.INTENSIFICATION.weekConfig(3)
+
+        val atWeek2 = defaultStrategy.copy(
+            targetRpe = week2.baseRpe,
+            backoffPercentage = week2.backoffPercent,
+            backoffSetCount = week2.backoffSets
+        )
+        val atWeek3 = defaultStrategy.copy(
+            targetRpe = week3.baseRpe,
+            backoffPercentage = week3.backoffPercent,
+            backoffSetCount = week3.backoffSets
+        )
+
+        assertEquals(2, ProgressionEngine.generatedSetCount(atWeek2, targetSets = 1))
+        assertFalse("week 3 is main sets only", ProgressionEngine.producesBackoffs(atWeek3))
     }
 }

@@ -10,6 +10,7 @@ import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.CoroutineDispatcher
@@ -163,9 +164,7 @@ class LoggingRepository @Inject constructor(
                         }
 
                         // Discriminator: Er det en backoff-øvelse eller straight-set?
-                        val hasBackoffStrategy = strategy is ProgressionStrategy.RpeAuto
-                                && strategy.backoffPercentage > 0f
-                                && strategy.backoffSetCount > 0
+                        val hasBackoffStrategy = ProgressionEngine.producesBackoffs(strategy)
 
                         val targetWeight = ex.nextSessionTargetWeight?.takeIf { it > 0.0 }
                         val targetReps = ex.nextSessionTargetReps?.takeIf { it > 0 } ?: ex.targetReps
@@ -416,9 +415,7 @@ class LoggingRepository @Inject constructor(
 
                     val strategy = slot.progressionStrategyJson?.let { parsedStrategies[it] }
 
-                    val hasBackoffs = strategy is ProgressionStrategy.RpeAuto
-                            && strategy.backoffPercentage > 0f
-                            && strategy.backoffSetCount > 0
+                    val hasBackoffs = ProgressionEngine.producesBackoffs(strategy)
 
                     val setsToGenerate = if (hasBackoffs) 1 else slot.targetSets
 

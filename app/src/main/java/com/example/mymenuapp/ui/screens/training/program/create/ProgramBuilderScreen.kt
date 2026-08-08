@@ -124,6 +124,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.BlockType
@@ -1330,6 +1331,16 @@ fun ExerciseGridRow(
         ProgressionPreset.NONE -> Icons.Default.Edit
         ProgressionPreset.CUSTOM -> Icons.Default.Settings
     }
+    // A slot with back-offs gets exactly one top set plus the strategy's back-offs, so its Sets
+    // value is derived, not chosen. Locking the cell is the visible half of that; the ViewModel
+    // keeps the stored number in step whenever the strategy is rewritten.
+    val setsOwnedByStrategy = remember(slot.progressionStrategyJson) {
+        ProgressionEngine.producesBackoffs(
+            slot.progressionStrategyJson
+                ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+        )
+    }
+
     val progressionLabel = when (preset) {
         ProgressionPreset.BLOCK_DEFAULT -> "Block Sync"
         ProgressionPreset.HIT_STANDARD -> "HIT Standard"
@@ -1351,7 +1362,8 @@ fun ExerciseGridRow(
                 isFocused = isFocused && focusField == SlotField.SETS,
                 modifier = Modifier.width(SetsColWidth),
                 onClick = { onCellTap(SlotField.SETS) },
-                onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) })
+                onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) },
+                locked = setsOwnedByStrategy)
             Spacer(Modifier.width(4.dp))
             GridCell(
                 value = slot.reps,
@@ -1531,7 +1543,12 @@ fun GridCell(
     onClick: () -> Unit,
     onSwipeStep: ((Int) -> Unit)? = null,
     placeholderStyle: Boolean = false,
-    dimmed: Boolean = false
+    dimmed: Boolean = false,
+    /**
+     * The cell shows a number this screen does not own. Tap and swipe-step are both dropped rather
+     * than made no-ops, so the cell cannot accept an edit it will silently discard.
+     */
+    locked: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -1548,13 +1565,13 @@ fun GridCell(
                 else Color.Transparent,
                 MaterialTheme.shapes.small
             )
-            .clickable {
+            .clickable(enabled = !locked) {
                 // Guard: ignore click if a drag gesture was just active.
                 // Prevents accidental cell-open after swipe-step.
                 if (!isDragging) onClick()
             }
-            .pointerInput(Unit) {
-                if (updatedOnSwipeStep == null) return@pointerInput
+            .pointerInput(locked) {
+                if (locked || updatedOnSwipeStep == null) return@pointerInput
                 detectDragGesturesAfterLongPress(
                     onDragStart = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1587,6 +1604,7 @@ fun GridCell(
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    locked -> MaterialTheme.colorScheme.onSurfaceVariant
                     dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 }
@@ -2310,12 +2328,14 @@ private fun countableSets(slot: ExerciseSlotDraft, json: Json): Int {
         ?: HardSetConstants.RPE_THRESHOLD
     val topCounts = topRpe >= HardSetConstants.RPE_THRESHOLD
 
-    val backoffCount = strategy
-        ?.takeIf { it.backoffPercentage > 0f && it.backoffSetCount > 0 }
-        ?.backoffSetCount
-        ?: return if (topCounts) (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0) else 0
-
-    return (if (topCounts) 1 else 0) + backoffCount
+    val declared = (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0)
+    if (!ProgressionEngine.producesBackoffs(strategy)) {
+        return if (topCounts) declared else 0
+    }
+    // Back-offs are floored at the threshold by ProgressionEngine, so they always count; only the
+    // top set can drop out, and it is exactly one of the generated sets.
+    val total = ProgressionEngine.generatedSetCount(strategy, declared)
+    return if (topCounts) total else total - 1
 }
 
 internal fun buildPlannedVolumeSummary(

@@ -16,6 +16,7 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatWeight
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -115,7 +116,7 @@ data class ExerciseSlotDraft(
     val exerciseName: String = "",
     val brand: String? = null,
     val equipment: String? = null,
-    val sets: String = "3",
+    val sets: String = "1",
     val reps: String = "8",
     val weight: String = "",
     val rpe: String = "9.0",
@@ -370,7 +371,7 @@ class ProgramBuilderViewModel @Inject constructor(
                         progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
                         preferredIncrementKg = ex.preferredIncrementKg,
                         primaryMuscles = ex.primaryMuscles
-                    )
+                    ).withSetsFromStrategy(previousJson = null)
                 }
                 val updatedDays = state.days.map { day ->
                     if (day.id == dayId) day.copy(exercises = (day.exercises + newSlots).toImmutableList())
@@ -597,9 +598,42 @@ class ProgramBuilderViewModel @Inject constructor(
                 progressionPreset = preset,
                 progressionStrategyJson = newJson,
                 rpe = newRpe
-            )
+            ).withSetsFromStrategy(slot.progressionStrategyJson)
         }
         triggerAutoSave()
+    }
+
+    /**
+     * Re-derives the Sets column from whatever strategy the slot now carries.
+     *
+     * Must be applied at every site that writes progressionStrategyJson. A slot with back-offs
+     * does not use its Sets value at all — LoggingRepository generates one top set and appends the
+     * back-offs — so the column was free to drift, and a block transition that zeroed the
+     * back-offs handed the plan straight to whatever stale number had been sitting there. Keeping
+     * the two in step here is what lets the column be read-only in the UI instead of a lie.
+     */
+    private fun parseStrategy(raw: String?): ProgressionStrategy? = raw
+        ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+
+    /**
+     * Pins the Sets column to the number of sets actually performed at the slot's stated weight,
+     * reps and RPE.
+     *
+     * With back-offs that is one, because the rest of the row is a top-set prescription the
+     * back-offs do not follow. Without them the column is the authority and is left alone — the
+     * one exception being the moment back-offs are removed, where it would otherwise inherit
+     * whatever value had been sitting unused underneath the strategy.
+     */
+    private fun ExerciseSlotDraft.withSetsFromStrategy(previousJson: String?): ExerciseSlotDraft {
+        val next = parseStrategy(progressionStrategyJson)
+        return when {
+            ProgressionEngine.producesBackoffs(next) ->
+                copy(sets = ProgressionEngine.topSetCount(next, sets.toIntOrNull() ?: 1).toString())
+
+            ProgressionEngine.producesBackoffs(parseStrategy(previousJson)) -> copy(sets = "1")
+
+            else -> this
+        }
     }
 
     // ─── PERIODIZATION ──────────────────────────────────────────────────────
@@ -628,7 +662,7 @@ class ProgramBuilderViewModel @Inject constructor(
                         slot.copy(
                             rpe = "%.1f".format(Locale.US, config.baseRpe),
                             progressionStrategyJson = newJson
-                        )
+                        ).withSetsFromStrategy(slot.progressionStrategyJson)
                     } else slot
                 }.toImmutableList())
             }.toImmutableList()
@@ -655,7 +689,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 reps = reps,
                 progressionPreset = ProgressionPreset.CUSTOM,
                 preferredIncrementKg = increment
-            )
+            ).withSetsFromStrategy(slot.progressionStrategyJson)
         }
         triggerAutoSave()
     }
@@ -705,7 +739,10 @@ class ProgramBuilderViewModel @Inject constructor(
                             notes = slot.notes,
                             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
                             primaryMuscles = exercise?.primaryMuscles ?: emptyList()
-                        )
+                        ).withSetsFromStrategy(previousJson = null)
+                        // Existing programs were written while the column was free to drift, so
+                        // the stored targetSets can disagree with what a session will generate.
+                        // Reconciling on load is what stops the cell from being a locked lie.
                     }
                     WorkoutDayDraft(
                         id = item.day.id,

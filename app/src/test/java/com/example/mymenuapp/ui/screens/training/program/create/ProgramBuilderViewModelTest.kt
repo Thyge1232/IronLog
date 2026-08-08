@@ -1,5 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -8,6 +11,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -223,6 +227,76 @@ class ProgramBuilderViewModelTest {
 
         assertEquals(3, viewModel.uiState.value.restDaysPerRotation)
         assertTrue("rest days define the rotation; it has to persist", viewModel.uiState.value.isDirty)
+    }
+
+    // ── the Sets column follows the strategy that owns it ───────────
+
+    private fun addBlockDefaultExercise(): Long {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.first().id
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L))
+        return dayId
+    }
+
+    private fun setsOfFirstSlot(): String =
+        viewModel.uiState.value.days.first().exercises.first().sets
+
+    @Test
+    fun `a back-off slot shows one set, because the rest of the row describes that one set`() {
+        // The Kg, Reps and RPE cells are a top-set prescription. A back-off runs at a percentage
+        // of that weight and a lower RPE, so it is not covered by them — putting the total here
+        // would make the row read as two sets at the top weight. Volume counts the back-offs
+        // separately; see PlannedVolumeSummaryTest.
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
+        addBlockDefaultExercise()
+
+        assertEquals("1", setsOfFirstSlot())
+    }
+
+    @Test
+    fun `more back-offs do not change the number of top sets`() {
+        addBlockDefaultExercise()
+
+        // Accumulation week 3 raises back-offs from two to three. The top set is still one.
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 3)
+
+        assertEquals("1", setsOfFirstSlot())
+    }
+
+    @Test
+    fun `losing back-offs does not revive a value that was sitting unused`() {
+        // The bug this pins. Intensification week 3 zeroes the back-offs, handing the column back
+        // its authority. Whatever number had been ignored underneath the strategy must not become
+        // the plan at that moment.
+        addBlockDefaultExercise()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
+        viewModel.onNumpadInput("9")
+        assertEquals("the cell is locked in the UI, but the state can still be driven", "9", setsOfFirstSlot())
+
+        viewModel.updatePeriodization(BlockType.INTENSIFICATION, "RPE-based", weekInBlock = 3)
+
+        assertEquals("kun hovedsæt, not the stale 9", "1", setsOfFirstSlot())
+    }
+
+    @Test
+    fun `a slot that never had back-offs keeps its own count`() {
+        // Straight Sets is the case where the column is the only source of truth. Sweeping it up
+        // in the sync would silently rewrite every plain exercise in the program.
+        viewModel.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 1) // no back-offs
+        addBlockDefaultExercise()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
+        viewModel.onNumpadInput("5")
+
+        viewModel.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 2)
+
+        assertEquals("5", setsOfFirstSlot())
     }
 
     // ── reset ───────────────────────────────────────────────────────
