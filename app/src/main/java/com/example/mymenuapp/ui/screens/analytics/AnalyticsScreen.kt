@@ -92,6 +92,7 @@ import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ChartLine
+import com.example.mymenuapp.ui.theme.ChartSleep
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.FatigueThreshold3
 import com.example.mymenuapp.ui.theme.FatigueThreshold7
@@ -916,7 +917,7 @@ private fun ReadinessCard(
 
     val fatigueColor = ChartLine
     val stressColor = SignalOrange
-    val sleepColor = SignalAmber
+    val sleepColor = ChartSleep
     val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
     val markerFormatter = remember(startDate, isYearly, channels) {
         analyticsMarkerFormatter(

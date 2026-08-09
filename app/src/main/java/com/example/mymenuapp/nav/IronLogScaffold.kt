@@ -282,6 +282,10 @@ fun IronLogScaffold(navController: NavHostController) {
                                         logViewModel.openTargetEditor()
                                     }
                                 )
+                                // R4 (audit): recovery-sti = første item på completed sessions.
+                                // "Finish Workout" og "Edit Sets" er gensidigt eksklusive
+                                // (hasActiveWorkout vs. isCurrentPageCompleted), så rækkefølgen
+                                // mellem dem er irrelevant.
                                 if (scaffoldState.isCurrentPageCompleted) {
                                     DropdownMenuItem(
                                         text = {

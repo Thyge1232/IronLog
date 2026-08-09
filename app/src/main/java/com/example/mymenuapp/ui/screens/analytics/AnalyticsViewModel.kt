@@ -89,6 +89,10 @@ data class RotationInfo(
 )
 
 data class AnalyticsUiState(
+    // #2: rå y-span for strength-plottet, så skærmen kan vælge pænt kg-step.
+    val strengthYRange: Pair<Float, Float>? = null,
+    // #15: seneste uge-tonnage > 0 til TalkBack-summary.
+    val latestVolumeTonnage: Float? = null,
     val isLoading: Boolean = false,
     val rotation: RotationInfo = RotationInfo(),
     val selectedExerciseId: Long? = null,
@@ -323,6 +327,7 @@ class AnalyticsViewModel @Inject constructor(
                         )
                     }.flowOn(defaultDispatcher)
             }.onEach { plotData ->
+
                     if (plotData.hasData) {
                         oneRMModelProducer.runTransaction {
                             lineSeries {
@@ -338,16 +343,21 @@ class AnalyticsViewModel @Inject constructor(
                     } else {
                         oneRMModelProducer.runTransaction { lineSeries { } }
                     }
-                    _uiState.update {
-                        it.copy(
-                            hasOneRMData = plotData.hasData,
-                            historicalPR = plotData.historicalPR,
-                            // scatterY is built in ascending x order in both branches, so the
-                            // last element is the most recent session (or month peak, yearly).
-                            latestOneRM = plotData.scatterY.lastOrNull()
-                        )
-                    }
+                _uiState.update {
+                    it.copy(
+                        hasOneRMData = plotData.hasData,
+                        historicalPR = plotData.historicalPR,
+                        latestOneRM = plotData.scatterY.lastOrNull(),
+                        // #2: span inkl. trend + PR, så step-placeren dækker alt der plottes.
+                        strengthYRange = if (plotData.hasData) {
+                            val ys = plotData.scatterY + plotData.trendY +
+                                    (plotData.historicalPR?.let { pr -> listOf(pr.toFloat()) } ?: emptyList())
+                            val lo = ys.minOrNull(); val hi = ys.maxOrNull()
+                            if (lo != null && hi != null) lo to hi else null
+                        } else null
+                    )
                 }
+            }
         }.launchIn(viewModelScope)
     }
 
@@ -492,9 +502,16 @@ class AnalyticsViewModel @Inject constructor(
             volumeModelProducer.runTransaction {
                 columnSeries { series(x = plot.xs, y = plot.ys) }
             }
-            _uiState.update { it.copy(hasVolumeData = plot.hasData) }
+            _uiState.update {
+                it.copy(
+                    hasVolumeData = plot.hasData,
+                    latestVolumeTonnage = plot.ys.lastOrNull { v -> v > 0f }   // #15
+                )
+            }
         }.launchIn(viewModelScope)
     }
+
+
 
     private fun loadAvailableExercises() {
         viewModelScope.launch {

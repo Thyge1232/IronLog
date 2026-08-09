@@ -18,9 +18,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import com.example.mymenuapp.ui.theme.NeutralActionContainer
+import com.example.mymenuapp.ui.theme.NeutralActionContent
 
-// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IronLogButtons.kt (IronLogSecondaryButton)
-// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IronLogButtons.kt (IronLogSecondaryButton)
+
 @Composable
 internal fun IronLogSecondaryButton(
     text: String,
@@ -58,5 +64,35 @@ internal fun IronLogSecondaryButton(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+@Composable
+internal fun IronLogNeutralExtendedFab(
+    expanded: Boolean,
+    onClick: () -> Unit,
+    text: @Composable () -> Unit,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ExtendedFloatingActionButton(
+        text = text,
+        icon = icon,
+        onClick = onClick,
+        expanded = expanded,
+        containerColor = NeutralActionContainer,
+        contentColor = NeutralActionContent,
+        modifier = Modifier
+            .height(SecondaryActionHeight)
+            .then(modifier)
+    )
+}
+
+@Composable
+internal fun rememberCollapsingFabExpandedState(listState: LazyListState): State<Boolean> {
+    return remember(listState) {
+        derivedStateOf {
+            !listState.isScrollInProgress || listState.firstVisibleItemIndex == 0
+        }
     }
 }

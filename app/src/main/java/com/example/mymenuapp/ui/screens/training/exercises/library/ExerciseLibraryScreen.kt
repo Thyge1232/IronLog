@@ -74,6 +74,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowCountBadge
@@ -82,6 +83,7 @@ import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.nestedTreeLine
+import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -117,11 +119,7 @@ fun ExerciseLibraryScreen(
     val canScrollRight by remember { derivedStateOf { chipScrollState.canScrollForward } }
     var showMuscleFilterSheet by remember { mutableStateOf(false) }
 
-    val fabExpanded by remember {
-        derivedStateOf {
-            !listState.isScrollInProgress || listState.firstVisibleItemIndex == 0
-        }
-    }
+    val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
     LaunchedEffect(isBatchAddMode, isSwapMode) {
         if (isBatchAddMode || isSwapMode) {
@@ -279,10 +277,9 @@ fun ExerciseLibraryScreen(
         floatingActionButton = {
             if (!selectionMode) {
                 // #10: tonal FAB (primaryContainer), konsistent med MY PROGRAMS.
-                ExtendedFloatingActionButton(
+                IronLogNeutralExtendedFab(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp)) },
                     text = {
                         Text(
                             "Create Exercise",
@@ -290,9 +287,13 @@ fun ExerciseLibraryScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                     },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.height(SecondaryActionHeight)
+                    icon = {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 )
             }
         }

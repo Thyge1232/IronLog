@@ -137,6 +137,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -148,10 +149,12 @@ import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.muscleShortCode
+import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.NeutralActionContent
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -250,13 +253,7 @@ fun ProgramBuilderScreen(
         }
 
     val listState = rememberLazyListState()
-    val fabVisible by remember {
-        derivedStateOf {
-            // FAB only visible when user is at the top of the list.
-            // Prevents overlap with "+" and chevron icons on rows near the bottom.
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 50
-        }
-    }
+    val fabExpanded by rememberCollapsingFabExpandedState(listState)
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
     var showActiveSaveConfirm by remember { mutableStateOf(false) }
@@ -459,8 +456,19 @@ fun ProgramBuilderScreen(
             }
         },
         floatingActionButton = {
-            if (uiState.activeInput == null && fabVisible) {
-                ExtendedFloatingActionButton(
+            if (uiState.activeInput == null) {
+                IronLogNeutralExtendedFab(
+                    expanded = fabExpanded,
+                    onClick = {
+                        if (uiState.canSave && !uiState.isSaving) {
+                            if (uiState.originalIsActive && uiState.isDirty) {
+                                showActiveSaveConfirm = true
+                            } else {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.saveProgramFinal()
+                            }
+                        }
+                    },
                     text = {
                         Text(
                             if (uiState.isSaving) "SAVING…" else "SAVE PROGRAM",
@@ -472,29 +480,17 @@ fun ProgramBuilderScreen(
                         if (uiState.isSaving) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = NeutralActionContent,
                                 strokeWidth = 2.dp
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                    },
-                    onClick = {
-                        if (!uiState.canSave || uiState.isSaving) return@ExtendedFloatingActionButton
-                        if (uiState.originalIsActive && uiState.isDirty) {
-                            showActiveSaveConfirm = true
-                        } else {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            viewModel.saveProgramFinal()
-                        }
-                    },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.height(SecondaryActionHeight)
+                    }
                 )
             }
         }

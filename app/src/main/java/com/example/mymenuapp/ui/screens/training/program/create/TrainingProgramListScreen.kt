@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -70,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RowEmphasis
@@ -78,6 +80,7 @@ import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.theme.NeutralActionContainer
 import com.example.mymenuapp.ui.theme.NeutralActionContent
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -182,6 +185,9 @@ fun TrainingProgramListScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
+
+    val listState = rememberLazyListState()
+    val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
     // FIX-P02-A: menuens åbenhed er hoistet fra ProgramRow op på skærmen, fordi
     // dæmpningen af de ØVRIGE elementer (de andre rækker, begge sticky headers,
@@ -313,18 +319,11 @@ fun TrainingProgramListScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                expanded = true,
+            IronLogNeutralExtendedFab(
+                expanded = fabExpanded,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onCreateNewProgram()
-                },
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
                 },
                 text = {
                     Text(
@@ -333,29 +332,14 @@ fun TrainingProgramListScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                 },
-                // P-08: knappen stod i primaryContainer (#DBEAFE) på background
-                // (#E9ECF0) — 1,19:1 flade mod baggrund, langt under AC1's 3:1.
-                // FIX-P08-B: det tema-bevidste grå-par der afløste den, ramte
-                // 8,70:1/13,01:1 og overopfyldte dermed AC1's gulv så meget at
-                // FAB'en blev skærmens TUNGESTE element i begge temaer — AC3
-                // fejlede. Nu ét enkelt gray-500 (se Theme.kt for målingerne):
-                // 4,08:1 light / 3,97:1 dark flade mod baggrund, 4,83:1 label mod
-                // flade. Stadig tydelig, stadig ikke solid blå, men ikke længere
-                // tungere end "Continue", som forbliver skærmens eneste solide
-                // primary (AC3 / P-03.2). Position og størrelse er urørt — den
-                // bliver i tommelzonen nederst til højre.
-                containerColor = NeutralActionContainer,
-                contentColor = NeutralActionContent,
-                // FIX-P02-A: FAB'en er det element menufladen halverer ved et
-                // anker nederst i listen — 86,7 % dækket, en 11,3dp stribe
-                // tilbage. Dæmpes derfor sammen med resten af grunden. Efter
-                // FIX-P08-B er den tværtimod det BEDST dæmpede fragment
-                // (2,54 mod rækkekantens 2,64 i light), men den skal med, ellers
-                // står den tilbage som skærmens eneste udæmpede figur ved siden
-                // af ophavsrækken. Formen sendes eksplicit, så dæmpningen følger
-                // knappens afrunding og ikke dens bounding box.
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
                 modifier = Modifier
-                    .height(SecondaryActionHeight)
                     .menuScrim(anyMenuOpen, FloatingActionButtonDefaults.extendedFabShape)
             )
         }
@@ -368,10 +352,11 @@ fun TrainingProgramListScreen(
             val (activePrograms, inactivePrograms) = uiState.programs.partition { it.program.isActive }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 96.dp)   // #6: ≥88dp gulv; sidste række fri under FAB ved scroll-bund
+                contentPadding = PaddingValues(bottom = 96.dp)
             ) {
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {

@@ -77,6 +77,15 @@ val ChartBlue = Color(0xFF2563EB)
 // the existing theme handling of SignalGreen/SignalOrange (no dark variant).
 val ChartLine = ChartBlue
 
+// #3 (v2): sleep debt får en ikke-signal hue (K12). Teal har afvigende luminans og
+// deuteranopi-separation fra SignalOrange; dash bevares som kanal 2.
+// Light teal-700 ≈ 4,9:1 på hvid; dark teal-400 ≈ 8:1 på #1A1A1A (non-text ≥3:1 OK).
+val ChartSleepLight = Color(0xFF0F766E)
+val ChartSleepDark = Color(0xFF2DD4BF)
+val ChartSleep: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) ChartSleepDark else ChartSleepLight
+
 // ═════════════════════════════════════════════════════════════════
 // COLOR SCHEMES
 // ═════════════════════════════════════════════════════════════════
@@ -244,6 +253,16 @@ val IronLogAxisLabel = TextStyle(
     fontSize = 12.sp,
     lineHeight = 14.sp,
     letterSpacing = 0.5.sp,
+    fontFeatureSettings = "tnum"
+)
+
+// #2 (HANDOFF): set-cell value tier. bodyLarge (16sp) fejlede ≥20sp-kravet under
+// træthed/genskin; navngiven token = SSOT-safe fix uden at bryde K13-hierarkiet.
+val IronLogCellValue = TextStyle(
+    fontFamily = DataFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 20.sp,
+    lineHeight = 24.sp,
     fontFeatureSettings = "tnum"
 )
 
