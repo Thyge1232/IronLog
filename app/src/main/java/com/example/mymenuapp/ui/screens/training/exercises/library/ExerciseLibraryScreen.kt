@@ -72,6 +72,9 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.FitnessCenter
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
@@ -328,11 +331,37 @@ fun ExerciseLibraryScreen(
             if (uiState.isLoading) {
                 ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
             } else if (uiState.groupedExercises.isEmpty()) {
-                Text(
-                    "No exercises found",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // "No exercises found" covered two states that need opposite responses. With a
+                // muscle, equipment or favourites chip active — or a query typed — the library is
+                // not empty, the filter is; and the lifter had to remember which of four controls
+                // to undo, from a message that named none of them.
+                val hasFilters = uiState.filterMuscle != null ||
+                        uiState.filterEquipmentType != null ||
+                        uiState.filterFavoritesOnly ||
+                        searchQuery.isNotBlank()
+
+                if (hasFilters) {
+                    EmptyStateCompact(
+                        title = "No matching exercises",
+                        icon = Icons.Default.FilterAltOff,
+                        actionLabel = "Clear filters",
+                        onAction = {
+                            viewModel.setMuscleFilter(null)
+                            viewModel.setEquipmentTypeFilter(null)
+                            viewModel.setFavoritesOnlyFilter(false)
+                            viewModel.onSearchQueryChanged("")
+                        },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else {
+                    EmptyStateCompact(
+                        title = "No exercises yet",
+                        icon = Icons.Default.FitnessCenter,
+                        actionLabel = "Create exercise",
+                        onAction = onAddExerciseClick,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             } else {
                 LazyColumn(
                     state = listState,
