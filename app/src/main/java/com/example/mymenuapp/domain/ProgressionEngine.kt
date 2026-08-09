@@ -94,6 +94,17 @@ object ProgressionEngine {
      *
      * A slot saved before the preset column existed has none, so the old inference stands in.
      */
+    /**
+     * The RPE a back-off is programmed at, given the top set's.
+     *
+     * Floored at the hard-set threshold, not at a literal 7: a back-off is real work and must
+     * count towards volume targets. Exposed because the session summary has to know what a
+     * back-off was *supposed* to feel like — measuring it against the top set's target instead
+     * reported the lifter as under plan for following the plan.
+     */
+    fun backoffRpe(topRpe: Float): Float =
+        (topRpe - 2.0f).coerceAtLeast(HardSetConstants.RPE_THRESHOLD)
+
     fun isMainLift(preset: ProgressionPreset?, strategy: ProgressionStrategy?): Boolean =
         when (preset) {
             null -> producesBackoffs(strategy)
@@ -132,7 +143,7 @@ object ProgressionEngine {
         // must count towards volume targets; writing the same number in two places meant that
         // raising the threshold would have silently stopped every back-off from counting, with
         // nothing to catch it.
-        val backoffRpe = (topRpe - 2.0f).coerceAtLeast(HardSetConstants.RPE_THRESHOLD)
+        val backoffRpe = backoffRpe(topRpe)
         return (0 until adjustedCount).map {
             BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
         }

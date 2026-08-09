@@ -76,6 +76,19 @@ enum class BlockType(val displayName: String) {
 
     abstract val maxWeeks: Int
     abstract fun weekConfig(week: Int): WeekConfig
+
+    /**
+     * Whether this block is meant to take volume down, and a session coming in lighter than the
+     * last one is therefore the plan working rather than a shortfall.
+     *
+     * Accumulation is the exception: its multiplier climbs 1.10 → 1.50, so a drop there is a
+     * signal, not an expectation. The post-session screen used to say "Lower volume = expected
+     * here" across Accumulation and Intensification alike — reassuring the lifter in the one
+     * block where the fall meant something was wrong, and staying silent through Peak and
+     * Deload, where it is most expected of all.
+     */
+    val expectsLowerVolume: Boolean
+        get() = this != ACCUMULATION
     // ADV-01 SSOT: block that follows this one on last-week rollover. Single source for
     // both the mutation (advanceToNextWeek) and the presentation layer.
     fun nextBlock(): BlockType = when (this) {

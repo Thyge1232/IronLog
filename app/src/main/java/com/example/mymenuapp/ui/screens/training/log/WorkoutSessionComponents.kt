@@ -165,6 +165,15 @@ private val SESSION_RPE_HALF = listOf(6.5f, 7.5f, 8.5f, 9.5f)
 
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
 
+/**
+ * How far the average RPE has to sit from plan before the card claims a direction.
+ *
+ * RPE is logged in halves, so a mean deviation of 0.1 is below the resolution of the input.
+ * Labelling it "Under" with a downward arrow read as a finding about the session when it was
+ * rounding. Half a step is the smallest deviation that can mean anything.
+ */
+private const val RPE_DEVIATION_DEADBAND = 0.25f
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseGridCard(
@@ -1648,9 +1657,12 @@ fun PostSessionFlashScreen(
                         deltaText = volumeDeltaText,
                         deltaPositive = (summary.volumeDeltaKg ?: 0.0) > 0.0,
                         deltaCaption = volumeDeltaCaption,
-                        contextNote = if (isNonTestingPhase && (summary.volumeDeltaKg ?: 0.0) < 0.0)
-                            "Lower volume = expected here"
-                        else null,
+                        // Not isNonTestingPhase: that answers "should I expect all-time PRs",
+                        // which is a different question from "should volume be coming down".
+                        contextNote = if (
+                            activePeriodization?.blockType?.expectsLowerVolume == true &&
+                            (summary.volumeDeltaKg ?: 0.0) < 0.0
+                        ) "Lower volume = expected here" else null,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -1767,13 +1779,20 @@ fun PostSessionFlashScreen(
                         // Sekundær sammenligning (all-time i non-testing, block i testing)
 // H1-#1 + H2-#5-fallback: divider + forklarende label gør øvelsesreferencerne
 // entydige uden datamodel-ændring; delta får samme chip-form som øvrige kg-deltaer.
-                        if (isNonTestingPhase && summary.topLiftName != null && summary.topLiftDelta != null) {
+                        // The all-time line now tracks the SAME lift as the hero. It used to show
+                        // summary.topLiftName, which the calculator picks as "best gain, else
+                        // largest drop" — so next to a block PR it reliably printed the session's
+                        // worst lift, and read as a contradiction. If the hero has no all-time
+                        // comparison, the line is omitted rather than filled with another lift.
+                        val allTimeForHero = remember(summary, heroName) {
+                            summary.liftDeltas.firstOrNull { it.name == heroName }
+                        }
+                        if (isNonTestingPhase && allTimeForHero != null) {
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = if (summary.topLiftName == heroName) "All-time — same lift"
-                                else "For comparison — different lift",
+                                text = "All-time — same lift",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1784,29 +1803,52 @@ fun PostSessionFlashScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "All-time: ${summary.topLiftName}",
+                                    text = "All-time: ${allTimeForHero.name}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Surface(
-                                    color = if (summary.topLiftDelta > 0.0) SignalGreen.copy(alpha = 0.15f)
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.medium
+                                KgDeltaChip(
+                                    text = "${if (allTimeForHero.deltaKg >= 0.0) "+" else "−"}${
+                                        String.format(Locale.US, "%.1f", kotlin.math.abs(allTimeForHero.deltaKg))
+                                    } KG",
+                                    positive = allTimeForHero.deltaKg > 0.0
+                                )
+                            }
+                        }
+
+                        // The KPI tile counts every block PR; showing only the hero left the rest
+                        // unaccounted for — "Block PRs 3" against a single named lift.
+                        val otherBlockPRs = remember(summary, heroName) {
+                            summary.blockLiftDeltas.filter { it.deltaKg > 0.0 && it.name != heroName }
+                        }
+                        if (isNonTestingPhase && otherBlockPRs.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Also above ${activePeriodization?.blockType?.displayName ?: "block"} best",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            otherBlockPRs.forEach { lift ->
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "${if (summary.topLiftDelta >= 0.0) "+" else "−"}${
-                                            String.format(Locale.US, "%.1f", kotlin.math.abs(summary.topLiftDelta))
-                                        } KG",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = DataFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = if (summary.topLiftDelta > 0.0) SignalGreenOnTint
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        text = lift.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    KgDeltaChip(
+                                        text = "+${String.format(Locale.US, "%.1f", lift.deltaKg)} KG",
+                                        positive = true
                                     )
                                 }
                             }
@@ -2457,7 +2499,7 @@ private fun RpeStatusKpiBlock(
     val statusIcon: ImageVector
     when {
         !hasRpeData || deviation == null -> { statusLabel = "No RPE"; statusIcon = Icons.Default.Remove }
-        kotlin.math.abs(deviation) < 0.001f -> { statusLabel = "On plan"; statusIcon = Icons.Default.GpsFixed }
+        kotlin.math.abs(deviation) < RPE_DEVIATION_DEADBAND -> { statusLabel = "On plan"; statusIcon = Icons.Default.GpsFixed }
         deviation > 0f -> { statusLabel = "Over"; statusIcon = Icons.Default.ArrowUpward }
         else -> { statusLabel = "Under"; statusIcon = Icons.Default.ArrowDownward }
     }
@@ -2492,7 +2534,10 @@ private fun RpeStatusKpiBlock(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text(if (hasRpeData) "$matchPercent% match" else "—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            // "exact" because this counts sets that hit the target RPE to the decimal, which is a
+            // different measure from the average deviation shown above it. Two numbers that both
+            // describe RPE adherence, presented without saying they disagree by construction.
+            Text(if (hasRpeData) "$matchPercent% exact" else "—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
