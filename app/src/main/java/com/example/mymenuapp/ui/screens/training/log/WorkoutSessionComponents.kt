@@ -149,6 +149,9 @@ import com.example.mymenuapp.ui.theme.SignalAmber
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import com.example.mymenuapp.ui.theme.TextBlue
 import kotlinx.coroutines.flow.StateFlow
@@ -1773,7 +1776,7 @@ fun PostSessionFlashScreen(
                             // summary.topLiftDelta here is what made this a nullable-receiver
                             // error, and it would also have re-derived a string that already
                             // exists.
-                            KgDeltaChip(text = deltaText, positive = delta > 0.0)
+                            KgDeltaChip(text = deltaText, role = signalRoleForDelta(delta))
                         }
 
                         // Sekundær sammenligning (all-time i non-testing, block i testing)
@@ -1813,7 +1816,13 @@ fun PostSessionFlashScreen(
                                     text = "${if (allTimeForHero.deltaKg >= 0.0) "+" else "−"}${
                                         String.format(Locale.US, "%.1f", kotlin.math.abs(allTimeForHero.deltaKg))
                                     } KG",
-                                    positive = allTimeForHero.deltaKg > 0.0
+                                    // Not signalRoleForDelta: this block only renders in a
+                                    // non-testing phase, under a caption that has just said
+                                    // drops vs all-time are expected here. Red would contradict
+                                    // the sentence above it. Beating an all-time best is still
+                                    // worth celebrating; falling short of one is not a failure.
+                                    role = if (allTimeForHero.deltaKg > 0.0) SignalRole.SUCCESS
+                                    else SignalRole.NEUTRAL
                                 )
                             }
                         }
@@ -1848,7 +1857,7 @@ fun PostSessionFlashScreen(
                                     )
                                     KgDeltaChip(
                                         text = "+${String.format(Locale.US, "%.1f", lift.deltaKg)} KG",
-                                        positive = true
+                                        role = SignalRole.SUCCESS
                                     )
                                 }
                             }
@@ -2024,14 +2033,13 @@ fun RpePickerRow(
 @Composable
 private fun KgDeltaChip(
     text: String,
-    positive: Boolean,
+    role: SignalRole,
     modifier: Modifier = Modifier
 ) {
+    val palette = signalPalette(role)
     Surface(
-        color = if (positive) SignalGreen.copy(alpha = 0.15f)
-        else MaterialTheme.colorScheme.surfaceVariant,
-        border = if (positive) null
-        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = palette.tint,
+        border = palette.border?.let { BorderStroke(1.dp, it) },
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
     ) {
@@ -2042,8 +2050,7 @@ private fun KgDeltaChip(
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum"
             ),
-            color = if (positive) SignalGreenOnTint
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.onTint,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
@@ -2139,8 +2146,14 @@ private fun KpiBlock(
             // positive = success-tint. Aldrig error-farve for forventede fald.
 if (deltaText != null) {
     Spacer(modifier = Modifier.height(6.dp))
-    KgDeltaChip(text = deltaText, positive = deltaPositive)
-}   
+    // Deliberately NOT signalRoleForDelta: a fall here is usually the block doing its job,
+    // and the comment above has forbidden the error colour for it since this tile was built.
+    // Negative reads neutral, and the caller explains why in deltaCaption / contextNote.
+    KgDeltaChip(
+        text = deltaText,
+        role = if (deltaPositive) SignalRole.SUCCESS else SignalRole.NEUTRAL
+    )
+}
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = deltaCaption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

@@ -11,6 +11,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -388,6 +389,70 @@ val SignalOrangeOnTint: Color
 val SignalRedOnTint: Color
     @Composable
     get() = if (isSystemInDarkTheme()) SignalRedOnTintDark else SignalRedOnTintLight
+
+
+// ═════════════════════════════════════════════════════════════════
+// SEMANTIC ROLES
+// ═════════════════════════════════════════════════════════════════
+//
+// Everything above this line names a colour by how it looks. That left every call site
+// deciding for itself what green meant, and the decision was usually a boolean — which is
+// one state short. `KgDeltaChip(positive = delta > 0.0)` rendered a loss and a dead heat
+// identically, and when the chip was refactored the red branch simply vanished with nothing
+// to catch it: no name in the palette had ever claimed to mean "worse".
+//
+// A role says what a number MEANS. The palette stays where it is; this is the layer that
+// maps meaning onto it. Components take a role, never a colour and never a boolean.
+
+/** What a value signifies, independent of which colour ends up expressing it. */
+enum class SignalRole { SUCCESS, WARNING, DANGER, NEUTRAL }
+
+/** Tint, matched foreground, and border for one role. Border is null where the tint carries it. */
+@Immutable
+data class SignalPalette(val tint: Color, val onTint: Color, val border: Color?)
+
+private const val SIGNAL_TINT_ALPHA = 0.15f
+
+@Composable
+fun signalPalette(role: SignalRole): SignalPalette = when (role) {
+    SignalRole.SUCCESS -> SignalPalette(
+        tint = SignalGreen.copy(alpha = SIGNAL_TINT_ALPHA),
+        onTint = SignalGreenOnTint,
+        border = null
+    )
+    SignalRole.WARNING -> SignalPalette(
+        tint = SignalAmber.copy(alpha = SIGNAL_TINT_ALPHA),
+        onTint = SignalAmberOnTint,
+        border = null
+    )
+    SignalRole.DANGER -> SignalPalette(
+        tint = SignalRed.copy(alpha = SIGNAL_TINT_ALPHA),
+        onTint = SignalRedOnTint,
+        border = null
+    )
+    // Neutral is deliberately not a tint: "no signal" should not compete with the ones that
+    // carry meaning. It gets an outline instead so the chip still reads as a chip.
+    SignalRole.NEUTRAL -> SignalPalette(
+        tint = MaterialTheme.colorScheme.surfaceVariant,
+        onTint = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = MaterialTheme.colorScheme.outlineVariant
+    )
+}
+
+/**
+ * The role a signed number carries.
+ *
+ * [higherIsBetter] exists because the app has both kinds: more kilos on the bar is progress,
+ * a larger form gap is fatigue. Passing the direction at the call site keeps the decision
+ * where the meaning is, instead of leaving each chip to pick a colour.
+ *
+ * Zero is [SignalRole.NEUTRAL], not success — matching a previous best is not beating it.
+ */
+fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRole = when {
+    delta > 0.0 -> if (higherIsBetter) SignalRole.SUCCESS else SignalRole.DANGER
+    delta < 0.0 -> if (higherIsBetter) SignalRole.DANGER else SignalRole.SUCCESS
+    else -> SignalRole.NEUTRAL
+}
 
 
 // ═════════════════════════════════════════════════════════════════
