@@ -300,14 +300,26 @@ fun ProgramBuilderScreen(
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvent.collect { event ->
+            // withRetry was set on both save-failure paths and read by nobody, so the message
+            // said "Check storage and retry" beside no way to retry — leaving the lifter to
+            // find the save button again with unsaved edits still in the builder.
             val result = snackbarHostState.showSnackbar(
                 message = event.message,
-                actionLabel = if (event.withUndo) "UNDO" else null,
-                duration = if (event.withUndo) SnackbarDuration.Long else SnackbarDuration.Short
+                actionLabel = when {
+                    event.retry != null -> "RETRY"
+                    event.withUndo -> "UNDO"
+                    else -> null
+                },
+                duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
+                else SnackbarDuration.Short
             )
-            if (event.withUndo && result == SnackbarResult.ActionPerformed) {
+            if (result == SnackbarResult.ActionPerformed) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                viewModel.undo()
+                when {
+                    event.retry == RetryAction.SAVE -> viewModel.saveProgramFinal()
+                    event.retry == RetryAction.REVERT -> viewModel.undoLastSave()
+                    event.withUndo -> viewModel.undo()
+                }
             }
         }
     }

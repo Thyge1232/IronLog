@@ -45,6 +45,8 @@ data class ExerciseLibraryUiState(
     val groupedExercises: Map<MuscleGroup, List<ExerciseListItem>> = emptyMap(),
     val searchQuery: String = "",
     val isLoading: Boolean = true,
+    /** Set when the library could not be read at all. Distinct from an empty result. */
+    val loadFailed: Boolean = false,
     val filterMuscle: MuscleGroup? = null,
     val filterEquipmentType: EquipmentType? = null,
     val filterFavoritesOnly: Boolean = false,
@@ -69,6 +71,7 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _filterMuscle = MutableStateFlow<MuscleGroup?>(null)
     private val _filterEquipmentType = MutableStateFlow<EquipmentType?>(null)
     private val _filterFavoritesOnly = MutableStateFlow(false)
+    private val _loadFailed = MutableStateFlow(false)
 
     private val _selectionMode = MutableStateFlow(false)
     val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
@@ -98,9 +101,15 @@ class ExerciseLibraryViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             try {
                 _allExercises.value = exerciseRepository.getAllExercisesWithPerformance()
+                _loadFailed.value = false
                 _hasInitialLoadCompleted.value = true
             } catch (e: Exception) {
+                // hasInitialLoadCompleted still flips, so the screen stops waiting — but it has to
+                // be told this was a failure. Without the flag the list is merely empty, and the
+                // screen invites the lifter to recreate a library that is sitting intact in the
+                // database.
                 Log.e("ExerciseLibrary", "Failed to load exercises", e)
+                _loadFailed.value = true
                 _hasInitialLoadCompleted.value = true
             }
         }
@@ -236,8 +245,9 @@ class ExerciseLibraryViewModel @Inject constructor(
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
         baseUiState,
         _favoriteIds,
-        _filterFavoritesOnly
-    ) { base, fav, favOnly ->
+        _filterFavoritesOnly,
+        _loadFailed
+    ) { base, fav, favOnly, loadFailed ->
         var grouped = base.groupedExercises
         if (favOnly) {
             grouped = grouped.mapValues { (_, items) ->
@@ -263,7 +273,8 @@ class ExerciseLibraryViewModel @Inject constructor(
         base.copy(
             groupedExercises = resorted,
             favoriteIds = fav,
-            filterFavoritesOnly = favOnly
+            filterFavoritesOnly = favOnly,
+            loadFailed = loadFailed
         )
     }
         .flowOn(defaultDispatcher)

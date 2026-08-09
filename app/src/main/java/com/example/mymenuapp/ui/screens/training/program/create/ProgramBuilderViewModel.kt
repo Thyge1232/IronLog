@@ -66,10 +66,15 @@ private data class ProgramSnapshot(
     val progressionScheme: String,
     val restDaysPerRotation: Int
 )
+/** Which operation a RETRY action should repeat. A bare Boolean could not say. */
+enum class RetryAction { SAVE, REVERT }
+
 data class BuilderSnackbar(
     val message: String,
     val withUndo: Boolean = false,
-    val withRetry: Boolean = false   // B-11: save-fejl → synlig retry
+    // B-11: save-fejl → synlig retry. Was a Boolean, which named no operation — wiring it to one
+    // fixed method would have been right for the save path and silently wrong for the revert.
+    val retry: RetryAction? = null
 )
 
 // ─── UI STATE ───────────────────────────────────────────────────────────────
@@ -1038,7 +1043,7 @@ class ProgramBuilderViewModel @Inject constructor(
             } catch (e: Exception) {
                 lastSaveSnapshot = null
                 _uiState.update { it.copy(isSaving = false) }
-                _snackbarEvent.emit(BuilderSnackbar("Save failed. Check storage and retry.", withRetry = true))
+                _snackbarEvent.emit(BuilderSnackbar("Save failed. Check storage and retry.", retry = RetryAction.SAVE))
             }
         }
     }
@@ -1047,7 +1052,6 @@ class ProgramBuilderViewModel @Inject constructor(
 // #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
     fun undoLastSave() {
         val snap = lastSaveSnapshot ?: return
-        lastSaveSnapshot = null
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -1059,10 +1063,13 @@ class ProgramBuilderViewModel @Inject constructor(
             }
             try {
                 performSave(isDraft = false)   // NonCancellable DB-write happens inside performSave (P0)
+                // Only now: a snapshot consumed before the write succeeded left RETRY with
+                // nothing to revert to, so the retry it offered returned immediately.
+                lastSaveSnapshot = null
                 _uiState.update { it.copy(isSaving = false, isDirty = false) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, isDirty = true) }
-                _snackbarEvent.emit(BuilderSnackbar("Revert failed. Check storage and retry.", withRetry = true))
+                _snackbarEvent.emit(BuilderSnackbar("Revert failed. Check storage and retry.", retry = RetryAction.REVERT))
             }
         }
     }

@@ -16,7 +16,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-07 | 316 | `./gradlew testDebugUnitTest` | UX-pipeline, Trin B (`61a828d`) — +5 i `TrainingProgramListViewModelTest` |
 | 2026-08-08 | 370 | `./gradlew testDebugUnitTest` | Volumen-sessionen — back-off-optælling, blok-multiplikatorer, hovedløft-prædikat |
 | 2026-08-09 | 375 | `./gradlew testDebugUnitTest` | Post-session-audit — RPE-population, back-off-RPE, varighed |
-| 2026-08-09 | **379** | `./gradlew testDebugUnitTest` | Semantiske farveroller — SignalRole + signalRoleForDelta |
+| 2026-08-09 | 379 | `./gradlew testDebugUnitTest` | Semantiske farveroller — SignalRole + signalRoleForDelta |
+| 2026-08-09 | **380** | `./gradlew testDebugUnitTest` | Error states — retry-identitet i program builderen |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

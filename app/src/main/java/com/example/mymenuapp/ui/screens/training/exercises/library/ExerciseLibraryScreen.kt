@@ -72,6 +72,7 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.FitnessCenter
 import com.example.mymenuapp.ui.components.EmptyStateCompact
@@ -89,6 +90,7 @@ import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -330,6 +332,19 @@ fun ExerciseLibraryScreen(
             // it opened, and again on every keystroke.
             if (uiState.isLoading) {
                 ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
+            } else if (uiState.loadFailed) {
+                // Before this branch existed, a failed read fell through to the empty state and
+                // told the lifter to create their first exercise — while their library sat intact
+                // in the database. An absence and a failure are not the same screen.
+                EmptyStateCompact(
+                    title = "Could not load exercises",
+                    subtitle = "Your library is still saved. Try again.",
+                    icon = Icons.Default.ErrorOutline,
+                    role = SignalRole.DANGER,
+                    actionLabel = "Try again",
+                    onAction = { viewModel.loadExercises() },
+                    modifier = Modifier.align(Alignment.Center)
+                )
             } else if (uiState.groupedExercises.isEmpty()) {
                 // "No exercises found" covered two states that need opposite responses. With a
                 // muscle, equipment or favourites chip active — or a query typed — the library is

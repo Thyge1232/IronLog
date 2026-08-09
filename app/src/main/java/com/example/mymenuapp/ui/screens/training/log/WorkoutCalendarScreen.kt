@@ -173,6 +173,16 @@ fun WorkoutCalendarScreen(
         viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
+    // dbSyncError has been emitted since the write queue was built and collected by nobody. The
+    // queue carries set toggles — the most frequent write in the app — and on failure it rolls the
+    // page cache back, so a set the lifter had ticked silently un-ticked itself. Long duration:
+    // this says work was NOT saved, and it must outlast a glance.
+    LaunchedEffect(Unit) {
+        viewModel.dbSyncError.collect { msg ->
+            snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.setDeletedEvent.collect {
             val result = snackbarHostState.showSnackbar(

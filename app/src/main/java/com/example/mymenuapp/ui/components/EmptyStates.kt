@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.signalPalette
 
 /**
  * An empty state for a sheet, picker or list — anywhere too small for the full-screen
@@ -40,7 +42,14 @@ fun EmptyStateCompact(
     subtitle: String? = null,
     icon: ImageVector? = null,
     actionLabel: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    /**
+     * Colours the icon. Nothing here is empty *and* wrong at the same time, so one component
+     * serves both: a failure differs from an absence by its glyph, its wording and its tint, not
+     * by needing a second layout. Pass [SignalRole.DANGER] when the list is blank because
+     * something broke rather than because there is nothing to show.
+     */
+    role: SignalRole = SignalRole.NEUTRAL
 ) {
     Column(
         modifier = modifier
@@ -55,7 +64,9 @@ fun EmptyStateCompact(
                 // Null: the title beside it already carries the meaning, and a screen reader
                 // announcing the glyph as well would say the same thing twice.
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = if (role == SignalRole.NEUTRAL)
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                else signalPalette(role).base,
                 modifier = Modifier.size(32.dp)
             )
             Spacer(Modifier.height(8.dp))

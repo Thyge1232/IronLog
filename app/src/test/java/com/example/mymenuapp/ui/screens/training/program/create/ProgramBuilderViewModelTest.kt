@@ -17,6 +17,8 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -320,6 +322,24 @@ class ProgramBuilderViewModelTest {
         viewModel.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 2)
 
         assertEquals("5", setsOfFirstSlot())
+    }
+
+    // ── a failed save offers a retry that knows what to repeat ──────
+
+    @Test
+    fun `a failed save asks to retry the save, not something else`() = runTest(testDispatcher) {
+        // withRetry used to be a bare Boolean. Wiring it to one fixed method would have been
+        // right for this path and silently wrong for the revert, which needs its own.
+        coEvery { programRepository.saveFullProgram(any(), any()) } throws IllegalStateException("disk full")
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+
+        viewModel.saveProgramFinal()
+
+        assertEquals(RetryAction.SAVE, events.last().retry)
     }
 
     // ── reset ───────────────────────────────────────────────────────
