@@ -173,7 +173,12 @@ they do not prove the full app (resources, manifest, packaging) still builds.
     `FormGapCalculator` take `today` as a parameter so this edge can be asserted in a
     test instead of being inferred from a screenshot.
 
-## Current test coverage (370 tests)
+## Current test coverage
+
+The **count** lives in `docs/baseline.md`, not here — that file exists precisely so the
+number is looked up rather than remembered, and keeping it in two places defeats it. It
+was carried in this heading for a while and went stale in `docs/baseline.md` as a direct
+result. Update `docs/baseline.md` in the same commit that changes the number.
 
 - **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
   app). Includes `TimerManager`, and the three analytics chart engines
@@ -301,6 +306,18 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     and `scaleAccessorySets` floors at one. Correct by coincidence, and it would have
     broken the first time a main lift carried two programmed sets. The durable signal was
     `progression_preset`, which block changes never rewrite.
+
+25. **Do not use the `commit-commands` plugin's `/commit` or `/commit-push-pr` in this
+    repo.** `/commit` loads `git diff HEAD` — everything dirty, staged or not — and asks
+    for "a single git commit" with no notion of scoping to particular files. That is
+    rule 18's incident as a command. It also ends with "Do not send any other text or
+    messages besides these tool calls", which writes the `git diff --cached --name-status`
+    check out of the loop entirely.
+
+    `/commit-push-pr` is the same hazard with rule 19's blast radius: a push on a shared
+    branch publishes the other agent's commits too.
+
+    Commit by hand here, with explicit paths.
 
 ## UX pipeline
 
