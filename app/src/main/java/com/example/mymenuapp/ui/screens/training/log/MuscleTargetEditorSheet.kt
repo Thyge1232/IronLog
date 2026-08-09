@@ -122,7 +122,11 @@ fun MuscleTargetEditorSheet(
                     // muscle bar moved onto rotations: it now scales this weekly figure again,
                     // onto however many days the rotation runs. Say both steps rather than
                     // naming a number the bar no longer prints.
-                    Text("The stepper sets each muscle's weekly baseline. The active block scales it to the → number. The volume bar and the analytics heatmap then scale that onto your rotation, so a longer rotation shows a proportionally higher target. Toggle the eye to show or hide a muscle on the bar.",
+                    // Kept short but not silent: the → is the one thing here that cannot be
+                    // worked out from the controls, because it folds in both the block
+                    // multiplier and the rotation length. The rest — what a stepper does, what
+                    // an eye icon does — the controls say themselves.
+                    Text("Weekly baseline. The → is this block's target across your rotation.",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (activeBlock != null) {
                         Text("Block: ${activeBlock.displayName}",

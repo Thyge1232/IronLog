@@ -2197,7 +2197,8 @@ private fun AutoSyncSettingsSheet(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "When on, finishing a workout writes each exercise's progressed weight back into this program's plan, so the next session starts where the last one left off. When off, the plan keeps the weights you set in the table.",
+                // The "when off" half is the toggle's other position and needs no sentence.
+                text = "Writes progressed weights back into the plan after each session.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -2511,9 +2512,11 @@ private fun PlannedVolumeSheet(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "What this program delivers per muscle if you run every day once. " +
-                        "Targets are your weekly goals scaled onto this rotation, so these " +
-                        "numbers line up with the muscle bar and the analytics heatmap.",
+                // First sentence dropped: the header already says "Per program round · 5
+                // training days · 63 sets". The second stays in short form, because a target
+                // that has been scaled onto the rotation is the one number here that will not
+                // match what the lifter typed into the weekly editor.
+                text = "Targets scaled onto your rotation, so they match the muscle bar.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

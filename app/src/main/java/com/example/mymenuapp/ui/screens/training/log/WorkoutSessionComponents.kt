@@ -1709,7 +1709,14 @@ fun PostSessionFlashScreen(
                     if (isNonTestingPhase) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${activePeriodization?.blockType?.displayName ?: "This phase"} prioritises intensity over top weight — drops vs all-time are expected. This block's best is the fair comparison.",
+                            // Was: "<Block> prioritises intensity over top weight — drops vs
+                            // all-time are expected." That renders in Accumulation too, where it
+                            // is simply false: Accumulation is the volume block, RPE 7.0-8.0 with
+                            // the multiplier climbing to 1.50. Interpolating a block name into a
+                            // claim that only holds for one block made the app assert something
+                            // untrue about the lifter's own programme. The short version states
+                            // the operative fact and claims nothing about why.
+                            text = "Block best is the fair comparison here.",
                             style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1943,7 +1950,7 @@ fun PostSessionFlashScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "This session isn't part of a program, so there is no week to advance. Start or assign a program from the Programs tab to track periodization here.",
+                            "Not part of a program — no week to advance.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1966,7 +1973,10 @@ fun PostSessionFlashScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Program progress advances from today's workout. Completed sessions on past dates are kept as history and cannot move the program marker.",
+                            // NOT "read-only", which the draft proposed and which is false — a
+                            // finished session can still be edited, behind its own confirm
+                            // dialog. What a past date cannot do is move the program marker.
+                            "Past session — the program marker only moves for today.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
