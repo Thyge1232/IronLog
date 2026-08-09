@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
@@ -136,7 +136,7 @@ fun QuickExercisePickerSheet(
                         )
                     }
                 }
-                OutlinedTextField(
+                IronLogTextField(
                     value = localQuery,
                     onValueChange = { newQuery ->
                         localQuery = newQuery
@@ -155,7 +155,6 @@ fun QuickExercisePickerSheet(
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp)

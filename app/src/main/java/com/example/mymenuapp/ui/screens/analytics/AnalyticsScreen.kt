@@ -45,7 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -86,6 +85,7 @@ import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
@@ -1580,7 +1580,7 @@ private fun AnalyticsExercisePickerSheet(
                 )
             }
 
-            OutlinedTextField(
+            IronLogTextField(
                 value = searchQuery, onValueChange = { searchQuery = it },
                 placeholder = { Text("Search exercises...") }, singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, null) },

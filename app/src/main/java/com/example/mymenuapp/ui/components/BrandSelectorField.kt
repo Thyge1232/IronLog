@@ -25,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,7 +86,7 @@ internal fun BrandSelectorField(
         onExpandedChange = { want -> if (want) requestOpen() else closeAll() },
         modifier = modifier
     ) {
-        OutlinedTextField(
+        IronLogTextField(
             value = selectedBrand ?: "",
             onValueChange = {},
             readOnly = true,
@@ -153,7 +152,7 @@ internal fun BrandSelectorField(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                OutlinedTextField(
+                IronLogTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Search brands...") },

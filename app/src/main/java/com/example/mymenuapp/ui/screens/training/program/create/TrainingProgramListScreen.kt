@@ -34,7 +34,6 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -69,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
@@ -536,7 +536,7 @@ private fun RenameProgramDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rename Program", fontWeight = FontWeight.Bold) },
         text = {
-            OutlinedTextField(
+            IronLogTextField(
                 value = fieldValue,
                 onValueChange = { fieldValue = it },
                 // Et programnavn er én linje; Done frem for et newline, så

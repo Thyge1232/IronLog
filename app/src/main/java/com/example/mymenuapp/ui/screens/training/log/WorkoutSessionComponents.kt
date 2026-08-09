@@ -70,7 +70,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -120,6 +119,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
@@ -1012,14 +1012,14 @@ fun ExerciseNotesSheet(
                 .fillMaxWidth()
                 .heightIn(min = 160.dp)) {
                 when (selectedTab) {
-                    0 -> OutlinedTextField(
+                    0 -> IronLogTextField(
                         value = notesText,
                         onValueChange = { notesText = it },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 4,
                         maxLines = 6,
-                        placeholder = { Text("e.g. slow tempo, seat height 4, pause at bottom") },
-                        shape = MaterialTheme.shapes.medium
+                        singleLine = false,
+                        placeholder = { Text("e.g. slow tempo, seat height 4, pause at bottom") }
                     )
 
                     1 -> when {
