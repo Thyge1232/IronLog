@@ -87,7 +87,7 @@ fun CopyHistoryBottomSheet(
                 }
             }
             Text(
-                text = "Select a previous workout",
+                text = "Copy from",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)

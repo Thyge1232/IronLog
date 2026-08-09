@@ -367,7 +367,7 @@ fun ProgramBuilderScreen(
         AlertDialog(
             onDismissRequest = { showActiveSaveConfirm = false },
             title = { Text("Save changes to active program?", fontWeight = FontWeight.Bold) },
-            text = { Text("These targets feed your upcoming sessions this week. Sets you have already logged are not changed.") },
+            text = { Text("Logged sets are not changed.") },
             confirmButton = {
                 TextButton(onClick = {
                     showActiveSaveConfirm = false
@@ -1752,7 +1752,7 @@ private fun ProgressionStrategySheet(
                 }
             }
             Text(
-                "Controls how target RPE, backoffs, and automated weight adjustments are calculated for this exercise.",
+                "Sets target RPE, back-offs and weight progression.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -2017,7 +2017,7 @@ fun ProgramPeriodizationSheet(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "RPE-based progression drives every preset. Per-exercise overrides live in each row's menu.",
+                    "Override per exercise in its row menu.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2220,36 +2220,6 @@ private fun AutoSyncSettingsSheet(
                 Switch(checked = enabled, onCheckedChange = onToggle)
             }
             Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun ActiveProgramBanner(onViewLog: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenPadding, vertical = 4.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.Info,
-                null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "You're editing the active program. Changes affect upcoming sessions this week — logged sets are never changed.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onViewLog) { Text("VIEW LOG", fontWeight = FontWeight.Bold) }
         }
     }
 }

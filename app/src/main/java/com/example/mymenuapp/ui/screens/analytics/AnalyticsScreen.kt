@@ -483,12 +483,8 @@ private fun StrengthCard(
                 text = "Estimated 1RM (kg)",
                 style = MaterialTheme.typography.titleMedium
             )
-                Text(
-                    text = "Dots = e1RM per session · solid line = smoothed trend · dashed green = heaviest lifted",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
+            // Subtitle removed: it named the dots, the trend line and the PR line, all three of
+            // which the legend below the chart already names with their own colours and dashes.
             // Distance to PR: the one number on this screen that is motivating rather than
             // diagnostic. Both halves are already in uiState — the PR line is drawn from
             // historicalPR and latestOneRM is the right end of the same scatter — so this
@@ -968,8 +964,7 @@ private fun ReadinessCard(
         Column(Modifier.padding(16.dp)) {
             Text(text = "Reported Readiness", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "What you logged after each session · higher = worse · " +
-                        "sleep and stress are 1–5, shown doubled",
+                text = "Higher = worse · sleep and stress are 1–5, shown doubled",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)

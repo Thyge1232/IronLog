@@ -2260,7 +2260,7 @@ fun PostWorkoutSurveyDialog(
             // bodyMedium = Inter prose (K13); Column already verticalScrolls so
             // the extra line never pushes SAVE/CANCEL off-screen.
             Text(
-                text = "Calibrates your recovery trend and RPE suggestions.",
+                text = "Feeds recovery trends and RPE suggestions.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)

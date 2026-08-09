@@ -428,11 +428,6 @@ fun ExerciseLibraryScreen(
                         )
                     }
                 }
-                Text(
-                    text = "Tap a muscle group to filter the library.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
@@ -575,12 +570,6 @@ private fun BrandPickerBottomSheet(
                     )
                 }
             }
-            Text(
-                text = "Choose a brand to open it:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 group.variants.forEach { variant ->
                     val brandName = variant.exercise.brand?.ifBlank { "Standard / Custom" } ?: "Standard / Custom"
