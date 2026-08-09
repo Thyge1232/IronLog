@@ -72,6 +72,7 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
@@ -319,7 +320,14 @@ fun ExerciseLibraryScreen(
                 )
             }
 
-            if (uiState.groupedExercises.isEmpty()) {
+            // isLoading was computed in the ViewModel and never read here, so an empty list was
+            // reported as "No exercises found" whether or not the search had finished. The search
+            // pipeline runs through debounce(300), which delays even the first emission — so the
+            // library asserted it had nothing for at least three tenths of a second, every time
+            // it opened, and again on every keystroke.
+            if (uiState.isLoading) {
+                ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
+            } else if (uiState.groupedExercises.isEmpty()) {
                 Text(
                     "No exercises found",
                     modifier = Modifier.align(Alignment.Center),
