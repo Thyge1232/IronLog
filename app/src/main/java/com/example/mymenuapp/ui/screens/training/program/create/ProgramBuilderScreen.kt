@@ -160,13 +160,9 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalAmber
-import com.example.mymenuapp.ui.theme.SignalAmberOnTint
-import com.example.mymenuapp.ui.theme.SignalGreen
-import com.example.mymenuapp.ui.theme.SignalOrange
-import com.example.mymenuapp.ui.theme.SignalOrangeOnTint
-import com.example.mymenuapp.ui.theme.SignalRed
-import com.example.mymenuapp.ui.theme.SignalYellow
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.volumeRampColor
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
@@ -815,14 +811,14 @@ fun ProgramBuilderScreen(
                             Icon(
                                 imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint,
+                                tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = volumeSummary.teaser,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint,
+                                color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -2001,7 +1997,7 @@ fun ProgramPeriodizationSheet(
                 Text(
                     "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = SignalOrangeOnTint,
+                    color = signalPalette(SignalRole.WARNING).onTint,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                 )
             }
@@ -2278,7 +2274,7 @@ private fun stackRoundWarning(
 @Composable
 private fun StackRoundChip(label: String) {
     Surface(
-        color = SignalAmber.copy(alpha = 0.12f),
+        color = signalPalette(SignalRole.WARNING).tint,
         shape = RoundedCornerShape(50),
         modifier = Modifier.padding(top = 2.dp)
     ) {
@@ -2289,7 +2285,7 @@ private fun StackRoundChip(label: String) {
             Icon(
                 Icons.Default.Warning,
                 null,
-                tint = SignalAmberOnTint,
+                tint = signalPalette(SignalRole.WARNING).onTint,
                 modifier = Modifier.size(12.dp)
             )
             Spacer(Modifier.width(3.dp))
@@ -2297,7 +2293,7 @@ private fun StackRoundChip(label: String) {
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = SignalAmberOnTint,
+                color = signalPalette(SignalRole.WARNING).onTint,
                 maxLines = 1
             )
         }
@@ -2476,12 +2472,7 @@ private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
 }
 
 @Composable
-private fun volumeBarColor(progress: Float): Color = when {
-    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-    progress > 1.3f -> SignalOrange
-    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
-    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
-}
+private fun volumeBarColor(progress: Float): Color = volumeRampColor(progress)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2561,7 +2552,7 @@ private fun PlannedVolumeSheet(
 private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
     val onTarget = row.status == VolumeRowStatus.ON_TARGET
     val notTrained = row.status == VolumeRowStatus.NOT_TRAINED
-    val tierColor = if (onTarget) MaterialTheme.colorScheme.onSurfaceVariant else SignalAmberOnTint
+    val tierColor = if (onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint
     val tierIcon = if (onTarget) Icons.Default.Check else Icons.Default.Warning
     val tierText = when (row.status) {
         VolumeRowStatus.ON_TARGET -> "On target"

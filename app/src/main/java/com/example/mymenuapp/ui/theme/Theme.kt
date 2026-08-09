@@ -15,6 +15,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.R
 
 
@@ -407,36 +409,80 @@ val SignalRedOnTint: Color
 /** What a value signifies, independent of which colour ends up expressing it. */
 enum class SignalRole { SUCCESS, WARNING, DANGER, NEUTRAL }
 
-/** Tint, matched foreground, and border for one role. Border is null where the tint carries it. */
+/**
+ * The three colours a role needs, plus an optional outline.
+ *
+ * [base] is the raw signal, for borders, icons and full-strength marks. [tint] is that colour at
+ * the standard container alpha — both forms are here because the app already used both, at two
+ * different alphas, decided per call site.
+ */
 @Immutable
-data class SignalPalette(val tint: Color, val onTint: Color, val border: Color?)
+data class SignalPalette(
+    val base: Color,
+    val tint: Color,
+    val onTint: Color,
+    val border: Color?
+)
 
-private const val SIGNAL_TINT_ALPHA = 0.15f
+/** One alpha for every container tint. Analytics used 0.12 and the delta chips 0.15. */
+private const val SIGNAL_TINT_ALPHA = 0.12f
 
 @Composable
 fun signalPalette(role: SignalRole): SignalPalette = when (role) {
-    SignalRole.SUCCESS -> SignalPalette(
-        tint = SignalGreen.copy(alpha = SIGNAL_TINT_ALPHA),
-        onTint = SignalGreenOnTint,
-        border = null
-    )
-    SignalRole.WARNING -> SignalPalette(
-        tint = SignalAmber.copy(alpha = SIGNAL_TINT_ALPHA),
-        onTint = SignalAmberOnTint,
-        border = null
-    )
-    SignalRole.DANGER -> SignalPalette(
-        tint = SignalRed.copy(alpha = SIGNAL_TINT_ALPHA),
-        onTint = SignalRedOnTint,
-        border = null
-    )
+    SignalRole.SUCCESS -> SignalGreen.let {
+        SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalGreenOnTint, null)
+    }
+    // Amber, not orange. Both were in use for this meaning — orange in analytics, amber in the
+    // log and the builder — and orange is also the stress series on the readiness chart, which
+    // the theme's own K12 note says a status colour must never be. Amber takes the role; orange
+    // keeps the chart and stops being a status colour at all.
+    SignalRole.WARNING -> SignalAmber.let {
+        SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalAmberOnTint, null)
+    }
+    // colorScheme.error rather than SignalRed: it resolves to SignalRed in light and to the
+    // lighter SignalRedDark in dark, where full-strength red on a near-black surface is harsh.
+    SignalRole.DANGER -> MaterialTheme.colorScheme.error.let {
+        SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalRedOnTint, null)
+    }
     // Neutral is deliberately not a tint: "no signal" should not compete with the ones that
     // carry meaning. It gets an outline instead so the chip still reads as a chip.
     SignalRole.NEUTRAL -> SignalPalette(
+        base = MaterialTheme.colorScheme.onSurfaceVariant,
         tint = MaterialTheme.colorScheme.surfaceVariant,
         onTint = MaterialTheme.colorScheme.onSurfaceVariant,
         border = MaterialTheme.colorScheme.outlineVariant
     )
+}
+
+/**
+ * The readiness verdict's tone is the same idea arrived at from the domain side. Mapping it here
+ * keeps one set of colours rather than the two that had drifted apart.
+ */
+/**
+ * Colour for a volume bar at [progress] of its target, where 1.0 is on target.
+ *
+ * Deliberately not a [SignalRole]: this is a continuous ramp, not a discrete status. Red, yellow,
+ * green and orange are stops on one scale from untrained to past target, and two of them are only
+ * ever seen interpolated. Forcing it onto roles would also collapse the separation the bar depends
+ * on — WARNING is amber, a few degrees from the yellow in the middle of the ramp, so "over target"
+ * would read as "nearly there".
+ *
+ * Lives here because the logging screen's muscle bar and the builder's volume bar had a copy each,
+ * identical down to the thresholds, in two files that no longer change together.
+ */
+@Composable
+fun volumeRampColor(progress: Float): Color = when {
+    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    progress > 1.3f -> SignalOrange
+    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
+    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
+}
+
+fun ReadinessTone.toSignalRole(): SignalRole = when (this) {
+    ReadinessTone.ERROR -> SignalRole.DANGER
+    ReadinessTone.WARN -> SignalRole.WARNING
+    ReadinessTone.GOOD -> SignalRole.SUCCESS
+    ReadinessTone.NEUTRAL -> SignalRole.NEUTRAL
 }
 
 /**

@@ -145,14 +145,10 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalAmber
-import com.example.mymenuapp.ui.theme.SignalAmberOnTint
-import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
-import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import com.example.mymenuapp.ui.theme.TextBlue
 import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
@@ -855,7 +851,7 @@ fun UnifiedSetRow(
                         isCompleted -> Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = "Logged",
-                            tint = SignalGreen,
+                            tint = signalPalette(SignalRole.SUCCESS).base,
                             modifier = Modifier.size(24.dp)
                         )
                         // #6 (owner-spec): den NÆSTE handling er skærmens eneste
@@ -1486,7 +1482,7 @@ fun EmptyStateLayout(
 
 
 // #15: PR = celebration, not a "selected/clickable" state. Neutral body + 2dp green
-// border + trophy glyph (K12). Border + icon use SignalGreenOnTint (AA both themes);
+// border + trophy glyph (K12). Border + icon take SignalRole.SUCCESS (AA both themes);
 // text stays onSurface so nothing drops below 4.5:1.
 
 
@@ -1760,7 +1756,7 @@ fun PostSessionFlashScreen(
                                     text = selectionReason,
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (delta > 0.0 && isNonTestingPhase) SignalGreenOnTint
+                                    color = if (delta > 0.0 && isNonTestingPhase) signalPalette(SignalRole.SUCCESS).onTint
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(heroName, style = MaterialTheme.typography.titleMedium,
@@ -2062,8 +2058,8 @@ private fun formatTonnage(v: Double): String =
 
 // #15: PR = celebration (green border + trophy), not M3 "selected" fill.
 // #15: a PR is a CELEBRATION, not a "selected/clickable" state. Neutral body + 2dp green
-// border + trophy glyph (K12: green = PR/positive). Border + icon use SignalGreenOnTint
-// (AA on surfaceVariant both themes); text stays onSurface. Footnote maxLines = 3 so the
+// border + trophy glyph (K12: green = PR/positive). Border and icon take SignalRole.SUCCESS,
+// whose onTint is AA on surfaceVariant in both themes; text stays onSurface. Footnote maxLines = 3 so the
 // #19 caution suffix (" · shorter session") wraps without clipping.
 @Composable
 private fun KpiBlock(
@@ -2080,7 +2076,7 @@ private fun KpiBlock(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = if (highlight) SignalGreen.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (highlight) signalPalette(SignalRole.SUCCESS).tint else MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(width = if (emphasis) 2.dp else 1.dp, color = CardHairline),
         modifier = modifier
@@ -2099,7 +2095,7 @@ private fun KpiBlock(
                     Icon(
                         imageVector = Icons.Default.EmojiEvents,
                         contentDescription = null,
-                        tint = SignalGreenOnTint,
+                        tint = signalPalette(SignalRole.SUCCESS).onTint,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -2107,7 +2103,7 @@ private fun KpiBlock(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium, // H2-#3: min 12sp
-                    color = if (highlight) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (highlight) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     maxLines = 1
@@ -2135,7 +2131,7 @@ private fun KpiBlock(
                         text = unit,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (highlight) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (highlight) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
@@ -2372,12 +2368,12 @@ fun <T> SegmentedGridRow(
                 val isCritical = criticalCondition(option)
 
                 val bgColor = when {
-                    isSelected && isCritical -> SignalAmber.copy(alpha = 0.15f)
+                    isSelected && isCritical -> signalPalette(SignalRole.WARNING).tint
                     isSelected -> MaterialTheme.colorScheme.primaryContainer
                     else -> Color.Transparent
                 }
                 val textColor = when {
-                    isSelected && isCritical -> SignalAmberOnTint; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Box(
                     modifier = Modifier
@@ -2428,12 +2424,12 @@ fun <T> SegmentedGridRow(
                         val isSelected = selectedValue == option
                         val isCritical = criticalCondition(option)
                         val bgColor = when {
-                            isSelected && isCritical -> SignalAmber.copy(alpha = 0.15f)
+                            isSelected && isCritical -> signalPalette(SignalRole.WARNING).tint
                             isSelected -> MaterialTheme.colorScheme.primaryContainer
                             else -> Color.Transparent
                         }
                         val textColor = when {
-                            isSelected && isCritical -> SignalAmberOnTint; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Box(
                             modifier = Modifier

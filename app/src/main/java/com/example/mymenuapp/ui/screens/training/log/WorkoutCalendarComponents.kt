@@ -48,10 +48,7 @@ import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeE
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalGreen
-import com.example.mymenuapp.ui.theme.SignalOrange
-import com.example.mymenuapp.ui.theme.SignalRed
-import com.example.mymenuapp.ui.theme.SignalYellow
+import com.example.mymenuapp.ui.theme.volumeRampColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
@@ -158,12 +155,9 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
                 val done = vol.hardSetsDone
                 val progress = if (target > 0) done.toFloat() / target else 0f
 
-                val color = when {
-                    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    progress > 1.3f -> SignalOrange
-                    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
-                    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
-                }
+                // Shared with the builder's volume bar, which had an identical copy. See
+                // volumeRampColor for why this is a ramp and not a SignalRole.
+                val color = volumeRampColor(progress)
 
                 val code = muscleShortCode(vol.muscleGroup)
                 val label = if (target > 0) "$code $done/$target" else code

@@ -100,12 +100,10 @@ import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
-import com.example.mymenuapp.ui.theme.SignalAmber
-import com.example.mymenuapp.ui.theme.SignalGreen
-import com.example.mymenuapp.ui.theme.SignalGreenOnTint
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.toSignalRole
 import com.example.mymenuapp.ui.theme.SignalOrange
-import com.example.mymenuapp.ui.theme.SignalOrangeOnTint
-import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
@@ -508,7 +506,7 @@ private fun StrengthCard(
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (atPr) SignalGreen else MaterialTheme.colorScheme.onSurface,
+                    color = if (atPr) signalPalette(SignalRole.SUCCESS).base else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
@@ -525,7 +523,7 @@ private fun StrengthCard(
                 LegendItem(color = ChartLine, text = "EMA Trend", style = LegendStyle.SolidLine)
                 if (pr != null && pr > 0.0) {
                     LegendItem(
-                        color = SignalGreen,
+                        color = signalPalette(SignalRole.SUCCESS).base,
                         text = "Lifted PR",
                         style = LegendStyle.DashedLine
                     )
@@ -557,7 +555,9 @@ private fun StrengthCard(
                             LineCartesianLayer.rememberLine(
                                 fill = LineCartesianLayer.LineFill.single(
                                     fill(
-                                        SignalGreen.copy(
+                                        // Must stay the legend's colour; going through the role
+                                        // is what guarantees the two cannot drift apart.
+                                        signalPalette(SignalRole.SUCCESS).base.copy(
                                             alpha = 0.6f
                                         )
                                     )
@@ -916,6 +916,9 @@ private fun ReadinessCard(
     )
 
     val fatigueColor = ChartLine
+    // Orange is a data-series colour and nothing else now. It used to double as the readiness
+    // warning tint, which is exactly what the theme's K12 note forbids: a chart line the same
+    // hue as a status badge reads as an alarm. WARNING is amber; orange belongs to this series.
     val stressColor = SignalOrange
     val sleepColor = ChartSleep
     val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
@@ -1274,16 +1277,19 @@ private fun MuscleHeatmapSection(
 
 @Composable
 private fun kpiDeltaColor(delta: Float, tone: ReadinessTone): Color {
-    val green = SignalGreen
-    val red = MaterialTheme.colorScheme.error
-    val amber = SignalOrange
-    val neutral = MaterialTheme.colorScheme.onSurface
-    return when {
-        delta > 0f && tone != ReadinessTone.ERROR -> green
-        delta < 0f && tone == ReadinessTone.ERROR -> red
-        delta < 0f && tone == ReadinessTone.WARN -> amber
-        else -> neutral
+    // A third role-resolver, written before there was a shared one. The decision it makes is
+    // the interesting part; the colours now come from the same place as everywhere else.
+    val role = when {
+        delta > 0f && tone != ReadinessTone.ERROR -> SignalRole.SUCCESS
+        delta < 0f && tone == ReadinessTone.ERROR -> SignalRole.DANGER
+        delta < 0f && tone == ReadinessTone.WARN -> SignalRole.WARNING
+        else -> SignalRole.NEUTRAL
     }
+    // Deliberate exception: an unsignalled KPI value keeps full-strength onSurface rather than
+    // the palette's dimmer neutral. This is the tile's headline number, and legibility of a
+    // figure the lifter reads first outranks palette purity.
+    return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
+    else signalPalette(role).base
 }
 @Composable
 private fun CoachCornerCard(
@@ -1293,20 +1299,12 @@ private fun CoachCornerCard(
     periodLabel: String,
     modifier: Modifier = Modifier
 ) {
-    // tone -> raw container tint (K12: container tints stay raw signal)
-    val tint = when (verdict.tone) {
-        ReadinessTone.ERROR -> MaterialTheme.colorScheme.error
-        ReadinessTone.WARN -> SignalOrange
-        ReadinessTone.GOOD -> SignalGreen
-        ReadinessTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    // tone -> on-tint foreground (AA on the 12% tint)
-    val onTint = when (verdict.tone) {
-        ReadinessTone.ERROR -> SignalRedOnTint
-        ReadinessTone.WARN -> SignalOrangeOnTint
-        ReadinessTone.GOOD -> SignalGreenOnTint
-        ReadinessTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    // The verdict's tone is the domain's name for the same idea the theme calls a role. Mapping
+    // it keeps one set of colours: this screen used to pick its own, and had drifted to orange
+    // for a warning while the log and the builder used amber.
+    val verdictPalette = signalPalette(verdict.tone.toSignalRole())
+    val tint = verdictPalette.base
+    val onTint = verdictPalette.onTint
     val verdictIcon = when (verdict.icon) {
         ReadinessIcon.TREND_UP -> Icons.AutoMirrored.Filled.TrendingUp
         ReadinessIcon.TREND_DOWN -> Icons.AutoMirrored.Filled.TrendingDown
@@ -1316,8 +1314,9 @@ private fun CoachCornerCard(
     // Recovery channel overrides the strip only when fatigue is critical.
     val highFatigue =
         kpiData.formGapReliable && kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT
-    val stripTint = if (highFatigue) SignalOrange else tint
-    val stripFg = if (highFatigue) SignalOrangeOnTint else onTint
+    val fatiguePalette = signalPalette(SignalRole.WARNING)
+    val stripTint = if (highFatigue) fatiguePalette.base else tint
+    val stripFg = if (highFatigue) fatiguePalette.onTint else onTint
     val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
     // Threshold interpolated, not spelled out — the string used to hardcode "7%" beside a
     // constant that could move without it.
@@ -1438,12 +1437,17 @@ private fun CoachCornerCard(
                     // Was "vs trend" — left behind when the gap moved from an EMA deviation to
                     // an acute-vs-chronic comparison.
                     sublabel = "latest · vs baseline",
+                    // Warning at both thresholds, not danger: the readiness strip calls the same
+                    // HIGH_GAP_PERCENT crossing "monitor recovery", and two tiles describing one
+                    // number must not disagree about how alarmed to be. The milder level keeps
+                    // its dimmed variant.
                     color = when {
-                        !kpiData.formGapReliable -> MaterialTheme.colorScheme.onSurfaceVariant
-                        kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT -> SignalOrange
+                        !kpiData.formGapReliable -> signalPalette(SignalRole.NEUTRAL).base
+                        kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT ->
+                            signalPalette(SignalRole.WARNING).base
                         kpiData.fatiguePercent > FormGapCalculator.NOTABLE_GAP_PERCENT ->
-                            SignalOrange.copy(alpha = 0.7f)
-                        else -> SignalGreen
+                            signalPalette(SignalRole.WARNING).base.copy(alpha = 0.7f)
+                        else -> signalPalette(SignalRole.SUCCESS).base
                     }
                 )
             }

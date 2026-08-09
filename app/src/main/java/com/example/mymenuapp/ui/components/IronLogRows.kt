@@ -62,7 +62,8 @@ import com.example.mymenuapp.ui.theme.AccentBarWidth
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SignalGreenOnTint
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.TextBlue
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
@@ -483,7 +484,7 @@ internal fun RowProgressBadge(done: Int, total: Int) {
                 Icon(
                     imageVector = statusIcon,
                     contentDescription = null,
-                    tint = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.primary,
+                    tint = if (allDone) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(if (allDone) 14.dp else 10.dp)
                 )
                 Spacer(Modifier.width(3.dp))
@@ -492,7 +493,7 @@ internal fun RowProgressBadge(done: Int, total: Int) {
                 text = "$done/$total",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (allDone) SignalGreenOnTint else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (allDone) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
