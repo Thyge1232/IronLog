@@ -686,7 +686,12 @@ fun ProgramRow(
                     // background — primary på den flade er for svag. Fuld
                     // onPrimaryContainer + primary-kant løfter kontrasten uden at
                     // introducere en ny hue.
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    //
+                    // UI2-#15: contentColor-overstyringen er væk, fordi
+                    // onPrimaryContainer nu ER defaulten — den halvdel af
+                    // begrundelsen gælder hver eneste sekundærknap, ikke kun
+                    // denne. Kun kanten er stadig emfase: fuld primary mod
+                    // defaultens 0,7 alfa (5,17:1 mod 3,10:1 i light).
                     borderColor = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.width(8.dp))

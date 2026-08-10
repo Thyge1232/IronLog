@@ -680,38 +680,6 @@ fun WorkoutCalendarScreen(
 }
 
 
-@Composable
-private fun CompactTimerButton(
-    label: String,
-    onClick: () -> Unit,
-    secondary: Boolean = false
-) {
-    // #6 (audit): Skip = FilledTonal, ikke mørkeste element. I DENNE theme er
-    // secondaryContainer GraphiteLight (#4B5563) = netop det mørke element der
-    // vandt squint-testen; tonal-rollen bæres derfor af tertiaryContainer
-    // (#E5E7EB lys / #374151 mørk) — navngiven theme-undtagelse, ikke ny hue.
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (secondary) MaterialTheme.colorScheme.tertiaryContainer
-        else MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.height(48.dp).widthIn(min = 48.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (secondary) MaterialTheme.colorScheme.onTertiaryContainer
-                else MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 private fun NumpadOverlay(
@@ -749,7 +717,6 @@ private fun NumpadOverlay(
                     contextStepSub = "-$contextStep",
                     showNextButton = true,
                     showDoneButton = true,
-                    primaryColor = MaterialTheme.colorScheme.primary,
                     onKeyPress = viewModel::onNumpadKey,
                     onBackspace = viewModel::onNumpadBackspace,
                     onContextAdd = viewModel::onContextAdd,

@@ -102,6 +102,7 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.heatRampColor
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.toSignalRole
 import com.example.mymenuapp.ui.theme.SignalOrange
@@ -1278,7 +1279,7 @@ private fun MuscleHeatmapSection(
                                 .size(12.dp)
                                 .clip(RoundedCornerShape(1.dp))
                                 .background(
-                                    heatColor(
+                                    heatRampColor(
                                         intensity,
                                         MaterialTheme.colorScheme.outlineVariant
                                     )
@@ -1810,7 +1811,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
         (entry.hardSets.toFloat() / entry.weeklyTarget.toFloat()).coerceIn(0f, 1.0f)
 
     val emptyColor = MaterialTheme.colorScheme.surfaceVariant
-    val color = heatColor(progress, emptyColor)
+    val color = heatRampColor(progress, emptyColor)
     val label = muscleGroupLabel(entry.muscleGroup)
     val delta = entry.previousHardSets?.let { entry.hardSets - it }
 
@@ -1897,16 +1898,8 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
     }
 }
 
-private fun heatColor(intensity: Float, emptyColor: Color): Color {
-    val low = Color(0xFFB91C1C)   // red-700 (~5.7:1 mod hvid)
-    val mid = Color(0xFFA16207)   // yellow-700 (~4.5:1 mod hvid)
-    val high = Color(0xFF15803D)  // green-700 (~4.0:1 mod hvid)
-    return when {
-        intensity <= 0f -> emptyColor
-        intensity < 0.5f -> lerp(low, mid, intensity * 2f)
-        else -> lerp(mid, high, (intensity - 0.5f) * 2f)
-    }
-}
+// UI2-#14: heatColor er flyttet til Theme.kt som heatRampColor og gjort
+// tema-bevidst. De tre 700-farver var kun målt mod hvid.
 
 private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
     MuscleGroup.CHEST -> "Chest"; MuscleGroup.BACK -> "Back"; MuscleGroup.QUADS -> "Quads"

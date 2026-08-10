@@ -22,6 +22,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 
+/**
+ * UI2-#13: tastens rolle, ikke dens farve.
+ *
+ * Før bar `NumpadButton` en rå `bgColor: Color` og slog tekstfarven op med
+ * `when (bgColor) { colorScheme.primary -> ...; ... else -> onSurface }`. Enhver
+ * farve der ikke var præcis én af de fire faldt tavst igennem til `else`.
+ *
+ * Det var ikke en teoretisk risiko. `NumpadConfig.primaryColor` havde defaulten
+ * `Color.Unspecified`, og program-builderens numpad satte den aldrig — så dens
+ * DONE-tast blev tegnet som `Surface(color = Color.Unspecified)` og fik
+ * `onSurface` som tekst. Log-skærmen sendte `colorScheme.primary` og så rigtig
+ * ud; de to skærme viste ikke den samme tast.
+ *
+ * En rolle kan ikke "næsten" matche. Kontrast pr. rolle er målt i begge temaer
+ * i `docs/ui-audit-2.md`; dårligste er NEXT på 5,49:1.
+ */
+enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
+
 @Immutable
 data class NumpadConfig(
     val decimalSeparatorEnabled: Boolean = true,
@@ -29,7 +47,6 @@ data class NumpadConfig(
     val contextStepSub: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
-    val primaryColor: Color = Color.Unspecified,
     val onKeyPress: (String) -> Unit,
     val onBackspace: () -> Unit,
     val onContextAdd: (() -> Unit)? = null,
@@ -82,7 +99,7 @@ fun CustomNumpad(
                     NumpadButton(
                         text = "⌫",
                         modifier = Modifier.weight(1f),
-                        bgColor = MaterialTheme.colorScheme.surfaceVariant
+                        role = NumpadKeyRole.BACKSPACE
                     ) { config.onBackspace() }
                 }
             }
@@ -96,28 +113,28 @@ fun CustomNumpad(
                     NumpadButton(
                         text = config.contextStepAdd,
                         modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        bgColor = MaterialTheme.colorScheme.secondaryContainer
+                        role = NumpadKeyRole.STEP
                     ) { config.onContextAdd?.invoke() }
                 }
                 if (config.contextStepSub != null) {
                     NumpadButton(
                         text = config.contextStepSub,
                         modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        bgColor = MaterialTheme.colorScheme.secondaryContainer
+                        role = NumpadKeyRole.STEP
                     ) { config.onContextSub?.invoke() }
                 }
                 if (config.showNextButton) {
                     NumpadButton(
                         text = "NEXT",
                         modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        bgColor = MaterialTheme.colorScheme.primaryContainer
+                        role = NumpadKeyRole.NEXT
                     ) { config.onNext?.invoke() }
                 }
                 if (config.showDoneButton) {
                     NumpadButton(
                         text = "DONE",
                         modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        bgColor = config.primaryColor
+                        role = NumpadKeyRole.DONE
                     ) { config.onDone?.invoke() }
                 }
             }
@@ -126,27 +143,36 @@ fun CustomNumpad(
 }
 
 
+/** UI2-#13: container og indhold kommer altid parvis fra rollen. */
+private data class NumpadKeyColors(val container: Color, val content: Color)
+
+@Composable
+private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
+    val scheme = MaterialTheme.colorScheme
+    return when (role) {
+        NumpadKeyRole.DIGIT -> NumpadKeyColors(scheme.surface, scheme.onSurface)
+        NumpadKeyRole.BACKSPACE -> NumpadKeyColors(scheme.surfaceVariant, scheme.onSurfaceVariant)
+        NumpadKeyRole.STEP -> NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
+        NumpadKeyRole.NEXT -> NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+        NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary)
+    }
+}
+
 @Composable
 fun NumpadButton(
     text: String,
     modifier: Modifier = Modifier,
-    bgColor: Color = MaterialTheme.colorScheme.surface,
+    role: NumpadKeyRole = NumpadKeyRole.DIGIT,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    val textColor = when (bgColor) {
-        MaterialTheme.colorScheme.primary -> MaterialTheme.colorScheme.onPrimary
-        MaterialTheme.colorScheme.primaryContainer -> MaterialTheme.colorScheme.onPrimaryContainer
-        MaterialTheme.colorScheme.secondaryContainer -> MaterialTheme.colorScheme.onSecondaryContainer
-        MaterialTheme.colorScheme.surfaceVariant -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val colors = numpadKeyColors(role)
 
     Surface(
         onClick = onClick,
         modifier = modifier.height(PrimaryActionHeight),
         shape = MaterialTheme.shapes.medium,
-        color = bgColor,
+        color = colors.container,
         enabled = enabled,
         tonalElevation = 2.dp
     ) {
@@ -155,7 +181,7 @@ fun NumpadButton(
                 text = text,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = textColor
+                color = colors.content
             )
         }
     }

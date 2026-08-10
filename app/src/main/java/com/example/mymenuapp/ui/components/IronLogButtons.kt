@@ -34,11 +34,30 @@ internal fun IronLogSecondaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    // P-03: additive farveparametre. Defaults = de hidtidige hårde værdier, så alle
-    // eksisterende kaldsteder er bit-identiske. Kun kaldsteder der har brug for
-    // stærkere kontrast mod en tonal rækkeflade sender egne værdier.
-    contentColor: Color = MaterialTheme.colorScheme.primary,
-    borderColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+    // P-03: additive farveparametre, så kaldsteder med en tonal rækkeflade kan
+    // hæve kontrasten. Parametrene bliver — kun defaults'ene er målt om.
+    //
+    // UI2-#15: begge defaults fejlede WCAG, og i BEGGE temaer. Målt før:
+    //
+    //   | | kant vs surface | label vs container |
+    //   | LIGHT | 1,63:1 | 4,84:1 |
+    //   | DARK  | 1,70:1 | 4,21:1 |
+    //
+    // Kravet er 3:1 for kanten (non-text, 1.4.11) og 4,5:1 for labelen —
+    // labelMedium er 12sp, altså under grænsen for "stor tekst", så fed skrift
+    // giver ingen lempelse. Auditen kaldte det et dark-mode-problem; light var
+    // faktisk den værste af de to på kanten.
+    //
+    // `primary` kan ikke nå 4,5:1 som lille tekst på nogen mørk flade tæt på
+    // surface — #3B82F6 topper på 4,55:1 mod ren sort. Labelen skal derfor bruge
+    // `onPrimaryContainer`, som er det token fladen allerede er tonet med.
+    // Efter: kant 3,10:1 / 3,11:1, label 6,27:1 / 10,89:1.
+    //
+    // Emfase-varianten (fuld primary-kant) er stadig tydeligt stærkere end
+    // defaulten — 5,17:1 mod 3,10:1 i light, 4,73:1 mod 3,11:1 i dark — så
+    // "Activate" skiller sig stadig ud fra en almindelig sekundærknap.
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    borderColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
 ) {
     OutlinedButton(
         onClick = onClick,

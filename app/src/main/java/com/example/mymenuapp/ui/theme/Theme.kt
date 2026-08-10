@@ -478,6 +478,53 @@ fun volumeRampColor(progress: Float): Color = when {
     else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
 }
 
+// UI2-#14: heatmap-rampen. Boede som en privat `heatColor()` nederst i
+// AnalyticsScreen.kt med tre hardkodede hex-værdier — altså præcis den dublet
+// volumeRampColor blev flyttet hertil for at fjerne, bare i et tredje eksemplar.
+//
+// Den er IKKE slået sammen med volumeRampColor, og det er med vilje:
+//
+//  - Heatmappet klamper sin input (`coerceIn(0f, 1.0f)` i MuscleHeatmapRow), så
+//    over-target findes ikke på skalaen. volumeRampColor har `> 1.3f ->
+//    SignalOrange`. At forene dem ville tilføje en tilstand heatmappet aldrig
+//    har haft — en adfærdsændring, ikke en oprydning. Ejeren valgte at beholde
+//    klampen 2026-08-10.
+//  - Heatmappets stop er FLADER man skal kunne skelne fra deres egen bane;
+//    volumebarens er tynde streger. De to har forskellige kontrastkrav.
+//
+// Farverne var 700-niveau i begge temaer, og kommentaren ved siden af dem
+// ("~5,7:1 mod hvid") røber hvorfor: de blev kun målt mod light mode. Målt mod
+// mørk surfaceVariant (#262626) lå hele rampen mellem 2,34:1 og 3,07:1, altså
+// under 3:1-gulvet med den røde ende — den værste tilstand — nederst.
+//
+// Dark bruger nu 400/500-niveau. Dårligste stop på hele rampen: 4,47:1 i light
+// (uændret), 5,47:1 i dark. SignalRedDark og SignalYellow er eksisterende
+// tokens; kun det grønne 500-trin er nyt.
+private val HeatLowLight = Color(0xFFB91C1C)
+private val HeatMidLight = Color(0xFFA16207)
+private val HeatHighLight = Color(0xFF15803D)
+private val HeatLowDark = SignalRedDark
+private val HeatMidDark = SignalYellow
+private val HeatHighDark = Color(0xFF22C55E)
+
+/**
+ * Colour for a muscle-heatmap cell at [intensity] of its weekly target, where
+ * 1.0 is on target. [emptyColor] is returned at zero so the caller decides what
+ * "nothing logged" looks like against its own track.
+ */
+@Composable
+fun heatRampColor(intensity: Float, emptyColor: Color): Color {
+    val dark = isSystemInDarkTheme()
+    val low = if (dark) HeatLowDark else HeatLowLight
+    val mid = if (dark) HeatMidDark else HeatMidLight
+    val high = if (dark) HeatHighDark else HeatHighLight
+    return when {
+        intensity <= 0f -> emptyColor
+        intensity < 0.5f -> lerp(low, mid, intensity * 2f)
+        else -> lerp(mid, high, (intensity - 0.5f) * 2f)
+    }
+}
+
 fun ReadinessTone.toSignalRole(): SignalRole = when (this) {
     ReadinessTone.ERROR -> SignalRole.DANGER
     ReadinessTone.WARN -> SignalRole.WARNING

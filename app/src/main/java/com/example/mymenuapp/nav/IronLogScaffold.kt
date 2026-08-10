@@ -583,6 +583,21 @@ private fun CompactTimerButton(
     // #6 (audit): Skip (secondary) demoted to neutral tonal — it was the darkest
     // element on screen and won the squint-test against the set-log button.
     // primaryContainer stays for ±30s; primary is unique to set-log.
+    //
+    // Hvorfor tertiaryContainer og ikke secondaryContainer: i DENNE theme er
+    // secondaryContainer GraphiteLight (#4B5563), altså netop det mørke element
+    // der vandt squint-testen. tertiaryContainer (#E5E7EB lys / #374151 mørk)
+    // bærer derfor tonal-rollen — en navngiven theme-undtagelse, ikke en ny hue.
+    //
+    // UI2-#12: den forklaring stod i en ANDEN, identisk kopi af denne funktion
+    // nederst i WorkoutCalendarScreen.kt, som ingen kaldte. Kopien er slettet og
+    // begrundelsen flyttet herop, hvor den hører til.
+    //
+    // Målt efter auditens spørgsmål: mod barens egen surfaceVariant giver
+    // tertiaryContainer 1,13:1 (lys) / 1,47:1 (mørk), primaryContainer 1,11:1 /
+    // 1,32:1. Skip er altså marginalt den kraftigste af de to fyld — modsat
+    // hensigten ovenfor — men forskellen er så lille at den ikke kan ses. Lades
+    // stå; noteret så næste læser ikke skal måle det igen.
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
