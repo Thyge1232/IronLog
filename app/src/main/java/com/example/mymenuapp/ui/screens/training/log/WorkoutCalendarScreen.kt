@@ -95,7 +95,6 @@ fun WorkoutCalendarScreen(
 
 
     val haptic = LocalHapticFeedback.current
-    var showSwipeHint by remember { mutableStateOf(true) }   // #3: deles på tværs af alle page-instanser
     val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -656,8 +655,6 @@ fun WorkoutCalendarScreen(
                                     true
                                 },
                                 setsEditable = uiMeta.isEditingCompletedSession && pageDate == uiMeta.currentPageDate,
-                                showSwipeHint = showSwipeHint,
-                                onDismissSwipeHint = { showSwipeHint = false },
                                 expandedStates = expandedStates,
                                 onGoToToday = { viewModel.requestScrollToToday() },
                                 onFetchHistoryNotes = { exId -> viewModel.getPreviousNotesForExercise(exId, pageDate) }

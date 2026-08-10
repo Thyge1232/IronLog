@@ -1356,40 +1356,6 @@ fun SwipeAdjustCell(
 
 
 @Composable
-fun SwipeHintBanner(visible: Boolean, onDismiss: () -> Unit) {
-    if (!visible) return
-    Surface(
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowForward,
-                null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Tap a row to expand · Swipe → to log, ← to unlog",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                Icon(Icons.Default.Close, null, modifier = Modifier.size(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
 fun EmptyStateLayout(
     title: String,
     subtitle: String?,
