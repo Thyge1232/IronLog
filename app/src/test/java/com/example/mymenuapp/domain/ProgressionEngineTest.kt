@@ -15,11 +15,23 @@ class ProgressionEngineTest {
         smallestIncrementKg = 2.5f
     )
 
+    /** Straight sets: no back-offs, so every logged set is evidence. */
+    private val straightSets = defaultStrategy.copy(backoffSetCount = 0, backoffPercentage = 0f)
+
+    private fun set(
+        number: Int,
+        weight: Double = 100.0,
+        reps: Int = 8,
+        rpe: Float? = 7.5f,
+        completed: Boolean = true,
+        auto: Boolean = false,
+    ) = LoggedSetData(number, weight, reps, rpe, completed, auto)
+
     @Test
     fun `no lifting history returns a zero target`() {
         val target = ProgressionEngine.calculateNextSessionTarget(
             strategy = defaultStrategy,
-            lastTopSet = null
+            sets = emptyList()
         )
 
         assertEquals(0.0, target.weight, 0.0)
@@ -27,11 +39,9 @@ class ProgressionEngineTest {
 
     @Test
     fun `hitting target reps at or under target RPE progresses the weight up`() {
-        val lastTopSet = TopSetData(weight = 100.0, reps = 8, rpe = 7.5f)
-
         val target = ProgressionEngine.calculateNextSessionTarget(
             strategy = defaultStrategy,
-            lastTopSet = lastTopSet
+            sets = listOf(set(1, reps = 8, rpe = 7.5f))
         )
 
         assertEquals(102.5, target.weight, 0.0)
@@ -39,11 +49,9 @@ class ProgressionEngineTest {
 
     @Test
     fun `missing target reps at high effort holds weight on a first failure`() {
-        val lastTopSet = TopSetData(weight = 100.0, reps = 5, rpe = 9.5f)
-
         val target = ProgressionEngine.calculateNextSessionTarget(
             strategy = defaultStrategy,
-            lastTopSet = lastTopSet,
+            sets = listOf(set(1, reps = 5, rpe = 9.5f)),
             failureStreak = 0
         )
 
@@ -52,11 +60,9 @@ class ProgressionEngineTest {
 
     @Test
     fun `missing target reps at high effort drops weight after a repeated failure`() {
-        val lastTopSet = TopSetData(weight = 100.0, reps = 5, rpe = 9.5f)
-
         val target = ProgressionEngine.calculateNextSessionTarget(
             strategy = defaultStrategy,
-            lastTopSet = lastTopSet,
+            sets = listOf(set(1, reps = 5, rpe = 9.5f)),
             failureStreak = 1
         )
 
@@ -65,11 +71,9 @@ class ProgressionEngineTest {
 
     @Test
     fun `hitting target reps but grinding at high RPE holds the weight`() {
-        val lastTopSet = TopSetData(weight = 100.0, reps = 8, rpe = 9.0f)
-
         val target = ProgressionEngine.calculateNextSessionTarget(
             strategy = defaultStrategy,
-            lastTopSet = lastTopSet
+            sets = listOf(set(1, reps = 8, rpe = 9.0f))
         )
 
         assertEquals(100.0, target.weight, 0.0)
@@ -79,6 +83,210 @@ class ProgressionEngineTest {
     fun `floorToIncrement rounds down to the nearest increment`() {
         assertEquals(100.0, ProgressionEngine.floorToIncrement(101.3, 2.5f), 0.0)
         assertEquals(102.5, ProgressionEngine.floorToIncrement(102.5, 2.5f), 0.0)
+    }
+
+    // ── which sets get a vote ───────────────────────────────────────────────
+    // A back-off runs at ~85% and RPE-2, so it is not a verdict on the top set's prescription.
+    // A straight set repeats the same prescription, so it is.
+
+    @Test
+    fun `back-offs do not veto a top set that hit its target`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 8, rpe = 7.5f),
+            // Back-offs, logged short and hard. Under the old "set 1 only" rule they were invisible;
+            // under a naive "all sets" rule they would wrongly block the progression.
+            set(2, weight = 85.0, reps = 5, rpe = 9.5f),
+            set(3, weight = 85.0, reps = 4, rpe = 9.5f),
+        )
+
+        assertEquals(
+            SessionVerdict.PROGRESS,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets)
+        )
+        assertEquals(
+            102.5,
+            ProgressionEngine.calculateNextSessionTarget(defaultStrategy, sets).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `a straight-set session that collapses after set one does not progress`() {
+        // The reported case: set 1 comfortably on target, sets 2 and 3 short and grinding.
+        // Reading set 1 alone added weight to a session the lifter plainly did not complete.
+        val sets = listOf(
+            set(1, reps = 8, rpe = 7.5f),
+            set(2, reps = 6, rpe = 9.5f),
+            set(3, reps = 5, rpe = 9.5f),
+        )
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(straightSets, sets)
+        )
+        assertEquals(
+            100.0,
+            ProgressionEngine.calculateNextSessionTarget(straightSets, sets).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `a straight-set session only progresses when every set clears the target`() {
+        val sets = listOf(
+            set(1, reps = 8, rpe = 7.0f),
+            set(2, reps = 8, rpe = 7.5f),
+            set(3, reps = 9, rpe = 8.0f),
+        )
+
+        assertEquals(
+            SessionVerdict.PROGRESS,
+            ProgressionEngine.evaluateSession(straightSets, sets)
+        )
+    }
+
+    @Test
+    fun `a straight-set session regresses only when every set misses`() {
+        val allMissed = listOf(
+            set(1, reps = 6, rpe = 9.0f),
+            set(2, reps = 5, rpe = 9.5f),
+            set(3, reps = 4, rpe = 9.5f),
+        )
+        assertEquals(
+            SessionVerdict.REGRESS,
+            ProgressionEngine.evaluateSession(straightSets, allMissed)
+        )
+
+        // One set salvaged is not a failed session — it holds rather than dropping.
+        val oneGood = allMissed.toMutableList().also { it[0] = set(1, reps = 8, rpe = 7.5f) }
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(straightSets, oneGood)
+        )
+    }
+
+    @Test
+    fun `incomplete straight sets are not counted against the session`() {
+        val sets = listOf(
+            set(1, reps = 8, rpe = 7.5f),
+            set(2, reps = 8, rpe = 7.5f),
+            // Never performed — no reps, no RPE. It must not read as an unmeasured set and stall
+            // a session that was otherwise finished on target.
+            set(3, reps = 0, rpe = null, completed = false),
+        )
+
+        assertEquals(
+            SessionVerdict.PROGRESS,
+            ProgressionEngine.evaluateSession(straightSets, sets)
+        )
+    }
+
+    // ── a set with no RPE cannot be measured ────────────────────────────────
+
+    @Test
+    fun `a set logged without RPE holds the weight instead of progressing`() {
+        // This used to substitute the target RPE, which satisfied "at or under target" exactly and
+        // added weight on the strength of a number nobody recorded.
+        val sets = listOf(set(1, reps = 8, rpe = null))
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets)
+        )
+        assertEquals(
+            100.0,
+            ProgressionEngine.calculateNextSessionTarget(defaultStrategy, sets).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `one straight set without RPE is enough to stop the progression`() {
+        val sets = listOf(
+            set(1, reps = 8, rpe = 7.0f),
+            set(2, reps = 8, rpe = null),
+            set(3, reps = 8, rpe = 7.5f),
+        )
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(straightSets, sets)
+        )
+    }
+
+    // ── the prescribed weight ───────────────────────────────────────────────
+
+    @Test
+    fun `lifting under the prescribed weight does not earn a progression`() {
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f))
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 140.0)
+        )
+    }
+
+    @Test
+    fun `a light day keeps the prescription instead of rewriting it downwards`() {
+        // 140 was programmed, 100 was lifted. The old rule returned 102.5 and the 140 was gone for
+        // good — one deliberately light session permanently reset the target.
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f))
+
+        val target = ProgressionEngine.calculateNextSessionTarget(
+            strategy = defaultStrategy,
+            sets = sets,
+            prescribedWeight = 140.0
+        )
+
+        assertEquals(140.0, target.weight, 0.0)
+    }
+
+    @Test
+    fun `an unknown prescription blocks nothing`() {
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f))
+
+        assertEquals(
+            SessionVerdict.PROGRESS,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = null)
+        )
+    }
+
+    // ── one failure threshold, not two ──────────────────────────────────────
+
+    @Test
+    fun `missing reps at exactly target RPE is not a failure in either place`() {
+        // The streak counter used `rpe >= targetRpe` while the weight drop used
+        // `rpe > targetRpe + 0.25`. In the band between them the streak grew every session and the
+        // weight never came down — a lifter could accumulate failures forever with nothing happening.
+        val sets = listOf(set(1, reps = 5, rpe = 8.0f))
+
+        assertFalse(ProgressionEngine.isFailedSession(defaultStrategy, sets))
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets)
+        )
+        // And with a streak already standing, the weight still must not drop for this session.
+        assertEquals(
+            100.0,
+            ProgressionEngine.calculateNextSessionTarget(
+                defaultStrategy, sets, failureStreak = 3
+            ).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `the streak counter and the weight drop agree on what a failure is`() {
+        val failed = listOf(set(1, reps = 5, rpe = 9.5f))
+
+        assertTrue(ProgressionEngine.isFailedSession(defaultStrategy, failed))
+        assertEquals(
+            97.5,
+            ProgressionEngine.calculateNextSessionTarget(
+                defaultStrategy, failed, failureStreak = 1
+            ).weight,
+            0.0
+        )
     }
 
     // ── who owns the set count ──────────────────────────────────────────────
