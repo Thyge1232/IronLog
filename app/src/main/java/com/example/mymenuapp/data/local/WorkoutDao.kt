@@ -40,6 +40,15 @@ data class ExerciseNoteTuple(
 @Dao
 interface WorkoutDao {
 
+    companion object {
+        /**
+         * Sentinel for "no session in progress to leave out" on the historical-best queries.
+         * No row can carry it, so the exclusion becomes a no-op rather than an optional
+         * parameter a caller can forget — see `getPersonalRecordsForExercises`.
+         */
+        const val NO_WORKOUT = -1L
+    }
+
     @Transaction
     suspend fun insertSetAndRenumber(set: SetInput): Long {
         val newId = insertSetRaw(set)
@@ -614,6 +623,18 @@ ORDER BY s.setNumber ASC
     // (e1RM regardless of whether RPE was logged). A lifter's record is their best
     // projected 1RM, not their best RPE-confirmed one — fixes false negatives on
     // RPE-less history and the currentBest/historicalBest metric asymmetry.
+    /**
+     * The lifter's best e1RM per exercise BEFORE [excludeWorkoutId].
+     *
+     * The exclusion is not optional bookkeeping. Sets are persisted the moment they are logged,
+     * so without it this returns a record that already contains today's work, and
+     * `sessionMaxE1RM > historicalBest1RM` becomes unsatisfiable — no PR can ever be detected
+     * in the session being logged. It used to hold only because `_prCache` never refetched an
+     * id it already had, which quietly stopped being true after a process death, an app restart
+     * mid-session, or the page falling out of the cache and reloading.
+     *
+     * Pass [NO_WORKOUT] when there is no session in progress to exclude.
+     */
     @Query("""
     SELECT
     pe.exerciseId,
@@ -624,9 +645,30 @@ ORDER BY s.setNumber ASC
     AND s.isCompleted = 1
     AND s.estimated1RM > 0
     AND pe.isDeleted = 0
+    AND pe.workoutId != :excludeWorkoutId
     GROUP BY pe.exerciseId
     """)
-    suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): List<ExercisePR>
+    suspend fun getPersonalRecordsForExercises(
+        exerciseIds: List<Long>,
+        excludeWorkoutId: Long
+    ): List<ExercisePR>
+
+    /**
+     * The most recent completed session on the same program day, in minutes. Null when that
+     * session predates `durationMinutes` existing (MIGRATION_32_33 added it with no backfill),
+     * so the caller must treat "no comparison" as a real answer rather than a zero.
+     */
+    @Query("""
+    SELECT pw.durationMinutes
+    FROM planned_workouts pw
+    WHERE pw.dayId = :dayId
+    AND pw.isCompleted = 1
+    AND pw.durationMinutes IS NOT NULL
+    AND pw.scheduledDate < :beforeDate
+    ORDER BY pw.scheduledDate DESC
+    LIMIT 1
+    """)
+    suspend fun getPreviousCompletedDurationForDay(dayId: Long, beforeDate: String): Long?
 
     @Query(
         """
@@ -666,11 +708,13 @@ ORDER BY s.setNumber ASC
     AND s.estimated1RM > 0
     AND pe.isDeleted = 0
     AND pw.blockType = :blockType
+    AND pw.id != :excludeWorkoutId
     GROUP BY pe.exerciseId
 """)
     suspend fun getBlockPRsForExercises(
         exerciseIds: List<Long>,
-        blockType: String
+        blockType: String,
+        excludeWorkoutId: Long
     ): List<BlockPR>
 
     // Enkelt-øvelse variant (bruges i session-rapport)

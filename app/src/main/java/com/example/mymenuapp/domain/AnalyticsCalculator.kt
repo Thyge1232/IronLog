@@ -34,6 +34,12 @@ object AnalyticsCalculator {
         val totalCompletedSets: Int = 0,
         val hasRpeData: Boolean = false,
         val previousSessionTonnage: Double? = null,
+        /**
+         * Minutes the previous session on this program day took. Null when that session predates
+         * the column existing (MIGRATION_32_33, no backfill) — "no comparison", not "zero".
+         */
+        val previousSessionDurationMinutes: Long? = null,
+        val durationDeltaMinutes: Long? = null,
         val avgSignedRpeDeviation: Float? = null,
         val liftDeltas: List<LiftDelta> = emptyList(),
         val volumeDeltaKg: Double? = null,       // Pakke B: vs. previous same-day
@@ -51,7 +57,8 @@ object AnalyticsCalculator {
         exercises: List<ExerciseWithSets>,
         startTimeMillis: Long,
         blockPRs: Map<Long, Double> = emptyMap(),
-        previousSessionTonnage: Double? = null
+        previousSessionTonnage: Double? = null,
+        previousSessionDurationMinutes: Long? = null
     ): SessionSummary {
         var firstLoggedAt: Long? = null
         var lastLoggedAt: Long? = null
@@ -182,6 +189,11 @@ object AnalyticsCalculator {
             if (rpeDeviationSamples > 0) (sumSignedRpeDev / rpeDeviationSamples).toFloat() else null
         val volumeDeltaKg =
             previousSessionTonnage?.takeIf { it > 0.0 }?.let { totalTonnage - it }
+        // Only when this session produced a duration of its own; comparing against a session with
+        // no clock would print a delta equal to the whole session.
+        val durationDeltaMinutes = previousSessionDurationMinutes
+            ?.takeIf { it > 0L && durationMinutes > 0L }
+            ?.let { durationMinutes - it }
 
         val topLiftName: String?
         val topLiftDelta: Double?
@@ -213,6 +225,8 @@ object AnalyticsCalculator {
             avgSignedRpeDeviation = avgSignedRpeDeviation,
             liftDeltas = liftDeltasAcc,
             previousSessionTonnage = previousSessionTonnage,
+            previousSessionDurationMinutes = previousSessionDurationMinutes,
+            durationDeltaMinutes = durationDeltaMinutes,
             volumeDeltaKg = volumeDeltaKg,
             sessionStartedAt = startAnchor.takeIf { it > 0L },
             blockPRsBroken = blockPrCount,

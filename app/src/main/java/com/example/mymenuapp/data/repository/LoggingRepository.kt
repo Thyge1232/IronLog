@@ -585,9 +585,17 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    suspend fun getPersonalRecordsForExercises(exerciseIds: List<Long>): Map<Long, Double> =
+    /**
+     * Best e1RM per exercise BEFORE [excludeWorkoutId] — the bar a set logged today has to clear
+     * to be a PR. Passing the session's own workout id is required, not optional: without it the
+     * record already contains today's sets and nothing can ever beat it.
+     */
+    suspend fun getPersonalRecordsForExercises(
+        exerciseIds: List<Long>,
+        excludeWorkoutId: Long
+    ): Map<Long, Double> =
         withContext(ioDispatcher) {
-            workoutDao.getPersonalRecordsForExercises(exerciseIds)
+            workoutDao.getPersonalRecordsForExercises(exerciseIds, excludeWorkoutId)
                 .associate { it.exerciseId to it.personalRecord }
         }
 

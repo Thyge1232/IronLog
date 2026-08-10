@@ -1623,12 +1623,25 @@ fun PostSessionFlashScreen(
                         append("vs last same workout")
                         val prev = summary.previousSessionTonnage
                         val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
+                        // Outside the extremes the app cannot know WHY volume moved, so it states
+                        // the size of the move and nothing else. A +48% session used to get no
+                        // annotation at all, because the only thresholds were half and double —
+                        // and the causal wording ("shorter session") is a claim, not an
+                        // observation, so it stays reserved for the extremes where it is safe.
                         append(when {
                             ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
                             ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
-                            else -> ""
+                            else -> {
+                                val pct = ((ratio - 1.0) * 100).roundToInt()
+                                if (pct == 0) "" else " · ${if (pct > 0) "+" else "−"}${
+                                    kotlin.math.abs(pct)
+                                }%"
+                            }
                         })
                     }
+                }
+                val durationDeltaText = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let { d ->
+                    "${if (d > 0) "+" else "−"}${kotlin.math.abs(d)} MIN"
                 }
                 // #8-rest: lifts the headline did not surface (rep-gated in calculator).
                 val otherLifts = remember(summary) {
@@ -1645,6 +1658,13 @@ fun PostSessionFlashScreen(
                         label = "Duration",
                         value = summary.durationMinutes.toString(),
                         unit = "MIN",
+                        // deltaPositive is false on purpose, so the chip renders NEUTRAL: a longer
+                        // session is neither good nor bad, unlike volume. This tile carried no
+                        // comparison at all while IntrinsicSize.Max stretched it to the height of
+                        // the five-row Volume tile beside it — half a card of nothing.
+                        deltaText = durationDeltaText,
+                        deltaPositive = false,
+                        deltaCaption = durationDeltaText?.let { "vs last same workout" },
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     KpiBlock(
@@ -1664,7 +1684,14 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // height(IntrinsicSize.Max) matches the row above: without it the fillMaxHeight()
+                // on both children resolves against an unbounded height inside the scrolling
+                // Column and does nothing at all. The two tiles looked level only because their
+                // content happened to be the same length.
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     RpeStatusKpiBlock(
                         hasRpeData = summary.hasRpeData,
                         deviation = summary.avgSignedRpeDeviation,
@@ -1767,12 +1794,11 @@ fun PostSessionFlashScreen(
                                 )
                                 Text(heroName, style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text(
-                                    if (isNonTestingPhase) "vs ${activePeriodization.blockType.displayName} best"
-                                    else "e1RM vs. All-Time Best",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                // The comparison basis is NOT repeated here. The card's own header
+                                // eight lines up already reads "e1RM vs <Block> Best" (or "vs.
+                                // All-Time Best"); this line restated it verbatim, so a card that
+                                // names one lift said "Intensification best" twice and, with the
+                                // all-time row below, "Lat Pulldown" twice.
                             }
                             // `delta` is the non-null local from the guard above; reaching for
                             // summary.topLiftDelta here is what made this a nullable-receiver
@@ -1808,7 +1834,10 @@ fun PostSessionFlashScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "All-time: ${allTimeForHero.name}",
+                                    // Not "All-time: <lift>": the section label directly above
+                                    // already says "same lift", and the hero names it. Three
+                                    // mentions of one exercise inside one card.
+                                    text = "vs all-time best",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
@@ -1920,7 +1949,13 @@ fun PostSessionFlashScreen(
                                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Wk ${activePeriodization.weekInBlock} · session $weekSessionsDone of $weekSessionsTotal",
+                                        // effectiveDone, not weekSessionsDone. The counter is a
+                                        // snapshot of COMPLETED sessions, and on the day this
+                                        // screen appears the session that just ended may not be
+                                        // in it yet — which printed "session 0 of 5" directly
+                                        // after finishing one. The decision above this chip has
+                                        // always used the corrected value; only the label did not.
+                                        text = "Wk ${activePeriodization.weekInBlock} · session $effectiveDone of $weekSessionsTotal",
 
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

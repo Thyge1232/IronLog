@@ -139,12 +139,65 @@ class ComputeToggleMutationTest {
     private fun toggle(
         page: WorkoutPageState,
         setId: Long,
-        isCompleted: Boolean
+        isCompleted: Boolean,
+        now: Long = FIXED_NOW
     ) = viewModel.computeToggleMutation(
-        page, setId, isCompleted, null
+        page, setId, isCompleted, null, now
     ) { _, _, _ -> null }
 
+    /** Any fixed instant; the point is that it differs from the sets' loaded `updatedAt`. */
+    private val FIXED_NOW = 1_800_000_000_000L
+
     // ── completing a set ────────────────────────────────────────────
+
+    // ── the set's timestamp ─────────────────────────────────────────
+    //
+    // These exist because of a real session on 2026-08-10. The post-session report claimed
+    // 35 minutes for a workout that ran 18:47 → 19:53. `WorkoutDao.updateCompleted` writes a
+    // fresh `updatedAt` to the ROW, but the in-memory copy kept the value read at page load —
+    // and `AnalyticsCalculator` derives the session's end anchor from the in-memory objects.
+    // The page had been reloaded mid-session, so the stale value was 19:22:47, the exact
+    // moment the report truncated the workout at.
+    //
+    // It normally hid: with no reload, every set carries its creation timestamp, which is
+    // EARLIER than the session start, so `lastLoggedAt >= startAnchor` fails and the duration
+    // silently falls back to the wall clock — the right answer for the wrong reason.
+
+    @Test
+    fun `completing a set stamps it with the same instant the row is given`() {
+        val p = page(exerciseWithSets(sets = listOf(set(10L, 1))))
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertEquals(FIXED_NOW, result.exercises.single().sets.first { it.id == 10L }.updatedAt)
+    }
+
+    @Test
+    fun `un-completing a non-top set stamps it too`() {
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1, isCompleted = true), set(11L, 2, isCompleted = true))
+            )
+        )
+
+        val result = toggle(p, setId = 11L, isCompleted = false)
+
+        assertEquals(FIXED_NOW, result.exercises.single().sets.first { it.id == 11L }.updatedAt)
+    }
+
+    @Test
+    fun `sets other than the toggled one keep their own timestamps`() {
+        // The stamp must be surgical: rewriting every set's updatedAt would make the session's
+        // START anchor jump forward too, which is the same bug pointing the other way.
+        val p = page(
+            exerciseWithSets(sets = listOf(set(10L, 1), set(11L, 2)))
+        )
+        val untouchedBefore = p.exercises.single().sets.first { it.id == 11L }.updatedAt
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertEquals(untouchedBefore, result.exercises.single().sets.first { it.id == 11L }.updatedAt)
+    }
 
     @Test
     fun `an unknown set id leaves the page untouched`() {

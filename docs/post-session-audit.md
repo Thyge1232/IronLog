@@ -158,3 +158,301 @@ efter, alle på et INT-pas med back-offs:
    programmeret — det skal sige "On plan".
 2. `Block PRs N` skal have N navngivne løft under sig, ikke ét.
 3. All-time-linjen skal nævne samme løft som helten, eller mangle helt.
+
+---
+
+# Runde 2 — verificeret på enhed 2026-08-10
+
+Brugeren afsluttede et rigtigt pas (Upper/Lower Bench, Intensification uge 2) og delte to
+screenshots. Det er første gang skærmen er set i drift.
+
+## Prøven fra runde 1
+
+| # | Kriterium | Resultat |
+|---|---|---|
+| 1 | RPE-kortet siger "On plan", ikke "Under" | **Bestået** — `◎ On plan`, `+0.1 RPE vs plan`, `88 % exact` |
+| 3 | All-time-linjen nævner samme løft som helten | **Bestået** — helten er Lat Pulldown, all-time-linjen er Lat Pulldown |
+| 2 | `Block PRs N` har N navngivne løft under sig | **Uafprøvet** — sessionen havde 0 block-PR'er, så listen har intet at vise |
+
+Fund #2 kræver stadig et pas med mindst to block-PR'er. Se R4 nedenfor: der er en grund
+til at 0 er den eneste værdi der er set.
+
+## Nye fund
+
+| # | Fund | Alvor |
+|---|---|---|
+| R1 | "session 0 of 5" efter et gennemført pas | Synligt forkert |
+| R2 | Ugen er en kalenderuge i et program der ikke kører i kalenderuger | Styrer hvornår programmet rykker uge |
+| R3 | All-time-PR afhænger af om appen blev genstartet midt i passet | Tavs datafejl |
+| R4 | Block-PR'er er korrekte ved et tilfælde | Skrøbelighed |
+| R5 | Række 2's `fillMaxHeight()` er død kode | Layout |
+| R6 | Duration-feltet er halvtomt og har ingen sammenligning | Layout/indhold |
+| R7 | Volumen-kaptionens dødzone er 0,5×–2,0× | Kontekst mangler |
+| R8 | Det største kort er udelukkende dårlige nyheder | Designvalg |
+| R9 | Seks øvelser trænet, én nævnt — og intet om næste gang | Designvalg |
+| R10 | Duration viste 35 min for et pas der tog 66 | Tavs datafejl |
+
+## Afgørelser og status
+
+Brugerens triage 2026-08-10:
+
+| # | Afgørelse | Status |
+|---|---|---|
+| R1 | Ret begge årsager | **Rettet** |
+| R2 | Rotation i stedet for kalenderuge | **Rettet** |
+| R3 | Ret | **Rettet** — `_prCache` nøgles nu på (workout, øvelse) |
+| R4 | Ret | **Rettet** — eksklusionen er eksplicit i SQL |
+| R5 | Ret | **Rettet** |
+| R6 | Giv Duration "vs sidste gang" | **Rettet** |
+| R7 | (fulgte med D) | **Rettet** — procent i stedet for tavshed |
+| R8 | Kun rydde op i gentagelserne | **Rettet** — helte-valg og tone urørt |
+| R9 | Nej, hører til i loggen | **Afvist af bruger** |
+| R10 | Undersøg | **Rettet** — årsag målt i databasen, ikke udledt |
+
+Ingen af rettelserne er set på enhed endnu. Næste afsluttede pas er prøven; kig efter
+`session N of 5` med N ≥ 1, en delta-chip i Duration-feltet, og ét lift-navn i e1RM-kortet
+i stedet for tre.
+
+---
+
+### R1. "session 0 of 5" efter et gennemført pas
+
+Chippen nederst siger `Wk 2 · session 0 of 5` på et tidspunkt hvor passet lige er
+afsluttet. To uafhængige årsager:
+
+**a) Tælleren observerer aldrig at et pas bliver færdigt.** `WorkoutSessionViewModel:916`
+kombinerer kun `activeProgramPeriodization` og `_reactiveToday`. Ingen af dem ændrer sig
+når man trykker færdig, så `done` bliver ikke genberegnet. Det er de eneste tre steder
+`weekSessionsDone` skrives (924, 938, 943).
+
+**b) Koden ved det allerede og printer det ukorrigerede tal alligevel.**
+`WorkoutSessionComponents.kt:1503` beregner
+
+```kotlin
+val effectiveDone = if (isToday) maxOf(weekSessionsDone, 1) else weekSessionsDone
+```
+
+netop fordi dagens pas mangler i tællingen. `effectiveDone` bruges til at afgøre om
+ADVANCE-knappen vises — og linje 1923 printer så `$weekSessionsDone`, ikke `effectiveDone`.
+Beslutningen og visningen læser to forskellige tal fra samme variabelpar.
+
+### R2. Ugen er en kalenderuge
+
+`WorkoutSessionViewModel:933` — `today.with(DayOfWeek.MONDAY)` .. `+6 dage`, og `total` er
+antal ikke-hviledage i programmet (5). Brugerens rotation er 5 træningsdage + hvile = 8
+dage; det blev fastslået uafhængigt under Crunches-undersøgelsen samme dag, hvor
+sessionsdatoerne faldt i to 8-dages serier.
+
+Et 8-dages hjul mod et 7-dages vindue betyder at nogle kalenderuger indeholder fire
+sessioner og andre fem. Det er ikke kosmetisk: `isLastSessionInWeek` (linje 1504) styrer om
+**ADVANCE TO WEEK N** vises, altså hvornår programmet rykker en uge frem.
+
+Præcis samme fejl er allerede rettet to andre steder — `AnalyticsViewModel:227` skiftede
+væk fra det Monday-forankrede vindue, og AI-exporten skiftede fra ISO-uger til rotationer
+(`docs/baseline.md`, 2026-08-10). `RotationCalculator.resolve` tager allerede
+`restDaysPerRotation` og findes til formålet. Denne skærm er den sidste der ikke bruger den.
+
+### R3. All-time-PR afhænger af om appen blev genstartet
+
+`WorkoutDao.getPersonalRecordsForExercises` (linje 617) er `MAX(estimated1RM)` over **alle**
+gennemførte sæt for øvelsen. Intet dato- eller workout-filter. Sæt persisteres i det øjeblik
+de logges, så dagens sæt er i tabellen.
+
+Det redder sig normalt af `_prCache`: linje 1510 henter kun de id'er der **ikke** allerede
+ligger i cachen, så inden for én app-kørsel er værdien den fra før passet — korrekt.
+
+Men cachen overlever ikke:
+
+- process death eller en almindelig genstart midt i passet
+- `pruneCaches` (linje 2642) smider øvelsen ud når siden falder ud af 3-dages-vinduet, og
+  næste indlæsning henter forfra
+
+Efter en genhentning er `historicalBest1RM ≥ sessionMaxE1RM` per konstruktion. Så bliver
+`isPrInSession` falsk, og `liftDeltas` kan ikke blive positiv. **En ægte all-time-PR
+forsvinder lydløst hvis telefonen blev lagt væk midt i træningen.** Det rammer også
+PR-badget i selve loggen, ikke kun rapporten.
+
+### R4. Block-PR'erne er korrekte ved et tilfælde
+
+`getBlockPRsForExercises` (WorkoutDao:656) udelukker heller ikke dagens workout.
+Kommentaren på kaldestedet siger det rent ud:
+
+```kotlin
+// ✅ FIX: Fjernede 'excludeWorkoutId', da den ikke er en del af signaturen
+```
+
+Det virker alligevel, fordi forespørgslen filtrerer på `pw.blockType = :blockType`, og
+`blockType` på `planned_workouts` skrives **kun** af `markWorkoutCompleteWithSurvey`
+(WorkoutDao:285) — som kaldes på linje 3300, altså *efter* resuméet beregnes på 3291. Dagens
+række har stadig NULL, så den falder ud af sammenligningen.
+
+Rykker nogen resumé-beregningen om bag færdiggørelsen — et helt nærliggende refactor, f.eks.
+for at bruge den persisterede `durationMinutes` — bliver `blockBest ≥ sessionMaxE1RM` for
+hver eneste øvelse. `blockPrCount` bliver permanent 0, `NEW BLOCK PR` bliver uopnåelig, og
+helten kan kun være `LARGEST DROP`. Ingen test fanger det.
+
+Regel 24 i sin reneste form: rigtigt resultat, forkert grund.
+
+### R5. Række 2's `fillMaxHeight()` er død kode
+
+Linje 1641: `Modifier.fillMaxWidth().height(IntrinsicSize.Max)`.
+Linje 1667: `Modifier.fillMaxWidth()` — uden `IntrinsicSize.Max`.
+
+Begge rækkers børn får `Modifier.weight(1f).fillMaxHeight()`. I række 2 er højden ubegrænset
+(scrollende Column), så `fillMaxHeight` gør intet. De to felter står lige høje på
+screenshottet fordi indholdet tilfældigvis er lige langt, ikke fordi noget holder dem der.
+
+### R6. Duration er halvtomt
+
+`IntrinsicSize.Max` tvinger Duration op i højde med Volume. Volume har fem indholdsrækker
+(værdi, enhed, delta-chip, kaption, fodnote); Duration har to. Resten er luft.
+
+Duration er samtidig det eneste KPI uden sammenligning overhovedet — Volume har "vs last
+same workout", RPE har "vs plan", PR-feltet har sin fodnote. 35 min er ikke et tal man kan
+gøre noget ved uden at vide hvad sidste gang tog.
+
+### R7. Volumen-kaptionens dødzone
+
+`PARTIAL_SESSION_VOLUME_RATIO = 0.5f` giver tærskler ved 0,5× og 2,0×. Sessionen her var
++2.844 kg på 5.958 kg = **+48 %** og fik ingen anmærkning. Kun et halvt eller et dobbelt pas
+udløser teksten.
+
+Til gengæld er selve tallet efterprøvet og ægte: `getPreviousCompletedVolumeForDay`
+(WorkoutDao:62) summerer `s.volume` for gennemførte sæt på samme `dayId`, seneste
+gennemførte dato strengt før i dag. Samme population som `totalTonnage`. Sammenligningen er
+æbler mod æbler.
+
+### R8. Det største kort er udelukkende dårlige nyheder
+
+`LARGEST DROP −5,2 KG` med `All-time: −17,0 KG` under sig, i skærmens største kort, oven på
+et pas der var +48 % volumen og on-plan RPE. Helten vælges som "bedste positive, ellers
+værste negative", så et pas uden en eneste block-PR har kun dårlige nyheder at vælge
+imellem til sin største flade.
+
+(At "bedste positive" er uopnåelig gælder **ikke** i dag — det er konsekvensen hvis R4
+nogensinde udløses. De to fund skal ikke blandes sammen.)
+
+Dertil står "Lat Pulldown" to gange og "Intensification best" to gange inden for samme kort.
+
+Designvalg, ikke defekt. Skal spørges.
+
+### R10. Duration viste 35 min for et pas der tog 66
+
+**Løst 2026-08-10.** Årsagen er målt, ikke udledt: databasen blev læst.
+
+#### Beviset
+
+Fra `planned_workouts` og `set_inputs` for workout 900669 (2026-08-10):
+
+```
+sessionStartedAt = 18:47:04     durationMinutes = 35
+```
+
+De 17 gennemførte sæt, efter `updatedAt`:
+
+```
+18:51:44  Bench Press 2        19:19:02  Narrow Row CS 1
+18:54:07  Bench Press 1        19:22:47  Narrow Row CS 2   <-- rapporten stopper her
+18:56:43  Bench Press 3        19:33:17  Daisy Chain 1
+19:04:07  Bench Press 4        19:35:18  Incline Curl 1
+19:08:53  Lat Pulldown 1       19:37:54  Daisy Chain 2
+19:11:52  Lat Pulldown 2       19:41:21  Incline Curl 2
+19:15:48  Lat Pulldown 3       19:43:49  Incline Curl 3
+                               19:44:50  Crunches 1
+                               19:48:45  Crunches 2
+                               19:53:01  Crunches 3
+```
+
+18:47:04 + 35 min = 19:22:04. Sidste sæt før det: **19:22:47**. Rapporten afkortede passet
+ved Narrow Row sæt 2 og smed de sidste otte sæt — 30 minutters træning — ud af varigheden.
+Den rigtige varighed er 18:47:04 → 19:53:01 = **66 minutter**.
+
+Bemærk også hullet 19:22:47 → 19:33:17. Det er der siden blev genindlæst.
+
+#### Årsagen
+
+`WorkoutDao.updateCompleted(id, completed, now)` skriver et friskt `updatedAt` til **rækken**.
+Men `computeToggleMutation` byggede det opdaterede sæt med
+`s.copy(isCompleted = true, volume = …, estimated1RM = …)` — **uden** `updatedAt`. Objektet i
+hukommelsen beholdt altså den værdi det blev indlæst med.
+
+Og `AnalyticsCalculator.calculateSessionSummary` udleder slutankeret fra **objekterne**, ikke
+fra rækkerne. Så slutankeret er "sidste gang siden blev indlæst", ikke "sidste sæt logget".
+
+#### Hvorfor det ikke er set før
+
+Uden en genindlæsning bærer hvert sæt sit oprettelsestidsstempel — her 09:14, da sessionen
+blev genereret. Det er *tidligere* end sessionens start, så
+`lastLoggedAt?.takeIf { it >= startAnchor }` fejler, og varigheden falder tilbage til
+vægurets `System.currentTimeMillis()`. Det giver det rigtige svar. De tre foregående pas
+står på 54, 55 og 56 minutter netop fordi de ramte fallbacken.
+
+I dag blev siden genindlæst midt i passet. Så fik nogle sæt et `updatedAt` der lå *efter*
+sessionsstart, `takeIf` gik igennem, og afkortningen blev synlig.
+
+Det er runde 1's fund #4 der slår tilbage: slutankeret blev med rette flyttet væk fra
+`System.currentTimeMillis()`, men det felt det blev flyttet til bliver ikke vedligeholdt af
+logge-stien. Endnu et "rigtigt resultat, forkert grund" — CLAUDE.md regel 24.
+
+#### Rettelsen
+
+`computeToggleMutation` tager nu `now: Long` og stempler det toggle'de sæt med samme instant
+som rækken får — i alle tre grene (fuldfør, fortryd topsæt, fortryd øvrigt sæt). Kun det
+berørte sæt; stempler man dem alle, hopper *start*ankeret frem i stedet, hvilket er samme fejl
+den anden vej. Tre tests i `ComputeToggleMutationTest`.
+
+**Dagens 35-tal bliver ikke rettet med tilbagevirkende kraft.** Det står som 35 i
+`planned_workouts.durationMinutes`. Skal det rettes til 66, er det en dataændring brugeren
+skal bede om.
+
+#### Overlever timeren at appen lukkes?
+
+Ja. `saveSessionStart(time, date)` skriver starttidspunktet til DataStore ved første
+gennemførte sæt, og `init{}` læser det tilbage hvis det er under 6 timer gammelt og dateret i
+dag eller i går. Det virkede: `sessionStartedAt` stod korrekt på 18:47:04 selv efter
+genindlæsningen. Det var slutningen der var forkert, ikke starten.
+
+Tre ting kan alligevel nulstille starten, alle med samme forudsætning — at der ikke er ét
+gennemført sæt tilbage på siden:
+
+1. `didUndoSet1 && !hasCompletedSets -> 0L` — fjern fluebenet fra det sidste gennemførte sæt.
+2. Samme i slet-sæt-stien.
+3. 6-timers-vinduet i `init{}`.
+
+Ingen af dem var i spil i dag.
+
+**Ja, den overlever at appen lukkes.** `saveSessionStart(time, date)` skriver starttidspunktet
+til DataStore ved det første gennemførte sæt (`WorkoutSessionViewModel` ~2700), og `init{}`
+(~765) læser det tilbage hvis det er under 6 timer gammelt og dateret i dag eller i går. At
+lukke appen er altså ikke årsagen.
+
+**Tre ting nulstiller alligevel uret:**
+
+1. `didUndoSet1 && !hasCompletedSets -> 0L` (~2679) — fjerner du fluebenet fra det sidste
+   gennemførte sæt på siden, sættes starten til 0. Næste flueben rammer så
+   `isFirstComplete && sessionStartTime == 0L -> System.currentTimeMillis()` og **starter uret
+   forfra**. `isFirstComplete` er defineret pr. *side* (~2495), ikke pr. session.
+2. Samme nulstilling i slet-sæt-stien (~2336): `if (!hasCompletedSets) 0L`.
+3. 6-timers-vinduet i `init{}`. Irrelevant for 90 minutter, men det findes.
+
+**Og målingen er i sig selv snævrere end passet:** varigheden løber fra `sessionStartTime`
+(eller første loggede sæt) til **sidste loggede sæt**. Opvarmning før første logning og alt
+efter sidste sæt er uden for tallet by design — det var fund #4 i runde 1, hvor slutankeret
+med vilje blev flyttet væk fra `System.currentTimeMillis()`.
+
+**Hvad der ikke er afgjort:** hvilken af dem der kostede de ~55 minutter. Det kræver enten
+brugerens erindring om et fjernet flueben, eller `sessionStartedAt` og sæt-tidsstemplerne fra
+databasen. Ingen teori konstrueres her — se CLAUDE.md regel 22.
+
+**Skærmen kan ikke selv afsløre det.** Rapporten viser ét tal uden ankre. Havde den vist
+"19:05 → 19:40" ville en nulstilling været selvindlysende i stedet for et mysterium.
+Kandidat til en rettelse uanset hvad årsagen viser sig at være.
+
+### R9. Seks øvelser trænet, én nævnt
+
+Rapporten navngiver ét løft. Den siger intet om hvad appen besluttede for næste gang — hvad
+der var hele Crunches-spørgsmålet samme aften. AI-exporten fik en `NEXT SESSION`-sektion
+(`docs/baseline.md`, 2026-08-10); skærmen løfteren rent faktisk ser når passet slutter, har
+ingen.
+
+Designvalg. Skal spørges.

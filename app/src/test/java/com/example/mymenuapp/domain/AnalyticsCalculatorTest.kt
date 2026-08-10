@@ -464,4 +464,54 @@ class AnalyticsCalculatorTest {
 
         assertEquals(10L, summary.durationMinutes)
     }
+
+    // ── Duration vs the previous session on the same program day ──
+    //
+    // The Duration tile was the only KPI on the post-session report with no comparison at all,
+    // while IntrinsicSize.Max stretched it to the height of the five-row Volume tile beside it.
+
+    private fun durationSummary(
+        startMinutesAgo: Long,
+        previousDurationMinutes: Long?
+    ) = AnalyticsCalculator.calculateSessionSummary(
+        exercises = listOf(
+            testExerciseWithSets(
+                sets = listOf(testSet(reps = 5, weight = 100.0, updatedAt = 0L))
+            )
+        ),
+        startTimeMillis = System.currentTimeMillis() - startMinutesAgo * 60 * 1000L,
+        previousSessionDurationMinutes = previousDurationMinutes
+    )
+
+    @Test
+    fun `duration delta is the signed difference from the previous same-day session`() {
+        val summary = durationSummary(startMinutesAgo = 90, previousDurationMinutes = 55L)
+
+        assertEquals(55L, summary.previousSessionDurationMinutes)
+        assertEquals(35L, summary.durationDeltaMinutes)
+    }
+
+    @Test
+    fun `a shorter session reports a negative duration delta`() {
+        val summary = durationSummary(startMinutesAgo = 40, previousDurationMinutes = 55L)
+
+        assertEquals(-15L, summary.durationDeltaMinutes)
+    }
+
+    @Test
+    fun `no previous session means no duration comparison, not a zero`() {
+        // MIGRATION_32_33 added durationMinutes with no backfill, so every session logged before
+        // it has NULL. Treating that as 0 would print the whole session as the delta.
+        val summary = durationSummary(startMinutesAgo = 90, previousDurationMinutes = null)
+
+        assertNull(summary.previousSessionDurationMinutes)
+        assertNull(summary.durationDeltaMinutes)
+    }
+
+    @Test
+    fun `a previous session recorded as zero minutes is not a comparison either`() {
+        val summary = durationSummary(startMinutesAgo = 90, previousDurationMinutes = 0L)
+
+        assertNull(summary.durationDeltaMinutes)
+    }
 }
