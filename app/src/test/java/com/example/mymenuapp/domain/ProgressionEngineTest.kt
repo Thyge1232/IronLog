@@ -251,6 +251,117 @@ class ProgressionEngineTest {
         )
     }
 
+    // ── a missed session must never raise the target ────────────────────────
+    //
+    // The mirror image of the light-day case above, and the one that actually bit. The old guard
+    // was `prescribedWeight.takeIf { it > base }`, so it only protected against a LIGHT day
+    // rewriting the target down. Lift HEAVIER than programmed, miss the reps, and `base` won —
+    // the weight the lifter failed at became the new target.
+    //
+    // Concretely, from the user's own log on 2026-08-10: Crunches programmed at 47.5, lifted at
+    // 50 (carried over from the other training day), reps 12/10/9 against a target of 12. HOLD.
+    // The old rule wrote 50, and the next session was then prescribed 52.5. Two independent
+    // training days ratcheted each other upward with the lifter never once hitting the standard.
+
+    @Test
+    fun `holding after lifting heavier than prescribed keeps the prescription`() {
+        // Reps missed but effort not excessive, so this is a HOLD — at a weight above the
+        // programme's. (The strategy here targets 8 reps; the real Crunches slot targeted 12 and
+        // got 9. Same shape, different numbers.)
+        val sets = listOf(set(1, weight = 50.0, reps = 6, rpe = 8.0f))
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 47.5)
+        )
+        assertEquals(
+            47.5,
+            ProgressionEngine.calculateNextSessionTarget(
+                strategy = defaultStrategy,
+                sets = sets,
+                prescribedWeight = 47.5
+            ).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `a first failure heavier than prescribed does not raise the target either`() {
+        // REGRESS carried the identical defect one line above HOLD: `else base`. A catastrophic
+        // session at a weight above the prescription wrote that weight back as the target — a
+        // failed session raising the bar.
+        val sets = listOf(set(1, weight = 50.0, reps = 3, rpe = 9.5f))
+
+        assertEquals(
+            SessionVerdict.REGRESS,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 47.5)
+        )
+        assertEquals(
+            47.5,
+            ProgressionEngine.calculateNextSessionTarget(
+                strategy = defaultStrategy,
+                sets = sets,
+                failureStreak = 0,
+                prescribedWeight = 47.5
+            ).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `a second failure drops from the prescription, not from what was lifted`() {
+        val sets = listOf(set(1, weight = 50.0, reps = 3, rpe = 9.5f))
+
+        assertEquals(
+            45.0,
+            ProgressionEngine.calculateNextSessionTarget(
+                strategy = defaultStrategy,
+                sets = sets,
+                failureStreak = 1,
+                prescribedWeight = 47.5
+            ).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `succeeding at a heavier weight than prescribed still earns credit at that weight`() {
+        // The asymmetry is the point: going up on your own and MAKING it is progress and is
+        // rewarded from what was lifted; going up and missing is not, and reverts to the plan.
+        val sets = listOf(set(1, weight = 50.0, reps = 8, rpe = 7.5f))
+
+        assertEquals(
+            SessionVerdict.PROGRESS,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 47.5)
+        )
+        assertEquals(
+            52.5,
+            ProgressionEngine.calculateNextSessionTarget(
+                strategy = defaultStrategy,
+                sets = sets,
+                prescribedWeight = 47.5
+            ).weight,
+            0.0
+        )
+    }
+
+    @Test
+    fun `with no prescription known a hold still keeps what was lifted`() {
+        // The fallback is unchanged: an unknown prescription cannot anchor anything, so the
+        // session's own weight stands rather than the target collapsing to zero.
+        val sets = listOf(set(1, weight = 50.0, reps = 6, rpe = 8.0f))
+
+        assertEquals(
+            50.0,
+            ProgressionEngine.calculateNextSessionTarget(
+                strategy = defaultStrategy,
+                sets = sets,
+                prescribedWeight = null
+            ).weight,
+            0.0
+        )
+    }
+
     // ── one failure threshold, not two ──────────────────────────────────────
 
     @Test

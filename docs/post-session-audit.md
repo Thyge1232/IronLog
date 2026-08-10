@@ -456,3 +456,66 @@ der var hele Crunches-spørgsmålet samme aften. AI-exporten fik en `NEXT SESSIO
 ingen.
 
 Designvalg. Skal spørges.
+
+---
+
+# Progressions-ankeret — 2026-08-10
+
+Ikke et post-session-fund, men det kom ud af samme aften: Crunches-undersøgelsen, hvor
+brugeren spurgte hvorfor vægten var øget til 52,5 når kun ét sæt ramte målet.
+
+## Fundet
+
+`ProgressionEngine.calculateTargetWeight` lod begge ikke-progresserende domme falde tilbage
+på `base` — vægten der faktisk blev løftet:
+
+```kotlin
+SessionVerdict.REGRESS -> if (failureStreak >= 1) base - increment else base
+SessionVerdict.HOLD    -> prescribedWeight?.takeIf { it > base } ?: base
+```
+
+Vagten `takeIf { it > base }` beskyttede kun **én** retning: en bevidst let dag der skrev
+målet ned. Den modsatte vej var åben. Løfter man **tungere** end foreskrevet og så misser
+reps, vinder `base` — og den vægt man fejlede på bliver det nye mål.
+
+**En mislykket session hævede altså målet.**
+
+Det er mekanismen bag at brugerens to uafhængige træningsdage trak hinanden opad. De deler
+ingen data — `getLastCompletedWorkoutByDayId` og `SlotUpdate` er begge dag-scopede — men
+løfteren bar en tungere vægt med fra den ene dag, missede reps på den anden, og den anden
+dags mål steg alligevel op til den. Ingen af dagene krævede at standarden nogensinde blev
+ramt.
+
+## Rettelsen
+
+Ét anker, én regel: **kun en session der PROGRESSEREDE læser hvad der blev løftet. Alt andet
+læser foreskrivningen.**
+
+```kotlin
+val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
+```
+
+Vagten handler nu om hvorvidt en foreskrivning overhovedet er kendt, ikke om hvilken vej den
+peger.
+
+| Dom | Før | Efter |
+|---|---|---|
+| PROGRESS | `base + inkrement` | uændret |
+| HOLD | `base` når løftet ≥ foreskrevet | foreskrivningen |
+| REGRESS, 1. fejl | `base` | foreskrivningen |
+| REGRESS, 2. fejl | `base − inkrement` | foreskrivningen − inkrement |
+| Ukendt foreskrivning | `base` | uændret |
+
+Asymmetrien er meningen: går du selv op i vægt og **rammer** det, er det fremgang og
+belønnes fra det du løftede. Går du op og misser, er det ikke, og planen står ved magt.
+
+## Beslutning der ikke var bedt om
+
+Brugeren bad om at få **HOLD** rettet. REGRESS bar den identiske fejl én linje over, og at
+rette kun den ene ville være CLAUDE.md regel 14 igen — samme miss som `highIntensitySets`
+og `detectStagnation`. Begge er rettet. REGRESS-halvdelen kan rulles tilbage alene ved at
+sætte `base` ind i den gren igen; fem tests i `ProgressionEngineTest` dækker begge.
+
+Bemærk at 2. fejl nu falder fra foreskrivningen frem for fra den løftede vægt. Har man
+trænet over planen i en periode, er faldet derfor større end før. Det er den logiske
+konsekvens af at planen er ankeret — men det er et valg, ikke en udledning.

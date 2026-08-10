@@ -29,7 +29,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-10 | 427 | `./gradlew testDebugUnitTest` | En færdig session påstår ikke længere et back-off-antal sættene kan modsige |
 | 2026-08-10 | 433 | `./gradlew testDebugUnitTest` | Preset'et slås op ét sted — den gemte kolonne før udledning, så det viste og det dømte target er samme tal |
 | 2026-08-10 | 437 | `./gradlew testDebugUnitTest` | Post-session runde 2 — varighed mod forrige session på samme programdag; ingen sammenligning er ikke et nul |
-| 2026-08-10 | **440** | `./gradlew testDebugUnitTest` | Et logget sæt får samme tidsstempel i hukommelsen som i rækken — R10, varigheden blev afkortet ved sidste sideindlæsning |
+| 2026-08-10 | 440 | `./gradlew testDebugUnitTest` | Et logget sæt får samme tidsstempel i hukommelsen som i rækken — R10, varigheden blev afkortet ved sidste sideindlæsning |
+| 2026-08-10 | **445** | `./gradlew testDebugUnitTest` | En mislykket session kan ikke længere hæve målet til den vægt der blev fejlet på — HOLD og REGRESS ankrer begge i foreskrivningen |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

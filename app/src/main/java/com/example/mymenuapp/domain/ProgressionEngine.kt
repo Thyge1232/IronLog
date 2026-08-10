@@ -255,19 +255,33 @@ object ProgressionEngine {
         // told "no history" — a session that was never performed must not rewrite the target.
         val base = governing.minByOrNull { it.setNumber }?.weight ?: return 0.0
 
+        // ONE rule, applied to both non-progressing verdicts: only a session that PROGRESSED reads
+        // what was lifted. Everything else reads the prescription.
+        //
+        // Both branches used to fall back to `base` — the weight actually lifted — whenever it
+        // exceeded the prescription, so lifting HEAVIER than programmed and then failing wrote the
+        // failed weight back as the new target. A missed session raised the bar. That is how two
+        // independent training days dragged each other upward: the lifter carried a heavier weight
+        // over from one day, missed the reps on the other, and the other day's target rose to meet
+        // it anyway.
+        //
+        // The old guard was `takeIf { it > base }`, which only protected the direction that had
+        // already caused a bug — a deliberately light day ratcheting the target DOWN. The guard is
+        // now about whether a prescription is known at all, not about which way it points.
+        val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
+
         val rawWeight = when (evaluateSession(strategy, sets, prescribedWeight)) {
             SessionVerdict.PROGRESS -> base + strategy.smallestIncrementKg.toDouble()
 
             // The drop lands on the second consecutive failure, not the first: one bad session is
             // as often a bad day as it is too much weight, and [failureStreak] is the count from
-            // before this one.
+            // before this one. A first failure is therefore identical to a HOLD, which is what it
+            // has always meant — it just used to say so with a variable that could move upward.
             SessionVerdict.REGRESS ->
-                if (failureStreak >= 1) base - strategy.smallestIncrementKg.toDouble() else base
+                if (failureStreak >= 1) anchor - strategy.smallestIncrementKg.toDouble() else anchor
 
-            // Keep the prescription rather than the performance. Writing `base` here is what let a
-            // light day ratchet the target down permanently; a session that did not earn a change
-            // should leave the target exactly where it was.
-            SessionVerdict.HOLD -> prescribedWeight?.takeIf { it > base } ?: base
+            // A session that did not earn a change leaves the target exactly where it was.
+            SessionVerdict.HOLD -> anchor
         }
 
         return floorToIncrement(
