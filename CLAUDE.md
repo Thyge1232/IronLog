@@ -321,25 +321,121 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
 ## UX pipeline
 
-The workflow itself is specified in `AGENTS.md`, imported here rather than summarised:
+Screens are iterated by three subagents — `reviewer`, `builder`, `qa` — living in
+`.claude/agents/`, driven by `/ux-flow` in `.claude/commands/`. This section is the
+authoritative specification of that workflow; the agents' own prompts implement it.
 
-@AGENTS.md
+It is in Danish on purpose. The role prompts are Danish, and the protocol contains literal
+tokens an agent has to emit or match verbatim — `Gemt i: <filsti>`, `FIX [id]`, `[UMÅLT]`,
+`CANNOT VERIFY`, `Runde X/3`. Translating them would quietly break the handshake.
 
-`AGENTS.md` is OpenCode's project-instructions file, which Claude Code does not read on its
-own — the import above is what pulls it in, so both tools run from one description instead
-of two that drift. Edit `AGENTS.md` when the workflow changes; never restate it here.
+### Roller
 
-What follows is the part that is specific to running this under Claude Code, and therefore
-does not belong in `AGENTS.md`.
+- reviewer (UX-auditor): ENESTE agent der må åbne docs/screenshots/.
+  Diagnostiserer og specificerer – skriver ALDRIG kode.
+  Skriver HANDOFF til docs/handoff.md OG evidenskravene til
+  docs/review-evidence.md.
+- builder (implementeringsagent): arbejder "blindt" ud fra docs/handoff.md
+  og verbal feedback. Må IKKE læse docs/screenshots/. Må IKKE skrive
+  docs/review-evidence.md. Skriver kode og bekræfter altid med
+  "Gemt i: <filsti>".
+- qa (regressions-agent): læser diff + kode + før/efter-screenshots, og
+  kører et reelt build mod koden hvor det er muligt (ikke kun statisk
+  læsning). Skriver ALDRIG kode. Rapporterer kun; builder retter via
+  FIX [id].
 
-The roles are ported to `.claude/agents/{reviewer,builder,qa}.md`, prompts byte-identical
-to `.opencode/agents/`; `/ux-flow` in `.claude/commands/` drives them. One thing does not
-survive the port — OpenCode's path-based `permission:` rules have no per-agent equivalent
-here, so "builder must not read `docs/screenshots/`" is an instruction in the agent's own
-prompt, not something the harness enforces. A builder report citing visual detail absent
-from the handoff means the rule was broken: discard it and rerun the step.
+### Fil-konventioner
 
-Agents and commands are registered at **session start**. Adding, deleting or restoring
-these files mid-session does not re-register them; that needs a restart. Keep `.claude/`
-tracked on `main` so a branch switch cannot delete it out from under a running session —
-which has already happened once.
+- docs/screenshots/<skærm>-<state>-foer.png og -efter-<fase>.png
+- docs/handoff.md = autoritativ UX-spec, ALTID den nuværende/levende
+  version (reviewer skriver, builder og qa læser)
+- docs/handoff-history/handoff-v<n>.md = snapshot af tidligere
+  handoff.md-versioner, taget af reviewer lige før hver overskrivning
+  (n = løbenummer). Kun til audit/historik – ingen agent læser herfra
+  som aktiv spec.
+- docs/review-evidence.md = hvilke screenshots der kræves efter
+  implementering. **Reviewer ejer filen.** Builder må læse den, aldrig
+  skrive den – en implementeringsagent der definerer sit eget acceptbevis
+  er ikke et kontrolled.
+- docs/baseline.md = antal unit-tests og andre tal agenter skal kunne slå
+  op frem for at huske. Opdateres af den agent der ændrer tallet.
+
+### Loop (maks. 3 runder)
+
+1. reviewer: ANALYSÉR screenshot -> HANDOFF gemmes i docs/handoff.md
+2. builder: PLAN -> BRUGEREN GODKENDER -> IMPLEMENT ("Gemt i:"-bekræftelse)
+3. qa: QA på diff + før/efter-screenshots
+4. reviewer: REVIEW på nyt efter-screenshot -> nummereret forskelsliste
+5. Ikke-tom liste: builder FIX -> gentag fra trin 3. Tom liste = færdig.
+
+### Selvverifikation (gælder altid)
+
+- reviewer og qa læser kode FRA DISK – aldrig fra chat-historik.
+- Ingen kode før brugerens eksplicitte godkendelse af PLAN.
+- Orchestrator rapporterer mellem runder: "Runde X/3 – N forskelle tilbage".
+
+### Disk er den eneste hukommelse
+
+Hver agent starter uden samtalens kontekst. Alt der kun er sagt, findes
+ikke.
+
+- **Intet parkeres mundtligt.** Et ID, en udsættelse, en afgørelse eller en
+  ændret prioritet skrives til docs/handoff.md i samme tur den træffes.
+  Et parkeret ID uden disk-spor eksisterer ikke for den næste agent.
+- **Tal slås op, ikke huskes.** Test-baselines og lignende læses fra
+  docs/baseline.md eller tælles i kilden. En agent der får et tal udleveret
+  i sin prompt skal verificere det og sige til hvis det er forældet.
+
+### Målinger
+
+- En påstand om kontrast, afstand eller størrelse er kun gyldig hvis den er
+  MÅLT – mod design-tokens i koden eller i pixels på et screenshot.
+  Værktøjet er `ui-measure`-skillen; brug den frem for at skrive et
+  engangs-script per runde.
+- Skrives et HANDOFF uden adgang til kode, markeres hver måleafhængig
+  påstand `[UMÅLT]`. Builder må afvise et `[UMÅLT]` ID med sin egen måling,
+  og reviewer skal da rette specen frem for at forsvare den.
+- Squint-test måles som arealmiddel over elementets fodaftryk, aldrig som
+  et enkelt punkt. Et punkt rammer let en tekst i det ene element og en
+  flade i det andet.
+- Kontrast-AC'er på skærme med både lyst og mørkt tema verificeres i
+  BEGGE. Fejl der kun findes i ét tema er set flere gange.
+
+### Evidens
+
+- Reviewer angiver i docs/review-evidence.md de EKSAKTE filnavne der kræves,
+  efter navnekonventionen ovenfor.
+- Orchestrator tjekker at hver fil findes FØR qa køres. Mangler en, hentes
+  den først – en runde der lukker med CANNOT VERIFY er ikke lukket.
+- Et acceptkriterium der kræver flere ankre eller tilstande kræver ét
+  screenshot per anker. Ét billede har gentagne gange skjult netop det
+  symptom kriteriet var skrevet for at fange.
+
+### Running it under Claude Code
+
+**Nothing enforces the role boundaries.** The pipeline was originally built for OpenCode,
+whose path-based `permission:` rules kept an agent out of a directory at the harness level.
+Claude Code's `tools:` frontmatter controls which *tools* an agent has, not which paths it
+may touch. So "builder must not read `docs/screenshots/`" is an instruction in the agent's
+own prompt and nothing more. A builder report citing visual detail absent from the handoff
+means the rule was broken: discard it and rerun the step.
+
+Agents, commands and skills are registered at **session start**. Adding, deleting or
+restoring these files mid-session may not re-register them; assume a restart is needed.
+Keep `.claude/` tracked on `main` so a branch switch cannot delete it out from under a
+running session — which has already happened once.
+
+**Two files were removed on 2026-08-10, both duplicates of what you are reading:**
+
+- `.opencode/` held a second copy of the three agent prompts and the `/ux-flow` command.
+  The prompt bodies were verified identical to `.claude/agents/*` (one diff hunk each,
+  covering only frontmatter), and `.claude/commands/ux-flow.md` covered every control point
+  of the OpenCode command and more. Two copies of one prompt is a standing invitation to
+  edit the one that is not loaded.
+- `AGENTS.md` held this specification, pulled in by an at-sign import on its own line. The
+  split existed so OpenCode and Claude Code could run from one description instead of two
+  that drift; with one tool left, it was one file too many. If a tool that reads that
+  filename natively is ever added, recreate it as a pointer to this section rather than as
+  a second copy — a spec that exists twice is a spec that disagrees with itself.
+
+Both are in git history.

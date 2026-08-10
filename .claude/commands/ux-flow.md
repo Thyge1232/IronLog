@@ -9,8 +9,8 @@ Du er orchestrator. Du skriver ikke selv kode og analyserer ikke selv
 screenshots — det uddelegerer du. Rollerne kører som subagenter via Agent-
 værktøjet med `subagent_type`: `reviewer`, `builder`, `qa`.
 
-Autoritativ beskrivelse af pipelinen står i `AGENTS.md` i projektroden. Læs
-den ved tvivl — denne fil er kørselsanvisningen, ikke specifikationen.
+Autoritativ beskrivelse af pipelinen står i `CLAUDE.md` under "UX pipeline".
+Læs den ved tvivl — denne fil er kørselsanvisningen, ikke specifikationen.
 
 ## Roller
 
@@ -73,8 +73,8 @@ før builder starter. Samme gælder REVIEW i trin 5.
 
 ## Hvad harnesset ikke håndhæver
 
-`.opencode/agents/*.md` bruger sti-baserede `permission`-regler. Claude Code
-har ikke det per agent — `tools:` styrer hvilke værktøjer en agent har, ikke
+Projektets tidligere OpenCode-opsaetning brugte sti-baserede `permission`-regler
+pr. agent. Claude Code har ikke det — `tools:` styrer hvilke værktøjer en agent har, ikke
 hvilke stier den må røre. Konkret: intet forhindrer teknisk builder i at åbne
 `docs/screenshots/`. Reglen står i agentens egen prompt og er dit ansvar at
 håndhæve. Får du en builder-rapport der refererer til visuelle detaljer, som

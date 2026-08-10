@@ -51,7 +51,7 @@ screenshots `programs-list-…`, men filerne på disk hedder
 (`programs-menu-efter-fase3.png`, menu på en normal inaktiv række) findes
 ikke — kun varianten med langt navn. Regressionstjekket af FIX-P01-A er
 derfor kørt på den, hvilket faktisk er den strengere test. Men konventionen
-i `AGENTS.md` er brudt begge veje, og en agent der leder efter det
+i CLAUDE.md er brudt begge veje, og en agent der leder efter det
 specificerede filnavn finder intet.
 
 **Hvad screenshottet viser**
@@ -1231,7 +1231,7 @@ står for første gang på disk.
 
 ## FIX-PROC-A — noteret, ikke min at rette
 
-Builder skrev `docs/review-evidence.md`, som `AGENTS.md` lister under reviewers
+Builder skrev `docs/review-evidence.md`, som CLAUDE.md lister under reviewers
 artefakter. Rollebeskrivelserne modsiger hinanden. Noteret; orchestrator ejer
 workflow-rettelsen. Indholdet af filen er i øvrigt korrekt og er brugt som
 grundlag for denne review.

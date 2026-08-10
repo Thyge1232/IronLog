@@ -5,18 +5,21 @@ erfarne løftere.
 
 ## UX-workflow (reviewer → builder → qa)
 
-Skærme itereres via tre OpenCode-agenter i stedet for manuel kopiering
-mellem chats. Fuld regeldetalje står i `AGENTS.md` og `.opencode/agents/*.md`
-— denne fil er kun den praktiske "sådan kommer du i gang"-guide.
+Skærme itereres via tre agenter i stedet for manuel kopiering mellem chats.
+Fuld regeldetalje står i `CLAUDE.md` og `.claude/agents/*.md` — denne fil er
+kun den praktiske "sådan kommer du i gang"-guide.
 
 ### Opsætning
 
-1. Kør `opencode` fra **roden af dette repo** (ikke en undermappe) — al
-   permission-scoping og alle stier i agenterne regner med det.
-2. Sørg for at der er en API-nøgle sat op til modellen brugt i
-   agenterne (`alibaba/qwen3.8-max`).
-3. Klar til brug — mapperne `docs/handoff.md`, `docs/screenshots/`,
+1. Kør Claude Code fra **roden af dette repo** (ikke en undermappe) — alle
+   stier i agenterne regner med det.
+2. Klar til brug — `docs/handoff.md`, `docs/screenshots/`,
    `docs/handoff-history/` og `docs/review-evidence.md` findes allerede.
+
+Projektet kørte tidligere de samme tre agenter under OpenCode fra en
+parallel `.opencode/`-mappe. Den er fjernet 2026-08-10; to kopier af de
+samme prompter var kun en invitation til at rette den forkerte. Se
+`CLAUDE.md` under "UX pipeline".
 
 ### Roller
 
