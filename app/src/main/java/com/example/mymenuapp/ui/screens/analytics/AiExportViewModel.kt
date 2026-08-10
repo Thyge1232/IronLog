@@ -258,6 +258,27 @@ class AiExportViewModel @Inject constructor(
 
 
     /**
+     * Writes the generated prompt beside the CSV, as the bytes the engine produced.
+     *
+     * A stray newline appeared inside the word "sessions" in three consecutive exports — always in
+     * the same section, never at the same character, and drifting earlier as the document grew in
+     * front of it. That is the signature of a fixed-size boundary somewhere, and the app is the one
+     * place it demonstrably is not: the line is built with a single appendLine and nothing in the
+     * export path chunks. Everything downstream — clipboard, browser, paste — was untestable while
+     * the only way to see the output was to copy it through all three.
+     *
+     * This file is that missing rung. Read it directly and the transport is out of the picture.
+     * Cache directory, so it costs nothing and is cleaned up by the system.
+     */
+    private suspend fun writePromptToCache(prompt: String) {
+        runCatching {
+            withContext(ioDispatcher) {
+                File(context.cacheDir, "ironlog_prompt_latest.txt").writeText(prompt)
+            }
+        }.onFailure { Log.e("AiExport", "Could not write prompt copy", it) }
+    }
+
+    /**
      * The next programmed day, with the weights the app will actually serve.
      *
      * Weight source matters and is reported: `nextSessionTargetWeight` is what the progression
@@ -713,6 +734,7 @@ class AiExportViewModel @Inject constructor(
                         baselineTargets = currentState.baselineTargets
                     )
                     _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
+                    writePromptToCache(prompt)
                 } else {
                     _uiState.update { it.copy(generatedPrompt = "", tokenCount = 0) }
                 }

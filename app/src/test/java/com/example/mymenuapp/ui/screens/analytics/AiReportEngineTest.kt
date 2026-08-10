@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.BlockType
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -143,6 +146,56 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("NOT folded into the percentage"))
     }
 
+    // ── a finished session describes, a coming one prescribes ───────────────
+
+    @Test
+    fun `a coming session states the back-off count`() {
+        val prompt = nextSessionPrompt(
+            AiReportEngine.NextSessionSlot(
+                exerciseName = "Bench Press",
+                sets = 1, reps = 3, rpe = 8.5f,
+                weightKg = 137.5, weightIsProgressed = true,
+                progressionStrategyJson =
+                    """{"type":"RpeAuto","targetRpe":8.5,"targetReps":3,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}""",
+                progressionPreset = "HIT_STANDARD"
+            )
+        )
+
+        // Here the strategy IS the prescription, so the count is a fact about what will happen.
+        assertTrue(prompt.contains("top set then 2 back-offs at 85%"))
+    }
+
+    @Test
+    fun `a finished session does not claim a back-off count the sets can contradict`() {
+        val strategy =
+            """{"type":"RpeAuto","targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,"backoffSetCount":1,"smallestIncrementKg":2.5}"""
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    date = LocalDate.parse("2026-07-14"),
+                    exerciseName = "Bench Press",
+                    strategyJson = strategy,
+                    preset = "HIT_STANDARD",
+                    sets = listOf(
+                        loggedSet(1, 127.5, 5, 7.5f),
+                        // Two back-offs were performed while the stored strategy says one. On the
+                        // three oldest sessions of a real export that produced a line claiming
+                        // "1 back-off" beside two of them.
+                        loggedSet(2, 107.5, 8, 7.0f),
+                        loggedSet(3, 107.5, 8, 7.0f),
+                    )
+                )
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        assertTrue(prompt.contains("main lift"))
+        assertTrue(prompt.contains("sets after the first are programmed back-offs"))
+        assertFalse("a count can only ever add a way to be wrong", prompt.contains("1 back-off at"))
+    }
+
     // ── the one forward-looking section ─────────────────────────────────────
 
     private fun nextSessionPrompt(vararg slots: AiReportEngine.NextSessionSlot): String =
@@ -271,6 +324,37 @@ class AiReportEngineTest {
 
     private fun sessions(vararg days: Pair<String, Double>) =
         days.map { (d, v) -> LocalDate.parse(d) to v }
+
+    private fun loggedSet(number: Int, weight: Double, reps: Int, rpe: Float?) = SetInput(
+        id = number.toLong(), plannedExerciseId = 1L, setNumber = number,
+        reps = reps, rpe = rpe, weight = weight, isCompleted = true,
+        volume = weight * reps, estimated1RM = weight
+    )
+
+    private fun workoutWith(
+        date: LocalDate,
+        exerciseName: String,
+        strategyJson: String?,
+        preset: String?,
+        sets: List<SetInput>,
+    ) = WorkoutWithExercisesAndSetsManual(
+        workout = PlannedWorkout(
+            id = 1L, scheduledDate = date, programId = 1L, dayId = 1L,
+            dayType = null, isCompleted = true
+        ),
+        exercises = listOf(
+            ExerciseWithSetsManual(
+                exercise = PlannedExercise(
+                    id = 1L, exerciseId = 1L, workoutId = 1L, order = 0,
+                    targetSets = 1, targetReps = 5,
+                    progressionStrategyJson = strategyJson,
+                    progressionPreset = preset
+                ),
+                exerciseName = exerciseName,
+                sets = sets
+            )
+        )
+    )
 
     @Test
     fun `an exercise dropped weeks ago is not given a current trend`() {

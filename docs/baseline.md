@@ -25,7 +25,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-10 | 419 | `./gradlew testDebugUnitTest` | AI-export audit A1-A5 — ét target-map, multiplier i blok-linjen, eksport-vindue, fire sessioner før en dom |
 | 2026-08-10 | 420 | `./gradlew testDebugUnitTest` | Blok-multiplikatoren trykkes med to decimaler — 1,05 læste "1.0" i en rigtig udskrift |
 | 2026-08-10 | 422 | `./gradlew testDebugUnitTest` | AI-exporten skæres på rotationer i stedet for kalenderuger |
-| 2026-08-10 | **425** | `./gradlew testDebugUnitTest` | NEXT SESSION — exporten fik sin første fremadrettede sektion |
+| 2026-08-10 | 425 | `./gradlew testDebugUnitTest` | NEXT SESSION — exporten fik sin første fremadrettede sektion |
+| 2026-08-10 | **427** | `./gradlew testDebugUnitTest` | En færdig session påstår ikke længere et back-off-antal sættene kan modsige |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

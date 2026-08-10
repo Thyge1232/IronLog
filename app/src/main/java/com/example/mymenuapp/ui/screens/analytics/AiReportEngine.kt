@@ -6,6 +6,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
+import java.time.temporal.ChronoUnit
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -100,7 +101,18 @@ class AiReportEngine @Inject constructor(
      */
     private fun programmingNote(
         progressionStrategyJson: String?,
-        progressionPreset: String?
+        progressionPreset: String?,
+        /**
+         * True only where the strategy IS the live prescription — the coming session.
+         *
+         * A finished session must not claim a back-off COUNT. The strategy on a historical row is
+         * whatever was stored on it, and on the three oldest sessions in a real export it said
+         * "1 back-off" beside a line listing two: the document contradicted itself inside a single
+         * line. The count is already visible in the sets; asserting it again can only ever add a
+         * way to be wrong. The percentage and RPE are safe, because they describe the shape of a
+         * back-off rather than how many were prescribed.
+         */
+        isPrescription: Boolean,
     ): String {
         val strategy = parseStrategy(progressionStrategyJson)
         val preset = progressionPreset?.let {
@@ -111,9 +123,13 @@ class AiReportEngine @Inject constructor(
         if (strategy != null && ProgressionEngine.producesBackoffs(strategy)) {
             val pct = (strategy.backoffPercentage * 100).roundToInt()
             val backoffRpe = ProgressionEngine.backoffRpe(strategy.targetRpe)
-            parts += "top set then ${strategy.backoffSetCount} back-off" +
-                    (if (strategy.backoffSetCount == 1) "" else "s") +
-                    " at $pct% / RPE ${backoffRpe.fmt()}"
+            parts += if (isPrescription) {
+                "top set then ${strategy.backoffSetCount} back-off" +
+                        (if (strategy.backoffSetCount == 1) "" else "s") +
+                        " at $pct% / RPE ${backoffRpe.fmt()}"
+            } else {
+                "sets after the first are programmed back-offs at ~$pct% / RPE ${backoffRpe.fmt()}"
+            }
         }
         return if (parts.isEmpty()) "" else " [${parts.joinToString(" · ")}]"
     }
@@ -305,7 +321,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine()
         }
         // 3.5 DATA QUALITY
-        appendDataQualitySection(builder, workouts, config.dateRange)
+        appendDataQualitySection(builder, workouts, config.dateRange, weeklyVolume)
 
         val globalMaxMap = calculateGlobalMax(workouts)
         if (config.granularity != Granularity.Insight) {
@@ -378,7 +394,8 @@ class AiReportEngine @Inject constructor(
                     if (validSets.isNotEmpty()) {
                         val note = programmingNote(
                             ex.exercise.progressionStrategyJson,
-                            ex.exercise.progressionPreset
+                            ex.exercise.progressionPreset,
+                            isPrescription = false
                         )
                         builder.append("- ${ex.exerciseName}$note: ")
                         val setStrings = if (config.granularity == Granularity.Raw) {
@@ -451,7 +468,11 @@ class AiReportEngine @Inject constructor(
                 builder.appendLine("> Weights marked (progressed) are what the app computed from the last time the lift was trained. The rest are the program's stored weight and may be stale.")
             }
             next.slots.forEach { slot ->
-                val note = programmingNote(slot.progressionStrategyJson, slot.progressionPreset)
+                val note = programmingNote(
+                    slot.progressionStrategyJson,
+                    slot.progressionPreset,
+                    isPrescription = true
+                )
                 val rpe = slot.rpe?.let { " @${it.fmt()}" } ?: ""
                 val weight = slot.weightKg?.takeIf { it > 0.0 }?.let {
                     " · ${it.fmt()}kg" + if (slot.weightIsProgressed) " (progressed)" else ""
@@ -710,7 +731,8 @@ class AiReportEngine @Inject constructor(
     private fun appendDataQualitySection(
         builder: StringBuilder,
         workouts: List<WorkoutWithExercisesAndSetsManual>,
-        dateRange: Pair<LocalDate, LocalDate>?
+        dateRange: Pair<LocalDate, LocalDate>?,
+        volume: Map<Int, WeeklyVolumeData>,
     ) {
         val completedManualSets = workouts
             .flatMap { it.exercises.flatMap { ex -> ex.sets } }
@@ -726,6 +748,21 @@ class AiReportEngine @Inject constructor(
 
         if (rpePercent < 70 && totalSets > 5) {
             builder.appendLine("⚠ WARNING: Low RPE coverage. e1RM estimates are unreliable for sets without RPE.")
+        }
+
+        // Counted in the same unit the volume rows above use. Reporting "weeks with sessions"
+        // under a table of rotations left two different periods called the same thing again.
+        val rotationDays = volume.values.firstOrNull { it.label != null }?.windowDays
+        if (rotationDays != null) {
+            val spanned = dateRange?.let { (from, to) ->
+                (ChronoUnit.DAYS.between(from, to) / rotationDays + 1).toInt()
+            }
+            val denominator = spanned?.let { "/$it" } ?: ""
+            builder.appendLine(
+                "- Rotations with logged sessions: ${volume.size}$denominator ($rotationDays-day rotations)"
+            )
+            builder.appendLine()
+            return
         }
 
         dateRange?.let { (rangeStart, rangeEnd) ->

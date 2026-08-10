@@ -141,6 +141,31 @@ mål.
 | A4 | `MIN_ENDPOINT_SESSIONS = 2` — en retning kræver fire sessioner. Under det skrives værdierne uden dom: *"3 sessions — too few to call a trend; needs 4+"*. |
 | A5 | Muskler der aldrig er primære i vinduet nævnes samlet, med at det er et programmeringsvalg og ikke et hul i loggen. |
 
+## A7 — linjeskiftet i frekvens-sektionen [IKKE en fejl i appen]
+
+Tre udskrifter i træk havde et linjeskift midt i ordet "sessions" i W30-linjen —
+altid samme sektion, aldrig samme tegn, og rykket tidligere hver gang dokumentet
+voksede foran det. Mønsteret passede på en fast tegn-grænse.
+
+Afgjort ved at lade exporten skrive prompten til `cacheDir/ironlog_prompt_latest.txt`
+og læse bytes direkte fra enheden:
+
+```
+310:- W30 2026: 5 sessions (Mon, Wed, Thu, Sat, Sun) – 2 rest days$
+```
+
+Én ren linje. Ingen linje i hele filen starter midt i et ord. **Appens output er
+fejlfrit**; bruddet opstår i kopi-vejen — udklipsholder, browser eller
+indsætningen — og kan ikke rettes i koden.
+
+Filen bliver liggende. Den er den eneste måde at læse exporten uden at sende den
+gennem tre lag der hver kan ændre den, og næste gang noget ser forkert ud i en
+indsat prompt tager den ét minut at afvise eller bekræfte:
+
+```
+adb exec-out run-as com.example.ironlog cat cache/ironlog_prompt_latest.txt
+```
+
 ## Uverificeret
 
 Executive Summary påstår: *"This is the same count the app's own weekly heatmap
