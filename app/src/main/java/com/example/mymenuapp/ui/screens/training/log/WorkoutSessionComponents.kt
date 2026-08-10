@@ -80,6 +80,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -140,6 +141,7 @@ import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -158,6 +160,28 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class AdjustType { WEIGHT, REPS, RPE }
+
+/**
+ * UI2-#5: én kolonne-spec for BÅDE header-rækken i [ExerciseGridCard] og
+ * værdi-rækkerne i [UnifiedSetRow]. De to var uenige om vægtene
+ * (0.12/0.30/0.22/0.22/0.14 mod 0.14/0.35/0.26/0.25), men det var kun den
+ * halvdel man kunne se i tallene.
+ *
+ * Den anden halvdel er strukturel: rækkens fire vægte ligger i en indre
+ * `Row(weight(1f))`, så de normaliseres over bredden UDEN check-kolonnen og
+ * UDEN de tre lodrette dividere. Headeren fordelte sine fem vægte over hele
+ * bredden. Havde man bare kopieret tallene over, ville kolonnerne stadig ikke
+ * flugte — headeren skal spejle strukturen. Derfor ligger divider-bredden og
+ * check-bredden også her: de er en del af specen, ikke pynt.
+ *
+ * Ændrer du én vægt, ændrer du begge steder. Det er hele pointen.
+ */
+private const val COL_WEIGHT_SET = 0.14f
+private const val COL_WEIGHT_KG = 0.35f
+private const val COL_WEIGHT_REPS = 0.26f
+private const val COL_WEIGHT_RPE = 0.25f
+private val ColumnDividerWidth = 1.dp
+private val CheckColumnWidth = 56.dp
 
 private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 private val SESSION_RPE_HALF = listOf(6.5f, 7.5f, 8.5f, 9.5f)
@@ -451,51 +475,25 @@ fun ExerciseGridCard(
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
+                // UI2-#5: strukturen herunder er UnifiedSetRow's, linje for linje —
+                // indre Row(weight(1f)) med de fire vægte og tre dividere, så
+                // check-kolonnen udenfor. Se kommentaren ved COL_WEIGHT_SET.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
                 ) {
-                    Text(
-                        "SET",
-                        Modifier.weight(0.12f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "KG",
-                        Modifier.weight(0.30f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "REPS",
-                        Modifier.weight(0.22f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "RPE",
-                        Modifier.weight(0.22f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "✓",
-                        Modifier.weight(0.14f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(modifier = Modifier.weight(1f)) {
+                        SetGridHeaderLabel("SET", Modifier.weight(COL_WEIGHT_SET))
+                        Spacer(Modifier.width(ColumnDividerWidth))
+                        SetGridHeaderLabel("KG", Modifier.weight(COL_WEIGHT_KG))
+                        Spacer(Modifier.width(ColumnDividerWidth))
+                        SetGridHeaderLabel("REPS", Modifier.weight(COL_WEIGHT_REPS))
+                        Spacer(Modifier.width(ColumnDividerWidth))
+                        SetGridHeaderLabel("RPE", Modifier.weight(COL_WEIGHT_RPE))
+                    }
+                    Spacer(Modifier.width(ColumnDividerWidth))
+                    SetGridHeaderLabel("✓", Modifier.width(CheckColumnWidth))
                 }
 
                 item.sets.forEach { set ->
@@ -595,6 +593,19 @@ fun ExerciseGridCard(
             }
         }
     }
+}
+
+/** UI2-#5: én label-stil for hele header-rækken, så kun bredden varierer. */
+@Composable
+private fun SetGridHeaderLabel(text: String, modifier: Modifier) {
+    Text(
+        text,
+        modifier,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -710,12 +721,18 @@ fun UnifiedSetRow(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .weight(0.14f)
+                            .weight(COL_WEIGHT_SET)
                             .fillMaxHeight()
                             .combinedClickable(
                                 enabled = !isReadOnly && isDeleteMode,
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                // UI2-#4: kun klikbar i delete-mode, så ripplen
+                                // optræder også kun der. Error-farvet, fordi det
+                                // er handlingen den bekræfter.
+                                indication = ripple(
+                                    bounded = true,
+                                    color = MaterialTheme.colorScheme.error
+                                ),
                                 onClick = { onDelete() },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -748,7 +765,7 @@ fun UnifiedSetRow(
                     }
                     Spacer(
                         Modifier
-                            .width(1.dp)
+                            .width(ColumnDividerWidth)
                             .fillMaxHeight()
                             .background(outlineColorDim)
                     )
@@ -759,7 +776,7 @@ fun UnifiedSetRow(
                         adjustType = AdjustType.WEIGHT,
                         fallbackText = weightText,
                         isCompleted = isCompleted,
-                        modifier = Modifier.weight(0.35f),
+                        modifier = Modifier.weight(COL_WEIGHT_KG),
                         step = weightIncrement,
                         targetValue = targetWeight,
                         isReadOnly = isReadOnly,
@@ -768,7 +785,7 @@ fun UnifiedSetRow(
                     )
                     Spacer(
                         Modifier
-                            .width(1.dp)
+                            .width(ColumnDividerWidth)
                             .fillMaxHeight()
                             .background(outlineColorDim)
                     )
@@ -779,7 +796,7 @@ fun UnifiedSetRow(
                         adjustType = AdjustType.REPS,
                         fallbackText = repsText,
                         isCompleted = isCompleted,
-                        modifier = Modifier.weight(0.26f),
+                        modifier = Modifier.weight(COL_WEIGHT_REPS),
                         step = 1.0,
                         targetValue = targetReps?.toDouble(),
                         onCommit = { newValue ->
@@ -794,7 +811,7 @@ fun UnifiedSetRow(
                     )
                     Spacer(
                         Modifier
-                            .width(1.dp)
+                            .width(ColumnDividerWidth)
                             .fillMaxHeight()
                             .background(outlineColorDim)
                     )
@@ -805,7 +822,7 @@ fun UnifiedSetRow(
                         adjustType = AdjustType.RPE,
                         fallbackText = set.rpe?.let { formatRpe(it) } ?: "-",
                         isCompleted = isCompleted,
-                        modifier = Modifier.weight(0.25f),
+                        modifier = Modifier.weight(COL_WEIGHT_RPE),
                         step = 0.5,
                         targetValue = targetRpe?.toDouble(),
                         onCommit = { newValue ->
@@ -823,19 +840,30 @@ fun UnifiedSetRow(
                 }
                 Spacer(
                     Modifier
-                        .width(1.dp)
+                        .width(ColumnDividerWidth)
                         .fillMaxHeight()
                         .background(outlineColorDim)
                 )
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .width(56.dp)
+                        .width(CheckColumnWidth)
                         .fillMaxHeight()
                         .clickable(
                             enabled = !isReadOnly,
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            // UI2-#4: skærmens primære handling havde ingen visuel
+                            // pressed-state. Farven skal skifte med tilstanden: den
+                            // fokuserede toggle er en SOLID primary-flade, og en
+                            // ripple i primary forsvinder i den. Der bruges onPrimary,
+                            // så alle tre tilstande (completed / focused / idle) har
+                            // synlig feedback. Bounded, så den tegner hele 56dp-målet.
+                            indication = ripple(
+                                bounded = true,
+                                color = if (isFocused && !isCompleted)
+                                    MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.primary
+                            ),
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 currentOnToggleCompleted(!currentIsCompleted)
@@ -1275,7 +1303,9 @@ fun SwipeAdjustCell(
             .combinedClickable(
                 enabled = !isReadOnly,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                // UI2-#4: tegnes efter .background ovenfor, så ripplen lægger sig
+                // OVEN PÅ isActive-tinten i stedet for at konkurrere med den.
+                indication = ripple(bounded = true),
                 onClick = { currentOnTap() },
                 onLongClick = { currentOnLongPress?.invoke() }
             )
@@ -1323,11 +1353,14 @@ fun SwipeAdjustCell(
         // #2 (audit AC1): Column spans the cell so the underline signifier can
         // run the full cell width.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // UI2-#1: IronLogCellValue (20sp) i stedet for bodyLarge (16sp) med
+            // DataFont klistret på. Token'et blev lavet til netop denne celle af
+            // en tidligere runde og fik aldrig en forbruger.
+            // Placeholderen beholder Normal-vægt — token'et er Bold, og forskellen
+            // i vægt bærer skelnen sammen med 0.3-alfaen, ikke i stedet for den.
             Text(
                 text = displayText,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
+                style = IronLogCellValue.copy(
                     fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
                 ),
                 color = when {
