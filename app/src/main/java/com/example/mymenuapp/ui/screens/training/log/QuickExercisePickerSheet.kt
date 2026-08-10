@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
@@ -312,10 +313,9 @@ fun QuickExercisePickerSheet(
                 }
             }
             HorizontalDivider()
-            Button(
+            IronLogPrimaryButton(
                 onClick = onConfirm, enabled = selectedIds.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp).height(PrimaryActionHeight)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp)
             ) {
                 Text(
                     text = when {

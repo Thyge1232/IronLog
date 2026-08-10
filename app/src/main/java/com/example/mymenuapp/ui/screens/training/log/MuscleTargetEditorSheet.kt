@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -79,31 +81,18 @@ fun MuscleTargetEditorSheet(
     }
 
     if (showResetDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetDialog = false },
-            title = { Text("Reset Volume Targets?", fontWeight = FontWeight.Bold) },
-            text = { Text("This will reset all custom volume targets to their baseline values.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        MuscleGroup.entries.forEach { muscle ->
-                            targetsState[muscle] =
-                                currentBaselines[muscle] ?: getDefaultTarget(muscle)
-                        }
-                        showResetDialog = false
-                    }
-                ) {
-                    Text(
-                        "RESET",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
+        IronLogConfirmDialog(
+            title = "Reset Volume Targets?",
+            body = "This will reset all custom volume targets to their baseline values.",
+            confirmLabel = "RESET",
+            // The haptic that was here now fires inside IronLogConfirmDialog, for every confirm.
+            onConfirm = {
+                MuscleGroup.entries.forEach { muscle ->
+                    targetsState[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
                 }
+                showResetDialog = false
             },
-            dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) { Text("CANCEL") }
-            }
+            onDismiss = { showResetDialog = false }
         )
     }
 
@@ -294,13 +283,14 @@ fun MuscleTargetEditorSheet(
                 ) {
                     Text("Cancel")
                 }
-                Button(
+                IronLogPrimaryButton(
                     onClick = {
                         onSaveTargets(targetsState.toMap())
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                    modifier = Modifier.weight(1f),
+                    height = SecondaryActionHeight
                 ) {
                     Text("Save All")
                 }

@@ -68,6 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
+import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
@@ -223,26 +226,14 @@ fun TrainingProgramListScreen(
         val deleteName = uiState.programs
             .find { it.program.id == uiState.showDeleteConfirmForId }
             ?.program?.name ?: "this program"
-        AlertDialog(
-            onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) },
-            title = { Text("Delete Program?", fontWeight = FontWeight.Bold) },
-            text = { Text("This will permanently remove \"$deleteName\" and all associated training days.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
-                }) {
-                    Text(
-                        "DELETE",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+        IronLogConfirmDialog(
+            title = "Delete Program?",
+            body = "This will permanently remove \"$deleteName\" and all associated training days.",
+            confirmLabel = "DELETE",
+            onConfirm = {
+                viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) }) {
-                    Text("CANCEL")
-                }
-            }
+            onDismiss = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) }
         )
     }
 
@@ -250,28 +241,17 @@ fun TrainingProgramListScreen(
         val activateName = uiState.programs
             .find { it.program.id == uiState.showActivateConfirmForId }
             ?.program?.name ?: "this program"
-        AlertDialog(
-            onDismissRequest = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) },
-            title = { Text("Activate Program?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text("Set \"$activateName\" as your active program? Your next logged sessions will follow this program's plan.")
+        // destructive = false: activating loses nothing. This dialog already tinted its confirm
+        // with `primary` rather than `error`, so it was the one already saying so.
+        IronLogConfirmDialog(
+            title = "Activate Program?",
+            body = "Set \"$activateName\" as your active program? Your next logged sessions will follow this program's plan.",
+            confirmLabel = "ACTIVATE",
+            onConfirm = {
+                viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
-                }) {
-                    Text(
-                        "ACTIVATE",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) }) {
-                    Text("CANCEL")
-                }
-            }
+            onDismiss = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) },
+            destructive = false
         )
     }
 
@@ -345,9 +325,7 @@ fun TrainingProgramListScreen(
         }
     ) { innerPadding ->
         if (uiState.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            LoadingArea(modifier = Modifier.fillMaxSize(), label = "Loading programs")
         } else {
             val (activePrograms, inactivePrograms) = uiState.programs.partition { it.program.isActive }
 
@@ -643,13 +621,11 @@ fun ProgramRow(
             // duplikat er fjernet. Bekræftelsesdialogen ligger på denne vej og er
             // uændret; den er stadig slip-beskyttelsen.
             if (summary.program.isActive) {
-                Button(
+                IronLogPrimaryButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onStartWorkout(summary.program.id)
                     },
-                    modifier = Modifier.height(PrimaryActionHeight),
-                    shape = MaterialTheme.shapes.medium,
                     contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
                     Icon(

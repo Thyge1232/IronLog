@@ -120,6 +120,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -309,18 +312,12 @@ fun ExerciseGridCard(
     }
 
     if (showDeleteExerciseDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteExerciseDialog = false },
-            title = { Text("Delete exercise?") },
-            text = { Text("All sets will be deleted.") },
-            confirmButton = {
-                TextButton(onClick = { onDeleteExercise(); showDeleteExerciseDialog = false }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteExerciseDialog = false }) { Text("Cancel") }
-            }
+        IronLogConfirmDialog(
+            title = "Delete exercise?",
+            body = "All sets will be deleted.",
+            confirmLabel = "DELETE",
+            onConfirm = { onDeleteExercise(); showDeleteExerciseDialog = false },
+            onDismiss = { showDeleteExerciseDialog = false }
         )
     }
     if (showNotesDialog) {
@@ -958,18 +955,13 @@ fun ExerciseNotesSheet(
     }
 
     if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Discard note?", fontWeight = FontWeight.Bold) },
-            text = { Text("Your changes will be lost.") },
-            confirmButton = {
-                TextButton(onClick = { showDiscardDialog = false; onDismiss() }) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) { Text("Keep editing") }
-            }
+        IronLogConfirmDialog(
+            title = "Discard note?",
+            body = "Your changes will be lost.",
+            confirmLabel = "DISCARD",
+            onConfirm = { showDiscardDialog = false; onDismiss() },
+            onDismiss = { showDiscardDialog = false },
+            dismissLabel = "KEEP EDITING"
         )
     }
 
@@ -1049,14 +1041,12 @@ fun ExerciseNotesSheet(
                     )
 
                     1 -> when {
-                        isLoadingHistory -> Box(
+                        isLoadingHistory -> LoadingArea(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 160.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
+                            label = "Loading previous notes"
+                        )
 
                         historicalNotes.isEmpty() -> Box(
                             modifier = Modifier
@@ -1217,15 +1207,14 @@ fun ExerciseNotesSheet(
                             Text("Clear Note", fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        Button(
+                        IronLogPrimaryButton(
                             onClick = {
                                 onSaveNotes(notesText.takeIf { it.isNotBlank() })
                                 onDismiss()
                             },
                             enabled = saveEnabled,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(SecondaryActionHeight)
+                            modifier = Modifier.weight(1f),
+                            height = SecondaryActionHeight
                         ) {
                             Text("Save Note", fontWeight = FontWeight.Bold)
                         }
@@ -1429,13 +1418,11 @@ fun EmptyStateLayout(
             )
         }
         Spacer(modifier = Modifier.height(32.dp))
-        Button(
+        IronLogPrimaryButton(
             onClick = onPrimaryClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .height(PrimaryActionHeight),
-            shape = MaterialTheme.shapes.medium
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -1526,17 +1513,15 @@ fun PostSessionFlashScreen(
                 )
             },
             confirmButton = {
-                Button(
+                // P4-note: the only AlertDialog in the app whose confirm is a filled button
+                // rather than a TextButton. Deliberate — this one is forward-going, not
+                // destructive, and it is the action the lifter came to the screen for.
+                IronLogPrimaryButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         showAdvanceConfirm = false
                         onAdvanceWeek()
-                    },
-                    modifier = Modifier.height(PrimaryActionHeight),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    }
                 ) { Text("ADVANCE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold) }
             },
             dismissButton = {
@@ -1566,12 +1551,12 @@ fun PostSessionFlashScreen(
                             .height(SecondaryActionHeight),
                         shape = MaterialTheme.shapes.medium
                     ) { Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
-                    Button(
+                    // SecondaryActionHeight, not the 56dp default: this sits beside the
+                    // EXPORT CSV outlined button above, which is 48dp.
+                    IronLogPrimaryButton(
                         onClick = onDone,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight),
-                        shape = MaterialTheme.shapes.medium
+                        modifier = Modifier.weight(1f),
+                        height = SecondaryActionHeight
                     ) { Text("DONE", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp) }
                 }
             }
@@ -2240,20 +2225,13 @@ fun PostWorkoutSurveyDialog(
     var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
     var showCancelDialog by remember { mutableStateOf(false) }
     if (showCancelDialog) {
-        AlertDialog(
-            onDismissRequest = { showCancelDialog = false },
-            title = { Text("Discard survey?") },
-            text = { Text("Your answers will be lost and the workout will remain active.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showCancelDialog = false; onDismiss()
-                }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showCancelDialog = false
-                }) { Text("Keep editing") }
-            }
+        IronLogConfirmDialog(
+            title = "Discard survey?",
+            body = "Your answers will be lost and the workout will remain active.",
+            confirmLabel = "DISCARD",
+            onConfirm = { showCancelDialog = false; onDismiss() },
+            onDismiss = { showCancelDialog = false },
+            dismissLabel = "KEEP EDITING"
         )
     }
     ModalBottomSheet(
@@ -2345,10 +2323,9 @@ fun PostWorkoutSurveyDialog(
                 endLabel = "Maximal"
             )
             Spacer(Modifier.height(40.dp))
-            Button(
-                onClick = { onSubmit(sleep, stress, rpe) }, modifier = Modifier
-                    .fillMaxWidth()
-                    .height(PrimaryActionHeight), shape = MaterialTheme.shapes.medium
+            IronLogPrimaryButton(
+                onClick = { onSubmit(sleep, stress, rpe) },
+                modifier = Modifier.fillMaxWidth()
             ) { Text("SAVE & FINISH", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(

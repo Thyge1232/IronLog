@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +45,7 @@ private fun skeletonColor(): Color =
     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
 
 @Composable
-fun SkeletonBox(
+private fun SkeletonBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(SkeletonCornerRadius)
 ) {
@@ -54,24 +55,40 @@ fun SkeletonBox(
 }
 
 /**
- * A stack of lines. The last one is short, because that is what a last line of text looks like and
- * a column of identical full-width bars reads as a table rather than as prose.
+ * A spinner centred in an area that has nothing in it yet.
+ *
+ * The app has three treatments for "something is loading" and they are not interchangeable:
+ *
+ *  1. **A blocking action** — save, activate — puts a small spinner INSIDE the control that was
+ *     pressed, so the thing you touched is the thing that reacts. `EditExerciseScreen` and
+ *     `ProgramBuilderScreen` do this.
+ *  2. **Refreshing content that is still on screen** gets a thin `LinearProgressIndicator` above
+ *     it, so the readable content stays readable. `AiExportScreen` and `AnalyticsScreen` do this.
+ *  3. **An empty area waiting to be filled** gets this, or a skeleton.
+ *
+ * Which of the two in case 3 depends on a MEASURED wait — see the note at the top of this file.
+ * A skeleton that flashes for 30ms is worse than the blank it replaced, so the three call sites
+ * that use this have not been promoted to skeletons on taste alone. `ExerciseListSkeleton` earned
+ * its place because `debounce(300)` guarantees the wait structurally; nothing guarantees these.
+ *
+ * What this DOES fix is that the three were three slightly different spinners — different sizes,
+ * different boxes — and none of them told a screen reader that anything was happening.
  */
 @Composable
-fun SkeletonText(
+fun LoadingArea(
     modifier: Modifier = Modifier,
-    lines: Int = 1,
-    lineHeight: Dp = 14.dp,
-    spacing: Dp = 6.dp
+    label: String = "Loading"
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
-        repeat(lines) { index ->
-            SkeletonBox(
-                modifier = Modifier
-                    .fillMaxWidth(if (index == lines - 1 && lines > 1) 0.7f else 1f)
-                    .height(lineHeight)
-            )
-        }
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier.semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = label
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(
+            modifier = Modifier.size(28.dp)
+        )
     }
 }
 

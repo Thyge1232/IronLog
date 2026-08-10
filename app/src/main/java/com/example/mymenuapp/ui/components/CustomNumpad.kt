@@ -159,7 +159,7 @@ private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
 }
 
 @Composable
-fun NumpadButton(
+private fun NumpadButton(
     text: String,
     modifier: Modifier = Modifier,
     role: NumpadKeyRole = NumpadKeyRole.DIGIT,

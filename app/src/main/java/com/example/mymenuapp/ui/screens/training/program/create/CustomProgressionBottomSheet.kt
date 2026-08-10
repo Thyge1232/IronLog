@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -327,7 +328,7 @@ fun CustomProgressionBottomSheet(
                     ) {
                         Text("CANCEL", fontWeight = FontWeight.Bold)
                     }
-                    Button(
+                    IronLogPrimaryButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
@@ -335,9 +336,10 @@ fun CustomProgressionBottomSheet(
                             val repsStr = strategy.targetReps.toString()
                             onSave(jsonString, rpeStr, repsStr, strategy.smallestIncrementKg)
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight),
+                        modifier = Modifier.weight(1f),
+                        height = SecondaryActionHeight,
+                        // shapes.large (12dp), not the 8dp default — kept as it was. Both
+                        // sheet APPLY buttons use it; whether that is intended is P4's question.
                         shape = MaterialTheme.shapes.large
                     ) {
                         Text("APPLY STRATEGY", fontWeight = FontWeight.Bold)

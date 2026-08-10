@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.coroutines.flow.StateFlow
@@ -156,18 +157,15 @@ fun WorkoutSessionScreen(
     // from @Composable" error). Hoisted to function top-level, same pattern as
     // showDeleteExerciseDialog in ExerciseGridCard.
     if (showJumpConfirm) {
-        AlertDialog(
-            onDismissRequest = { showJumpConfirm = false },
-            title = { Text("Leave this session?") },
-            text = { Text("You have unlogged sets. They are kept — jump to today and return to log them later.") },
-            confirmButton = {
-                TextButton(onClick = { showJumpConfirm = false; onGoToToday() }) {
-                    Text("Jump to Today")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showJumpConfirm = false }) { Text("Stay") }
-            }
+        // destructive = false: nothing is lost by jumping to today, and the body says so.
+        IronLogConfirmDialog(
+            title = "Leave this session?",
+            body = "You have unlogged sets. They are kept — jump to today and return to log them later.",
+            confirmLabel = "JUMP TO TODAY",
+            onConfirm = { showJumpConfirm = false; onGoToToday() },
+            onDismiss = { showJumpConfirm = false },
+            dismissLabel = "STAY",
+            destructive = false
         )
     }
 

@@ -130,6 +130,10 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import androidx.compose.material.icons.filled.FitnessCenter
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -358,36 +362,28 @@ fun ProgramBuilderScreen(
     }
 
     if (showActiveSaveConfirm) {
-        AlertDialog(
-            onDismissRequest = { showActiveSaveConfirm = false },
-            title = { Text("Save changes to active program?", fontWeight = FontWeight.Bold) },
-            text = { Text("Logged sets are not changed.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showActiveSaveConfirm = false
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.saveProgramFinal()
-                }) { Text("SAVE", fontWeight = FontWeight.Bold) }
+        // destructive = false: this one already used a plain SAVE rather than an error-tinted
+        // label, because saving a programme destroys nothing — the body says so outright.
+        IronLogConfirmDialog(
+            title = "Save changes to active program?",
+            body = "Logged sets are not changed.",
+            confirmLabel = "SAVE",
+            onConfirm = {
+                showActiveSaveConfirm = false
+                viewModel.saveProgramFinal()
             },
-            dismissButton = {
-                TextButton(onClick = { showActiveSaveConfirm = false }) { Text("CANCEL") }
-            }
+            onDismiss = { showActiveSaveConfirm = false },
+            destructive = false
         )
     }
 
     if (deleteConfirmDayId != null) {
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelDeleteDay() },
-            title = { Text("Delete Day?") },
-            text = { Text("All exercises in this day will be removed.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.confirmDeleteDay() }) {
-                    Text("DELETE", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelDeleteDay() }) { Text("CANCEL") }
-            }
+        IronLogConfirmDialog(
+            title = "Delete Day?",
+            body = "All exercises in this day will be removed.",
+            confirmLabel = "DELETE",
+            onConfirm = { viewModel.confirmDeleteDay() },
+            onDismiss = { viewModel.cancelDeleteDay() }
         )
     }
 
@@ -1476,25 +1472,15 @@ fun ExerciseGridRow(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete Exercise", fontWeight = FontWeight.Bold) },
-            text = { Text("${slot.exerciseName} will be deleted. Continue?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onRemove()
-                }) {
-                    Text(
-                        "DELETE",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+        IronLogConfirmDialog(
+            title = "Delete Exercise",
+            body = "${slot.exerciseName} will be deleted. Continue?",
+            confirmLabel = "DELETE",
+            onConfirm = {
+                showDeleteConfirm = false
+                onRemove()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("CANCEL") }
-            }
+            onDismiss = { showDeleteConfirm = false }
         )
     }
     if (showNotesDialog) {
@@ -1804,26 +1790,16 @@ private fun ProgressionStrategySheet(
                 onClick = onOpenCustom
             )
             if (pendingOverwrite != null) {
-                AlertDialog(
-                    onDismissRequest = { pendingOverwrite = null },
-                    title = { Text("Overwrite custom strategy?", fontWeight = FontWeight.Bold) },
-                    text = { Text("Switching to this preset discards your custom RPE, reps and backoffs for this exercise.") },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            val t = pendingOverwrite
-                            pendingOverwrite = null
-                            if (t != null) onSelectPreset(t)
-                        }) {
-                            Text(
-                                "OVERWRITE",
-                                color = MaterialTheme.colorScheme.error,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                IronLogConfirmDialog(
+                    title = "Overwrite custom strategy?",
+                    body = "Switching to this preset discards your custom RPE, reps and backoffs for this exercise.",
+                    confirmLabel = "OVERWRITE",
+                    onConfirm = {
+                        val t = pendingOverwrite
+                        pendingOverwrite = null
+                        if (t != null) onSelectPreset(t)
                     },
-                    dismissButton = {
-                        TextButton(onClick = { pendingOverwrite = null }) { Text("CANCEL") }
-                    }
+                    onDismiss = { pendingOverwrite = null }
                 )
             }
         }
@@ -2085,14 +2061,13 @@ fun ProgramPeriodizationSheet(
                 ) {
                     Text("CANCEL", fontWeight = FontWeight.Bold)
                 }
-                Button(
+                IronLogPrimaryButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSave(selectedBlockType, progressionScheme, week)
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(SecondaryActionHeight),
+                    modifier = Modifier.weight(1f),
+                    height = SecondaryActionHeight,
                     shape = MaterialTheme.shapes.large
                 ) {
                     Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
@@ -2502,9 +2477,14 @@ private fun PlannedVolumeSheet(
 
             if (summary.rows.isEmpty()) {
                 Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                    Text("Add exercises to see planned volume.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Was a bare centred Text. EmptyStateCompact adds the glyph and the title
+                    // tier the rest of the app's empty surfaces use; no subtitle, because the
+                    // remedy is the exercise list on the same screen and the component's own
+                    // rule is to say it only when it is not already visible.
+                    EmptyStateCompact(
+                        title = "No exercises yet",
+                        icon = Icons.Default.FitnessCenter
+                    )
                 }
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

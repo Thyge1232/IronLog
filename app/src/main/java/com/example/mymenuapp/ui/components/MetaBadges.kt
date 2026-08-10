@@ -29,7 +29,7 @@ internal fun MetaBadges(
 }
 
 @Composable
-internal fun MetaBadge(
+private fun MetaBadge(
     label: String,
     containerColor: Color = MaterialTheme.colorScheme.surface
 ) {

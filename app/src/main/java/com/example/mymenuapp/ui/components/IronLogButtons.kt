@@ -2,10 +2,14 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -14,9 +18,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -26,6 +33,45 @@ import androidx.compose.runtime.remember
 import com.example.mymenuapp.ui.theme.NeutralActionContainer
 import com.example.mymenuapp.ui.theme.NeutralActionContent
 
+
+/**
+ * The filled, primary action — save, apply, continue, finish.
+ *
+ * This existed only as 16 separate `Button(` call sites, each deciding its own shape and height.
+ * Half of them omitted `shape`, so half the app's primary buttons were Material's stadium pill
+ * and the other half were the 8dp `shapes.medium` the rest of the design uses. One
+ * (`CopyHistoryBottomSheet`) omitted the height too and rendered at Material's ~40dp default,
+ * under the 48dp floor everything else here targets — on a control pressed with post-set hands.
+ *
+ * [height] is a parameter rather than a constant because 56dp is not always right: a primary
+ * button paired with an [IronLogSecondaryButton] in a footer row has to match its 48dp, or the
+ * two sit at different heights side by side. Pass [SecondaryActionHeight] there.
+ *
+ * A content slot rather than a `text: String` — call sites legitimately hold an icon, a spinner
+ * while saving, or a label whose style differs. Constraining that would have pushed those back
+ * out to raw `Button(` and rebuilt the problem.
+ */
+@Composable
+internal fun IronLogPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = PrimaryActionHeight,
+    shape: Shape = MaterialTheme.shapes.medium,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(height),
+        shape = shape,
+        colors = colors,
+        contentPadding = contentPadding,
+        content = content
+    )
+}
 
 @Composable
 internal fun IronLogSecondaryButton(

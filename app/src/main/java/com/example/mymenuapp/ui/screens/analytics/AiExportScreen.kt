@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.FlowChipGroup
@@ -139,6 +140,15 @@ fun AiExportScreen(
 
     // A#2: undo- og info-snackbars fra ViewModel-events.
     // Sekventiel collect = ingen stacked snackbars.
+    // Same gap as WorkoutCalendarScreen: the ViewModel set errorMessage on five paths — prompt
+    // generation, CSV export, no-app-available — and nothing collected it.
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let {
+            snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
+            viewModel.clearError()
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -486,7 +496,7 @@ private fun CustomDateRangeSheet(
                         .weight(1f)
                         .height(SecondaryActionHeight)
                 ) { Text("CANCEL") }
-                Button(
+                IronLogPrimaryButton(
                     onClick = {
                         if (rangeValid && fromLocal != null && toLocal != null) onConfirm(
                             fromLocal,
@@ -494,9 +504,8 @@ private fun CustomDateRangeSheet(
                         )
                     },
                     enabled = rangeValid,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(SecondaryActionHeight)
+                    modifier = Modifier.weight(1f),
+                    height = SecondaryActionHeight
                 ) { Text(if (rangeValid) "Apply · $dayCount days" else "Apply") }
             }
         }
@@ -840,11 +849,9 @@ private fun AiExportExercisePickerSheet(
                     .fillMaxWidth()
                     .imePadding()
             ) {
-                Button(
+                IronLogPrimaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(PrimaryActionHeight)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     val doneCount = uiState.config.strengthTrendExerciseIds.size
                     Text(if (doneCount > 0) "Done · $doneCount" else "Done")
@@ -965,12 +972,9 @@ private fun MetricHelpSheet(onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Button(
+                IronLogPrimaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(PrimaryActionHeight),
-                    shape = MaterialTheme.shapes.medium
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Close", fontWeight = FontWeight.Bold)
                 }
@@ -1196,16 +1200,11 @@ private fun ExportButton(
     modifier: Modifier = Modifier
 ) {
     if (primary) {
-        Button(
+        IronLogPrimaryButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier.height(PrimaryActionHeight),
-            shape = MaterialTheme.shapes.medium,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            modifier = modifier,
+            contentPadding = PaddingValues(horizontal = 8.dp)
         ) {
             Icon(icon, null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))

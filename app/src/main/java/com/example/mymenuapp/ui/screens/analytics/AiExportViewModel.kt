@@ -833,6 +833,11 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
+    /** See WorkoutSessionViewModel.clearError — this ViewModel's five error paths were silent too. */
+    fun clearError() {
+        if (_uiState.value.errorMessage != null) _uiState.update { it.copy(errorMessage = null) }
+    }
+
     fun dismissPrivacyDialog() {
         _uiState.update { it.copy(showPrivacyDialog = false) }
     }

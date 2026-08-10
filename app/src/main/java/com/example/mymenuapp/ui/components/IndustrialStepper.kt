@@ -94,7 +94,7 @@ internal fun IndustrialStepperCard(
 }
 
 @Composable
-internal fun IndustrialStepperButton(
+private fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

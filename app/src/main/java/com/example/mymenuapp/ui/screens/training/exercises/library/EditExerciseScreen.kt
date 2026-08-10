@@ -72,6 +72,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -131,22 +134,17 @@ fun EditExerciseScreen(
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
 
     if (uiState.showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelDiscard() },
-            title = { Text("Discard Changes?", fontWeight = FontWeight.Bold) },
-            text = { Text("You have unsaved changes. Are you sure you want to leave?") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.confirmDiscard(); onBack() }) {
-                    Text(
-                        "DISCARD",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                FilledTonalButton(onClick = { viewModel.cancelDiscard() }) { Text("KEEP EDITING") }
-            }
+        // emphasiseDismiss: the safe option keeps its filled tonal button, so the stronger
+        // affordance stays on "keep editing" rather than on the destructive choice. The only
+        // dialog in the app that does this — preserved rather than flattened. See P4.
+        IronLogConfirmDialog(
+            title = "Discard Changes?",
+            body = "You have unsaved changes. Are you sure you want to leave?",
+            confirmLabel = "DISCARD",
+            onConfirm = { viewModel.confirmDiscard(); onBack() },
+            onDismiss = { viewModel.cancelDiscard() },
+            dismissLabel = "KEEP EDITING",
+            emphasiseDismiss = true
         )
     }
 
@@ -166,7 +164,7 @@ fun EditExerciseScreen(
                 modifier = Modifier.imePadding() // A#8: SAVE over IME; ingen layout-hop i baren
             ) {
                 Column {
-                    Button(
+                    IronLogPrimaryButton(
                         onClick = {
                             val success = viewModel.saveExercise()
                             if (!success) {
@@ -180,8 +178,6 @@ fun EditExerciseScreen(
                             .navigationBarsPadding() // A#8: Safe insets
                             .imePadding()            // A#8: IME overlap beskyttelse
                             .padding(BottomBarPadding)
-                            .height(PrimaryActionHeight),
-                        shape = MaterialTheme.shapes.medium
                     ) {
                         if (uiState.isSaving) {
                             CircularProgressIndicator(
@@ -219,7 +215,7 @@ fun EditExerciseScreen(
         }
 
         if (uiState.isLoading) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            LoadingArea(modifier = Modifier.fillMaxSize(), label = "Loading exercise")
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(

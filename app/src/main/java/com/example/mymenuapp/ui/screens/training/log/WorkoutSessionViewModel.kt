@@ -3116,6 +3116,19 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Clears the error after the screen has shown it, so it does not re-fire on the next
+     * recomposition and does not survive as a stale message behind a later success.
+     *
+     * Added because nothing read `errorMessage` at all. Six failure paths in this ViewModel set
+     * it — copy failed, session creation failed, swap failed, export failed, and "Failed to save
+     * workout" — and every one of them was silent. Setting state that no screen collects is the
+     * same defect `AnalyticsScreen` already carries a comment about for `isLoading`.
+     */
+    fun clearError() {
+        if (_state.value.errorMessage != null) _state.update { it.copy(errorMessage = null) }
+    }
+
     fun dismissUndoSnackbar() {
         _state.update {
             it.copy(

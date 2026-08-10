@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterAltOff
@@ -310,18 +311,12 @@ fun ExerciseLibraryScreen(
                 .fillMaxSize()
         ) {
             if (deleteConfirmId != null) {
-                AlertDialog(
-                    onDismissRequest = { viewModel.cancelDelete() },
-                    title = { Text("Delete Exercise?", fontWeight = FontWeight.Bold) },
-                    text = { Text("This exercise and all associated history will be removed.") },
-                    confirmButton = {
-                        TextButton(onClick = { viewModel.confirmDelete() }) {
-                            Text("DELETE", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { viewModel.cancelDelete() }) { Text("CANCEL") }
-                    }
+                IronLogConfirmDialog(
+                    title = "Delete Exercise?",
+                    body = "This exercise and all associated history will be removed.",
+                    confirmLabel = "DELETE",
+                    onConfirm = { viewModel.confirmDelete() },
+                    onDismiss = { viewModel.cancelDelete() }
                 )
             }
 

@@ -61,6 +61,8 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
@@ -153,6 +155,16 @@ fun WorkoutCalendarScreen(
     }
 
     val currentPageDateState = rememberUpdatedState(uiMeta.currentPageDate)
+
+    // uiMeta.errorMessage was written by six failure paths in the ViewModel and read by nothing,
+    // so a failed save, copy or swap simply did not appear. Long duration for the same reason
+    // dbSyncError uses it: these say work was NOT done, and must outlast a glance.
+    LaunchedEffect(uiMeta.errorMessage) {
+        uiMeta.errorMessage?.let {
+            snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
+            viewModel.clearError()
+        }
+    }
 
     LaunchedEffect(uiMeta.showUndoSnackbar) {
         if (uiMeta.showUndoSnackbar) {
@@ -337,36 +349,28 @@ fun WorkoutCalendarScreen(
         )
     }
     if (uiMeta.showTemplateOverwriteDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelOverwriteWorkout() },
-            title = { Text("Workout already exists") },
-            text = { Text("There is already a workout on this date. Replacing it will delete all logged sets. Continue?") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.confirmOverwriteWorkout() }) {
-                    Text(
-                        "Replace",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
+        // This one had no dismissButton at all: a destructive Replace whose only way out was
+        // tapping the scrim. The shared component always renders one.
+        IronLogConfirmDialog(
+            title = "Workout already exists",
+            body = "There is already a workout on this date. Replacing it will delete all logged sets. Continue?",
+            confirmLabel = "REPLACE",
+            onConfirm = { viewModel.confirmOverwriteWorkout() },
+            onDismiss = { viewModel.cancelOverwriteWorkout() },
+            dismissLabel = "KEEP EXISTING"
         )
     }
     if (uiMeta.showCopyOverwriteDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelCopyOverwrite() },
-            title = { Text("Workout already exists") },
-            text = {
-                val label = uiMeta.pendingCopyTargetDate?.format(
-                    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-                ) ?: "this date"
-                Text("There is already a workout on $label. Replacing it will delete all logged sets. Continue?")
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.confirmCopyOverwrite() }) {
-                    Text("Replace", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { viewModel.cancelCopyOverwrite() }) { Text("Keep existing") } }
+        val copyLabel = uiMeta.pendingCopyTargetDate?.format(
+            DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+        ) ?: "this date"
+        IronLogConfirmDialog(
+            title = "Workout already exists",
+            body = "There is already a workout on $copyLabel. Replacing it will delete all logged sets. Continue?",
+            confirmLabel = "REPLACE",
+            onConfirm = { viewModel.confirmCopyOverwrite() },
+            onDismiss = { viewModel.cancelCopyOverwrite() },
+            dismissLabel = "KEEP EXISTING"
         )
     }
 
@@ -543,10 +547,10 @@ fun WorkoutCalendarScreen(
                         label = "pageContent"
                     ) { mode ->
                         when (mode) {
-                            "LOADING" -> Box(
-                                Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) { CircularProgressIndicator() }
+                            "LOADING" -> LoadingArea(
+                                modifier = Modifier.fillMaxSize(),
+                                label = "Loading workout"
+                            )
 
                             "PAST_EMPTY" -> NoWorkoutContent(
                                 date = pageDate,
