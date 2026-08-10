@@ -114,6 +114,15 @@ class AiReportEngine @Inject constructor(
     private fun Double.fmt() = String.format(java.util.Locale.US, "%.1f", this)
     private fun Float.fmt() = String.format(java.util.Locale.US, "%.1f", this)
 
+    /**
+     * Volume multipliers need two decimals, because one is not enough to tell them apart.
+     *
+     * Intensification week 2 is 1.05, and at one decimal that prints "1.0" — the document told the
+     * model the week was unscaled when volume was actually up 5%. Rounding down was not obvious
+     * either: 1.05f is stored as 1.04999995, so "%.1f" goes to 1.0 rather than 1.1.
+     */
+    private fun Float.fmtMultiplier() = String.format(java.util.Locale.US, "%.2f", this)
+
     fun generatePrompt(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         config: ExportConfig,
@@ -245,7 +254,7 @@ class AiReportEngine @Inject constructor(
                         // week's target. It used to say so and then never print one, sending the
                         // model after a number the document did not contain.
                         val scaling = weekNo?.let {
-                            " (volume ×${block.weekConfig(it).volumeMultiplier.fmt()})"
+                            " (volume ×${block.weekConfig(it).volumeMultiplier.fmtMultiplier()})"
                         } ?: ""
                         builder.appendLine(" > Block: ${block.displayName}$week$scaling")
                     }

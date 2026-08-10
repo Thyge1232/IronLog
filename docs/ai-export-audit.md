@@ -13,7 +13,22 @@ forældelses-grænsen der kom fra brugerens egne indvendinger undervejs. Hvert f
 har nu en test der ville have fanget det. Beskrivelserne nedenfor står i datid og
 er bevaret som begrundelse for hvorfor koden ser ud som den gør.
 
-Ikke verificeret på telefonen — det kræver en ny udskrift.
+Verificeret mod en ny udskrift samme dag. Alle fem rettelser landede. Læsningen
+af den nye udskrift fandt ét fund mere, som kun kunne ses i output:
+
+## A6 — 1,05 blev trykt som "1.0" [BUG, fundet ved at læse rettelsen]
+
+Blok-linjen fra A2 skrev `(volume ×1.0)` for Intensification uge 2, hvor
+`weekConfig(2)` er `1.05f`. Prompten fortalte altså modellen at ugen var
+uskaleret mens volumen var 5 % oppe.
+
+`%.1f` var årsagen, og retningen var ikke indlysende: `1.05f` gemmes som
+1.04999995, så den runder **ned** til 1.0 og ikke op til 1.1. Multiplikatorer
+trykkes nu med to decimaler, og en test kræver at hver enkelt multiplikator i
+hele cyklussen overlever formatering som en unik streng.
+
+Dette er regel 15 i ren form: rettelsen havde tests, testene var grønne, og
+fejlen var kun synlig i den færdige tekst.
 
 ---
 

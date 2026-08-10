@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -314,6 +315,28 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("FOREARMS"))
         // A muscle that IS a primary must not be swept in.
         assertFalse(prompt.substringAfter("Trained only as a secondary").startsWith(" in this window, so 0% against a primary-only target: CHEST"))
+    }
+
+    @Test
+    fun `every block multiplier is distinguishable in print`() {
+        // One decimal was not enough. Intensification week 2 is 1.05 and printed "1.0", telling
+        // the model the week was unscaled while volume was up 5%. It rounded DOWN, not up: 1.05f
+        // is stored as 1.04999995.
+        val printed = BlockType.entries.flatMap { block ->
+            (1..block.maxWeeks).map { week ->
+                String.format(
+                    java.util.Locale.US, "%.2f", block.weekConfig(week).volumeMultiplier
+                )
+            }
+        }
+
+        assertTrue("1.05 must not collapse to 1.0", printed.contains("1.05"))
+        // Every distinct multiplier in the cycle must survive formatting as a distinct string,
+        // or two different weeks read identically.
+        val distinctValues = BlockType.entries.flatMap { block ->
+            (1..block.maxWeeks).map { block.weekConfig(it).volumeMultiplier }
+        }.distinct()
+        assertEquals(distinctValues.size, printed.distinct().size)
     }
 
     @Test
