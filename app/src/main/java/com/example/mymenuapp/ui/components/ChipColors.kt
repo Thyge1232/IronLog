@@ -18,11 +18,14 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 
@@ -37,6 +40,26 @@ internal fun ironLogChipColors(): SelectableChipColors =
 
 
 
+/**
+ * UI2-#16: den valgte tilstand ejes af komponenten, ikke af kaldstedet.
+ *
+ * Chippen har altid haft en default på 18dp-fluebenet, men kaldstederne kunne
+ * frit sende deres eget. På AI Coach Studio gjorde tre af fire kaldsteder netop
+ * det, og de var ikke enige: Period-chippen fik 18dp og Normal vægt på den
+ * valgte label, Language og Granularity fik 16dp og Bold. Samme komponent,
+ * samme skærm, tre udseender — `4 weeks` stod tynd ved siden af et fedt
+ * `Summary`.
+ *
+ * Vægten sættes nu via [LocalTextStyle] omkring label-slotten, så et kaldsted
+ * ikke skal huske den. Bold vandt frem for Normal: den valgte chip er en
+ * tilstand man skal kunne aflæse på afstand under genskin, og fed er den ene
+ * kanal der virker uafhængigt af farve (S10).
+ *
+ * Sender et kaldsted alligevel sin egen [leadingIcon], respekteres den — det
+ * bruges til ikoner der IKKE er et flueben (kalenderen på "Custom").
+ */
+private val ChipCheckIconSize = 18.dp
+
 @Composable
 internal fun IronLogFilterChip(
     selected: Boolean,
@@ -48,7 +71,13 @@ internal fun IronLogFilterChip(
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
     val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected) {
-        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.size(ChipCheckIconSize)
+            )
+        }
     } else null
 
     FilterChip(
@@ -57,7 +86,13 @@ internal fun IronLogFilterChip(
         label = {
             // #ID 8: Tvinger 100% vertikal midter-justering af tekst-labelen
             Box(contentAlignment = Alignment.Center) {
-                label()
+                CompositionLocalProvider(
+                    LocalTextStyle provides LocalTextStyle.current.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
+                ) {
+                    label()
+                }
             }
         },
         modifier = modifier.heightIn(min = ChipMinHeight),

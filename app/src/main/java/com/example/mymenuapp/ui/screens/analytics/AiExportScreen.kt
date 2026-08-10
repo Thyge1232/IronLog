@@ -69,7 +69,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -102,7 +101,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.MetaBadges
-import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
 import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
 import com.example.mymenuapp.ui.theme.ChipMinHeight
@@ -134,9 +132,10 @@ fun AiExportScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
+    // UI2-#16: løftet hertil fra AdvancedOptionsContent, som ikke findes længere.
+    var showMetricHelp by rememberSaveable { mutableStateOf(false) }
 
     // A#2: undo- og info-snackbars fra ViewModel-events.
     // Sekventiel collect = ingen stacked snackbars.
@@ -216,6 +215,8 @@ fun AiExportScreen(
                 IndustrialSectionCard(title = "Period") {
                     PeriodPresetsRow(
                         currentRange = uiState.config.dateRange,
+                        // label er kun sat når rotations-opdelingen faktisk blev brugt
+                        isRotationBased = uiState.weeklyVolumeSummary.values.any { it.label != null },
                         onCustomClick = { showCustomRange = true }
                     ) { start, end ->
                         viewModel.setCustomDateRange(start, end)
@@ -238,54 +239,54 @@ fun AiExportScreen(
                 }
             }
 
-            // 3. Advanced Options
+            // 3. UI2-#16: "Advanced Options" var ét sammenklappeligt kort med tre
+            // sektioner indeni, hver med en blå 11sp mono-label. Create Exercise —
+            // som deler IndustrialSectionCard med denne skærm — bruger ét kort pr.
+            // felt med feltnavnet som korttitel og har ingen blå sub-labels.
+            // Skærmene udtrykte altså samme hierarki på to måder, og AI-skærmens
+            // måde gav den passive label appens handlingsfarve, mens den vigtigere
+            // korttitel var grå. Nu er de tre sektioner egne kort.
             item {
+                IndustrialSectionCard(title = "Response Language") {
+                    ResponseLanguageContent(
+                        config = uiState.config,
+                        onLocaleChange = { viewModel.setLocale(it) }
+                    )
+                }
+            }
+            item {
+                IndustrialSectionCard(title = "Data Granularity") {
+                    DataGranularityContent(
+                        config = uiState.config,
+                        onGranularityChange = { viewModel.setGranularity(it) }
+                    )
+                }
+            }
+            item {
+                // Info-knappen sidder nu i kortets trailing-slot i stedet for at
+                // stå ved siden af en 11sp-label midt i indholdet, hvor dens 48dp
+                // tvang netop den ene række op i højden (27 dp for de to andre
+                // sektioner, ~48 dp for denne). Samme mønster som ⤢ på kortet under.
                 IndustrialSectionCard(
-                    title = "Advanced Options",
-                    onHeaderClick = { showAdvanced = !showAdvanced },
+                    title = "Include Metrics",
                     trailing = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        IconButton(
+                            onClick = { showMetricHelp = true },
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            // B#4: ingen dubleret opsummering når ekspanderet.
-                            // A#8: ren status-tekst — ingen container, ingen chip-affordance,
-                            // ingen clickable bounds. Chunking bevares via divider.
-                            if (!showAdvanced) {
-                                Text(
-                                    text = uiState.config.locale.name.uppercase(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                                VerticalDivider(
-                                    modifier = Modifier.height(12.dp),
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                                Text(
-                                    text = "${uiState.config.includedMetrics.size}/${METRIC_TYPES.size} metrics",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                            RowChevron(expanded = showAdvanced)
-                        }
-                    }
-                ) {
-                    AnimatedVisibility(visible = showAdvanced) {
-                        Column(modifier = Modifier.padding(top = 8.dp)) {
-                            AdvancedOptionsContent(
-                                config = uiState.config,
-                                onGranularityChange = { viewModel.setGranularity(it) },
-                                onMetricToggle = { metric -> viewModel.toggleMetric(metric) },
-                                onLocaleChange = { viewModel.setLocale(it) }
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "Show metric descriptions",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
+                ) {
+                    IncludeMetricsContent(
+                        config = uiState.config,
+                        onMetricToggle = { metric -> viewModel.toggleMetric(metric) }
+                    )
                 }
             }
 
@@ -364,6 +365,10 @@ fun AiExportScreen(
             },
             onDismiss = { showCustomRange = false }
         )
+    }
+
+    if (showMetricHelp) {
+        MetricHelpSheet(onDismiss = { showMetricHelp = false })
     }
 
     // FIX: Exercise picker blev aldrig renderet.
@@ -853,127 +858,80 @@ private fun AiExportExercisePickerSheet(
 
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+// UI2-#16: de tre sektioner er nu hvert sit kort, så sektionsnavnet bæres af
+// korttitlen ligesom på Create Exercise. De blå 11sp mono-labels er væk, og med
+// dem det ekstra `padding(horizontal = 4.dp)` der rykkede hele kortets indhold
+// 4dp længere ind end alle andre kort — inklusive dets egen titel.
+
 @Composable
-private fun AdvancedOptionsContent(
+private fun ResponseLanguageContent(
     config: ExportConfig,
-    onGranularityChange: (Granularity) -> Unit,
-    onMetricToggle: (MetricType) -> Unit,
     onLocaleChange: (PromptLocale) -> Unit
 ) {
-    var showMetricHelpSheet by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier.padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Response Language",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PromptLocale.entries.forEach { locale ->
-                    val isSelected = config.locale == locale
-                    IronLogFilterChip(
-                        selected = isSelected,
-                        onClick = { onLocaleChange(locale) },
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
-                        } else null,
-                        label = {
-                            Text(
-                                locale.name,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    )
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Data Granularity",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GRANULARITIES.forEach { gran ->
-                    val isSelected = config.granularity == gran
-                    IronLogFilterChip(
-                        selected = isSelected,
-                        onClick = { onGranularityChange(gran) },
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
-                        } else null,
-                        label = {
-                            Text(
-                                gran.name,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    )
-                }
-            }
-
-            val granularityHelp = when (config.granularity) {
-                Granularity.Insight -> "Insight — weekly averages & high-level trends only (fewest tokens)"
-                Granularity.Summary -> "Summary — grouped working sets per session (recommended)"
-                Granularity.Raw -> "Raw — every single set logged with e1RM (highest detail)"
-            }
-            Text(
-                text = granularityHelp,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Include Metrics",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                IconButton(
-                    onClick = { showMetricHelpSheet = true },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = "Show metric descriptions",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            FlowChipGroup(
-                items = METRIC_TYPES.toImmutableList(),
-                selected = config.includedMetrics,
-                onSelect = onMetricToggle,
-                multiSelect = true,
-                label = { metricLabel(it) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PromptLocale.entries.forEach { locale ->
+            IronLogFilterChip(
+                selected = config.locale == locale,
+                onClick = { onLocaleChange(locale) },
+                label = { Text(locale.name) }
             )
         }
     }
+}
 
+@Composable
+private fun DataGranularityContent(
+    config: ExportConfig,
+    onGranularityChange: (Granularity) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GRANULARITIES.forEach { gran ->
+                IronLogFilterChip(
+                    selected = config.granularity == gran,
+                    onClick = { onGranularityChange(gran) },
+                    label = { Text(gran.name) }
+                )
+            }
+        }
+
+        val granularityHelp = when (config.granularity) {
+            Granularity.Insight -> "Insight — weekly averages & high-level trends only (fewest tokens)"
+            Granularity.Summary -> "Summary — grouped working sets per session (recommended)"
+            Granularity.Raw -> "Raw — every single set logged with e1RM (highest detail)"
+        }
+        Text(
+            text = granularityHelp,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun IncludeMetricsContent(
+    config: ExportConfig,
+    onMetricToggle: (MetricType) -> Unit
+) {
+    FlowChipGroup(
+        items = METRIC_TYPES.toImmutableList(),
+        selected = config.includedMetrics,
+        onSelect = onMetricToggle,
+        multiSelect = true,
+        label = { metricLabel(it) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MetricHelpSheet(onDismiss: () -> Unit) {
     // #ID 6: Metric Descriptions konverteret til M3 ModalBottomSheet med 56dp knap i tommelfingerzonen
-    if (showMetricHelpSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showMetricHelpSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1010,7 +968,7 @@ private fun AdvancedOptionsContent(
                     )
                 }
                 Button(
-                    onClick = { showMetricHelpSheet = false },
+                    onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(PrimaryActionHeight),
@@ -1019,7 +977,6 @@ private fun AdvancedOptionsContent(
                     Text("Close", fontWeight = FontWeight.Bold)
                 }
             }
-        }
     }
 }
 
@@ -1162,13 +1119,22 @@ private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, L
 @Composable
 private fun PeriodPresetsRow(
     currentRange: Pair<LocalDate, LocalDate>?,
+    isRotationBased: Boolean,
     onCustomClick: () -> Unit,
     onSelect: (LocalDate, LocalDate) -> Unit
 ) {
     val today = remember { LocalDate.now() }
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
-    val helpText = remember(currentRange, presets, isCustom, today) {
+    // UI2-#16: teksten lovede "per ISO week". Exporten blev lagt om til at skære
+    // på rotationer 2026-08-10, så skærmen fortalte noget andet end det dokument
+    // den laver. Den falder stadig tilbage til kalenderuger når en rotation ikke
+    // kan forankres, og det kan aflæses direkte: WeeklyVolumeData.label er kun
+    // sat når rotations-opdelingen faktisk blev brugt. Derfor udledes ordet af
+    // state i stedet for at være en fast streng, der uundgåeligt bliver forkert
+    // i den ene af de to tilstande.
+    val bucket = if (isRotationBased) "rotation" else "calendar week"
+    val helpText = remember(currentRange, presets, isCustom, today, bucket) {
         val shortFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
         when {
             currentRange == null -> null
@@ -1180,7 +1146,7 @@ private fun PeriodPresetsRow(
 
             else -> {
                 val label = presets.firstOrNull { it.second == currentRange }?.first
-                "Rolling ${label ?: ""} window ending today · trends aggregated per ISO week"
+                "Rolling ${label ?: ""} window ending today · trends aggregated per $bucket"
             }
         }
     }
@@ -1206,9 +1172,13 @@ private fun PeriodPresetsRow(
             )
         }
         if (helpText != null) {
+            // UI2-#16: var mono (DataFontFamily). Den anden hjælpetekst på skærmen
+            // — granularity-forklaringen — er proportional, og de to har samme
+            // rolle og sidder samme sted i forhold til deres chip-række. Der er
+            // ingen tabeldata i nogen af dem, så mono var den forkerte af de to.
             Text(
                 text = helpText,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DataFontFamily),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
