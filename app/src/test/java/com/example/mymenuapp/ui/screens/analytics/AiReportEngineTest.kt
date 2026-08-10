@@ -143,6 +143,51 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("NOT folded into the percentage"))
     }
 
+    // ── rotation windows ────────────────────────────────────────────────────
+
+    @Test
+    fun `a rotation row is measured against a rotation's worth of target`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = null,
+            weeklyVolume = mapOf(
+                1 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 12.0),
+                    avgRpe = null,
+                    label = "Rotation Aug 1–Aug 8",
+                    windowDays = 8
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 11),
+            baselineTargets = mapOf(MuscleGroup.BACK to 11)
+        ).first
+
+        // 11 sets per week over an 8-day rotation is 13, not 11. Holding a weekly target against
+        // a longer cycle understates every percentage by the same ~14%.
+        assertTrue(prompt.contains("BACK: 12.0 sets / target 13"))
+        assertTrue(prompt.contains("Rotation Aug 1–Aug 8"))
+        assertTrue(prompt.contains("ROTATIONS of 8 days"))
+    }
+
+    @Test
+    fun `calendar weeks are left exactly as they were`() {
+        val prompt = promptFor(
+            weekly = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 11.0),
+                    avgRpe = null
+                )
+            ),
+            targets = mapOf(MuscleGroup.BACK to 11)
+        )
+
+        // No label and a 7-day window: the export falls back to the ISO-week row it always had,
+        // which is what happens when no rotation boundary can be inferred.
+        assertTrue(prompt.contains("W32 2026: BACK: 11.0 sets / target 11 (100%)"))
+        assertFalse(prompt.contains("ROTATIONS of"))
+    }
+
     // ── strength trends: what still counts as a trend ───────────────────────
 
     private fun trendPrompt(

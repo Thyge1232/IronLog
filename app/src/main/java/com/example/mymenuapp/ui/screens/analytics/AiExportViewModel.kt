@@ -11,9 +11,15 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.data.models.getDefaultTarget
+import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.RotationRange
+import com.example.mymenuapp.domain.RotationSession
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
@@ -64,7 +70,22 @@ data class WeeklyVolumeData(
      * app's own heatmap showed it under. Same question, same target, two answers.
      */
     val secondaryVolumes: Map<MuscleGroup, Double> = emptyMap(),
-    val avgRpe: Float?
+    val avgRpe: Float?,
+    /**
+     * What this row covers, in words. Null falls back to the ISO-week key.
+     *
+     * The app measures whole-body balance per rotation, not per calendar week — the logging
+     * screen and the analytics heatmap were both moved over. The export was not, so an 8-day
+     * rotation was being chopped into 7-day buckets: one calendar week caught two upper days and
+     * the next caught one, and the prompt reported chest at 138% and then 50% of target as though
+     * training had changed.
+     */
+    val label: String? = null,
+    /**
+     * Days this window spans. Weekly targets are scaled to it, so a rotation is compared against
+     * a rotation's worth of work rather than a week's.
+     */
+    val windowDays: Int = 7,
 )
 data class ExerciseWithSetsManual(
     val exercise: PlannedExercise,
@@ -235,6 +256,88 @@ class AiExportViewModel @Inject constructor(
 
 
 
+    /**
+     * Maps a session date onto the rotation it belongs to, so volume rows are cut where the
+     * program actually repeats instead of where the calendar does.
+     */
+    private class RotationSlicer(
+        val lengthDays: Int,
+        private val sessions: List<RotationSession>,
+        private val trainingDays: Int,
+        private val restDaysPerRotation: Int,
+        private val restDaysInList: Int,
+        private val today: LocalDate,
+    ) {
+        private val cache = mutableMapOf<LocalDate, RotationRange>()
+
+        private fun rangeFor(date: LocalDate): RotationRange = cache.getOrPut(date) {
+            RotationCalculator.windowContaining(
+                sessions = sessions,
+                trainingDays = trainingDays,
+                restDaysPerRotation = restDaysPerRotation,
+                restDaysInList = restDaysInList,
+                date = date,
+                today = today
+            )
+        }
+
+        /** Ordered key: the rotation's first day, so sorting the map sorts chronologically. */
+        fun keyFor(date: LocalDate): Int = rangeFor(date).start.toEpochDay().toInt()
+
+        fun labelFor(date: LocalDate): String {
+            val r = rangeFor(date)
+            val partial = if (r.isCurrent) " · in progress" else ""
+            return "Rotation ${r.start.format(dateLabel)}–${r.end.format(dateLabel)}$partial"
+        }
+
+        private companion object {
+            val dateLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+        }
+    }
+
+    /**
+     * Null when the export must stay on calendar weeks: no active program, or a rotation boundary
+     * that could not be inferred from the logged sessions. An unanchored window is a rolling
+     * seven-or-eight days wearing a rotation's label, and mislabelling it would be worse than the
+     * calendar rows it replaced.
+     */
+    private suspend fun buildRotationSlicer(
+        program: ProgramTemplate?,
+        today: LocalDate,
+    ): RotationSlicer? {
+        val programId = program?.id ?: return null
+        val days = withContext(ioDispatcher) {
+            trainingProgramRepository.getWorkoutDaysForProgram(programId).first()
+        }
+        val trainingDays = days.count { !it.isRestDay }
+        if (trainingDays <= 0) return null
+
+        val sessions = withContext(ioDispatcher) {
+            analyticsRepository.getCompletedSessionDays(programId, today.minusDays(120)).first()
+        }
+        if (sessions.isEmpty()) return null
+
+        val restDaysInList = days.count { it.isRestDay }
+        val probe = RotationCalculator.windowContaining(
+            sessions = sessions,
+            trainingDays = trainingDays,
+            restDaysPerRotation = program.restDaysPerRotation,
+            restDaysInList = restDaysInList,
+            date = today,
+            today = today
+        )
+        if (!probe.anchored) return null
+
+        return RotationSlicer(
+            lengthDays = probe.lengthDays,
+            sessions = sessions,
+            trainingDays = trainingDays,
+            restDaysPerRotation = program.restDaysPerRotation,
+            restDaysInList = restDaysInList,
+            today = today
+        )
+    }
+
     // ----------------------------------------------------------------------
     // DATA LOADING (til prompt – aggregat)
     // ----------------------------------------------------------------------
@@ -305,13 +408,24 @@ class AiExportViewModel @Inject constructor(
                     )
                 }
 
+                // How to slice the volume rows. The app measures balance per rotation everywhere
+                // else; the export was the last surface still cutting on calendar weeks, which on
+                // this 8-day cycle put two upper-body days in one row and one in the next.
+                //
+                // Falls back to ISO weeks when there is no active program, or when the rotation
+                // boundary could not be inferred — an unanchored "rotation" is a rolling window
+                // dressed up as a cycle, and a wrong label is worse than a plain one.
+                val rotationSlicer = buildRotationSlicer(activeProgramDeferred.await(), now)
+
                 // CPU-tung aggregation - kør på Default dispatcher
                 val weeklyVolume = withContext(defaultDispatcher) {
                     workoutsForUi.groupBy { workout ->
                         val d = workout.workout.scheduledDate
-                        val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
-                        val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                        weekYear * 100 + week
+                        rotationSlicer?.keyFor(d) ?: run {
+                            val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+                            val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                            weekYear * 100 + week
+                        }
                     }.mapValues { (_, weekWorkouts) ->
                         val primary = mutableMapOf<MuscleGroup, Double>()
                         val secondary = mutableMapOf<MuscleGroup, Double>()
@@ -336,7 +450,14 @@ class AiExportViewModel @Inject constructor(
                             }
                         }
                         val avgRpe = if (rpeList.isNotEmpty()) rpeList.average().toFloat() else null
-                        WeeklyVolumeData(primary, secondary, avgRpe)
+                        val anyDate = weekWorkouts.first().workout.scheduledDate
+                        WeeklyVolumeData(
+                            muscleVolumes = primary,
+                            secondaryVolumes = secondary,
+                            avgRpe = avgRpe,
+                            label = rotationSlicer?.labelFor(anyDate),
+                            windowDays = rotationSlicer?.lengthDays ?: 7
+                        )
                     }
                 }
 

@@ -2,7 +2,10 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -51,6 +54,42 @@ class AiReportEngine @Inject constructor(
                     .getOrNull() as? ProgressionStrategy.RpeAuto)?.targetRpe
             }
         return fromStrategy ?: exerciseTargetRpe ?: 8.0f
+    }
+
+    private fun parseStrategy(json: String?): ProgressionStrategy.RpeAuto? = json
+        ?.takeIf { it.isNotBlank() }
+        ?.let {
+            runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }
+                .getOrNull() as? ProgressionStrategy.RpeAuto
+        }
+
+    /**
+     * How this slot is programmed, in the words the numbers need to be read with.
+     *
+     * Without it a main lift's second set looks like a collapse: "135.0kg×3 @8.5, 112.5kg×4 @7.0"
+     * is a 22.5kg drop to a model that has not been told back-offs exist, and reads as fatigue
+     * rather than as the prescription being followed exactly. Derived from the slot's own strategy
+     * rather than stated as a blanket note, because it differs per exercise — accessories run
+     * straight sets and get no such line.
+     */
+    private fun programmingNote(
+        progressionStrategyJson: String?,
+        progressionPreset: String?
+    ): String {
+        val strategy = parseStrategy(progressionStrategyJson)
+        val preset = progressionPreset?.let {
+            runCatching { ProgressionPreset.valueOf(it) }.getOrNull()
+        }
+        val parts = mutableListOf<String>()
+        if (ProgressionEngine.isMainLift(preset, strategy)) parts += "main lift"
+        if (strategy != null && ProgressionEngine.producesBackoffs(strategy)) {
+            val pct = (strategy.backoffPercentage * 100).roundToInt()
+            val backoffRpe = ProgressionEngine.backoffRpe(strategy.targetRpe)
+            parts += "top set then ${strategy.backoffSetCount} back-off" +
+                    (if (strategy.backoffSetCount == 1) "" else "s") +
+                    " at $pct% / RPE ${backoffRpe.fmt()}"
+        }
+        return if (parts.isEmpty()) "" else " [${parts.joinToString(" · ")}]"
     }
 
     // samples = (actualRpe, targetRpe) per completed manual set. null = no manual sets.
@@ -163,7 +202,13 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume units = hard sets where the muscle is a PRIMARY mover. This is the same count the app's own weekly heatmap shows, and the count the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary involvement is reported separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage — a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages are vs the baseline weekly targets listed below (before block scaling). Each session's Block line carries the volume multiplier that applied that week.")
+            builder.appendLine("> Percentages are vs the baseline weekly targets listed below (before block scaling), scaled to the length of each row's window. Each session's Block line carries the volume multiplier that applied that week.")
+            val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
+            if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
+                builder.appendLine(
+                    "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle, and bucketing it by week put two upper-body days in one row and one in the next."
+                )
+            }
             // ONE map feeds the header and every week line. They used to be read from two
             // different sources — the header from muscleTargets (this week's block-scaled figure)
             // and the lines from baselineTargets — while the note above claimed both were
@@ -198,7 +243,11 @@ class AiReportEngine @Inject constructor(
                     .sortedByDescending { data.muscleVolumes[it] ?: 0.0 }
                 val stats = muscles.joinToString(", ") { muscle ->
                     val vol = data.muscleVolumes[muscle] ?: 0.0
-                    val baselineTarget = effectiveTargets[muscle]?.takeIf { it > 0 }
+                    // Scaled to the window this row covers. A weekly target held against an 8-day
+                    // rotation is ~14% too low, and every percentage inherits the error.
+                    val baselineTarget = effectiveTargets[muscle]
+                        ?.takeIf { it > 0 }
+                        ?.let { RotationCalculator.scaleWeeklyTarget(it, data.windowDays) }
                     val targetPart = baselineTarget?.let { " / target $it" } ?: ""
                     // Percentage on primary sets only — the population the target describes.
                     val compliancePart = if (baselineTarget != null && baselineTarget > 0) {
@@ -208,7 +257,8 @@ class AiReportEngine @Inject constructor(
                     val secondaryPart = if (sec > 0.0) " +${sec.fmt()} sec" else ""
                     "$muscle: ${vol.fmt()} sets$targetPart$compliancePart$secondaryPart"
                 }
-                if (stats.isNotEmpty()) builder.appendLine("- W$week $year: $stats$rpeInfo")
+                val rowLabel = data.label ?: "W$week $year"
+                if (stats.isNotEmpty()) builder.appendLine("- $rowLabel: $stats$rpeInfo")
             }
             // A muscle that is never a primary in this window shows "0.0 sets / target N (0%)"
             // in every single week, which reads as neglect and invites a recommendation to add
@@ -300,7 +350,11 @@ class AiReportEngine @Inject constructor(
                     }
 
                     if (validSets.isNotEmpty()) {
-                        builder.append("- ${ex.exerciseName}: ")
+                        val note = programmingNote(
+                            ex.exercise.progressionStrategyJson,
+                            ex.exercise.progressionPreset
+                        )
+                        builder.append("- ${ex.exerciseName}$note: ")
                         val setStrings = if (config.granularity == Granularity.Raw) {
                             validSets.map { set ->
                                 val e1rm =
