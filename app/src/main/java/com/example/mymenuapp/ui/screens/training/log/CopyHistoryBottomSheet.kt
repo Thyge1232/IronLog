@@ -69,7 +69,8 @@ fun CopyHistoryBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .navigationBarsPadding()
         ) {
-            // Efter: samme sted — N2: explicit, tappable close affordance (scrim + grab remain)
+            // N2: explicit, tappable close affordance. The scrim and the grab handle still
+            // dismiss the sheet; this is the third way out, for a hand already on the screen.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
