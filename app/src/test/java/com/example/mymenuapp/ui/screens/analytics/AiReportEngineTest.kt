@@ -143,6 +143,72 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("NOT folded into the percentage"))
     }
 
+    // ── the one forward-looking section ─────────────────────────────────────
+
+    private fun nextSessionPrompt(vararg slots: AiReportEngine.NextSessionSlot): String =
+        engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower Bench",
+                blockType = BlockType.INTENSIFICATION,
+                week = 2,
+                scheme = "RPE-based",
+                nextSession = AiReportEngine.NextSession(
+                    dayName = "Upper 1 - Strength",
+                    slots = slots.toList()
+                )
+            ),
+            weeklyVolume = emptyMap()
+        ).first
+
+    @Test
+    fun `the prompt says what is programmed next, not only what was done`() {
+        val prompt = nextSessionPrompt(
+            AiReportEngine.NextSessionSlot(
+                exerciseName = "Bench Press",
+                sets = 1, reps = 3, rpe = 8.5f,
+                weightKg = 137.5, weightIsProgressed = true
+            )
+        )
+
+        // Everything else in the document is history. A model asked what to do on Monday used to
+        // have to invent the prescription it was commenting on.
+        assertTrue(prompt.contains("NEXT SESSION"))
+        assertTrue(prompt.contains("Day: Upper 1 - Strength"))
+        assertTrue(prompt.contains("Bench Press: 1×3 @8.5 · 137.5kg (progressed)"))
+    }
+
+    @Test
+    fun `a weight the app did not compute is not dressed up as one`() {
+        val prompt = nextSessionPrompt(
+            AiReportEngine.NextSessionSlot(
+                exerciseName = "Lateral Raise",
+                sets = 3, reps = 12, rpe = 8.0f,
+                weightKg = 35.0, weightIsProgressed = false
+            )
+        )
+
+        // The slot's stored weight only tracks progression when auto-sync is on, so presenting it
+        // as the computed target would be the export claiming more than it knows.
+        assertFalse(prompt.contains("(progressed)"))
+        assertTrue(prompt.contains("Lateral Raise: 3×12 @8.0 · 35.0kg"))
+    }
+
+    @Test
+    fun `a slot with no weight says so rather than printing zero`() {
+        val prompt = nextSessionPrompt(
+            AiReportEngine.NextSessionSlot(
+                exerciseName = "Crunches",
+                sets = 3, reps = 20, rpe = 8.0f,
+                weightKg = null, weightIsProgressed = false
+            )
+        )
+
+        assertTrue(prompt.contains("weight not set"))
+        assertFalse(prompt.contains("0.0kg"))
+    }
+
     // ── rotation windows ────────────────────────────────────────────────────
 
     @Test

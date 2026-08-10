@@ -11,6 +11,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.displayName
@@ -255,6 +256,69 @@ class AiExportViewModel @Inject constructor(
 
 
 
+
+    /**
+     * The next programmed day, with the weights the app will actually serve.
+     *
+     * Weight source matters and is reported: `nextSessionTargetWeight` is what the progression
+     * engine computed after the last time that lift was trained, and it is the number the session
+     * will be created with. The slot's own `targetWeight` only tracks that when auto-sync is on,
+     * so it is the fallback and is not presented as a prediction.
+     */
+    private suspend fun buildNextSession(
+        program: ProgramTemplate?,
+        history: List<WorkoutWithExercisesAndSetsManual>,
+        exerciseLookup: Map<Long, Exercise>,
+    ): AiReportEngine.NextSession? {
+        val programId = program?.id ?: return null
+        val days = withContext(ioDispatcher) {
+            trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
+        }.filter { !it.day.isRestDay }
+        if (days.isEmpty()) return null
+
+        val nextIndex = withContext(ioDispatcher) {
+            userPrefsRepository.userPreferencesFlow.first().nextWorkoutIndex
+        }
+        val day = days[((nextIndex % days.size) + days.size) % days.size]
+
+        // Latest computed target per exercise, newest session wins.
+        val progressed = history
+            .sortedBy { it.workout.scheduledDate }
+            .flatMap { it.exercises }
+            .mapNotNull { ex ->
+                ex.exercise.nextSessionTargetWeight
+                    ?.takeIf { it > 0.0 }
+                    ?.let { ex.exercise.exerciseId to it }
+            }
+            .toMap()
+
+        // The lookup only holds exercises that were logged in the window. A slot the lifter has
+        // not trained recently would otherwise print as "Exercise 41" — and the whole point of
+        // this section is the lifts that are coming, including ones they have been skipping.
+        val missing = day.slots.map { it.exerciseId }.toSet() - exerciseLookup.keys
+        val names = if (missing.isEmpty()) exerciseLookup else exerciseLookup +
+                withContext(ioDispatcher) {
+                    exerciseRepository.getExercisesByIds(missing).associateBy { it.id }
+                }
+
+        return AiReportEngine.NextSession(
+            dayName = day.day.name,
+            slots = day.slots.sortedBy { it.orderIndex }.map { slot ->
+                val computed = progressed[slot.exerciseId]
+                AiReportEngine.NextSessionSlot(
+                    exerciseName = names[slot.exerciseId]?.displayName()
+                        ?: "Exercise ${slot.exerciseId}",
+                    sets = slot.targetSets,
+                    reps = slot.targetReps,
+                    rpe = slot.targetRpe,
+                    weightKg = computed ?: slot.targetWeight,
+                    weightIsProgressed = computed != null,
+                    progressionStrategyJson = slot.progressionStrategyJson,
+                    progressionPreset = slot.progressionPreset
+                )
+            }
+        )
+    }
 
     /**
      * Maps a session date onto the rotation it belongs to, so volume rows are cut where the
@@ -508,6 +572,7 @@ class AiExportViewModel @Inject constructor(
                         }
                     cachedSplitDescription = splitDesc
                     cachedSplitProgramId = program.id
+                    val nextSession = buildNextSession(program, workoutsForUi, exerciseLookup)
 
                     AiReportEngine.ActiveProgramContext(
                         name = program.name,
@@ -517,6 +582,7 @@ class AiExportViewModel @Inject constructor(
                         splitDescription = splitDesc,
                         programId = program.id,
                         extendedFrequencyWeeks = cachedFrequencyData,
+                        nextSession = nextSession,
                     )
                 }
 

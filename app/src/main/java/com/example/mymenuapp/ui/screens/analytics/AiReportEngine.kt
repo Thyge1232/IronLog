@@ -27,7 +27,33 @@ class AiReportEngine @Inject constructor(
         val scheme: String,
         val splitDescription: String? = null,   // ny
         val programId: Long? = null,
-        val extendedFrequencyWeeks: Map<Int, List<LocalDate>>? = null
+        val extendedFrequencyWeeks: Map<Int, List<LocalDate>>? = null,
+        /** What the app will serve up next. Null when it cannot be resolved. */
+        val nextSession: NextSession? = null
+    )
+
+    /**
+     * The session the lifter is about to do.
+     *
+     * The export was entirely retrospective: it said what had been done and never what was
+     * programmed, so a model asked "what should I do on Monday" had to invent the prescription it
+     * was commenting on.
+     */
+    data class NextSession(
+        val dayName: String,
+        val slots: List<NextSessionSlot>
+    )
+
+    data class NextSessionSlot(
+        val exerciseName: String,
+        val sets: Int,
+        val reps: Int,
+        val rpe: Float?,
+        val weightKg: Double?,
+        /** True when the weight came from the last session's computed target rather than the slot. */
+        val weightIsProgressed: Boolean,
+        val progressionStrategyJson: String? = null,
+        val progressionPreset: String? = null
     )
 
     // SSOT for RPE adherence — EXACT-match semantics mirroring AnalyticsCalculator
@@ -413,6 +439,28 @@ class AiReportEngine @Inject constructor(
                     builder.appendLine()
                 }
             }
+        }
+
+        // 4.5 NEXT SESSION — the only forward-looking section. Everything above is history, and a
+        // model asked what to do next had nothing but history to answer from.
+        if (activeProgram?.nextSession != null && MetricType.Program_CTX in config.includedMetrics) {
+            val next = activeProgram.nextSession
+            builder.appendLine("### NEXT SESSION (as programmed, not yet performed)")
+            builder.appendLine("- Day: ${next.dayName}")
+            if (next.slots.any { it.weightIsProgressed }) {
+                builder.appendLine("> Weights marked (progressed) are what the app computed from the last time the lift was trained. The rest are the program's stored weight and may be stale.")
+            }
+            next.slots.forEach { slot ->
+                val note = programmingNote(slot.progressionStrategyJson, slot.progressionPreset)
+                val rpe = slot.rpe?.let { " @${it.fmt()}" } ?: ""
+                val weight = slot.weightKg?.takeIf { it > 0.0 }?.let {
+                    " · ${it.fmt()}kg" + if (slot.weightIsProgressed) " (progressed)" else ""
+                } ?: " · weight not set"
+                builder.appendLine(
+                    "- ${slot.exerciseName}$note: ${slot.sets}×${slot.reps}$rpe$weight"
+                )
+            }
+            builder.appendLine()
         }
 
         // 5. STRENGTH TRENDS
