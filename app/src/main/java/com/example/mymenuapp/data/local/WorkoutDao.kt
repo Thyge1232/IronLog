@@ -284,13 +284,9 @@ AND pw.scheduledDate = (
     @Query("UPDATE planned_workouts SET isCompleted = 1 WHERE id = :workoutId")
     suspend fun markWorkoutComplete(workoutId: Long)
 
-    // Efter:
     // Pakke B: also freeze duration + periodization marker atomically with the complete
     // flag (same transaction via completeWorkoutAndProgressTargets). updatedAt left
     // untouched on purpose to preserve existing behaviour (separate concern).
-// Efter:
-    // Pakke B: also freeze duration + periodization marker atomically with the complete
-    // flag (same transaction via completeWorkoutAndProgressTargets).
     @Query("""
         UPDATE planned_workouts
         SET isCompleted = 1,
@@ -492,7 +488,6 @@ WHERE id = :id
     @Query("UPDATE set_inputs SET isCompleted = :completed, updatedAt = :now WHERE id = :id")
     suspend fun updateCompleted(id: Long, completed: Boolean, now: Long)
 
-    // Efter:
 // P0: an RPE edit changes e1RM, so recompute it here. The old query wrote rpe only,
 // leaving estimated1RM on whatever scale it was stored at — the exact stale-column
 // source P0a paper-patches on read. Read the row, recompute via the SSOT calculator,
@@ -618,7 +613,6 @@ ORDER BY s.setNumber ASC
 """)
     fun get1RMProgressionForExercise(exerciseTemplateId: Long): Flow<List<DailyMax1RM>>
 
-    // Efter: samme sted
     // PR-01: RPE gate removed so historical best matches the session-side currentBest
     // (e1RM regardless of whether RPE was logged). A lifter's record is their best
     // projected 1RM, not their best RPE-confirmed one — fixes false negatives on

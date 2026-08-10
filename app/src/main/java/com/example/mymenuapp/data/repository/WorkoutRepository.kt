@@ -15,7 +15,6 @@ class WorkoutRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
-    // Efter: samme fil — tilføj metode
     suspend fun getCompletedWorkoutsSince(programId: Long, since: LocalDate): List<PlannedWorkout> =
         withContext(ioDispatcher) {
             workoutDao.getCompletedWorkoutsSince(programId, since)

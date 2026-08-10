@@ -1,4 +1,3 @@
-// Efter: app/src/main/java/com/example/mymenuapp/ui/components/IndustrialSectionCard.kt
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke

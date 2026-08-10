@@ -239,7 +239,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine()
         }
         //EXECUTIVE SUMMARY
-        // Efter: samme sted — K31 lukket (float ≠ "hard sets") + compliance % per muskel
+        // K31 lukket (float ≠ "hard sets") + compliance % per muskel.
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume units = hard sets where the muscle is a PRIMARY mover. This is the same count the app's own weekly heatmap shows, and the count the targets are set against, so the percentages here and in the app agree.")

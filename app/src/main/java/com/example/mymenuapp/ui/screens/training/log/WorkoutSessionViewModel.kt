@@ -297,7 +297,6 @@ private data class PageLoadDbResult(
     val prSnapshot: Map<Long, Double>
 )
 
-// Efter: samme fil
 @Immutable
 data class ProgramPeriodization(
     val programId: Long,
@@ -445,7 +444,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    // Efter: samme sted (tredje stream så editing-ændringer re-emit'er scaffold-state)
+    // Third stream, so editing changes re-emit the scaffold state.
     val scaffoldUiState: StateFlow<ScaffoldUiState> =
         combine(
             _state.map { it.currentPageDate }.distinctUntilChanged(),
@@ -830,8 +829,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
         // 11. Muscle Volumes (Filtered)
-// Efter: samme sted
-        // 11. Muscle Volumes (Filtered)
         viewModelScope.launch {
             combine(
                 _muscleStats,
@@ -909,7 +906,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
 
 
-// Efter: samme sted — ny blok 12 indsat FØR init lukker
         viewModelScope.launch {
             _state.map { it.activeProgramPeriodization }.distinctUntilChanged().drop(1)
                 .collect { periodization ->
@@ -2017,7 +2013,6 @@ class WorkoutSessionViewModel @Inject constructor(
             return "$prefix${formatWeight(nextWeight)}×$nextReps @${formatRpe(nextRpe)}" // K8: SSOT formatters
         }
         if (strategy is ProgressionStrategy.RpeAuto) {
-            // Efter: samme sted
             val backoffStr = if (strategy.backoffSetCount > 0) String.format(
                 Locale.US, " + %d×%.0f%%×%d", strategy.backoffSetCount, strategy.backoffPercentage * 100, strategy.targetReps
             ) else ""
@@ -2431,7 +2426,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    // Efter: samme sted
     fun refreshToday() {
         val realToday = LocalDate.now()
         if (_reactiveToday.value != realToday) {
@@ -3464,7 +3458,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    // Efter: app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt
     fun exportSessionData(date: LocalDate = _state.value.currentPageDate) {
         viewModelScope.launch {
             val pageState = _state.value.pageCache[date] ?: return@launch

@@ -245,7 +245,6 @@ fun CustomProgressionBottomSheet(
                                 .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Efter — backoff
                             BACKOFF_PRESETS.forEach { pct ->
                                 IronLogFilterChip(
                                     selected = strategy.backoffPercentage == pct,

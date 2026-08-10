@@ -1,4 +1,3 @@
-// Efter (ny fil): app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -261,7 +260,6 @@ internal fun IronLogGroupHeader(
         tonal -> 2.dp
         else -> 0.dp
     }
-// Efter (korrekt) — tilføj RowDragZone i Box + divider udenfor Surface
     Surface(color = resolvedColor, tonalElevation = resolvedElevation, modifier = modifier.fillMaxWidth()) {
         Box {
             Row(

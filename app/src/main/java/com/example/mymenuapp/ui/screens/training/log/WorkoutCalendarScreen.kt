@@ -263,7 +263,6 @@ fun WorkoutCalendarScreen(
                 swappingPlannedExerciseId = null
                 showExercisePicker = false
             },
-            // Efter: app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt (Omkring linje 185–225)
             onDismiss = {
                 viewModel.clearExercisePickerSelection()
                 swappingPlannedExerciseId = null

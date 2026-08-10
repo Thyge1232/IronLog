@@ -130,7 +130,7 @@ class LoggingRepository @Inject constructor(
     }
 
 
-    // Efter: samme sted — forceOverwrite guard; exceptions propagate (VM catches)
+    // forceOverwrite guard; exceptions propagate (VM catches).
     suspend fun copyFullWorkout(
         sourceDate: LocalDate,
         targetDate: LocalDate,
@@ -176,7 +176,6 @@ class LoggingRepository @Inject constructor(
 
 
 
-// Efter: data/repository/LoggingRepository.kt (copyFullWorkout)
 // Reps/RPE = the plan (nextSessionTarget* or the session's own target),
 // NEVER the last logged set's actual values — a failed 5-rep set must not
 // become the copy's plan. (baseReps' history-fallback was already dead code:
@@ -431,7 +430,6 @@ class LoggingRepository @Inject constructor(
                         else -> ProgressionEngine.scaleAccessorySets(slot.targetSets, volumeMultiplier)
                     }
 
-// Efter: samme sted
                     val topHistorySet = historySets.firstOrNull()
                     val baseWeight = progressionWeight?.takeIf { it > 0.0 }
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }

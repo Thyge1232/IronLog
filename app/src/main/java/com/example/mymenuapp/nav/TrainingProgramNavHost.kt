@@ -145,7 +145,6 @@ fun TrainingProgramNavHost(
                         }
                     }
             }
-// Efter: app/src/main/java/com/example/mymenuapp/nav/TrainingProgramNavHost.kt
             ExerciseLibraryScreen(
                 isSwapMode = isSwapMode,
                 isBatchAddMode = isBatchAddMode,

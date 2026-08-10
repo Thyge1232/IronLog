@@ -169,7 +169,6 @@ class AiExportViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(400)
-// Efter:
                 .collect { range ->
                     loadData(range ?: getDefaultDateRange(), isUserInitiated = true)   // #3
                 }
@@ -546,7 +545,6 @@ class AiExportViewModel @Inject constructor(
                     }
                 }
 
-// Efter:
                 val savedIds = savedIdsDeferred.await()
                 val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
                 val availableIdSet = availableOptions.map { it.id }.toSet()

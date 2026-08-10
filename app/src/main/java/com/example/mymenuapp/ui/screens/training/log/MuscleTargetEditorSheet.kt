@@ -168,7 +168,6 @@ fun MuscleTargetEditorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
-// Efter: samme sted
                         IconButton(onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleVisibility(muscle)

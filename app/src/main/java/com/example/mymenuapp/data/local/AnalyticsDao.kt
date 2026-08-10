@@ -626,7 +626,6 @@ data class DailyRawSet(
 
 
 
-// Efter: data/local/AnalyticsDao.kt
 // AI-6 SSOT: isHardSet removed from this DAO row-type. Hard-set logic is business logic
 // and lives ONLY in HardSetConstants (domain). The heatmap consumer
 // (AnalyticsRepository.getMuscleVolume) now calls HardSetConstants.isHardSet(rpe), so the

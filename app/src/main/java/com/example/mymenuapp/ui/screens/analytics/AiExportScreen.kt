@@ -480,7 +480,6 @@ private fun CustomDateRangeSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-// Efter
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier
@@ -569,7 +568,6 @@ private fun DateFieldRow(
 }
 
 
-// Efter: AiExportScreen.kt
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun TrendExerciseSection(

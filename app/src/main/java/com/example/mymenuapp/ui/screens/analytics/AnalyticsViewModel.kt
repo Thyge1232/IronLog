@@ -281,7 +281,6 @@ class AnalyticsViewModel @Inject constructor(
         setupOneRMChartFlow()
         setupFatigueChartFlow()
         setupReadinessFlow()
-// Efter:
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow(),

@@ -233,7 +233,6 @@ private val IronLogTypography = Typography(
     )
 )
 
-// Efter (ny token tilføjet umiddelbart efter)
 val IronLogLabelMicro = TextStyle(
     fontFamily = DataFontFamily,
     fontWeight = FontWeight.Medium,
@@ -243,7 +242,6 @@ val IronLogLabelMicro = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
-// Efter:
 // Conscious override of the previous 10sp decision (K5 scope-distinction: this
 // is a new consistency decision, not a bug-fix). 10sp collapsed under gym glare;
 // 12sp is the smallest size that survives distance + reflection while staying a
@@ -299,14 +297,12 @@ val DialogPadding = 24.dp
 val EmptyStatePadding = 32.dp
 val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
-// Efter: ui/theme/Theme.kt
 val AccentBarWidth = 4.dp
 val RowPaddingCompact = 8.dp
 
 
 val CardHairlineLight = MediumGray     // #9CA3AF ≈ 2.1:1 mod background (synlig, ikke hård)
 val CardHairlineDark = GraphiteLight   // #4B5563 (synlig på mørkt surfaceVariant)
-// Efter: app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt  (tilføj UMIDDELBART EFTER CardHairline-blokken)
 val CardHairline: Color
     @Composable
     get() = if (isSystemInDarkTheme()) CardHairlineDark else CardHairlineLight
@@ -360,7 +356,6 @@ val FatigueThreshold7: Color
     @Composable
     get() = if (isSystemInDarkTheme()) SignalAmber else FatigueThreshold7Light
 
-// Efter: ui/theme/Theme.kt  — append after CardHairline (full on-tint SSOT)
 // K12 extension (SSOT): a signal-colored FOREGROUND (text OR icon) sitting on
 // its own signal-tint container must use these theme-aware "on-tint" shades,
 // never the raw signal val. Raw signal foreground on a 12-15% signal tint fails

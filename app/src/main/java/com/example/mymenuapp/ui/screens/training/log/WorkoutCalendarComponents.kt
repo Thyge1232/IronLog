@@ -206,7 +206,7 @@ fun TemplatePickerBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .padding(bottom = 32.dp)
         ) {
-// Efter: samme sted — N2 header-X + N3-tpl destination subtitle
+            // N2 header-X + N3-tpl destination subtitle.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
