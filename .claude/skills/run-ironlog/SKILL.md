@@ -46,13 +46,26 @@ $ADB exec-out screencap -p > "$SCRATCHPAD/name.png"
 Run the redirect from the **Bash** tool. PowerShell 5.1's `>` re-encodes the stream as
 text and corrupts the PNG.
 
+**Any path *on the device* needs `MSYS_NO_PATHCONV=1`.** Git Bash rewrites a leading
+`/data/...` or `/sdcard/...` into a Windows path before adb ever sees it, and the failure
+is quiet: the command appears to succeed and the file arrives at 75 bytes.
+
+```
+export MSYS_NO_PATHCONV=1
+$ADB shell "screencap -p /data/local/tmp/x.png"
+$ADB exec-out cat /data/local/tmp/x.png > "$SCRATCHPAD/x.png"
+```
+
+Check the size of what you pulled before reading it. `/sdcard/` may not be writable by
+the shell user at all; `/data/local/tmp/` is. Clean up afterwards.
+
 Screenshots are the most expensive thing in a device session by a wide margin — a full
 screen is worth roughly a thousand lines of code in tokens. Capture to answer a specific
 question, not to look around. Prefer one capture after a batch of actions over one per
 action, and reason from the code between captures.
 
 Write them to the scratchpad. `docs/screenshots/` belongs to the UX pipeline's reviewer
-agent (see AGENTS.md) and is not a general dumping ground.
+agent (see CLAUDE.md, "UX pipeline") and is not a general dumping ground.
 
 ## Coordinates
 
@@ -63,6 +76,16 @@ Coordinates go stale the moment anything scrolls. If two consecutive actions do 
 where expected, re-capture and re-measure instead of adjusting by feel — a tap that
 misses is indistinguishable from a tap that lands on something invisible, and on this
 device it may land on the user's data.
+
+That is not hypothetical. On 2026-08-10 a chevron was tapped at the y it had occupied in
+an *earlier* screen state; the DateStrip had since scrolled into view and moved it, and
+the tap landed on a set's check-toggle and logged the set in the user's real training log
+for that day. It was undone by pressing the same toggle again and verified on a fresh
+capture — but the rule is: **read the target's position from the newest screenshot, every
+time, even when you "just" measured it.** Re-capturing is cheaper than the alternative.
+
+If you do write something by accident: undo it immediately, re-capture, and state plainly
+what happened and what the state is now. Do not leave it for the user to discover.
 
 ## Pressing things
 
@@ -82,6 +105,25 @@ $ADB shell input swipe X Y X Y 120
 
 Verify with a capture after the **first** press before repeating it N times. Twelve
 presses that changed nothing look exactly like twelve presses that missed.
+
+## Capturing a pressed state
+
+A ripple or state layer needs the pointer held down *and* a beat before the capture, or
+`screencap` returns the frame from before the ripple's first frame — which looks exactly
+like feedback that isn't there. That misdiagnosis cost a round.
+
+Use `CANCEL`, never `UP`, whenever the thing under the finger writes to the user's data.
+`CANCEL` guarantees no click fires, so a check-toggle can be photographed without logging
+a set:
+
+```
+$ADB shell "input motionevent DOWN 959 763; sleep 0.2; \
+            screencap -p /data/local/tmp/p.png; \
+            input motionevent CANCEL 959 763"
+```
+
+Holding longer than ~500ms starts a long-press instead, which on a value cell begins a
+drag. Keep the sleep short.
 
 ## Scrolling without editing
 
