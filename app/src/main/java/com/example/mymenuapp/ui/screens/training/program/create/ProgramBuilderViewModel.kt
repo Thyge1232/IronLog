@@ -24,6 +24,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -57,6 +58,14 @@ import kotlin.math.roundToInt
 private val tempIdCounter = AtomicLong(-1L)
 fun generateTempId(): Long = tempIdCounter.getAndDecrement()
 private const val UNDO_LIMIT = 25
+
+/**
+ * How long the builder waits after the last edit before writing.
+ *
+ * Long enough that a stepper held down or a name typed out is one write rather than a dozen, short
+ * enough that leaving the screen straight after an edit still lands it.
+ */
+private const val AUTOSAVE_DEBOUNCE_MS = 1_500L
 private data class ProgramSnapshot(
     val days: ImmutableList<WorkoutDayDraft>,
     val programName: String,
@@ -94,7 +103,6 @@ data class ProgramBuilderUiState(
     val isDirty: Boolean = false,
     val originalProgramId: Long? = null,
     val draftProgramId: Long? = null,
-    val showDiscardDialog: Boolean = false,
     val lastSavedText: String = "",
     val currentWeek: Int = 1,
     val weekInBlock: Int = 1,
@@ -284,6 +292,10 @@ class ProgramBuilderViewModel @Inject constructor(
                 activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
             )
         }
+        // Undo is now the only way back, so it has to reach the database. Without this it rolled
+        // the screen back and left the autosaved version standing — the next edit would then
+        // write the undone state's successor over a program the user believed was restored.
+        triggerAutoSave()
     }
 
     fun onNameEditEnd() { if (nameEditOpen) { nameEditOpen = false; finalizeUndo() } }
@@ -390,23 +402,56 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── AUTO-SAVE ──────────────────────────────────────────────────────────
+    /**
+     * Persists the edit after a pause in typing.
+     *
+     * This used to bail out on `originalProgramId != null` — that is, on every program that had
+     * ever been saved — so autosave covered new drafts only and editing a real program still hung
+     * entirely on the save button. Editing an existing program is the common case, and it was the
+     * unprotected one.
+     *
+     * The draft flag has to be read from the stored row rather than assumed. The old code derived
+     * it from `draftProgramId`, which is null for an existing program, and fell back to `true`;
+     * running that path against a real program would have marked it a draft and dropped it out of
+     * the program list.
+     */
     private fun triggerAutoSave() {
         if (!_uiState.value.canSave) return
-        if (_uiState.value.originalProgramId != null) return
 
         autoSaveJob?.cancel()
         autoSaveJob = viewModelScope.launch {
-            _uiState.update { it.copy(lastSavedText = "Saving...") }
-            delay(500)
+            _uiState.update { it.copy(lastSavedText = "Saving…") }
+            delay(AUTOSAVE_DEBOUNCE_MS)
 
-            val existingIsDraft = _uiState.value.draftProgramId?.let {
-                withContext(ioDispatcher) { repository.getProgramById(it)?.isDraft }
+            val state = _uiState.value
+            val storedIsDraft = (state.originalProgramId ?: state.draftProgramId)?.let { id ->
+                withContext(ioDispatcher) { repository.getProgramById(id)?.isDraft }
             }
-            val isDraft = existingIsDraft ?: true
-            performSave(isDraft = isDraft)
+            // Only a program that has never been committed is a draft. An unknown row is one that
+            // does not exist yet, which is a new program.
+            val isDraft = storedIsDraft ?: (state.originalProgramId == null)
 
-            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            _uiState.update { it.copy(lastSavedText = "Draft saved $time") }
+            try {
+                performSave(isDraft = isDraft)
+                val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                _uiState.update {
+                    it.copy(
+                        isDirty = false,
+                        lastSavedText = if (isDraft) "Draft saved $time" else "Saved $time"
+                    )
+                }
+            } catch (e: CancellationException) {
+                // A newer edit superseded this write. Not a failure, and rethrowing keeps the
+                // job's cancellation honest instead of reporting a save error the user caused
+                // by typing again.
+                throw e
+            } catch (e: Exception) {
+                Log.e("IronLog", "Autosave failed", e)
+                _uiState.update { it.copy(lastSavedText = "Not saved") }
+                _snackbarEvent.emit(
+                    BuilderSnackbar("Autosave failed. Check storage and retry.", retry = RetryAction.SAVE)
+                )
+            }
         }
     }
 
@@ -1038,7 +1083,10 @@ class ProgramBuilderViewModel @Inject constructor(
                 _uiState.update { current ->
                     current.copy(isSaving = false, isDirty = false, originalProgramId = savedId, draftProgramId = null, lastSavedText = "")
                 }
-                clearUndo()   // in-memory edit stack consumed by save; snackbar UNDO is now the only revert
+                // The stack used to be cleared here, back when a save was a commit point and the
+                // snackbar's UNDO took over as the only revert. With autosave the button is just
+                // "write it now", and wiping the history on it would throw away the only route
+                // back to where the edit started.
                 _saveSuccess.emit(savedId)
             } catch (e: Exception) {
                 lastSaveSnapshot = null
@@ -1075,16 +1123,26 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── DISCARD ────────────────────────────────────────────────────────────
-    fun requestDiscard() {
-        _uiState.update { it.copy(showDiscardDialog = true) }
-    }
-
-    fun cancelDiscard() {
-        _uiState.update { it.copy(showDiscardDialog = false) }
-    }
-
-    fun confirmDiscard() {
+    /**
+     * Writes any pending edit immediately instead of waiting out the debounce.
+     *
+     * Leaving the builder used to raise "Discard Changes?", which was honest while edits lived
+     * only in memory. Now they are already on disk within a second and a half, so the dialog would
+     * have offered to discard something it could not take back. Leaving flushes instead of asking,
+     * and the undo button is what walks an edit back.
+     */
+    fun flushPendingSave() {
+        if (autoSaveJob?.isActive != true) return
         autoSaveJob?.cancel()
-        _uiState.update { it.copy(showDiscardDialog = false) }
+        if (!_uiState.value.canSave) return
+        viewModelScope.launch {
+            val state = _uiState.value
+            val storedIsDraft = (state.originalProgramId ?: state.draftProgramId)?.let { id ->
+                withContext(ioDispatcher) { repository.getProgramById(id)?.isDraft }
+            }
+            val isDraft = storedIsDraft ?: (state.originalProgramId == null)
+            runCatching { performSave(isDraft = isDraft) }
+                .onFailure { Log.e("IronLog", "Flush on exit failed", it) }
+        }
     }
 }

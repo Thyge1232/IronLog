@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -18,6 +19,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
@@ -356,5 +359,75 @@ class ProgramBuilderViewModelTest {
         assertTrue(state.days.isEmpty())
         assertFalse(state.isDirty)
         assertFalse(state.canSave)
+    }
+
+    // ── autosave ────────────────────────────────────────────────────
+    // These two cover the ways autosave can damage a real program rather than protect it.
+
+    /** Drives the builder to a saved, non-draft program and returns every write made after that. */
+    private suspend fun TestScope.savedProgramWrites(): MutableList<ProgramTemplate> {
+        val writes = mutableListOf<ProgramTemplate>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            writes.add(firstArg())
+            // One generated id per day, since performSave indexes this list by day position.
+            val days: List<Pair<*, *>> = secondArg()
+            42L to days.map { 100L to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        viewModel.saveProgramFinal()
+        advanceUntilIdle()
+
+        coEvery { programRepository.getProgramById(42L) } returns ProgramTemplate(
+            id = 42L, name = "PPL", isDraft = false
+        )
+        writes.clear()
+        return writes
+    }
+
+    @Test
+    fun `editing a saved program autosaves it instead of waiting for the button`() = runTest(testDispatcher) {
+        val writes = savedProgramWrites()
+
+        viewModel.setRestDaysPerRotation(5)
+        advanceUntilIdle()
+
+        // Autosave used to bail out on `originalProgramId != null`, so an existing program — the
+        // common case — was never written until the save button was pressed.
+        assertTrue("an edit to a saved program must reach the database", writes.isNotEmpty())
+        assertEquals(5, writes.last().restDaysPerRotation)
+        assertFalse(viewModel.uiState.value.isDirty)
+    }
+
+    @Test
+    fun `autosaving a real program does not demote it to a draft`() = runTest(testDispatcher) {
+        val writes = savedProgramWrites()
+
+        viewModel.setRestDaysPerRotation(5)
+        advanceUntilIdle()
+
+        // The draft flag was derived from draftProgramId, which is null for a saved program, and
+        // fell back to true. Running that against a real program would have marked it a draft and
+        // dropped it out of the program list.
+        assertTrue(writes.isNotEmpty())
+        assertFalse("a saved program must stay out of the draft state", writes.last().isDraft)
+    }
+
+    @Test
+    fun `undo writes the restored state back rather than only the screen`() = runTest(testDispatcher) {
+        val writes = savedProgramWrites()
+
+        viewModel.setRestDaysPerRotation(5)
+        advanceUntilIdle()
+        writes.clear()
+
+        viewModel.undo()
+        advanceUntilIdle()
+
+        // Undo replaced the discard dialog, so it is the only route back. Rolling the screen back
+        // without persisting would leave the autosaved value standing on disk.
+        assertEquals(-1, viewModel.uiState.value.restDaysPerRotation)
+        assertTrue("undo must reach the database", writes.isNotEmpty())
+        assertEquals(-1, writes.last().restDaysPerRotation)
     }
 }

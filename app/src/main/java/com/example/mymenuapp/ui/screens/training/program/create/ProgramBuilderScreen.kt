@@ -275,7 +275,12 @@ fun ProgramBuilderScreen(
 
     val haptic = LocalHapticFeedback.current
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
-    BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
+    // Back no longer needs intercepting to protect unsaved work — there is none. It only has to
+    // land an edit made inside the debounce window before the screen goes away.
+    BackHandler(enabled = uiState.isDirty) {
+        viewModel.flushPendingSave()
+        onBack()
+    }
 
     LaunchedEffect(Unit) {
         viewModel.invalidInputEvent.collect {
@@ -352,30 +357,6 @@ fun ProgramBuilderScreen(
         }
     }
 
-    if (uiState.showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelDiscard() },
-            title = { Text("Discard Changes?", fontWeight = FontWeight.Bold) },
-            text = { Text("You have unsaved changes. Are you sure you want to leave?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.confirmDiscard()
-                    onBack()
-                }) {
-                    Text(
-                        "DISCARD",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelDiscard() }) { Text("KEEP EDITING") }
-            }
-        )
-    }
-
     if (showActiveSaveConfirm) {
         AlertDialog(
             onDismissRequest = { showActiveSaveConfirm = false },
@@ -430,7 +411,7 @@ fun ProgramBuilderScreen(
                 subtitle = topSubtitle,
                 // #4 (audit): status subtitle is metadata, not an action — neutral, not primary.
                 subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() },
+                onBack = { viewModel.flushPendingSave(); onBack() },
                 actions = {
                     if (canUndo) {
                         IconButton(
