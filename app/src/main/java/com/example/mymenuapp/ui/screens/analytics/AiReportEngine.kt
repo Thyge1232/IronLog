@@ -90,6 +90,15 @@ class AiReportEngine @Inject constructor(
          * bench and a 40kg raise.
          */
         const val NOISE_BAND_PERCENT = 2.5
+
+        /**
+         * How long an exercise may go untrained before it drops out of the trend section.
+         *
+         * Three weeks is two to three rotations on this program, so a lift that is simply on a
+         * long rotation never falls out, while one that has actually been dropped does. Measured
+         * against the newest session in the export, not against today.
+         */
+        const val TREND_RECENCY_DAYS = 21L
     }
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -398,8 +407,51 @@ class AiReportEngine @Inject constructor(
 
         if (fallbackData.isEmpty()) return
 
+        // Drop exercises that have not been trained lately. This section answers "where am I
+        // heading", and a machine last touched two months ago has no current direction — its last
+        // verdict would sit beside live lifts as if it were one of them.
+        //
+        // Nothing is hidden by this: every session is still listed in TRAINING LOG with its date,
+        // so a movement that was abandoned remains visible as an absence there.
+        //
+        // Measured from the newest session in the export rather than today, so re-reading an old
+        // export does not silently empty the section. A window shorter than the cut-off excludes
+        // nothing, which is correct — in a two-week export everything is recent.
+        val newestLogged = fallbackData.values.flatten().maxOfOrNull { it.first }
+        val staleBefore = newestLogged?.minusDays(TREND_RECENCY_DAYS)
+        val stale = mutableListOf<String>()
+        if (staleBefore != null) {
+            fallbackData.entries.removeAll { (exId, points) ->
+                val last = points.maxOfOrNull { it.first }
+                val isStale = last != null && last < staleBefore
+                if (isStale) {
+                    stale += "${nameLookup[exId] ?: "Exercise $exId"} (last $last)"
+                }
+                isStale
+            }
+        }
+
+        if (fallbackData.isEmpty()) {
+            builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
+            builder.appendLine("- No exercise trained within the last $TREND_RECENCY_DAYS days of this window.")
+            builder.appendLine()
+            return
+        }
+
         builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
-        fallbackData.forEach { (exId, points) ->
+        if (stale.isNotEmpty()) {
+            // Named rather than silently omitted: "you stopped using this" is itself a finding,
+            // and a coach that cannot see the omission cannot ask about it.
+            builder.appendLine(
+                "> Not trended (no session in the last $TREND_RECENCY_DAYS days): ${stale.sorted().joinToString(", ")}"
+            )
+        }
+        // Sorted by display name, which now carries the brand — so the two Leg Presses land next
+        // to each other and the reader can see they are different machines rather than one
+        // exercise whose numbers jump. Insertion order put them anywhere.
+        fallbackData.entries
+            .sortedBy { nameLookup[it.key] ?: "Exercise ${it.key}" }
+            .forEach { (exId, points) ->
             val name = nameLookup[exId] ?: "Exercise $exId"
 
             // Aggregér pr. dag

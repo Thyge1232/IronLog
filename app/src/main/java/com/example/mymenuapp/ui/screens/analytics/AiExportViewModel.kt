@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -296,7 +297,8 @@ class AiExportViewModel @Inject constructor(
                         exercises = aggregate.exercises.map { exAgg ->
                             ExerciseWithSetsManual(
                                 exercise = exAgg.exercise,
-                                exerciseName = exerciseLookup[exAgg.exercise.exerciseId]?.name ?: "Exercise",
+                                exerciseName = exerciseLookup[exAgg.exercise.exerciseId]
+                                    ?.displayName() ?: "Exercise",
                                 sets = exAgg.sets
                             )
                         }
@@ -439,7 +441,7 @@ class AiExportViewModel @Inject constructor(
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
         val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
-            .associate { it.id to it.name }
+            .associate { it.id to it.displayName() }
 
         val adherenceByWorkout: Map<Long, Int?> = allRows
             .groupBy { it.workoutId }

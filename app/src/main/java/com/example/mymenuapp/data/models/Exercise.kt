@@ -24,6 +24,21 @@ data class Exercise(
     val preferredIncrementKg: Float = 2.5f,
     val sledWeightKg: Double = 0.0
 )
+/**
+ * Name plus brand, for anywhere two machines share a movement name.
+ *
+ * A Leg Press on a Matrix and a Leg Press on a Gym80 are separate exercises with separate history,
+ * and the loads are not comparable — different leverage, different stack. The app's own screens say
+ * so ("Lat Pulldown · Matrix"), but the AI export and the CSV both wrote the bare name, so two rows
+ * called "Leg Press" carried different weights with nothing to explain the difference. A model
+ * reading that has to treat it either as one exercise that jumps around, or as an error.
+ *
+ * Kept here rather than at each call site because the export and the CSV derived their names
+ * independently and would drift the moment one of them was fixed alone.
+ */
+fun Exercise.displayName(): String =
+    brand?.takeIf { it.isNotBlank() }?.let { "$name · $it" } ?: name
+
 @Serializable
 enum class MuscleGroup {
     CHEST, BACK, SHOULDERS, BICEPS, TRICEPS,

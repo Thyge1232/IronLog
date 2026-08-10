@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -139,5 +140,96 @@ class AiReportEngineTest {
         // The model has to be told which population the number describes, or it will assume.
         assertTrue(prompt.contains("PRIMARY mover"))
         assertTrue(prompt.contains("NOT folded into the percentage"))
+    }
+
+    // ── strength trends: what still counts as a trend ───────────────────────
+
+    private fun trendPrompt(
+        points: Map<Long, List<Pair<LocalDate, Double>>>
+    ): String = engine.generatePrompt(
+        workouts = emptyList(),
+        config = ExportConfig(
+            includedMetrics = setOf(MetricType.Strength_Trend),
+            strengthTrendExerciseIds = points.keys
+        ),
+        activeProgram = null,
+        weeklyVolume = emptyMap(),
+        extendedTrendData = points
+    ).first
+
+    private fun sessions(vararg days: Pair<String, Double>) =
+        days.map { (d, v) -> LocalDate.parse(d) to v }
+
+    @Test
+    fun `an exercise dropped weeks ago is not given a current trend`() {
+        val prompt = trendPrompt(
+            mapOf(
+                // Trained throughout.
+                1L to sessions("2026-07-14" to 150.0, "2026-08-01" to 155.0, "2026-08-08" to 158.0),
+                // Last touched in early July — no direction to report any more.
+                2L to sessions("2026-07-01" to 300.0, "2026-07-05" to 290.0)
+            )
+        )
+
+        assertTrue("live exercise must still be trended", prompt.contains("Exercise 1:"))
+        assertFalse("stale exercise must not carry a verdict", prompt.contains("Exercise 2:"))
+    }
+
+    @Test
+    fun `a dropped exercise is named rather than silently omitted`() {
+        val prompt = trendPrompt(
+            mapOf(
+                1L to sessions("2026-08-01" to 150.0, "2026-08-08" to 158.0),
+                2L to sessions("2026-07-01" to 300.0, "2026-07-05" to 290.0)
+            )
+        )
+
+        // "You stopped using this" is a finding in its own right. Removing the row without a
+        // word would make the omission invisible to whoever reads the prompt.
+        assertTrue(prompt.contains("Not trended"))
+        assertTrue(prompt.contains("Exercise 2"))
+        assertTrue(prompt.contains("2026-07-05"))
+    }
+
+    @Test
+    fun `recency is measured against the export, not against today`() {
+        // Every session here is far in the past. Read a year from now, the window would be empty
+        // if the cut-off were anchored to the current date, and the section would vanish for no
+        // reason the reader could see.
+        val prompt = trendPrompt(
+            mapOf(1L to sessions("2020-03-01" to 100.0, "2020-03-10" to 105.0))
+        )
+
+        assertTrue(prompt.contains("Exercise 1:"))
+        assertFalse(prompt.contains("Not trended"))
+    }
+
+    @Test
+    fun `a window shorter than the cut-off excludes nothing`() {
+        val prompt = trendPrompt(
+            mapOf(
+                1L to sessions("2026-08-01" to 150.0, "2026-08-08" to 158.0),
+                2L to sessions("2026-08-02" to 300.0, "2026-08-03" to 305.0)
+            )
+        )
+
+        assertTrue(prompt.contains("Exercise 1:"))
+        assertTrue(prompt.contains("Exercise 2:"))
+        assertFalse(prompt.contains("Not trended"))
+    }
+
+    @Test
+    fun `trends are ordered by name so two brands of one machine sit together`() {
+        val prompt = trendPrompt(
+            mapOf(
+                3L to sessions("2026-08-01" to 100.0, "2026-08-08" to 105.0),
+                1L to sessions("2026-08-01" to 200.0, "2026-08-08" to 210.0),
+                2L to sessions("2026-08-01" to 300.0, "2026-08-08" to 310.0)
+            )
+        )
+
+        val order = listOf("Exercise 1:", "Exercise 2:", "Exercise 3:").map { prompt.indexOf(it) }
+        assertTrue("all three must appear", order.none { it < 0 })
+        assertEquals(order.sorted(), order)
     }
 }
