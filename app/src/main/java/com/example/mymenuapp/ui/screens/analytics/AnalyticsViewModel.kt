@@ -93,6 +93,10 @@ data class AnalyticsUiState(
     val strengthYRange: Pair<Float, Float>? = null,
     // #15: seneste uge-tonnage > 0 til TalkBack-summary.
     val latestVolumeTonnage: Float? = null,
+    // Højeste uge-tonnage i perioden. Samme rolle som strengthYRange ovenfor: skærmen skal kunne
+    // udlede ÉT step som både range-provideren og label-placeren bruger. Udleder de hver sit,
+    // plotter Vico i et interval placeren ikke kender, og labels lander uden for de runde tal.
+    val volumeYMax: Float? = null,
     val isLoading: Boolean = false,
     val rotation: RotationInfo = RotationInfo(),
     val selectedExerciseId: Long? = null,
@@ -505,7 +509,8 @@ class AnalyticsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     hasVolumeData = plot.hasData,
-                    latestVolumeTonnage = plot.ys.lastOrNull { v -> v > 0f }   // #15
+                    latestVolumeTonnage = plot.ys.lastOrNull { v -> v > 0f },  // #15
+                    volumeYMax = plot.ys.maxOrNull()
                 )
             }
         }.launchIn(viewModelScope)

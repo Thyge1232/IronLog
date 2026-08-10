@@ -79,6 +79,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.domain.AxisScale
 import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
@@ -390,12 +391,22 @@ private fun StrengthCard(
     }
 
 
-    val tickSpacing = when {
-        isYearly -> 30
-        else -> 7
+    // Yearly x is a month index, so one label per month is one label per entry; the shorter
+    // periods carry a daily x, so a week is seven. Different numbers, same weekly cadence on
+    // screen — which is the point, and why they are written next to each other.
+    val tickSpacing = if (isYearly) 1 else 7
+
+    // The kg step both the range and the labels are built from. AnalyticsUiState.strengthYRange
+    // was added for this and then never read, so the axis fell back to Vico choosing a step from
+    // the plot height — the same thing the Form Gap axis had to be rescued from.
+    val yStep = remember(uiState.strengthYRange) {
+        val range = uiState.strengthYRange
+        AxisScale.niceKgStep(
+            if (range != null) (range.second - range.first).toDouble() else 0.0
+        )
     }
 
-    val rangeProvider = remember(isYearly, periodDays, startDate) {
+    val rangeProvider = remember(isYearly, periodDays, startDate, yStep) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
@@ -415,11 +426,15 @@ private fun StrengthCard(
                 }
             }
 
+            // Padding in whole steps, not in percent of the span. The percentages were 15% below
+            // and 25% above, which is nothing at all when the span is zero — one session in the
+            // period, or several at the same e1RM with the trend and PR lines on top of them,
+            // collapsed the range to a single value and the axis showed exactly one label.
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
-                (minY - (maxY - minY) * 0.15).coerceAtLeast(0.0)
+                AxisScale.snapRange(minY, maxY, yStep, floorAtZero = true).start
 
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
-                maxY + (maxY - minY) * 0.25
+                AxisScale.snapRange(minY, maxY, yStep, floorAtZero = true).endInclusive
         }
     }
 
@@ -445,21 +460,13 @@ private fun StrengthCard(
                 else "W$weekNum"
             }
         },
-        itemPlacer = remember(isYearly, tickSpacing) {
-            if (isYearly) {
-
-
-                HorizontalAxis.ItemPlacer.aligned(
-                    spacing = { 1 },
-                    addExtremeLabelPadding = true
-                )
-
-            } else {
-                HorizontalAxis.ItemPlacer.aligned(
-                    spacing = { tickSpacing },
-                    addExtremeLabelPadding = true
-                )
-            }
+        itemPlacer = remember(tickSpacing) {
+            // Both branches used to be spelled out here, and the yearly one hardcoded 1 while
+            // tickSpacing computed 30 for that case — a number nothing read. One expression now.
+            HorizontalAxis.ItemPlacer.aligned(
+                spacing = { tickSpacing },
+                addExtremeLabelPadding = true
+            )
         }
     )
 
@@ -572,7 +579,15 @@ private fun StrengthCard(
                             color = labelColor,
                             textSize = IronLogAxisLabel.fontSize
                         ),
-                        valueFormatter = { _, value, _ -> "${value.toInt()} kg" }),
+                        // round, not truncate. toInt() cuts toward zero, so 139.9 read "139 kg" —
+                        // the Form Gap axis beside it already rounds for exactly this reason, and
+                        // two charts labelling the same kind of number by different rules is what
+                        // this pass exists to end.
+                        valueFormatter = { _, value, _ -> "${Math.round(value)} kg" },
+                        itemPlacer = remember(yStep) {
+                            VerticalAxis.ItemPlacer.step({ yStep }, true)
+                        }
+                    ),
 
                     bottomAxis = bottomAxis,
                     marker = rememberAnalyticsMarker(markerFormatter)
@@ -1035,7 +1050,14 @@ private fun VolumeCard(
 
     val labelColor = MaterialTheme.colorScheme.onSurface
 
-    val rangeProvider = remember(isMonthly, periodDays, startDate) {
+    // One step for the range and the labels alike. It used to be computed inside getMaxY, where
+    // the item placer could not see it: the top of the axis landed on a round tonnage while
+    // everything below it was subdivided by Vico on its own terms.
+    val yStep = remember(uiState.volumeYMax) {
+        AxisScale.niceVolumeStep((uiState.volumeYMax ?: 0f).toDouble())
+    }
+
+    val rangeProvider = remember(isMonthly, periodDays, startDate, yStep) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
@@ -1055,13 +1077,15 @@ private fun VolumeCard(
 
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double {
-                val maxVal = if (maxY <= 0.0) 1000.0 else maxY
-                val step = niceVolumeStep(maxVal.toFloat())
-                return Math.ceil(maxVal / step) * step
+                val maxVal = if (maxY <= 0.0) yStep else maxY
+                return Math.ceil(maxVal / yStep) * yStep
             }
         }
     }
 
+    // Volume carries one entry per week (x = 0, 7, 14 …) where the line charts carry one per day,
+    // so "every entry" here is the same weekly cadence their spacing of 7 produces. The two are
+    // only equal because the ViewModel emits weekly columns — change that and this must change.
     val forcedSpacing = 1
 
     val bottomAxis = HorizontalAxis.rememberBottom(
@@ -1166,6 +1190,9 @@ private fun VolumeCard(
                                 "%.1ft",
                                 value / 1000.0
                             )
+                        },
+                        itemPlacer = remember(yStep) {
+                            VerticalAxis.ItemPlacer.step({ yStep }, true)
                         }
                     ),
                     bottomAxis = bottomAxis,
@@ -1868,15 +1895,6 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             modifier = Modifier.width(34.dp), textAlign = TextAlign.End
         )
     }
-}
-
-private fun niceVolumeStep(maxRaw: Float): Double {
-    if (maxRaw <= 0f) return 1000.0
-    val target = maxRaw * 1.15 / 6.0
-    val pow = Math.pow(10.0, Math.floor(Math.log10(target)))
-    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0)
-        .firstOrNull { it * pow >= target } ?: 10.0
-    return step * pow
 }
 
 private fun heatColor(intensity: Float, emptyColor: Color): Color {

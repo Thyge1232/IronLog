@@ -18,7 +18,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-09 | 375 | `./gradlew testDebugUnitTest` | Post-session-audit — RPE-population, back-off-RPE, varighed |
 | 2026-08-09 | 379 | `./gradlew testDebugUnitTest` | Semantiske farveroller — SignalRole + signalRoleForDelta |
 | 2026-08-09 | 380 | `./gradlew testDebugUnitTest` | Error states — retry-identitet i program builderen |
-| 2026-08-10 | **392** | `./gradlew testDebugUnitTest` | Strategi-bevidst progression — styrende sæt, umålt RPE, foreskrevet vægt, én fejl-tærskel |
+| 2026-08-10 | 392 | `./gradlew testDebugUnitTest` | Strategi-bevidst progression — styrende sæt, umålt RPE, foreskrevet vægt, én fejl-tærskel |
+| 2026-08-10 | **402** | `./gradlew testDebugUnitTest` | `AxisScale` — y-akse-step udtrukket fra `AnalyticsScreen` så det kan testes |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens
