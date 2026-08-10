@@ -781,12 +781,10 @@ class ProgramBuilderViewModel @Inject constructor(
                                 Locale.US, blockType.weekConfig(weekInBlock).baseRpe
                             ),
                             progressionStrategyJson = slot.progressionStrategyJson,
-                            progressionPreset = slot.progressionPreset?.let { presetString ->
-                                runCatching { ProgressionPreset.valueOf(presetString) }
-                                    .getOrDefault(
-                                        jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock)
-                                    )
-                            } ?: jsonToPreset(json, slot.progressionStrategyJson, blockType, weekInBlock),
+                            progressionPreset = resolveProgressionPreset(
+                                json, slot.progressionPreset, slot.progressionStrategyJson,
+                                blockType, weekInBlock
+                            ),
                             notes = slot.notes,
                             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
                             primaryMuscles = exercise?.primaryMuscles ?: emptyList()

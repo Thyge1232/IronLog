@@ -35,6 +35,37 @@ private fun classifyRpeAuto(
     }
 }
 
+/**
+ * A slot's preset: the stored column first, [jsonToPreset] only when it is absent.
+ *
+ * The preset decides whether a slot's target RPE and back-off count get rewritten by the block —
+ * `adjustStrategyForBlock` only touches BLOCK_DEFAULT. So it decides which numbers the lifter is
+ * judged against, and it has to be the same answer everywhere or the screen and the progression
+ * engine end up describing different sessions.
+ *
+ * It was not. The program builder already resolved it this way, but the log screen derived it
+ * from [jsonToPreset] alone for display, and the finish path read the stored column with a
+ * BLOCK_DEFAULT fallback — three answers to one question. The gap that matters: a slot stored as
+ * BLOCK_DEFAULT whose strategy JSON has not been rewritten for the current week classifies as
+ * CUSTOM, so the screen showed the JSON's own RPE while the engine judged against the block's.
+ * With Accumulation wk1 JSON (RPE 7.0) live in Intensification wk2 (RPE 8.5), the lifter reads
+ * @7, hits 7.0, and is measured against 8.5. The reverse direction penalises instead.
+ *
+ * Inference is kept only as the fallback, because the column is nullable and rows written before
+ * it existed have nothing else. But it is a guess about a slot's intent made from numbers a block
+ * change is free to rewrite; the column survives those weeks. CLAUDE.md rule 24.
+ */
+fun resolveProgressionPreset(
+    jsonParser: Json,
+    storedPreset: String?,
+    strategyJson: String?,
+    blockType: BlockType,
+    weekInBlock: Int
+): ProgressionPreset =
+    storedPreset?.takeIf { it.isNotBlank() }
+        ?.let { stored -> runCatching { ProgressionPreset.valueOf(stored) }.getOrNull() }
+        ?: jsonToPreset(jsonParser, strategyJson, blockType, weekInBlock)
+
 fun jsonToPreset(
     jsonParser: Json,
     json: String?,

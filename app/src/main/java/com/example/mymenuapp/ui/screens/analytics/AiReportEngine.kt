@@ -465,7 +465,13 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### NEXT SESSION (as programmed, not yet performed)")
             builder.appendLine("- Day: ${next.dayName}")
             if (next.slots.any { it.weightIsProgressed }) {
-                builder.appendLine("> Weights marked (progressed) are what the app computed from the last time the lift was trained. The rest are the program's stored weight and may be stale.")
+                // The flag behind this is `nextSessionTargetWeight != null` — "the app worked out
+                // a number for this lift", not "the number went up". It was labelled
+                // "(progressed)", which a model reads as an increase. On 2026-08-10 all six lifts
+                // in this section were marked that way and every one of them had HELD: the lifter
+                // had come in under the prescription, and a HOLD keeps the prescription. One word
+                // in a document handed to a model as fact.
+                builder.appendLine("> Weights marked (computed) are what the app worked out from the last time the lift was trained — which may be an increase, or an unchanged prescription the lifter did not reach. The rest are the program's stored weight and may be stale.")
             }
             next.slots.forEach { slot ->
                 val note = programmingNote(
@@ -475,7 +481,7 @@ class AiReportEngine @Inject constructor(
                 )
                 val rpe = slot.rpe?.let { " @${it.fmt()}" } ?: ""
                 val weight = slot.weightKg?.takeIf { it > 0.0 }?.let {
-                    " · ${it.fmt()}kg" + if (slot.weightIsProgressed) " (progressed)" else ""
+                    " · ${it.fmt()}kg" + if (slot.weightIsProgressed) " (computed)" else ""
                 } ?: " · weight not set"
                 builder.appendLine(
                     "- ${slot.exerciseName}$note: ${slot.sets}×${slot.reps}$rpe$weight"
