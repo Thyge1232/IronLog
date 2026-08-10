@@ -283,17 +283,19 @@ fun ProgramBuilderScreen(
         }
     }
 
-    // #1 (audit): post-save UNDO. SnackbarDuration.Long = 10s (>=5000ms) + haptic on commit.
-    // Replaces "GO TO LOG" — LOG is one bottom-nav tap away; undo is the safety-critical slot.
+    // The save confirmation used to carry an UNDO action held open for ten seconds. The haptic
+    // already says the write landed, and a ten-second bar over the builder is a long interruption
+    // to confirm something the user just asked for. Plain confirmation, short duration.
+    //
+    // undoLastSave() and its snapshot are deliberately left in the ViewModel: the coming autosave
+    // needs a rollback path, and this is it. Nothing else reaches it right now.
     LaunchedEffect(Unit) {
         viewModel.saveSuccess.collect {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            val result = snackbarHostState.showSnackbar(
+            snackbarHostState.showSnackbar(
                 message = "Program saved",
-                actionLabel = "UNDO",
-                duration = SnackbarDuration.Long
+                duration = SnackbarDuration.Short
             )
-            if (result == SnackbarResult.ActionPerformed) viewModel.undoLastSave()
         }
     }
 

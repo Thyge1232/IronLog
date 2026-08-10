@@ -436,6 +436,11 @@ fun ExerciseLibraryScreen(
                                     FlatVariantGroupRow(
                                         group = item,
                                         isFavorite = groupIsFavorite,
+                                        selectedCount = item.variants.count {
+                                            selectedIds.contains(it.exercise.id)
+                                        },
+                                        isSelecting = isSwapMode || isBatchAddMode || selectionMode,
+                                        isSingleSelect = isSwapMode,
                                         onClick = { viewModel.openBrandPicker(item) }
                                     )
                                 }
@@ -560,9 +565,31 @@ fun ExerciseLibraryScreen(
         BrandPickerBottomSheet(
             group = group,
             favoriteIds = uiState.favoriteIds,
+            // A grouped exercise has to reach selection the same way a single one does. It used to
+            // call onExerciseClick unconditionally, which the program builder's navigation defines
+            // as a no-op while picking — so every exercise that had brand variants was impossible
+            // to add to a program: the sheet opened, a brand was tapped, the sheet closed, nothing
+            // happened. Only exercises without variants could be selected at all.
+            isSelecting = isSwapMode || isBatchAddMode || selectionMode,
+            isSingleSelect = isSwapMode,
+            selectedIds = selectedIds,
             onSelectVariant = { exerciseId ->
-                viewModel.closeBrandPicker()
-                onExerciseClick(exerciseId)
+                when {
+                    isSwapMode -> {
+                        viewModel.toggleExerciseSelection(exerciseId, isSwapMode = true)
+                        // Swap replaces exactly one exercise, so the choice is complete here.
+                        viewModel.closeBrandPicker()
+                    }
+                    // Stays open: picking two brands of the same movement is a normal thing to
+                    // want, and reopening the sheet for each one is the tax for closing it.
+                    isBatchAddMode || selectionMode ->
+                        viewModel.toggleExerciseSelection(exerciseId, isSwapMode = false)
+
+                    else -> {
+                        viewModel.closeBrandPicker()
+                        onExerciseClick(exerciseId)
+                    }
+                }
             },
             onToggleFavorite = { exerciseId ->
                 viewModel.toggleFavorite(exerciseId)
@@ -586,6 +613,11 @@ fun ExerciseLibraryScreen(
 private fun BrandPickerBottomSheet(
     group: ExerciseListItem.VariantGroup,
     favoriteIds: Set<Long>,
+    /** Picking for a program or a swap rather than browsing — the sheet then toggles, not navigates. */
+    isSelecting: Boolean,
+    /** Swap replaces one exercise; batch-add collects many. Drives radio vs checkbox. */
+    isSingleSelect: Boolean,
+    selectedIds: Set<Long>,
     onSelectVariant: (Long) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onEditVariant: (Long) -> Unit,
@@ -626,6 +658,7 @@ private fun BrandPickerBottomSheet(
                 group.variants.forEach { variant ->
                     val brandName = variant.exercise.brand?.ifBlank { "Standard / Custom" } ?: "Standard / Custom"
                     val isFav = variant.exercise.id in favoriteIds
+                    val isPicked = isSelecting && variant.exercise.id in selectedIds
                     var showBrandMenu by remember { mutableStateOf(false) }
 
                     Surface(
@@ -634,8 +667,13 @@ private fun BrandPickerBottomSheet(
                             onSelectVariant(variant.exercise.id)
                         },
                         shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        color = if (isPicked) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isPicked) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(PrimaryActionHeight)
@@ -651,6 +689,15 @@ private fun BrandPickerBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
+                                if (isSelecting) {
+                                    // The same indicator the muscle-filter sheet and the exercise
+                                    // rows use, rather than a third way of drawing a tick.
+                                    SelectionIndicator(
+                                        isSelected = isPicked,
+                                        isSingleSelect = isSingleSelect
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                }
                                 if (isFav) {
                                     Icon(
                                         Icons.Default.Star,
@@ -664,7 +711,8 @@ private fun BrandPickerBottomSheet(
                                     text = brandName,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = if (isPicked) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
@@ -890,8 +938,35 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
     })
 }
 
+/**
+ * @param isPartial some but not all of a group's brands are picked. Drawn as a dash rather than a
+ *   tick, so a group row can sit in the same column as the exercise rows without claiming the whole
+ *   group is selected. Ignored when [isSingleSelect].
+ */
 @Composable
-private fun SelectionIndicator(isSelected: Boolean, isSingleSelect: Boolean) {
+private fun SelectionIndicator(
+    isSelected: Boolean,
+    isSingleSelect: Boolean,
+    isPartial: Boolean = false,
+) {
+    if (!isSingleSelect && isPartial && !isSelected) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.shapes.small
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 10.dp, height = 2.dp)
+                    .background(MaterialTheme.colorScheme.onPrimaryContainer)
+            )
+        }
+        return
+    }
     if (isSingleSelect) {
         Box(
             modifier = Modifier
@@ -1071,10 +1146,21 @@ private fun ExerciseOptionsBottomSheet(
 private fun FlatVariantGroupRow(
     group: ExerciseListItem.VariantGroup,
     isFavorite: Boolean,
+    /**
+     * How many of this group's brands are currently picked. The row is the only thing left on
+     * screen once the brand sheet closes, so without this a selection lands invisibly and the tap
+     * is indistinguishable from one that did nothing.
+     */
+    selectedCount: Int,
+    /** Picking rather than browsing — the row then carries an indicator like every other row. */
+    isSelecting: Boolean,
+    isSingleSelect: Boolean,
     onClick: () -> Unit
 ) {
     val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()?.replaceFirstChar { it.uppercase() }
-    val subtitle = if (equipName != null) "$equipName · ${group.variants.size} brands" else "${group.variants.size} brands"
+    val brandsPart = if (equipName != null) "$equipName · ${group.variants.size} brands"
+    else "${group.variants.size} brands"
+    val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount selected" else brandsPart
 
     IronLogRow(
         modifier = Modifier.fillMaxWidth(),
@@ -1083,6 +1169,20 @@ private fun FlatVariantGroupRow(
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,
+        leading = if (isSelecting) {
+            {
+                // State, not a separate control: which brand to pick can only be answered in the
+                // sheet, so the whole row — indicator included — opens it. Leaving the slot empty
+                // instead put gaps in a column of checkboxes, which read as "this row cannot be
+                // selected" — the very thing that made the missing branch hard to spot.
+                SelectionIndicator(
+                    isSelected = selectedCount == group.variants.size,
+                    isSingleSelect = isSingleSelect,
+                    isPartial = selectedCount > 0
+                )
+                Spacer(Modifier.width(12.dp))
+            }
+        } else null,
         trailing = {
             RowTrailingIconButton(
                 onClick = onClick,
