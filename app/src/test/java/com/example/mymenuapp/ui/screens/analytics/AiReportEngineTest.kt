@@ -219,6 +219,41 @@ class AiReportEngineTest {
     }
 
     @Test
+    fun `three sessions do not earn a verdict`() {
+        // `daily.size / 2` floors to 1 at three sessions, so the endpoint window collapsed to a
+        // single session per side — the first-vs-last comparison the averaging replaced. It
+        // shipped that way: Deadlift and 45° Leg Press each had three sessions and were both
+        // called REGRESS while the bar weight had gone up and only the reps had come down.
+        val prompt = trendPrompt(
+            mapOf(
+                1L to sessions(
+                    "2026-08-01" to 246.0, "2026-08-05" to 249.0, "2026-08-08" to 236.3
+                )
+            )
+        )
+
+        assertTrue(prompt.contains("too few to call a trend"))
+        assertFalse(prompt.contains("REGRESS"))
+        assertFalse(prompt.contains("PROG"))
+        assertFalse(prompt.contains("PLATEAU"))
+    }
+
+    @Test
+    fun `four sessions are enough to call one`() {
+        val prompt = trendPrompt(
+            mapOf(
+                1L to sessions(
+                    "2026-08-01" to 100.0, "2026-08-03" to 102.0,
+                    "2026-08-06" to 120.0, "2026-08-08" to 124.0
+                )
+            )
+        )
+
+        assertTrue(prompt.contains("↑ PROG"))
+        assertFalse(prompt.contains("too few to call a trend"))
+    }
+
+    @Test
     fun `trends are ordered by name so two brands of one machine sit together`() {
         val prompt = trendPrompt(
             mapOf(
@@ -231,5 +266,75 @@ class AiReportEngineTest {
         val order = listOf("Exercise 1:", "Exercise 2:", "Exercise 3:").map { prompt.indexOf(it) }
         assertTrue("all three must appear", order.none { it < 0 })
         assertEquals(order.sorted(), order)
+    }
+
+    // ── the document must not contradict itself ─────────────────────────────
+
+    @Test
+    fun `the listed target is the one the percentages were computed from`() {
+        // The header printed the block-SCALED target while every week line printed the baseline,
+        // and the note above both claimed they were baseline. At Intensification Wk2 (×1.05)
+        // round(11 × 1.05) = 12, so the document said "BACK: 12 sets" over a table measuring
+        // against 11 — every other muscle rounded back to itself and hid it.
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = null,
+            weeklyVolume = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 10.0),
+                    avgRpe = null
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 12),   // block-scaled
+            baselineTargets = mapOf(MuscleGroup.BACK to 11)  // what the % actually uses
+        ).first
+
+        assertTrue("header must quote the baseline", prompt.contains("BACK: 11 sets"))
+        assertFalse("the scaled figure must not be labelled a weekly target", prompt.contains("BACK: 12 sets"))
+        assertTrue(prompt.contains("BACK: 10.0 sets / target 11 (91%)"))
+    }
+
+    @Test
+    fun `a muscle that is only ever secondary says so instead of just reading zero`() {
+        val prompt = promptFor(
+            weekly = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.CHEST to 8.0),
+                    secondaryVolumes = mapOf(MuscleGroup.FOREARMS to 1.5),
+                    avgRpe = null
+                )
+            ),
+            targets = mapOf(MuscleGroup.CHEST to 8, MuscleGroup.FOREARMS to 6)
+        )
+
+        // Forearms read "0.0 sets / target 6 (0%)" three weeks running beside "+1.5 sec", which
+        // invites a recommendation to add direct work for something already being trained.
+        assertTrue(prompt.contains("Trained only as a secondary"))
+        assertTrue(prompt.contains("FOREARMS"))
+        // A muscle that IS a primary must not be swept in.
+        assertFalse(prompt.substringAfter("Trained only as a secondary").startsWith(" in this window, so 0% against a primary-only target: CHEST"))
+    }
+
+    @Test
+    fun `the export window is stated once, up front`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(
+                includedMetrics = setOf(MetricType.Program_CTX),
+                dateRange = LocalDate.parse("2026-07-13") to LocalDate.parse("2026-08-10")
+            ),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower Bench",
+                blockType = com.example.mymenuapp.domain.BlockType.INTENSIFICATION,
+                week = 2,
+                scheme = "RPE-based"
+            ),
+            weeklyVolume = emptyMap()
+        ).first
+
+        // Three spans live in one document — summary, data quality and frequency — and none of
+        // them used to say which was which.
+        assertTrue(prompt.contains("Export window: 2026-07-13 – 2026-08-10"))
     }
 }

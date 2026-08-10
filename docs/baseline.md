@@ -21,7 +21,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-10 | 392 | `./gradlew testDebugUnitTest` | Strategi-bevidst progression — styrende sæt, umålt RPE, foreskrevet vægt, én fejl-tærskel |
 | 2026-08-10 | 402 | `./gradlew testDebugUnitTest` | `AxisScale` — y-akse-step udtrukket fra `AnalyticsScreen` så det kan testes |
 | 2026-08-10 | 405 | `./gradlew testDebugUnitTest` | Autosave i program builderen — kladde-flaget, eksisterende program, fortryd der skriver |
-| 2026-08-10 | **414** | `./gradlew testDebugUnitTest` | AI-export — brand i øvelsesnavnet, forældede øvelser ude af trends |
+| 2026-08-10 | 414 | `./gradlew testDebugUnitTest` | AI-export — brand i øvelsesnavnet, forældede øvelser ude af trends |
+| 2026-08-10 | **419** | `./gradlew testDebugUnitTest` | AI-export audit A1-A5 — ét target-map, multiplier i blok-linjen, eksport-vindue, fire sessioner før en dom |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

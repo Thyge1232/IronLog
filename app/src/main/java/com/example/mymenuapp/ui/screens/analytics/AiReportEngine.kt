@@ -85,6 +85,15 @@ class AiReportEngine @Inject constructor(
         const val ENDPOINT_SESSIONS = 3
 
         /**
+         * Sessions required at EACH end before a direction is declared.
+         *
+         * One per side is a first-vs-last comparison, which is what the averaging replaced — a
+         * single bad day at either end decides the whole verdict. Two per side means a trend
+         * needs four sessions to be called at all.
+         */
+        const val MIN_ENDPOINT_SESSIONS = 2
+
+        /**
          * Below this the move is called a plateau. Relative because one rep is worth ~3% of
          * e1RM regardless of the load, so a fixed kilo band means different things on a 150kg
          * bench and a 40kg raise.
@@ -128,6 +137,15 @@ class AiReportEngine @Inject constructor(
             if (!activeProgram.splitDescription.isNullOrBlank()) {
                 builder.appendLine("- Split: ${activeProgram.splitDescription}")
             }
+            // Stated once, up front. The document carries three different spans — the summary and
+            // log cover this window, DATA QUALITY counts weeks inside it, and TRAINING FREQUENCY
+            // deliberately reaches further back — and none of them used to say which was which.
+            config.dateRange?.let { (from, to) ->
+                builder.appendLine(
+                    "- Export window: ${from.format(dateFormatter)} – ${to.format(dateFormatter)}" +
+                            " (everything below covers this range unless a section says otherwise)"
+                )
+            }
             builder.appendLine()
         }
         //EXECUTIVE SUMMARY
@@ -136,13 +154,26 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume units = hard sets where the muscle is a PRIMARY mover. This is the same count the app's own weekly heatmap shows, and the count the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary involvement is reported separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage — a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages are vs baseline weekly targets (before block scaling). See per-session Block context for the adjusted target.")
-            if (muscleTargets.isNotEmpty()) {
-                val targetStr = muscleTargets.entries
+            builder.appendLine("> Percentages are vs the baseline weekly targets listed below (before block scaling). Each session's Block line carries the volume multiplier that applied that week.")
+            // ONE map feeds the header and every week line. They used to be read from two
+            // different sources — the header from muscleTargets (this week's block-scaled figure)
+            // and the lines from baselineTargets — while the note above claimed both were
+            // baseline. Only BACK made it visible: at Intensification Wk2's ×1.05,
+            // round(11 × 1.05) = 12 while every other muscle rounded back to itself, so the
+            // document said "BACK: 12 sets" above a table that measured against 11. In an
+            // Accumulation Wk4 export (×1.50) every row would have disagreed.
+            //
+            // The header could not be right in any case: one scaled number cannot be the target
+            // for a table spanning four weeks that each had a different multiplier.
+            val effectiveTargets = (baselineTargets.keys + muscleTargets.keys).associateWith {
+                baselineTargets[it] ?: muscleTargets[it] ?: 0
+            }
+            if (effectiveTargets.isNotEmpty()) {
+                val targetStr = effectiveTargets.entries
                     .filter { it.value > 0 }
                     .sortedByDescending { it.value }
                     .joinToString(", ") { "${it.key}: ${it.value} sets" }
-                builder.appendLine("> Weekly Targets: $targetStr")
+                builder.appendLine("> Baseline weekly targets (before block scaling): $targetStr")
             }
             weeklyVolume.toSortedMap().forEach { (key, data) ->
                 val year = key / 100
@@ -158,7 +189,7 @@ class AiReportEngine @Inject constructor(
                     .sortedByDescending { data.muscleVolumes[it] ?: 0.0 }
                 val stats = muscles.joinToString(", ") { muscle ->
                     val vol = data.muscleVolumes[muscle] ?: 0.0
-                    val baselineTarget = baselineTargets[muscle] ?: muscleTargets[muscle]
+                    val baselineTarget = effectiveTargets[muscle]?.takeIf { it > 0 }
                     val targetPart = baselineTarget?.let { " / target $it" } ?: ""
                     // Percentage on primary sets only — the population the target describes.
                     val compliancePart = if (baselineTarget != null && baselineTarget > 0) {
@@ -169,6 +200,22 @@ class AiReportEngine @Inject constructor(
                     "$muscle: ${vol.fmt()} sets$targetPart$compliancePart$secondaryPart"
                 }
                 if (stats.isNotEmpty()) builder.appendLine("- W$week $year: $stats$rpeInfo")
+            }
+            // A muscle that is never a primary in this window shows "0.0 sets / target N (0%)"
+            // in every single week, which reads as neglect and invites a recommendation to add
+            // direct work for something that IS being trained — just never as the prime mover.
+            // Forearms did exactly this: 0% for three weeks running beside "+1.5 sec".
+            val secondaryOnly = effectiveTargets.keys.filter { m ->
+                (effectiveTargets[m] ?: 0) > 0 &&
+                        weeklyVolume.values.all { (it.muscleVolumes[m] ?: 0.0) == 0.0 } &&
+                        weeklyVolume.values.any { (it.secondaryVolumes[m] ?: 0.0) > 0.0 }
+            }
+            if (secondaryOnly.isNotEmpty()) {
+                builder.appendLine(
+                    "> Trained only as a secondary in this window, so 0% against a primary-only target: " +
+                            secondaryOnly.sorted().joinToString(", ") +
+                            ". Whether that needs direct work is a programming choice, not a gap in the log."
+                )
             }
             builder.appendLine()
         }
@@ -191,8 +238,16 @@ class AiReportEngine @Inject constructor(
 // fromString(null) falls back to ACCUMULATION, which would mislabel old sessions.
                 if (MetricType.Program_CTX in config.includedMetrics) {
                     w.workout.blockType?.let { raw ->
-                        val week = w.workout.weekInBlock?.let { " · Wk$it" } ?: ""
-                        builder.appendLine(" > Block: ${BlockType.fromString(raw).displayName}$week")
+                        val block = BlockType.fromString(raw)
+                        val weekNo = w.workout.weekInBlock
+                        val week = weekNo?.let { " · Wk$it" } ?: ""
+                        // The executive summary points here for the multiplier that scaled this
+                        // week's target. It used to say so and then never print one, sending the
+                        // model after a number the document did not contain.
+                        val scaling = weekNo?.let {
+                            " (volume ×${block.weekConfig(it).volumeMultiplier.fmt()})"
+                        } ?: ""
+                        builder.appendLine(" > Block: ${block.displayName}$week$scaling")
                     }
                 }
 // Conditional Recovery Info
@@ -307,6 +362,10 @@ class AiReportEngine @Inject constructor(
 // TRAINING FREQUENCY & REST DAYS
         if (activeProgram != null && MetricType.Program_CTX in config.includedMetrics) {
             builder.appendLine("### TRAINING FREQUENCY & REST DAYS")
+            // Says so explicitly: this section ignores the export window on purpose, because
+            // session frequency needs more weeks than a four-week export contains to mean
+            // anything. Unlabelled, it read as a contradiction of the summary above it.
+            builder.appendLine("> Deliberately wider than the export window — frequency needs more weeks than a short export holds.")
 
             val freqWeeks = activeProgram.extendedFrequencyWeeks
             if (freqWeeks != null && freqWeeks.isNotEmpty()) {
@@ -484,6 +543,22 @@ class AiReportEngine @Inject constructor(
                     " [MIXED RPE SOURCES: Compare with caution]"
                 } else {
                     ""
+                }
+
+                // Below four sessions the window collapses to one session per side — exactly the
+                // first-vs-last comparison the averaging was introduced to replace, because
+                // `daily.size / 2` floors to 1 at three sessions. It shipped that way: Deadlift
+                // and 45° Leg Press each had three sessions and were both called REGRESS, while
+                // the bar weight had gone UP and only the reps had come down, which is what an
+                // Intensification block is for. No verdict is better than a wrong one.
+                if (edge < MIN_ENDPOINT_SESSIONS) {
+                    builder.appendLine(
+                        "- $name: ${firstVal.fmt()} → ${lastVal.fmt()}kg " +
+                                "(${daily.size} sessions — too few to call a trend; " +
+                                "needs ${MIN_ENDPOINT_SESSIONS * 2}+)" +
+                                consistencyFlag
+                    )
+                    return@forEach
                 }
 
                 // Relative, not absolute. A flat ±2.5kg band called a 1.7% move on a 150kg

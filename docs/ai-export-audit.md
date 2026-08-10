@@ -8,7 +8,12 @@ hvorfor det var værd at gøre; fire af de fem fund nedenfor kunne ikke ses i
 unit-testene, fordi de handler om hvad dokumentet *påstår*, ikke om hvad de
 enkelte funktioner returnerer.
 
-Ingen af dem er rettet. Bruger triagerer.
+**Status: alle fem rettet 2026-08-10**, plus brand-differentieringen og
+forældelses-grænsen der kom fra brugerens egne indvendinger undervejs. Hvert fund
+har nu en test der ville have fanget det. Beskrivelserne nedenfor står i datid og
+er bevaret som begrundelse for hvorfor koden ser ud som den gør.
+
+Ikke verificeret på telefonen — det kræver en ny udskrift.
 
 ---
 
@@ -108,6 +113,18 @@ altså findes der en gemt række der overskriver defaulten. Det er forventet
 mål.
 
 ---
+
+---
+
+## Hvad rettelserne gjorde
+
+| Fund | Rettelse |
+|---|---|
+| A1 | Ét `effectiveTargets`-map fodrer både overskriften og uge-linjerne, så de ikke kan blive uenige. Overskriften hedder nu "Baseline weekly targets (before block scaling)". |
+| A2 | Blok-linjen skriver multiplikatoren: `> Block: Intensification · Wk2 (volume ×1.1)`. Henvisningen peger nu på et tal der findes. |
+| A3 | `- Export window: 2026-07-13 – 2026-08-10` står én gang øverst, og frekvens-sektionen erklærer at den bevidst er bredere. |
+| A4 | `MIN_ENDPOINT_SESSIONS = 2` — en retning kræver fire sessioner. Under det skrives værdierne uden dom: *"3 sessions — too few to call a trend; needs 4+"*. |
+| A5 | Muskler der aldrig er primære i vinduet nævnes samlet, med at det er et programmeringsvalg og ikke et hul i loggen. |
 
 ## Uverificeret
 
