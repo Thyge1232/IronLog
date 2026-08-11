@@ -533,6 +533,13 @@ en skærm der næsten kun er chips. Hænger sammen med det åbne #2 (38dp-chips)
 
 ## LX9-byttet holder i lyst tema og vender om i mørkt
 
+> **FORÆLDET — se "Gældende tal" nedenfor.** Alt i dette afsnit beskriver
+> tilstanden mellem `bf1419f` og `445c79f`, hvor STEP og NEXT delte
+> `primaryContainer`/`secondaryContainer` mellem sig. `445c79f` flyttede STEP
+> til `surfaceVariant`, og `secondaryContainer` bruges ikke længere af
+> numpad'en overhovedet. Afsnittet står tilbage fordi det er begrundelsen for
+> hvorfor byttet ikke kunne virke — ikke fordi tallene stadig gælder.
+
 Målt mod ciffertasten (`surface`), som er den flade de andre taster læses op
 imod. LX9 byttede `STEP` og `NEXT`s containere for at gøre `+2.5`/`−2.5`
 mindre dominerende end den tast der fører flowet videre.
@@ -589,6 +596,44 @@ ene rolle, eller ved at sætte rangordenen per tema — ikke ved at bytte om på
 par der selv bytter om.
 
 Selve numpad'en er den anden agents; jeg retter kun min egen påstand her.
+
+### Gældende tal (efter 445c79f)
+
+`445c79f` flyttede STEP til `surfaceVariant` — samme token som BACKSPACE — og
+lod NEXT beholde `primaryContainer`. Verificeret på disken: `numpadKeyColors`
+uddeler nu `surface`/`surfaceVariant`/`surfaceVariant`/`primaryContainer`/
+`primary` til DIGIT/BACKSPACE/STEP/NEXT/DONE. Det løser problemet ovenfor ved
+ikke længere at bruge et par der bytter retning mellem temaerne.
+
+Målt af den anden agent **på telefonen i begge temaer**, altså på de pixels der
+faktisk rammer øjet:
+
+| Tast | Lyst | Mørkt |
+|---|---|---|
+| DONE | 4,70:1 | 4,39:1 |
+| NEXT | 1,11:1 | 1,40:1 |
+| STEP | 1,00:1 | 1,07:1 |
+
+Rangordenen er nu den samme vej i begge temaer — DONE tungest, så NEXT, så
+STEP — hvilket er det LX9 forsøgte at opnå og ikke kunne med det gamle par.
+
+**Bemærk at disse tal er lavere end mine token-beregnede.** Jeg fik DONE til
+5,17:1 lyst mod deres 4,70:1, og BACKSPACE/`surfaceVariant` til 1,10:1 mod
+deres 1,00:1 for samme token. Forskellen går konsekvent samme vej, og den
+sandsynlige årsag er `tonalElevation = 2.dp` på hver `NumpadButton`: M3 toner
+en `Surface` hvis farve er `colorScheme.surface`, hvilket ciffertasten er.
+Referencefladen jeg målte alt op imod er altså ikke #FFFFFF, men en let
+primary-tonet udgave af den — tættere på de andre taster, og derfor et lavere
+forhold hele vejen rundt. **Antaget, ikke verificeret** — mekanismen er ikke
+bekræftet mod M3's kilde.
+
+Konsekvensen er værd at holde fast i uanset årsag: **målt på tokens er ikke
+målt.** Hvor et token går gennem `tonalElevation`, alpha eller et lag mere, er
+pixelmålingen den rigtige, og token-tallet er systematisk optimistisk. STEP mod
+ciffertasten er 1,00:1 — de to fyld er i praksis identiske, og det eneste der
+skiller dem er `SlateGray`-kanten, som de begge har. STEP har altså ingen
+fyld-båret vægt overhovedet. Om det er det rigtige for `+2.5`/`−2.5` er den
+anden agents kald; tallet er her, så det er et valg og ikke et tilfælde.
 
 Værd at bemærke i lyst tema: NEXT (7,56:1) er nu tungere end DONE (5,17:1).
 Det er måske det rigtige på logskærmen, hvor NEXT bærer flowet — i builderen,
