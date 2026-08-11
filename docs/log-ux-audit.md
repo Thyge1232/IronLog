@@ -336,6 +336,10 @@ mørkt tema**. Ingen kodeændringer i denne runde — alle tre fund er præeksis
 regressioner fra runde 1-3, og de to første koster layout-plads at rette.
 
 Nye kilder: `r4-04-dark-numpad.png`, `r4-05-fs-collapsed.png`, `r4-06-fs-expanded.png`.
+Efter-billeder: `r5-01` … `r5-06`.
+
+> **Status: alle tre rettet** efter ejerens beslutning, umiddelbart efter runden.
+> Se "Rettelserne" nederst i dette afsnit.
 
 ### LX16 — muskelstriben taber sine nævnere ved stor skrift
 
@@ -412,6 +416,38 @@ stod bagefter på hjemmeskærmen, oplåst, med nattilstand tilbage på `no`.
 `run-ironlog`-skillen siger begge dele i forvejen: koordinater bliver forældede i det
 øjeblik noget ændrer sig, og `KEYCODE_WAKEUP` afviser ikke en låseskærm. Resten af runden
 bekræftede placeringen med en pixelprøve på logo-flisen før hvert tryk.
+
+### Rettelserne
+
+**LX16.** `minItemWidth` er nu `72.dp * fontScale`. To ændringer i én: multiplikatoren
+bærer den op ad typeskalaen (AX21's middel), og grundtallet gik fra 64 til 72, fordi
+`BCK 9/14` måler 59,3 dp ved 1,0× — under 5 dp luft — og `BCK 12/14` er ét tegn bredere
+(≈66,7 dp) og ville klippe **uden at nogen rørte skriften**. Det ventede altså på at
+ryg-volumen ramte to cifre.
+
+Prisen er én synlig muskel færre ad gangen. Striben scrollede allerede.
+
+**LX17.** Bredde og højde skalerer nu begge med `fontScale`, med
+`coerceAtLeast(SecondaryActionHeight)` så et *nedskaleret* tema ikke krymper trykmålet
+under 48 dp. Undervejs viste det sig at `72.dp` stod **to** steder — i cellens modifier og
+i `itemWidthPx`, som centrerer den valgte dag. To stavemåder af ét tal; kun den ene ville
+være blevet rettet. Nu `DateStripItemWidth`, læst begge steder.
+
+Målt efter: **0** mørke pixels inden for 10 px af båndets underkant, mod 958 før.
+`UPPER` og `TODAY` står helt ved 1,30×.
+
+**LX18.** Tasterne har fået en 1 dp `SlateGray`-kant. En fyldfarve kan ikke løse det —
+en lys tast på en lys pad når ikke 3:1 uden at padden bliver et skakbræt — og WCAG 1.4.11
+beder om en **grænse**, ikke om en kontrastfyldning. Målt efter: kanten rendes som præcis
+`#6B7280` mod container `#E8EEFD` (lyst) og `#1D2531` (mørkt) = **4,16:1** og **3,19:1**.
+
+`DONE` har bevidst ingen kant: dens fyld er allerede 4,19:1, og et omrids på en fyldt
+primary-knap læses som deaktiveret.
+
+Tredje gang repoet griber `SlateGray` til præcis denne fejl — efter chip-rammen og
+progress-badgen. Rammer også builderens numpad, som deler komponenten.
+
+**Ikke rørt:** sætgitteret, som allerede holdt ved 1,30×.
 
 ## Ændret i denne runde
 

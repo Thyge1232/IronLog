@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,7 +119,16 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
         val spacing = 8.dp
         val innerPadding = ScreenPadding
         val available = maxWidth - (innerPadding * 2)
-        val minItemWidth = 64.dp
+        // LX16: the label is "CODE done/target" and the item was a flat 64.dp, so the label
+        // grew with the type scale while its box did not. At font_scale 1.30 the strip read
+        // "BCK 9…  QUA 4…" — the target, which is half of what the strip is for, ellipsised
+        // away first.
+        //
+        // 72.dp, not the old 64: "BCK 9/14" measures 59.3dp at 1.0x, leaving under 5dp of
+        // slack, and the day back volume reaches double digits "BCK 12/14" is a character
+        // wider (≈66.7dp) and clips with no font change at all. ×fontScale then carries it
+        // up the type scale. Same remedy as AX21 on the analytics screen.
+        val minItemWidth = 72.dp * LocalDensity.current.fontScale
 
         val fitsWithoutScroll = count > 0 &&
                 (count * minItemWidth + (count - 1) * spacing) <= available

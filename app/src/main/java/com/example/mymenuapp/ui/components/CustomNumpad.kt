@@ -1,6 +1,7 @@
 
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SlateGray
 
 /**
  * UI2-#13: tastens rolle, ikke dens farve.
@@ -158,23 +160,46 @@ fun CustomNumpad(
 
 
 /** UI2-#13: container og indhold kommer altid parvis fra rollen. */
-private data class NumpadKeyColors(val container: Color, val content: Color)
+private data class NumpadKeyColors(val container: Color, val content: Color, val border: Color?)
 
+/**
+ * LX18: the keys had no edges — in BOTH themes.
+ *
+ * Measured on screen, not derived: dark container `#1D2531` against a DIGIT key `#1C212A`
+ * is 1.05:1, and NEXT `#1F2937` is 1.05:1; light container `#E8EEFD` against DIGIT
+ * `#F0F4FE` is 1.06:1. Nine of the sixteen keys existed only as their label — the fill
+ * under the number and the fill between the numbers were the same colour.
+ *
+ * It survived an earlier audit because `docs/ui-audit-2.md` measured NEXT at 5.49:1, which
+ * is the LABEL ON the key. Nobody had measured the key against what it sits on.
+ *
+ * A fill cannot fix it: a light key on a light pad cannot reach 3:1 without turning the pad
+ * into a chessboard. WCAG 1.4.11 asks for a perceivable BOUNDARY, so the boundary is what
+ * is drawn. SlateGray measures 4.16:1 on the light container and 3.19:1 on the dark one —
+ * one value for both themes, the third time this repo has reached for it after the chip
+ * border and the progress badge.
+ *
+ * DONE keeps no border: at 4.19:1 its fill already is the boundary, and an outline on a
+ * filled primary button reads as a disabled state.
+ */
 @Composable
 private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
     return when (role) {
-        NumpadKeyRole.DIGIT -> NumpadKeyColors(scheme.surface, scheme.onSurface)
-        NumpadKeyRole.BACKSPACE -> NumpadKeyColors(scheme.surfaceVariant, scheme.onSurfaceVariant)
+        NumpadKeyRole.DIGIT -> NumpadKeyColors(scheme.surface, scheme.onSurface, SlateGray)
+        NumpadKeyRole.BACKSPACE ->
+            NumpadKeyColors(scheme.surfaceVariant, scheme.onSurfaceVariant, SlateGray)
         // LX9: STEP and NEXT had these two the other way round, so the pad's two heaviest
         // keys were +2.5 and -2.5 — dark filled slabs louder than the nine digits and louder
         // than NEXT, which is the key that carries the logging flow forward. The pair is
         // swapped rather than re-picked, so both container/content combinations keep the
         // contrast already measured per role in docs/ui-audit-2.md; only which key wears
         // which has changed.
-        NumpadKeyRole.STEP -> NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer)
-        NumpadKeyRole.NEXT -> NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
-        NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary)
+        NumpadKeyRole.STEP ->
+            NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer, SlateGray)
+        NumpadKeyRole.NEXT ->
+            NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer, SlateGray)
+        NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary, null)
     }
 }
 
@@ -193,6 +218,7 @@ private fun NumpadButton(
         modifier = modifier.height(PrimaryActionHeight),
         shape = MaterialTheme.shapes.medium,
         color = colors.container,
+        border = colors.border?.let { BorderStroke(1.dp, it) },
         enabled = enabled,
         tonalElevation = 2.dp
     ) {

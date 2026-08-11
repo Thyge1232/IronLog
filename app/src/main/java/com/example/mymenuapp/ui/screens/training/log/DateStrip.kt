@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.IronLogLabelMicro
@@ -39,6 +40,30 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+
+/**
+ * LX17: one cell's footprint, sized once and read by both the item and the centring maths.
+ *
+ * The width used to be a bare `72.dp` written twice — in [DateStripItem]'s modifier and in
+ * [DateStrip]'s `itemWidthPx`, which is what centres the selected day. Two spellings of one
+ * number, and only one of them was ever going to get changed.
+ *
+ * Both now scale with the type scale, because the cell stacks THREE lines of text inside a
+ * fixed 48dp and the third one is the day-type label. At font_scale 1.30 that label was cut
+ * horizontally through its letters — measured: the band stayed 48.7dp with 958 dark pixels
+ * inside 10px of its bottom edge. A truncated string reads as deliberate; half a row of
+ * glyphs reads as a broken renderer.
+ *
+ * coerceAtLeast keeps the 48dp touch target when the user scales type DOWN.
+ */
+private val DateStripItemWidth = 72.dp
+
+@Composable
+private fun dateStripCellSize(): Pair<Dp, Dp> {
+    val scale = LocalDensity.current.fontScale
+    return DateStripItemWidth * scale to
+            (SecondaryActionHeight * scale).coerceAtLeast(SecondaryActionHeight)
+}
 
 @Composable
 fun DateStrip(
@@ -60,12 +85,13 @@ fun DateStrip(
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     var isFirst by remember { mutableStateOf(true) }
+    val (cellWidth, cellHeight) = dateStripCellSize()
 
     // Vi beholder BoxWithConstraints for at få viewport-bredden synkront og undgå 1-frame "flash"
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
 
         val viewportWidthPx = with(density) { maxWidth.toPx() }.toInt()
-        val itemWidthPx = with(density) { 72.dp.toPx() }.toInt()
+        val itemWidthPx = with(density) { cellWidth.toPx() }.toInt()
         val paddingPx = with(density) { 16.dp.toPx() }.toInt() // Din contentPadding fra LazyRow
 
         val centerOffset = (viewportWidthPx - itemWidthPx) / 2
@@ -87,7 +113,7 @@ fun DateStrip(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(SecondaryActionHeight),
+                .height(cellHeight),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             contentPadding = PaddingValues(horizontal = ScreenPadding)
         ) {
@@ -97,6 +123,8 @@ fun DateStrip(
                     isSelected = date == selectedDate,
                     isToday = date == today,
                     dayTypeLabel = completedDayTypes[date],
+                    width = cellWidth,
+                    height = cellHeight,
                     onClick = { onDateSelected(date) }
                 )
             }
@@ -110,6 +138,8 @@ private fun DateStripItem(
     isSelected: Boolean,
     isToday: Boolean,
     dayTypeLabel: String?,
+    width: Dp,
+    height: Dp,
     onClick: () -> Unit
 ) {
     val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
@@ -120,8 +150,8 @@ private fun DateStripItem(
         shape = RoundedCornerShape(2.dp),
         color = Color.Transparent,
         modifier = Modifier
-            .width(72.dp)
-            .height(SecondaryActionHeight)
+            .width(width)
+            .height(height)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (isSelected) {
