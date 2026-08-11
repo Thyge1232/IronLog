@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.PureWhite
+import com.example.mymenuapp.ui.theme.SteelBlue
 
 @Composable
 fun CompactIndustrialTopBar(
@@ -62,14 +64,27 @@ fun CompactIndustrialTopBar(
                         )
                     }
                 } else {
+                    // The mark is a logo, so it keeps ONE blue in both themes rather than
+                    // following colorScheme.primary. Light primary #2563EB carries white at
+                    // 5.17:1; dark primary #3B82F6 carries it at only 3.68:1, and the label is
+                    // 11sp — below the 4.5:1 floor. Same reasoning as the chip border in
+                    // ChipColors.kt: one value, not a per-theme pair.
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .padding(start = 12.dp, end = 4.dp)
                             .size(28.dp)
+                            .background(SteelBlue, RoundedCornerShape(8.dp))
                             .clearAndSetSemantics { contentDescription = "IronLog" }
                     ) {
-                        Text(text = "IL", style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = "IL",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontWeight = FontWeight.Black
+                            ),
+                            color = PureWhite
+                        )
                     }
                 }
 

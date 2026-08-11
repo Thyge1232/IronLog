@@ -1,0 +1,151 @@
+# UX-audit: LOG-skærmen
+
+Runde 1, 2026-08-11. Dækker **hovedskærmen** (`WorkoutCalendarScreen` →
+`WorkoutSessionScreen` → `ExerciseGridCard`/`UnifiedSetRow`) i dens tre tilstande:
+sammenfoldet liste, udfoldet kort, og numpad. Ark, tomme tilstande, post-session-flowet
+og survey-dialogen er IKKE dækket — de er selvstændige skærme og hører til senere runder.
+
+Alle tal er målt med `ui-measure` mod skærmbilleder taget på telefonen, eller læst som
+tokens i koden. Intet her er `[UMÅLT]`.
+
+## Kilder
+
+| Fil | Tilstand |
+|---|---|
+| `log-01.png` | lyst tema, sammenfoldet |
+| `log-02-expanded.png` | lyst tema, Deadlift udfoldet |
+| `log-03-numpad.png` | lyst tema, numpad åben på KG |
+| `log-04-afterback.png` | resultat af BACK med numpad åben |
+| `log-05-dark.png` / `log-06-dark-expanded.png` | mørkt tema, begge tilstande |
+
+(I scratchpad. `docs/screenshots/` tilhører reviewer-agenten.)
+
+---
+
+## Fund
+
+### LX1 — "næste sæt"-markeringen findes ikke, før det første sæt er logget
+
+`_activeFocusTarget` starter som `null` og skrives præcis to steder, begge nedstrøms for
+en sæt-toggle: `toggleSetCompleted` (`WorkoutSessionViewModel.kt:2783`) og `onDeleteSet`
+(`:2397`). Ingenting sætter den, når en side indlæses.
+
+Konsekvensen er, at hele den mekanik der er dokumenteret i
+`WorkoutSessionComponents.kt:881` — *"den NÆSTE handling er skærmens eneste solide
+primary"* — er **fraværende i det ene øjeblik brugeren endnu ikke har gjort noget**.
+Ingen udfyldt primary-check, ingen tonal container, ingen auto-scroll. Verificeret på
+`log-02-expanded.png`: begge check-cirkler er tomme omrids.
+
+Den optræder først, når brugeren selv har fundet og trykket det første check — altså når
+den er mindst nødvendig.
+
+**Retning:** frø målet til første ikke-fuldførte sæt, når en side bliver den aktuelle.
+
+### LX2 — BACK forlader appen fra numpad og fra udfoldet kort
+
+Der findes ingen `BackHandler` nogen steder i LOG-træet. Grep over hele `ui/` finder kun
+to: `EditExerciseScreen.kt:135` og `ProgramBuilderScreen.kt:285`.
+
+Verificeret empirisk: med numpad åben på Deadlift sæt 1 gav `KEYCODE_BACK` launcher-
+skærmen (`log-04-afterback.png`).
+
+Det er skarpere end det lyder, fordi begge tilstande **skjuler bundnavigationen**
+(`anyExpandedOnSettled` → `setBottomNavVisible(false)`). De præsenterer sig som modale og
+har ingen vej ud bagud. Numpadden har desuden hverken annuller-tast eller scrim — `DONE`
+er dens eneste udgang.
+
+### LX3 — i selve logge-tilstanden viser skærmen ingen dato
+
+Når et kort er udfoldet, skjuler `AnimatedVisibility(!anyExpandedOnSettled)` både
+`RotationVolumeBar` og `DateStrip` (`WorkoutCalendarScreen.kt:419-452`). Topbaren bærer
+program, blok og uge — ikke dato.
+
+Man kan altså logge ind i en forgangen dag uden at noget på skærmen siger hvilken.
+Det eneste spor er knappen "Jump to Today", som ligger under samtlige øvelser i listen.
+
+### LX4 — `0/2`-badgens omrids kan ikke ses
+
+`RowProgressBadge` (`IronLogRows.kt:473`) tegner sin ramme med `outlineVariant`.
+
+| Tema | Målt | Krav (1.4.11) |
+|---|---|---|
+| Lyst | **1,15:1** | 3:1 |
+| Mørkt | **1,03:1** | 3:1 |
+
+Det er samme token og samme fejltype som `ChipColors.kt:112` allerede har udskiftet med
+`SlateGray` for `IronLogFilterChip` — dens egen kommentar citerer 1,12:1 / 1,19:1.
+
+Badgen er ikke en kontrol, så 1.4.11 binder ikke strengt, og tallet `0/2` bærer
+informationen alene. Men pillen bliver tegnet og kan ikke ses. Enten en rigtig ramme
+eller ingen ramme.
+
+### LX5 — gitterets kolonne-dividere tegnes usynlige
+
+`outlineColorDim = outlineVariant.copy(alpha = 0.3f)` (`WorkoutSessionComponents.kt:630`).
+
+| Tema | Målt |
+|---|---|
+| Lyst | **1,12:1** |
+| Mørkt | **1,04:1** |
+
+De er gitterets eneste strukturelle adskillelse. Til gengæld har gitteret ikke brug for
+dem: se PASS-listen nedenfor — kolonnecentrene flugter inden for 0,36 dp. Så dette er
+"tegn dem ordentligt eller slet dem", ikke "gitteret er i stykker".
+
+### LX6 — `numpadHeight = 280.dp` er en håndkopi af numpaddens rigtige højde
+
+`WorkoutSessionScreen.kt:124` reserverer 280 dp i bunden af listen. `CustomNumpad` måler
+4 × `PrimaryActionHeight` + 3 × 8 + 2 × 8 = **264 dp** (målt på telefonen: 726 px ÷ 2,75 =
+264,0 dp).
+
+Der er altså 16 dp luft i dag, og intet overlapper. Men de to tal bor i hver sin fil uden
+forbindelse, så en femte tastrække eller en ændret `PrimaryActionHeight` under-reserverer
+lydløst. Samme form som CLAUDE.md regel 12.
+
+### LX7 — død parameter og død state i `WorkoutSessionScreen`
+
+- `restTimerDuration: Int` (`:62`) sendes fra `WorkoutCalendarScreen.kt:620` og læses aldrig.
+- `rpePickerSetId` (`:86`) erklæres og læses aldrig — den levende ligger i `ExerciseGridCard:230`.
+
+### LX8 — "Plan:" bruger samme blå som de trykbare elementer
+
+| Element | Token | Farve |
+|---|---|---|
+| `Plan: 3 reps @ 8.5` | `TextBlue` (`RowInstruction`) | `#1E40AF` |
+| `Add Exercise`-label | | `#1D4ED8` |
+| `TODAY` i datostriben | `primary` | `#2563EB` |
+
+Tre blå inden for få ΔE, hvoraf den ene er ikke-interaktiv data. Valget er bevidst
+(kontrast-kommentar i `IronLogRows.kt:403`), så dette er noteret til protokollen, ikke
+påstået forkert.
+
+### LX9 — numpaddens kraftigste taster er dens mindst betydningsfulde
+
+`+2.5` / `-2.5` er `secondaryContainer` = `GraphiteLight`, altså mørk fyldt. De vejer
+visuelt tungere end de ni cifre og tungere end `NEXT` (`primaryContainer`, bleg blå) —
+og `NEXT` er den tast der fører logge-flowet videre.
+
+---
+
+## Målt og i orden (ikke fund)
+
+| Påstand | Målt |
+|---|---|
+| Kolonnerne flugter mellem header og værdirækker | spredning 0,18–0,36 dp over 5 kolonner × 3 bånd |
+| `Last:`-linjens kontrast | 9,37:1 lyst / 5,96:1 mørkt |
+| Gitter-headerens kontrast (`SET`/`KG`/…) | 6,86:1 mørkt |
+| Tom check-cirkel som ikke-tekst-grænse | 3,30:1 mørkt / 3,34:1 lyst — over 3:1 |
+| Muskelstribens fade i højre kant | rendes reelt: bjælken går `#B8D7A9` → `#F1F7EE` over de sidste ~40 px |
+| Numpadden dækker ikke listen | 16 dp luft mellem sidste listeindhold (y=1500) og numpad-top (y=1544) |
+| Listens rytme | 35,3–35,6 px-dp mellem kort, 5,1 dp inde i kortet — regelmæssig |
+
+---
+
+## Ændret i denne runde
+
+- **Logo-flisen i topbaren** (`CompactIndustrialTopBar.kt`): "IL" står nu hvidt på en
+  afrundet blå firkant (28 dp, 8 dp radius) i stedet for grå tekst uden baggrund.
+  Flisen holder ÉN blå i begge temaer frem for at følge `colorScheme.primary`: hvidt på
+  lys primary `#2563EB` måler 5,17:1, men på mørk primary `#3B82F6` kun **3,68:1**, og
+  labelen er 11 sp — under 4,5:1-gulvet. Samme ræsonnement som chip-rammen i
+  `ChipColors.kt`: én værdi, ikke et par pr. tema. Verificeret på telefonen.
