@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
@@ -91,6 +92,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -168,6 +170,7 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.volumeRampColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -258,6 +261,7 @@ fun ProgramBuilderScreen(
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
     var showActiveSaveConfirm by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromKeyStr = from.key as? String
@@ -340,8 +344,7 @@ fun ProgramBuilderScreen(
             val headerIdx = dayHeaderIndex(
                 days = uiState.days,
                 expandedDayId = uiState.expandedDayId,
-                targetDayId = target.dayId,
-                isOriginalActive = uiState.originalIsActive
+                targetDayId = target.dayId
             )
             if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
                 listState.animateScrollToItem(headerIdx)
@@ -447,12 +450,32 @@ fun ProgramBuilderScreen(
                 IronLogNeutralExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
-                        if (uiState.canSave && !uiState.isSaving) {
-                            if (uiState.originalIsActive && uiState.isDirty) {
-                                showActiveSaveConfirm = true
-                            } else {
+                        when {
+                            uiState.isSaving -> Unit
+                            uiState.canSave -> {
+                                if (uiState.originalIsActive && uiState.isDirty) {
+                                    showActiveSaveConfirm = true
+                                } else {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.saveProgramFinal()
+                                }
+                            }
+                            // canSave is name-present AND at-least-one-day. Failing it used to
+                            // return here in silence, on a FAB that still looked live — and the
+                            // inline validation text sits at the very top and the very bottom of
+                            // a list that is by then scrolled well past both. Say which half is
+                            // missing instead; a new program that has not been touched yet is
+                            // not even dirty, so neither inline message is on screen at all.
+                            else -> {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.saveProgramFinal()
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        message = if (uiState.programName.isBlank())
+                                            "Name your program before saving"
+                                        else "Add at least one training day",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
                             }
                         }
                     },
@@ -573,7 +596,10 @@ fun ProgramBuilderScreen(
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
-                        // Row 1 — periodization.
+                        // Row 1 — periodization. Timeline, not Sync: the row below is the one
+                        // about synchronising, and the two carried the same glyph on adjacent
+                        // lines of one card. Not Layers either — that is the LIBRARY tab's icon,
+                        // sitting in the nav bar at the foot of this very screen.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -582,7 +608,7 @@ fun ProgramBuilderScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Sync,
+                                imageVector = Icons.Default.Timeline,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
@@ -875,8 +901,16 @@ fun ProgramBuilderScreen(
                             TableHeader()
                         }
                         items(day.exercises, key = { it.id }) { slot ->
+                            // Dimming an RPE says "this one is the same as all the others", which
+                            // needs others to be the same as. `distinct().size <= 1` was also true
+                            // of a day holding a single exercise, so its only RPE — the one number
+                            // there was no agreement to fade into — rendered in onSurfaceVariant
+                            // and read as disabled.
                             val uniformRpe by remember(day.exercises) {
-                                derivedStateOf { day.exercises.map { it.rpe }.distinct().size <= 1 }
+                                derivedStateOf {
+                                    day.exercises.size > 1 &&
+                                            day.exercises.map { it.rpe }.distinct().size == 1
+                                }
                             }
 
                             val onCellTap = remember(day.id, slot.id) {
@@ -1074,23 +1108,29 @@ fun ProgramBuilderScreen(
 
 // ─── Underkomponenter ───────────────────────────────────────────────────────
 
+/**
+ * Index of a day's sticky header in the LazyColumn above, so a numpad tap can scroll the row it
+ * is editing into view.
+ *
+ * Every item this counts must exist in that LazyColumn and in the same order. Two here did not:
+ * an active-program banner that had since been deleted, and a per-day `cell_hint` that was never
+ * emitted at all. Each added one to the index, so editing the active program — or any day below
+ * an expanded one — scrolled past the day being edited rather than to it.
+ */
 private fun dayHeaderIndex(
     days: List<WorkoutDayDraft>,
     expandedDayId: Long?,
-    targetDayId: Long,
-    isOriginalActive: Boolean
+    targetDayId: Long
 ): Int {
     var index = 0
     index++ // program_name_input
     index++ // program_config
-    if (isOriginalActive) index++ // active_program_banner — KUN når originalIsActive
     days.forEachIndexed { i, day ->
         if (i > 0) index++ // day_spacer_${day.id}
         if (day.id == targetDayId) return index
         index++ // header_${day.id}
         if (expandedDayId == day.id) {
             index++ // table_header_${day.id}
-            index++ // cell_hint_${day.id} (itemet eksisterer altid ved ekspanderet dag)
             index += day.exercises.size
         }
     }
