@@ -162,17 +162,32 @@ class AiReportEngine @Inject constructor(
     }
 
     private companion object {
-        /** Sessions averaged at each end of a strength trend instead of taking single days. */
-        const val ENDPOINT_SESSIONS = 3
-
         /**
          * Sessions required at EACH end before a direction is declared.
          *
-         * One per side is a first-vs-last comparison, which is what the averaging replaced — a
-         * single bad day at either end decides the whole verdict. Two per side means a trend
-         * needs four sessions to be called at all.
+         * One per side is a first-vs-last comparison — a single bad day at either end decides
+         * the whole verdict. Two per side means a trend needs four sessions to be called at all.
          */
         const val MIN_ENDPOINT_SESSIONS = 2
+
+        /**
+         * The strength section's heading, written once because it was written twice and only one
+         * of the two would have been corrected.
+         *
+         * It said "(Max e1RM)" while the method note on every line below it said
+         * "[mean of first N vs last N]". The values ARE daily maxima, but what is compared is the
+         * mean of them, so the heading described neither the input nor the comparison.
+         *
+         * The second line exists because the Analytics screen answers a DIFFERENT question with
+         * the same words: it compares this period against the one before it, while this compares
+         * the start of the export window against its end. Same arithmetic, different windows —
+         * and a model handed both without being told would read the two numbers as a
+         * contradiction rather than as two questions.
+         */
+        const val STRENGTH_TRENDS_HEADING =
+            "### STRENGTH TRENDS (mean of daily top-set e1RM, start vs end of this window)\n" +
+                "> The app's Analytics screen compares this period against the PREVIOUS one, so " +
+                "its figure answers a different question and will differ."
 
         /**
          * Below this the move is called a plateau. Relative because one rep is worth ~3% of
@@ -629,13 +644,13 @@ class AiReportEngine @Inject constructor(
         }
 
         if (fallbackData.isEmpty()) {
-            builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
+            builder.appendLine(STRENGTH_TRENDS_HEADING)
             builder.appendLine("- No exercise trained within the last $TREND_RECENCY_DAYS days of this window.")
             builder.appendLine()
             return
         }
 
-        builder.appendLine("### STRENGTH TRENDS (Max e1RM)")
+        builder.appendLine(STRENGTH_TRENDS_HEADING)
         if (stale.isNotEmpty()) {
             // Named rather than silently omitted: "you stopped using this" is itself a finding,
             // and a coach that cannot see the omission cannot ask about it.
@@ -657,11 +672,21 @@ class AiReportEngine @Inject constructor(
                 .entries.sortedBy { it.key }
 
             if (daily.size >= 2) {
-                // Endpoints averaged over up to three sessions each, not read off single days.
-                // First-vs-last made the whole verdict turn on two data points out of a
-                // twelve-week export: one bad session at either end flipped PROG to REGRESS
-                // while every session in between was discarded.
-                val edge = minOf(ENDPOINT_SESSIONS, daily.size / 2).coerceAtLeast(1)
+                // Half against half, so every session counts — the same estimator the Analytics
+                // screen uses, applied to the export's own window.
+                //
+                // It was `min(3, size/2)`: first three against last three, discarding everything
+                // between. That was already an improvement on first-vs-last, but on a twelve-week
+                // export with twenty sessions it still threw away fourteen of them, and the two
+                // surfaces then disagreed about the same lift in the same days — the screen said
+                // "trend flat, -2.0kg" while the prompt said "PLATEAU, -2.6kg". Same arithmetic
+                // now; the numbers can still differ, but only because the WINDOWS differ, which
+                // both surfaces state.
+                //
+                // The window stays the export's own. The prompt promises "everything below covers
+                // this range unless a section says otherwise", and reaching into the period before
+                // it — which is what the screen compares against — would break that quietly.
+                val edge = (daily.size / 2).coerceAtLeast(1)
                 val firstWindow = daily.take(edge)
                 val lastWindow = daily.takeLast(edge)
                 val firstVal = firstWindow.map { it.value }.average()

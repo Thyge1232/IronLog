@@ -68,6 +68,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -151,6 +152,9 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 private const val FORM_GAP_SERIES_LABEL = "Form Gap"
+
+/** Maximum lines in a chart marker's bubble — see [rememberAnalyticsMarker]. */
+private const val MARKER_MAX_LINES = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -366,14 +370,27 @@ fun AnalyticsScreen(
 
 
 
+/**
+ * One of the three delta figures under the verdict.
+ *
+ * Takes a [modifier] so the row can give it a share of the width. Without one the three tiles
+ * sized themselves to their own content inside a `SpaceEvenly` row, which is fine at font scale
+ * 1.0 and collides at 1.3: the three sublabels ran together into
+ * "vs prev 4wvs prev 4wlatest · vs", with "baseline" pushed off the end. Three separate captions
+ * reading as one string, in the row a lifter checks first.
+ */
 @Composable
 private fun KpiTile(
     label: String,
     value: String,
     color: Color,
+    modifier: Modifier = Modifier,
     sublabel: String? = null,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge.copy(
@@ -386,14 +403,21 @@ private fun KpiTile(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         if (sublabel != null) {
             Text(
                 text = sublabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                maxLines = 1
+                textAlign = TextAlign.Center,
+                // Wraps rather than ellipsising: "vs prev 12w" losing its number would leave the
+                // figure above it comparing against nothing stated. Two short lines are readable;
+                // "vs prev" is not.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -873,7 +897,18 @@ private fun rememberAnalyticsMarker(
             fill = fill(MaterialTheme.colorScheme.surfaceVariant)
         ),
         padding = insets(horizontal = 8.dp, vertical = 4.dp),
-        textSize = 12.sp
+        textSize = 12.sp,
+        // [analyticsMarkerFormatter] puts every series after the first on its OWN line, and Vico's
+        // TextComponent defaults to `lineCount = 1` (Defaults.TEXT_COMPONENT_LINE_COUNT). So the
+        // formatter wrote three lines and the component rendered one, ellipsising it: holding a
+        // point on the strength chart showed "W30 · Est. 1RM 146.7 kg…" and silently dropped the
+        // EMA Trend and Lifted PR values the marker exists to reveal.
+        //
+        // A ceiling, not a count: it is a maximum, so the bubble is still one line where only one
+        // series is hit. Four covers the widest chart here (three named series plus the x line).
+        // Raise it if a chart ever plots more than four named series — too high is harmless, too
+        // low silently truncates, which is how this shipped.
+        lineCount = MARKER_MAX_LINES
     )
     val indicatorComponent = rememberShapeComponent(
         shape = CorneredShape.Pill,
@@ -886,6 +921,17 @@ private fun rememberAnalyticsMarker(
     return rememberDefaultCartesianMarker(
         label = labelComponent,
         valueFormatter = valueFormatter,
+        // AroundPoint, not the default Top — and the two are not interchangeable once the label
+        // can be more than one line. `updateLayerMargins` reserves `label.getHeight()` at the top
+        // of the plot for Top/AbovePoint, and `getHeight` pads to `lineCount` blank lines, so
+        // raising lineCount to 4 above reserved four lines of margin PERMANENTLY, marker shown or
+        // not. Inside a fixed 160dp chart that flattened the plot to a sliver — a regression the
+        // owner spotted on the device within minutes of the truncation fix landing.
+        //
+        // AroundPoint contributes no margin (`-> Unit` in updateLayerMargins) and puts the bubble
+        // above the marked point, flipping below it when there is no room. So the label is free to
+        // be tall without the chart paying for it while idle.
+        labelPosition = DefaultCartesianMarker.LabelPosition.AroundPoint,
         indicator = { indicatorComponent },
         guideline = guidelineComponent
     )
@@ -1457,10 +1503,14 @@ private fun CoachCornerCard(
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                // Equal thirds via weight, not SpaceEvenly. SpaceEvenly distributes the SLACK
+                // between tiles that already sized themselves to their content, so at a larger
+                // font there is no slack left and the three captions abut.
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
 
                 KpiTile(
+                    modifier = Modifier.weight(1f),
                     label = when {
                         kpiData.volumeChangePercent > 5 -> "Vol ▲"
                         kpiData.volumeChangePercent < -5 -> "Vol ▼"
@@ -1472,6 +1522,7 @@ private fun CoachCornerCard(
                 color = volColor
                 )
                 KpiTile(
+                    modifier = Modifier.weight(1f),
                     // "Trend", not "1RM". The figure is the change in the mean daily top-set
                     // e1RM — the same series the Strength card plots as "EMA Trend" — not the
                     // change in your best. Labelling a trend delta "1RM" is what let the number
@@ -1488,6 +1539,7 @@ private fun CoachCornerCard(
                     color = oneRmColor
                 )
                 KpiTile(
+                    modifier = Modifier.weight(1f),
                     label = "Form Gap",
                     value = fatigueText,
                     // Was "vs trend" — left behind when the gap moved from an EMA deviation to
@@ -1897,6 +1949,13 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
     val label = muscleGroupLabel(entry.muscleGroup)
     val delta = entry.previousHardSets?.let { entry.hardSets - it }
 
+    // The three text columns are sized in dp, which does not move when the user scales text. At
+    // font scale 1.30 "Hamstrings" no longer fitted 90dp and wrapped to "Hamstring / s": the row
+    // doubled in height and its bar stopped lining up with its own name. A column whose whole job
+    // is to hold text has to grow with the text, so the widths scale by the same factor the
+    // glyphs do. The bar absorbs the difference — it is the only flexible element in the row.
+    val textScale = LocalDensity.current.fontScale
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1917,7 +1976,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.width(90.dp),
+            modifier = Modifier.width(90.dp * textScale),
             color = MaterialTheme.colorScheme.onSurface
         )
         BoxWithConstraints(
@@ -1957,7 +2016,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             text = "${entry.hardSets}/${entry.weeklyTarget}",
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(44.dp), textAlign = TextAlign.End,
+            modifier = Modifier.width(44.dp * textScale), textAlign = TextAlign.End,
             color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
         )
         // Direction vs last week. Deliberately NOT colour-coded: more sets than last week is
@@ -1975,7 +2034,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            modifier = Modifier.width(34.dp), textAlign = TextAlign.End
+            modifier = Modifier.width(34.dp * textScale), textAlign = TextAlign.End
         )
     }
 }

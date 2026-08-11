@@ -549,7 +549,90 @@ AX18 gjorde Coach's Corner mindre, så tallene flyttede sig endnu en gang:
 Det NÆSTE korts titel er nu også synlig i første viewport. 60%-kriteriet for
 plotarealet er stadig ikke nået, men afstanden er halveret to gange.
 
-## 10. State-gaps
+## 10. Runde 3 — de to lukkede state-gaps (2026-08-11)
+
+Kilder: `f13-top.png`, `f13-heatmap.png` (font scale 1.30), `prompt-2.png`
+(rigtig AI-prompt, genereret og læst i appen). Enheden er sat tilbage:
+font_scale 1.0, night mode no.
+
+**AX23 (MAJOR) — skærmen og AI-exporten er uenige om styrketendensen.**
+Samme løft, samme 4-ugers vindue, samme dag:
+
+| Overflade | Tal | Dom |
+|---|---|---|
+| Analytics-skærmen | −2,0 kg | MORE VOLUME — trend flat |
+| AI-prompten | −2,6 kg | PLATEAU (within ±2.5% noise) |
+
+Årsagen er vinduerne, ikke statistikken: skærmen tager middel af ALLE daglige
+top-sæt i det seneste vindue mod det foregående; exporten tager middel af de
+første 3 sessioner mod de sidste 3 og kasserer alt midtimellem
+(`AiReportEngine.kt:664-670`). Begge hedder "strength trend".
+
+Bemærk: AX1 gjorde dem **tættere**, ikke fjernere. Før viste skærmen
+peak-deltaet −8,1 kg mod exportens −2,6; nu er det −2,0 mod −2,6. Afstanden
+gik fra 5,5 kg til 0,6 kg. Men de er stadig to tal og to domme.
+
+Dertil en ren etiketfejl: sektionens overskrift er
+`### STRENGTH TRENDS (Max e1RM)` mens dens egen metodenote to linjer nede
+siger `[mean of first 3 vs last 3 of 8 sessions]`. Overskriften er forkert,
+ikke tallet.
+
+**AX20 (MAJOR) — KPI-underetiketterne kolliderer ved font scale 1.30.**
+De tre `sublabel`-tekster i `KpiTile` står i en `SpaceEvenly`-række uden
+breddebegrænsning og løber sammen uden mellemrum:
+`vs prev 4wvs prev 4wlatest · vs` — og "baseline" er skåret helt væk. Det
+læses som én ulæselig streng.
+
+**AX21 (MAJOR) — heatmappens muskelnavn brækker ved 1.30.**
+`MuscleHeatmapRow` sætter `Modifier.width(90.dp)` på labelen. Ved 1.30
+ombrydes "Hamstrings" til "Hamstring / s", rækken bliver dobbelt så høj, og
+bjælken står ikke længere ud for sit eget navn.
+
+**AX22 (MINOR, app-dækkende) — bundnavigationens labels brækker ved 1.30.**
+"ANALYTIC S" og "PROGRAM S" med et forældreløst S på anden linje. Ikke
+analytics-specifikt; ligger i bundnavigationen.
+
+## 11. Verifikation af AX20–AX25 (2026-08-11, på enheden)
+
+Screenshots: `marker2.png`, `w13-heat.png`, `prompt-after2.png`.
+457 tests, 0 fejl. Enheden sat tilbage: font_scale 1.0, lyst tema.
+
+| ID | Verificeret |
+|---|---|
+| AX20 | Tre adskilte captions ved 1,30; "baseline" ombrudt til egen linje |
+| AX21 | "Hamstrings" på én linje, bjælken ud for sit eget navn |
+| AX22 | Fem nav-labels på én linje ved 1,30 |
+| AX23 | Se nedenfor |
+| AX24 | Boblen viser begge linjer: `W30 · Est. 1RM 146.7 kg` / `EMA Trend 149.8 kg` |
+| AX25 | Alle syv akse-labels, fuld plothøjde |
+
+### AX23 — før og efter i en rigtig prompt
+
+```
+FØR:   - Bench Press: 151.6 → 149.0kg → PLATEAU (-2.6kg, -1.7%)
+         [mean of first 3 vs last 3 of 8 sessions]
+
+EFTER: - Bench Press: 150.6 → 149.3kg → PLATEAU (-1.3kg, -0.9%)
+         [mean of first 4 vs last 4 of 8 sessions]
+```
+
+Alle otte sessioner tælles nu. Skærmen siger −2,0 kg (mod forrige periode),
+exporten −1,3 kg (start mod slut af dette vindue) — samme estimator, to
+vinduer, og begge overflader siger hvilket.
+
+### AX25 — en regression jeg selv lavede
+
+AX24's `lineCount = 4` udløste den. `DefaultCartesianMarker.updateLayerMargins`
+reserverer `label.getHeight()` i toppen af plottet ved den default
+`LabelPosition.Top`, og `getHeight` polstrer op til `lineCount` blanke linjer —
+altså fire linjers margin permanent, markør eller ej, inde i en fast 160dp.
+Ejeren så det på enheden inden for få minutter.
+
+`LabelPosition.AroundPoint` bidrager ikke med margin (`-> Unit`) og vender selv
+boblen under punktet når der ikke er plads. Læren: en rettelse i et diagram
+skal trykkes på, ikke kun bygges.
+
+## 12. State-gaps
 
 1. **Dark theme er ikke fotograferet.** Kontrasten er beregnet på tokens, men
    layoutet er ikke set. Heat-rampen har separate dark-stops.

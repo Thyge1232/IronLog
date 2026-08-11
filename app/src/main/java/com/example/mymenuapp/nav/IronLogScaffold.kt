@@ -50,8 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -417,6 +420,20 @@ fun IronLogScaffold(navController: NavHostController) {
                                             fontFamily = DataFontFamily,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             fontFeatureSettings = "tnum"
+                                        ),
+                                        // At font scale 1.30 five labels no longer fitted their
+                                        // fifth of the bar and wrapped mid-word: "ANALYTIC" over
+                                        // a lone "S", "PROGRAM" over another. A nav label is a
+                                        // name, not prose — one line, and it shrinks to stay on
+                                        // it rather than breaking. The icon above carries the
+                                        // meaning if the text ever does run short, and the same
+                                        // string is already the item's contentDescription.
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Visible,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 8.sp,
+                                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
                                         )
                                     )
                                 },
