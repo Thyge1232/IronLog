@@ -30,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +72,7 @@ fun MuscleTargetEditorSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     var showResetDialog by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
 
     val targetsState = remember {
         mutableStateMapOf<MuscleGroup, Int>().apply {
@@ -79,6 +83,39 @@ fun MuscleTargetEditorSheet(
     }
     val isDirty = MuscleGroup.entries.any { muscle ->
         targetsState[muscle] != (currentBaselines[muscle] ?: getDefaultTarget(muscle))
+    }
+
+    // LX22: a scrim tap or swipe-down with edited steppers used to discard everything
+    // silently. This is also the sheet rule 21 exists about ("Save All appeared to work
+    // and did not"); an editor with that history should not lose edits to a stray tap.
+    //
+    // The guard must live in confirmValueChange, NOT only in onDismissRequest. M3's sheet
+    // hides ITSELF on a scrim tap and calls onDismissRequest afterwards — a dialog shown
+    // from there appears over a sheet that is already gone, and "keep editing" has nothing
+    // left to keep (verified on the phone; the first version of this fix did exactly that).
+    // Returning false here vetoes the hide, so the sheet stays put while the dialog asks.
+    val isDirtyNow by rememberUpdatedState(isDirty)
+    val sheetState = rememberModalBottomSheetState(
+        confirmValueChange = { value ->
+            if (value == SheetValue.Hidden && isDirtyNow) {
+                showDiscardDialog = true
+                false
+            } else true
+        }
+    )
+    val requestDismiss: () -> Unit = {
+        if (isDirty) showDiscardDialog = true else onDismiss()
+    }
+
+    if (showDiscardDialog) {
+        IronLogConfirmDialog(
+            title = "Discard changes?",
+            body = "Your edited targets are not saved yet.",
+            confirmLabel = "DISCARD",
+            onConfirm = { showDiscardDialog = false; onDismiss() },
+            onDismiss = { showDiscardDialog = false },
+            dismissLabel = "KEEP EDITING"
+        )
     }
 
     if (showResetDialog) {
@@ -97,7 +134,11 @@ fun MuscleTargetEditorSheet(
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(
+        onDismissRequest = requestDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // HEADER (fast søskende)
             Row(
@@ -279,7 +320,9 @@ fun MuscleTargetEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 IronLogTertiaryButton(
-                    onClick = onDismiss,
+                    // Through the same guard as the scrim, so the two ways out agree —
+                    // the notes sheet routes its Cancel identically.
+                    onClick = requestDismiss,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")

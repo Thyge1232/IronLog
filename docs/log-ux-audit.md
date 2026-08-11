@@ -558,10 +558,30 @@ og begge er falske på en tom fremtidsside. Mistanken er M3's `ModalBottomSheet`
 eller enhedens back-håndtering; kun dette ene ark er testet, så om de andre ark deler
 fejlen er **umålt**.
 
+### Rettet efter runden ("1. lag", ejerens ord)
+
+| ID | Rettelse | Verificeret |
+|---|---|---|
+| LX19 | Valgt boks: solid `primary` + `onPrimary`-flueben (4,24:1 lyst / 3,13:1 mørkt mod rækken) | `u2-row`: synligt blåt kvadrat |
+| LX20 | `containerColor = surface` | målt `#FFFFFF`, var `#F7F2FA` |
+| LX22 | Discard-guard på muskelmål-editoren | dialog over levende ark; KEEP EDITING beholder værdien; DISCARD lukker uden at gemme |
+
+**LX22 krævede to forsøg, og det andet fund er større end det første.** Guard-mønstret
+fra notes-arket — `onDismissRequest = requestDismiss` — virker IKKE mod scrim/swipe:
+M3's ark gemmer sig selv *før* den kalder `onDismissRequest`, så dialogen stod oven på et
+ark der allerede var væk, og KEEP EDITING havde intet at beholde (set på telefonen; appen
+stod derefter med editoren "åben" og usynlig indtil genstart). Den rigtige mekanisme er et
+**veto i `confirmValueChange`**: returnér false på `Hidden` mens der er ugemte ændringer.
+
+Det betyder at notes-arkets egen guard — som runden ovenfor kaldte forbilledet — havde
+præcis samme hul på scrim-vejen. Begge ark har nu vetoet. Forbillede-påstanden var
+halvt rigtig: guarden fandtes, men den dækkede kun de eksplicitte udgange (Cancel, X).
+
 ### Læst og fundet i orden
 
-- `ExerciseNotesSheet` er arkenes forbillede: dirty-guard, kontekstuel CLEAR-tilstand
+- `ExerciseNotesSheet` er arkenes forbillede for *strukturen*: kontekstuel CLEAR-tilstand
   (aldrig en blå "Save" der sletter), `imePadding`, footer til stede på begge faner.
+  (Dens scrim-guard havde hullet beskrevet ovenfor — nu lukket.)
 - LX3 genverificeret på en ikke-i-dag-side: topbaren siger "Wed, Aug 12" uden TODAY.
 - Pickerens række-som-mål (56 dp, ét toggle pr. tryk) holder som beskrevet i kommentaren.
 

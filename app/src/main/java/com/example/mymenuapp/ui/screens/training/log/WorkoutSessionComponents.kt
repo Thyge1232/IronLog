@@ -71,6 +71,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -929,6 +930,21 @@ fun ExerciseNotesSheet(
         if (isDirty) showDiscardDialog = true else onDismiss()
     }
 
+    // LX22-følge: the guard above only covers the explicit exits (Cancel, X). A scrim tap
+    // or swipe-down goes through the sheet's own hide-then-notify sequence, so the dialog
+    // used to appear over a sheet that was already gone and "KEEP EDITING" had nothing to
+    // keep. The veto in confirmValueChange is what actually holds the sheet open —
+    // found when the muscle editor copied this sheet's guard and inherited the hole.
+    val isDirtyNow by rememberUpdatedState(isDirty)
+    val notesSheetState = rememberModalBottomSheetState(
+        confirmValueChange = { value ->
+            if (value == SheetValue.Hidden && isDirtyNow) {
+                showDiscardDialog = true
+                false
+            } else true
+        }
+    )
+
     LaunchedEffect(exerciseId) {
         isLoadingHistory = true
         historicalNotes = onFetchHistoryNotes(exerciseId)
@@ -948,6 +964,7 @@ fun ExerciseNotesSheet(
 
     ModalBottomSheet(
         onDismissRequest = requestDismiss,
+        sheetState = notesSheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

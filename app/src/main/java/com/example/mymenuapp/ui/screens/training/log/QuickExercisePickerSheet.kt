@@ -406,11 +406,17 @@ private fun ExercisePickerRow(
             } else {
                 // U24 Multi-Select Indikator: Firkant + Check
                 if (isSelected) {
+                    // LX19: this box was primaryContainer — the same token the selected ROW
+                    // is filled with, so the square vanished (1.00:1 by construction, both
+                    // themes) and only the check glyph floated. The indicator changed shape
+                    // with state instead of state. Solid primary measures 4.24:1 light /
+                    // 3.13:1 dark against the selected row, and filled-primary-with-check is
+                    // M3's own checked-checkbox reading.
                     Box(
                         modifier = Modifier
                             .size(20.dp)
                             .background(
-                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.primary,
                                 MaterialTheme.shapes.small
                             ),
                         contentAlignment = Alignment.Center
@@ -418,7 +424,7 @@ private fun ExercisePickerRow(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Selected",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(14.dp)
                         )
                     }

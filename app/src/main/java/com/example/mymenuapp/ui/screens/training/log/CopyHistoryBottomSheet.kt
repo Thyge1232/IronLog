@@ -63,6 +63,12 @@ fun CopyHistoryBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
+        // LX20: the one sheet on the log screen that never set this, so it rendered on M3's
+        // own baseline — measured #F7F2FA on the phone, a lavender tint beside four white
+        // sheets. Same root cause as the dialog finding in ui-audit-2.md (no
+        // surfaceContainer* tokens in the schemes); the theme-wide fix is its own change,
+        // this line just puts the sheet in the app's palette.
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
