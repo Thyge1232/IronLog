@@ -475,13 +475,46 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
  *
  * Lives here because the logging screen's muscle bar and the builder's volume bar had a copy each,
  * identical down to the thresholds, in two files that no longer change together.
+ *
+ * The stops are theme-aware for the same reason [heatRampColor]'s are, mirrored: that ramp failed
+ * against the DARK track and got 400/500-level stops there; this one failed against the LIGHT
+ * track (surfaceVariant #F3F4F6) and gets 700-level stops there. Found by the builder-side audit
+ * (docs/planned-volume-audit.md): the 500-level fill measured 1.74:1 at the yellow midpoint —
+ * the state a bar mostly sits in mid-rotation — and 2.55:1 for over-target orange, both under
+ * the 3:1 boundary floor, and confirmed on the phone where three of the five visible bars of the
+ * user's real data sat between 1.92:1 and 2.85:1. Dark passed everywhere (3.56:1 worst) and is
+ * untouched.
+ *
+ * A darker track was measured and rejected: clearing 3:1 against 500-level yellow needs a track
+ * at least as dark as #4B5563 — a near-graphite stripe across the full width of a light screen,
+ * paid on every bar including empty ones. Darkening the fill keeps the ramp and the track.
+ *
+ * Worst point on the ENTIRE light continuum is now 4.47:1 (the yellow-700 midpoint) — measured
+ * across the interpolation, not just at the stops, because a lerp's worst point is usually
+ * between them.
+ *
+ * The light stops equal [heatRampColor]'s light stops today, but are owned separately on
+ * purpose — the two ramps are deliberately un-merged (see the comment above heatRampColor), and
+ * sharing constants would let a heat retune silently retune this bar.
  */
+private val VolumeLowLight = Color(0xFFB91C1C)   // red-700
+private val VolumeMidLight = Color(0xFFA16207)   // yellow-700
+private val VolumeHighLight = Color(0xFF15803D)  // green-700
+private val VolumeOverLight = Color(0xFFC2410C)  // orange-700, 4.71:1 vs the light track
+
 @Composable
-fun volumeRampColor(progress: Float): Color = when {
-    progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-    progress > 1.3f -> SignalOrange
-    progress < 0.5f -> lerp(SignalRed, SignalYellow, progress * 2f)
-    else -> lerp(SignalYellow, SignalGreen, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
+fun volumeRampColor(progress: Float): Color {
+    val dark = isSystemInDarkTheme()
+    val low = if (dark) SignalRed else VolumeLowLight
+    val mid = if (dark) SignalYellow else VolumeMidLight
+    val high = if (dark) SignalGreen else VolumeHighLight
+    val over = if (dark) SignalOrange else VolumeOverLight
+    return when {
+        progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        progress > 1.3f -> over
+        progress < 0.5f -> lerp(low, mid, progress * 2f)
+        else -> lerp(mid, high, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
+    }
 }
 
 // UI2-#14: heatmap-rampen. Boede som en privat `heatColor()` nederst i
