@@ -69,6 +69,34 @@ val MediumGray = Color(0xFF9CA3AF)
 // GraphiteLight/DarkGray (gray-600) på den Tailwind-grå vals paletten allerede
 // bruger. Ingen ny hue; en udfyldt sprosse i en eksisterende vals.
 val SlateGray = Color(0xFF6B7280)
+
+/**
+ * `outlineVariant` in both schemes — the hairline that separates rows inside a card.
+ *
+ * It used to be `LightGray @0.5` in light and `GraphiteDark` in dark, which measured **1.21:1**
+ * and **1.19:1** against their own surfaces. That is not a faint line, it is no line: the
+ * builder's command centre read as one slab rather than five separate rows, and the same
+ * failure had already been found and fixed twice under other names — the badge outline (1.15 /
+ * 1.03) and the grid's column rules (1.12 / 1.04), both landed on SlateGray. Four call sites
+ * reaching past a token is the token being wrong, so the fix is here and not at any of them.
+ *
+ * SlateGray at full strength measures 4.83:1 light / 3.60:1 dark and reads as a rule, not a
+ * separator — right for a key border you must perceive to operate the control, too loud for a
+ * row divider. At 0.65 it composites to #9FA3AC on white and #4F535C on #1A1A1A:
+ *
+ *   light  #9FA3AC vs surface #FFFFFF = 2.53:1
+ *   dark   #4F535C vs surface #1A1A1A = 2.26:1
+ *
+ * Roughly double the old value in both themes, and deliberately under 3:1: WCAG 1.4.11 governs
+ * boundaries you need in order to identify a control, and these rows identify themselves by
+ * their icon, label and chevron. The bar here is "visible as a separation".
+ *
+ * **Draw dividers at 1dp, not 0.5dp.** At this device's 2.75 px/dp a half-dp line is 1.4px, so
+ * it is antialiased into a blend of line and background and renders weaker than any number
+ * computed from the token. Same trap as measuring the numpad against `surface` while
+ * `tonalElevation` was tinting it: a token value is not a rendered value.
+ */
+val DividerHairline = SlateGray.copy(alpha = 0.65f)
 val DarkGray = Color(0xFF4B5563)
 val Charcoal = Color(0xFF111827)
 val SurfaceLight = Color(0xFFFFFFFF)
@@ -115,9 +143,29 @@ private val LightColorScheme = lightColorScheme(
     error = SignalRed,
     onError = PureWhite,
     outline = LightGray,
-    outlineVariant = LightGray.copy(alpha = 0.5f),
+    outlineVariant = DividerHairline,
     inverseSurface = GraphiteDark,
     inverseOnSurface = PureWhite,
+    // Every dialog in the app was lavender, and this is why. Neither scheme set any
+    // surfaceContainer* token, so M3 fell back to its own baseline neutral — which is
+    // purple-tinted — for all five. AlertDialog takes its containerColor from
+    // surfaceContainerHigh, and none of the app's dialog call sites override it, so all of them
+    // inherited the tint at once against an app that is otherwise blue and graphite. The
+    // ModalBottomSheet calls escaped only because they each pass `containerColor = surface`
+    // explicitly.
+    //
+    // Defined here rather than overridden at ~8 call sites: the same reasoning as
+    // DividerHairline above, and it also covers the surfaces nobody remembered to check —
+    // menus, and anything else M3 resolves through this ramp.
+    //
+    // The ramp is the app's own greys. surfaceContainer equals surfaceVariant and
+    // surfaceContainerLowest equals surface, so the middle of the ramp lands on values already
+    // on screen; only the two ends are new.
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFAFB),
+    surfaceContainer = Color(0xFFF3F4F6),
+    surfaceContainerHigh = Color(0xFFECEEF1),
+    surfaceContainerHighest = Color(0xFFE5E7EB),
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -142,9 +190,14 @@ private val DarkColorScheme = darkColorScheme(
     error = SignalRedDark,
     onError = Color(0xFF450A0A),
     outline = Graphite,
-    outlineVariant = GraphiteDark,
+    outlineVariant = DividerHairline,
     inverseSurface = OffWhite,
     inverseOnSurface = Charcoal,
+    surfaceContainerLowest = Color(0xFF0F0F0F),
+    surfaceContainerLow = Color(0xFF1A1A1A),
+    surfaceContainer = Color(0xFF1F1F1F),
+    surfaceContainerHigh = Color(0xFF262626),
+    surfaceContainerHighest = Color(0xFF2E2E2E),
 )
 
 // ═════════════════════════════════════════════════════════════════

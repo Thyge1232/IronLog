@@ -240,15 +240,111 @@ fire steder i træk har brug for den samme farve til den samme slags kant, er de
 et argument for at `outlineVariant` er sat forkert i temaet frem for at et fjerde
 kaldsted skal huske at omgå den.
 
-**Ikke implementeret.** Fundet er målt, ikke rettet.
+## Rettet 2026-08-11 — i tokenet, ikke på kaldstederne
 
-## Stadig åbent i øvrigt
+`outlineVariant` er nu `DividerHairline` = `SlateGray @0,65` i **begge** schemes.
 
-- **PV5** — den indre listes overkant skærer muskelnavnet vandret over under en
-  statisk blok uden adskillelse. Samme form som ovenstående: en kant der ikke
-  læses som en kant.
-- **PV6** — "sets" der brækker alene om på linje to, muskelnavnets typografiske
-  vægt, og at arket ikke gentager forsidens "2 off".
-- **Pulje 3** — logskærmens `RotationVolumeBar`. Målingerne er sendt til den
-  anden agent: lyst tema fejler 3:1 fra omkring progress 0,2 og opefter, værst
-  1,74:1 ved det gule midtpunkt; mørkt består overalt. Deres fil, deres rettelse.
+| | Før | Efter |
+|---|---|---|
+| Lyst mod `surface #FFFFFF` | 1,21:1 | **2,53:1** (`#9FA3AC`) |
+| Mørkt mod `surface #1A1A1A` | 1,19:1 | **2,26:1** (`#4F535C`) |
+
+Fuld `SlateGray` blev målt og valgt fra: 4,83:1 lyst / 3,60:1 mørkt læses som en
+*streg*, ikke en adskiller. Det er rigtigt for en tastekant man skal kunne se for
+at betjene kontrollen — for øde rækker i et kort er baren "synlig som
+adskillelse". Bevidst under 3:1: 1.4.11 handler om grænser man har brug for for
+at *identificere* en kontrol, og disse rækker identificerer sig selv med ikon,
+etiket og chevron.
+
+**Fundet var to fejl, ikke én.** Tykkelsen var `0.5.dp`, som ved 2,75 px/dp er
+1,4 px — altså sub-pixel, antialiaset til en blanding af streg og baggrund, og
+derfor svagere renderet end nogen token-beregning viser. Præcis samme fælde som
+numpad'ens `tonalElevation`. De fire linjer i kommandocentret og PV5's nye linje
+tegnes nu ved 1dp.
+
+### Verificeret renderet, begge temaer
+
+Målt på brugerens screenshots kl. 14:55, på de fire linjer i kommandocentret.
+Fundet ved at søge rækker med standardafvigelse < 1,5 hen over kortets bredde —
+en skillelinje er ensfarvet på tværs, tekst er det ikke:
+
+| Tema | Før (målt) | Efter (målt) | Beregnet |
+|---|---|---|---|
+| Lyst | `#E9EAEC` 1,20:1 | `#A0A3A8` **2,53:1** | 2,53:1 |
+| Mørkt | `#242831` 1,18:1 | `#505358` **2,25:1** | 2,26:1 |
+
+Renderet og beregnet er enige på to decimaler. Det er værd at notere ved siden af
+numpad-fundet, hvor de var uenige hele vejen rundt: dér lå der en
+`tonalElevation` mellem token og pixel, her ligger der intet. Token-tallet er
+ikke systematisk optimistisk — det er optimistisk **når der er et lag mere**.
+
+Linjernes y-værdier flyttede sig samtidig fra 557/690/823/956 til
+557/692/827/962. Afstanden gik fra 133 til 135 px, hvilket er de fire halve dp
+der blev til hele. Det er den uafhængige bekræftelse på at tykkelsen også landede
+— farven alene kunne ikke have flyttet en række.
+
+**Halvt gjort, med vilje:** ni andre `0.5.dp`-skillelinjer står tilbage i seks
+filer (`AnalyticsScreen` ×2, `AiExportScreen` ×2, `IronLogRows` ×2,
+`ExerciseLibraryScreen`, `CompactIndustrialTopBar`, `WorkoutCalendarComponents`).
+Token-ændringen fordobler dem alle; kun tykkelsen mangler. De blev ikke rørt
+fordi jeg ikke kan verificere seks skærme jeg ikke har billeder af, og fordi den
+sidste er den anden agents fil.
+
+## PV5 og PV6 — rettet
+
+- **PV5** — én `HorizontalDivider` mellem den statiske blok og listen. Den
+  oprindelige diagnose ("to scroll-flader i hinanden") var forkert; den ydre
+  `Column` scroller ikke. Symptomet — muskelnavnet skåret vandret over af en kant
+  der ikke læses som en kant — var ægte, og én linje er hele rettelsen.
+- **PV6a** — undertitlen er flyttet **under** titelrækken i stedet for ved siden
+  af ✕. Den delte før bredde med en 48dp-knap og brækkede med "sets" alene på
+  linje to.
+
+  **Første forsøg virkede ikke, og det stod på brugerens screenshot.** Samme
+  redigering flyttede linjen ned *og* tilføjede `· 2 off` til den. Den ekstra
+  tekst kostede mere bredde end flytningen vandt, så den brækkede stadig — nu med
+  "off" alene på linje to i stedet for "sets". To ændringer i ét trin, hvor den
+  anden ophævede den første. Nøjagtig det mønster der står under pulje 3's "to
+  fejl jeg selv indførte".
+
+  Det der kom ud, var `5 training days`: det står ordret to rækker længere nede
+  som "8 days (5 training + 3 rest)", så linjen brugte sin knappeste ressource på
+  at gentage sin egen nabo. Nu `"Per program round · 73 sets · 2 off"`, verificeret
+  på én linje kl. 14:55.
+
+## Lavendel-dialogerne — rettet i samme ombæring
+
+Hører sammen med skillelinjerne: begge var tokens `Theme.kt` aldrig satte, og
+begge blev derfor M3's egen baseline. `DialogTokens.ContainerColor` er
+`ColorSchemeKeyTokens.SurfaceContainerHigh` — læst i M3 1.4.0's kilde i
+Gradle-cachen, ikke antaget. Ingen af de otte `AlertDialog`-kaldsteder sætter
+`containerColor`, så alle arvede den lilla tone på én gang.
+
+Alle fem `surfaceContainer*` er nu sat i begge schemes. Målt på "Back-off
+sets"-dialogen kl. 14:55:
+
+| Tema | Målt | Sat til | M3's baseline |
+|---|---|---|---|
+| Lyst | `#EDEEF2` | `#ECEEF1` | `#ECE6F0` |
+| Mørkt | `#262626` | `#262626` | `#2B2930` |
+
+Her er **kulør og ikke lysstyrke** beviset: de to lyse værdier ligger inden for
+en hårsbredde i luminans, så et kontrastforhold ville ikke kunne skelne dem. I
+den målte er G(238) > R(237) — kølig grå. Lavendel har R > G og et magenta-stik.
+I den mørke er R = G = B præcis, mod baselinens blå-violette `#2B2930`.
+
+Værd at holde fast i: en fejl der udelukkende sidder i kulør kan ikke fanges af
+det værktøj resten af denne audit er skrevet med.
+- **PV6b** — muskelnavnet fra `bodyLarge` til `bodyMedium`. Det var rækkens
+  største tekst og dens mindst informative del.
+- **PV6c** — arket viser nu `summary.teaser`, altså **nøjagtig den streng
+  forsiden viser** ("63 sets · 2 off"), frem for et andet tal regnet her. To
+  uafhængige optællinger af én ting er hvordan de ender uenige.
+
+## Pulje 3 — lukket af den anden agent
+
+`28dd70a` gav rampen 700-niveau-stop i lyst tema. Værste punkt på hele
+kontinuummet er nu 4,47:1 mod 1,74:1 før, målt hen over interpolationen frem for
+ved stoppene. De forkastede min foreslåede bane-rettelse med en måling: 3:1 mod
+gul-500 kræver en bane mindst så mørk som `#4B5563`, altså en næsten-grafit
+stribe hen over en lys skærm, betalt på hver eneste bjælke.

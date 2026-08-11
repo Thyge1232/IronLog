@@ -656,8 +656,11 @@ fun ProgramBuilderScreen(
                             )
                         }
 
+                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
+                        // antialiases into the background, so it renders fainter than the token
+                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
-                            thickness = 0.5.dp,
+                            thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
@@ -689,8 +692,11 @@ fun ProgramBuilderScreen(
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
 
+                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
+                        // antialiases into the background, so it renders fainter than the token
+                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
-                            thickness = 0.5.dp,
+                            thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
@@ -765,8 +771,11 @@ fun ProgramBuilderScreen(
                             ) { Icon(Icons.Default.Add, "Longer rotation", modifier = Modifier.size(20.dp)) }
                         }
 
+                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
+                        // antialiases into the background, so it renders fainter than the token
+                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
-                            thickness = 0.5.dp,
+                            thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
@@ -816,8 +825,11 @@ fun ProgramBuilderScreen(
                             )
                         }
 
+                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
+                        // antialiases into the background, so it renders fainter than the token
+                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
-                            thickness = 0.5.dp,
+                            thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
@@ -2187,6 +2199,7 @@ fun ProgramPeriodizationSheet(
                     Text("CANCEL", fontWeight = FontWeight.Bold)
                 }
                 IronLogPrimaryButton(
+                    text = "Apply Block",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSave(selectedBlockType, progressionScheme, week)
@@ -2194,9 +2207,7 @@ fun ProgramPeriodizationSheet(
                     modifier = Modifier.weight(1f),
                     height = SecondaryActionHeight,
                     shape = MaterialTheme.shapes.large
-                ) {
-                    Text("APPLY BLOCK", fontWeight = FontWeight.Bold)
-                }
+                )
             }
         }
     }
@@ -2579,18 +2590,36 @@ private fun PlannedVolumeSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Planned Volume", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Per program round · ${summary.trainingDays} training day${if (summary.trainingDays == 1) "" else "s"} · ${summary.totalPlannedSets} sets",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    "Planned Volume",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Close, "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            // Below the title row, not beside it: sharing a row with the 48dp ✕ left this line
+            // about 60dp short. That alone was not enough — the first attempt also appended the
+            // teaser in the same edit, and "· 2 off" cost more width than moving the line had
+            // won, so it still wrapped and orphaned "off" instead of "sets". Two changes in one
+            // step, the second undoing the first.
+            //
+            // The training-day count is what came out. It is stated verbatim two rows down —
+            // "8 days (5 training + 3 rest)" — so this line was spending its scarcest resource
+            // on a repeat of its own neighbour.
+            //
+            // The verdict half is `summary.teaser`, the exact string the front page's row shows,
+            // rather than a second count computed here. The sheet is where you come to act on
+            // "2 off"; arriving to a header that does not mention it means counting the warning
+            // triangles yourself, and two independent counts of one thing is how they end up
+            // disagreeing.
+            Text(
+                "Per program round · ${summary.teaser}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(4.dp))
             Text(
                 // First sentence dropped: the header already says "Per program round · 5
@@ -2615,6 +2644,16 @@ private fun PlannedVolumeSheet(
                 // divided by it. Two editable copies of one setting is how it ends up disagreeing
                 // with itself.
             }
+            // PV5. The list below scrolls under this static block, and with nothing between them
+            // the top row was sliced horizontally through the middle of its letters — content
+            // that is obviously cut, under an edge that reads as no edge at all. The original
+            // diagnosis ("two nested scroll surfaces") was wrong: the outer Column does not
+            // scroll. One line is the whole fix; the scroll structure is fine.
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
             Spacer(Modifier.height(4.dp))
 
             if (summary.rows.isEmpty()) {
@@ -2662,9 +2701,13 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            // bodyMedium, not bodyLarge. The muscle name was the largest text in the row and the
+            // least informative part of it — you already know you asked for a muscle breakdown,
+            // and every row carries one. The verdict underneath is what the row is for. It keeps
+            // SemiBold, so the names still scan as the column you read down.
             Text(
                 row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
