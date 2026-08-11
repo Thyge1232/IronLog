@@ -327,6 +327,92 @@ Runde 1: 9 fund. Runde 2: 3, hvoraf 1 var skabt af runde 1. Runde 3: 3, hvoraf 1
 af runde 1 og først blev synlig efter runde 2's omskrivning. Andelen falder, men den er
 ikke nul endnu.
 
+---
+
+# Runde 4
+
+Samme dag. To akser der aldrig var målt på denne skærm: **skriftskala** og **numpadden i
+mørkt tema**. Ingen kodeændringer i denne runde — alle tre fund er præeksisterende, ikke
+regressioner fra runde 1-3, og de to første koster layout-plads at rette.
+
+Nye kilder: `r4-04-dark-numpad.png`, `r4-05-fs-collapsed.png`, `r4-06-fs-expanded.png`.
+
+### LX16 — muskelstriben taber sine nævnere ved stor skrift
+
+Ved `font_scale 1.30` læser striben `BCK 9…  QUA 4…  HAM 2…  GLU 0…  CAL 2…`.
+
+Hele stribens indhold er *udført/mål*, og det er målet der forsvinder. `RotationVolumeBar`
+regner med `minItemWidth = 64.dp` — en fast dp-værdi — og labelen er
+`maxLines = 1, overflow = Ellipsis`, så teksten vokser mens kassen ikke gør.
+
+Analytics-skærmen ramte præcis dette (AX21) og løste det med
+`LocalDensity.current.fontScale` som multiplikator på bredderne. Præcedensen ligger i
+repoet.
+
+### LX17 — datostriben klipper sin dagstype midt i bogstaverne
+
+`DateStripItem` er `.height(SecondaryActionHeight)` = 48 dp fast, med tre stablede `Text`
+indeni. Målt ved 1,30×: båndet er **48,7 dp** — uændret — og der står **958 mørke pixels
+inden for 10 px af båndets underkant**, altså glyffer der løber ind i grænsen. `UPPER`
+under MON 10 er skåret vandret gennem bogstaverne.
+
+Det er værre end en ellipse: en afkortet tekst ser tilsigtet ud, en halv bogstavrække ser
+ud som en renderingsfejl.
+
+### LX18 — numpaddens taster har ingen synlige kanter, i BEGGE temaer
+
+Målt på skærmen, ikke udledt af tokens:
+
+| | container | tast | kontrast |
+|---|---|---|---|
+| **Mørkt** | `#1D2531` | DIGIT `#1C212A` | **1,05:1** |
+| | | NEXT `#1F2937` | **1,05:1** |
+| | | STEP `#1E3A5F` | 1,34:1 |
+| | | DONE `#3B82F6` | 4,19:1 |
+| **Lyst** | `#E8EEFD` | DIGIT `#F0F4FE` | **1,06:1** |
+
+Ni af seksten taster findes kun som deres label. Fladen mellem dem og fladen under dem er
+den samme farve; det er tallenes placering der antyder hvor man trykker.
+
+**Ikke skabt af LX9.** DIGIT blev aldrig byttet, og NEXT's 1,05:1 er samme tal som STEP
+ville have haft før byttet. Grunden til at det aldrig er fanget: `docs/ui-audit-2.md:265`
+målte `NEXT 5,49:1` — det er **labelen på tasten**, ikke tasten mod dens baggrund.
+Kommentaren i `CustomNumpad.kt` der citerer den måling er sand og handler om noget andet.
+Rammer også builderens numpad.
+
+### Målt og i orden
+
+**Sætgitteret holder ved 1,30×.** `212.5`, `180`, reps, RPE og check-zonen er hverken
+klippet eller sammenfaldne, og kolonnerne flugter stadig (`r4-06`). Skaden fra skriftskala
+er isoleret til de to striber med fast højde/bredde over listen.
+
+### Lukket: et udskudt punkt fra ui-audit-2
+
+`docs/ui-audit-2.md:206` efterlod åbent: *"numpad og `RestTimerBar` kan overlappe når
+hvileuret kører samtidig med at numpad'en er åben. Ikke undersøgt."*
+
+Svaret følger af layoutet. `RestTimerBar` ligger i Scaffoldens `bottomBar`; logskærmens
+rod-`Box` ligger inde i `Modifier.padding(innerPadding)`, så dens underkant **er** uret
+overkant. Numpadden er `align(Alignment.BottomCenter)` i den Box og stabler sig derfor
+oven på uret i stedet for over det. De kan ikke overlappe.
+
+**Ikke verificeret på telefonen:** hvileuret kan kun startes ved at logge et sæt i
+brugerens levende session.
+
+### En fejl jeg lavede undervejs
+
+Jeg skiftede til mørkt tema og trykkede derefter på koordinater **uden først at tage et
+skærmbillede og se hvor jeg var**. Temaskiftet havde sendt appen i baggrunden, skærmen var
+gået i dvale, og `KEYCODE_WAKEUP` vækkede til låseskærmen. Mine to tryk landede i en
+fotofremviser og åbnede et billede af brugerens hund.
+
+Intet blev skrevet — en fotofremviser læser kun — og jeg lukkede den med BACK. Telefonen
+stod bagefter på hjemmeskærmen, oplåst, med nattilstand tilbage på `no`.
+
+`run-ironlog`-skillen siger begge dele i forvejen: koordinater bliver forældede i det
+øjeblik noget ændrer sig, og `KEYCODE_WAKEUP` afviser ikke en låseskærm. Resten af runden
+bekræftede placeringen med en pixelprøve på logo-flisen før hvert tryk.
+
 ## Ændret i denne runde
 
 - **Logo-flisen i topbaren** (`CompactIndustrialTopBar.kt`): "IL" står nu hvidt på en
