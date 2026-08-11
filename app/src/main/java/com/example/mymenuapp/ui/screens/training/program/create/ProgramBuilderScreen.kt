@@ -857,49 +857,61 @@ fun ProgramBuilderScreen(
                     }
 
                     stickyHeader(key = "header_${day.id}") {
-                        ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
-                            val haptic = LocalHapticFeedback.current
-                            LaunchedEffect(isDragging) {
-                                if (isDragging) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        // The column labels are part of THIS item rather than a sticky header of
+                        // their own. Two consecutive stickyHeaders do not both pin — the second
+                        // evicts the first — so scrolling down into a day's exercises left
+                        // "Exercise Sets Reps Kg RPE" alone at the top of the screen with nothing
+                        // saying which day it belonged to. Across five days of six exercises that
+                        // is the one thing on the screen that cannot be inferred from what is
+                        // still visible. The Surface carries the band colour for both, so the
+                        // rows scrolling underneath do not show through the labels.
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Column {
+                                ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
+                                    val haptic = LocalHapticFeedback.current
+                                    LaunchedEffect(isDragging) {
+                                        if (isDragging) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                    }
+                                    val elevation by animateDpAsState(
+                                        if (isDragging) 4.dp else 0.dp,
+                                        label = "day_drag_elev"
+                                    )
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shadowElevation = elevation,
+                                        color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+                                    ) {
+                                        DayHeader(
+                                            day = day,
+                                            isExpanded = uiState.expandedDayId == day.id,
+                                            dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                            onToggle = { viewModel.toggleDayExpanded(day.id) },
+                                            onNameChange = { viewModel.updateDayName(day.id, it) },
+                                            onAddExercise = {
+                                                navController.currentBackStackEntry?.savedStateHandle?.set(
+                                                    "adding_to_day_id",
+                                                    day.id
+                                                )
+                                                navController.navigate(
+                                                    Screen.ExerciseLibrary(
+                                                        isSelectionMode = true
+                                                    )
+                                                )
+                                            },
+                                            onRemoveDay = { viewModel.requestDeleteDay(day.id) }
+                                        )
+                                    }
                                 }
-                            }
-                            val elevation by animateDpAsState(
-                                if (isDragging) 4.dp else 0.dp,
-                                label = "day_drag_elev"
-                            )
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shadowElevation = elevation,
-                                color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
-                            ) {
-                                DayHeader(
-                                    day = day,
-                                    isExpanded = uiState.expandedDayId == day.id,
-                                    dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                    onToggle = { viewModel.toggleDayExpanded(day.id) },
-                                    onNameChange = { viewModel.updateDayName(day.id, it) },
-                                    onAddExercise = {
-                                        navController.currentBackStackEntry?.savedStateHandle?.set(
-                                            "adding_to_day_id",
-                                            day.id
-                                        )
-                                        navController.navigate(
-                                            Screen.ExerciseLibrary(
-                                                isSelectionMode = true
-                                            )
-                                        )
-                                    },
-                                    onRemoveDay = { viewModel.requestDeleteDay(day.id) }
-                                )
+                                if (uiState.expandedDayId == day.id) {
+                                    TableHeader()
+                                }
                             }
                         }
                     }
 
                     if (uiState.expandedDayId == day.id) {
-                        stickyHeader(key = "table_header_${day.id}") {
-                            TableHeader()
-                        }
                         items(day.exercises, key = { it.id }) { slot ->
                             // Dimming an RPE says "this one is the same as all the others", which
                             // needs others to be the same as. `distinct().size <= 1` was also true
@@ -1128,9 +1140,8 @@ private fun dayHeaderIndex(
     days.forEachIndexed { i, day ->
         if (i > 0) index++ // day_spacer_${day.id}
         if (day.id == targetDayId) return index
-        index++ // header_${day.id}
+        index++ // header_${day.id} — carries the column labels too when expanded
         if (expandedDayId == day.id) {
-            index++ // table_header_${day.id}
             index += day.exercises.size
         }
     }
@@ -1370,6 +1381,7 @@ fun ExerciseGridRow(
             strategy = backoffStrategy,
             topWeight = slot.weight.toDoubleOrNull(),
             topRpe = slot.rpe.toFloatOrNull() ?: backoffStrategy.targetRpe,
+            topReps = slot.reps,
             onDismiss = { showSetsInfo = false }
         )
     }
@@ -1573,6 +1585,7 @@ private fun BackoffSetsInfoDialog(
     strategy: ProgressionStrategy.RpeAuto,
     topWeight: Double?,
     topRpe: Float,
+    topReps: String,
     onDismiss: () -> Unit
 ) {
     val backoffs = remember(strategy, topWeight, topRpe) {
@@ -1601,13 +1614,33 @@ private fun BackoffSetsInfoDialog(
                         fontFamily = DataFontFamily
                     )
                 } else {
-                    backoffs.forEach {
+                    // The top set is listed first. This dialog is reached by tapping a Sets cell
+                    // reading "1", and it used to answer with the back-offs alone — so the number
+                    // the lifter tapped to ask about was the one line missing. Sets is the count
+                    // of top sets; the total is what actually gets trained, and what Planned
+                    // Volume counts.
+                    if (topWeight != null && topWeight > 0.0) {
                         Text(
-                            "${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
+                            "Top set   ${formatWeight(topWeight)} kg × $topReps @ $topRpe",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = DataFontFamily
+                            fontFamily = DataFontFamily,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    backoffs.forEach {
+                        Text(
+                            "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = DataFontFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Sets counts top sets only — this plans ${backoffs.size + 1} in total.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
