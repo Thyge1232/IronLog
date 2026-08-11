@@ -493,6 +493,90 @@ Verificeret på telefonen i begge temaer. Målte fyldfarver:
 lyst `DIGIT #F0F4FE · STEP #F3F4F6 · NEXT #DBEAFE · DONE #2563EB`,
 mørkt `DIGIT #1C212A · STEP #262626 · NEXT #1E3A5F · DONE #3B82F6`.
 
+---
+
+# Runde 5 — arkene
+
+Samme dag, efter merge til main. Første runde i den største ulæste flade: de fire ark —
+`QuickExercisePickerSheet` (439 linjer), `CopyHistoryBottomSheet` (274),
+`MuscleTargetEditorSheet` (304), `ExerciseNotesSheet` (~315). Ingen kodeændringer;
+fundene er til triage.
+
+Kilder: `s1`–`s11`, `t1`–`t5` i scratchpad. Verifikation på telefon skete med billede før
+hvert tryk efter to koordinat-uheld tidligere på dagen (se hændelser nederst).
+
+### LX19 — pickerens valgte række mister sin afkrydsningsboks · VERIFICERET
+
+`ExercisePickerRow`: den valgte rækkes baggrund er `primaryContainer`
+(`QuickExercisePickerSheet.kt:342`), og den "afkrydsede" boks' fyld er **også**
+`primaryContainer` (`:412`). Samme token mod samme token = 1,00:1 pr. konstruktion — i
+begge temaer, da fejlen er strukturel og ikke en farveværdi.
+
+På skærmen (`s3-row.png`): uvalgt række har en kantet firkant; valgt række har **intet
+kvadrat** — kun et svævende flueben. Selektionsindikatoren skifter altså form i stedet
+for tilstand.
+
+### LX20 — copy-arket er det eneste lavendel-farvede ark på skærmen · VERIFICERET
+
+`CopyHistoryBottomSheet.kt:63` sætter ingen `containerColor`. Målt på skærmen: arket
+renderer `#F7F2FA` — M3's egen baseline med lilla toning — hvor picker, template-picker,
+notes-arket og muskelmål-editoren alle eksplicit sætter `surface` (`#FFFFFF`).
+
+Samme rodårsag som den anden agents dialog-fund (`ui-audit-2.md`, ingen
+`surfaceContainer*`-tokens sat i skemaet), men ark-instansen kan rettes lokalt med én
+linje uden at røre `Theme.kt`.
+
+### LX21 — "Reset to default" nulstiller ikke til default
+
+`MuscleTargetEditorSheet.kt:91-93`: knappen skriver `currentBaselines[muscle] ?:
+getDefaultTarget(muscle)` — altså brugerens **gemte** værdier, ikke appens defaults.
+Med brugerens egne data (CLAUDE.md regel 20): Quads gemt = 10, default = 14. Knappen
+"Reset to default" giver 10.
+
+Det knappen faktisk gør, er "fortryd mine ugemte ændringer" (`enabled = isDirty` passer
+også til dét). Enten skal etiketten sige det, eller også skal handlingen ramme
+`getDefaultTarget`. Dialogteksten ("reset all custom volume targets to their baseline
+values") er tvetydig på præcis samme akse.
+
+### LX22 — muskelmål-editoren smider ugemte ændringer væk uden at spørge
+
+`MuscleTargetEditorSheet.kt:100`: `onDismissRequest = onDismiss`, direkte. Et scrim-tryk
+eller swipe-ned med ti ændrede steppere kasserer alt, tavst.
+
+Kontrasten står i samme fil-familie: `ExerciseNotesSheet` på **samme skærm** har en fuld
+guard (`requestDismiss` → "Discard note?"-dialog, `:928-947`). Og det er dette ark
+regel 21 handler om — "Save All appeared to work and did not". Et ark med den historik
+bør ikke også kunne miste ændringer på et fejltryk på scrimmen.
+
+### LX23 — BACK lukker ikke copy-arket · VERIFICERET, reproduceret bevidst
+
+Åbn Copy from History, tryk BACK: arket står der stadig. Testet to gange med billede før
+og efter (`t2`/`t3`: `#F7F2FA` på samme koordinat begge gange). Scrim og X virker.
+
+Det er **ikke** LX2's `BackHandler` — den er `enabled = numpadOpen || anyExpandedOnSettled`,
+og begge er falske på en tom fremtidsside. Mistanken er M3's `ModalBottomSheet`-version
+eller enhedens back-håndtering; kun dette ene ark er testet, så om de andre ark deler
+fejlen er **umålt**.
+
+### Læst og fundet i orden
+
+- `ExerciseNotesSheet` er arkenes forbillede: dirty-guard, kontekstuel CLEAR-tilstand
+  (aldrig en blå "Save" der sletter), `imePadding`, footer til stede på begge faner.
+- LX3 genverificeret på en ikke-i-dag-side: topbaren siger "Wed, Aug 12" uden TODAY.
+- Pickerens række-som-mål (56 dp, ét toggle pr. tryk) holder som beskrevet i kommentaren.
+
+### Hændelser
+
+1. Kl. 13:13 skiftede skærmen mellem min probe og mit tryk — brugeren redigerede selv
+   Push Pull Legs i builderen. Trykket landede i deres live session (formentlig på en
+   dagsrække; ufarligt, men ikke mit at vide). Arbejdet blev standset og brugeren
+   underrettet med det samme. Lektie: proben skal tages **umiddelbart** før trykket, og
+   en anden bruger af enheden kan aldrig udelukkes.
+2. Et "Jump to Today"-tryk beregnet på den tomme side landede inde i copy-arket, som BACK
+   ikke havde lukket (= LX23 opdaget). Udfoldede en række; ingen skrivning. Proben der
+   "bekræftede" knappen matchede kun blæk-farve, ikke skærmens identitet — samme
+   fejlklasse som kl. 13:13.
+
 ## Ændret i denne runde
 
 - **Logo-flisen i topbaren** (`CompactIndustrialTopBar.kt`): "IL" står nu hvidt på en
