@@ -2536,8 +2536,25 @@ private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
     }
 }
 
+/**
+ * The bar answers "is this muscle inside its tolerance", not "how far along is it".
+ *
+ * It used to borrow [volumeRampColor], a yellow-to-green continuum. Measured against the rows
+ * actually on screen, that ramp spanned 1.27:1 from the worst row to a perfect one, and the two
+ * rows straddling the ±20% tolerance — one carrying a warning, one a tick — differed by 1.06:1.
+ * A continuum cannot show a threshold, and at these saturations it barely showed anything at all.
+ *
+ * The ramp itself is left alone. RotationVolumeBar on the log screen uses it for progress toward
+ * a target, which is exactly what a continuum is for; only this bar, which renders a verdict,
+ * stops using it. Same split Theme.kt already argues for between heatColor and volumeRampColor:
+ * two views whose numbers look alike but whose questions do not.
+ */
 @Composable
-private fun volumeBarColor(progress: Float): Color = volumeRampColor(progress)
+private fun volumeBarColor(status: VolumeRowStatus): Color = when (status) {
+    VolumeRowStatus.ON_TARGET -> MaterialTheme.colorScheme.primary
+    VolumeRowStatus.OVER, VolumeRowStatus.UNDER -> signalPalette(SignalRole.WARNING).onTint
+    VolumeRowStatus.NOT_TRAINED -> MaterialTheme.colorScheme.onSurfaceVariant
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2664,36 +2681,31 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
                 )
             }
         }
-        Text(
-            row.planned.toString(),
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = DataFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(min = 36.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        VolumeBar(planned = row.planned, target = row.target)
+        // The bold planned figure that sat here was the numerator of the caption's "5 / 7", one
+        // line below it and set larger. Three statements of one ratio per row — caption, number,
+        // bar — and this was the one carrying nothing of its own. Its width goes to the bar,
+        // which had none to spare.
+        VolumeBar(status = row.status, planned = row.planned, target = row.target)
     }
 }
 
 @Composable
-private fun VolumeBar(planned: Int, target: Int) {
-    val rawProgress = if (target > 0) planned.toFloat() / target else 0f
+private fun VolumeBar(status: VolumeRowStatus, planned: Int, target: Int) {
     val barMax = maxOf(planned, target, 1)
     val fillFrac = (planned.toFloat() / barMax).coerceIn(0f, 1f)
     val tickFrac = (target.toFloat() / barMax).coerceIn(0f, 1f)
-    val fillColor = volumeBarColor(rawProgress)
+    val fillColor = volumeBarColor(status)
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(
         modifier = Modifier
-            .width(72.dp)
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .width(84.dp)
+            // Was 4dp, where the fill measured 2.36:1 against its own track — under 1.4.11's
+            // 3:1, so the bar's extent, which is the entire point of it, was hard to see
+            // whatever colour it carried. Height does not change a contrast ratio; the colours
+            // above do that. The extra height is so the target tick has something to sit in.
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
     ) {
         val h = size.height
         drawRect(color = trackColor, size = size)
