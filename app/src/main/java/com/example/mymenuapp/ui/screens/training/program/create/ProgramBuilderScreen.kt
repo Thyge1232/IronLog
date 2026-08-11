@@ -2003,15 +2003,27 @@ fun ProgramPeriodizationSheet(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = SheetPadding, vertical = 16.dp)
+                // Bottom padding so the last row is not flush against the viewport edge once
+                // scrolled to the end. It is NOT clearance for the footer: that Surface is a
+                // sibling below this Column, which carries weight(1f, fill = false), so it takes
+                // its own space and covers nothing. The half-cut row seen on an unscrolled sheet
+                // is the scroll boundary doing its job, not content hidden underneath.
+                .padding(horizontal = SheetPadding)
+                .padding(top = 16.dp, bottom = 24.dp)
         ) {
             Text(
                 "Edit Training Block",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
+            // Reads the edited selection, not `current`. It used to print
+            // current.weekInBlock/current.blockType while the stepper and the preview below ran
+            // on the local `week` and `selectedBlockType` — so one tap on + put "Block Week 2/3"
+            // at the top of a sheet whose preview said WEEK 3, and switching to a block with a
+            // different maxWeeks changed the denominator nowhere. The macro-cycle week stays on
+            // `current`: it counts elapsed weeks and this sheet does not move it.
             Text(
-                "Macro Cycle Week ${current.currentWeek} · Block Week ${current.weekInBlock}/${current.blockType.maxWeeks}",
+                "Macro Cycle Week ${current.currentWeek} · Block Week $week/${selectedBlockType.maxWeeks}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
@@ -2087,21 +2099,22 @@ fun ProgramPeriodizationSheet(
                     showClampMessage = false
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            IndustrialSectionCard {
-                Text(
-                    "PROGRESSION MODEL",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Override per exercise in its row menu.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            // Was an IndustrialSectionCard headed "PROGRESSION MODEL" — the same component, and
+            // so the same promise of a control, as the Block Type card above it. There was no
+            // control in it: `progressionScheme` is remembered, handed straight back to onSave
+            // and never assigned in between. What it says is true and worth keeping, so it stays
+            // as a plain hint rather than as a card that invites a tap that does nothing.
+            //
+            // The field itself is NOT dead, which is why this is a demotion and not a deletion:
+            // AiExportViewModel passes it to the report as `scheme`. Nothing can change it, so
+            // every program tells the model "RPE-based" whatever its exercises actually use.
+            // Recorded in docs/builder-sheets-audit.md; fixing that is a separate decision.
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                "Progression is set per exercise, in its row menu.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(24.dp))
             val previewConfig = selectedBlockType.weekConfig(week)
             Surface(
@@ -2143,7 +2156,11 @@ fun ProgramPeriodizationSheet(
                         )
                         PreviewRow(
                             label = "Backoffs",
-                            value = "${previewConfig.backoffSets} backoffs @ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
+                            // INT week 2 generates exactly one, which is the state most lifters
+                            // open this sheet in — so "1 backoffs" was not an edge case.
+                            value = "${previewConfig.backoffSets} " +
+                                    "${if (previewConfig.backoffSets == 1) "backoff" else "backoffs"} " +
+                                    "@ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
                             isPrimary = false
                         )
                     }
