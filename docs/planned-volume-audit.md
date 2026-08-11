@@ -207,3 +207,48 @@ kant. En skygge eller en linje under hovedblokken løser det; ingen omlægning a
 scroll-strukturen er nødvendig.
 
 Åben. Tredje gang i dag at jeg har haft ret i symptomet og forkert i mekanismen.
+
+---
+
+# Åbent fund: kommandocentrets skillelinjer er usynlige
+
+Hører ikke til Planned Volume-arket — noteret her fordi det blev fundet under
+samme gennemgang, på builderens forside i **mørkt tema** (brugerens screenshot
+2026-08-11 kl. 14:14, det første kig på det kort i mørkt).
+
+De fem `HorizontalDivider(thickness = 0.5.dp, color = outlineVariant)` der
+adskiller rækkerne i `IndustrialSectionCard` på builderens forside måler mod
+kortets flade:
+
+| Tema | Farve | Mod flade | Kontrast |
+|---|---|---|---|
+| Mørkt | `GraphiteDark #1F2937` | `surface #1A1A1A` | **1,19:1** |
+| Lyst | `LightGray #D1D5DB @0,5` → `#E8EAED` | `#FFFFFF` | **1,21:1** |
+
+Under enhver tærskel i **begge** temaer. Det er forklaringen på at kortet læses
+som én flade frem for fem adskilte rækker — periodisering, auto-sync, rotation,
+weekly targets og planned volume.
+
+**Tredje forekomst af samme fejl i denne kodebase**, og svaret er allerede fundet
+og målt af den anden agent i `bf1419f` (LX4/LX5): badge-omridset målte 1,15:1
+lyst / 1,03:1 mørkt, gridets kolonnelinjer 1,12:1 / 1,04:1, og begge blev løst
+med `SlateGray #6B7280`, som måler **4,39:1 lyst og 3,13:1 mørkt** mod de samme
+flader. LX18 greb til den samme farve en fjerde gang for numpad-tasternes kant.
+
+Rettelsen skal altså ikke opfindes, kun anvendes. Værd at overveje samtidig: når
+fire steder i træk har brug for den samme farve til den samme slags kant, er det
+et argument for at `outlineVariant` er sat forkert i temaet frem for at et fjerde
+kaldsted skal huske at omgå den.
+
+**Ikke implementeret.** Fundet er målt, ikke rettet.
+
+## Stadig åbent i øvrigt
+
+- **PV5** — den indre listes overkant skærer muskelnavnet vandret over under en
+  statisk blok uden adskillelse. Samme form som ovenstående: en kant der ikke
+  læses som en kant.
+- **PV6** — "sets" der brækker alene om på linje to, muskelnavnets typografiske
+  vægt, og at arket ikke gentager forsidens "2 off".
+- **Pulje 3** — logskærmens `RotationVolumeBar`. Målingerne er sendt til den
+  anden agent: lyst tema fejler 3:1 fra omkring progress 0,2 og opefter, værst
+  1,74:1 ved det gule midtpunkt; mørkt består overalt. Deres fil, deres rettelse.
