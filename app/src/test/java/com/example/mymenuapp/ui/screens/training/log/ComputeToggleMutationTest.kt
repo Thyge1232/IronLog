@@ -563,4 +563,72 @@ class ComputeToggleMutationTest {
     fun `an empty page has nothing to mark`() {
         assertNull(viewModel.firstIncompleteTarget(page()))
     }
+
+    // ── keeping the marker honest (LX10) ────────────────────────────
+    //
+    // Seeding alone was not enough. `computeToggleMutation` returns a null focus target when
+    // a set is UN-ticked, so the marker disappeared and the original seed — which only fired
+    // while the target was null AND the exercise count changed — never brought it back. The
+    // seed is now driven by whether the target still names an open set, which also covers a
+    // target left pointing at an exercise that was swapped or deleted.
+
+    @Test
+    fun `un-ticking a set clears the focus target, which is what the seed has to notice`() {
+        val p = page(exerciseWithSets(sets = listOf(set(10L, 1, isCompleted = true))))
+
+        assertNull(toggle(p, setId = 10L, isCompleted = false).focusTarget)
+    }
+
+    @Test
+    fun `a target on a logged set is no longer open`() {
+        val p = page(exerciseWithSets(sets = listOf(set(10L, 1, isCompleted = true))))
+
+        with(viewModel) {
+            assertFalse(FocusTarget(1L, 1).stillOpenOn(p))
+        }
+    }
+
+    @Test
+    fun `a target on an unlogged set is open`() {
+        val p = page(exerciseWithSets(sets = listOf(set(10L, 1))))
+
+        with(viewModel) {
+            assertTrue(FocusTarget(1L, 1).stillOpenOn(p))
+        }
+    }
+
+    @Test
+    fun `a target naming an exercise that is gone is not open`() {
+        // What a swap or an undone delete leaves behind.
+        val p = page(exerciseWithSets(plannedId = 2L, sets = listOf(set(20L, 1))))
+
+        with(viewModel) {
+            assertFalse(FocusTarget(1L, 1).stillOpenOn(p))
+        }
+    }
+
+    @Test
+    fun `a target naming a set number that is gone is not open`() {
+        val p = page(exerciseWithSets(sets = listOf(set(10L, 1))))
+
+        with(viewModel) {
+            assertFalse(FocusTarget(1L, 4).stillOpenOn(p))
+        }
+    }
+
+    @Test
+    fun `a still-open target is left alone rather than snapped back to set 1`() {
+        // Ticking set 2 first sends findNextTarget to set 3. The seed must not undo that by
+        // pulling the marker back to the untouched set 1.
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1), set(11L, 2, isCompleted = true), set(12L, 3))
+            )
+        )
+
+        with(viewModel) {
+            assertTrue(FocusTarget(1L, 3).stillOpenOn(p))
+        }
+        assertEquals(1, viewModel.firstIncompleteTarget(p)?.setNumber)
+    }
 }

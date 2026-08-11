@@ -1169,23 +1169,36 @@ class WorkoutSessionViewModel @Inject constructor(
         _activeFocusTarget.value = firstIncompleteTarget(page)
     }
 
+    /** LX10: does this target still name a set on [page] that has not been logged? */
+    internal fun FocusTarget.stillOpenOn(page: WorkoutPageState): Boolean =
+        page.exercises
+            .firstOrNull { it.exercise.id == exerciseId }
+            ?.sets
+            ?.any { it.setNumber == setNumber && !it.isCompleted } == true
+
     /**
-     * Seeds the marker once the current page's rows exist.
+     * Keeps the marker pointing at a set that still needs logging.
      *
-     * [setCurrentPageDate] runs before the page is loaded on a first visit, so the seed
-     * there finds nothing. This fills that gap and nothing else: it fires only while the
-     * target is null, so a target set by a toggle is never overwritten — the two compute
-     * different answers and the toggle's is the one that reflects what just happened.
+     * LX1 shipped this as "seed when the target is null", which covered the case it was
+     * written for — a page whose rows had not arrived when [setCurrentPageDate] ran — and
+     * nothing else. LX10: that is not the invariant the grid now promises. Un-ticking a set
+     * returns a null focus target from `computeToggleMutation`, so the marker vanished and
+     * never came back: the page's exercise count had not changed, so the old null-check
+     * never fired again. Swapping an exercise and undoing a delete left it pointing at a row
+     * id that no longer existed, with the same result.
+     *
+     * Validating instead of null-checking covers all four. It does NOT override
+     * `findNextTarget`: a target that still names an open set is left exactly as it is, so
+     * ticking set 2 first keeps the marker moving forward rather than snapping back to set 1.
      */
     private fun observeFocusSeed() {
         viewModelScope.launch {
             _state
-                .map { s -> s.currentPageDate to s.pageCache[s.currentPageDate]?.exercises?.size }
+                .map { s -> s.currentPageDate to s.pageCache[s.currentPageDate] }
                 .distinctUntilChanged()
-                .collect { (date, loadedRows) ->
-                    if (loadedRows != null && _activeFocusTarget.value == null) {
-                        seedFocusTarget(date)
-                    }
+                .collect { (date, page) ->
+                    if (page == null) return@collect
+                    if (_activeFocusTarget.value?.stillOpenOn(page) != true) seedFocusTarget(date)
                 }
         }
     }
@@ -2808,6 +2821,13 @@ class WorkoutSessionViewModel @Inject constructor(
                         System.currentTimeMillis(),
                         ::findNextTarget,
                     )
+                    // Before the state update, not after. observeFocusSeed watches the page and
+                    // re-seeds any target that no longer names an open set; writing the target
+                    // second leaves a window where the page is new and the target is the old,
+                    // now-completed one. Nothing suspends between the two today, so the window
+                    // never opened — but it would be reopened by the first suspend call added
+                    // here, and it would present as the marker jumping backwards.
+                    _activeFocusTarget.value = mutation.focusTarget
                     _state.update { state ->
                         val freshPage = state.pageCache[date] ?: return@update state
                         val hasCompletedSets =
@@ -2849,7 +2869,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
 
 
-                    _activeFocusTarget.value = mutation.focusTarget
                     if (isCompleted) {
                         shouldStartTimer = true; timerDuration = _state.value.restTimerDuration
                     } else if (mutation.didUndoSet1) {

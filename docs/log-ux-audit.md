@@ -163,6 +163,96 @@ er bevidst IKKE `findNextTarget`: den sidste svarer "hvad kommer efter det sæt 
 trykket" og springer derfor alt før det over, så logger man sæt 2 først, ville sæt 1 aldrig
 blive markeret igen. Begge veje er pinnet.
 
+---
+
+# Runde 2
+
+Samme dag. Dækker de tilstande runde 1 ikke var i — den fuldførte session (read-only) og
+datostriben under en anden valgt dag end i dag — plus et gennemsyn af hvad runde 1 selv
+kan have skabt.
+
+Nye kilder: `r2-01-completed.png` (mandag 10., fuldført session), `r2-02-reseed.png`.
+
+### LX10 — markøren forsvandt permanent, hvis man af-tikkede et sæt · RETTET
+
+`computeToggleMutation` returnerer et **null** focus target når et sæt af-tikkes — det er
+hårdkodet i undo-grenen. Før LX1 betød det ingenting, fordi markøren alligevel kun fandtes
+efter et tik.
+
+LX1 gjorde det til en regression. Skærmen lover nu "markøren peger på næste sæt der skal
+logges", og at af-tikke et sæt skaber præcis sådan et sæt — samtidig med at markøren
+forsvinder. Og den kom ikke igen: `observeFocusSeed` fyrede kun mens targetet var null OG
+sidens øvelsesantal ændrede sig, og et af-tik ændrer ingen af delene.
+
+Samme hul ramte to andre veje: efter en **swap** eller en **fortrudt sletning** kunne
+targetet pege på et række-id der ikke længere fandtes, uden at noget frøede om.
+
+Rettet ved at frø på *gyldighed* frem for på null: peger targetet ikke længere på et
+ulogget sæt, frøes der om. Det overtrumfer ikke `findNextTarget` — et target der stadig
+peger på et åbent sæt bliver rørt, så tikker man sæt 2 først, bliver markøren stående på
+sæt 3 i stedet for at snappe tilbage til sæt 1. Seks nye tests.
+
+Tildelingen af `_activeFocusTarget` er samtidig flyttet til FØR `_state.update`, så der
+ikke findes et vindue hvor siden er ny og targetet er det gamle. Vinduet var lukket i dag
+(intet suspenderer mellem de to), men det ville blive åbnet af det første suspend-kald
+nogen tilføjede, og det ville vise sig som at markøren hopper baglæns.
+
+**Ikke verificeret på telefonen.** Af-tik-vejen kræver at skrive til brugerens levende
+tirsdags-session — tik, af-tik, og en regenerering af back-off-sæt undervejs. Det er
+rule 20-territorium og blev ikke gjort uspurgt. Dækket af tests; `r2-02-reseed.png`
+bekræfter kun at LX1's frø stadig virker efter omskrivningen (`#2563EB` på sæt 1).
+
+### LX11 — "valgt" og "i dag" skelnes kun af hvilken kant en 3dp-bjælke sidder på
+
+Målt på `r2-01-completed.png`, hvor mandag er valgt og tirsdag er i dag:
+
+| | LØR (ingen af delene) | **MAN (valgt)** | TIR (i dag) |
+|---|---|---|---|
+| dagsnavn | `#374151` grå | `#2563EB` **blå** | `#374151` grå |
+| dagsnummer | `#111827` | `#111827` | `#2563EB` **blå** |
+| bundlabel | `#2563EB` ("LOWER") | `#2563EB` ("UPPER") | `#2563EB` ("TODAY") |
+| 3dp-bjælke | ingen | **bunden** | **toppen** |
+
+Blå betyder tre forskellige ting i samme 72dp-kolonne, og de to tilstande bruger den på
+hver sin linje uden at nogen af dem er stærkere. Bundlabelen er blå på **alle** dage der
+har en, også lørdag som hverken er valgt eller i dag.
+
+Det eneste pålidelige skel er om bjælken sidder øverst eller nederst — 3 px, i en stribe
+der selv har en over- og underkant.
+
+Værst: den **valgte** dag er den hvis indhold fylder skærmen, og dens tal står i samme
+`#111827` som en vilkårlig anden dag. Den er ikke den kraftigste af de to.
+
+### LX12 — på en fuldført session står forudsigelsen over resultatet
+
+`ExerciseGridCard`s `isReadOnly`-gren giver `nextSessionDisplay` pladsen i `RowInstruction`
+(blå, `labelMedium`, Medium) og sessionens eget resultat pladsen i `RowMeta` (grå,
+`labelSmall`).
+
+På `r2-01-completed.png` læser Bench Press:
+
+```
+Bench Press · Barbell
+Next: 125×5 @8          ← blå, fremhævet   (hvad du SKAL næste gang)
+✓ Top 125×5 @8.5        ← grå, lille       (hvad du GJORDE)
+```
+
+Kigger man på en forgangen session, er resultatet indholdet. Et bytte af de to roller er
+en linjes ændring, men det ændrer hvad skærmen handler om — derfor ikke rettet uspurgt.
+
+### Undersøgt og forkastet
+
+`targetDisplay` har tre former på en fuldført session — `✓ 125×5 @8.5`, `✓ 2 × 100×8 @8`,
+`✓ Top 125×5 @8.5`. Det lignede tre udformninger af samme felt. Læst i kilden
+(`WorkoutSessionViewModel.kt:1742-1754`) er det ét sæt, identiske sæt, og blandede sæt —
+tre forskellige data der fortjener tre forskellige sætninger. Ikke et fund.
+
+### Meta
+
+Ét af tre fund i denne runde var skabt af den forrige. I analytics-sessionen var det fire
+af syv. Mønsteret holder: en runde der retter ni ting skal efterfølges af en runde der
+kigger på de ni.
+
 ## Ændret i denne runde
 
 - **Logo-flisen i topbaren** (`CompactIndustrialTopBar.kt`): "IL" står nu hvidt på en

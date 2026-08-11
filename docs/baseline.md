@@ -33,7 +33,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-10 | 445 | `./gradlew testDebugUnitTest` | En mislykket session kan ikke længere hæve målet til den vægt der blev fejlet på — HOLD og REGRESS ankrer begge i foreskrivningen |
 | 2026-08-11 | 455 | `./gradlew testDebugUnitTest` | Coach's Corner dømmer af de tal den viser — ét reading, trigger-navngivet ordlyd, og et målt tegnbudget på statusstrimlen |
 | 2026-08-11 | 457 | `./gradlew testDebugUnitTest` | Prosabudget på verdict-boksen: længste gren 172 → 99 tegn, spredningen 126 → 42 |
-| 2026-08-11 | **464** | `./gradlew testDebugUnitTest` | LX1 — `firstIncompleteTarget`: markøren frøes nu ved sideindlæsning i stedet for kun efter en toggle |
+| 2026-08-11 | 464 | `./gradlew testDebugUnitTest` | LX1 — `firstIncompleteTarget`: markøren frøes nu ved sideindlæsning i stedet for kun efter en toggle |
+| 2026-08-11 | **470** | `./gradlew testDebugUnitTest` | LX10 — `stillOpenOn`: frøet drives af gyldighed, så et af-tik ikke fjerner markøren for resten af sessionen |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens
