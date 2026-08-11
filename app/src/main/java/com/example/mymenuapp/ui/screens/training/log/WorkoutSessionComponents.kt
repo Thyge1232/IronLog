@@ -184,6 +184,16 @@ private const val COL_WEIGHT_SET = 0.14f
 private const val COL_WEIGHT_KG = 0.35f
 private const val COL_WEIGHT_REPS = 0.26f
 private const val COL_WEIGHT_RPE = 0.25f
+/**
+ * LX5: this used to carry a painted 1dp rule in the value rows and nothing in the header.
+ * The rule measured 1.12:1 on white and 1.04:1 on the dark surface — drawn, and not
+ * visible in either theme. It is now a bare gutter in both places.
+ *
+ * The width stays 1dp and stays in both rows: it is part of the column spec above, and the
+ * measured header/row alignment (0.18–0.36dp of spread across all five columns) depends on
+ * the header mirroring the row's structure exactly. Deleting the Spacer, rather than just
+ * its background, would move the header off its values.
+ */
 private val ColumnDividerWidth = 1.dp
 private val CheckColumnWidth = 56.dp
 
@@ -627,7 +637,6 @@ fun UnifiedSetRow(
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val outlineColorDim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
     val weightText = remember(set.weight) { formatWeight(set.weight) }
     val repsText = remember(set.reps) { set.reps.toString() }
     val isCompleted = set.isCompleted
@@ -759,12 +768,7 @@ fun UnifiedSetRow(
                             )
                         }
                     }
-                    Spacer(
-                        Modifier
-                            .width(ColumnDividerWidth)
-                            .fillMaxHeight()
-                            .background(outlineColorDim)
-                    )
+                    Spacer(Modifier.width(ColumnDividerWidth))
                     SwipeAdjustCell(
                         currentValue = set.weight,
                         activeInputFlow = activeInputFlow,
@@ -779,12 +783,7 @@ fun UnifiedSetRow(
                         onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
                         onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
                     )
-                    Spacer(
-                        Modifier
-                            .width(ColumnDividerWidth)
-                            .fillMaxHeight()
-                            .background(outlineColorDim)
-                    )
+                    Spacer(Modifier.width(ColumnDividerWidth))
                     SwipeAdjustCell(
                         currentValue = set.reps.toDouble(),
                         activeInputFlow = activeInputFlow,
@@ -805,12 +804,7 @@ fun UnifiedSetRow(
                         isReadOnly = isReadOnly,
                         onTap = { onCellTap(AdjustType.REPS, repsText) }
                     )
-                    Spacer(
-                        Modifier
-                            .width(ColumnDividerWidth)
-                            .fillMaxHeight()
-                            .background(outlineColorDim)
-                    )
+                    Spacer(Modifier.width(ColumnDividerWidth))
                     SwipeAdjustCell(
                         currentValue = set.rpe?.toDouble() ?: 0.0,
                         activeInputFlow = activeInputFlow,
@@ -834,12 +828,7 @@ fun UnifiedSetRow(
                         }
                     )
                 }
-                Spacer(
-                    Modifier
-                        .width(ColumnDividerWidth)
-                        .fillMaxHeight()
-                        .background(outlineColorDim)
-                )
+                Spacer(Modifier.width(ColumnDividerWidth))
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier

@@ -141,6 +141,28 @@ og `NEXT` er den tast der fører logge-flowet videre.
 
 ---
 
+## Status: alle ni behandlet
+
+Rettet samme dag, efter at brugeren havde triageret de fire designvalg (auto-åbn, datoens
+placering, de to rammer, tastvægten). Verificeret på telefonen med `fix-01` … `fix-05`.
+
+| ID | Afgørelse | Verificeret |
+|---|---|---|
+| LX1 | Frø markøren ved sideindlæsning, men **åbn ikke** kortet | `fix-01` lander sammenfoldet med stribe + nav; `fix-02` viser sæt 1 med fyldt blå check |
+| LX2 | `BackHandler`: numpad → luk, udfoldet kort → fold sammen | `fix-02` og `fix-04` er byte-identiske (md5 `ec6c5a75`) → BACK lukkede numpadden uden at committe; andet BACK gav bundnavigation tilbage, ikke launcheren |
+| LX3 | Datoen på egen linje i topbaren, altid | `fix-01`: "TODAY · Tue, Aug 11" |
+| LX4 | `SlateGray` som chippen i `ChipColors.kt` | målt `#6B7280`: **4,39:1** lyst / **3,13:1** mørkt (var 1,15 / 1,03) |
+| LX5 | Dividerne slettet, gutteren beholdt | `fix-02`: ingen streger, kolonnerne flugter stadig |
+| LX6 | `NumpadHeight` eksporteres fra `CustomNumpad` | 264 dp udledt; de 16 dp hedder nu `numpadClearance` |
+| LX7 | Slettet | `restTimerDuration` og `rpePickerSetId` er væk |
+| LX8 | **Ingen ændring** — bevidst og målt (8,7:1) | — |
+| LX9 | STEP og NEXT byttet | `fix-03`: `+2.5`/`−2.5` blege, `NEXT` mørkfyldt, `DONE` blå |
+
+LX1 kostede syv nye unit-tests (`ComputeToggleMutationTest`, 457 → 464). `firstIncompleteTarget`
+er bevidst IKKE `findNextTarget`: den sidste svarer "hvad kommer efter det sæt der lige blev
+trykket" og springer derfor alt før det over, så logger man sæt 2 først, ville sæt 1 aldrig
+blive markeret igen. Begge veje er pinnet.
+
 ## Ændret i denne runde
 
 - **Logo-flisen i topbaren** (`CompactIndustrialTopBar.kt`): "IL" står nu hvidt på en

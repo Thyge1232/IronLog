@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 
@@ -39,6 +40,19 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
  * i `docs/ui-audit-2.md`; dårligste er NEXT på 5,49:1.
  */
 enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
+
+/**
+ * LX6: what [CustomNumpad] actually renders — four [PrimaryActionHeight] rows, 8dp between
+ * them, 8dp of padding top and bottom.
+ *
+ * It is exported because a caller that overlays the pad has to reserve exactly this much
+ * room, and the log screen used to do that with a hand-written `280.dp`. That happened to
+ * be 16dp too generous rather than too little, so nothing broke — but the two numbers had
+ * no link, and a fifth key row would have cut into the list with no warning. Derive it here
+ * or the next person guesses again.
+ */
+private val NumpadKeyGap = 8.dp
+val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 3 + NumpadKeyGap * 2
 
 @Immutable
 data class NumpadConfig(
@@ -152,8 +166,14 @@ private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     return when (role) {
         NumpadKeyRole.DIGIT -> NumpadKeyColors(scheme.surface, scheme.onSurface)
         NumpadKeyRole.BACKSPACE -> NumpadKeyColors(scheme.surfaceVariant, scheme.onSurfaceVariant)
-        NumpadKeyRole.STEP -> NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
-        NumpadKeyRole.NEXT -> NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+        // LX9: STEP and NEXT had these two the other way round, so the pad's two heaviest
+        // keys were +2.5 and -2.5 — dark filled slabs louder than the nine digits and louder
+        // than NEXT, which is the key that carries the logging flow forward. The pair is
+        // swapped rather than re-picked, so both container/content combinations keep the
+        // contrast already measured per role in docs/ui-audit-2.md; only which key wears
+        // which has changed.
+        NumpadKeyRole.STEP -> NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+        NumpadKeyRole.NEXT -> NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
         NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary)
     }
 }

@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -68,6 +69,7 @@ import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.analytics.ExportEvent
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -215,6 +217,22 @@ fun WorkoutCalendarScreen(
     }
     LaunchedEffect(anyExpandedOnSettled) {
         viewModel.setBottomNavVisible(!anyExpandedOnSettled)
+    }
+
+    // LX2: neither the numpad nor an expanded card had a back-out. Both hide the bottom
+    // navigation, so they present as modal, and BACK left the app instead — verified on the
+    // phone: numpad open, BACK, launcher.
+    //
+    // Mapped as a boolean rather than collecting activeInput itself: activeInput changes on
+    // every keypress, and this sits at screen level.
+    val numpadOpen by remember(viewModel) {
+        viewModel.activeInput.map { it != null }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+
+    BackHandler(enabled = numpadOpen || anyExpandedOnSettled) {
+        // Innermost first. clearActiveInput drops the pending edit rather than committing it,
+        // which is what BACK should mean on a numpad.
+        if (numpadOpen) viewModel.clearActiveInput() else expandedStates.clear()
     }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
@@ -617,7 +635,6 @@ fun WorkoutCalendarScreen(
                                     )
                                 },
                                 barbellWeight = uiMeta.barbellWeight,
-                                restTimerDuration = uiMeta.restTimerDuration,
                                 onEmptyAction = { action ->
                                     when (action) {
                                         is EmptyWorkoutAction.ImportTemplate -> {

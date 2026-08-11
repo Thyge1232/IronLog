@@ -75,7 +75,12 @@ import com.example.mymenuapp.ui.theme.TextBlue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** LX3: same shape the empty states and the copy sheet already use, so one date reads one way. */
+private val TOP_BAR_DATE: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -209,22 +214,33 @@ fun IronLogScaffold(navController: NavHostController) {
                 val periodization = scaffoldState.activeProgramPeriodization
 
                 val topTitle: String
-                val topSubtitle: String?
                 val editingTag = if (scaffoldState.isEditingCompletedSession) " · EDITING" else ""
-                when {
+                val blockLine = when {
                     periodization == null -> {
                         topTitle = "WORKOUT"
-                        topSubtitle = if (scaffoldState.isEditingCompletedSession) "EDITING" else null
+                        if (scaffoldState.isEditingCompletedSession) "EDITING" else null
                     }
                     else -> {
                         topTitle = periodization.programName
-                        topSubtitle =
-                            formatPeriodizationTag(
-                                periodization.blockType.displayName,
-                                periodization.weekInBlock
-                            ) + editingTag
+                        formatPeriodizationTag(
+                            periodization.blockType.displayName,
+                            periodization.weekInBlock
+                        ) + editingTag
                     }
                 }
+
+                // LX3: the date on its own line, always. Expanding an exercise collapses the
+                // muscle strip and the date strip, which left the screen the lifter actually
+                // logs in with no date on it at all — and logging into the wrong day is not a
+                // mistake the app can undo for them. "TODAY" rather than the date on today,
+                // because that is the answer to the question being asked.
+                val dateLine = scaffoldState.currentPageDate?.let { date ->
+                    if (scaffoldState.currentPageIsToday) "TODAY · " + date.format(TOP_BAR_DATE)
+                    else date.format(TOP_BAR_DATE)
+                }
+                val topSubtitle = listOfNotNull(blockLine, dateLine)
+                    .takeIf { it.isNotEmpty() }
+                    ?.joinToString("\n")
 
                 CompactIndustrialTopBar(
                     title = topTitle,

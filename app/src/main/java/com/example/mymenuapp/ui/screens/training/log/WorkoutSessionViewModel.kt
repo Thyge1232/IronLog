@@ -155,7 +155,18 @@ data class DeletedExerciseInfo(
 
 @Immutable
 data class FocusTarget(
-    val exerciseId: Long, val setNumber: Int, val timestamp: Long = System.currentTimeMillis()
+    val exerciseId: Long,
+    val setNumber: Int,
+    val timestamp: Long = System.currentTimeMillis(),
+    /**
+     * LX1: whether the UI may open this target's card and scroll to it.
+     *
+     * A target produced by logging a set should pull the screen along — that is the whole
+     * point of it. A target *seeded* on page load must not: opening a card collapses the
+     * date strip, the muscle bar and the bottom navigation, so landing on the LOG tab would
+     * hide three things the lifter has not asked to lose. The seed marks the row and waits.
+     */
+    val reveal: Boolean = true
 )
 
 @Immutable
@@ -180,7 +191,12 @@ data class ScaffoldUiState(
     val hasActiveWorkout: Boolean = false,
     val activeProgramPeriodization: ProgramPeriodization? = null,
     val isCurrentPageCompleted: Boolean = false,        // REVIEW-04: gate topbar "Edit Sets"
-    val isEditingCompletedSession: Boolean = false      // REVIEW-04: topbar menu-text + indicator
+    val isEditingCompletedSession: Boolean = false,     // REVIEW-04: topbar menu-text + indicator
+    // LX3: expanding a card hides BOTH the muscle strip and the date strip, so the state the
+    // lifter actually logs in named no date anywhere. The top bar is the one thing that
+    // survives it, and it already had a subtitle line. isToday lets it stay quiet on today.
+    val currentPageDate: LocalDate? = null,
+    val currentPageIsToday: Boolean = true
 )
 
 @Immutable
@@ -450,14 +466,17 @@ class WorkoutSessionViewModel @Inject constructor(
             _state.map { it.currentPageDate }.distinctUntilChanged(),
             _state.map { it.pageCache to it.activeProgramPeriodization }
                 .distinctUntilChanged(),
-            _state.map { it.isEditingCompletedSession }.distinctUntilChanged()
-        ) { currentPageDate, (cache, periodization), editing ->
+            _state.map { it.isEditingCompletedSession }.distinctUntilChanged(),
+            _reactiveToday
+        ) { currentPageDate, (cache, periodization), editing, today ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null && !page.workout.isCompleted && page.exercises.isNotEmpty(),
                 activeProgramPeriodization = periodization,
                 isCurrentPageCompleted = page?.workout?.isCompleted == true,
-                isEditingCompletedSession = editing
+                isEditingCompletedSession = editing,
+                currentPageDate = currentPageDate,
+                currentPageIsToday = currentPageDate == today
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
@@ -635,6 +654,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
     init {
 
+        observeFocusSeed()
 
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -1033,6 +1053,11 @@ class WorkoutSessionViewModel @Inject constructor(
         val oldWeek = _state.value.currentPageDate.with(DayOfWeek.MONDAY)
         val newWeek = date.with(DayOfWeek.MONDAY)
         _state.update { it.copy(currentPageDate = date, isEditingCompletedSession = false) }
+        // The outgoing page's target does not describe this one. Clearing it first also means
+        // a page that is not cached yet leaves the marker off rather than pointing at
+        // yesterday's exercise; observeFocusSeed picks it up when the rows arrive.
+        _activeFocusTarget.value = null
+        seedFocusTarget(date)
         if (oldWeek != newWeek) {
             viewModelScope.launch {
                 val weekDays = (0..6).map { newWeek.plusDays(it.toLong()) }
@@ -1118,6 +1143,50 @@ class WorkoutSessionViewModel @Inject constructor(
                     ?: currentSet.rpe,
                 date
             )
+        }
+    }
+
+    /**
+     * LX1: the first set still to be logged on [page], as a non-revealing target.
+     *
+     * Distinct from [findNextTarget], which answers "what comes *after* the set just
+     * toggled" and so skips everything before it. Seeding must answer "what has not been
+     * done yet", or logging set 2 first would leave set 1 unmarked forever.
+     *
+     * Auto-generated back-off sets count: they are real rows the lifter ticks off.
+     */
+    internal fun firstIncompleteTarget(page: WorkoutPageState): FocusTarget? {
+        for (exercise in page.exercises) {
+            val set = exercise.sets.firstOrNull { !it.isCompleted } ?: continue
+            return FocusTarget(exercise.exercise.id, set.setNumber, reveal = false)
+        }
+        return null
+    }
+
+    private fun seedFocusTarget(date: LocalDate) {
+        val page = _state.value.pageCache[date] ?: return
+        if (page.isLoading && page.exercises.isEmpty()) return
+        _activeFocusTarget.value = firstIncompleteTarget(page)
+    }
+
+    /**
+     * Seeds the marker once the current page's rows exist.
+     *
+     * [setCurrentPageDate] runs before the page is loaded on a first visit, so the seed
+     * there finds nothing. This fills that gap and nothing else: it fires only while the
+     * target is null, so a target set by a toggle is never overwritten — the two compute
+     * different answers and the toggle's is the one that reflects what just happened.
+     */
+    private fun observeFocusSeed() {
+        viewModelScope.launch {
+            _state
+                .map { s -> s.currentPageDate to s.pageCache[s.currentPageDate]?.exercises?.size }
+                .distinctUntilChanged()
+                .collect { (date, loadedRows) ->
+                    if (loadedRows != null && _activeFocusTarget.value == null) {
+                        seedFocusTarget(date)
+                    }
+                }
         }
     }
 

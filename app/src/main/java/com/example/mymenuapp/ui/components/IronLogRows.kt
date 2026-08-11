@@ -62,6 +62,7 @@ import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.TextBlue
 
@@ -470,7 +471,11 @@ internal fun RowProgressBadge(done: Int, total: Int) {
     Surface(
         color = Color.Transparent,
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        // LX4: this was outlineVariant, which measures 1.15:1 on the light card and 1.03:1
+        // on the dark one — the pill was drawn and could not be seen. Same token and same
+        // failure that IronLogFilterChip already replaced with SlateGray; it is the badge's
+        // only boundary against the ⋮ button beside it, so it is worth having at all.
+        border = BorderStroke(1.dp, SlateGray)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
