@@ -68,6 +68,32 @@ inviterer til et tryk der ikke sker noget ved, og det gør arket en kortlængde
 længere end det behøver — hvilket er det der skubber B2's række ned under
 fodfeltet.
 
+### B4b. Feltet er ikke dødt — det er en konstant der sendes til en sprogmodel
+
+**Åbent. Kræver en beslutning, ikke en rettelse.**
+
+Derfor er B4 en degradering og ikke en sletning: `progressionScheme` læses
+stadig. `AiExportViewModel.kt:600` sender det videre som `scheme`, og
+`AiReportEngine.kt:239` trykker det i prompten som `- Scheme: …`.
+`WorkoutSessionViewModel.kt:921` falder tilbage til strengen `"RPE-based"`.
+
+Da intet i appen kan tildele feltet, fortæller **hvert** program modellen det
+samme, uanset hvad dets øvelser faktisk kører. Det er samme klasse fejl som A1–A6
+i `ai-export-audit.md`: en påstand i prompten der er formateret som en kendsgerning
+og ikke er udledt af data. Regel 15 — den overflade ingen kigger på.
+
+Tre veje, og valget er brugerens:
+
+1. **Udled det** af øvelsernes faktiske `progression_preset`-fordeling. Sandest,
+   dyrest, og skal afgøre hvad et blandet program hedder.
+2. **Fjern `- Scheme:`-linjen** fra exporten. Billigst, og fjerner en usandhed
+   frem for at erstatte den med en sandhed.
+3. **Genindsæt vælgeren** i arket. Gør kortet ægte igen, men lader løfteren
+   erklære noget appen selv kan se — og de to kan så være uenige.
+
+Min anbefaling er 2 nu og 1 senere: linjen bærer i dag ingen information, så at
+slette den koster ingenting og stopper blødningen med det samme.
+
 ## Systematisk
 
 ### B5. Al brødtekst på arkene er sat i en talfont
