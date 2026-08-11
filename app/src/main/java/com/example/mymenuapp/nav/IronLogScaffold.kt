@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,7 +37,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +61,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
@@ -166,45 +164,31 @@ fun IronLogScaffold(navController: NavHostController) {
     }
     val restTimerDuration by restDurationFlow.collectAsStateWithLifecycle(initialValue = 180)
 
+    // P12: both dialogs are the confirm shape and lived in nav/, outside the P4 sweep.
     if (showEditConfirm) {
-        AlertDialog(
-            onDismissRequest = { showEditConfirm = false },
-            title = { Text("Edit finished session?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are NOT recalculated."
-                )
+        IronLogConfirmDialog(
+            title = "Edit finished session?",
+            body = "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are NOT recalculated.",
+            confirmLabel = "EDIT",
+            // Unlocking a finished session for editing is forward-going, not destructive.
+            destructive = false,
+            onConfirm = {
+                logViewModel?.setEditCompletedSession(true)
+                showEditConfirm = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    logViewModel?.setEditCompletedSession(true)
-                    showEditConfirm = false
-                }) { Text("EDIT", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditConfirm = false }) { Text("CANCEL") }
-            }
+            onDismiss = { showEditConfirm = false }
         )
     }
     if (showDeleteWorkoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteWorkoutConfirm = false },
-            title = { Text("Delete this workout?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text("This will permanently delete all exercises and logged sets for this date. This action cannot be undone.")
+        IronLogConfirmDialog(
+            title = "Delete this workout?",
+            body = "This will permanently delete all exercises and logged sets for this date. This action cannot be undone.",
+            confirmLabel = "DELETE",
+            onConfirm = {
+                showDeleteWorkoutConfirm = false
+                logViewModel?.let { vm -> vm.deleteWorkout(vm.uiMetaFlow.value.currentPageDate) }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteWorkoutConfirm = false
-                        logViewModel?.let { vm -> vm.deleteWorkout(vm.uiMetaFlow.value.currentPageDate) }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text("Delete", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteWorkoutConfirm = false }) { Text("Cancel") }
-            }
+            onDismiss = { showDeleteWorkoutConfirm = false }
         )
     }
     Scaffold(

@@ -160,6 +160,7 @@ import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.NeutralActionContent
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -1864,7 +1865,8 @@ private fun ProgressionStrategySheet(
             Text(
                 "FOLLOWS BLOCK",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                // P15: TextBlue is the kicker/section-label colour (H2-#4); primary was drift.
+                color = TextBlue,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
             )
@@ -1879,7 +1881,7 @@ private fun ProgressionStrategySheet(
             Text(
                 "FIXED SCHEME",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = TextBlue,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
             )
@@ -2045,7 +2047,7 @@ fun ProgramPeriodizationSheet(
                 Text(
                     "Block Type",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = TextBlue,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2137,7 +2139,7 @@ fun ProgramPeriodizationSheet(
                     Text(
                         "WEEK $week PREVIEW",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = TextBlue,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(12.dp))

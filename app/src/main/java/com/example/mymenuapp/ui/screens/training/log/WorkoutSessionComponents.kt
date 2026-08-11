@@ -1942,7 +1942,9 @@ fun PostSessionFlashScreen(
                         Text(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            // P15: TextBlue is the kicker colour (H2-#4); primary was drift —
+                            // this card and Periodization sat 70 lines apart with two colours.
+                            color = TextBlue,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -1965,7 +1967,7 @@ fun PostSessionFlashScreen(
                         Text(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = TextBlue,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -2202,9 +2204,24 @@ fun PostWorkoutSurveyDialog(
             dismissLabel = "KEEP EDITING"
         )
     }
+    // P13: the veto must live in confirmValueChange, exactly as in MuscleTargetEditorSheet —
+    // M3's sheet hides ITSELF on a scrim tap and calls onDismissRequest afterwards, so a
+    // guard placed only there shows "Discard survey?" over a sheet that is already gone and
+    // KEEP EDITING strands an invisible sheet (seen on the phone with the target editor).
+    // Unconditional rather than dirty-gated: dismissing this sheet abandons finishing the
+    // workout, which is worth a question even before any answer has been entered.
+    val surveySheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { value ->
+            if (value == SheetValue.Hidden) {
+                showCancelDialog = true
+                false
+            } else true
+        }
+    )
     ModalBottomSheet(
         onDismissRequest = { showCancelDialog = true },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = surveySheetState,
         dragHandle = null,
         containerColor = MaterialTheme.colorScheme.surface
     ) {

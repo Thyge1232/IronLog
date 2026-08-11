@@ -108,6 +108,7 @@ import com.example.mymenuapp.ui.components.ironLogAssistChipColors
 import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -338,7 +339,11 @@ fun AiExportScreen(
     if (showFullPrompt) {
         ModalBottomSheet(
             onDismissRequest = { showFullPrompt = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            // P16: the one sheet of twenty without this. NOT redundant: M3's sheet default
+            // is surfaceContainerLow, which is #FAFAFB in light — surface is #FFFFFF, so
+            // this sheet alone rendered a shade off beside its siblings.
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -561,7 +566,8 @@ private fun DateFieldRow(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    // P15: TextBlue is the kicker/section-label colour (H2-#4); primary was drift.
+                    color = TextBlue,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1036,10 +1042,9 @@ private fun PromptPreviewWithExportSection(
             Text(
                 text = annotatedPreview,
                 modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                ),
+                // P-småfund: was bodySmall.copy(13sp/18sp) — a private tier between
+                // bodySmall and bodyMedium that nothing else uses (K13).
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis
             )

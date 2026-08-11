@@ -464,3 +464,126 @@ et kort. Indikator-forskellen kan være en slot, men forskellen mellem multi- og
 kan også være mere end det.
 
 **Brugerens afgørelse 2026-08-11: nej, de deles ikke.** Lukket — ikke et åbent punkt.
+
+---
+
+# Runde 3 — bruges mønstrene rigtigt? (2026-08-11)
+
+Runde 1-2 spurgte om mønstrene FINDES. Denne runde spørger om de ANVENDES korrekt og
+konsekvent — inklusive drift siden 10/8. Greps er læst igennem, ikke talt; kontrast er målt
+med `ui-measure`. Intet er rettet — til triage.
+
+| # | Fund | Alvor |
+|---|---|---|
+| P11 | `BackupScreen` lå uden for ALLE sweeps — rå knapper, rå dialog, rå spinner | Systemisk |
+| P12 | Scaffoldens to dialoger (nav/) missede P4-migreringen | Vedligehold |
+| P13 | Survey-arket har LX22-fejlklassen: guard via `onDismissRequest`, intet veto | **Korrekthed** |
+| P14 | `CustomProgressionBottomSheet` har slet ingen dirty-guard | Korrekthed |
+| P15 | Kort-kicker: TextBlue og primary blandet for samme rolle — 4 mod 8 steder | Konsistens |
+| P16 | `containerColor = surface` sat på 17 af 20 ark, redundant efter token-fixet | Oprydning |
+
+## P11. Sweepenes scope var `ui/screens/` — appen har UI udenfor
+
+`data/backup/BackupScreen.kt` er en fuld skærm og blev aldrig ramt af P1/P2/P4/P8:
+
+- Rå `Button(` (:92) og `OutlinedButton(` (:97) med håndskrevne caps-Bold-labels — så
+  runde 2's påstand "Rå `Button(` og `OutlinedButton(` i skærmlaget: **0**" var
+  scope-betinget sand og reelt falsk. Samme fejlklasse som runde 1's egne fem: en
+  optælling hvis afgrænsning ikke blev læst.
+- `AlertDialog` (:60, "Replace all data?") er NØJAGTIG confirm-formen — destruktiv,
+  error-farvet RESTORE — dvs. P4-kandidat nr. 21.
+- Bar centreret `CircularProgressIndicator` (:103) hvor `LoadingArea` findes (P2).
+- Stilstøj: fuldt kvalificerede `androidx.compose.ui.text.font.FontWeight` m.fl.
+
+`nav/IronLogScaffold.kt` har samme status (se P12). Lektie til fremtidige sweeps: mønster-
+audits skal dække `ui/`, `nav/` OG `data/backup/`.
+
+## P12. Scaffoldens to dialoger missede P4
+
+`IronLogScaffold.kt:170` "Edit finished session?" og `:190` "Delete this workout?" er begge
+den rene confirm-form (titel-?, brødtekst, TextButton-par, sidstnævnte med error-farvet
+bekræftelse). Migreringskandidater: hhv. `destructive = false` og `destructive = true`.
+Delete-dialogens "Delete"-label er i øvrigt mixed case hvor komponentens konvention er caps.
+Ingen af dem giver haptik ved bekræftelse — P7's begrundelse for at samle det i komponenten.
+
+## P13. Survey-arket kan strande usynligt — LX22's fejlklasse, uopdaget
+
+`PostWorkoutSurveyDialog` (WorkoutSessionComponents:2187) guarder via
+`onDismissRequest = { showCancelDialog = true }` og har INTET `confirmValueChange`-veto.
+M3-arket skjuler SIG SELV før `onDismissRequest` kaldes ved scrim/swipe, så:
+
+1. Løfteren scrim-tapper efter sidste sæt → arket glider ned → "Discard survey?" står
+   over et allerede væk ark.
+2. "KEEP EDITING" har intet at beholde → appen står med et usynligt "åbent" ark.
+
+Det er præcis den tilstand der blev SET på telefonen 2026-08-11 med muskelmål-editoren
+(krævede force-stop). De to andre redigerende ark fik vetoet; survey-arket — det der står
+mellem løfteren og et gemt workout — blev ikke fundet dengang fordi LX-runden kun så på
+de ark der kunne åbnes uden at afslutte en session. Rettelsen er kendt og lille:
+samme veto-mønster som `MuscleTargetEditorSheet:139`.
+
+## P14. Progression-editoren smider ændringer væk uden at spørge
+
+`CustomProgressionBottomSheet:142`: `onDismissRequest = onDismiss` — ingen guard
+overhovedet. Arket er en editor med lokal dirty-tilstand (`strategy`), Cancel/Apply i
+footeren; et scrim-tap kasserer alt i tavshed. De to søster-editorer har veto-guarden, så
+konventionen er etableret og dette er driften fra den. (Bevidst mod-argument: strategien er
+få felter og hurtigt gen-indtastet — ejerens kald om guarden er umagen værd.)
+
+## P15. Kort-kickeren har to farver for én rolle
+
+Rollen "kicker over et sektionskort" (labelSmall + Bold + `letterSpacing = 1.sp`):
+
+| Farve | Steder |
+|---|---|
+| `TextBlue` | 4 — SESSION REPORT, e1RM-kortet, Periodization (alle WSC) + (H2-#4-migreringen) |
+| `colorScheme.primary` | 8 — WSC Status ×2, ProgramBuilder ×4, Analytics ×1, AiExport ×1 |
+
+MÅLT: dette er IKKE en WCAG-fejl. H2-#4's ~4,4:1 gjaldt primary på BACKGROUND; på
+kort-SURFACE består primary med 5,17:1 (lys) / 4,73:1 (mørk). Men TextBlue måler
+8,72:1 / 9,65:1 samme sted, og rollen har nu to farver afgjort af hvem der skrev kortet —
+inklusive to farver INDEN FOR samme when-blok i samme fil (Periodization=TextBlue,
+Status=primary, 70 linjer imellem). Én af dem skal være reglen; margen taler for TextBlue.
+
+## P16. Redundant `containerColor` på 17 af 20 ark
+
+Efter cc6f082 (surfaceContainer-tokens sat i begge skemaer) er `containerColor =
+MaterialTheme.colorScheme.surface` overflødig — M3-defaulten lander samme sted. 17 ark
+bærer argumentet, 3 gør ikke, og begge varianter ser nu ens ud. Vælg én: fjern alle 17
+(mindst kode, tokens ejer beslutningen) eller tilføj de 3. Ren oprydning, nul pixel-ændring.
+
+## Småfund (under tærsklen for egne numre)
+
+- Rå `fontSize =` i skærmlaget: 2 (AiExport:1040 13sp, ProgramBuilder:1770 10sp) — K13.
+- Rå `.height(48.dp)`: 2 (ProgramBuilder:1725, Scaffold:639) hvor `SecondaryActionHeight`
+  findes som token.
+- Spinnere inde i knapper (EditExercise:185, ProgramBuilder:496) er LEGITIME — inline
+  gem-tilstand er ikke `LoadingArea`s job. Kun BackupScreens (P11) er en ægte kandidat.
+
+## Verificeret i orden i denne runde
+
+- Knap-tiers: 0 rå `Button`/`OutlinedButton` i `ui/` + `nav/` (kun P11's fil udenfor).
+- De 5 AlertDialogs fra P4's undtagelsesliste er stadig præcis undtagelserne (felt, liste,
+  prosa, ADVANCE-afvigelsen har sin P4-note i koden).
+- `IronLogSheetHeader`-dækningen fra P9 holder — ingen nye ark uden exit siden.
+- SignalOrange direkte i AnalyticsScreen:1074 er stress-SERIEN på diagrammet — præcis den
+  ene brug K12-beslutningen forbeholdt orange. Ikke drift.
+- Haptik-konventionen (LongPress = commit, TextHandleMove = let tryk) er fulgt på de nye
+  kaldesteder fra LX-runderne.
+
+## Runde 3 — status (samme dag, ejerens ord: "Kan du klare alle i et hug?")
+
+| # | Status |
+|---|---|
+| P13 | **Rettet** — unconditional `confirmValueChange`-veto på survey-arket (at forlade det afbryder afslutningen af en træning, så spørgsmålet er berettiget også uden svar) |
+| P14 | **Rettet** — dirty-gated veto + "Discard changes?"-dialog på progression-editoren; Cancel ruter gennem samme guard som scrim |
+| P11 | **Rettet** — BackupScreen: `IronLogPrimaryButton`/`IronLogTertiaryButton`, `IronLogConfirmDialog` (appens mest destruktive bekræftelse har nu også komponentens haptik), `LoadingArea`, FQN-støj væk |
+| P12 | **Rettet** — begge scaffold-dialoger på `IronLogConfirmDialog`; Edit er `destructive = false`, Delete fik caps-label |
+| P15 | **Rettet, og fundet krympede ved læsning** — 7 steder til TextBlue (WSC Status ×2, builderens Block Type / WEEK N PREVIEW / FOLLOWS BLOCK / FIXED SCHEME, AiExports feltlabels). `AnalyticsScreen:1672` var IKKE en kicker men en mono-datatæller — lades stå. Runde 3-tabellens "8" var en optælling, ikke en læsning |
+| P16 | **Rettet, og diagnosen var forkert** — argumentet er IKKE redundant: M3-arkets default er `surfaceContainerLow` = `#FAFAFB` i lys, surface er `#FFFFFF`. De 17 eksplicitte er altså korrekte; fejlen var det ENE ark uden (Full AI Prompt, `AiExportScreen:340`) — nu tilføjet. "17 af 20" var også galt talt: CopyHistorys argument stod bare 5 linjer nede bag en kommentar. Endnu to grep-læsnings-lektioner |
+| Småfund | 13sp-preview normaliseret til `bodySmall`. De to `.height(48.dp)` og builderens 10sp-superscript LADES STÅ efter læsning: 48dp er platformens touch-målsgulv (ikke action-højde-tokenet — et navn til det ville duplikere `SecondaryActionHeight`s værdi), og en `SpanStyle`-superscript kan ikke bære en token |
+
+Verifikation: 470 tests + assembleDebug grønne. Veto-mønstret er tidligere enheds-
+verificeret på to søster-ark; survey-arkets kan først ses ved næste ægte session-
+afslutning. Synligt til eyeball næste gang skærmene er fremme: kickerne i builderens
+sheet (Block Type/WEEK N PREVIEW nu TextBlue) og BackupScreens nye knapper.

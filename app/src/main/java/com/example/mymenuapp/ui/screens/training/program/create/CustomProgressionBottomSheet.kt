@@ -19,8 +19,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +30,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.formatWeight
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -138,8 +142,37 @@ fun CustomProgressionBottomSheet(
             .roundToInt()
         backoffScrollState.scrollTo(target)
     }
+    // P14: this editor used to be the only one of the three that discarded silently on a
+    // scrim tap. Same veto as MuscleTargetEditorSheet, and for the same reason it lives in
+    // confirmValueChange rather than onDismissRequest: M3 hides the sheet BEFORE calling
+    // onDismissRequest, so a dialog raised only from there guards a sheet that is already gone.
+    val initialStrategy = remember(slot.id, initialJson) { strategy }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
+    val sheetState = rememberModalBottomSheetState(
+        confirmValueChange = { value ->
+            if (value == SheetValue.Hidden && isDirtyNow) {
+                showDiscardDialog = true
+                false
+            } else true
+        }
+    )
+    val requestDismiss: () -> Unit = {
+        if (strategy != initialStrategy) showDiscardDialog = true else onDismiss()
+    }
+    if (showDiscardDialog) {
+        IronLogConfirmDialog(
+            title = "Discard changes?",
+            body = "Your edited progression is not saved yet.",
+            confirmLabel = "DISCARD",
+            onConfirm = { showDiscardDialog = false; onDismiss() },
+            onDismiss = { showDiscardDialog = false },
+            dismissLabel = "KEEP EDITING"
+        )
+    }
         ModalBottomSheet(
-            onDismissRequest = onDismiss,
+            onDismissRequest = requestDismiss,
+            sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -348,7 +381,8 @@ fun CustomProgressionBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     IronLogTertiaryButton(
-                        onClick = onDismiss,
+                        // Through the same guard as the scrim, so the two ways out agree.
+                        onClick = requestDismiss,
                         modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.large
                     ) {

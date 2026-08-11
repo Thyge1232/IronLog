@@ -8,17 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,11 +21,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import java.time.LocalDate
@@ -57,18 +57,19 @@ fun BackupScreen(
     }
 
     if (pendingRestoreUri != null) {
-        AlertDialog(
-            onDismissRequest = { pendingRestoreUri = null },
-            title = { Text("Replace all data?", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
-            text = { Text("Restoring erases ALL current data and replaces it with the backup file. This cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val uri = pendingRestoreUri
-                    pendingRestoreUri = null
-                    viewModel.onRestoreUri(uri)
-                }) { Text("RESTORE", color = MaterialTheme.colorScheme.error) }
+        // P11: this screen sat outside every pattern sweep (it lives in data/backup/).
+        // The app's single most destructive confirm was also the last raw AlertDialog of
+        // its shape — and the only confirm without the shared component's haptic.
+        IronLogConfirmDialog(
+            title = "Replace all data?",
+            body = "Restoring erases ALL current data and replaces it with the backup file. This cannot be undone.",
+            confirmLabel = "RESTORE",
+            onConfirm = {
+                val uri = pendingRestoreUri
+                pendingRestoreUri = null
+                viewModel.onRestoreUri(uri)
             },
-            dismissButton = { TextButton(onClick = { pendingRestoreUri = null }) { Text("CANCEL") } }
+            onDismiss = { pendingRestoreUri = null }
         )
     }
 
@@ -89,18 +90,20 @@ fun BackupScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(
+            IronLogPrimaryButton(
+                text = "Backup Data",
                 onClick = { backupLauncher.launch("ironlog-backup-${LocalDate.now()}.json") },
                 enabled = !uiState.isWorking,
-                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight)
-            ) { Text("BACKUP DATA", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-            OutlinedButton(
+                modifier = Modifier.fillMaxWidth()
+            )
+            IronLogTertiaryButton(
                 onClick = { restoreLauncher.launch(arrayOf("application/json", "*/*")) },
                 enabled = !uiState.isWorking,
-                modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight)
-            ) { Text("RESTORE FROM FILE", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                modifier = Modifier.fillMaxWidth(),
+                height = SecondaryActionHeight
+            ) { Text("RESTORE FROM FILE", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
             if (uiState.isWorking) {
-                CircularProgressIndicator(modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))
+                LoadingArea(modifier = Modifier.fillMaxWidth(), label = "Working")
             }
         }
     }
