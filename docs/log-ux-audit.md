@@ -644,3 +644,86 @@ halvt rigtig: guarden fandtes, men den dækkede kun de eksplicitte udgange (Canc
   lys primary `#2563EB` måler 5,17:1, men på mørk primary `#3B82F6` kun **3,68:1**, og
   labelen er 11 sp — under 4,5:1-gulvet. Samme ræsonnement som chip-rammen i
   `ChipColors.kt`: én værdi, ikke et par pr. tema. Verificeret på telefonen.
+
+---
+
+## Runde 6 — PostSessionFlashScreen (sessionrapporten), 2026-08-11
+
+Grundlag: to screenshots leveret af brugeren efter en ÆGTE afsluttet session
+(Intensification Wk 2, session 4 af 5, mørkt tema) — første gang skærmen er set
+med rigtige data frem for kode-læsning. Koden læst fra disk samme dag
+(`WorkoutSessionComponents.kt` 1466–2517: skærmen, `KpiBlock`, `RpeStatusKpiBlock`,
+`KgDeltaChip`, survey-dialogen). Ingen rettelser foretaget — fundene afventer triage.
+
+### Fund
+
+**LX24 — Volume-tilens annotationer smelter sammen til én falsk sætning.**
+`deltaCaption` ("vs last same workout · +37%") og `footnote` ("all completed sets")
+renderes i SAMME stil (bodyMedium, onSurfaceVariant, centreret) direkte oven på
+hinanden, og på skærmen læses de som ét udsagn: "vs last same workout · +37% all
+completed sets". Footnoten kvalificerer HOVEDTALLET (14.985 kg tæller alle
+gennemførte sæt) — ikke deltaet — men står sidst, under delta-forklaringen. På
+screenshotet ombrydes "· +37%" oven i købet til sin egen forældreløse linje midt i
+"sætningen". Rettelse: flyt footnoten op til værdien eller giv de to linjer
+forskellig stil/afstand.
+
+**LX25 — Annotationerne er større end tile-overskriften.** KpiBlock-labelen
+("Duration", "Volume") er labelMedium 12 sp mono; caption/footnote er bodyMedium
+14 sp Inter (målt fra tokens — 14 > 12). Undertitlerne dominerer kortets egen
+titel i squint. bodyMedium var et bevidst H2-#3-løft (min. 12 sp), så vejen ned er
+ikke at skrumpe under 12 — men bodySmall (12 sp Inter, siden H4) fandtes ikke da
+valget blev truffet og er nu den oplagte kandidat. Designvalg.
+
+**LX26 — Duration-tilen er ~40 % tom.** `IntrinsicSize.Max` strækker den til
+Volume-tilens fem indholdslinjer; Duration har tre. Kendt i koden (kommentaren ved
+`deltaText` beskriver "half a card of nothing" og delta-chippen som modtræk), men
+på ægte data er hullet stadig synligt. Kosmetisk; evt. `Arrangement.SpaceBetween`
+i kolonnen, eller acceptér.
+
+**LX27 — Periodization-kortet gentager scaffoldens header ordret.** Topbaren viser
+permanent "UPPER/LOWER BENCH / Intensification · Wk 2"; kortet gentager begge
+linjer, og chippen "Wk 2 · session 4 of 5" siger "Wk 2" for tredje gang på ét
+skærmbillede. På en IKKE-sidste session er kortets eneste nye information
+"session 4 of 5" — tre linjer plus et kort for én oplysning. På ugens sidste
+session bærer kortet ADVANCE-knappen og betaler for sig. Forslag: uden
+advance-handling reduceres kortet til statuschippen alene (eller programnavn +
+blok udelades). Designvalg.
+
+**LX28 — "92% exact" står uforklaret ved siden af −0.1.** To mål for
+RPE-efterlevelse der er forskellige pr. konstruktion (gennemsnitlig afvigelse vs.
+andel sæt præcis på mål) — kodens egen kommentar (linje 2511) indrømmer at skærmen
+ikke siger det. "On plan / −0.1" efterfulgt af "92% exact" læses som en
+selvmodsigelse: næsten på planen, men 8 % … hvad? Forslag: caption "of sets on
+target" e.l. Designvalg.
+
+### Målt og fundet i orden
+
+- **Footnote på det grøn-tintede PR-kort** — kombinationen opstår kun når der ER en
+  PR og var aldrig målt: onSurfaceVariant på SignalGreen@0.12-over-background
+  måler **6,61:1** (mørk, `#9CA3AF` på `#102116`) / **7,71:1** (lys, `#374151` på
+  `#D0E3DC`); onTint-labelen 9,63:1 / 5,33:1. Alle over 4,5:1 i begge temaer.
+- **Minustegn**: RPE-afvigelsen bruger ægte "−" (`Formatters.kt:19`) — konsistent
+  med kg-deltaerne.
+- **Tal-konsistens på tværs af kort**: Block PRs-tilen siger 4; performance-kortet
+  viser hero (Leg Press) + tre "Also above"-lifts = 4. Stemmer.
+- **`effectiveDone`-rettelsen virker på ægte data**: chippen siger "session 4 of 5"
+  umiddelbart efter afslutning, ikke "3 of 5".
+- **Neutral (ikke rød) chip på −82,9 KG all-time** under "Block best is the fair
+  comparison here." — som designet; ingen selvmodsigelse på skærmen.
+- **Den nye knapkonvention i marken**: DONE (caps, fyldt) over for EXPORT CSV
+  (caps, outline) — footeren læses med korrekt hierarki.
+
+### Rettet (samme dag, ejerens ord: "Det skal alle da")
+
+| ID | Rettelse |
+|---|---|
+| LX24 | Footnote ("all completed sets") flyttet op under værdien, FØR delta-chippen — den kvalificerer hovedtallet, ikke deltaet |
+| LX25 | Caption/footnote/contextNote og RPE-tilens procentlinje: bodyMedium → bodySmall (12 sp Inter) — annotationen dominerer ikke længere tilens 12 sp-titel |
+| LX26 | `fillMaxHeight` + to vægtede spacers i KpiBlock fordeler rækkens tvungne slack symmetrisk om værdiblokken; labels forbliver toplinjeret på tværs af søskende-tiles; en tile uden slack er upåvirket |
+| LX27 | Programnavn + blok-tag fjernet fra Periodization-kortet (scaffoldens topbar viser begge permanent på samme skærm); kortet bærer nu kun det unikke: ADVANCE-knappen eller session-chippen. Død import (`formatPeriodizationTag`) fjernet — scaffolden er nu formatterens eneste forbruger |
+| LX28 | "92% exact" → "92% of sets on plan" — populationen navngivet, ekko af statuslabelen "On plan" ovenover; maxLines 2 |
+
+Verifikation: 470 tests + assembleDebug grønne. **Skærmen kan ikke nås på enheden
+uden at afslutte en session på ejerens rigtige data**, så den visuelle bekræftelse
+afventer næste ægte session — screenshotpar fra i dag (før) findes hos ejeren og
+kan sammenlignes direkte når den kommer.

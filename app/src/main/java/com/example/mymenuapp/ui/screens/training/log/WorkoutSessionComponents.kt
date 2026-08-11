@@ -132,7 +132,6 @@ import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowProgressBadge
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
-import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
@@ -1867,12 +1866,13 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
+                        // LX27: no program name or block tag here. The scaffold's top bar
+                        // shows "UPPER/LOWER BENCH / Intensification · Wk 2" permanently on
+                        // this same screen; the card repeated both lines verbatim, and the
+                        // session chip below made it "Wk 2" a third time. What is unique to
+                        // this card is the action (advance) or the position (session N of M).
                         Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(activePeriodization.programName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(formatPeriodizationTag(activePeriodization.blockType.displayName, activePeriodization.weekInBlock), style = MaterialTheme.typography.labelSmall, color = TextBlue)
-                        Spacer(modifier = Modifier.height(16.dp))
                         if (isLastSessionInWeek) {
                             // #2 (P3): advance is SECONDARY (outlined), never a parallel filled/tonal
                             // primary competing with DONE. #1: 56dp (post-heavy-set motoric degradation),
@@ -2059,8 +2059,15 @@ private fun KpiBlock(
         modifier = modifier
     )
     {
+        // LX26: fillMaxHeight + the two weighted spacers below split any slack the
+        // IntrinsicSize.Max row forces on the shorter tile evenly around the value
+        // block, instead of piling it all under the caption. The label stays pinned
+        // to the top so sibling tiles' titles align; a tile with no slack is
+        // unaffected (the weights collapse to zero).
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         )
         {
@@ -2087,6 +2094,7 @@ private fun KpiBlock(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.weight(1f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,
@@ -2114,6 +2122,15 @@ private fun KpiBlock(
                     )
                 }
             }
+            // LX24: the footnote qualifies the HEADLINE VALUE ("all completed sets"
+            // scopes the 14,985), so it renders directly under the value — before the
+            // delta chip — instead of trailing the delta caption, where the two
+            // identical-styled lines fused into "vs last same workout · +37% all
+            // completed sets" on a real session report.
+            if (footnote != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = footnote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
             // H1-#4: kg-delta i samme container-form som hero-chippen (shapes.medium,
             // mono tnum). Neutral = surface-fill på surfaceVariant-kortet (kontrast),
             // positive = success-tint. Aldrig error-farve for forventede fald.
@@ -2127,13 +2144,13 @@ if (deltaText != null) {
         role = if (deltaPositive) SignalRole.SUCCESS else SignalRole.NEUTRAL
     )
 }
+            // LX25: bodySmall (12sp Inter), not bodyMedium — the annotations measured
+            // 14sp against the tile's own 12sp label, so the fine print outweighed the
+            // title. bodySmall did not exist when H2-#3 lifted these to bodyMedium; it
+            // is exactly the missing rung that decision was reaching past.
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(text = deltaCaption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-            if (footnote != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = footnote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(text = deltaCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             if (contextNote != null) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -2146,9 +2163,10 @@ if (deltaText != null) {
                     // onClick/contentDescription) -> 24dp visuel signifier, 8dp luft.
                     Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = contextNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
+                    Text(text = contextNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                 }
             }
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
@@ -2508,10 +2526,18 @@ private fun RpeStatusKpiBlock(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            // "exact" because this counts sets that hit the target RPE to the decimal, which is a
-            // different measure from the average deviation shown above it. Two numbers that both
-            // describe RPE adherence, presented without saying they disagree by construction.
-            Text(if (hasRpeData) "$matchPercent% exact" else "—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            // LX28: this counts sets that hit the target RPE to the decimal — a different
+            // measure from the average deviation above it. "92% exact" next to "−0.1" read
+            // as a contradiction because the screen never said what the percentage was OF;
+            // "of sets on plan" names the population and echoes the status label above.
+            // bodySmall: same annotation tier as the KpiBlock captions (LX25).
+            Text(
+                if (hasRpeData) "$matchPercent% of sets on plan" else "—",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
         }
     }
 }
