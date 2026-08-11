@@ -530,3 +530,55 @@ mellemrummet 8 dp, og M3's `FilterChip` lægger selv
 `minimumInteractiveComponentSize()` på. Lodret nabo-chips' trykfelter overlapper
 altså 2 dp. Ikke i stykker — men det synlige og det trykbare er 10 dp uenige på
 en skærm der næsten kun er chips. Hænger sammen med det åbne #2 (38dp-chips).
+
+## LX9-byttet holder i lyst tema og vender om i mørkt
+
+Målt mod ciffertasten (`surface`), som er den flade de andre taster læses op
+imod. LX9 byttede `STEP` og `NEXT`s containere for at gøre `+2.5`/`−2.5`
+mindre dominerende end den tast der fører flowet videre.
+
+| Tast | Token | Lyst | Mørkt |
+|---|---|---|---|
+| STEP **efter** | primaryContainer | **1,22:1** | **1,51:1** |
+| STEP **før** | secondaryContainer | 7,56:1 | 1,19:1 |
+| NEXT **efter** | secondaryContainer | **7,56:1** | **1,19:1** |
+| NEXT **før** | primaryContainer | 1,22:1 | 1,51:1 |
+| DONE | primary | 5,17:1 | 4,73:1 |
+| BACKSPACE | surfaceVariant | 1,10:1 | 1,15:1 |
+
+I lyst tema gør byttet præcis hvad commit-beskeden lover: STEP falder fra
+7,56:1 til 1,22:1, NEXT overtager vægten. `secondaryContainer` er
+`GraphiteLight` #4B5563 med **hvid** tekst, altså en mørk plade — den er
+tungere end den blegblå `primaryContainer` #DBEAFE, modsat M3's normale
+forhold mellem de to.
+
+I mørkt tema vender det. STEP går fra 1,19:1 til **1,51:1** — altså *op* — og
+NEXT ned til 1,19:1. Byttet bevarer tekst-på-container-kontrasten per rolle,
+som commit-beskeden siger, men det bevarer ikke rangordenen mellem tasterne:
+prominens følger containeren og byttes med den. Retningen er derfor
+temaafhængig.
+
+Praktisk betyder det mindre end tallene antyder, fordi **ingen af de to er
+synlige i mørkt tema overhovedet**: 1,51:1 og 1,19:1 ligger begge langt under
+3:1, og `NumpadButton` tegner ingen kant — vægten bæres udelukkende af
+containerfarven. I mørkt tema har højrekolonnen reelt intet hierarki bortset
+fra DONE (4,73:1).
+
+Værd at bemærke i lyst tema: NEXT (7,56:1) er nu tungere end DONE (5,17:1).
+Det er måske det rigtige på logskærmen, hvor NEXT bærer flowet — i builderen,
+hvor DONE lukker numpad'en og NEXT blot flytter felt, er det mindre oplagt.
+Ikke rettet: det er et designvalg på tværs af to skærme.
+
+## Alle dialoger i appen er lavendel
+
+Hverken `LightColorScheme` eller `DarkColorScheme` sætter nogen
+`surfaceContainer*`-token, og ingen af de 8 `AlertDialog`-kaldsteder sætter
+`containerColor`. M3 falder derfor tilbage på sin egen baseline-neutral, som
+er lilla-tonet — synligt i `docs/screenshots/` på `BackoffSetsInfoDialog` mod
+en app der ellers er blå og grafit. `ModalBottomSheet`-kaldene undgår det
+netop ved at sætte `containerColor = colorScheme.surface` eksplicit.
+
+Rammer `IronLogConfirmDialog`, `AiExportScreen`, `WorkoutSessionComponents`,
+`ProgramBuilderScreen` og `TrainingProgramListScreen` på én gang. Fix er én
+token i `Theme.kt`, men den rører også menuer og andre M3-flader, så den bør
+tages som sin egen ændring med begge agenter enige — ikke midt i en anden.
