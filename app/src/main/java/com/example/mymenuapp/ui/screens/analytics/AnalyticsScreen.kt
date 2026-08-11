@@ -140,6 +140,7 @@ import com.patrykandpatrick.vico.core.cartesian.marker.CartesianMarker
 import com.patrykandpatrick.vico.core.cartesian.marker.ColumnCartesianLayerMarkerTarget
 import com.patrykandpatrick.vico.core.cartesian.marker.DefaultCartesianMarker
 import com.patrykandpatrick.vico.core.cartesian.marker.LineCartesianLayerMarkerTarget
+import com.patrykandpatrick.vico.core.common.component.TextComponent
 import com.patrykandpatrick.vico.core.common.data.ExtraStore
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
 import java.time.DayOfWeek
@@ -155,6 +156,47 @@ private const val FORM_GAP_SERIES_LABEL = "Form Gap"
 
 /** Maximum lines in a chart marker's bubble — see [rememberAnalyticsMarker]. */
 private const val MARKER_MAX_LINES = 4
+
+/**
+ * Weeks between x-axis labels, for every chart on this screen.
+ *
+ * All four asked for a label every week and got different answers. Vico's aligned placer does not
+ * use the requested spacing directly — it multiplies it:
+ *
+ *     spacing * ceil(maxLabelWidth / (layerDimensions.xSpacing * spacing))
+ *
+ * `xSpacing` is pixels per x-unit, so the multiplier falls out of each chart's own plot WIDTH,
+ * which is whatever is left after its y-axis labels. Strength's are "170 kg" and Readiness's are
+ * "10", so at three months Strength got a multiplier of 2 and showed W21 · W23 · W25 …, while
+ * Readiness and Form Gap kept the multiplier of 1 and printed all twelve weeks touching each
+ * other. Same constant in the source, two axes on screen.
+ *
+ * Asking for a spacing that is already coarse enough leaves the multiplier at 1 on every card, so
+ * the request and the result agree. Twelve weekly labels do not fit any of these plots; six do.
+ *
+ * Returned in WEEKS because the line charts carry one x-unit per day and Volume one per week —
+ * each converts. The yearly view is a month index everywhere and needs no conversion.
+ */
+private fun weeksPerTick(periodWeeks: Int): Int = if (periodWeeks >= 12) 2 else 1
+
+/**
+ * The width every chart's start axis reserves for its labels.
+ *
+ * A plot begins where its y-axis labels end, so four charts with labels of different widths start
+ * at four different x — and the same week then sits in four different places down the column.
+ * Measured at three months before this: W21 at x=170 on Readiness, 175 on Form Gap and 218 on
+ * Strength, because "170 kg" is wider than "10". Nothing about that is visible while reading one
+ * card; it only bites when comparing a spike in one against the week in another, which is the
+ * whole reason these four are stacked.
+ *
+ * A reference STRING rather than a dp value, so Vico measures it in the font the labels actually
+ * use — a hardcoded width would be wrong the moment the type scale moves. "888 kg" is the widest
+ * label any of the four produces: three digits is the ceiling for an e1RM in kilos, and it is
+ * wider than Volume's "10.0t", Form Gap's "100%" and Readiness's "10".
+ *
+ * The narrow axes pay about 15dp of plot width for this. That is the trade, made deliberately.
+ */
+private val AxisLabelMinWidth = TextComponent.MinWidth.text("888 kg")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -450,7 +492,7 @@ private fun StrengthCard(
     // Yearly x is a month index, so one label per month is one label per entry; the shorter
     // periods carry a daily x, so a week is seven. Different numbers, same weekly cadence on
     // screen — which is the point, and why they are written next to each other.
-    val tickSpacing = if (isYearly) 1 else 7
+    val tickSpacing = if (isYearly) 1 else weeksPerTick(uiState.selectedPeriod.weeks) * 7
 
     // The kg step both the range and the labels are built from. AnalyticsUiState.strengthYRange
     // was added for this and then never read, so the axis fell back to Vico choosing a step from
@@ -638,7 +680,8 @@ private fun StrengthCard(
                     startAxis = VerticalAxis.rememberStart(
                         label = rememberTextComponent(
                             color = labelColor,
-                            textSize = IronLogAxisLabel.fontSize
+                            textSize = IronLogAxisLabel.fontSize,
+                            minWidth = AxisLabelMinWidth
                         ),
                         // round, not truncate. toInt() cuts toward zero, so 139.9 read "139 kg" —
                         // the Form Gap axis beside it already rounds for exactly this reason, and
@@ -728,7 +771,10 @@ private fun FatigueCard(
             }
         },
         itemPlacer = remember(isYearly, periodDays) {
-            HorizontalAxis.ItemPlacer.aligned(spacing = { if (isYearly) 1 else 7 }, addExtremeLabelPadding = true)
+            HorizontalAxis.ItemPlacer.aligned(
+                spacing = { if (isYearly) 1 else weeksPerTick(uiState.selectedPeriod.weeks) * 7 },
+                addExtremeLabelPadding = true
+            )
         }
     )
     val threshold3 = FatigueThreshold3
@@ -801,7 +847,11 @@ private fun FatigueCard(
                         rangeProvider = rangeProvider
                     ),
                     startAxis = VerticalAxis.rememberStart(
-                        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+                        label = rememberTextComponent(
+                            color = labelColor,
+                            textSize = IronLogAxisLabel.fontSize,
+                            minWidth = AxisLabelMinWidth
+                        ),
                         // round, not truncate: the step placer below makes every label a whole
                         // percent, but rounding means a stray 2.999 reads "3%" and not "2%".
                         valueFormatter = { _, value, _ -> "${Math.round(value)}%" },
@@ -982,8 +1032,15 @@ private fun ReadinessCard(
         }
     }
 
-    // Same x-space and the same tick spacing as FatigueCard directly above, so a spike in one
-    // sits above the matching week in the other.
+    // Same x-space and the same tick cadence as FatigueCard directly above — the cadence now
+    // comes from [weeksPerTick] rather than from a 7 repeated at four call sites.
+    //
+    // The vertical alignment that follows from it is real, but it did not come for free. A plot
+    // starts where its y-axis labels end, and "170 kg" is wider than "10", so W21 measured x=170
+    // here, 175 on Form Gap and 218 on Strength — the same week in three places down one column.
+    // [AxisLabelMinWidth] pins all four axes to one width; the three line charts now agree to
+    // within 4px. Volume keeps a ~13px offset because it is a COLUMN layer and its bars are
+    // centred in week-wide slots, which is a different x-mapping, not a width left unfixed.
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
         valueFormatter = { _, value, _ ->
@@ -1004,7 +1061,8 @@ private fun ReadinessCard(
         },
         itemPlacer = remember(isYearly, periodDays) {
             HorizontalAxis.ItemPlacer.aligned(
-                spacing = { if (isYearly) 1 else 7 }, addExtremeLabelPadding = true
+                spacing = { if (isYearly) 1 else weeksPerTick(uiState.selectedPeriod.weeks) * 7 },
+                addExtremeLabelPadding = true
             )
         }
     )
@@ -1086,7 +1144,9 @@ private fun ReadinessCard(
                     ),
                     startAxis = VerticalAxis.rememberStart(
                         label = rememberTextComponent(
-                            color = labelColor, textSize = IronLogAxisLabel.fontSize
+                            color = labelColor,
+                            textSize = IronLogAxisLabel.fontSize,
+                            minWidth = AxisLabelMinWidth
                         ),
                         valueFormatter = { _, value, _ -> "${Math.round(value)}" },
                         itemPlacer = remember { VerticalAxis.ItemPlacer.step({ 2.0 }, true) }
@@ -1160,10 +1220,10 @@ private fun VolumeCard(
         }
     }
 
-    // Volume carries one entry per week (x = 0, 7, 14 …) where the line charts carry one per day,
-    // so "every entry" here is the same weekly cadence their spacing of 7 produces. The two are
-    // only equal because the ViewModel emits weekly columns — change that and this must change.
-    val forcedSpacing = 1
+    // Volume carries one entry per WEEK where the line charts carry one per day, so the shared
+    // cadence from [weeksPerTick] applies here without the ×7. It is only comparable to their
+    // spacing because the ViewModel emits weekly columns — change that and this must change.
+    val forcedSpacing = if (isMonthly) 1 else weeksPerTick(uiState.selectedPeriod.weeks)
 
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
@@ -1186,7 +1246,10 @@ private fun VolumeCard(
                 else "W$weekNum"
             }
         },
-        itemPlacer = remember {
+        // Keyed on the spacing. It was an unkeyed `remember`, which was harmless only while the
+        // value was the constant 1; now that it varies by period, an unkeyed one would hold the
+        // first period's placer for the life of the composition.
+        itemPlacer = remember(forcedSpacing) {
             HorizontalAxis.ItemPlacer.aligned(
                 spacing = { forcedSpacing }, addExtremeLabelPadding = true
             )
@@ -1249,7 +1312,8 @@ private fun VolumeCard(
                     startAxis = VerticalAxis.rememberStart(
                         label = rememberTextComponent(
                             color = labelColor,
-                            textSize = IronLogAxisLabel.fontSize
+                            textSize = IronLogAxisLabel.fontSize,
+                            minWidth = AxisLabelMinWidth
                         ),
                         valueFormatter = { _, value, _ ->
                             String.format(
