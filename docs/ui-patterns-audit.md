@@ -289,3 +289,178 @@ talt frem for læst.
 
 Optællinger i denne kodebase skal læses igennem inden de bliver til fund. Fire af de fem
 gjorde fundet mindre; den femte (P5) skjulte et fund der var langt værre.
+
+---
+
+# Runde 2 — hvad runde 1 ikke ledte efter
+
+Spørgsmålet "følger appen så ALLE UI-mønstre?" efter at P1-P7 var rettet. Svaret er nej.
+Tre gab mere, og alle tre var synlige i den allerførste optælling runde 1 kørte — tallene blev
+printet og aldrig fulgt op. Runde 1 svarede på det spørgsmål den selv stillede, som var
+smallere end spørgsmålet ovenfor.
+
+| # | Fund | Alvor |
+|---|---|---|
+| P8 | Sekundærknappen har P1's fejl, urettet | Samme som P1 |
+| P9 | 20 bottom sheets, ingen fælles komponent | Synligt |
+| P10 | 9 rå `Card` mod 14 `IndustrialSectionCard` | Ulæst |
+
+## P8. Sekundærknappen har præcis P1's problem
+
+`IronLogSecondaryButton` findes og bruges 7 steder. Ved siden af den står **11 rå
+`OutlinedButton`**. Alle har en højde — men `shape` sættes på 5 og udelades på 6, så seks
+sekundærknapper er Material3's pilleform ved siden af de andres 8dp. Nøjagtig den forskel P1
+rettede for den fyldte knap.
+
+```
+AiExportScreen:493               SecondaryActionHeight   shape ·
+AiExportScreen:1214              PrimaryActionHeight     shape y
+MuscleTargetEditorSheet:280      SecondaryActionHeight   shape ·
+WorkoutSessionComponents:1176    SecondaryActionHeight   shape ·
+WorkoutSessionComponents:1188    SecondaryActionHeight   shape ·
+WorkoutSessionComponents:1224    SecondaryActionHeight   shape ·
+WorkoutSessionComponents:1547    SecondaryActionHeight   shape y
+WorkoutSessionComponents:1895    PrimaryActionHeight     shape y
+WorkoutSessionComponents:2331    SecondaryActionHeight   shape y
+CustomProgressionBottomSheet:322 SecondaryActionHeight   shape y
+ProgramBuilderScreen:2055        SecondaryActionHeight   shape y
+```
+
+> **Rettelse til P8 — diagnosen var forkert.** Overskriften siger at sekundærknappen bliver
+> omgået. Det gør den ikke. Ved at læse de elleve i stedet for at tælle dem:
+>
+> **Syv af dem er "Cancel", "Close" eller "Keep existing" ved siden af en primærknap**, og de
+> er rene M3-outlined *med vilje*. `IronLogSecondaryButton` bærer en tonal
+> `primaryContainer`-flade og en `primary`-kant — rigtig emfase, til en sekundær **handling**.
+> Havde jeg migreret annuller-knapperne dertil, var "Cancel" blevet **stærkere** end "Save".
+> Det ville have vendt parret om.
+>
+> Der findes altså en **tredje tier**, svagere end begge de andre, og den havde ingen
+> komponent. Det er derfor de elleve var skrevet i hånden — ikke fordi nogen omgik noget.
+
+**Rettelse:** ny `IronLogTertiaryButton` — almindelig outlined, `height`- og
+`shape`-parametre, content-slot, og åbne `border`/`colors` fordi tre kaldesteder legitimt
+afviger: et destruktivt "Clear Note" i `error`, en neutral `outlineVariant`-annuller, og
+ADVANCE-knappen der er outlined netop for ikke at konkurrere med DONE.
+
+Alle elleve er migreret. Ingen af dem skiftede farve; fire skiftede form fra Material3's
+pille til 8dp, hvilket var hele fundet.
+
+Efter P1 og P8 har alle tre knap-tiers én implementering hver:
+
+| Tier | Komponent | Kaldesteder |
+|---|---|---|
+| Primær (fyldt) | `IronLogPrimaryButton` | 16 |
+| Sekundær (tonal + primary-kant) | `IronLogSecondaryButton` | 7 |
+| Tertiær (almindelig outlined) | `IronLogTertiaryButton` | 11 |
+
+Rå `Button(` og `OutlinedButton(` i skærmlaget: **0**. `TextButton` (19) og `IconButton` (19)
+er egne ting og hører ikke til her.
+
+## P9. Tyve bottom sheets uden fælles komponent
+
+Ingen husets pendant til `ModalBottomSheet`. Luk-affordancen — N2, dokumenteret i
+`CopyHistoryBottomSheet` som *"explicit, tappable close affordance. The scrim and the grab
+handle still dismiss the sheet; this is the third way out"* — nåede nogle ark og ikke andre:
+
+```
+AiExportScreen                4 ark   1 Close-ikon
+ProgramBuilderScreen          4 ark   3 Close-ikoner
+ExerciseLibraryScreen         3 ark   3
+WorkoutSessionComponents      2 ark   2
+EditExerciseScreen            1 ark   0
+MuscleTargetEditorSheet       1 ark   0
+CustomProgressionBottomSheet  1 ark   0
+```
+
+Samme mønster som P3: beslutningen blev truffet ét sted og ikke båret videre. Tre filer med
+ark har ingen luk-knap overhovedet.
+
+## P10. Ni rå `Card`
+
+Mod 14 `IndustrialSectionCard`. **Ikke læst igennem** — og efter runde 1's fem
+optællingsfejl skrives det ikke ned som et fund før nogen har set på hvad de ni faktisk er.
+En `Card` i en liste er ikke nødvendigvis en sektionsflade.
+
+---
+
+## P9 — status: rettet
+
+Fundet krympede tre gange undervejs.
+
+**Luk-knapperne driver ikke.** Alle otte eksisterende har `contentDescription = "Close"` og
+`onSurfaceVariant`. `ProgramBuilderScreen:2448` så ud til at mangle beskrivelsen — den står
+som positionelt argument, ikke navngivet.
+
+**Et ark med "Cancel" i bunden skal ikke også have et X i toppen.** To luk-affordancer er
+ikke dobbelt så klart; det er et spørgsmål om hvilken der er den rigtige. 15 af 20 havde
+præcis én.
+
+**To af de fem "manglende" var falske positiver** — min klammebalance blev narret af klammer
+i kommentarer og skar arkene over før luk-knappen.
+
+Ægte gab: **tre** ark hvor scrim og trækhåndtag var de eneste udgange — Full AI Prompt,
+Brand-vælgeren og øvelses-optionsarket. Alle tre har nu `IronLogSheetHeader(onClose) { title }`,
+hvor titlen er en slot fordi arkene legitimt bruger forskellige typografiske idiomer.
+
+Alle 20 ark har nu en eksplicit udgang.
+
+### Sidefund: en komponent der skyggede for sig selv
+
+`EditExerciseScreen` havde en **lokal kopi af `MenuScrimOverlay`** nested inde i
+skærm-composablen. Den skyggede for filens egen import, så kaldet ramte den lokale og den
+delte komponent havde nul rigtige brugere.
+
+Det gør P6's begrundelse forkert: der stod at `BrandSelectorField.kt` ikke kunne slettes helt
+fordi `MenuScrimOverlay` "bruges 2 steder". De to var importen og et kald der ramte den
+lokale kopi. Den lokale er slettet; importen gør nu sit arbejde.
+
+---
+
+## P10 — status: 7 af 9 rettet
+
+De ni rå `Card(` er to forskellige ting.
+
+### Syv identiske diagramkort
+
+I `AnalyticsScreen.kt`, skrevet ud syv gange byte for byte:
+
+```kotlin
+Card(
+    modifier = modifier,
+    shape = MaterialTheme.shapes.medium,
+    border = BorderStroke(1.dp, CardHairline),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+)
+```
+
+Samlet i en privat `AnalyticsCard`, som nu **delegerer til `IndustrialSectionCard`**.
+
+De afveg fra husets kort på præcis to ting: `shapes.medium` (8dp) og flade, mod husets
+`shapes.large` (12dp) med 1dp skygge. **Brugerens afgørelse 2026-08-11: det var drift, ikke
+en beslutning.** Diagrammerne sidder nu på samme flade som resten af appens kort.
+
+Kaldestedernes egen `Column(Modifier.padding(16.dp))` er fjernet, fordi husets kort allerede
+padder sit indhold (16dp vandret, 12dp lodret). Uden det ville paddingen være dobbelt. Den
+lodrette luft går altså fra 16 til 12 — en følgevirkning af at bruge husets kort, ikke et
+selvstændigt valg.
+
+`AnalyticsCard` består som navngivet wrapper frem for syv direkte kald, fordi diagrammerne
+ikke sender en titel: de tegner deres egen overskrift inde i `content`, med undertekster og
+signaturforklaringer som den delte titel-slot ikke kan udtrykke.
+
+**Ikke verificeret på enhed.** Det er den mest synlige ændring i hele auditen — hjørner og
+skygge på hvert diagram.
+
+### To valgbare listerækker — ikke rørt
+
+`AiExportScreen:775` og `AnalyticsScreen:1623`. Ikke sektionsflader, men **den samme
+listerække skrevet to gange**: 6dp form, 64dp højde, 10/8dp padding, `bodySmall` med
+Bold-når-valgt, samme kantlogik. De afviger i callbacken og i indikatoren — afkrydsning
+(multi-select) mod prik (single-select).
+
+Det er en ægte dublet, men et andet mønster: en delt listerække på tværs af to skærme, ikke
+et kort. Indikator-forskellen kan være en slot, men forskellen mellem multi- og single-select
+kan også være mere end det.
+
+**Brugerens afgørelse 2026-08-11: nej, de deles ikke.** Lukket — ikke et åbent punkt.

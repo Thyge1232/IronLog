@@ -72,6 +72,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
@@ -519,11 +520,14 @@ fun EditExerciseScreen(
                         .padding(horizontal = SheetPadding)
                         .padding(bottom = 24.dp)
                 ) {
-                    Text(
-                        "Brand",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    IronLogSheetHeader(onClose = { sheetExpanded = false }) {
+                        Text(
+                            "Brand",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(
                         modifier = Modifier.heightIn(max = BrandMenuMaxHeight),
@@ -584,17 +588,6 @@ fun EditExerciseScreen(
     }
 
 
-    @Composable
-    internal fun MenuScrimOverlay(visible: Boolean, onDismiss: () -> Unit) {
-        if (visible) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null // Ingen ripple på scrim
-                    ) { onDismiss() }
-            )
-        }
-    }
+    // A local copy of MenuScrimOverlay stood here, nested inside this composable, and it
+    // SHADOWED the import at the top of the file — so the call above resolved to this one and
+    // the shared component had no real user at all. Deleted; the import now does its job.

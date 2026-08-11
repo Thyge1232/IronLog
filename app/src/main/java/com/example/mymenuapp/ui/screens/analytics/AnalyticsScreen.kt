@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -86,6 +87,7 @@ import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -480,17 +482,8 @@ private fun StrengthCard(
             seriesNames = listOf("Est. 1RM", "EMA Trend", "Lifted PR")
         )
     }
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = "Estimated 1RM (kg)",
-                style = MaterialTheme.typography.titleMedium
-            )
+    AnalyticsCard(modifier = modifier, title = "Estimated 1RM (kg)") {
+        Column {
             // Subtitle removed: it named the dots, the trend line and the PR line, all three of
             // which the legend below the chart already names with their own colours and dashes.
             // Distance to PR: the one number on this screen that is motivating rather than
@@ -680,14 +673,8 @@ private fun FatigueCard(
             seriesNames = listOf(FORM_GAP_SERIES_LABEL)
         )
     }
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(text = "$FORM_GAP_SERIES_LABEL (%)", style = MaterialTheme.typography.titleMedium)
+    AnalyticsCard(modifier = modifier, title = "$FORM_GAP_SERIES_LABEL (%)") {
+        Column {
             Text(
                 // Says what the number MEANS, not how it is computed. The method line it
                 // replaced ("last 10 days vs the 6 weeks before them") was accurate and still
@@ -971,14 +958,8 @@ private fun ReadinessCard(
         sleepLine.takeIf { channels.sleep }
     )
 
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(text = "Reported Readiness", style = MaterialTheme.typography.titleMedium)
+    AnalyticsCard(modifier = modifier, title = "Reported Readiness") {
+        Column {
             Text(
                 text = "Higher = worse · sleep and stress are 1–5, shown doubled",
                 style = MaterialTheme.typography.labelSmall,
@@ -1127,18 +1108,8 @@ private fun VolumeCard(
             seriesNames = emptyList() // column layer: single unnamed series -> x · value on line 1
         )
     }
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = "Volume",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
+    AnalyticsCard(modifier = modifier, title = "Volume") {
+        Column {
             Text(
                 text = "Weekly tonnage (completed sets)",
                 style = MaterialTheme.typography.labelSmall,
@@ -1226,18 +1197,8 @@ private fun MuscleHeatmapSection(
         EmptyChartPlaceholder("No completed sets recorded yet this rotation", modifier)
         return
     }
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
+    AnalyticsCard(modifier = modifier, title = title) {
+        Column {
             Text(
                 // Says what the running count means and what it is measured against, because
                 // both changed: the window is the rotation, and the target was scaled onto it.
@@ -1367,13 +1328,22 @@ private fun CoachCornerCard(
         }
     }
 
-    Card(
+    // The period label moves into the card's `trailing` slot, which is what that slot is for.
+    // The exercise name was an eyebrow ABOVE the heading; it now sits below it, because the
+    // shared card puts its title first. Card name, then subject — which is also the order the
+    // rest of the app reads in.
+    AnalyticsCard(
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        title = "Coach's Corner",
+        trailing = {
+            Text(
+                periodLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column {
             if (!exerciseName.isNullOrBlank()) {
                 Text(
                     text = exerciseName,
@@ -1381,15 +1351,9 @@ private fun CoachCornerCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Coach's Corner", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.width(8.dp))
-                Text(periodLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(12.dp))
             // ── STATUS STRIP (folded ReadinessSynthesisBadge) ──
             Surface(shape = MaterialTheme.shapes.small, color = stripTint.copy(alpha = 0.12f)) {
                 Row(
@@ -1783,15 +1747,42 @@ private fun LegendItem(
     }
 }
 
+/**
+ * The surface every analytics chart sits on — now the app's own card, not a local look-alike.
+ *
+ * This Card was written out seven times in this file, byte for byte, and differed from
+ * `IndustrialSectionCard` on two properties: `shapes.medium` (8dp) and flat, against the house
+ * card's `shapes.large` (12dp) with a 1dp shadow. That difference was drift, not a decision —
+ * confirmed by the owner — so the charts now sit on the same surface as every other card in the
+ * app and this wrapper is a one-line delegation rather than a second implementation.
+ *
+ * Kept as a named wrapper rather than calling `IndustrialSectionCard` at seven sites only so the
+ * charts have one place to change. An earlier version of this comment claimed the charts could
+ * not use the shared title slot because of their subtitles and legends — that was wrong. Those
+ * belong in `content`, which is where they now sit, and the headings go through `title` like
+ * every other card in the app.
+ */
+@Composable
+private fun AnalyticsCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    trailing: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    IndustrialSectionCard(
+        title = title,
+        modifier = modifier,
+        trailing = trailing,
+        content = content
+    )
+}
+
 @Composable
 private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
-    Card(
+    AnalyticsCard(
         modifier = modifier
             .fillMaxWidth()
-            .height(220.dp),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, CardHairline),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .height(220.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(

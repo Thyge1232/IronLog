@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.RepeatablePressBox
@@ -277,9 +278,9 @@ fun MuscleTargetEditorSheet(
                     .navigationBarsPadding(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
+                IronLogTertiaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f).height(SecondaryActionHeight)
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
                 }

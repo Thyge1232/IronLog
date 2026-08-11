@@ -130,6 +130,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -2052,11 +2053,9 @@ fun ProgramPeriodizationSheet(
                     .padding(SheetFooterPadding),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
+                IronLogTertiaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(SecondaryActionHeight),
+                    modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large
                 ) {
                     Text("CANCEL", fontWeight = FontWeight.Bold)

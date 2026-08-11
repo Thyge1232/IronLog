@@ -64,9 +64,14 @@ internal fun IndustrialSectionCard(
                 ) {
                     Text(
                         title,
+                        // No fontWeight override. It used to force Bold (700), which meant the
+                        // [titleStyle] parameter could never decide the weight — and nothing in
+                        // the app has ever passed one, so the override always won. The scale
+                        // already says what a card title weighs: titleMedium is Medium (500).
+                        // Inter ships all four weights here, so this is a real 500, not a
+                        // synthesised one.
                         style = titleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)

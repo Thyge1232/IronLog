@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
@@ -319,11 +320,9 @@ fun CustomProgressionBottomSheet(
                         .padding(SheetFooterPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
+                    IronLogTertiaryButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight),
+                        modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.large
                     ) {
                         Text("CANCEL", fontWeight = FontWeight.Bold)

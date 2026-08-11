@@ -73,6 +73,47 @@ internal fun IronLogPrimaryButton(
     )
 }
 
+/**
+ * The third tier: a plain outlined button, weaker than both of the above.
+ *
+ * This is what "Cancel", "Close" and "Keep existing" are, and it is NOT
+ * [IronLogSecondaryButton]. That one carries a tonal `primaryContainer` fill and a `primary`
+ * border — real emphasis, for a secondary ACTION. A dismiss sitting beside a filled primary has
+ * to be quieter than it, so pushing these through the emphasised component would invert the
+ * pair and make "Cancel" louder than "Save".
+ *
+ * The tier existed already; it just had no component. Eleven call sites wrote it out by hand and
+ * four of them omitted `shape`, so a third of the app's cancel buttons were Material's stadium
+ * pill beside the 8dp everything else uses — the same split P1 found in the filled button.
+ *
+ * [border] and [colors] stay open because three call sites legitimately differ: a destructive
+ * "Clear Note" in `error`, a neutral `outlineVariant` cancel, and the ADVANCE button that is
+ * outlined precisely so it does not compete with DONE.
+ */
+@Composable
+internal fun IronLogTertiaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = SecondaryActionHeight,
+    shape: Shape = MaterialTheme.shapes.medium,
+    border: BorderStroke? = null,
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(height),
+        shape = shape,
+        border = border ?: ButtonDefaults.outlinedButtonBorder(enabled),
+        colors = colors,
+        contentPadding = contentPadding,
+        content = content
+    )
+}
+
 @Composable
 internal fun IronLogSecondaryButton(
     text: String,

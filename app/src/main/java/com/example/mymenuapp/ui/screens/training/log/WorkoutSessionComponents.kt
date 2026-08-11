@@ -120,6 +120,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
@@ -1173,11 +1174,9 @@ fun ExerciseNotesSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
+                    IronLogTertiaryButton(
                         onClick = requestDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Cancel")
                     }
@@ -1185,14 +1184,12 @@ fun ExerciseNotesSheet(
                         // Destructive clear gets its own signifier — never a blue "Save"
                         // that deletes. Error tone is contextual (modal the user opened),
                         // not persistent row noise, so K12/K28 hold.
-                        OutlinedButton(
+                        IronLogTertiaryButton(
                             onClick = {
                                 onSaveNotes(null)
                                 onDismiss()
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(SecondaryActionHeight),
+                            modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -1221,11 +1218,9 @@ fun ExerciseNotesSheet(
                     }
                 }
             } else {
-                OutlinedButton(
+                IronLogTertiaryButton(
                     onClick = requestDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(SecondaryActionHeight)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Close")
                 }
@@ -1544,12 +1539,9 @@ fun PostSessionFlashScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
+                    IronLogTertiaryButton(
                         onClick = onExport,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(SecondaryActionHeight),
-                        shape = MaterialTheme.shapes.medium
+                        modifier = Modifier.weight(1f)
                     ) { Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
                     // SecondaryActionHeight, not the 56dp default: this sits beside the
                     // EXPORT CSV outlined button above, which is 48dp.
@@ -1892,13 +1884,16 @@ fun PostSessionFlashScreen(
                             // #2 (P3): advance is SECONDARY (outlined), never a parallel filled/tonal
                             // primary competing with DONE. #1: 56dp (post-heavy-set motoric degradation),
                             // guarded by the confirm dialog above, haptic on trigger.
-                            OutlinedButton(
+                            IronLogTertiaryButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     showAdvanceConfirm = true
                                 },
-                                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth(),
+                                // 56dp, not the tier's 48dp default: #1 — post-heavy-set motoric
+                                // degradation. Outlined rather than filled so it never competes
+                                // with DONE, which is the #2 (P3) decision this button carries.
+                                height = PrimaryActionHeight,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
@@ -2328,12 +2323,9 @@ fun PostWorkoutSurveyDialog(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("SAVE & FINISH", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            IronLogTertiaryButton(
                 onClick = { showCancelDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SecondaryActionHeight),
-                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) { Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

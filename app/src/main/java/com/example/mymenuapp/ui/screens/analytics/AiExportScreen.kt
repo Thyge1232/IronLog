@@ -94,6 +94,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -344,11 +346,14 @@ fun AiExportScreen(
                     .padding(horizontal = SheetPadding, vertical = 16.dp)
                     .padding(bottom = 24.dp)
             ) {
-                Text(
-                    text = "Full AI Prompt",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                IronLogSheetHeader(onClose = { showFullPrompt = false }) {
+                    Text(
+                        text = "Full AI Prompt",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 SelectionContainer {
                     Text(
@@ -490,11 +495,9 @@ private fun CustomDateRangeSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
+                IronLogTertiaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(SecondaryActionHeight)
+                    modifier = Modifier.weight(1f)
                 ) { Text("CANCEL") }
                 IronLogPrimaryButton(
                     onClick = {
@@ -1211,11 +1214,11 @@ private fun ExportButton(
             Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
     } else {
-        OutlinedButton(
+        IronLogTertiaryButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier.height(PrimaryActionHeight),
-            shape = MaterialTheme.shapes.medium,
+            modifier = modifier,
+            height = PrimaryActionHeight,
             contentPadding = PaddingValues(horizontal = 8.dp),
             border = BorderStroke(1.dp, ControlBorder),
             colors = ButtonDefaults.outlinedButtonColors(
