@@ -119,10 +119,16 @@ fun MuscleTargetEditorSheet(
     }
 
     if (showResetDialog) {
+        // LX21: this action writes currentBaselines back into the steppers — the user's
+        // SAVED values, not the app defaults — and its enabled = isDirty always said so.
+        // The old label "Reset to default" promised getDefaultTarget: with the user's own
+        // data that would be Quads 14 where their deliberate saved value is 10, so a true
+        // to-defaults reset would offer to destroy customisation they made on purpose
+        // (rule 20). The behaviour is right; the words now match it.
         IronLogConfirmDialog(
-            title = "Reset Volume Targets?",
-            body = "This will reset all custom volume targets to their baseline values.",
-            confirmLabel = "RESET",
+            title = "Undo changes?",
+            body = "All targets return to their last saved values.",
+            confirmLabel = "UNDO",
             // The haptic that was here now fires inside IronLogConfirmDialog, for every confirm.
             onConfirm = {
                 MuscleGroup.entries.forEach { muscle ->
@@ -165,7 +171,7 @@ fun MuscleTargetEditorSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)   // #15 bevaret
                     }
                 }
-                TextButton(onClick = { showResetDialog = true }, enabled = isDirty) { Text("Reset to default") }
+                TextButton(onClick = { showResetDialog = true }, enabled = isDirty) { Text("Undo changes") }
             }
             Spacer(Modifier.height(16.dp))
             // MUSCLE LIST (scrollende; weight sikrer plads til footer, heightIn cap'er på store skærme)

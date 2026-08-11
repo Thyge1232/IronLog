@@ -526,7 +526,13 @@ Samme rodårsag som den anden agents dialog-fund (`ui-audit-2.md`, ingen
 `surfaceContainer*`-tokens sat i skemaet), men ark-instansen kan rettes lokalt med én
 linje uden at røre `Theme.kt`.
 
-### LX21 — "Reset to default" nulstiller ikke til default
+### LX21 — "Reset to default" nulstiller ikke til default · RETTET i 2. lag
+
+> Afgørelse: **adfærden var den rigtige, ordene var forkerte.** En ægte reset-til-defaults
+> ville tilbyde at destruere bevidst tilpassede baselines (regel 20: Quads gemt 10 mod
+> default 14). Knappen hedder nu "Undo changes", dialogen "Undo changes? / All targets
+> return to their last saved values." Verificeret på skærmen (`y6`, `y7`) inklusive
+> UNDO-vejen: Chest 8 → 9 → UNDO → 8, arket lukker rent bagefter.
 
 `MuscleTargetEditorSheet.kt:91-93`: knappen skriver `currentBaselines[muscle] ?:
 getDefaultTarget(muscle)` — altså brugerens **gemte** værdier, ikke appens defaults.
@@ -548,15 +554,31 @@ guard (`requestDismiss` → "Discard note?"-dialog, `:928-947`). Og det er dette
 regel 21 handler om — "Save All appeared to work and did not". Et ark med den historik
 bør ikke også kunne miste ændringer på et fejltryk på scrimmen.
 
-### LX23 — BACK lukker ikke copy-arket · VERIFICERET, reproduceret bevidst
+### LX23 — BACK lukker ikke NOGET ark · VERIFICERET, diagnosen indsnævret i 2. lag
 
 Åbn Copy from History, tryk BACK: arket står der stadig. Testet to gange med billede før
-og efter (`t2`/`t3`: `#F7F2FA` på samme koordinat begge gange). Scrim og X virker.
+og efter (`t2`/`t3`). Scrim og X virker.
 
-Det er **ikke** LX2's `BackHandler` — den er `enabled = numpadOpen || anyExpandedOnSettled`,
-og begge er falske på en tom fremtidsside. Mistanken er M3's `ModalBottomSheet`-version
-eller enhedens back-håndtering; kun dette ene ark er testet, så om de andre ark deler
-fejlen er **umålt**.
+**2. lags undersøgelse gjorde fundet større og udelukkede tre forklaringer:**
+
+1. *Ikke* LX2's `BackHandler` — deaktiveret på en tom fremtidsside.
+2. *Ikke* manglende `enableOnBackInvokedCallback` i manifestet. Hypotesen blev testet:
+   linjen blev tilføjet, bygget, installeret — arket ignorerede stadig BACK. Linjen er
+   **fjernet igen**; en adfærdsændring hvis begrundelse er fordampet, skal ikke blive
+   liggende. (LX2 blev regressionstestet under opt-in'en og holdt: numpad-BACK og
+   kort-BACK virkede begge.)
+3. *Ikke* et artefakt af injiceret `KEYCODE_BACK`. Enheden har 3-knaps navigation, og
+   **den fysiske navbar-knap, ramt præcist på glyffen (956, 2350), lukker heller ikke
+   arket** (`y2`→`y4`, headline-ink uændret 7670).
+
+Og det er ikke kun copy-arket: **picker-arket deler fejlen** (testet med navbar-knappen).
+M3 1.4.0's kilde er læst fra Gradle-cachen: arket ER en `ComponentDialog` med egen
+back-dispatcher hvis `handleOnBackPressed` kalder `onDismissRequest` — mekanismen findes,
+men eventet når den aldrig på denne enhed (MIUI). Videre jagt kræver en anden enhed
+eller en M3-version-bisektion; begge er uden for denne omgang.
+
+Praktisk konsekvens indtil da: alle ark forlades kun via scrim, X eller deres knapper.
+LX22's veto beskytter de redigerende ark ad de veje.
 
 ### Rettet efter runden ("1. lag", ejerens ord)
 
