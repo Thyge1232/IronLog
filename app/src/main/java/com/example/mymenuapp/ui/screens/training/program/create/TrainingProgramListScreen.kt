@@ -622,24 +622,14 @@ fun ProgramRow(
             // uændret; den er stadig slip-beskyttelsen.
             if (summary.program.isActive) {
                 IronLogPrimaryButton(
+                    text = "Continue",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onStartWorkout(summary.program.id)
                     },
+                    icon = Icons.Default.PlayArrow,
                     contentPadding = PaddingValues(horizontal = 16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Continue",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                )
                 Spacer(Modifier.width(4.dp))
             } else {
                 // P-03: knappen bærer sit programnavn for TalkBack, så seks ens

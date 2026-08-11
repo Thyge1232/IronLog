@@ -355,6 +355,7 @@ fun CustomProgressionBottomSheet(
                         Text("CANCEL", fontWeight = FontWeight.Bold)
                     }
                     IronLogPrimaryButton(
+                        text = "Apply Strategy",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
@@ -367,9 +368,7 @@ fun CustomProgressionBottomSheet(
                         // shapes.large (12dp), not the 8dp default — kept as it was. Both
                         // sheet APPLY buttons use it; whether that is intended is P4's question.
                         shape = MaterialTheme.shapes.large
-                    ) {
-                        Text("APPLY STRATEGY", fontWeight = FontWeight.Bold)
-                    }
+                    )
                 }
             }
         }

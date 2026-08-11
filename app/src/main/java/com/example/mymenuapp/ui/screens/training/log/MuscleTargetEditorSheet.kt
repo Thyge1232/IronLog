@@ -334,6 +334,7 @@ fun MuscleTargetEditorSheet(
                     Text("Cancel")
                 }
                 IronLogPrimaryButton(
+                    text = "Save All",
                     onClick = {
                         onSaveTargets(targetsState.toMap())
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -341,9 +342,7 @@ fun MuscleTargetEditorSheet(
                     },
                     modifier = Modifier.weight(1f),
                     height = SecondaryActionHeight
-                ) {
-                    Text("Save All")
-                }
+                )
             }
         }
     }

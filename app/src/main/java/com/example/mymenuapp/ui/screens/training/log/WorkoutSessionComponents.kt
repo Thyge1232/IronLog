@@ -1203,6 +1203,7 @@ fun ExerciseNotesSheet(
                         }
                     } else {
                         IronLogPrimaryButton(
+                            text = "Save Note",
                             onClick = {
                                 onSaveNotes(notesText.takeIf { it.isNotBlank() })
                                 onDismiss()
@@ -1210,9 +1211,7 @@ fun ExerciseNotesSheet(
                             enabled = saveEnabled,
                             modifier = Modifier.weight(1f),
                             height = SecondaryActionHeight
-                        ) {
-                            Text("Save Note", fontWeight = FontWeight.Bold)
-                        }
+                        )
                     }
                 }
             } else {
@@ -1412,19 +1411,13 @@ fun EmptyStateLayout(
         }
         Spacer(modifier = Modifier.height(32.dp))
         IronLogPrimaryButton(
+            text = primaryButtonText,
             onClick = onPrimaryClick,
+            icon = Icons.Default.Add,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = primaryButtonText,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        )
         Spacer(modifier = Modifier.height(12.dp))
         IronLogSecondaryButton(
             text = secondaryButton1Text,
@@ -1510,12 +1503,13 @@ fun PostSessionFlashScreen(
                 // rather than a TextButton. Deliberate — this one is forward-going, not
                 // destructive, and it is the action the lifter came to the screen for.
                 IronLogPrimaryButton(
+                    text = "Advance",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         showAdvanceConfirm = false
                         onAdvanceWeek()
                     }
-                ) { Text("ADVANCE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold) }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showAdvanceConfirm = false }) { Text("CANCEL") }
@@ -1544,10 +1538,11 @@ fun PostSessionFlashScreen(
                     // SecondaryActionHeight, not the 56dp default: this sits beside the
                     // EXPORT CSV outlined button above, which is 48dp.
                     IronLogPrimaryButton(
+                        text = "Done",
                         onClick = onDone,
                         modifier = Modifier.weight(1f),
                         height = SecondaryActionHeight
-                    ) { Text("DONE", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp) }
+                    )
                 }
             }
         }
@@ -2279,9 +2274,10 @@ fun PostWorkoutSurveyDialog(
             )
             Spacer(Modifier.height(40.dp))
             IronLogPrimaryButton(
+                text = "Save & Finish",
                 onClick = { onSubmit(sleep, stress, rpe) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("SAVE & FINISH", fontWeight = FontWeight.Bold) }
+            )
             Spacer(Modifier.height(8.dp))
             IronLogTertiaryButton(
                 onClick = { showCancelDialog = true },

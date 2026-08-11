@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import androidx.compose.foundation.lazy.LazyListState
@@ -71,6 +72,58 @@ internal fun IronLogPrimaryButton(
         contentPadding = contentPadding,
         content = content
     )
+}
+
+/**
+ * The text overload: the component owns the label, not just the container.
+ *
+ * The slot variant standardised shape and height and left the label to the call sites, which
+ * promptly invented three styles in one file — labelLarge Bold, titleMedium ExtraBold, and the
+ * M3 default with ExtraBold and hand-rolled letterSpacing. Two primary buttons on two screens
+ * were the same blue box with different type inside. This overload is the convention the caps
+ * labels (DONE, ADVANCE, APPLY BLOCK) were already reaching for, made self-enforcing: uppercase,
+ * labelLarge, Bold, 0.5sp tracking. `uppercase()` lives here so a call site passing "Save All"
+ * and one passing "SAVE ALL" render identically.
+ *
+ * Use the slot variant only when the content genuinely is not a text label — a spinner while
+ * saving, or the AI-export grid's deliberately compact labelMedium pair.
+ */
+@Composable
+internal fun IronLogPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    height: Dp = PrimaryActionHeight,
+    shape: Shape = MaterialTheme.shapes.medium,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding
+) {
+    IronLogPrimaryButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        height = height,
+        shape = shape,
+        colors = colors,
+        contentPadding = contentPadding
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = text.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp
+        )
+    }
 }
 
 /**
@@ -165,10 +218,18 @@ internal fun IronLogSecondaryButton(
             )
             Spacer(Modifier.width(8.dp))
         }
+        // labelLarge, not labelMedium: 12sp JetBrains Mono made these labels wear the same
+        // font as the app's data tags (RPE values, chips), so a secondary ACTION read as a
+        // tag. Actions now speak Inter like the primary tier; the case stays as passed so
+        // the emphasis gap to the uppercase primary survives. The WCAG numbers above were
+        // computed against the 4.5:1 small-text bar at 12sp — at 14sp Bold the bar drops
+        // to 3:1 (large text), so the measured 6.27:1/10.89:1 gain headroom rather than
+        // needing remeasurement.
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp
         )
     }
 }

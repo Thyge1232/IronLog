@@ -500,6 +500,7 @@ private fun CustomDateRangeSheet(
                     modifier = Modifier.weight(1f)
                 ) { Text("CANCEL") }
                 IronLogPrimaryButton(
+                    text = if (rangeValid) "Apply · $dayCount days" else "Apply",
                     onClick = {
                         if (rangeValid && fromLocal != null && toLocal != null) onConfirm(
                             fromLocal,
@@ -509,7 +510,7 @@ private fun CustomDateRangeSheet(
                     enabled = rangeValid,
                     modifier = Modifier.weight(1f),
                     height = SecondaryActionHeight
-                ) { Text(if (rangeValid) "Apply · $dayCount days" else "Apply") }
+                )
             }
         }
     }
@@ -852,13 +853,12 @@ private fun AiExportExercisePickerSheet(
                     .fillMaxWidth()
                     .imePadding()
             ) {
+                val doneCount = uiState.config.strengthTrendExerciseIds.size
                 IronLogPrimaryButton(
+                    text = if (doneCount > 0) "Done · $doneCount" else "Done",
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    val doneCount = uiState.config.strengthTrendExerciseIds.size
-                    Text(if (doneCount > 0) "Done · $doneCount" else "Done")
-                }
+                )
             }
         }
     }
@@ -976,11 +976,10 @@ private fun MetricHelpSheet(onDismiss: () -> Unit) {
                     )
                 }
                 IronLogPrimaryButton(
+                    text = "Close",
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Close", fontWeight = FontWeight.Bold)
-                }
+                )
             }
     }
 }

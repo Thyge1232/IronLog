@@ -256,22 +256,13 @@ private fun SessionRow(
                     // This one carried no height at all and rendered at Material's ~40dp,
                     // below the 48dp floor the rest of the app targets.
                     IronLogPrimaryButton(
+                        text = targetDate?.let {
+                            "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
+                        } ?: "Copy This Workout",
                         onClick = onClick,
+                        icon = Icons.Default.ContentCopy,
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = targetDate?.let {
-                                "COPY TO ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)).uppercase(Locale.ENGLISH)}"
-                            } ?: "COPY THIS WORKOUT",
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    )
                 }
             }
         }

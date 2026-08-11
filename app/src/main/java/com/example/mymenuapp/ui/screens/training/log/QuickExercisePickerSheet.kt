@@ -314,18 +314,14 @@ fun QuickExercisePickerSheet(
             }
             HorizontalDivider()
             IronLogPrimaryButton(
+                text = when {
+                    isSwapMode -> "Swap Exercise"
+                    selectedIds.isEmpty() -> "Select exercises"
+                    else -> "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}"
+                },
                 onClick = onConfirm, enabled = selectedIds.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp)
-            ) {
-                Text(
-                    text = when {
-                        isSwapMode -> "Swap Exercise"
-                        selectedIds.isEmpty() -> "Select exercises"
-                        else -> "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}"
-                    },
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
-                )
-            }
+            )
         }
     }
 }
