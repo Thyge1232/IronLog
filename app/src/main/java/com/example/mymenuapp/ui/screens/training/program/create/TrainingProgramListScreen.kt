@@ -394,17 +394,26 @@ fun TrainingProgramListScreen(
 
                 if (inactivePrograms.isNotEmpty()) {
                     item(key = "section_divider") {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            // FIX-P02-A: dæmpningen ligger EFTER padding, så den
-                            // rammer selve 1dp-linjen og ikke de 8dp tomrum omkring
-                            // den. AC4: scrimmen må ikke skabe synlig banding i
-                            // tomme områder.
-                            modifier = Modifier
-                                .padding(vertical = 8.dp)
-                                .menuScrim(anyMenuOpen)
-                        )
+                        // Var en HorizontalDivider med 8dp luft over og under. Den var
+                        // den ANDEN linje på stedet: IronLogRow tegner selv en 0,5dp
+                        // divider efter hver række (showDivider defaulter til true, og
+                        // ProgramRow sætter den ikke), så det sidste aktive program
+                        // sluttede i én linje, hvorefter denne lagde en til 8dp under.
+                        //
+                        // Dubletten er gammel, men var usynlig: begge linjer målte
+                        // 1,20:1 mod fladen. Da outlineVariant blev rettet til
+                        // DividerHairline (2,53:1 / 2,25:1), blev det ikke kun linjen
+                        // der kom frem, men PARRET. Fundet af brugeren på skærmen samme
+                        // dag.
+                        //
+                        // Sektionsskellet mangler ikke noget uden den: rækken over ender
+                        // i sin egen linje, og INACTIVE-headeren under er en fyldt
+                        // surfaceVariant-flade på mindst 48dp. Tilbage står kun luften,
+                        // som er det eneste af de tre der ikke blev sagt to gange.
+                        //
+                        // Ingen menuScrim: en gennemsigtig Spacer har intet at dæmpe, og
+                        // AC4 forbyder netop dæmpning af tomme områder.
+                        Spacer(Modifier.height(16.dp))
                     }
                     stickyHeader(key = "inactive_header") {
                         // P-05: samme neutralisering som ACTIVE ovenfor.
