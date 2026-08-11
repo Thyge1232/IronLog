@@ -446,7 +446,12 @@ fun ProgramBuilderScreen(
             }
         },
         floatingActionButton = {
-            if (uiState.activeInput == null) {
+            // Hidden while a day is open. Expanded, the screen is a dense table and the FAB
+            // floats over a whole row of it — sets, weight and RPE for one exercise, gone. What
+            // it would save is already being saved: every edit runs through triggerAutoSave, and
+            // BACK flushes anything still inside the debounce window. Collapsing the day brings
+            // it back. The numpad already hid it on the same reasoning.
+            if (uiState.activeInput == null && uiState.expandedDayId == null) {
                 IronLogNeutralExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
@@ -508,9 +513,13 @@ fun ProgramBuilderScreen(
         Box(modifier = Modifier.padding(innerPadding)) {
             val snackbarActive = snackbarHostState.currentSnackbarData != null
 
+            // 104dp reserves room for the FAB. With a day open there is no FAB, and reserving
+            // for it left a blank band under "Add Training Day" the size of a button that
+            // was not there.
             val bottomPadding = when {
                 uiState.activeInput != null -> 220.dp
                 snackbarActive -> 160.dp
+                uiState.expandedDayId != null -> 24.dp
                 else -> 104.dp
             }
 
@@ -718,34 +727,42 @@ fun ProgramBuilderScreen(
                                 // once. A number that is wrong can be seen; a hidden rule that
                                 // is wrong cannot. Touching ± writes the resolved value, so the
                                 // sentinel disappears the first time anyone looks at it.
+                                // The day count moved out of this line and into the stepper, so
+                                // the sentence is short enough to hold one line. It used to carry
+                                // both and break after "+ 3", stranding the word "rest" alone on
+                                // line two.
                                 Text(
-                                    text = "${volumeSummary.trainingDays + volumeSummary.restDays} days · " +
-                                            "${volumeSummary.trainingDays} training + ${volumeSummary.restDays} rest",
+                                    text = "${volumeSummary.trainingDays} training + ${volumeSummary.restDays} rest",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    // Two lines: the stepper takes about a third of the row, and
-                                    // on one line the sentence lost the word "rest" — leaving
-                                    // "5 training + 2", which reads as an unfinished sum.
                                     maxLines = 2
                                 )
                             }
+                            // The stepper shows the ROTATION, not the rest days it writes. One
+                            // more rest day is exactly one more day in the rotation, so the two
+                            // are the same grip — but the bold number beside a title reading
+                            // "Rotation length" used to be 3 while the rotation was 8, and the
+                            // number with the typographic weight is the one that gets read as
+                            // the answer to the title.
                             IconButton(
                                 onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays - 1) },
                                 enabled = volumeSummary.restDays > 0,
                                 modifier = Modifier.size(48.dp)
-                            ) { Icon(Icons.Default.Remove, "Fewer rest days", modifier = Modifier.size(20.dp)) }
+                            ) { Icon(Icons.Default.Remove, "Shorter rotation", modifier = Modifier.size(20.dp)) }
                             Text(
-                                "${volumeSummary.restDays}",
+                                "${volumeSummary.rotationDays}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.width(24.dp),
+                                // Two digits: five training days against the seven-rest ceiling
+                                // reaches twelve.
+                                modifier = Modifier.width(32.dp),
                                 textAlign = TextAlign.Center
                             )
                             IconButton(
                                 onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays + 1) },
                                 enabled = volumeSummary.restDays < 7,
                                 modifier = Modifier.size(48.dp)
-                            ) { Icon(Icons.Default.Add, "More rest days", modifier = Modifier.size(20.dp)) }
+                            ) { Icon(Icons.Default.Add, "Longer rotation", modifier = Modifier.size(20.dp)) }
                         }
 
                         HorizontalDivider(
@@ -781,8 +798,11 @@ fun ProgramBuilderScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
                                 )
+                                // Both facts that matter — the scope and the timing — in a line
+                                // short enough not to break. The longer wording broke after
+                                // "straight" and left "away" alone on the second line.
                                 Text(
-                                    text = "Shared by all programs · saved straight away",
+                                    text = "All programs · saved immediately",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2
@@ -840,6 +860,15 @@ fun ProgramBuilderScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
+                            // The only one of this card's four sheet-opening rows that had no
+                            // navigation affordance at all, so the muscle-by-muscle breakdown
+                            // behind it was invisible. Matches the chevron on Weekly targets.
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -865,7 +894,14 @@ fun ProgramBuilderScreen(
                         // is the one thing on the screen that cannot be inferred from what is
                         // still visible. The Surface carries the band colour for both, so the
                         // rows scrolling underneath do not show through the labels.
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            // Only the expanded day gets the lift, because only it has rows of
+                            // its own passing underneath. Without it the clipped first row read
+                            // as truncated text rather than as content sliding under a header.
+                            // A shadow on every collapsed day head would just be noise.
+                            shadowElevation = if (uiState.expandedDayId == day.id) 3.dp else 0.dp
+                        ) {
                             Column {
                                 ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
                                     val haptic = LocalHapticFeedback.current
