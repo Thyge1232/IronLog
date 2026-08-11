@@ -558,11 +558,37 @@ som commit-beskeden siger, men det bevarer ikke rangordenen mellem tasterne:
 prominens følger containeren og byttes med den. Retningen er derfor
 temaafhængig.
 
-Praktisk betyder det mindre end tallene antyder, fordi **ingen af de to er
-synlige i mørkt tema overhovedet**: 1,51:1 og 1,19:1 ligger begge langt under
-3:1, og `NumpadButton` tegner ingen kant — vægten bæres udelukkende af
-containerfarven. I mørkt tema har højrekolonnen reelt intet hierarki bortset
-fra DONE (4,73:1).
+### Rettelse: min konklusion var forældet inden blækket tørrede
+
+Afsnittet her sagde oprindeligt at omvendingen betød lidt i praksis, fordi
+`NumpadButton` ingen kant tegnede og hverken STEP eller NEXT derfor var synlige
+i mørkt tema. Den præmis var sand da den blev målt og var det ikke en time
+senere: `2342a3f` (LX18) gav tasterne en 1dp `SlateGray` #6B7280-kant, målt til
+4,16:1 lyst og 3,19:1 mørkt. Den anden agent fangede det; jeg havde ikke set
+efter.
+
+Kanten er den **samme** på DIGIT, BACKSPACE, STEP og NEXT — kun DONE har ingen,
+fordi en kontur på et fyldt primary-felt læses som deaktiveret. Den gør hver
+tast perceptibel som kontrol, hvilket er hvad 1.4.11 beder om. Men fire ens
+kanter kan per konstruktion ikke sige hvilken tast der vejer mest. Rangordenen
+bæres stadig af fyldet alene.
+
+Omvendingen betyder derfor **mere** end jeg skrev, ikke mindre. Argumentet var
+"man kan alligevel ikke se dem"; nu kan man se alle fire, og det eneste der
+skiller STEP fra NEXT i mørkt tema er et fyld der peger den forkerte vej —
+STEP 1,51:1 mod NEXT 1,19:1, altså STEP tungest, hvilket er nøjagtig det LX9
+satte sig for at fjerne.
+
+**Hvorfor et bytte aldrig kunne løse det.** De to tokens skifter indbyrdes vægt
+mellem de to schemes. I lyst er `secondaryContainer` #4B5563 den tunge (7,56:1)
+og `primaryContainer` #DBEAFE den lette (1,22:1); i mørkt er `primaryContainer`
+#1E3A5F den tunge (1,51:1) og `secondaryContainer` #1F2937 den lette (1,19:1).
+Uanset hvilken rolle der får hvilket token, bliver rangordenen rigtig i det ene
+tema og forkert i det andet. Det skal løses ved at vælge et andet token til den
+ene rolle, eller ved at sætte rangordenen per tema — ikke ved at bytte om på et
+par der selv bytter om.
+
+Selve numpad'en er den anden agents; jeg retter kun min egen påstand her.
 
 Værd at bemærke i lyst tema: NEXT (7,56:1) er nu tungere end DONE (5,17:1).
 Det er måske det rigtige på logskærmen, hvor NEXT bærer flowet — i builderen,
