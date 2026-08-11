@@ -202,7 +202,13 @@ tirsdags-session — tik, af-tik, og en regenerering af back-off-sæt undervejs.
 rule 20-territorium og blev ikke gjort uspurgt. Dækket af tests; `r2-02-reseed.png`
 bekræfter kun at LX1's frø stadig virker efter omskrivningen (`#2563EB` på sæt 1).
 
-### LX11 — "valgt" og "i dag" skelnes kun af hvilken kant en 3dp-bjælke sidder på
+### LX11 — "valgt" og "i dag" skelnes kun af hvilken kant en 3dp-bjælke sidder på · RETTET
+
+> Ejerens valg: M3's egen grammatik. Valgt = **fyldt** primary-pille bag tallet (hvidt tal),
+> i dag = **omrids**; valgt+i dag = fyldt (fyldet vinder). Bjælkerne er væk, og
+> dagstype-labels (UPPER/LOWER) er afblåede, så blå kun betyder valgt-eller-i-dag —
+> TODAY beholder den, fordi den ER en i-dag-markør. Verificeret på skærmen i begge
+> tilstande: MON-valgt/TUE-i-dag (`h2-strip`) og TUE-valgt+i-dag (`h10-strip`).
 
 Målt på `r2-01-completed.png`, hvor mandag er valgt og tirsdag er i dag:
 
@@ -223,7 +229,12 @@ der selv har en over- og underkant.
 Værst: den **valgte** dag er den hvis indhold fylder skærmen, og dens tal står i samme
 `#111827` som en vilkårlig anden dag. Den er ikke den kraftigste af de to.
 
-### LX12 — på en fuldført session står forudsigelsen over resultatet
+### LX12 — på en fuldført session står forudsigelsen over resultatet · RETTET
+
+> Ejerens valg: byt rollerne. Resultatet (`✓ Top …`) har nu den fremhævede linje,
+> `Next: …` er grå meta. Verificeret på mandagens session — alle seks kort (`h2-th`).
+> Bivirkning fanget undervejs: fremhævelsen bruger TextBlue, så en probe der ledte efter
+> "kun-i-dag-blå" blev ugyldig — skrevet ind i hændelseslisten nedenfor.
 
 `ExerciseGridCard`s `isReadOnly`-gren giver `nextSessionDisplay` pladsen i `RowInstruction`
 (blå, `labelMedium`, Medium) og sessionens eget resultat pladsen i `RowMeta` (grå,
@@ -275,7 +286,13 @@ valgte dag — så mønsteret fandtes allerede i filen.
 til numpadden som vægt og reps, med `+0,5` / `−0,5`. Verificeret (`r3-04`). Fem imports
 blev forældreløse og er fjernet.
 
-### LX14 — delete-mode fjerner de numre man vælger efter, og lader den blå check blive
+### LX14 — delete-mode fjerner de numre man vælger efter, og lader den blå check blive · RETTET
+
+> Ejerens valg: ⊖ flytter til ✓-kolonnen — rækkehandlingens kolonne i alle andre
+> tilstande — sætnumrene bliver stående, fokus-markeringen undertrykkes mens tilstanden
+> er aktiv, og headeren skifter ✓ → ⊖. Ripple og haptik følger med handlingen.
+> Verificeret på skærmen (`h12-grid`): numre 1-2 synlige, røde ⊖ i højre kolonne, ingen
+> blå zone, DONE rød.
 
 To ting i samme tilstand (`r3-01-deletemode.png`):
 

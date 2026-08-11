@@ -1,12 +1,15 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -145,6 +148,15 @@ private fun DateStripItem(
     val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
     val dayNum = date.dayOfMonth.toString()
 
+    // LX11: "selected" and "today" used to differ only by which EDGE a 3dp bar sat on, and
+    // blue meant three things in one 72dp column — the day name on selected, the number on
+    // today, and the bottom label on EVERY day that had one. The selected day, the one whose
+    // content fills the screen, carried the same black number as any other day.
+    //
+    // Now M3's own date-picker grammar: selected = a FILLED pill behind the number, today =
+    // an OUTLINED one. Area against stroke survives a squint where edge-position never did.
+    // The bars are gone, and the day-type labels drop primary so blue only ever means
+    // selected-or-today; TODAY keeps it because it IS a today marker, in the text channel.
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(2.dp),
@@ -153,73 +165,75 @@ private fun DateStripItem(
             .width(width)
             .height(height)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
-            if (isToday && !isSelected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
-
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = dayName.take(3).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.5.sp
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(vertical = 1.dp)
+                    .defaultMinSize(minWidth = 36.dp)
+                    .then(
+                        when {
+                            isSelected -> Modifier.background(
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(50)
+                            )
+                            isToday -> Modifier.border(
+                                1.5.dp,
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(50)
+                            )
+                            else -> Modifier
+                        }
+                    )
+                    .padding(horizontal = 8.dp)
             ) {
-                Text(
-                    text = dayName.take(3).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 0.5.sp
-                )
                 Text(
                     text = dayNum,
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                    color = if (isSelected) MaterialTheme.colorScheme.onSurface
-                    else if (isToday) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        isToday -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     fontWeight = if (isSelected || isToday) FontWeight.Black else FontWeight.Bold,
                     lineHeight = 16.sp
                 )
-                if (dayTypeLabel != null) {
-                    Text(
-                        text = dayTypeLabel.take(5).uppercase(),
-                        style = IronLogLabelMicro,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        fontWeight = FontWeight.Bold,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else if (isToday) {
-                    Text(
-                        text = "TODAY",
-                        style = IronLogLabelMicro,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Text(
-                        text = "—",
-                        style = IronLogLabelMicro,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        maxLines = 1
-                    )
-                }
+            }
+            if (dayTypeLabel != null) {
+                Text(
+                    text = dayTypeLabel.take(5).uppercase(),
+                    style = IronLogLabelMicro,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    fontWeight = FontWeight.Bold,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else if (isToday) {
+                Text(
+                    text = "TODAY",
+                    style = IronLogLabelMicro,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                Text(
+                    text = "—",
+                    style = IronLogLabelMicro,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    maxLines = 1
+                )
             }
         }
     }

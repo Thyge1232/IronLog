@@ -447,12 +447,12 @@ fun ExerciseGridCard(
                         metaTag?.let { RowMeta(" · $it") }
                     }
                     if (isReadOnly) {
-                        if (nextSessionDisplay != null) {
-                            RowInstruction(nextSessionDisplay!!)
-                            item.targetDisplay?.let { RowMeta(it) }
-                        } else {
-                            item.targetDisplay?.let { RowInstruction(it) }
-                        }
+                        // LX12: on a completed session the result IS the content. This used to
+                        // give the emphasized line to "Next: …" and the small grey one to what
+                        // was actually lifted — the forecast louder than the fact, on the one
+                        // screen that exists to show the fact. Roles swapped; both lines stay.
+                        item.targetDisplay?.let { RowInstruction(it) }
+                        nextSessionDisplay?.let { RowMeta(it) }
                     } else {
                         item.targetDisplay?.let { RowInstruction(it) }
                         if (lastSessionDisplay != null) {
@@ -493,7 +493,8 @@ fun ExerciseGridCard(
                         SetGridHeaderLabel("RPE", Modifier.weight(COL_WEIGHT_RPE))
                     }
                     Spacer(Modifier.width(ColumnDividerWidth))
-                    SetGridHeaderLabel("✓", Modifier.width(CheckColumnWidth))
+                    // LX14: kolonnen bærer slet-handlingen i delete-mode, og headeren siger det.
+                    SetGridHeaderLabel(if (isDeleteMode) "⊖" else "✓", Modifier.width(CheckColumnWidth))
                 }
 
                 item.sets.forEach { set ->
@@ -637,7 +638,10 @@ fun UnifiedSetRow(
      * `isReadOnly` here is the call site's `setReadOnly`, which already accounts for the
      * Edit Sets mode, so editing a finished session keeps its marker.
      */
-    val showFocus = isFocused && !isReadOnly
+    // LX14 tilføjede && !isDeleteMode: mens delete-mode er aktiv bærer ✓-kolonnen det røde
+    // ⊖, og en række der samtidig viser den solide blå "log mig"-zone ville tilbyde to
+    // modsatrettede handlinger på samme punkt. Markøren kommer igen når tilstanden lukkes.
+    val showFocus = isFocused && !isReadOnly && !isDeleteMode
     // #6 (owner-spec): PERSISTENT isolation mens rækken er den næste der skal
     // logges — 2s-pulsen er fjernet. K24 0.15 tint + surfaceVariant-container.
     val focusAlpha by animateFloatAsState(
@@ -714,50 +718,24 @@ fun UnifiedSetRow(
                         .alpha(rowAlpha),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // LX14: this cell used to TURN INTO the delete button — the red ⊖ replaced
+                    // the set's number, so while deciding WHICH set to remove the only
+                    // identifier was gone and rows were chosen by position. The number now
+                    // never leaves; the delete action lives in the ✓ column, which is the
+                    // row's action column in every other mode too.
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(COL_WEIGHT_SET)
                             .fillMaxHeight()
-                            .combinedClickable(
-                                enabled = !isReadOnly && isDeleteMode,
-                                interactionSource = remember { MutableInteractionSource() },
-                                // UI2-#4: kun klikbar i delete-mode, så ripplen
-                                // optræder også kun der. Error-farvet, fordi det
-                                // er handlingen den bekræfter.
-                                indication = ripple(
-                                    bounded = true,
-                                    color = MaterialTheme.colorScheme.error
-                                ),
-                                onClick = { onDelete() },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onDelete()
-                                }
-                            )
-                            .semantics {
-                                if (isDeleteMode) {
-                                    role = Role.Button
-                                    contentDescription = "Delete set ${set.setNumber}"
-                                }
-                            }
                     ) {
-                        if (isDeleteMode) {
-                            Icon(
-                                imageVector = Icons.Default.RemoveCircle,
-                                contentDescription = "Delete set",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "${set.setNumber}",
-                                textAlign = TextAlign.Center,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                            )
-                        }
+                        Text(
+                            text = "${set.setNumber}",
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                        )
                     }
                     Spacer(Modifier.width(ColumnDividerWidth))
                     SwipeAdjustCell(
@@ -835,24 +813,47 @@ fun UnifiedSetRow(
                             // ripple i primary forsvinder i den. Der bruges onPrimary,
                             // så alle tre tilstande (completed / focused / idle) har
                             // synlig feedback. Bounded, så den tegner hele 56dp-målet.
+                            // LX14: i delete-mode bekræfter ripplen en sletning — error.
                             indication = ripple(
                                 bounded = true,
-                                color = if (showFocus && !isCompleted)
-                                    MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.primary
+                                color = when {
+                                    isDeleteMode -> MaterialTheme.colorScheme.error
+                                    showFocus && !isCompleted -> MaterialTheme.colorScheme.onPrimary
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
                             ),
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnToggleCompleted(!currentIsCompleted)
+                                if (isDeleteMode) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onDelete()
+                                } else {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnToggleCompleted(!currentIsCompleted)
+                                }
                             }
                         )
                         .semantics {
                             role = Role.Button
-                            contentDescription = if (isCompleted) "Unlog set" else "Log set"
-                            stateDescription = if (isCompleted) "Logged" else "Not logged"
+                            contentDescription = when {
+                                isDeleteMode -> "Delete set ${set.setNumber}"
+                                isCompleted -> "Unlog set"
+                                else -> "Log set"
+                            }
+                            if (!isDeleteMode) {
+                                stateDescription = if (isCompleted) "Logged" else "Not logged"
+                            }
                         }
                 ) {
                     when {
+                        // LX14: mens delete-mode er aktiv er kolonnens handling "slet", og dens
+                        // indhold siger det — også på fuldførte sæt, hvis grønne check vender
+                        // tilbage når tilstanden lukkes.
+                        isDeleteMode -> Icon(
+                            imageVector = Icons.Default.RemoveCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(24.dp)
+                        )
                         isCompleted -> Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = "Logged",
