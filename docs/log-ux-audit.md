@@ -156,7 +156,7 @@ placering, de to rammer, tastvægten). Verificeret på telefonen med `fix-01` �
 | LX6 | `NumpadHeight` eksporteres fra `CustomNumpad` | 264 dp udledt; de 16 dp hedder nu `numpadClearance` |
 | LX7 | Slettet | `restTimerDuration` og `rpePickerSetId` er væk |
 | LX8 | **Ingen ændring** — bevidst og målt (8,7:1) | — |
-| LX9 | STEP og NEXT byttet | `fix-03`: `+2.5`/`−2.5` blege, `NEXT` mørkfyldt, `DONE` blå |
+| LX9 | STEP og NEXT byttet — **senere korrigeret, se nedenfor** | `fix-03`: `+2.5`/`−2.5` blege, `NEXT` mørkfyldt, `DONE` blå |
 
 LX1 kostede syv nye unit-tests (`ComputeToggleMutationTest`, 457 → 464). `firstIncompleteTarget`
 er bevidst IKKE `findNextTarget`: den sidste svarer "hvad kommer efter det sæt der lige blev
@@ -448,6 +448,50 @@ Tredje gang repoet griber `SlateGray` til præcis denne fejl — efter chip-ramm
 progress-badgen. Rammer også builderens numpad, som deler komponenten.
 
 **Ikke rørt:** sætgitteret, som allerede holdt ved 1,30×.
+
+---
+
+# LX9 korrigeret — byttet kunne aldrig have virket
+
+Fundet af den anden agent (`645dedf`, `3160426`), som målte mit bytte i stedet for at tro
+på commit-beskeden. To ting var galt, og jeg havde kun set den ene.
+
+**Præmissen var forkert.** `primaryContainer` og `secondaryContainer` bytter selv indbyrdes
+vægt mellem de to schemes. Målt mod ciffertasten de læses ved siden af:
+
+| | lyst | mørkt |
+|---|---|---|
+| `primaryContainer` | 1,11:1 | 1,40:1 |
+| `secondaryContainer` | 6,87:1 | 1,10:1 |
+
+Uanset hvilken rolle der får hvilket token, bliver rangordenen rigtig ét sted og forkert
+det andet. LX9 var ikke udført forkert — antagelsen om at parret havde en fast retning var
+forkert. Endnu et bytte kunne ikke løse det.
+
+**Og byttet løftede NEXT over DONE.** I lyst tema målte `NEXT` 6,87:1 mod `DONE`s 4,70:1.
+Jeg satte den næstvigtigste tast over den vigtigste. Det havde ingen af os navngivet.
+
+**Rettelsen: degradér STEP i stedet for at forfremme NEXT.** `STEP` flytter til
+`surfaceVariant` sammen med `BACKSPACE` — begge redigerer det tal der skrives, ingen af dem
+er et bestemmelsessted. `NEXT` går tilbage til `primaryContainer`, `DONE` beholder
+`primary`.
+
+| | DONE | NEXT | STEP |
+|---|---|---|---|
+| Lyst | **4,70** | 1,11 | 1,00 |
+| Mørkt | **4,39** | 1,40 | 1,07 |
+
+Det holder, fordi rangordenen nu hviler på **kulør** i stedet for lyshed: `primaryContainer`
+er blåtonet i begge schemes og `surfaceVariant` neutral i begge, mens deres lyshedsforhold
+vender. Rangér efter den kanal der ikke vender.
+
+Synlighed er ikke længere containerens opgave — LX18's kant bærer tastens grænse, så
+containeren skal kun bære vægt. De to rettelser hænger sammen: uden kanten ville de små
+fyldkontraster ovenfor være ubrugelige.
+
+Verificeret på telefonen i begge temaer. Målte fyldfarver:
+lyst `DIGIT #F0F4FE · STEP #F3F4F6 · NEXT #DBEAFE · DONE #2563EB`,
+mørkt `DIGIT #1C212A · STEP #262626 · NEXT #1E3A5F · DONE #3B82F6`.
 
 ## Ændret i denne runde
 

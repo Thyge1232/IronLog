@@ -189,16 +189,33 @@ private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
         NumpadKeyRole.DIGIT -> NumpadKeyColors(scheme.surface, scheme.onSurface, SlateGray)
         NumpadKeyRole.BACKSPACE ->
             NumpadKeyColors(scheme.surfaceVariant, scheme.onSurfaceVariant, SlateGray)
-        // LX9: STEP and NEXT had these two the other way round, so the pad's two heaviest
-        // keys were +2.5 and -2.5 — dark filled slabs louder than the nine digits and louder
-        // than NEXT, which is the key that carries the logging flow forward. The pair is
-        // swapped rather than re-picked, so both container/content combinations keep the
-        // contrast already measured per role in docs/ui-audit-2.md; only which key wears
-        // which has changed.
+        // LX9 read the problem right and fixed it wrong. +2.5/-2.5 really were the pad's
+        // heaviest keys, but the remedy was to SWAP STEP and NEXT's containers, and that
+        // could never have worked: primaryContainer and secondaryContainer trade places
+        // between the two schemes. Measured against the digit key they sit beside —
+        //
+        //              light   dark
+        //   primaryContainer    1.11    1.40
+        //   secondaryContainer  6.87    1.10
+        //
+        // — so whichever role wears which token, the ranking comes out right in one theme
+        // and backwards in the other. The swap also pushed NEXT (6.87:1) above DONE (4.70:1)
+        // in light, putting the second action above the terminal one.
+        //
+        // So demote STEP instead of promoting NEXT. STEP joins BACKSPACE on surfaceVariant:
+        // both edit the value being typed, neither is a destination. NEXT returns to
+        // primaryContainer, DONE keeps primary, and the order holds in both themes —
+        // 4.70 > 1.11 > 1.00 light, 4.39 > 1.40 > 1.07 dark.
+        //
+        // What makes it hold is that the ranking now rests on HUE, not lightness:
+        // primaryContainer is blue-tinted in both schemes and surfaceVariant is neutral in
+        // both, while their lightness relationship inverts. Rank by the channel that does
+        // not flip. Visibility is no longer this token's job either — LX18's border carries
+        // the key's boundary, so the container only has to carry weight.
         NumpadKeyRole.STEP ->
-            NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer, SlateGray)
+            NumpadKeyColors(scheme.surfaceVariant, scheme.onSurfaceVariant, SlateGray)
         NumpadKeyRole.NEXT ->
-            NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer, SlateGray)
+            NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer, SlateGray)
         NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary, null)
     }
 }
