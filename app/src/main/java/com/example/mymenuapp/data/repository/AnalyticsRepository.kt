@@ -54,6 +54,52 @@ enum class StagnationStatus {
     NO_DATA,
     INSUFFICIENT_DATA
 }
+
+/**
+ * Which of the two signals put the verdict where it is.
+ *
+ * The classification combines volume and strength with `||`, so a volume collapse alone reaches
+ * REGRESSING while the strength trend is still climbing. That is a true fact about the block and
+ * a false thing to call "regressing" without saying what regressed — on a real 12-week window
+ * this screen printed "REGRESSING" directly above "+6.2kg". Carrying the trigger lets the coach
+ * text name the signal that actually moved, instead of asserting a strength verdict the kilos
+ * beside it contradict.
+ */
+enum class StagnationTrigger { VOLUME, STRENGTH, BOTH, NONE }
+
+/**
+ * The verdict together with the two figures it was computed from.
+ *
+ * It returns the numbers because throwing them away is what broke the screen: the word came from
+ * these windows, and the kilos printed in the very same sentence came from a *peak* comparison
+ * over different windows. Two statistics, one sentence, and no mechanism forcing them to agree —
+ * so 4 weeks read "PROGRESSING" over "-8.1kg". Anything that shows the verdict must show these
+ * figures and no others.
+ */
+data class StagnationReading(
+    val status: StagnationStatus,
+    /**
+     * Mean daily-top-set e1RM, recent window minus previous, in kg. The same basis as the EMA
+     * trend line and Form Gap — deliberately NOT the peak, which moves on a single heavy single
+     * and calls a block that stopped taking them a regression.
+     */
+    val oneRMChangeKg: Float,
+    /** Weekly-normalised volume, recent vs previous, in percent. */
+    val volumeChangePercent: Float,
+    val trigger: StagnationTrigger,
+    /** False when there is no previous window to compare against, so the caller can show "—". */
+    val hasBaseline: Boolean
+) {
+    companion object {
+        fun insufficient() = StagnationReading(
+            status = StagnationStatus.INSUFFICIENT_DATA,
+            oneRMChangeKg = 0f,
+            volumeChangePercent = 0f,
+            trigger = StagnationTrigger.NONE,
+            hasBaseline = false
+        )
+    }
+}
 @Immutable
 data class MuscleVolumeStats(
     val muscleGroup: MuscleGroup,
@@ -116,6 +162,39 @@ class AnalyticsRepository @Inject constructor(
             volumeSignal > PROGRESSING_VOLUME_THRESHOLD || oneRMChange > PROGRESSING_1RM_THRESHOLD
                 -> StagnationStatus.PROGRESSING
             else -> StagnationStatus.PLATEAU
+        }
+    }
+
+    /**
+     * Which side of the `||` in [evaluateStagnationStatus] actually fired.
+     *
+     * Kept next to the thresholds it re-tests rather than derived at the call site, so the two
+     * cannot drift: a threshold moved here without moving there would leave the coach text
+     * naming a signal that did not fire.
+     */
+    private fun stagnationTrigger(
+        status: StagnationStatus,
+        volumeChange: Float,
+        oneRMChange: Float,
+        expectVolumeDrop: Boolean
+    ): StagnationTrigger {
+        val volumeSignal = if (expectVolumeDrop) 0f else volumeChange
+        val (volumeFired, strengthFired) = when (status) {
+            StagnationStatus.REGRESSING ->
+                (volumeSignal < REGRESSING_VOLUME_THRESHOLD) to (oneRMChange < REGRESSING_1RM_THRESHOLD)
+            StagnationStatus.SLOWING ->
+                (volumeSignal < SLOWING_VOLUME_THRESHOLD) to (oneRMChange < SLOWING_1RM_THRESHOLD)
+            StagnationStatus.PROGRESSING ->
+                (volumeSignal > PROGRESSING_VOLUME_THRESHOLD) to (oneRMChange > PROGRESSING_1RM_THRESHOLD)
+            // A plateau is the absence of both signals, and the two no-data states never got as
+            // far as testing one. None of the three has a trigger to name.
+            else -> false to false
+        }
+        return when {
+            volumeFired && strengthFired -> StagnationTrigger.BOTH
+            volumeFired -> StagnationTrigger.VOLUME
+            strengthFired -> StagnationTrigger.STRENGTH
+            else -> StagnationTrigger.NONE
         }
     }
 
@@ -352,11 +431,17 @@ class AnalyticsRepository @Inject constructor(
     // FATIGUE GUARD
     // ═══════════════════════════════════════════════════════════
 
+    /**
+     * The strength/volume verdict for one exercise, WITH the figures behind it.
+     *
+     * Returns a [StagnationReading] rather than a bare status because the caller has to print
+     * the same numbers this used to compute and discard — see the type's own note.
+     */
     suspend fun detectStagnation(
         exerciseId: Long,
         weeks: Int = 4,
         expectVolumeDrop: Boolean = false
-    ): StagnationStatus {
+    ): StagnationReading {
         val now = LocalDate.now()
         val daysInPeriod = (weeks * 7).coerceAtLeast(14).toLong()
         val recentStart = now.minusDays(daysInPeriod)
@@ -380,14 +465,18 @@ class AnalyticsRepository @Inject constructor(
         // ending on the same date for the other, so a session on the boundary counted twice.
         val recent = points.filter { !it.date.isBefore(recentStart) }
         val older = points.filter { !it.date.isBefore(olderStart) && it.date.isBefore(recentStart) }
-        if (recent.size < 2) return StagnationStatus.INSUFFICIENT_DATA
-        if (older.isEmpty()) return StagnationStatus.INSUFFICIENT_DATA
+        if (recent.size < 2) return StagnationReading.insufficient()
+        if (older.isEmpty()) return StagnationReading.insufficient()
 
         val recentAvg = recent.map { it.raw1RM.toDouble() }.average()
         val olderAvg = older.map { it.raw1RM.toDouble() }.average()
-        if (recentAvg <= 0.0 || olderAvg <= 0.0) return StagnationStatus.INSUFFICIENT_DATA
+        if (recentAvg <= 0.0 || olderAvg <= 0.0) return StagnationReading.insufficient()
 
         val oneRMChange = (((recentAvg - olderAvg) / olderAvg) * 100).toFloat()
+        // The same two averages in kilos. The percent classifies, the kilos are printed, and
+        // deriving both from one pair is the whole point — a sign disagreement between the
+        // verdict and the figure beside it is now arithmetically impossible.
+        val oneRMChangeKg = (recentAvg - olderAvg).toFloat()
 
         val weeksFactor = daysInPeriod / 7.0
         val recentWeeklyVolume = (analyticsDao.getVolumeForExerciseInRange(exerciseId, recentStart, now) ?: 0.0) / weeksFactor
@@ -398,12 +487,19 @@ class AnalyticsRepository @Inject constructor(
         // Real session counts. This used to pass `previousWorkouts = 1` — a literal, invented
         // to slip past the zero-guard inside evaluateStagnationStatus. The guard is now
         // satisfied honestly: `older` is checked non-empty above, so its size is at least 1.
-        return evaluateStagnationStatus(
+        val status = evaluateStagnationStatus(
             volumeChange = volumeChange,
             oneRMChange = oneRMChange,
             currentWorkouts = recent.size,
             previousWorkouts = older.size,
             expectVolumeDrop = expectVolumeDrop
+        )
+        return StagnationReading(
+            status = status,
+            oneRMChangeKg = oneRMChangeKg,
+            volumeChangePercent = volumeChange,
+            trigger = stagnationTrigger(status, volumeChange, oneRMChange, expectVolumeDrop),
+            hasBaseline = true
         )
     }
 

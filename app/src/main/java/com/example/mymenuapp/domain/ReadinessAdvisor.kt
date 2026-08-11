@@ -1,6 +1,7 @@
 package com.example.mymenuapp.domain
 
 import com.example.mymenuapp.data.repository.StagnationStatus
+import com.example.mymenuapp.data.repository.StagnationTrigger
 import java.util.Locale
 
 enum class ReadinessTone { ERROR, WARN, GOOD, NEUTRAL }
@@ -31,6 +32,26 @@ object ReadinessAdvisor {
      * @param fatigueReliable false when too few recent sessions carry an RPE for the gap to mean
      *   anything. An unreliable reading must not be used to talk the lifter OUT of a deload
      *   either — absence of evidence is not evidence of freshness.
+     * @param oneRMChangeKg the change in the 1RM TREND (mean daily top-set e1RM), not in the
+     *   peak. It must come from the same two windows that produced [stagnation], because it is
+     *   printed inside the sentence [stagnation] chose. When the two came from different
+     *   statistics the screen said "PROGRESSING" above "-8.1kg".
+     * @param trigger which signal reached [stagnation]. The classification uses `||`, so volume
+     *   alone can land on REGRESSING while the trend climbs; naming the signal keeps the headline
+     *   from asserting a strength verdict the kilos beside it deny.
+     *
+     * Headlines are budgeted at **35 characters**. The status strip is a single line with
+     * ellipsis, and 35 was measured on a real capture — "REGRESSING — peak down, form intact"
+     * rendered whole at exactly that length. Two strings here used to exceed it and truncated
+     * unseen; check any new one against the budget rather than against how it reads here.
+     *
+     * Details are budgeted at **115 characters**, rendered — values substituted and the fatigue
+     * phrase present, since that is the longest a branch ever gets. The prose box wraps at about
+     * 33 characters per line, so the budget is three or four lines. Four branches were once at
+     * 114, 132, 160 and 172 while the other nine sat between 46 and 105: the same verdict box
+     * asking for two lines of attention in one state and five in another, with no rule saying
+     * which. Under a hard set nobody reads the five. Both budgets are enforced by tests rather
+     * than by judgement, because judgement is what produced the 172.
      */
     fun verdictFor(
         stagnation: StagnationStatus,
@@ -40,7 +61,8 @@ object ReadinessAdvisor {
         oneRMChangeKg: Float,
         weeks: Int,
         fatiguePercent: Float = 0f,
-        fatigueReliable: Boolean = true
+        fatigueReliable: Boolean = true,
+        trigger: StagnationTrigger = StagnationTrigger.NONE
     ): ReadinessVerdict {
         // Corroborated only when the gap is both trustworthy and actually elevated — at least
         // one rep below form. An unreliable gap leaves the fatigue claim unmade rather than
@@ -55,55 +77,92 @@ object ReadinessAdvisor {
         // Only claims fatigue when the gap actually shows it. When the reading is unreliable the
         // phrase is simply absent — the verdict still stands on the 1RM trend, it just stops
         // asserting a cause it cannot see.
-        val fatiguePhrase = if (fatigueCorroborated) " with high fatigue (Form Gap $gap)" else ""
+        // "(Form Gap 7.4%)" shortened to "(7.4%)": the sentence it lands in already begins with
+        // "1RM trend", the tile below is labelled Form Gap, and the phrase pushed its two
+        // branches past the prose budget on its own.
+        val fatiguePhrase = if (fatigueCorroborated) " with high fatigue ($gap)" else ""
         return when (stagnation) {
-            StagnationStatus.PROGRESSING ->
-                if (volumeChange > 10) ReadinessVerdict(
+            StagnationStatus.PROGRESSING -> when {
+                // Volume rose past its threshold and the trend did not. "Block is working" would
+                // claim an output that has not arrived — more work is going in than is coming out.
+                trigger == StagnationTrigger.VOLUME -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.SPEED,
-                    "PROGRESSING — hold the line",
-                    "1RM $kg over ${weeks}w on high volume ($vol). Hold the line."
-                ) else ReadinessVerdict(
+                    "MORE VOLUME — trend flat",
+                    "Volume $vol over ${weeks}w but the 1RM trend is only $kg. More work going in than is coming out."
+                )
+                // Amber is deliberate and was re-confirmed: progress bought with a large volume
+                // increase is worth a warning. The WORD carries the qualification too, because a
+                // caution colour under the bare word "PROGRESSING" made the two disagree.
+                volumeChange > 10 -> ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.SPEED,
+                    "PROGRESSING ON HIGH VOLUME",
+                    "1RM trend $kg over ${weeks}w on high volume ($vol). Hold the line."
+                )
+                else -> ReadinessVerdict(
                     ReadinessTone.GOOD, ReadinessIcon.TREND_UP,
                     "PROGRESSING — block is working",
-                    "1RM $kg over ${weeks}w ($vol volume). Block is working."
+                    "1RM trend $kg over ${weeks}w ($vol volume). Block is working."
                 )
+            }
             StagnationStatus.PLATEAU ->
                 if (isHighVolume) ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.TREND_FLAT,
                     "PLATEAU — hold or adjust",
-                    "1RM flat ($kg) despite $vol volume. Consider a deload."
+                    "1RM trend flat ($kg) despite $vol volume. Consider a deload."
                 ) else ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.TREND_FLAT,
                     "PLATEAU — hold or adjust",
-                    "1RM flat ($kg) over ${weeks}w. Add volume or refine technique."
+                    "1RM trend flat ($kg) over ${weeks}w. Add volume or refine technique."
                 )
-            StagnationStatus.SLOWING ->
-                if (inHighVolumeBlock) ReadinessVerdict(
+            StagnationStatus.SLOWING -> when {
+                // Only volume dipped. "Check sleep / stress" would send the lifter after a
+                // recovery problem the trend says they do not have.
+                trigger == StagnationTrigger.VOLUME -> ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
+                    "VOLUME DOWN — trend intact",
+                    "Volume $vol over ${weeks}w, 1RM trend $kg. Less work, same strength — fine for a taper."
+                )
+                inHighVolumeBlock -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.SPEED,
                     "SLOWING — expected in volume block",
-                    "1RM $kg over ${weeks}w ($vol volume) — slowing is expected in a high-volume block. Hold unless fatigue stays high after a deload."
-                ) else ReadinessVerdict(
+                    "1RM trend $kg over ${weeks}w ($vol volume). Slowing is expected in a volume block — hold."
+                )
+                else -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.SPEED,
                     "SLOWING — check recovery",
-                    "1RM $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
+                    "1RM trend $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
                 )
+            }
             StagnationStatus.REGRESSING -> when {
+                // Volume collapsed; the strength trend did not. This is the case that printed
+                // "REGRESSING" above "+6.2kg" on a real 12-week window. Nothing about strength
+                // regressed, so the headline must not say so — and the fix is a volume decision,
+                // not a deload.
+                trigger == StagnationTrigger.VOLUME -> ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
+                    "VOLUME DOWN — strength holding",
+                    "Volume $vol over ${weeks}w, 1RM trend $kg. A volume drop, not a strength loss — bring the work back."
+                )
                 // The peak fell but day-to-day form is intact. Deloading here costs training
                 // for a problem the lifter does not have.
                 fatigueContradicted -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
-                    "REGRESSING — peak down, form intact",
-                    "1RM $kg over ${weeks}w, but Form Gap is only ${gap} — your working form is holding. Looks like missing peaking rather than fatigue: take a heavier single before deloading."
+                    // "peak down" was left over from when this number was a peak comparison. It
+                    // is the trend now, and the headline has to say which.
+                    "REGRESSING — trend down, form ok",
+                    "1RM trend $kg over ${weeks}w, Form Gap only ${gap}. Missing peaking, not fatigue — try a heavier single."
                 )
                 inHighVolumeBlock -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.SPEED,
-                    "REGRESSING — transient, deload to restore",
-                    "1RM $kg over ${weeks}w${fatiguePhrase} — a transient dip is common late-accumulation. A deload week should restore it."
+                    // Was 41 characters and truncated on device, unseen — see the budget note
+                    // on this function. The deload instruction lives in the prose below.
+                    "REGRESSING — transient dip",
+                    "1RM trend $kg over ${weeks}w${fatiguePhrase}. Transient dip — a deload should restore it."
                 )
                 else -> ReadinessVerdict(
                     ReadinessTone.ERROR, ReadinessIcon.TREND_DOWN,
                     "REGRESSING — deload recommended",
-                    "1RM $kg over ${weeks}w${fatiguePhrase}. Deload recommended."
+                    "1RM trend $kg over ${weeks}w${fatiguePhrase}. Deload recommended."
                 )
             }
             StagnationStatus.NO_DATA, StagnationStatus.INSUFFICIENT_DATA ->

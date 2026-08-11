@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
+import com.example.mymenuapp.ui.theme.SlateGray
 
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
@@ -100,7 +101,15 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = ironLogChipColors(),
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        // The unselected chip's ONLY signifier. It had `outlineVariant`, which measures 1.12:1
+        // against the light background and 1.19:1 against the dark surface — WCAG 1.4.11 asks
+        // 3:1 of a boundary that carries meaning, and this one carries all of it: the label is
+        // legible either way, so the border is the whole of "this is a control you can press".
+        //
+        // SlateGray works in both themes against both the surface a chip can sit on and the
+        // background it can sit on: 4.83:1 / 4.08:1 in light, 3.60:1 / 3.96:1 in dark. One value,
+        // not a per-theme pair, because the failure was symmetrical.
+        border = if (selected) null else BorderStroke(1.dp, SlateGray)
     )
 }
 

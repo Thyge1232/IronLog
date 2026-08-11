@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -307,7 +308,7 @@ class AnalyticsRepositoryTest {
     fun `no sessions at all reports INSUFFICIENT_DATA`() = runTest {
         every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(emptyList())
 
-        assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L))
+        assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L).status)
     }
 
     @Test
@@ -316,7 +317,7 @@ class AnalyticsRepositoryTest {
             listOf(topSet(daysAgo = 3, e1rm = 100.0)) // one recent session, nothing older
         )
 
-        assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L))
+        assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L).status)
     }
 
     @Test
@@ -329,7 +330,7 @@ class AnalyticsRepositoryTest {
             ) // all inside the recent 28-day window
         )
 
-        assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L))
+        assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L).status)
     }
 
     @Test
@@ -346,7 +347,7 @@ class AnalyticsRepositoryTest {
 
         // -10% on the recomputed scale. Every stored estimated1RM above is 0.0, so this can
         // only pass if the repository recomputed.
-        assertEquals(StagnationStatus.REGRESSING, repository.detectStagnation(1L))
+        assertEquals(StagnationStatus.REGRESSING, repository.detectStagnation(1L).status)
     }
 
     @Test
@@ -368,6 +369,85 @@ class AnalyticsRepositoryTest {
         // Recent 94 against older 100 is -6%, past the -5% regression threshold. Were the
         // boundary session double-counted into the older window too, older would be 98 and the
         // change only -4.08% — SLOWING, a materially softer verdict.
-        assertEquals(StagnationStatus.REGRESSING, repository.detectStagnation(1L))
+        assertEquals(StagnationStatus.REGRESSING, repository.detectStagnation(1L).status)
+    }
+
+    // ── the reading carries the numbers the verdict was computed from ──────────────
+    // It used to return the status alone. The screen then printed a kilo figure from a PEAK
+    // comparison over different windows inside the sentence this status chose, and the two
+    // disagreed in sign: "PROGRESSING" above "-8.1kg" on a real four-week window.
+
+    @Test
+    fun `the reading reports the same two averages the verdict used, in kilos`() = runTest {
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(
+                topSet(daysAgo = 3, e1rm = 90.0),    // recent mean 90
+                topSet(daysAgo = 14, e1rm = 90.0),
+                topSet(daysAgo = 35, e1rm = 100.0),  // older mean 100
+                topSet(daysAgo = 45, e1rm = 100.0)
+            )
+        )
+        coEvery { analyticsDao.getVolumeForExerciseInRange(1L, any(), any()) } returns 1000.0
+
+        val reading = repository.detectStagnation(1L)
+
+        // -10 kg, not a percent and not a peak difference.
+        assertEquals(-10.0f, reading.oneRMChangeKg, 0.001f)
+        assertTrue(reading.hasBaseline)
+    }
+
+    @Test
+    fun `a reading without a baseline reports no numbers rather than zeroes it invented`() = runTest {
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(emptyList())
+
+        val reading = repository.detectStagnation(1L)
+
+        assertEquals(StagnationStatus.INSUFFICIENT_DATA, reading.status)
+        assertEquals(StagnationTrigger.NONE, reading.trigger)
+        assertFalse("the caller must be able to show \"—\" instead of +0.0kg", reading.hasBaseline)
+    }
+
+    @Test
+    fun `a regression driven by volume alone is labelled as such`() = runTest {
+        // Strength flat, volume halved. The classification ORs the two, so this reaches
+        // REGRESSING on the volume side — and the coach text must be able to say which.
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(
+                topSet(daysAgo = 3, e1rm = 100.0),
+                topSet(daysAgo = 14, e1rm = 100.0),
+                topSet(daysAgo = 35, e1rm = 100.0),
+                topSet(daysAgo = 45, e1rm = 100.0)
+            )
+        )
+        coEvery { analyticsDao.getVolumeForExerciseInRange(1L, any(), any()) } returnsMany
+                listOf(400.0, 1000.0) // recent window first, then older
+
+        val reading = repository.detectStagnation(1L)
+
+        assertEquals(StagnationStatus.REGRESSING, reading.status)
+        assertEquals(StagnationTrigger.VOLUME, reading.trigger)
+        assertEquals("strength did not move", 0.0f, reading.oneRMChangeKg, 0.001f)
+    }
+
+    @Test
+    fun `a deload's planned volume drop triggers nothing`() = runTest {
+        // expectVolumeDrop neutralises the volume signal, so the same collapse as above must
+        // not fire the volume side — otherwise the app diagnoses a deload as a regression and
+        // prescribes a deload.
+        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+            listOf(
+                topSet(daysAgo = 3, e1rm = 100.0),
+                topSet(daysAgo = 14, e1rm = 100.0),
+                topSet(daysAgo = 35, e1rm = 100.0),
+                topSet(daysAgo = 45, e1rm = 100.0)
+            )
+        )
+        coEvery { analyticsDao.getVolumeForExerciseInRange(1L, any(), any()) } returnsMany
+                listOf(400.0, 1000.0)
+
+        val reading = repository.detectStagnation(1L, expectVolumeDrop = true)
+
+        assertEquals(StagnationTrigger.NONE, reading.trigger)
+        assertEquals(StagnationStatus.PLATEAU, reading.status)
     }
 }

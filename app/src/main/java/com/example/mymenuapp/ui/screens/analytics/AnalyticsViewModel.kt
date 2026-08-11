@@ -11,6 +11,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.StagnationStatus
+import com.example.mymenuapp.data.repository.StagnationTrigger
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.FormGapCalculator
@@ -150,6 +151,13 @@ data class AnalyticsKpiData(
     val baselineWeeks: Int = 0,
     val formGapReliable: Boolean = true,
     val inHighVolumeBlock: Boolean = false,
+    /**
+     * True in a deload block, where a volume drop is the plan rather than a loss. The flag
+     * already existed inside `loadInsights` to keep the verdict from recommending a deload to
+     * someone already deloading; it is carried here so the Vol tile can stop colouring a
+     * planned drop as a warning.
+     */
+    val expectedVolumeDrop: Boolean = false,
     // Change in hard sets between the two compared periods. Same population as the muscle
     // heatmap: AnalyticsDao.highIntensitySets resolves a missing RPE to 8.0 exactly as
     // HardSetConstants.isHardSet does, so the RPE-less imported history counts as trained
@@ -565,8 +573,11 @@ class AnalyticsViewModel @Inject constructor(
                 }
             }.onEach { (all, frequencies) ->
                 val freqMap = frequencies.toMap()
+                // Frequency first so the lifts actually being trained sit at the top, then name,
+                // so the tail of untrained exercises is alphabetical rather than in whatever
+                // order the library query returned.
                 val enriched = all.map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
-                    .sortedByDescending { it.sessionCount }
+                    .sortedWith(compareByDescending<ExerciseOption> { it.sessionCount }.thenBy { it.name })
 
                 val current = _selectedExercise.value
                 val newSelection = current?.takeIf { id -> enriched.any { it.id == id } }
@@ -574,9 +585,14 @@ class AnalyticsViewModel @Inject constructor(
                 if (newSelection != _selectedExercise.value) {
                     _selectedExercise.value = newSelection
                 }
-                val pickerList = enriched.filter { it.sessionCount > 0 || it.id == newSelection }
+                // The whole library, not `filter { sessionCount > 0 }`. Filtering by the selected
+                // period made the count on the row change (26 / 43 / 62) as the period changed,
+                // and — the real cost — it made a lift you trained six weeks ago unselectable on
+                // the 4-week view, with nothing on screen saying why. The sheet marks the ones
+                // with no data in the period instead of hiding them; it has a search field, so
+                // the longer list costs nothing to navigate.
                 _uiState.update {
-                    it.copy(availableExercises = pickerList, selectedExerciseId = newSelection)
+                    it.copy(availableExercises = enriched, selectedExerciseId = newSelection)
                 }
             }.launchIn(viewModelScope)
     }
@@ -714,18 +730,35 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
 
-                val stagnation = exerciseId?.let { id ->
-                    val detected = analyticsRepository.detectStagnation(
+                // ONE reading feeds the word, the prose and the two delta tiles. It used to be
+                // three sources: the word came from detectStagnation (mean e1RM over its own
+                // windows), the kilos from comparison (PEAK e1RM), and the volume percent from a
+                // third computation again — so none of the verdict's inputs was a number the
+                // card displayed. That is how "PROGRESSING" ended up over "-8.1kg".
+                //
+                // The INSUFFICIENT_DATA fallback to comparison.stagnationLevel is gone with it:
+                // it silently switched statistic in exactly the state where the data is thinnest.
+                // A reading without a baseline now shows BASELINE and "—", which is the truth.
+                val reading = exerciseId?.let { id ->
+                    analyticsRepository.detectStagnation(
                         exerciseId = id,
                         weeks = period.weeks,
                         expectVolumeDrop = inDeload
                     )
-                    if (detected != StagnationStatus.INSUFFICIENT_DATA) detected
-                    else comparison.stagnationLevel
-                } ?: StagnationStatus.NO_DATA
+                }
 
-                val isHighVolume = comparison.previousVolume > 0 &&
-                        comparison.currentVolume > (comparison.previousVolume * 1.2)
+                val stagnation = reading?.status ?: StagnationStatus.NO_DATA
+                // With an exercise selected these come from the reading. Without one (an empty
+                // library — nothing else leaves it null) there is no per-exercise reading and the
+                // all-exercise comparison is all there is; the verdict is NO_DATA there anyway.
+                val volumeChange = reading?.volumeChangePercent ?: comparison.volumeChange
+                val oneRMChangeKg = reading?.oneRMChangeKg ?: comparison.oneRMChange.toFloat()
+                val hasBaseline = reading?.hasBaseline ?: comparison.hasPreviousBaseline
+
+                // Was `currentVolume > previousVolume * 1.2` off the raw totals — a fourth
+                // definition of "the volume moved". Same threshold, expressed in the percent the
+                // screen prints, so the flag cannot disagree with the tile that shows it.
+                val isHighVolume = hasBaseline && volumeChange > 20f
                 // R1 SSOT: compute the contextual flag ONCE here and feed both the
                 // coach text and the KPI state. The tile + badge read it back from
                 // kpiData, so the three consumers can no longer disagree on whether
@@ -734,23 +767,27 @@ class AnalyticsViewModel @Inject constructor(
                     _activeBlockType.value == BlockType.ACCUMULATION && isHighVolume
                 val verdict = computeReadinessVerdict(
                     stagnation = stagnation,
-                    volumeChange = comparison.volumeChange,
+                    volumeChange = volumeChange,
                     isHighVolume = isHighVolume,
                     inHighVolumeBlock = inHighVolumeBlock,
-                    oneRMChangeKg = comparison.oneRMChange.toFloat(),
+                    oneRMChangeKg = oneRMChangeKg,
                     weeks = period.weeks,
                     fatiguePercent = fatiguePercent,
-                    fatigueReliable = fatigueReliable
+                    fatigueReliable = fatigueReliable,
+                    trigger = reading?.trigger ?: StagnationTrigger.NONE
                 )
                 _kpiData.update { current ->
                     current.copy(
-                        volumeChangePercent = comparison.volumeChange,
-                        oneRMChangeKg = comparison.oneRMChange,
+                        volumeChangePercent = volumeChange,
+                        oneRMChangeKg = oneRMChangeKg,
                         workoutCount = comparison.currentWorkouts,
                         baselineWeeks = period.weeks,
                         inHighVolumeBlock = inHighVolumeBlock,
+                        // A planned volume drop must not be coloured as a loss. The flag existed
+                        // only inside this function; the tile could not see it.
+                        expectedVolumeDrop = inDeload,
                         intensityChangePercent = comparison.intensityChange,
-                        hasPreviousBaseline = comparison.hasPreviousBaseline
+                        hasPreviousBaseline = hasBaseline
                     )
                 }
 
@@ -782,7 +819,8 @@ class AnalyticsViewModel @Inject constructor(
         oneRMChangeKg: Float,
         weeks: Int,
         fatiguePercent: Float,
-        fatigueReliable: Boolean
+        fatigueReliable: Boolean,
+        trigger: StagnationTrigger
     ): ReadinessVerdict = ReadinessAdvisor.verdictFor(
         stagnation = stagnation,
         volumeChange = volumeChange,
@@ -791,7 +829,8 @@ class AnalyticsViewModel @Inject constructor(
         oneRMChangeKg = oneRMChangeKg,
         weeks = weeks,
         fatiguePercent = fatiguePercent,
-        fatigueReliable = fatigueReliable
+        fatigueReliable = fatigueReliable,
+        trigger = trigger
     )
 
     fun onEvent(event: AnalyticsEvent) {

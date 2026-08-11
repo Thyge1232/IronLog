@@ -92,6 +92,7 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ChartLine
@@ -106,6 +107,7 @@ import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.heatRampColor
 import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.toSignalRole
 import com.example.mymenuapp.ui.theme.SignalOrange
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -202,15 +204,35 @@ fun AnalyticsScreen(
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
 
+    // Hoisted out of the old ScopeCard: the exercise row now lives in the pinned header, so the
+    // sheet it opens has to live at screen level too.
+    var showExercisePicker by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            CompactIndustrialTopBar(
-                title = "ANALYTICS",
-                subtitle = "${selectedExerciseName ?: "All Exercises"} · ${uiState.selectedPeriod.label} · $dateRangeLabel",
-                onBack = onBack,
-            )
+            Column {
+                CompactIndustrialTopBar(
+                    title = "ANALYTICS",
+                    // Was "<exercise> · <period> · <weeks> · <dates>": four chunks in the chrome,
+                    // wrapping to two lines with a lone "11" on the second. Three of the four are
+                    // visible as controls a few dp below — the exercise in the row under this bar,
+                    // the period as a selected chip — so the bar keeps only the one fact that is
+                    // stated nowhere else.
+                    subtitle = dateRangeLabel,
+                    onBack = onBack,
+                )
+                // Pinned rather than scrolled. It is the screen's subject; scrolling it away is
+                // what let the heatmap at the bottom be read without knowing what it was scoped
+                // to. Costs 48dp of viewport permanently and buys back more than that from the
+                // card it replaces.
+                ScopeExerciseRow(
+                    exerciseName = selectedExerciseName,
+                    exerciseCount = uiState.availableExercises.size,
+                    onClick = { showExercisePicker = true }
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -234,34 +256,29 @@ fun AnalyticsScreen(
                     )
                 }
             }
+            // Bare chips, no card. The card around them carried an exercise row (now pinned
+            // above), a divider and 24dp of its own padding for a control that is three chips
+            // wide — 140dp of the first viewport, which ended with the first chart's plot area
+            // entirely below the fold.
             item {
-                ScopeCard(
+                PeriodChipRow(
                     selectedPeriod = uiState.selectedPeriod,
                     onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
-                    exercises = uiState.availableExercises,
-                    selectedId = uiState.selectedExerciseId,
-                    onSelectExercise = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
                 )
             }
-            // The screen silently changes subject halfway down: everything from Coach's Corner
-            // to Volume obeys the exercise + period picker, the heatmap obeys neither. These two
-            // headers make that boundary visible instead of leaving the lifter to infer it from
-            // a card subtitle.
-            item {
-                IronLogGroupHeader(
-                    uppercaseLabel = true,
-                    title = "THIS LIFT · ${selectedExerciseName ?: "ALL EXERCISES"}"
-                )
-            }
+            // The screen changes subject halfway down: everything from Coach's Corner to Volume
+            // obeys the exercise + period picker, the heatmap obeys neither. There used to be a
+            // header on each side of that boundary; the upper one ("THIS LIFT · <name>") is gone
+            // because the pinned row above now states the exercise permanently, and it was the
+            // fourth place on one screen to print the same name. One header, on the edge where
+            // the scope actually changes.
             item {
                 CoachCornerCard(
                     verdict = uiState.readinessVerdict,
                     kpiData = kpiData,
-                    exerciseName = selectedExerciseName,
-                    periodLabel = uiState.selectedPeriod.label,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
@@ -332,6 +349,18 @@ fun AnalyticsScreen(
                 )
             }
         }
+    }
+
+    if (showExercisePicker) {
+        AnalyticsExercisePickerSheet(
+            exercises = uiState.availableExercises,
+            selectedId = uiState.selectedExerciseId,
+            onSelect = {
+                viewModel.onEvent(AnalyticsEvent.SelectExercise(it))
+                showExercisePicker = false
+            },
+            onDismiss = { showExercisePicker = false }
+        )
     }
 }
 
@@ -526,6 +555,20 @@ private fun StrengthCard(
                     )
                 }
             }
+            // Keyed on yStep so the whole host is rebuilt when the step changes.
+            //
+            // Vico places labels at `minY + k * step` (DefaultVerticalAxisItemPlacer, and it only
+            // ever multiplies the requested step by an integer), so every label is round as long
+            // as minY is a multiple of the step — which `AxisScale.snapRange` guarantees. It held
+            // only within one composition. Switching 4 weeks → 3 months moves yStep 2 → 5, and
+            // the host kept the range snapped to the OLD step while the axis already used the new
+            // one: minY 142 with a step of 5 printed 142 · 147 · 152 · 157 · 162. Round spacing,
+            // no round number in sight, and it persisted until something forced a recomposition —
+            // navigating away and back was enough to show the correct 140 · 145 · … · 170.
+            //
+            // Measured on device, not inferred: the log read `yStep=2.0` then `yStep=5.0` across
+            // the switch, with the wrong axis rendered in between.
+            key(yStep) {
             CartesianChartHost(
                 chart = rememberCartesianChart(
                     rememberLineCartesianLayer(
@@ -592,6 +635,7 @@ private fun StrengthCard(
                     .fillMaxWidth()
                     .height(160.dp)
             )
+            }
         }
     }
 }
@@ -694,9 +738,14 @@ private fun FatigueCard(
                 // ~3% of e1RM across the working rep range, so these two lines are literally
                 // "one rep down" and "two reps down". That is the unit a lifter thinks in, and
                 // it turns an abstract percentage into something they can act on.
-                LegendItem(color = ChartLine, text = FORM_GAP_SERIES_LABEL)
-                LegendItem(color = threshold3, text = "3% ≈ 1 rep")
-                LegendItem(color = threshold7, text = "7% ≈ 2 reps")
+                // All three used to take LegendItem's default Dot while the chart drew one solid
+                // line and two dashed ones — the only card in the file whose legend did not
+                // match its own plot. It matters most here: the two thresholds are neighbouring
+                // browns, and in the chart the dash pattern separates them. A dot throws that
+                // channel away and leaves colour alone to carry "one rep down" vs "two".
+                LegendItem(color = ChartLine, text = FORM_GAP_SERIES_LABEL, style = LegendStyle.SolidLine)
+                LegendItem(color = threshold3, text = "3% ≈ 1 rep", style = LegendStyle.DashedLine)
+                LegendItem(color = threshold7, text = "7% ≈ 2 reps", style = LegendStyle.DashedLine)
             }
 // honesty note — same flag source as the gate, so it can never disagree with the KPI tint
             val comp = uiState.formGapRpeCompliance
@@ -1203,15 +1252,31 @@ private fun MuscleHeatmapSection(
                 // Says what the running count means and what it is measured against, because
                 // both changed: the window is the rotation, and the target was scaled onto it.
                 text = buildString {
-                    append("Hard sets so far this rotation, vs your weekly target over ")
-                    append("${rotation.lengthDays} days")
-                    if (rotation.hasPreviousRotation) append(" · ▲▼ = change from last rotation")
-                    if (!rotation.anchored) {
-                        append(" · rotation start unknown, showing a rolling window")
-                    }
+                    append("Hard sets this rotation vs your ${rotation.lengthDays}-day target")
+                    // It follows the rotation and ignores the period picker entirely, so
+                    // switching 4 weeks to 1 year leaves every number here byte for byte
+                    // identical. The group header that used to be the only thing saying so is
+                    // several screens up by the time these rows are read.
+                    append(" — not the selected period")
+                    if (!rotation.anchored) append(", rolling window")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+            // The symbols get their own line. Answering "which window is this?" and "what is
+            // that tick?" by appending both to the same prose made this the densest block on the
+            // screen at four lines. A key is glanced at once; prose is re-read left to right.
+            Text(
+                text = buildString {
+                    // The tick is a shape channel for compliance (see MuscleHeatmapRow) and only
+                    // works if the lifter knows what it is. With every muscle under target it
+                    // sits at the same x on every row and reads as the end of the track.
+                    append("│ target")
+                    if (rotation.hasPreviousRotation) append("   ▲▼ vs last rotation")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             entries.forEach { entry ->
@@ -1259,16 +1324,21 @@ private fun MuscleHeatmapSection(
     }
 }
 
+/**
+ * Colour for a signed KPI figure, decided by the figure.
+ *
+ * It used to be decided by the verdict's [ReadinessTone]: a negative delta only got a warning
+ * colour if the tone was already WARN or ERROR, so with tone GOOD it fell through to NEUTRAL and
+ * a −8.1 kg trend printed in plain onSurface — while the label right beneath it read "▼",
+ * because the ARROW was derived from the number. Label and colour on one tile, disagreeing.
+ *
+ * [higherIsBetter] is why this cannot simply be "negative is bad": a planned volume drop in a
+ * deload is not a loss, and the Form Gap tile (which keeps its own thresholds) counts upward
+ * toward worse.
+ */
 @Composable
-private fun kpiDeltaColor(delta: Float, tone: ReadinessTone): Color {
-    // A third role-resolver, written before there was a shared one. The decision it makes is
-    // the interesting part; the colours now come from the same place as everywhere else.
-    val role = when {
-        delta > 0f && tone != ReadinessTone.ERROR -> SignalRole.SUCCESS
-        delta < 0f && tone == ReadinessTone.ERROR -> SignalRole.DANGER
-        delta < 0f && tone == ReadinessTone.WARN -> SignalRole.WARNING
-        else -> SignalRole.NEUTRAL
-    }
+private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
+    val role = signalRoleForDelta(delta.toDouble(), higherIsBetter)
     // Deliberate exception: an unsignalled KPI value keeps full-strength onSurface rather than
     // the palette's dimmer neutral. This is the tile's headline number, and legibility of a
     // figure the lifter reads first outranks palette purity.
@@ -1279,8 +1349,6 @@ private fun kpiDeltaColor(delta: Float, tone: ReadinessTone): Color {
 private fun CoachCornerCard(
     verdict: ReadinessVerdict,
     kpiData: AnalyticsKpiData,
-    exerciseName: String? = null,
-    periodLabel: String,
     modifier: Modifier = Modifier
 ) {
     // The verdict's tone is the domain's name for the same idea the theme calls a role. Mapping
@@ -1304,11 +1372,19 @@ private fun CoachCornerCard(
     val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
     // Threshold interpolated, not spelled out — the string used to hardcode "7%" beside a
     // constant that could move without it.
+    // 28 characters at a 7% threshold. The strip is one line with ellipsis and its budget is
+    // ~35 (measured — see ReadinessAdvisor.verdictFor); "— monitor recovery" put this at 37 and
+    // it truncated on device without anyone seeing it, because this state was never captured.
     val stripText = if (highFatigue) {
-        "HIGH FATIGUE (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — monitor recovery"
+        "HIGH FATIGUE (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — recover"
     } else verdict.headline
 
-    val oneRmColor = kpiDeltaColor(kpiData.oneRMChangeKg, verdict.tone)
+    // In a deload the volume drop is the plan, so the tile carries no signal either way — the
+    // same neutralisation the verdict applies, and for the same reason it is spelled out there:
+    // it must not read as progress any more than as a loss.
+    val volColor = if (kpiData.expectedVolumeDrop) MaterialTheme.colorScheme.onSurface
+    else kpiDeltaColor(kpiData.volumeChangePercent)
+    val oneRmColor = kpiDeltaColor(kpiData.oneRMChangeKg)
     // "—" rather than "+0.0%" when there is no previous period. A zero delta and an absent
     // comparison are different facts, and the tiles rendered them identically.
     val volText = remember(kpiData) {
@@ -1332,60 +1408,47 @@ private fun CoachCornerCard(
     // The exercise name was an eyebrow ABOVE the heading; it now sits below it, because the
     // shared card puts its title first. Card name, then subject — which is also the order the
     // rest of the app reads in.
-    AnalyticsCard(
-        modifier = modifier,
-        title = "Coach's Corner",
-        trailing = {
-            Text(
-                periodLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    ) {
+    // No exercise eyebrow and no period label any more. Both were right when the scope lived in
+    // a card that scrolled away — the lifter needed to know what the verdict was about. The scope
+    // row is pinned under the top bar now and the selected period chip is a few dp above, so the
+    // card was repeating two things that cannot leave the screen. Removing the earlier duplicates
+    // is what made these two duplicates.
+    AnalyticsCard(modifier = modifier, title = "Coach's Corner") {
         Column {
-            if (!exerciseName.isNullOrBlank()) {
-                Text(
-                    text = exerciseName,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-            // ── STATUS STRIP (folded ReadinessSynthesisBadge) ──
+            // ── VERDICT BLOCK ──
+            // One box, not two. There used to be a status strip and a prose box stacked with an
+            // 8dp gap, in the same tint, carrying the same icon at 20dp and 28dp, and ending in
+            // the same sentence — "PROGRESSING — block is working" directly above "… Block is
+            // working." The tint measures 1.10:1 against the card in light, so the pair did not
+            // read as two boxes anyway; it read as one green block wearing two arrows, and the
+            // repetition cost the headline the emphasis it was there to have.
+            //
+            // The tint stays the verdict's, EXCEPT when high fatigue overrides the headline —
+            // then the whole block takes the fatigue colour, because a box coloured for one
+            // verdict with a headline about another is the same fault one level down.
             Surface(shape = MaterialTheme.shapes.small, color = stripTint.copy(alpha = 0.12f)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(stripIcon, contentDescription = null, tint = stripFg, modifier = Modifier.size(20.dp))
-                    Text(
-                        text = stripText,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = stripFg,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            // ── PROSE BOX (the coach explanation; same verdict tint/icon as strip) ──
-            Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.12f)) {
-                Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(verdictIcon, contentDescription = null, tint = onTint, modifier = Modifier.size(28.dp))
-                    Text(
-                        text = verdict.detail,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Icon(stripIcon, contentDescription = null, tint = stripFg, modifier = Modifier.size(28.dp))
+                    Column {
+                        Text(
+                            text = stripText,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = stripFg,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = verdict.detail,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
             // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
@@ -1406,13 +1469,19 @@ private fun CoachCornerCard(
 
                 value = volText,
                 sublabel = baseLabel,
-                color = kpiDeltaColor(kpiData.volumeChangePercent, verdict.tone)
+                color = volColor
                 )
                 KpiTile(
+                    // "Trend", not "1RM". The figure is the change in the mean daily top-set
+                    // e1RM — the same series the Strength card plots as "EMA Trend" — not the
+                    // change in your best. Labelling a trend delta "1RM" is what let the number
+                    // and the verdict be read as the same claim while they were computed from
+                    // different statistics. Your actual best is two cards down, as
+                    // "x kg from PR · <PR>".
                     label = when {
-                        kpiData.oneRMChangeKg > 0 -> "1RM ▲"
-                        kpiData.oneRMChangeKg < 0 -> "1RM ▼"
-                        else -> "1RM Δ"
+                        kpiData.oneRMChangeKg > 0 -> "Trend ▲"
+                        kpiData.oneRMChangeKg < 0 -> "Trend ▼"
+                        else -> "Trend Δ"
                     },
                     value = oneRMText,
                     sublabel = baseLabel,
@@ -1443,18 +1512,73 @@ private fun CoachCornerCard(
 }
 
 
+/**
+ * The screen's subject, pinned under the top bar.
+ *
+ * Half of the old ScopeCard. It sits in the Scaffold's header rather than in the scrolling list
+ * because it names what every card above the WHOLE BODY divider is about — and the lifter reads
+ * those cards after scrolling, at which point the old card was long gone. The other half, the
+ * period chips, is [PeriodChipRow].
+ */
 @Composable
-private fun ScopeCard(
-    selectedPeriod: ChartPeriod,
-    onSelectPeriod: (ChartPeriod) -> Unit,
-    exercises: List<ExerciseOption>,
-    selectedId: Long?,
-    onSelectExercise: (Long) -> Unit,
+private fun ScopeExerciseRow(
+    exerciseName: String?,
+    exerciseCount: Int,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
+        Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SecondaryActionHeight)
+                .clickable(onClick = onClick)
+                .padding(horizontal = ScreenPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = exerciseName ?: "Select exercise",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (exerciseName == null) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                // "26 exercises" changed to 43 and then 62 as the period changed, because the
+                // list was filtered by it — a count that looked like a property of the library
+                // and moved for reasons nothing on screen explained. The list is the whole
+                // library now, so the number is stable and means what it says.
+                text = "$exerciseCount exercises",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = "Change exercise",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp).size(18.dp)
+            )
+        }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        }
+    }
+}
 
-    var showPicker by rememberSaveable { mutableStateOf(false) }
-    val selected = exercises.find { it.id == selectedId }
+/** The other half of the old ScopeCard: three chips, no card around them. */
+@Composable
+private fun PeriodChipRow(
+    selectedPeriod: ChartPeriod,
+    onSelectPeriod: (ChartPeriod) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val periods = remember {
         listOf(
             ChartPeriod.LAST_4_WEEKS to "4 weeks",
@@ -1462,69 +1586,17 @@ private fun ScopeCard(
             ChartPeriod.LAST_YEAR to "1 year"
         )
     }
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, CardHairline),
-        modifier = modifier.fillMaxWidth()
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight)
-                    .clickable { showPicker = true },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = selected?.name ?: "Select exercise",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${exercises.size} exercises",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Change exercise",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp).size(18.dp)
-                )
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                periods.forEach { (period, label) ->
-                    IronLogFilterChip(
-                        selected = selectedPeriod == period,
-                        onClick = { onSelectPeriod(period) },
-                        label = { Text(label) }
-                    )
-                }
-            }
+        periods.forEach { (period, label) ->
+            IronLogFilterChip(
+                selected = selectedPeriod == period,
+                onClick = { onSelectPeriod(period) },
+                label = { Text(label) }
+            )
         }
-    }
-    if (showPicker) {
-        AnalyticsExercisePickerSheet(
-            exercises = exercises,
-            selectedId = selectedId,
-            onSelect = { id -> onSelectExercise(id); showPicker = false },
-            onDismiss = { showPicker = false }
-        )
     }
 }
 
@@ -1555,10 +1627,10 @@ private fun AnalyticsExercisePickerSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            // The shared sheet header, like the other three sheets in the app. This one had a
+            // bare title row and no close control — the only way out was the scrim or a back
+            // gesture. It is the same kind of picker as the library's, which does use it.
+            IronLogSheetHeader(onClose = onDismiss) {
                 Text(
                     "Select Exercise",
                     style = MaterialTheme.typography.titleMedium,
@@ -1566,7 +1638,10 @@ private fun AnalyticsExercisePickerSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    "${exercises.size} exercises",
+                    // Trained-in-period out of the whole library, rather than a bare count of a
+                    // silently period-filtered list. Both numbers are now on screen, so neither
+                    // can be mistaken for the other.
+                    "${exercises.count { it.sessionCount > 0 }}/${exercises.size} with data",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1597,7 +1672,9 @@ private fun AnalyticsExercisePickerSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (searchQuery.isBlank()) "No exercises logged in this period" else "No match for \"$searchQuery\"",
+                        // The list is the whole library now, so an empty one means the library is
+                        // empty — not that nothing was trained in the selected period.
+                        text = if (searchQuery.isBlank()) "No exercises in your library yet" else "No match for \"$searchQuery\"",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1607,9 +1684,12 @@ private fun AnalyticsExercisePickerSheet(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .heightIn(max = 400.dp)
+                    // The 400dp cap was sized for a list the period filter kept at 26 or fewer.
+                    // Showing the whole library tripled it to 68, and a 400dp window over 34 rows
+                    // is a keyhole. `weight(1f)` lets the grid take the sheet's remaining height
+                    // instead — the sheet is already `skipPartiallyExpanded`, so that height is
+                    // the full screen minus the header and search field.
+                    modifier = Modifier.weight(1f)
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id == selectedId
@@ -1691,6 +1771,17 @@ private fun AnalyticsExercisePickerSheet(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                    } else {
+                                        // These used to be missing from the list entirely. Saying
+                                        // "the charts will be empty" is a different message from
+                                        // "this exercise does not exist", and only one of them
+                                        // was true.
+                                        Text(
+                                            text = "no data",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }
