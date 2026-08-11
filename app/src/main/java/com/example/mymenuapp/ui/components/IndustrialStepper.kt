@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -57,36 +60,46 @@ internal fun IndustrialStepperCard(
         border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
+        // Label on its own line, then the controls centred beneath it. The first attempt put
+        // all three on ONE line, which reads better at full width and breaks at half: two of the
+        // three call sites are the Reps/Backoffs pair sitting side by side in
+        // CustomProgressionBottomSheet, where the label got whatever survived 48 + 36 + 48dp and
+        // wrapped to "Rep / s" and "Bac / kof / fs". Stacking was never the problem with the old
+        // card — the two filled half-width slabs were, and those are what is actually gone.
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                value,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 IndustrialStepperButton(
                     Icons.Default.Remove, onDecrease,
-                    Modifier.weight(1f), decreaseEnabled, repeatable
+                    Modifier, decreaseEnabled, repeatable
+                )
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    textAlign = TextAlign.Center,
+                    // Fixed so the value cannot shift the buttons as it gains a digit.
+                    modifier = Modifier.width(40.dp)
                 )
                 IndustrialStepperButton(
                     Icons.Default.Add, onIncrease,
-                    Modifier.weight(1f), increaseEnabled, repeatable
+                    Modifier, increaseEnabled, repeatable
                 )
             }
         }
@@ -101,16 +114,19 @@ private fun IndustrialStepperButton(
     enabled: Boolean = true,
     repeatable: Boolean = false
 ) {
-    val containerColor = if (enabled) MaterialTheme.colorScheme.secondaryContainer
-    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f)
-    val tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-    else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
+    // Unfilled. The filled slab was what made this control shout, but the slab was also what
+    // gave it width: it used to arrive carrying weight(1f) from a full-width Row. Dropping the
+    // fill without restoring a width left a 24dp icon as the whole target. size(48.dp), not
+    // height(48.dp) — the visual is what shrinks here, not the thing the thumb has to hit.
+    val containerColor = Color.Transparent
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     if (repeatable) {
         RepeatablePressBox(
             onStep = onClick,
             enabled = enabled,
             modifier = modifier
-                .height(48.dp)
+                .size(48.dp)
                 .background(containerColor, MaterialTheme.shapes.medium)
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
@@ -121,7 +137,7 @@ private fun IndustrialStepperButton(
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
-            modifier = modifier.height(48.dp)
+            modifier = modifier.size(48.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))

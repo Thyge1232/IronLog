@@ -803,7 +803,7 @@ fun ProgramBuilderScreen(
                                 // "straight" and left "away" alone on the second line.
                                 Text(
                                     text = "All programs · saved immediately",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2
                                 )
@@ -1674,7 +1674,7 @@ private fun BackoffSetsInfoDialog(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Sets counts top sets only — this plans ${backoffs.size + 1} in total.",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1955,7 +1955,7 @@ private fun StrategyRow(
             )
             Text(
                 description,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = descColor,
                 modifier = Modifier.padding(top = 2.dp)
             )
@@ -2112,7 +2112,7 @@ fun ProgramPeriodizationSheet(
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 "Progression is set per exercise, in its row menu.",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(24.dp))
@@ -2145,7 +2145,7 @@ fun ProgramPeriodizationSheet(
                     )
                     Text(
                         text = "100% = standard block volume",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                     )

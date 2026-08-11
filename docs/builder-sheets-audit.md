@@ -197,7 +197,84 @@ trykket ét trin op — det viser B1, B2 og B3 på én gang.
 *Lukkes af:* screenshots af Progression Strategy og Custom Progression, begge
 temaer for punkt 7 og 8.
 
-### Pulje 3 — kræver en beslutning, ikke en rettelse
+### Pulje 2 — resultat
+
+To rettelser, tre punkter der opløste sig ved at læse koden eller ved at måle.
+Fundraten i denne pulje var altså 2/5, og det er værd at bemærke hvorfor: fire af
+de fem kom fra at læse et screenshot. Symptomet var i alle tilfælde ægte —
+mekanismen bag var gættet.
+
+**Rettet**
+
+- **Punkt 5 — titlen scroller væk.** Reel i `CustomProgressionBottomSheet`, hvor
+  "Custom Progression" og øvelsesnavnet lå inde i den scrollende `Column`.
+  Flyttet udenfor. Ikke synlig på denne telefon ved normal skriftstørrelse, hvor
+  arket passer — den viser sig først når typen vokser eller skærmen er mindre,
+  hvilket er præcis når det betyder noget at vide hvilken øvelse man omskriver.
+  Moot i `ProgramPeriodizationSheet`, som efter B4 slet ikke scroller længere.
+- **Punkt 7 — rigtige kilo i `Strategy Preview`.** Backoff-rækken skrev
+  "−15% load". Procenten står allerede på den valgte chip få rækker længere oppe,
+  så det felt brugte sin ene plads på at gentage noget. Nu
+  `≈ 116,9 kg`, regnet af `ProgressionEngine.calculatePreviewBackoffs` — samme
+  kald som `BackoffSetsInfoDialog`, så forhåndsvisningen ikke kan drive fra det
+  sessionen bygger. Falder tilbage til procenten når der ingen topvægt er, for så
+  har motoren intet at skalere fra.
+
+**Ikke rettet — og hvorfor**
+
+- **Punkt 6 — chips klippet i begge ender.** Ikke en fejl. Rækken *centrerer*
+  bevidst den valgte chip via en `LaunchedEffect` med `scrollTo`, og den har
+  fade-kanter som affordance. Den halve chip til venstre er den mekanisme i
+  arbejde. Samme fejltype som B2: jeg læste et symptom og gættede årsagen.
+- **Punkt 8 — den markerede rækkes hierarki.** Målt frem for skrevet.
+  `onPrimaryContainer` ved alpha 0,75 over `primaryContainer` giver **3,48:1 i
+  lyst** og 5,33:1 i mørkt. Under 4,5:1 for tekst i det ene tema — rettelsen
+  ville selv have været en fejl der kun findes i ét tema. M3 har ingen
+  `onPrimaryContainerVariant`, og hierarkiet overlever i forvejen via størrelse
+  (`bodyLarge` mod `labelSmall`) og vægt (Bold mod Medium). Står som den er.
+- **Punkt 9 — "2 backoffs at −15%".** Sand. `createHitStandardJson` sætter
+  `targetRpe = 9.0f`, `backoffSetCount = 2`, `backoffPercentage = 0.85f`.
+  `createStraightSetsJson` matcher tilsvarende sin egen beskrivelse
+  (`backoffSetCount = 0`, RPE fra cellen). Intet at rette.
+
+### Pulje 3 — resultat
+
+Alle tre valgt af brugeren. To blev billigere end planen antog, én krævede ingen
+kode, og to selvforskyldte fejl undervejs er værd at have på skrift.
+
+- **B5** — `bodySmall` var slet ikke defineret i `Theme.kt`, så ni kaldsteder
+  rendererede i M3's egen default-familie: hverken Inter eller JetBrains Mono.
+  Det var også *hvorfor* prosa blev ved med at ende i talfonten — under
+  `bodyMedium` fandtes ingen proportional stil, så valget stod mellem 14sp Inter
+  og 11sp mono. Nu defineret som Inter 12sp. Fem prosasteder flyttet over i
+  builderen og dens ark; tallene bliver hvor de er.
+- **B6** — ingen kodeændring. Reglen "skriver arket noget der er svært at få
+  tilbage, har det et fodfelt" var **allerede overholdt**: Edit Training Block
+  omskriver hver Block Sync-øvelse, Custom Progression omskriver håndindstillede
+  værdier, og Progression Strategy skriver kun ting der kan genskabes ved at
+  vælge presettet igen — dens ene uigenkaldelige tilfælde, at forlade CUSTOM, er
+  vogtet af overskrivnings-dialogen. Reglen var fulgt, den var aldrig formuleret.
+- **B7** — `IndustrialStepperCard` bruges kun tre steder, alle i mine to ark, så
+  idiomet er rettet i komponenten frem for på kaldstederne.
+
+**To fejl jeg selv indførte, begge af samme slags.**
+
+Først fjernede jeg de fyldte plader fra ±-knapperne uden at bemærke at fyldet
+var det der gav dem bredde: de ankom med `weight(1f)` fra en fuldbredde-række, og
+uden begge dele krympede trykfeltet til ikonets 24dp. Kommentaren jeg skrev
+samtidig påstod at trykfeltet var uændret. Rettet til `size(48.dp)`.
+
+Dernæst lagde jeg etiket, værdi og knapper på én linje, hvilket læser fint i
+fuld bredde og brækker i halv: to af de tre kaldsteder er Reps/Backoffs-parret
+der står side om side, hvor etiketten fik det der overlevede 48 + 36 + 48dp og
+blev til "Rep / s" og "Bac / kof / fs". Set på brugerens screenshot. Etiketten
+har nu sin egen linje.
+
+Begge gange fjernede jeg noget uden at spørge hvad det ellers bar, og begge gange
+generaliserede jeg fra ét kaldsted til tre. Det er samme fejl som B2 og punkt 6,
+bare med mig i rollen som den der laver symptomet i stedet for den der læser det.
+
+### Pulje 3 — beslutningerne der blev truffet
 
 10. **B5** — de to veje ovenfor. Fælles med den anden agent, da `labelSmall`
     bruges i hele appen.

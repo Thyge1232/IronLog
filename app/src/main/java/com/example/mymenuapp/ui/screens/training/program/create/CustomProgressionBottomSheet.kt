@@ -28,6 +28,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.ui.components.formatWeight
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -141,14 +143,12 @@ fun CustomProgressionBottomSheet(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = SheetPadding, vertical = 16.dp)
-            ) {
-                // ── HEADER ──
+            // ── HEADER ── outside the scrolling Column, so the sheet keeps its name and the
+            // exercise it is editing while you work down it. Both fit on this device at a normal
+            // type scale, which is exactly why this was easy to miss: the sheet only scrolls once
+            // the type grows or the screen shrinks, and that is when knowing which exercise you
+            // are rewriting matters most.
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 16.dp)) {
                 Text(
                     "Custom Progression",
                     style = MaterialTheme.typography.headlineSmall,
@@ -163,7 +163,15 @@ fun CustomProgressionBottomSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp)
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SheetPadding)
+                    .padding(bottom = 16.dp)
+            ) {
                 IndustrialSectionCard {
                     Text(
                         "Target RPE",
@@ -297,10 +305,29 @@ fun CustomProgressionBottomSheet(
                                 modifier = Modifier.padding(vertical = 8.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                             )
+                            // The percentage lives on the selected Backoff Intensity chip a few
+                            // rows up, so repeating it here spent the one slot that could carry
+                            // something the sheet does not already say. The kilos come from
+                            // ProgressionEngine, the same call BackoffSetsInfoDialog uses, so the
+                            // number previewed here cannot drift from the one the session builds.
+                            // Falls back to the percentage when no top weight is set yet, because
+                            // then the engine has nothing to scale from.
+                            val backoffDetail = remember(slot.weight, strategy) {
+                                val top = slot.weight.toDoubleOrNull()
+                                val previewed = if (top != null && top > 0.0) {
+                                    ProgressionEngine.calculatePreviewBackoffs(
+                                        topWeight = top,
+                                        topRpe = strategy.targetRpe,
+                                        strategy = strategy
+                                    ).firstOrNull()
+                                } else null
+                                previewed?.let { "≈ ${formatWeight(it.weight)} kg" }
+                                    ?: "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load"
+                            }
                             PreviewRow(
                                 label = "Backoffs",
                                 volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
-                                detail = "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load",
+                                detail = backoffDetail,
                                 isPrimary = false
                             )
                         }

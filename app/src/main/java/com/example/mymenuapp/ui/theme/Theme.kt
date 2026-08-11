@@ -209,6 +209,17 @@ private val IronLogTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
+    // The missing rung: below bodyMedium there was no proportional style at all, so short prose
+    // had a choice between 14sp Inter and 11sp JetBrains Mono, and kept picking the mono. Nine
+    // call sites already asked for bodySmall and got M3's own default family — neither Inter nor
+    // JetBrains Mono — because nothing here defined it. Six of them change font as a result of
+    // this line; the three that pass fontFamily = DataFontFamily explicitly are unaffected.
+    bodySmall = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
     labelLarge = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
