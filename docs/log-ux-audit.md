@@ -253,6 +253,80 @@ tre forskellige data der fortjener tre forskellige sætninger. Ikke et fund.
 af syv. Mønsteret holder: en runde der retter ni ting skal efterfølges af en runde der
 kigger på de ni.
 
+---
+
+# Runde 3
+
+Samme dag. Dækker de interaktive tilstande der kræver et tryk for at nås — delete-mode og
+RPE-pickeren — plus endnu et gennemsyn af hvad de to foregående runder har skabt.
+
+Nye kilder: `r3-01-deletemode.png`, `r3-02-rpepicker.png`, `r3-03-sat.png`,
+`r3-04-rpe-numpad.png`, `r3-05-final.png`.
+
+### LX13 — RPE-pickeren åbnede med sin egen valgte værdi klippet af · FJERNET
+
+Rækken har ni chips (6 … 10) i en `horizontalScroll` og åbner altid på position 0. Med
+8,5 valgt lå den valgte chip halvt uden for højre skærmkant, og 9 / 9,5 / 10 helt udenfor.
+`DateStrip` gør det rigtige et par hundrede linjer væk — `animateScrollToItem` til den
+valgte dag — så mønsteret fandtes allerede i filen.
+
+**Fjernet helt** efter ejerens beslutning midt i runden: det var en anden måde at indtaste
+ét af rækkens tre tal på, og numpadden stepper allerede RPE i halve. RPE-cellen router nu
+til numpadden som vægt og reps, med `+0,5` / `−0,5`. Verificeret (`r3-04`). Fem imports
+blev forældreløse og er fjernet.
+
+### LX14 — delete-mode fjerner de numre man vælger efter, og lader den blå check blive
+
+To ting i samme tilstand (`r3-01-deletemode.png`):
+
+1. SET-kolonnen erstatter sættets **nummer** med et rødt ⊖. Mens man beslutter *hvilket*
+   sæt der skal slettes, er den eneste identifikator væk — man vælger på position. To
+   rækker der begge siger `3` reps er ikke til at skelne på andet end rækkefølge.
+2. Den fokuserede række beholder sin **fyldte blå check** samtidig med at den har fået et
+   rødt ⊖. Én række tilbyder to modsatrettede handlinger på samme tid: "log det her" og
+   "slet det her".
+
+Der er fortryd på sletningen (`setDeletedEvent` → snackbar), så konsekvensen er ikke
+permanent. Men det er stadig to tilstande tegnet oven i hinanden.
+
+Ikke rettet: hvordan delete-mode skal se ud er et designvalg.
+
+### LX15 — den frøede markør kunne love et tryk der ikke fandtes · RETTET
+
+Tredje gang i træk at en runde finder noget den forrige skabte, og denne var latent.
+
+`seedFocusTarget` spørger ikke om siden er fuldført, og `UnifiedSetRow`s `isFocused`-gren
+havde ingen `isReadOnly`-vagt — mens check-kolonnen ved siden af er
+`clickable(enabled = !isReadOnly)`. Før LX1 kunne de to ikke være uenige: markøren fandtes
+kun som følge af en toggle, og en read-only side kan ikke toggles. Frøet fjernede den
+tilfældighed.
+
+Konsekvens: en **fuldført** session der stadig indeholder et ulogget sæt — survey-dialogen
+lader én afslutte med et, og tæller dem endda — ville tegne den solide blå check på en
+række der ikke gør noget.
+
+**Jeg fandt ingen levende sag.** Både mandag den 10. og lørdag den 8. er fuldt loggede
+(`r3-03`). Fundet står på kodens to linjer, ikke på et screenshot, og er markeret som
+latent af den grund.
+
+Rettet med `showFocus = isFocused && !isReadOnly` for alle fire visuelle udslag (tint,
+container, ripple-farve, ikonet). `isReadOnly` er kaldstedets `setReadOnly`, som allerede
+tager højde for Edit Sets, så en session man redigerer beholder sin markør. `r3-05`
+bekræfter at den redigerbare sag er urørt.
+
+### Undersøgt og fundet i orden
+
+Program-builderens numpad deler `CustomNumpad` med logskærmen, så LX9's rollebytte ramte
+den også. Dens `NumpadConfig` (`ProgramBuilderScreen.kt:1088`) er strukturelt identisk med
+logskærmens — alle fire højrekolonne-taster, samme roller — så den tegnes ens. Afgjort ved
+at læse konfigurationen frem for at køre brugerens rigtige program på telefonen.
+
+### Meta
+
+Runde 1: 9 fund. Runde 2: 3, hvoraf 1 var skabt af runde 1. Runde 3: 3, hvoraf 1 var skabt
+af runde 1 og først blev synlig efter runde 2's omskrivning. Andelen falder, men den er
+ikke nul endnu.
+
 ## Ændret i denne runde
 
 - **Logo-flisen i topbaren** (`CompactIndustrialTopBar.kt`): "IL" står nu hvidt på en

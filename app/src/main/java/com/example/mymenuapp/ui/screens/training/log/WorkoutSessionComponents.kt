@@ -10,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,7 +82,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -126,7 +124,6 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RowInstruction
@@ -138,9 +135,7 @@ import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
@@ -236,8 +231,6 @@ fun ExerciseGridCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
-    // #5 (audit): which set's inline RPE chip row is open (single-expanded).
-    var rpePickerSetId by remember { mutableStateOf<Long?>(null) } // #5
     var showDeleteExerciseDialog by remember { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
@@ -528,23 +521,8 @@ fun ExerciseGridCard(
                             weightIncrement = item.template?.preferredIncrementKg?.toDouble()
                                 ?: 2.5,
                             isReadOnly = setReadOnly,
-                            isDeleteMode = isDeleteMode,
-                            // #5: RPE tap toggles the inline chip row (single-expanded).
-                            onRpeTap = if (setReadOnly) null else {
-                                { rpePickerSetId = if (rpePickerSetId == set.id) null else set.id }
-                            }
+                            isDeleteMode = isDeleteMode
                         )
-                        // #5 (audit): 0.5-step RPE chip row under the active row;
-                        // plan/current RPE pre-selected; commit-on-tap closes it.
-                        if (!setReadOnly && rpePickerSetId == set.id) {
-                            RpePickerRow(
-                                selectedRpe = set.rpe ?: item.nextSessionTargetRpe,
-                                onSelect = { v ->
-                                    onUpdateSetMemo(set.id, set.weight, set.reps, v)
-                                    rpePickerSetId = null
-                                }
-                            )
-                        }
                     }
                 }
                 if (!isReadOnly) {
@@ -632,8 +610,7 @@ fun UnifiedSetRow(
     targetRpe: Float? = null,
     weightIncrement: Double = 2.5,
     isReadOnly: Boolean = false,
-    isDeleteMode: Boolean = false,
-    onRpeTap: (() -> Unit)? = null // #5: null = numpad-routing (K27-default)
+    isDeleteMode: Boolean = false
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
@@ -647,10 +624,23 @@ fun UnifiedSetRow(
     )
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
     val currentIsCompleted by rememberUpdatedState(isCompleted)
+    /**
+     * LX15: the marker promises a tap, so it may not outlive the tap.
+     *
+     * The check column is `clickable(enabled = !isReadOnly)`. Until LX1 the two could not
+     * disagree — the target only existed as a consequence of toggling a set, and a read-only
+     * page cannot be toggled — so nothing guarded it. Seeding on page load removed that
+     * accident: a COMPLETED session that still holds an unlogged set (the survey lets you
+     * finish with one) would now paint the solid primary check on a row that does nothing.
+     *
+     * `isReadOnly` here is the call site's `setReadOnly`, which already accounts for the
+     * Edit Sets mode, so editing a finished session keeps its marker.
+     */
+    val showFocus = isFocused && !isReadOnly
     // #6 (owner-spec): PERSISTENT isolation mens rækken er den næste der skal
     // logges — 2s-pulsen er fjernet. K24 0.15 tint + surfaceVariant-container.
     val focusAlpha by animateFloatAsState(
-        targetValue = if (isFocused && !isCompleted) HighlightAlpha else 0f,
+        targetValue = if (showFocus && !isCompleted) HighlightAlpha else 0f,
         animationSpec = tween(300),
         label = "focusAlpha"
     )
@@ -709,7 +699,7 @@ fun UnifiedSetRow(
                     .height(SetRowHeight)
                     // #6: tonal container under tinten på den aktive række.
                     .background(
-                        if (isFocused && !isCompleted) MaterialTheme.colorScheme.surfaceVariant
+                        if (showFocus && !isCompleted) MaterialTheme.colorScheme.surfaceVariant
                         else Color.Transparent
                     )
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = focusAlpha))
@@ -823,9 +813,10 @@ fun UnifiedSetRow(
                             )
                         },
                         isReadOnly = isReadOnly,
-                        onTap = {
-                            (onRpeTap ?: { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") })()
-                        }
+                        // All three cells route to the numpad. RPE used to open an inline chip
+                        // row instead — removed: it was a second way to enter one of the three
+                        // numbers, and the numpad already steps RPE in halves.
+                        onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
                     )
                 }
                 Spacer(Modifier.width(ColumnDividerWidth))
@@ -845,7 +836,7 @@ fun UnifiedSetRow(
                             // synlig feedback. Bounded, så den tegner hele 56dp-målet.
                             indication = ripple(
                                 bounded = true,
-                                color = if (isFocused && !isCompleted)
+                                color = if (showFocus && !isCompleted)
                                     MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.primary
                             ),
@@ -869,7 +860,7 @@ fun UnifiedSetRow(
                         )
                         // #6 (owner-spec): den NÆSTE handling er skærmens eneste
                         // solide primary — filled 56dp-zone med hvidt check-ikon.
-                        isFocused -> Box(
+                        showFocus -> Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
@@ -1990,48 +1981,10 @@ fun PostSessionFlashScreen(
 
 
 
-// #5 (audit): RPE as 0.5-step FilterChips (Hicks' law under fatigue), replacing free
-// key entry as the RPE editor. K18 SSOT colors; 48dp chip floor; horizontal scroll +
-// scroll-aware fade (U2). Commit-on-tap keeps it one-thumb.
-private val RPE_PICKER_VALUES = listOf(6.0f, 6.5f, 7.0f, 7.5f, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f)
-
-@Composable
-fun RpePickerRow(
-    selectedRpe: Float?,
-    onSelect: (Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val scrollState = rememberScrollState()
-    val canLeft by remember { derivedStateOf { scrollState.canScrollBackward } }
-    val canRight by remember { derivedStateOf { scrollState.canScrollForward } }
-    val haptic = LocalHapticFeedback.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .scrollAwareFadeEdges(MaterialTheme.colorScheme.surface, canLeft, canRight)
-            .horizontalScroll(scrollState)
-            .padding(horizontal = ScreenPadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        RPE_PICKER_VALUES.forEach { v ->
-            IronLogFilterChip(
-                selected = selectedRpe != null && kotlin.math.abs(selectedRpe - v) < 0.001f,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onSelect(v)
-                },
-                modifier = Modifier.heightIn(min = ChipMinHeight),
-                label = {
-                    Text(
-                        formatRpe(v),
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            )
-        }
-    }
-}
+// The inline RPE chip row lived here. Removed 2026-08-11 at the owner's call: a second way
+// to enter one of the three numbers in a row, when the numpad already steps RPE in halves.
+// It also opened scrolled to 0 with the pre-selected value clipped off the right edge, so
+// the one value it existed to show was the one you could not see.
 
 // #10 (REVIEW): SSOT for kg-delta-chips. Positive = success-tint; neutral =
 // surfaceVariant filled. 1dp outlineVariant-hairline tilføjes på neutral for at
