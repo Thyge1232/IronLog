@@ -94,6 +94,17 @@ Tre veje, og valget er brugerens:
 Min anbefaling er 2 nu og 1 senere: linjen bærer i dag ingen information, så at
 slette den koster ingenting og stopper blødningen med det samme.
 
+**Rettet 2026-08-11 efter vej 2 — og feltet røg med.** Ikke kun
+`- Scheme:`-linjen: `ActiveProgramContext.scheme` er væk, det samme er
+`AiExportViewModel`s tildeling og de to testkonstruktioner. At beholde feltet og
+kun droppe linjen ville have efterladt næste læser en plausibel kilde at koble op
+igen. Den ærlige udmelding er at appen i dag ikke *kender* et scheme på
+programniveau.
+
+Åbent ved siden af: `WorkoutSessionViewModel.kt:323/921` har stadig et
+`progressionScheme`-felt med samme `"RPE-based"`-fallback. Det sættes og læses
+aldrig — dødt, ikke forkert. Deres fil; ikke rørt.
+
 ## Systematisk
 
 ### B5. Al brødtekst på arkene er sat i en talfont

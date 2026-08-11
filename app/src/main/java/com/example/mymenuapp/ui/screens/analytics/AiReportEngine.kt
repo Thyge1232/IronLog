@@ -21,11 +21,21 @@ class AiReportEngine @Inject constructor(
     @Named("ironlog_json") private val jsonParser: Json
 ) {
 
+    // `scheme` was removed here, not just from the prompt. It carried
+    // `program.progressionScheme`, which no screen in the app can assign: the builder's
+    // PROGRESSION MODEL card was a heading with no control in it, and progression is chosen
+    // per exercise in its row menu. So every program handed the model the same word —
+    // "RPE-based" via WorkoutSessionViewModel's fallback, or a bare space via this one.
+    //
+    // Keeping the field and dropping the line would have left the next reader a plausible
+    // source to wire back up. The honest statement is that the app does not currently know a
+    // program-level scheme. Deriving one from the exercises' progression_preset spread is the
+    // real fix and is a separate piece of work: it has to decide what a mixed program is
+    // called. Recorded as B4b in docs/builder-sheets-audit.md.
     data class ActiveProgramContext(
         val name: String,
         val blockType: BlockType,
         val week: Int,
-        val scheme: String,
         val splitDescription: String? = null,   // ny
         val programId: Long? = null,
         val extendedFrequencyWeeks: Map<Int, List<LocalDate>>? = null,
@@ -236,7 +246,6 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### ACTIVE PROGRAM")
             builder.appendLine("- Program: ${activeProgram.name}")
             builder.appendLine("- Block: ${activeProgram.blockType.displayName} (Week ${activeProgram.week})")
-            builder.appendLine("- Scheme: ${activeProgram.scheme}")
 
             // INTENDED SPLIT
             if (!activeProgram.splitDescription.isNullOrBlank()) {

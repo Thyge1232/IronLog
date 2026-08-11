@@ -206,7 +206,6 @@ class AiReportEngineTest {
                 name = "Upper/Lower Bench",
                 blockType = BlockType.INTENSIFICATION,
                 week = 2,
-                scheme = "RPE-based",
                 nextSession = AiReportEngine.NextSession(
                     dayName = "Upper 1 - Strength",
                     slots = slots.toList()
@@ -548,8 +547,7 @@ class AiReportEngineTest {
             activeProgram = AiReportEngine.ActiveProgramContext(
                 name = "Upper/Lower Bench",
                 blockType = com.example.mymenuapp.domain.BlockType.INTENSIFICATION,
-                week = 2,
-                scheme = "RPE-based"
+                week = 2
             ),
             weeklyVolume = emptyMap()
         ).first

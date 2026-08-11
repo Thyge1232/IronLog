@@ -597,7 +597,6 @@ class AiExportViewModel @Inject constructor(
                         name = program.name,
                         blockType = BlockType.fromString(program.blockType),
                         week = program.weekInBlock.coerceAtLeast(1), // FIX BUG-005: Brug weekInBlock til scaling
-                        scheme = program.progressionScheme ?: " ",
                         splitDescription = splitDesc,
                         programId = program.id,
                         extendedFrequencyWeeks = cachedFrequencyData,
