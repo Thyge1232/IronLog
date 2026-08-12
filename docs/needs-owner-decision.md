@@ -47,5 +47,10 @@ har.
 2. **Landskab.** Appen låser ikke orienteringen, og auto-rotate er slået til, men MIUI lader
    mig ikke fremtvinge det. Ser noget forkert ud når telefonen drejes, er den billige løsning
    at låse appen til portræt i manifestet.
-3. **De længste knaplabels** — "APPLY BLOCK" og "COPY TO WED, AUG 13" — krymper nu automatisk
+3. **Sæt-kortets to knapper** (LX29). "+ ADD SET" og "− REMOVE SETS" stod i hver sin ende af
+   kortet med ~250 dp imellem; de står nu 24 dp fra hinanden som én gruppe. Se om afstanden
+   føles rigtig med en tommel.
+4. **Talstørrelsen i sæt-rækken** (LX30). Kg/reps/RPE gik fra 20 til 18 sp efter din
+   beslutning. De skal stadig kunne læses på armslængde — sig til hvis de nu er for små.
+5. **De længste knaplabels** — "APPLY BLOCK" og "COPY TO WED, AUG 13" — krymper nu automatisk
    frem for at ombryde. Sig til hvis en af dem står mærkbart mindre end sine naboer.

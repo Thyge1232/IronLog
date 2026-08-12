@@ -727,3 +727,42 @@ Verifikation: 470 tests + assembleDebug grønne. **Skærmen kan ikke nås på en
 uden at afslutte en session på ejerens rigtige data**, så den visuelle bekræftelse
 afventer næste ægte session — screenshotpar fra i dag (før) findes hos ejeren og
 kan sammenlignes direkte når den kommer.
+
+---
+
+## LX29–LX30 — sæt-kortets knapper og talstørrelse (ejer-rapporteret, 2026-08-12)
+
+### LX29. "+ ADD SET" og "− REMOVE SETS" stod i hver sin ende af kortet
+
+`Arrangement.SpaceBetween` satte ADD SET mod kortets venstre kant og REMOVE SETS mod dets
+højre — cirka 250 dp tomt kort mellem to kontroller der virker på **samme** liste af sæt.
+Layoutet påstod at de var ubeslægtede, og øjet skulle krydse hele kortet for at finde den
+anden.
+
+**Rettet** til `spacedBy(24.dp)`. Nok afstand til at en tommel på vej mod den hyppige,
+konstruktive knap ikke fanger den sjældne tilstands-skifter — den slip-sikkerhed den brede
+opdeling formentlig var til for — men stadig én gruppe handlinger der hører til tabellen over
+dem. Samme konklusion som PB5b nåede for byggerens dagsrække, hvor beskyttelsen kun lå på den
+ene side.
+
+Emfase-forskellen er urørt og bevidst: ADD SET er `primary`, REMOVE SETS er
+`onSurfaceVariant`. Den hyppige handling bærer handlingsfarven, tilstands-skifteren gør ikke.
+
+### LX30. Tallene var større end navnet på rækken
+
+Målt fra tokens: værdierne (`IronLogCellValue`) var **20 sp** fed, øvelsesnavnet (`RowTitle`
+= `bodyLarge`) er **16 sp** fed. Tallene vejede altså 25 % mere end den titel der identificerer
+rækken — tre gange pr. række.
+
+De 20 sp var ikke tilfældige: audit #2 hævede dem fra 16 sp med begrundelsen "≥20 sp på
+armslængde under træthed og genskin". Begge hensyn er ægte, så dette var et ejer-valg, ikke en
+fejl at rette.
+
+**Ejerens afgørelse: 18 sp.** Stadig markant over `bodyLarge`, så gym-argumentet overlever, og
+ikke længere tungere end navnet det står under.
+
+Ingen kontrast-regression: 18 sp er fortsat under WCAG's 24 sp-grænse for "stor tekst", så
+kravet på 4,5:1 gælder uændret, og `PlaceholderAlpha` (P29) er målt mod netop det krav.
+
+**Ingen af de to kan jeg verificere.** Sæt-rækken findes kun i en aktiv, ufuldført session, og
+den kan ikke fremkaldes uden at oprette træningsdata. Begge er ført på ejerens liste.

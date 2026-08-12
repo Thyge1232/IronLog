@@ -321,12 +321,27 @@ val IronLogAxisLabel = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
-// #2 (HANDOFF): set-cell value tier. bodyLarge (16sp) fejlede ≥20sp-kravet under
-// træthed/genskin; navngiven token = SSOT-safe fix uden at bryde K13-hierarkiet.
+/**
+ * The set cell's value tier — the kg, reps and RPE the lifter reads mid-session.
+ *
+ * History, because the number has now moved twice and the second move undoes part of the
+ * first. Audit #2 raised it from `bodyLarge` (16sp) to **20sp**, on the grounds that 16sp
+ * failed a "≥20sp at arm's length, under fatigue and glare" requirement. That reasoning is
+ * sound and is why this is not going back to 16.
+ *
+ * But 20sp made it 25% LARGER than the exercise name beside it (`RowTitle` = `bodyLarge`,
+ * 16sp), so each row's three numbers out-weighed the title identifying the row, three times
+ * over. Reported from the phone as the numbers looking too big.
+ *
+ * **18sp is the owner's call** between the two pressures: still well above `bodyLarge`, so
+ * the gym-distance argument survives, and no longer heavier than the name it sits under.
+ * `lineHeight` stays 24sp — the row's height is driven by `SetRowHeight`, not by this, and
+ * loosening the ratio costs nothing here.
+ */
 val IronLogCellValue = TextStyle(
     fontFamily = DataFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 20.sp,
+    fontSize = 18.sp,
     lineHeight = 24.sp,
     fontFeatureSettings = "tnum"
 )

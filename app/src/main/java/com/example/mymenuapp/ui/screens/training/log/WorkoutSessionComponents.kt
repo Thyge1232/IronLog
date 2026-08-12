@@ -530,11 +530,23 @@ fun ExerciseGridCard(
                     }
                 }
                 if (!isReadOnly) {
+                    // LX29: grouped, not flung apart. `SpaceBetween` put ADD SET against the
+                    // card's left edge and REMOVE SETS against its right — roughly 250dp of
+                    // empty card between two controls that act on the SAME list of sets. The
+                    // layout was saying they are unrelated, and the eye had to cross the whole
+                    // card to find the second one.
+                    //
+                    // 24dp instead: enough separation that a thumb aiming at the frequent,
+                    // constructive control does not catch the rare, mode-switching one — the
+                    // slip-safety the wide split was presumably for — while still reading as one
+                    // group of actions belonging to the table above them. Same conclusion as
+                    // PB5b reached about the builder's day row, where the protection had been
+                    // put on one side only.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
@@ -1334,7 +1346,7 @@ fun SwipeAdjustCell(
         // #2 (audit AC1): Column spans the cell so the underline signifier can
         // run the full cell width.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // UI2-#1: IronLogCellValue (20sp) i stedet for bodyLarge (16sp) med
+            // UI2-#1: IronLogCellValue (nu 18sp; se tokenet for hvorfor det var 20) i stedet for
             // DataFont klistret på. Token'et blev lavet til netop denne celle af
             // en tidligere runde og fik aldrig en forbruger.
             // Placeholderen beholder Normal-vægt — token'et er Bold, og forskellen
