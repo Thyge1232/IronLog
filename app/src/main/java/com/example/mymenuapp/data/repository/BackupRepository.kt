@@ -36,9 +36,6 @@ class BackupRepository @Inject constructor(
                 plannedExercises = backupDao.getAllPlannedExercises(),
                 sets = backupDao.getAllSets(),
                 muscleTargets = backupDao.getAllMuscleTargets(),
-                rpeTrends = backupDao.getAllRpeTrends(),
-                deloadSuggestions = backupDao.getAllDeloadSuggestions(),
-                deloadModifiers = backupDao.getAllDeloadModifiers(),
                 preferences = userPrefsRepository.exportSnapshot()
             )
             val text = json.encodeToString(BackupPayload.serializer(), payload)
@@ -68,8 +65,7 @@ class BackupRepository @Inject constructor(
             db.withTransaction {
                 backupDao.clearSets(); backupDao.clearPlannedExercises(); backupDao.clearWorkouts()
                 backupDao.clearSlots(); backupDao.clearDays(); backupDao.clearPrograms(); backupDao.clearExercises()
-                backupDao.clearMuscleTargets(); backupDao.clearRpeTrends()
-                backupDao.clearDeloadSuggestions(); backupDao.clearDeloadModifiers()
+                backupDao.clearMuscleTargets()
 
                 backupDao.insertExercises(p.exercises)
                 backupDao.insertPrograms(p.programs)
@@ -79,9 +75,6 @@ class BackupRepository @Inject constructor(
                 backupDao.insertPlannedExercises(p.plannedExercises)
                 backupDao.insertSets(p.sets)
                 backupDao.insertMuscleTargets(p.muscleTargets)
-                backupDao.insertRpeTrends(p.rpeTrends)
-                backupDao.insertDeloadSuggestions(p.deloadSuggestions)
-                backupDao.insertDeloadModifiers(p.deloadModifiers)
             }
             // There was a resetSequences() call here, whose body was empty under a comment
             // claiming it guarded AUTOINCREMENT collisions. It did not, and it did not need

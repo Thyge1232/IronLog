@@ -9,8 +9,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.local.PlannedExerciseWithSets
-import com.example.mymenuapp.data.models.DeloadModifier
-import com.example.mymenuapp.data.models.DeloadSuggestion
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -210,7 +208,6 @@ data class UiMetaSnapshot(
     val restTimerDuration: Int,
     val barbellWeight: Double,
     val isDeletingWorkout: Boolean,
-    val pendingDeloadSuggestion: DeloadSuggestion?,
     val showTemplateOverwriteDialog: Boolean,
     val isSessionFinished: Boolean,
     val sessionSummary: AnalyticsCalculator.SessionSummary?,
@@ -239,8 +236,6 @@ data class WorkoutSessionState(
     val surveyStress: Int = 5,
     val surveySessionRpe: Int = 7,
     val errorMessage: String? = null,
-    val pendingDeloadSuggestion: DeloadSuggestion? = null,
-    val deloadModifiers: ImmutableList<DeloadModifier> = persistentListOf(),
     val deletedDate: LocalDate? = null,
     val muscleGroupTargets: ImmutableMap<MuscleGroup, Int> = persistentMapOf(),
     val showTargetEditor: Boolean = false,
@@ -526,7 +521,6 @@ class WorkoutSessionViewModel @Inject constructor(
             restTimerDuration = s.restTimerDuration,
             barbellWeight = s.barbellWeight,
             isDeletingWorkout = s.isDeletingWorkout,
-            pendingDeloadSuggestion = s.pendingDeloadSuggestion,
             showTemplateOverwriteDialog = s.showTemplateOverwriteDialog,
             isSessionFinished = s.isSessionFinished,
             sessionSummary = s.sessionSummary,
@@ -556,7 +550,6 @@ class WorkoutSessionViewModel @Inject constructor(
             restTimerDuration = 180,
             barbellWeight = 20.0,
             isDeletingWorkout = false,
-            pendingDeloadSuggestion = null,
             showTemplateOverwriteDialog = false,
             isSessionFinished = false,
             sessionSummary = null,

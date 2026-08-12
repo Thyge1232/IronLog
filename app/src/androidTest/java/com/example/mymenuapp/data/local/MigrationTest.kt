@@ -27,7 +27,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 37
+        const val CURRENT_VERSION = 38
     }
 
     @get:Rule
@@ -181,6 +181,43 @@ class MigrationTest {
         assertTrue("note survived the drop", "note" !in columns)
         assertTrue("painLevel survived the drop", "painLevel" !in columns)
         assertTrue("painLocation survived the drop", "painLocation" !in columns)
+
+        migrated.close()
+    }
+
+    /**
+     * MIGRATION_37_38 drops `rpe_trend`, `deload_suggestions` and `deload_modifiers` (AC2).
+     *
+     * Dropping a table is only safe if nothing cascades off it. Nothing declares a foreign key
+     * at any of the three, but the cheap way to know that stayed true is to seed a real
+     * workout alongside them and demand it back — MIGRATION_34_35's comment records a
+     * `DROP TABLE` that once took 7,783 sets with it.
+     */
+    @Test
+    fun droppingTheDeloadTablesTakesNothingWithIt() {
+        helper.createDatabase(TEST_DB, 37).use { db ->
+            db.seedWorkoutWithOneSet()
+            db.execSQL("INSERT INTO deload_modifiers (muscleGroup, volumeFactor, expiresAt) VALUES ('CHEST', 0.5, '2026-09-01')")
+            db.execSQL("INSERT INTO rpe_trend (date, exerciseId, avgRpe, volumeLoad) VALUES ('2026-08-01', 1, 8.0, 500.0)")
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB, CURRENT_VERSION, true, *AppDatabase.ALL_MIGRATIONS
+        )
+
+        migrated.query("SELECT weight, reps FROM set_inputs WHERE id = 1").use { c ->
+            assertTrue("the logged set was taken by the table drop", c.moveToFirst())
+            assertEquals(100.0, c.getDouble(0), 0.001)
+            assertEquals(5, c.getInt(1))
+        }
+
+        val tables = mutableSetOf<String>()
+        migrated.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c ->
+            while (c.moveToNext()) tables += c.getString(0)
+        }
+        assertTrue("rpe_trend survived", "rpe_trend" !in tables)
+        assertTrue("deload_suggestions survived", "deload_suggestions" !in tables)
+        assertTrue("deload_modifiers survived", "deload_modifiers" !in tables)
 
         migrated.close()
     }

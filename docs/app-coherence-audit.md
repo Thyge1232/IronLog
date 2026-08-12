@@ -92,10 +92,25 @@ Værre: `deloadModifiers` står som felt i log-skærmens UiState
 (`WorkoutSessionViewModel.kt:243`) og fyldes aldrig med andet end `persistentListOf()`. En
 læser vil tro der findes en deload-mekanik der ikke findes.
 
-**Anbefaling:** beslut om deload-automatikken skal bygges færdig eller droppes. Droppes den,
-så fjern tabellerne i én migration og fjern feltet fra UiState. Skal den bygges, hører den
-sammen med AC1 — den mangler netop det signal om hvordan løfteren har det, som noter og
-smerte ville levere. **Ejerbeslutning.**
+**Ejerens afgørelse 2026-08-12: tabellerne fjernes.**
+
+**Udført** (`MIGRATION_37_38`, skemaversion 37 → 38):
+
+- De tre entiteter slettet, og dermed hele `data/models/PeriodizationEntities.kt`
+- Ni `BackupDao`-metoder (get/insert/clear × 3) og tre `BackupPayload`-felter væk
+- `pendingDeloadSuggestion` og `deloadModifiers` ude af `WorkoutSessionState` og
+  `UiMetaSnapshot` — begge blev båret gennem hele pipelinen og sammenlignet af
+  `distinctUntilChanged()` ved hver emission, uden at nogen composable læste dem
+- Tre `DROP TABLE IF EXISTS`. `IF EXISTS`, fordi en database gendannet fra en ældre backup
+  ikke nødvendigvis bærer alle tre
+
+**Ældre backup-filer virker uændret.** De bærer stadig `rpeTrends`, `deloadSuggestions` og
+`deloadModifiers`; `ignoreUnknownKeys = true` gør at de nu bare ignoreres.
+
+Verificeret mod rigtig SQLite med fremmednøgler slået **til**, med statements læst ud af
+Kotlin-kilden: et logget sæt overlever, alle tre tabeller er væk, og migrationen kan køre to
+gange uden fejl. En `DROP TABLE` er netop den operation der engang tog 7.783 sæt med sig i
+MIGRATION_34_35 — forskellen er at ingen af de tre er forælder til noget.
 
 ### AC3. AI har en af fem faner, og er en udgang
 

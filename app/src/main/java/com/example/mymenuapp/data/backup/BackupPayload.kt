@@ -1,14 +1,11 @@
 package com.example.mymenuapp.data.backup
 
-import com.example.mymenuapp.data.models.DeloadModifier
-import com.example.mymenuapp.data.models.DeloadSuggestion
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroupTarget
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.RpeTrend
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.serialization.Serializable
@@ -26,9 +23,8 @@ data class BackupPayload(
     val plannedExercises: List<PlannedExercise> = emptyList(),
     val sets: List<SetInput> = emptyList(),
     val muscleTargets: List<MuscleGroupTarget> = emptyList(),
-    val rpeTrends: List<RpeTrend> = emptyList(),
-    val deloadSuggestions: List<DeloadSuggestion> = emptyList(),
-    val deloadModifiers: List<DeloadModifier> = emptyList(),
+    // AC2: rpeTrends / deloadSuggestions / deloadModifiers were dropped here in v38.
+    // Older files still carry them; ignoreUnknownKeys lets those decode unchanged.
     val preferences: PreferencesSnapshot = PreferencesSnapshot()
 )
 

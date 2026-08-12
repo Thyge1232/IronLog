@@ -30,18 +30,16 @@ import com.example.mymenuapp.data.local.migrations.MIGRATION_33_34
 import com.example.mymenuapp.data.local.migrations.MIGRATION_34_35
 import com.example.mymenuapp.data.local.migrations.MIGRATION_35_36
 import com.example.mymenuapp.data.local.migrations.MIGRATION_36_37
+import com.example.mymenuapp.data.local.migrations.MIGRATION_37_38
 import com.example.mymenuapp.data.local.migrations.MIGRATION_7_8
 import com.example.mymenuapp.data.local.migrations.MIGRATION_8_9
 import com.example.mymenuapp.data.local.migrations.MIGRATION_9_10
-import com.example.mymenuapp.data.models.DeloadModifier
-import com.example.mymenuapp.data.models.DeloadSuggestion
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroupTarget
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.RpeTrend
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 
@@ -55,11 +53,8 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         WorkoutDayTemplate::class,
         ExerciseSlot::class,
         MuscleGroupTarget::class,
-        RpeTrend::class,
-        DeloadSuggestion::class,
-        DeloadModifier::class
     ],
-    version = 37,
+    version = 38,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -81,7 +76,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25,MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
             MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
             MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
-            MIGRATION_36_37
+            MIGRATION_36_37, MIGRATION_37_38
         )
     }
 

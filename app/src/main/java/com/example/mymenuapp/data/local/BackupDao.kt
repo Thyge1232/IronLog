@@ -4,15 +4,12 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import com.example.mymenuapp.data.models.DeloadModifier
-import com.example.mymenuapp.data.models.DeloadSuggestion
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroupTarget
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.RpeTrend
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 
@@ -27,9 +24,6 @@ interface BackupDao {
     @Query("SELECT * FROM planned_exercises")      suspend fun getAllPlannedExercises(): List<PlannedExercise>
     @Query("SELECT * FROM set_inputs")             suspend fun getAllSets(): List<SetInput>
     @Query("SELECT * FROM muscle_group_targets")   suspend fun getAllMuscleTargets(): List<MuscleGroupTarget>
-    @Query("SELECT * FROM rpe_trend")              suspend fun getAllRpeTrends(): List<RpeTrend>
-    @Query("SELECT * FROM deload_suggestions")     suspend fun getAllDeloadSuggestions(): List<DeloadSuggestion>
-    @Query("SELECT * FROM deload_modifiers")       suspend fun getAllDeloadModifiers(): List<DeloadModifier>
 
     // ── INSERT (REPLACE = idempotent; eksplicit ID bevares) ──
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertExercises(r: List<Exercise>)
@@ -40,9 +34,6 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertPlannedExercises(r: List<PlannedExercise>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSets(r: List<SetInput>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMuscleTargets(r: List<MuscleGroupTarget>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRpeTrends(r: List<RpeTrend>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertDeloadSuggestions(r: List<DeloadSuggestion>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertDeloadModifiers(r: List<DeloadModifier>)
 
     // ── CLEAR (children før parents, selvom FK er OFF under restore) ──
     @Query("DELETE FROM set_inputs")            suspend fun clearSets()
@@ -53,7 +44,4 @@ interface BackupDao {
     @Query("DELETE FROM program_templates")     suspend fun clearPrograms()
     @Query("DELETE FROM exercises")             suspend fun clearExercises()
     @Query("DELETE FROM muscle_group_targets")  suspend fun clearMuscleTargets()
-    @Query("DELETE FROM rpe_trend")             suspend fun clearRpeTrends()
-    @Query("DELETE FROM deload_suggestions")    suspend fun clearDeloadSuggestions()
-    @Query("DELETE FROM deload_modifiers")      suspend fun clearDeloadModifiers()
 }
