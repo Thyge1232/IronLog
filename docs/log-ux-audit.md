@@ -827,6 +827,32 @@ Tre forsøg, og de to første var mine egne overkorrektioner. Værd at skrive ne
 husets form" og "giv det husets *vægt*" er to forskellige opgaver, og den første uden den
 anden flytter bare problemet.
 
+### LX29e. Fjerde forsøg — og pointen var at knapper var det forkerte ordforråd
+
+Ejeren, efter tredje forsøg: *"Hvad er det du laver med de knapper?"* Berettiget. Tre forsøg,
+tre forskellige fejl, og de var alle sammen mine:
+
+1. **Nøgne `TextButton`s slynget ud til hver sin kortkant.** Ingen form, og `SpaceBetween`
+   benægtede at de virker på samme liste.
+2. **To halvbrede tier-knapper** — ark-footerens opskrift. Rigtig familie, forkert skala: i en
+   footer ER de to knapper begivenheden; her fyldte de lige så meget som de sætrækker de
+   betjener.
+3. **Én med container, én uden**, for at kode at Add er hyppig og Remove sjælden. Forsvarligt
+   på papir; på skærmen læses det som en knap der ikke fik tegnet sin baggrund færdig.
+
+Fejlen bag alle tre var at række ud efter **knap**-ordforrådet. Appens stille container er
+**pillen** — `0/3`-badgen, datostribens tal, timerens interval-chip. En pille siger "lille
+ting du kan trykke på" uden at gøre krav på en footers vægt.
+
+**Rettet: to ens piller**, 36 dp, tynd `outlineVariant`-kant, ingen fyld. Frekvensforskellen
+bæres af **farven** (Add i `primary`, Remove i `onSurfaceVariant`) — en kanal der ikke ændrer
+silhuetten. Formen siger "de her er samme slags ting"; farven siger hvilken man plejer at
+ville have.
+
+Lektien, skrevet ned fordi den kostede fire forsøg: **"giv det husets form" betyder ikke
+"giv det en knap".** Et hus har flere containere, og den rigtige er den hvis vægt matcher
+opgaven — ikke den der er lettest at nå.
+
 ### LX32. Hviletimeren fyldte to rækker for et valg man træffer sjældent
 
 De fem interval-chips (1:00 / 1:30 / 2:00 / 3:00 / 4:00) havde en **permanent fuldbredde-række
@@ -837,3 +863,9 @@ og derefter ligger fast.
 og den chip der før var én ud af fem viser i stedet den gældende default og åbner de andre.
 Den valgte markeres med et flueben i menuen — chip-rækken viste valget med fyld, og en menu
 har ikke fyld at vise det med.
+
+**Og første version brød baren.** `TimerPresetChip` har `fillMaxSize()` indeni. I den gamle
+række ankom hver chip med `weight(1f)` og havde altså altid en bredde, så det var harmløst.
+Som menu-anker har den ingen bredde — den åd hele baren, og `−30`, `+30` og `Skip` blev
+skubbet ud af skærmen. Rettet til `fillMaxHeight()` plus vandret polstring. En komponent der
+kun nogensinde er blevet kaldt MED en bredde har aldrig fået testet hvad den gør uden.

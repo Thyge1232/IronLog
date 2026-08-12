@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -617,9 +618,13 @@ private fun TimerPresetChip(
         border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.height(SecondaryActionHeight)
     ) {
+        // LX32-fix: fillMaxHeight + padding, NOT fillMaxSize. Every chip in the old preset row
+        // arrived with weight(1f), so it always had a width and fillMaxSize was harmless. As a
+        // menu anchor it has no width, and fillMaxSize made it swallow the whole bar — the
+        // −30/+30/Skip controls were pushed clean off the screen.
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

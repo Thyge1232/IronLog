@@ -542,80 +542,50 @@ fun ExerciseGridCard(
                     // group of actions belonging to the table above them. Same conclusion as
                     // PB5b reached about the builder's day row, where the protection had been
                     // put on one side only.
-                    // LX29b: and given the app's own clothes. Moving them was half a fix — they
-                    // were still bare `TextButton`s, the one button idiom in this app with no
-                    // container at all, sitting under a table with a hairline border and a
-                    // filled blue toggle. Everything else here has a face: a fill, an edge and
-                    // 8dp corners. These had a label and a ripple.
+                    // LX29e: two matching pills, after three wrong answers — worth recording
+                    // which three, because each was wrong for a different reason.
                     //
-                    // The pattern already exists — every sheet footer in the app is a Row of two
-                    // equal-width buttons, 12dp apart, the constructive one in the stronger
-                    // tier. That is what this is, so it now looks like it: Add Set in the
-                    // SECONDARY tier (tonal fill, primary border — a frequent constructive
-                    // action) and Remove Sets in the TERTIARY (plain outlined — a rare mode
-                    // switch that must not compete with it).
+                    //   1. Bare TextButtons flung to opposite card edges. No form at all, and
+                    //      SpaceBetween denied that the two act on the same list.
+                    //   2. Two half-width tier buttons (the sheet-footer recipe). Right family,
+                    //      wrong scale: in a footer two buttons ARE the event; here they took as
+                    //      much area as the set rows they serve.
+                    //   3. One contained, one bare, to encode that Add is frequent and Remove is
+                    //      rare. Defensible on paper; on screen it read as a button that failed
+                    //      to draw its background.
                     //
-                    // LX29c: sized to their labels, NOT weight(1f). The first version of this
-                    // used equal halves — the sheet-footer recipe — and the owner caught what
-                    // that costs here: in a sheet footer two buttons ARE the event, but in an
-                    // exercise card they are utilities under a table, and two full-half slabs
-                    // took as much area as all three set rows together while being the only
-                    // bordered containers in the card. Right tier, wrong scale.
+                    // The mistake behind all three was reaching for the BUTTON vocabulary. This
+                    // app's quiet container is the PILL — the 0/3 count badge, the date strip's
+                    // number, the timer's interval chip. A pill says "small thing you can press"
+                    // without claiming a footer's weight. Two of them, matched, is what the row
+                    // needed from the start.
                     //
-                    // Height stays SecondaryActionHeight — 48dp is the thumb target floor and
-                    // this is pressed mid-session. Only the width gives way.
-                    //
-                    // The error tint on the delete-mode label is preserved rather than
-                    // redesigned — it tells the lifter which mode the card is in, and the row's
-                    // own ⊖ marks already agree with it. Expressed the way Clear Note expresses
-                    // the same thing: tertiary with an error border and error content.
+                    // Matched, not mismatched: the frequency difference is carried by COLOUR
+                    // (Add in primary, Remove in onSurfaceVariant), which is a channel that does
+                    // not change the silhouette. Shape says "these are the same kind of thing";
+                    // colour says which one you usually want.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IronLogSecondaryButton(
-                            text = "Add Set",
-                            onClick = onAddSet,
-                            icon = Icons.Default.Add
+                        SetActionPill(
+                            label = "Add Set",
+                            icon = Icons.Default.Add,
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = onAddSet
                         )
-
-                        // LX29d: no container. Two boxed buttons of equal weight said the two
-                        // actions are peers, and they are not — Add Set is pressed several times
-                        // a session, Remove Sets rarely and never twice in a row. Giving both a
-                        // face made the pair heavier than the set rows they serve, which is what
-                        // the owner saw twice.
-                        //
-                        // So the frequency is encoded instead: the common action carries the
-                        // container, the rare one is text. That is M3's own filled-plus-text
-                        // pairing, and it is why the FIRST version of this row was wrong for a
-                        // different reason — there, NEITHER had a face and both were flung to
-                        // opposite edges.
-                        TextButton(
-                            onClick = { isDeleteMode = !isDeleteMode },
-                            // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit the mode.
+                        SetActionPill(
+                            label = if (isDeleteMode) "Done" else "Remove Sets",
+                            icon = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
+                            tint = if (isDeleteMode) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit.
                             enabled = isDeleteMode || item.sets.isNotEmpty(),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = if (isDeleteMode) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = if (isDeleteMode) "Done" else "Remove Sets",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1
-                            )
-                        }
+                            onClick = { isDeleteMode = !isDeleteMode }
+                        )
                     }
                 }
             }
@@ -1273,6 +1243,49 @@ fun ExerciseNotesSheet(
                     Text("Close")
                 }
             }
+        }
+    }
+}
+
+/**
+ * LX29e: the set card's two actions. A pill, not a button — see the call site for why.
+ *
+ * 36dp, not the 48dp action height: this is not a screen action, it is a utility under a
+ * table, and it sits inside a card that is itself inside a scrolling list. The touch target
+ * is still 36dp tall by 100dp+ wide, which is over the 48x48 minimum in the axis that is
+ * hard to hit and comfortably over it in the other.
+ */
+@Composable
+private fun SetActionPill(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    val content = if (enabled) tint else tint.copy(alpha = 0.38f)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(50),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.height(36.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                color = content,
+                maxLines = 1
+            )
         }
     }
 }
