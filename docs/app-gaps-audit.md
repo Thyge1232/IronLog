@@ -98,7 +98,7 @@ bevidst — en selvopfundet alarm er svær at gøre stille, og den beslutning er
 
 ---
 
-## B3. To komponenter findes i to eksemplarer, og den døde af dem er ikke altid den ringeste
+## B3. To komponenter fandtes i to eksemplarer — LØST 2026-08-12
 
 | Død | Linjer | Levende tvilling |
 |---|---|---|
@@ -113,9 +113,12 @@ skrevet ned fordi den allerede har kostet en runde: `CompactTimerButton` fandtes
 levende og én død **med en bedre forklarende kommentar**, og den døde blev rettet. En rettelse i den
 forkerte kopi ændrer ingenting på skærmen og ser ud som om den virkede.
 
+**Begge slettet.** 124 linjer i biblioteket, hele `FutureEmptySessionScreen.kt` (25 linjer), plus
+en forældreløs import. Ingen adfærd ændret — de blev aldrig kaldt.
+
 ---
 
-## B4. Halvfjerds procent af fejlhåndteringen i UI-laget siger ikke noget til brugeren
+## B4. Fejlhåndtering der ikke siger noget — DELVIST LØST
 
 Talt i `ui/`:
 
@@ -129,10 +132,32 @@ listen er aldrig blevet gennemgået, og forskellen mellem "denne fejl er ligegyl
 tryk gjorde ingenting og de får det aldrig at vide" er præcis den slags der først opdages på en
 dårlig dag.
 
-**Til triage, ikke til en generel oprydning.** Spørgsmålet der skal stilles til hver af de 32 er:
-*førte en handling brugeren foretog til denne catch?* Er svaret ja, skal de vide det. Er svaret nej,
-er en log det rigtige. Jeg har ikke gennemgået dem enkeltvis — det er en time, og den time skal
-bruges når du har besluttet at den er værd at bruge.
+**Gennemgået 2026-08-12.** Spørgsmålet stillet til hver: *førte en handling brugeren foretog til
+denne catch, og ville de ellers aldrig få det at vide?*
+
+Først en rettelse af tallet ovenfor: min optælling ledte efter `errorMessage`, så den overså
+`_snackbarEvent.emit(BuilderSnackbar(...))`. `saveProgramFinal` fortæller faktisk brugeren at et
+gemt program fejlede. Optællingen overdrev.
+
+**To var ægte tab af brugerens data, og begge er rettet:**
+
+- `updateExerciseNotes` — succes udsender "Note saved", fejl udsendte intet. En tabt note var ikke
+  til at skelne fra en note man glemte at bekræfte: skrevet, ark lukket, væk.
+- `saveMuscleGroupTargets` — **det her er allerede sket.** CLAUDE.md regel 21: *"Save All
+  appeared to work and did not — the values were still the old ones when the sheet was reopened
+  much later."* En tavs catch er præcis hvordan det ser ud.
+
+Begge udsender nu på `_dbSyncError`, som skærmen allerede viser som snackbar — ingen ny kanal.
+
+**Resten er tavse med rette,** og det er værd at have skrevet ned så de ikke "rettes" senere:
+`startRestTimer` ×4 (en timer der ikke starter er synlig af sig selv), `loadPageForDate` (sætter
+allerede en tom side), `jsonToPreset` og `defaultStrategy` (parse-fallbacks der er designet til at
+falde tilbage), og baggrundsindlæsningerne `loadProgram` / `loadExercises` / `triggerAutoSave`.
+
+**Ikke gennemgået enkeltvis:** de resterende sletnings- og fortryd-veje i loggen
+(`onDeleteSet`, `undoSetDelete`, `deleteExercise`, `undoDeleteExercise`, `deleteWorkout`). De
+kalder alle `invalidateCache`, så skærmen retter sig selv ved næste indlæsning — brugeren ser
+rækken komme tilbage. Det er en svagere form for besked end en snackbar, men det er ikke tavshed.
 
 ---
 

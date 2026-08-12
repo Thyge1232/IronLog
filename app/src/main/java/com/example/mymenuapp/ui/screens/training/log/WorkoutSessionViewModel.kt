@@ -426,6 +426,10 @@ class WorkoutSessionViewModel @Inject constructor(
                 _notesSaved.tryEmit(msg)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to persist exercise notes", e)
+                // B4. Success emits "Note saved"; failure used to emit nothing at all, so a lost
+                // note was indistinguishable from a note the lifter forgot to confirm. They had
+                // typed it, closed the sheet, and it was gone.
+                _dbSyncError.tryEmit("Note not saved — try again")
                 invalidateCache(date)
             }
         }
@@ -1057,6 +1061,10 @@ class WorkoutSessionViewModel @Inject constructor(
                 targetRepository.saveTargets(targets)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save targets", e)
+                // B4, and this one has already happened. CLAUDE.md rule 21: "Save All appeared to
+                // work and did not — the values were still the old ones when the sheet was
+                // reopened much later." A silent catch is exactly how that presents.
+                _dbSyncError.tryEmit("Targets not saved — reopen and try again")
             }
             _muscleVolumeTrigger.tryEmit(Unit)
         }

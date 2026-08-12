@@ -77,6 +77,14 @@ internal fun IronLogSettingRow(
             }
         }
         Spacer(Modifier.width(8.dp))
-        Box(contentAlignment = Alignment.CenterEnd) { trailing() }
+        // A Row, not a Box. It was a `Box(contentAlignment = CenterEnd)`, which stacks its
+        // children — so the first trailing slot to hold two things (B2's "Never" beside the
+        // Backup chevron) drew them on top of each other, and it shipped that way because the
+        // row was written and never looked at.
+        //
+        // Identical for the single-child case every other caller uses: the outer Row already
+        // places this at the end, so all either arranges is the vertical centring. The
+        // difference is only that a caller passing two composables now gets two composables.
+        Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
     }
 }
