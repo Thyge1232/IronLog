@@ -9,13 +9,15 @@ Sidst opdateret: 2026-08-12.
 
 ## Åbne beslutninger — fra helhedsgennemgangen
 
-Tre spørgsmål fra `docs/app-coherence-audit.md`. De handler om hvad appen skal være, ikke om
+Ét spørgsmål tilbage fra `docs/app-coherence-audit.md`. De handler om hvad appen skal være, ikke om
 hvordan noget skal se ud, og derfor kan de ikke afgøres herfra.
 
 | ID | Spørgsmål | Hvorfor det er dit |
 |---|---|---|
-| **AC2** | Skal deload-automatikken bygges færdig, eller skal `rpe_trend`, `deload_suggestions` og `deload_modifiers` fjernes? | Tre tabeller uden læsere. At bygge dem færdige er en træningsbeslutning; at fjerne dem er endelig |
 | **AC3** | Bruges AI-eksporten dagligt? | Hvis ja, bliver den i bundlinjen. Hvis nej, er en af fem faner brugt på en udgang |
+
+**AC2 er afgjort og udført 12/8:** deload-tabellerne er fjernet — `MIGRATION_37_38`, skema 38,
+verificeret på enheden: `user_version` 38, alle tre tabeller væk, 7.799 sæt urørte.
 
 **AC8 er afgjort og rettet 12/8:** id-0-rækker omnummereres ved gendannelse, og de ti forældreløse
 triceps-sæt fra maj–juni er samlet med den levende "Daisy Chain Triceps" efter ejerens valg.
