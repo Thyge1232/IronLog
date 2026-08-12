@@ -4,7 +4,7 @@ Ting Claude ikke kan eller ikke bør afgøre alene. Ført løbende, så en auton
 skal stoppe for at spørge. Slet en linje når den er afgjort — og skriv afgørelsen ind i det
 dokument den hører til, ikke kun her.
 
-Sidst opdateret: 2026-08-12, efter runde 7 + P35 af `ui-patterns-audit.md`.
+Sidst opdateret: 2026-08-12, efter runde 9 af `ui-patterns-audit.md`.
 
 ---
 
@@ -45,6 +45,17 @@ arket er verificeret.
 **Værd at kigge efter:** andre lange labels der nu kan stå en anelse mindre end deres naboer
 — "APPLY BLOCK" i blok-arket og "COPY TO WED, AUG 13" i kopi-arket er de næstlængste. Sig
 til hvis en af dem ser for lille ud; alternativet er en kortere tekst.
+
+## 3c. Drej telefonen én gang (runde 9)
+
+Appen låser ikke orienteringen, og auto-rotate er slået til på din telefon — **landskab er
+altså nåeligt**, og ingen har nogensinde set skærmene den vej. Jeg kan ikke teste det: MIUI
+nulstiller `user_rotation` inden for sekunder, og den nyere `wm`-kommando findes ikke på
+denne Android-version.
+
+**Ti sekunders opgave for dig:** drej telefonen på log-skærmen og på analytics, og sig til
+hvis noget ser forkert ud. Hvis det gør, er den billige løsning at låse appen til portræt i
+manifestet — en gymlogger har ingen grund til landskab.
 
 ## 4. Upushede commits på `ux/fase-1`
 
