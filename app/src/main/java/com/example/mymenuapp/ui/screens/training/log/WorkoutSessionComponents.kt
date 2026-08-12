@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -194,6 +195,16 @@ private const val COL_WEIGHT_RPE = 0.25f
  */
 private val ColumnDividerWidth = 1.dp
 private val CheckColumnWidth = 56.dp
+
+/**
+ * LX29f: the shared width of the two set-card action pills, so the pair is symmetric about
+ * the card's axis instead of two different-sized shapes hung in the left margin.
+ *
+ * 144dp comes from a screenshot: "Remove Sets" wrapped to 142dp at fontScale 1.0 (measured
+ * 391px at 2.75px/dp), "Add Set" to 105dp. It is a MINIMUM — see SetActionPill for why the
+ * longer label is allowed to push past it rather than be clipped.
+ */
+private val SetActionPillMinWidth = 144.dp
 
 private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 private val SESSION_RPE_HALF = listOf(6.5f, 7.5f, 8.5f, 9.5f)
@@ -564,11 +575,32 @@ fun ExerciseGridCard(
                     // (Add in primary, Remove in onSurfaceVariant), which is a channel that does
                     // not change the silhouette. Shape says "these are the same kind of thing";
                     // colour says which one you usually want.
+                    //
+                    // LX29f: geometrien, efter formen. Målt på skærmen sad parret i venstre
+                    // kant med ~115dp tomt kort til højre, og de to piller var 105dp og 142dp
+                    // brede. Begge dele rettes her, og de er to forskellige fejl:
+                    //
+                    //   * Centreret i stedet for venstrestillet. Parret betjener HELE tabellen
+                    //     over sig, ikke dens venstre kolonner; at hænge det i den ene kant
+                    //     pegede på SET-kolonnen. Kortets akse løber nu gennem mellemrummet.
+                    //   * Ens bredde via widthIn(min), ikke wrap. To piller der er ens i alt
+                    //     andet og forskellige i bredde ligner en fejl, ikke et hierarki — og
+                    //     minimum-bredden holder samtidig pillen i ro når "Remove Sets" bliver
+                    //     til det kortere "Done", hvor wrap ville lade den hoppe i bredden midt
+                    //     i en tilstandsskifte.
+                    //
+                    // widthIn(min = ...) og ikke width(...): ved store fontScale-værdier vokser
+                    // den længste label forbi minimum og pillen følger med i stedet for at
+                    // klippe teksten. Symmetrien er så det der ryger, ikke læsbarheden — samme
+                    // prioritering som PB6 traf for builderens kolonner.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            12.dp,
+                            Alignment.CenterHorizontally
+                        ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SetActionPill(
@@ -1254,6 +1286,10 @@ fun ExerciseNotesSheet(
  * table, and it sits inside a card that is itself inside a scrolling list. The touch target
  * is still 36dp tall by 100dp+ wide, which is over the 48x48 minimum in the axis that is
  * hard to hit and comfortably over it in the other.
+ *
+ * LX29f: 144dp minimum, measured and not guessed — the wider of the two labels ("Remove
+ * Sets") renders at 142dp, so this is that plus a hair. Both pills therefore land on the
+ * same width, and the content centres inside rather than hugging the leading edge.
  */
 @Composable
 private fun SetActionPill(
@@ -1270,10 +1306,13 @@ private fun SetActionPill(
         shape = RoundedCornerShape(50),
         color = Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.height(36.dp)
+        modifier = Modifier
+            .height(36.dp)
+            .widthIn(min = SetActionPillMinWidth)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = 14.dp)
         ) {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))

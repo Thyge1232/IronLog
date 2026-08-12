@@ -853,6 +853,43 @@ Lektien, skrevet ned fordi den kostede fire forsøg: **"giv det husets form" bet
 "giv det en knap".** Et hus har flere containere, og den rigtige er den hvis vægt matcher
 opgaven — ikke den der er lettest at nå.
 
+### LX29f. Rigtig form, forkert geometri
+
+Ejeren, da pillerne var på plads: *"nu vil jeg gerne at du får de knapper placeret korrekt og
+symmetrisk under rækkerne"*. Målt på et screenshot af den installerede build (2,75 px/dp):
+
+| | venstre kant | højre kant | bredde |
+|---|---|---|---|
+| Tabellen, SET → ✓ | 17 dp | 361 dp | 344 dp |
+| Pille-parret | 17 dp | 245 dp | 228 dp |
+| `Add Set` | | | 105 dp |
+| `Remove Sets` | | | 142 dp |
+
+To fejl, ikke én:
+
+1. **Venstrestillet.** `fillMaxWidth()` med `spacedBy(8.dp)` og ingen justering lagde parret i
+   venstre kant med ~115 dp tomt kort til højre. Parret betjener HELE tabellen over sig; at
+   hænge det i den ene kant pegede på SET-kolonnen.
+2. **Ulige bredder.** To piller der er ens i form, højde, kant og fyld og forskellige i bredde
+   ligner en fejl, ikke et hierarki. Frekvensforskellen bæres allerede af farven (LX29e) — den
+   behøver ikke også bæres af silhuetten, og silhuetten er den kanal der bærer den dårligst.
+
+**Rettet:** `Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)` og
+`widthIn(min = SetActionPillMinWidth)` = 144 dp på begge, med centreret indhold. Parret måler
+300 dp midt i kortets 344 dp, altså ~22 dp luft i hver side — centreret par, ikke udstrakt bar.
+
+`widthIn(min)` og ikke `width`: ved store fontScale-værdier vokser den længste label forbi 144
+dp og pillen følger med i stedet for at klippe teksten. Ved fontScale 1,3 bliver de to ulige
+igen (~178 + 144 + 12 = 334 dp, stadig indenfor 344). Symmetrien er det der ryger, ikke
+læsbarheden — samme prioritering som PB6 traf for builderens kolonner.
+
+Minimum-bredden løser en tredje ting der ikke var rapporteret: `Remove Sets` bliver til det
+kortere `Done` i slette-tilstand, og med wrap-bredde hoppede pillen i bredden midt i et
+tilstandsskifte. 144 dp rummer begge, så den ligger stille.
+
+**Ikke verificeret på skærm.** Bygget, testet og installeret; `installDebug` lukker appen, og
+telefonen driver jeg ikke.
+
 ### LX32. Hviletimeren fyldte to rækker for et valg man træffer sjældent
 
 De fem interval-chips (1:00 / 1:30 / 2:00 / 3:00 / 4:00) havde en **permanent fuldbredde-række
