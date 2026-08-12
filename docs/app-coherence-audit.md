@@ -153,6 +153,39 @@ det der betaler for udskillelsen.
 
 **Plade-beregner hører ikke på listen** — den er bevidst fjernet, se CLAUDE.md.
 
+### AC8. En gendannelse taber lydløst enhver række med id 0
+
+Fundet den hårde vej 2026-08-12: efter en gendannelse manglede præcis én øvelse ud af 153, og
+tabet var lydløst — ingen fejl, ingen advarsel, gendannelsen meldte succes.
+
+Mekanikken:
+
+1. `Exercise.id` er `@PrimaryKey(autoGenerate = true)`. Room behandler værdien 0 som "ikke
+   sat" og binder NULL i stedet.
+2. Tabellen er netop ryddet, så SQLite tildeler rækken `rowid` **1**.
+3. Den rigtige øvelse med id 1 indsættes et øjeblik senere med
+   `OnConflictStrategy.REPLACE` — og skriver oven i den.
+
+Nettoresultat: rækken forsvinder, og alt der peger på `exerciseId = 0` bliver en død
+reference. I det konkrete tilfælde fire planlagte øvelser fra maj–juni med 10 loggede sæt,
+plus én slot i et inaktivt program.
+
+Det gælder **enhver** entitet med `autoGenerate = true` hvis en gemt række har id 0. Kun
+`exercises` havde sådan en række her; de øvrige tabellers antal stemte præcist, hvilket er
+hvad der gør diagnosen sikker frem for sandsynlig.
+
+Rækken med id 0 var i øvrigt en tombstone (`isDeleted = true`) — en øvelse brugeren allerede
+havde slettet. At den overhovedet fandtes med id 0 er sit eget spørgsmål, som denne
+gennemgang ikke besvarer.
+
+**Rettet for den konkrete backup** ved at pege de fem referencer over på den levende dublet
+(id 129, samme navn) og fjerne tombstonen, hvorefter filen blev gendannet gennem appens egen
+vej frem for et `UPDATE` mod en kørende database.
+
+**Ikke rettet i koden.** To mulige veje, og valget er ikke oplagt: enten afvise/omnummerere
+id-0-rækker ved eksport, eller lade `BackupDao` indsætte med eksplicit rowid uden om Room's
+autogenerate-håndtering. Den første er sikrest; den anden bevarer id'et. **Ejerbeslutning.**
+
 ### AC7. Navigationskontrakten bærer indsætningsrester
 
 `Screen.kt:1` starter med `// ERSTAT HELE FILEN MED:` og har `// ← tilføj` to steder. Rent
