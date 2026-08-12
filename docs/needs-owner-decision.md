@@ -3,14 +3,27 @@
 Ting Claude ikke kan eller ikke bør afgøre alene. Slet en linje når den er afgjort — og skriv
 afgørelsen ind i det dokument den hører til, ikke kun her.
 
-Sidst opdateret: 2026-08-12. **Listen er tom for beslutninger.**
+Sidst opdateret: 2026-08-12.
 
 ---
 
-## Ingen åbne beslutninger
+## Åbne beslutninger — fra helhedsgennemgangen
 
-Alt hvad der stod her er afgjort. Det sidste punkt, PL1, blev lukket ved at måle frem for at
-vælge — se `program-screens-audit.md`.
+Tre spørgsmål fra `docs/app-coherence-audit.md`. De handler om hvad appen skal være, ikke om
+hvordan noget skal se ud, og derfor kan de ikke afgøres herfra.
+
+| ID | Spørgsmål | Hvorfor det er dit |
+|---|---|---|
+| **AC1** | Note per sæt eller per øvelse? Og hører smerte i afslutnings-arket frem for på det enkelte sæt? | Per sæt kan spore smerte til en bevægelse; per session kan kun spore den til en dag. Det afgør hvad data'en senere kan svare på |
+| **AC2** | Skal deload-automatikken bygges færdig, eller skal `rpe_trend`, `deload_suggestions` og `deload_modifiers` fjernes? | Tre tabeller uden læsere. At bygge dem færdige er en træningsbeslutning; at fjerne dem er endelig |
+| **AC3** | Bruges AI-eksporten dagligt? | Hvis ja, bliver den i bundlinjen. Hvis nej, er en af fem faner brugt på en udgang |
+
+---
+
+## Afgjorte beslutninger
+
+Alt hvad der stod her før er afgjort. Det sidste punkt, PL1, blev lukket ved at måle frem for
+at vælge — se `program-screens-audit.md`.
 
 | Punkt | Afgørelse |
 |---|---|
@@ -47,11 +60,11 @@ har.
 2. **Landskab.** Appen låser ikke orienteringen, og auto-rotate er slået til, men MIUI lader
    mig ikke fremtvinge det. Ser noget forkert ud når telefonen drejes, er den billige løsning
    at låse appen til portræt i manifestet.
-3. **Sæt-kortets to knapper** (LX29 + LX29b). De stod i hver sin ende af kortet og var rå
-   tekstknapper uden container. De er nu husets footer-mønster: to lige brede knapper 12 dp
-   fra hinanden, "Add Set" i sekundær-tier og "Remove Sets" i tertiær. **Du kan se formen
-   allerede** — "Copy from History" på den tomme log-skærm er nøjagtig den behandling "Add
-   Set" har fået.
+3. **Sæt-kortets to knapper** (LX29 → LX29f, fire forsøg). De er nu **to ens piller**, 36 dp
+   høje, tynd kant, ingen fyld, centreret under tabellen med 144 dp bredde hver.
+   Frekvensforskellen bæres af farven (Add i blå, Remove i grå), ikke af formen. Formen er den
+   samme familie som `0/3`-badgen og timerens interval-chip. **Ikke set på skærm** — bygget og
+   installeret, men `installDebug` lukkede appen.
 4. **Talstørrelserne i sæt-rækken** (LX30 + LX31). Kg/reps/RPE gik fra 20 til 18 sp efter din
    beslutning, og SET-tallet fra 14 til 16 sp. Hierarkiet er nu: værdi 18 > indeks 16 >
    øvelsesnavn 16. Sig til hvis værdierne er for små eller SET-tallet stadig for stille — for
