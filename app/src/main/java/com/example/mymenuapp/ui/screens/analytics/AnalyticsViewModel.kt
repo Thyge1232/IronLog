@@ -148,7 +148,9 @@ data class PrRow(
     val date: LocalDate,
     val weight: Double,
     val reps: Int,
-    val gain: Double
+    val gain: Double,
+    /** The lift in bodyweights, when that session recorded one. */
+    val bodyweightMultiple: Double?
 )
 
 data class ExerciseOption(
@@ -610,7 +612,8 @@ class AnalyticsViewModel @Inject constructor(
                             date = pr.date,
                             weight = pr.weight,
                             reps = pr.reps,
-                            gain = pr.gain
+                            gain = pr.gain,
+                            bodyweightMultiple = pr.bodyweightMultiple
                         )
                     }
                 }

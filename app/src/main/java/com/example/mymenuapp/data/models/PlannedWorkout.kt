@@ -24,6 +24,16 @@ data class PlannedWorkout(
     val sleepQuality: Int? = null,
     val lifeStress: Int? = null,
     val sessionFatigueRating: Float? = null,
+    /**
+     * AC6: what the lifter weighed on the day, in kg. Null means they did not say — which is
+     * not the same as zero, and is the common case.
+     *
+     * Recorded per session rather than per day because the survey is the only moment the app
+     * already has their attention. It is the *worst* moment to weigh accurately — after
+     * training, variably fed and hydrated — so it is a trend input, not a measurement: relative
+     * strength over months, not a number to compare between two Tuesdays.
+     */
+    val bodyweightKg: Double? = null,
     // Pakke B: immutable snapshot of session context at finish time, so block-PRs and
     // historical reports survive later program advances / deletes. All nullable -> old
     // rows = NULL = "unknown". Written atomically with isCompleted (see migration 32->33).

@@ -12,6 +12,7 @@ data class WorkoutExerciseSetJoin(
     val sleepQuality: Int?,
     val lifeStress: Int?,
     val sessionFatigueRating: Float?,
+    val bodyweightKg: Double?,
     val durationMinutes: Long?,
     val blockType: String?,
     val weekInBlock: Int?,

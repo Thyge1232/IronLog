@@ -2074,7 +2074,12 @@ private fun RecentPrsCard(prs: List<PrRow>, modifier: Modifier = Modifier) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = pr.date.format(PR_DATE_FORMAT),
+                        // The bodyweight multiple only appears once a session has recorded one,
+                        // so every record set before AC6 shows the date alone rather than a
+                        // fabricated 1.0x.
+                        text = pr.bodyweightMultiple
+                            ?.let { "${pr.date.format(PR_DATE_FORMAT)}  ·  ${"%.2f".format(it)}x BW" }
+                            ?: pr.date.format(PR_DATE_FORMAT),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

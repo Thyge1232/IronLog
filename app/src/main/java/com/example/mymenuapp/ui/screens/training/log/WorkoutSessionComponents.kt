@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -113,6 +114,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -2273,7 +2275,7 @@ if (deltaText != null) {
 @Composable
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
-    onSubmit: (Int?, Int?, Float?) -> Unit,
+    onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
     programName: String? = null,
     incompleteSets: Int = 0
 ) {
@@ -2288,6 +2290,10 @@ fun PostWorkoutSurveyDialog(
     var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
     var stress by rememberSaveable { mutableStateOf<Int?>(null) }
     var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
+    // AC6: kept as the raw string so a half-typed "8" never becomes a bodyweight of 8 kg. It is
+    // parsed once, on submit, and anything unparseable submits as null — the same "no reading"
+    // the three scales above use for an untouched row.
+    var bodyweight by rememberSaveable { mutableStateOf("") }
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
     if (showCancelDialog) {
         IronLogConfirmDialog(
@@ -2402,10 +2408,26 @@ fun PostWorkoutSurveyDialog(
                 startLabel = "Easy",
                 endLabel = "Maximal"
             )
+            Spacer(Modifier.height(20.dp))
+            IronLogTextField(
+                value = bodyweight,
+                onValueChange = { input: String ->
+                    // Digits and one separator. Filtering on input rather than validating on
+                    // submit means the field cannot hold something it will silently discard.
+                    val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
+                    if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) bodyweight = cleaned
+                },
+                label = { Text("Bodyweight today (kg)") },
+                placeholder = { Text("Optional") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(Modifier.height(40.dp))
             IronLogPrimaryButton(
                 text = "Save & Finish",
-                onClick = { onSubmit(sleep, stress, rpe) },
+                onClick = {
+                    onSubmit(sleep, stress, rpe, bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 })
+                },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))

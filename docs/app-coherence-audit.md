@@ -186,8 +186,25 @@ det der betaler for udskillelsen.
 1. **Opvarmningssæt.** Der er *ingenting* om warm-up i kodebasen — nul træffere på
    `warmup`/`warmUp`. Appen foreskriver 87,5 kg × 8 og siger intet om vejen derhen. For en
    erfaren løfter måske acceptabelt, men det er et hul i "sessionen som helhed".
-2. **Kropsvægt.** Findes ikke. Betyder at e1RM ikke kan relateres til noget, at
-   kropsvægtsøvelser ikke kan logges meningsfuldt, og at fremgang kun kan måles i stangvægt.
+2. ~~**Kropsvægt.**~~ **Bygget 2026-08-12** som et valgfrit felt i afslutnings-arket,
+   `MIGRATION_38_39`.
+
+   Ejerens placering, og den rigtige: arket er det eneste tidspunkt appen allerede har
+   opmærksomheden. Det er samtidig det **dårligste** tidspunkt at veje sig — efter træning, med
+   varierende mad og væske — så feltet hedder "Bodyweight today" frem for noget der antyder
+   "efter træning", og AI-eksporten skriver `(post-session, unfasted)` med, fordi en model der
+   får en bar vægtserie læser 1,5 kg vand som en tendens.
+
+   To aftagere fra dag ét, hvilket var betingelsen for overhovedet at bygge det — ellers var det
+   `painLevel` om igen:
+
+   - **AI-eksporten** skriver den i sessionens recovery-linje.
+   - **PR-kortet** viser løftet i kropsvægte (`2.00x BW`) når sessionen har en aflæsning.
+     `bodyweightMultiple` er **null** og ikke 1,0 uden aflæsning — et kort der trykte `1.00x` på
+     to års gamle rekorder ville opfinde data.
+
+   Kolonnen er nullable uden default. NULL betyder "sagde det ikke", og det er hvad hver eneste
+   eksisterende række er.
 3. ~~**En PR-liste.**~~ **Bygget 2026-08-12.** `Recent PRs`-kortet på Analytics, under
    styrke-grafen som det er toppunkterne af. Følger periode-chipsene som de øvrige kort.
 

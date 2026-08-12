@@ -424,12 +424,13 @@ fun WorkoutCalendarScreen(
                     programName = uiMeta.activeProgramPeriodization?.programName,
                     incompleteSets = incompleteSets,
                     onDismiss = { viewModel.closeSurvey() },
-                    onSubmit = { sleep, stress, rpe ->
+                    onSubmit = { sleep, stress, rpe, bodyweight ->
                         viewModel.finishWorkout(
                             date = currentPageDateState.value,
                             sleep = sleep,
                             stress = stress,
-                            fatigueRating = rpe
+                            fatigueRating = rpe,
+                            bodyweightKg = bodyweight
                         )
                     }
                 )

@@ -3266,7 +3266,13 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    fun finishWorkout(date: LocalDate, sleep: Int?, stress: Int?, fatigueRating: Float?) {
+    fun finishWorkout(
+        date: LocalDate,
+        sleep: Int?,
+        stress: Int?,
+        fatigueRating: Float?,
+        bodyweightKg: Double? = null
+    ) {
         viewModelScope.launch {
             try {
                 drainToggleDbChannel()
@@ -3484,6 +3490,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     sleep = sleep,
                     stress = stress,
                     fatigueRating = fatigueRating,
+                    bodyweightKg = bodyweightKg,
                     targetUpdates = targetUpdates,
                     slotUpdates = slotUpdates,
                     durationMinutes = summary.durationMinutes.takeIf { it > 0L },

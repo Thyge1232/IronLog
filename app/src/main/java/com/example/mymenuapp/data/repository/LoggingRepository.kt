@@ -638,6 +638,7 @@ class LoggingRepository @Inject constructor(
         sleep: Int?,
         stress: Int?,
         fatigueRating: Float?,
+        bodyweightKg: Double? = null,
         targetUpdates: List<TargetUpdate>,
         slotUpdates: List<SlotUpdate> = emptyList(),
         // Pakke B snapshot fields (nullable -> unknown for callers that lack them)
@@ -648,7 +649,7 @@ class LoggingRepository @Inject constructor(
     ) = withContext(ioDispatcher) {
         db.withTransaction {
             workoutDao.markWorkoutCompleteWithSurvey(
-                workoutId, sleep, stress, fatigueRating,
+                workoutId, sleep, stress, fatigueRating, bodyweightKg,
                 durationMinutes, blockType, weekInBlock, sessionStartedAt
             )
 

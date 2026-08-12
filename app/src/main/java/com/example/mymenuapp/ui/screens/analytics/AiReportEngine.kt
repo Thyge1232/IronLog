@@ -380,7 +380,11 @@ class AiReportEngine @Inject constructor(
                     val parts = listOfNotNull(
                         w.workout.sleepQuality?.let { "Sleep: $it/5" },
                         w.workout.lifeStress?.let { "Stress: $it/5" },
-                        w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" }
+                        w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" },
+                        // AC6: measured after training, so it moves with hydration and food.
+                        // Said plainly here rather than left for the model to assume, because a
+                        // model handed a bare weight series will read 1.5 kg of water as a trend.
+                        w.workout.bodyweightKg?.let { "Bodyweight: ${"%.1f".format(it)} kg (post-session, unfasted)" }
                     )
                     if (parts.isNotEmpty()) {
                         builder.appendLine(" > Recovery: ${parts.joinToString(", ")}")

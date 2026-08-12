@@ -27,7 +27,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 38
+        const val CURRENT_VERSION = 39
     }
 
     @get:Rule

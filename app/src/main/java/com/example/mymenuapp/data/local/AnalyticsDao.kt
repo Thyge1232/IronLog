@@ -262,7 +262,9 @@ AND pe.isDeleted = 0
         val exerciseId: Long,
         val reps: Int,
         val rpe: Float?,
-        val maxWeight: Double
+        val maxWeight: Double,
+        /** AC6: null for every session logged before the field existed, which is most of them. */
+        val bodyweightKg: Double? = null
     )
 
     /**
@@ -283,7 +285,8 @@ AND pe.isDeleted = 0
         pe.exerciseId AS exerciseId,
         s.reps AS reps,
         s.rpe AS rpe,
-        MAX(s.weight) AS maxWeight
+        MAX(s.weight) AS maxWeight,
+        pw.bodyweightKg AS bodyweightKg
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
     JOIN planned_workouts pw ON pe.workoutId = pw.id
@@ -316,6 +319,7 @@ AND pe.isDeleted = 0
         pw.sleepQuality AS sleepQuality,
         pw.lifeStress AS lifeStress,
 pw.sessionFatigueRating AS sessionFatigueRating,
+pw.bodyweightKg AS bodyweightKg,
 pw.durationMinutes AS durationMinutes,
 pw.blockType AS blockType,
 pw.weekInBlock AS weekInBlock,
@@ -376,6 +380,7 @@ pe.id AS exerciseId,
         pw.sleepQuality AS sleepQuality,
         pw.lifeStress AS lifeStress,
 pw.sessionFatigueRating AS sessionFatigueRating,
+pw.bodyweightKg AS bodyweightKg,
 pw.durationMinutes AS durationMinutes,
 pw.blockType AS blockType,
 pw.weekInBlock AS weekInBlock,

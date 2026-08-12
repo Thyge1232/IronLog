@@ -201,6 +201,39 @@ class PrCalculatorTest {
     }
 
     @Test
+    fun `a record with no bodyweight reading has no multiple, rather than a multiple of one`() {
+        val prs = PrCalculator.findPrs(
+            listOf(best(bench, 1, 100.0, 5), best(bench, 8, 110.0, 5))
+        )
+
+        assertEquals(null, prs.single().bodyweightMultiple)
+    }
+
+    @Test
+    fun `a record with a bodyweight reading reports the lift in bodyweights`() {
+        val prs = PrCalculator.findPrs(
+            listOf(
+                best(bench, 1, 100.0, 5),
+                SetRow(bench, day(8), weight = 165.0, reps = 5, rpe = 8f, bodyweightKg = 82.5)
+            )
+        )
+
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `a bodyweight of zero is treated as no reading`() {
+        val prs = PrCalculator.findPrs(
+            listOf(
+                best(bench, 1, 100.0, 5),
+                SetRow(bench, day(8), weight = 110.0, reps = 5, rpe = 8f, bodyweightKg = 0.0)
+            )
+        )
+
+        assertEquals("dividing by it would be worse than saying nothing", null, prs.single().bodyweightMultiple)
+    }
+
+    @Test
     fun `an empty history produces nothing rather than throwing`() {
         assertTrue(PrCalculator.findPrs(emptyList()).isEmpty())
         assertTrue(PrCalculator.recent(emptyList(), day(1), 5).isEmpty())

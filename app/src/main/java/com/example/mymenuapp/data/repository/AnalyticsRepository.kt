@@ -240,6 +240,7 @@ class AnalyticsRepository @Inject constructor(
                         sleepQuality = row.sleepQuality,
                         lifeStress = row.lifeStress,
                         sessionFatigueRating = row.sessionFatigueRating,
+                        bodyweightKg = row.bodyweightKg,
                         durationMinutes = row.durationMinutes,
                         blockType = row.blockType,
                         weekInBlock = row.weekInBlock,
@@ -692,7 +693,8 @@ class AnalyticsRepository @Inject constructor(
                 date = it.date,
                 weight = it.maxWeight,
                 reps = it.reps,
-                rpe = it.rpe
+                rpe = it.rpe,
+                bodyweightKg = it.bodyweightKg
             )
         }
     }

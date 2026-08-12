@@ -38,7 +38,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-12 | 480 | `./gradlew testDebugUnitTest` | AC8 — `withZeroIdsNormalized`: én test per relation der kan bære en id-0-reference, plus de tre "lad være"-tilfælde |
 | 2026-08-12 | 489 | `./gradlew testDebugUnitTest` | AC3/AC4 — `computeEffectiveTarget` udtrukket fra `WorkoutSessionViewModel` så Settings og loggen deler ét tal |
 | 2026-08-12 | 491 | `./gradlew testDebugUnitTest` | AC9 — stangvægtens tests erstattet af hviletid (inkl. clamp) og timer-lydens skrivevej |
-| 2026-08-12 | **507** | `./gradlew testDebugUnitTest` | AC6 — `PrCalculator`: rekord-udvælgelse, uafgjort er ikke en rekord, og én session sætter højst én |
+| 2026-08-12 | 507 | `./gradlew testDebugUnitTest` | AC6 — `PrCalculator`: rekord-udvælgelse, uafgjort er ikke en rekord, og én session sætter højst én |
+| 2026-08-12 | **510** | `./gradlew testDebugUnitTest` | AC6 — kropsvægt: ingen aflæsning giver intet multiplum frem for 1,0 |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens
@@ -53,12 +54,13 @@ hvis du skal bruge tallet som evidens.
 
 | | |
 |---|---|
-| Room-version i `AppDatabase` | **38** |
+| Room-version i `AppDatabase` | **39** |
 | Telefonens `user_version` pr. 2026-08-07 | **36** |
 
 `MIGRATION_36_37` (AC1) dropper `note`, `painLevel` og `painLocation` fra `set_inputs` ved
 at bygge tabellen om. `MIGRATION_37_38` (AC2) dropper `rpe_trend`, `deload_suggestions` og
-`deload_modifiers` helt.
+`deload_modifiers` helt. `MIGRATION_38_39` (AC6) tilføjer `planned_workouts.bodyweightKg` —
+nullable uden default, så to års tavshed ikke bliver til to år hvor du vejede nul.
 
 Installerer du en build hvis skema er ÆLDRE end telefonens, nægter Room at
 åbne databasen og appen crasher ved start. Der er ingen

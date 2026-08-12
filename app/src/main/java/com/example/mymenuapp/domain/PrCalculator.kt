@@ -30,7 +30,9 @@ object PrCalculator {
         val date: LocalDate,
         val weight: Double,
         val reps: Int,
-        val rpe: Float?
+        val rpe: Float?,
+        /** What the lifter weighed that day, if they said. Null for every pre-AC6 session. */
+        val bodyweightKg: Double? = null
     )
 
     /**
@@ -46,9 +48,20 @@ object PrCalculator {
         val weight: Double,
         val reps: Int,
         val rpe: Float?,
-        val previousBest: Double
+        val previousBest: Double,
+        val bodyweightKg: Double? = null
     ) {
         val gain: Double get() = e1rm - previousBest
+
+        /**
+         * The lift as a multiple of the lifter — the number "relative strength" actually means.
+         *
+         * Null rather than 1.0 when there is no reading: a PR with no bodyweight beside it is
+         * not a lift of one bodyweight, and a card that printed 1.0x for every pre-AC6 record
+         * would be inventing two years of data.
+         */
+        val bodyweightMultiple: Double?
+            get() = bodyweightKg?.takeIf { it > 0.0 }?.let { weight / it }
     }
 
     /**
@@ -100,7 +113,8 @@ object PrCalculator {
                             weight = row.weight,
                             reps = row.reps,
                             rpe = row.rpe,
-                            previousBest = previous
+                            previousBest = previous,
+                            bodyweightKg = row.bodyweightKg
                         )
                     }
             }
