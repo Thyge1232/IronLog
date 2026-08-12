@@ -106,7 +106,6 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
@@ -448,24 +447,27 @@ fun AnalyticsScreen(
                         // follows only the period (setupReadinessFlow), the heatmap is a rotation
                         // window, and the PR list spans every lift.
                         AnalyticsTab.Body -> {
+                            // How the training RAN comes first, because both figures are ones the
+                            // lifter can act on tomorrow. The group header that used to open this
+                            // tab is gone entirely: it stated the scope the tab already states,
+                            // and the one fact it carried alone — how far into the rotation the
+                            // counts reach — now sits in the heatmap's own subtitle, beside the
+                            // numbers it qualifies rather than four cards above them.
                             item {
-                                // Readiness follows the period picker; the heatmap is always one
-                                // rotation. Same scope, different windows, so each card states its
-                                // own and the header carries only what the two share.
-                                //
-                                // "WHOLE BODY ·" dropped from both strings. The tab above already
-                                // says the scope, and it said it three times on one screen — tab,
-                                // this header, and the heatmap's "Whole-Body Balance" title. The
-                                // rotation window is NOT redundant in the same way: it is the only
-                                // place that says which window the counts below are taken over.
-                                val rot = uiState.rotation
-                                IronLogGroupHeader(
-                                    uppercaseLabel = true,
-                                    title = if (rot.anchored) {
-                                        "ROTATION DAY ${rot.dayInRotation}/${rot.lengthDays}"
-                                    } else {
-                                        "LAST ${rot.lengthDays} DAYS"
-                                    }
+                                RpeAdherenceCard(
+                                    trend = uiState.rpeAdherence,
+                                    periodWeeks = uiState.selectedPeriod.weeks,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                FrequencyCard(
+                                    frequency = uiState.frequency,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
                                 )
                             }
                             item {
@@ -493,26 +495,6 @@ fun AnalyticsScreen(
                             item {
                                 RecentPrsCard(
                                     prs = uiState.recentPrs,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = ScreenPadding)
-                                )
-                            }
-                            // Two figures that were whole-body all along and lived only in the AI
-                            // export. Below the PR card because both are about HOW the training
-                            // ran rather than what came out of it — the result reads first.
-                            item {
-                                RpeAdherenceCard(
-                                    trend = uiState.rpeAdherence,
-                                    periodWeeks = uiState.selectedPeriod.weeks,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = ScreenPadding)
-                                )
-                            }
-                            item {
-                                FrequencyCard(
-                                    frequency = uiState.frequency,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -1494,13 +1476,18 @@ private fun MuscleHeatmapSection(
                 // Says what the running count means and what it is measured against, because
                 // both changed: the window is the rotation, and the target was scaled onto it.
                 text = buildString {
-                    append("Hard sets this rotation vs your ${rotation.lengthDays}-day target")
+                    // "Day 3 of 8" came down from the group header above this tab when that header
+                    // was deleted. It is not decoration: the count is a RUNNING one, so 4/16 on
+                    // day 2 is on pace and the same 4/16 on day 7 is not, and nothing else on the
+                    // card can tell those apart. It belongs beside the numbers it qualifies
+                    // anyway — the header stated it once, four cards further up.
+                    if (rotation.anchored) append("Day ${rotation.dayInRotation} of ${rotation.lengthDays} · ")
+                    append("hard sets vs your ${rotation.lengthDays}-day target")
                     // It follows the rotation and ignores the period picker entirely, so
                     // switching 4 weeks to 1 year leaves every number here byte for byte
-                    // identical. The group header that used to be the only thing saying so is
-                    // several screens up by the time these rows are read.
+                    // identical.
                     append(" — not the selected period")
-                    if (!rotation.anchored) append(", rolling window")
+                    if (!rotation.anchored) append(", rolling ${rotation.lengthDays}-day window")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
