@@ -632,12 +632,23 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
+                            // P36: two lines, not one. At font_scale 1.30 this rendered
+                            // "INT · W…" — the WEEK, which is the thing this row exists to
+                            // state, ellipsised away first while "RPE 8.5 · Vol 105%" beside it
+                            // stayed whole. That was not a priority anyone chose: the RPE text
+                            // carried no weight() and so took its full intrinsic width, leaving
+                            // this one to absorb the entire shortfall. Worse, the RPE and volume
+                            // are DERIVED from the block and week (weekConfig(weekInBlock)), so
+                            // the layout was dropping the cause to keep the consequence.
+                            //
+                            // The row is heightIn(min = ...), so it may grow. Letting it do so
+                            // respects the type scale the user asked for instead of spending it.
                             Text(
                                 text = "$blockShortCode · Wk ${uiState.weekInBlock}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
@@ -654,7 +665,12 @@ fun ProgramBuilderScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                // fill = false so it still takes only what it needs at normal
+                                // scale, but it now yields alongside its sibling instead of
+                                // being the one text in the row that never gives way.
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(Modifier.width(8.dp))
                             Icon(
@@ -857,12 +873,18 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
+                            // P36: `maxLines = 1` with no `overflow` defaults to Clip, so at
+                            // font_scale 1.30 this rendered "Planned" — a complete-looking but
+                            // different label, with nothing to say a word was missing. Two
+                            // lines plus an ellipsis backstop: the row may grow, and if it ever
+                            // still cannot fit, the truncation is at least visible.
                             Text(
                                 text = "Planned Volume",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -877,7 +899,7 @@ fun ProgramBuilderScreen(
                                 text = volumeSummary.teaser,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )

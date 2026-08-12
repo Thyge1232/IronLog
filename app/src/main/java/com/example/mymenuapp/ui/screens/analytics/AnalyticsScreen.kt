@@ -1550,12 +1550,17 @@ private fun CoachCornerCard(
                 ) {
                     Icon(stripIcon, contentDescription = null, tint = stripFg, modifier = Modifier.size(28.dp))
                     Column {
+                        // P36: two lines. This is the VERDICT — the one sentence the screen
+                        // exists to deliver — and it was the only text in the card capped to a
+                        // single line, while the detail beneath it wrapped freely. At
+                        // font_scale 1.30 that read "PROGRESSING ON HIGH VO…" above four
+                        // comfortable lines of explanation.
                         Text(
                             text = stripText,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = stripFg,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(

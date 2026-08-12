@@ -992,3 +992,66 @@ labels, der ramte det samme først: `maxLines = 1`, `softWrap = false`,
 label krymper nu i stedet for at ombryde, med 11 sp som gulv.
 
 Verificeret på enheden i selve arket: "APPLY STRATEGY" står på én linje ved siden af CANCEL.
+
+---
+
+# Runde 8 — fast plads mod voksende tekst (2026-08-12)
+
+P35 var den fjerde forekomst af én fejlklasse: LX16 (muskelstriben), LX17 (datostriben),
+P35 (knaplabelen) og nu denne runde. Hver gang blev den fundet fordi nogen så den. Så i
+stedet for at vente på den femte blev enheden sat til **font_scale 1.30** og skærmene
+gennemgået systematisk — nøjagtig den metode der fandt LX16.
+
+Det tog tre skærmbilleder at finde tre fund. Alle tre har samme form: **det element der
+bærer skærmens vigtigste oplysning er det ene der er begrænset til én linje.**
+
+| # | Hvor | Hvad forsvandt ved 1.30 |
+|---|---|---|
+| P36a | Byggerens periodiserings-række | "INT · W…" — **ugenummeret**, som rækken findes for |
+| P36b | Byggerens "Planned Volume"-række | "Planned" — ordet *Volume* klippet UDEN ellipse |
+| P36c | Analytics' Coach's Corner | "PROGRESSING ON HIGH VO…" — **selve dommen** |
+
+## P36a. En prioritering ingen traf
+
+Rækken er `Icon + "INT · Wk 2" [weight(1f)] + Icon + "RPE 8.5 · Vol 105%" [ingen weight]`.
+Uden `weight` tager RPE-teksten sin fulde intrinsiske bredde, så den vægtede nabo absorberer
+HELE underskuddet. Layoutet sagde altså: blokken og ugen må skrumpe til ingenting, RPE og
+volumen må aldrig skrumpe.
+
+Det er vendt om på årsag og virkning: `weekConfig` udledes AF `blockType` og `weekInBlock`.
+Layoutet smed forudsætningen væk for at bevare det, den medfører.
+
+**Rettet:** begge tekster må nu fylde to linjer, og RPE-teksten fik `weight(1f, fill = false)`
+så den giver efter sammen med sin nabo i stedet for at være den ene tekst i rækken der aldrig
+viger. Rækken har `heightIn(min = ...)` og må altså vokse — at lade den gøre det respekterer
+den skriftstørrelse brugeren har valgt frem for at bruge den op.
+
+## P36b. Den ægte version af P33
+
+`maxLines = 1` uden `overflow` → `TextOverflow.Clip`. "Planned Volume" blev til **"Planned"**
+— en label der ser komplet ud og betyder noget andet, uden noget tegn på at et ord mangler.
+
+Det er præcis det mønster jeg rapporterede forkert som P33 i runde 7. Der var kaldstedet
+`RowTitle`, en husets komponent der sætter ellipse selv. Her er det en rå `Text`, og så
+bider den. Samme grep, to steder, ét ægte fund — hvilket er argumentet for at læse frem for
+at tælle, sagt fra begge sider.
+
+## P36c. Dommen var det eneste der ikke måtte fylde
+
+Coach's Corner: overskriften (`stripText`) var `maxLines = 1`, mens forklaringen under den
+(`verdict.detail`) ombrød frit. Ved 1.30 stod der "PROGRESSING ON HIGH VO…" over fire
+komfortable linjer forklaring på den ting, overskriften ikke fik lov at sige færdig.
+
+**Rettet** til to linjer. Verificeret på enheden: "PROGRESSING ON HIGH VOLUME" står nu helt.
+
+## Efterprøvet ved 1.30 og fundet i orden
+
+- **Log-skærmen** holder: muskelstriben scroller med fulde tal (LX16), datostribens celler
+  er brede nok (LX17), øvelsesnavne ellipsiserer korrekt, "Jump to Today" passer.
+- **Bundnavigationen** krymper sine labels som designet (`TextAutoSize`).
+- **Analytics' KPI-trio** ombryder "vs baseline" til anden linje uden at overlappe — den
+  `weight`-baserede tredeling fra en tidligere runde gør præcis sit arbejde.
+- **Ved 1.0** er alle tre rettelser usynlige: `maxLines = 2` tager først plads når teksten
+  har brug for den.
+
+Skriftskalaen er sat tilbage til 1.0, som den blev fundet.
