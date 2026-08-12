@@ -25,6 +25,8 @@ import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderVi
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
 import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
+import com.example.mymenuapp.ui.screens.settings.SettingsScreen
+import com.example.mymenuapp.BuildConfig
 
 @Composable
 fun TrainingProgramNavHost(
@@ -116,11 +118,22 @@ fun TrainingProgramNavHost(
         }
 
         composable<Screen.Analytics> {
-            AnalyticsScreen(onBack = { navController.popBackStack() })
+            AnalyticsScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) }
+            )
         }
 
-        composable<Screen.Backup> {                                   // ← tilføj
+        composable<Screen.Backup> {
             BackupScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<Screen.Settings> {
+            SettingsScreen(
+                onNavigateToBackup = { navController.navigate(Screen.Backup) },
+                onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
+                appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+            )
         }
 
         composable<Screen.AiExport> {

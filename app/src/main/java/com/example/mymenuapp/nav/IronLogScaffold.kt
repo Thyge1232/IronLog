@@ -399,6 +399,17 @@ fun IronLogScaffold(navController: NavHostController) {
                                 BottomNavDestination.Library -> currentDestination?.hierarchy?.any {
                                     it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
                                 } == true
+                                // AC3/AC4: Backup and the AI export are listed under Settings,
+                                // so Settings is the tab they belong to — same reasoning as
+                                // Builder belonging to Programs above. Analytics also offers the
+                                // export as a top-bar shortcut; a shortcut does not change where
+                                // a screen lives, and lighting Analytics from there would claim
+                                // a parent the back stack does not have.
+                                BottomNavDestination.Settings -> currentDestination?.hierarchy?.any {
+                                    it.hasRoute(Screen.Settings::class) ||
+                                            it.hasRoute(Screen.Backup::class) ||
+                                            it.hasRoute(Screen.AiExport::class)
+                                } == true
                                 else -> currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
                             }
                             NavigationBarItem(
@@ -490,7 +501,8 @@ private fun RestTimerBar(
 
     // A+B (owner): selectable rest intervals. A preset resets the running timer
     // to that duration AND remembers it as the default for the next logged set.
-    // restTimerDuration lives in the ViewModel only — no persistence.
+    // AC3/AC4: the choice now persists via UserPreferencesRepository, and the same value is
+    // editable from Settings > Rest timer.
     val presets = remember { listOf(60, 90, 120, 180, 240) }
 
     Surface(

@@ -32,3 +32,25 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
     MuscleGroup.CALVES, MuscleGroup.CORE -> 5
     MuscleGroup.FOREARMS -> 4
 }
+
+/**
+ * What this week actually asks for: the lifter's baseline scaled by the block's multiplier.
+ *
+ * Lifted out of `WorkoutSessionViewModel` when the settings screen needed the same number
+ * (AC3/AC4). Two screens computing "the effective target" separately is precisely the shape of
+ * the yearly-axis bug in CLAUDE.md rule 12 — two derivations of one figure that must agree, and
+ * silently stop agreeing.
+ *
+ * A null [baseline] means the lifter has never saved a target for this muscle, which is not the
+ * same as a target of zero; [getDefaultTarget] answers for them. A null [volumeMultiplier] means
+ * no active block, so the baseline stands unscaled.
+ *
+ * The 2..36 clamp is the editor's own range. It matters most at the bottom: Peak weeks multiply
+ * by as little as 0.45, and a muscle with a baseline of 4 would otherwise be asked for 2 sets in
+ * one week and 1.8 — displayed as 2 — in another, with the difference invisible.
+ */
+fun computeEffectiveTarget(muscle: MuscleGroup, baseline: Int?, volumeMultiplier: Float?): Int {
+    val base = baseline ?: getDefaultTarget(muscle)
+    val scaled = base * (volumeMultiplier ?: 1.0f)
+    return Math.round(scaled).coerceIn(2, 36)
+}

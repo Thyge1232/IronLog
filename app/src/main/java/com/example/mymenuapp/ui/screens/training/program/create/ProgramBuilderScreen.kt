@@ -158,6 +158,7 @@ import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.RowEmphasis
@@ -620,7 +621,7 @@ fun ProgramBuilderScreen(
                         // and it carried two icon+value pairs where every sibling carries one
                         // label. The block name is spelled out rather than abbreviated now that
                         // there is room: "INT" was a compression forced by the old layout.
-                        SettingRow(
+                        IronLogSettingRow(
                             icon = Icons.Default.Timeline,
                             label = "Periodization",
                             subtitle = "${uiState.blockType.displayName} · Wk ${uiState.weekInBlock}",
@@ -653,7 +654,7 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        SettingRow(
+                        IronLogSettingRow(
                             icon = Icons.Default.Sync,
                             label = "Auto-update weights",
                             onClick = { viewModel.onAutoSyncEditClick() }
@@ -669,7 +670,7 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        SettingRow(
+                        IronLogSettingRow(
                             icon = Icons.Default.CalendarMonth,
                             label = "Rotation length",
                             // PB8: bodySmall like every other subtitle. It was labelSmall, which
@@ -712,7 +713,7 @@ fun ProgramBuilderScreen(
                         // they are global on purpose: MuscleGroupTarget is keyed on the muscle
                         // alone, so editing one changes what EVERY program is measured against,
                         // and it saves immediately rather than waiting for Save Program.
-                        SettingRow(
+                        IronLogSettingRow(
                             icon = Icons.Default.Tune,
                             label = "Weekly targets",
                             subtitle = "All programs · saved immediately",
@@ -735,7 +736,7 @@ fun ProgramBuilderScreen(
                         )
 
                         // Row 5 — planned volume per muscle
-                        SettingRow(
+                        IronLogSettingRow(
                             icon = Icons.Default.BarChart,
                             label = "Planned Volume",
                             onClick = { viewModel.openPlannedVolumeSheet() }
@@ -2242,52 +2243,6 @@ private fun PreviewRow(
  * stepper's targets to chase the last 14dp would trade a real 48dp thumb target for an optical
  * one.
  */
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    onClick: (() -> Unit)? = null,
-    trailing: @Composable () -> Unit
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = SecondaryActionHeight)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(contentAlignment = Alignment.CenterEnd) { trailing() }
-    }
-}
 
 @Composable
 private fun AutoSyncStatusPill(on: Boolean) {

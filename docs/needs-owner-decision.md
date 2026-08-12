@@ -7,14 +7,16 @@ Sidst opdateret: 2026-08-12.
 
 ---
 
-## Åbne beslutninger — fra helhedsgennemgangen
+## Åbne beslutninger
 
-Ét spørgsmål tilbage fra `docs/app-coherence-audit.md`. De handler om hvad appen skal være, ikke om
-hvordan noget skal se ud, og derfor kan de ikke afgøres herfra.
+**Ingen.** Alle otte punkter fra `docs/app-coherence-audit.md` er afgjort 2026-08-12. AC5
+(fire filer over 2.000 linjer), AC6 (opvarmning, kropsvægt, PR-liste) og AC7 (indsætningsrester
+i `Screen.kt`) er ikke beslutninger, men arbejde der ikke er taget.
 
-| ID | Spørgsmål | Hvorfor det er dit |
-|---|---|---|
-| **AC3** | Bruges AI-eksporten dagligt? | Hvis ja, bliver den i bundlinjen. Hvis nej, er en af fem faner brugt på en udgang |
+
+**AC3 + AC4 er afgjort og udført 12/8:** AI-eksporten er flyttet til Analytics' topbar og
+Settings > Data; den frigjorte faneplads er nu en Settings-skærm. To indstillinger virker for
+første gang: hviletiden persisteres, og timer-lydens kontakt findes.
 
 **AC2 er afgjort og udført 12/8:** deload-tabellerne er fjernet — `MIGRATION_37_38`, skema 38,
 verificeret på enheden: `user_version` 38, alle tre tabeller væk, 7.799 sæt urørte.

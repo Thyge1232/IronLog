@@ -32,5 +32,9 @@ sealed class Screen {
     // ANALYTICS
     @Serializable
     object Analytics : Screen()
+
+    // SETTINGS
+    @Serializable
+    object Settings : Screen()
 }
 

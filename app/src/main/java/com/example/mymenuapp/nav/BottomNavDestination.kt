@@ -5,12 +5,12 @@ import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlin.reflect.KClass
 
@@ -22,13 +22,19 @@ sealed class BottomNavDestination(
     val unselectedIcon: ImageVector,
     val label: String
 ) {
-    data object Ai : BottomNavDestination(
-        route = Screen.AiExport(programId = -1L),
-        graphClass = Screen.AiExport::class,
-        rootDestination = Screen.AiExport::class,
-        selectedIcon = Icons.Filled.Memory,
-        unselectedIcon = Icons.Outlined.Memory,
-        label = "AI"
+    /**
+     * AC3: this slot held AI, which is an *exit* — it assembles a prompt, copies it to the
+     * clipboard and sends the lifter to another app. A tab is for somewhere you return to.
+     * The export now lives under Settings > Data and in Analytics' own menu, both of which
+     * are where someone already is when they want it.
+     */
+    data object Settings : BottomNavDestination(
+        route = Screen.Settings,
+        graphClass = Screen.Settings::class,
+        rootDestination = Screen.Settings::class,
+        selectedIcon = Icons.Filled.Settings,
+        unselectedIcon = Icons.Outlined.Settings,
+        label = "SETTINGS"
     )
 
     data object Analytics : BottomNavDestination(
@@ -69,9 +75,9 @@ sealed class BottomNavDestination(
 }
 
 val bottomNavItems = listOf(
-    BottomNavDestination.Ai,
     BottomNavDestination.Analytics,
     BottomNavDestination.Log,
     BottomNavDestination.Programs,
-    BottomNavDestination.Library
+    BottomNavDestination.Library,
+    BottomNavDestination.Settings
 )

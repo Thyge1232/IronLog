@@ -43,6 +43,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -203,7 +204,12 @@ private val AxisLabelMinWidth = TextComponent.MinWidth.text("888 kg")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsScreen(
-    onBack: () -> Unit, viewModel: AnalyticsViewModel = hiltViewModel()
+    onBack: () -> Unit,
+    // AC3: the AI export left the bottom bar, because a tab is somewhere you return to and that
+    // screen is a way out — it builds a prompt and hands it to another app. Here it sits beside
+    // the numbers it exports, which is where someone is standing when they want it.
+    onNavigateToAiExport: () -> Unit = {},
+    viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -270,6 +276,15 @@ fun AnalyticsScreen(
                     // stated nowhere else.
                     subtitle = dateRangeLabel,
                     onBack = onBack,
+                    actions = {
+                        IconButton(onClick = onNavigateToAiExport) {
+                            Icon(
+                                imageVector = Icons.Default.Memory,
+                                contentDescription = "AI data export",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 )
                 // Pinned rather than scrolled. It is the screen's subject; scrolling it away is
                 // what let the heatmap at the bottom be read without knowing what it was scoped

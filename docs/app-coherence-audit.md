@@ -119,9 +119,11 @@ så den kan indsættes i en anden app. Nyttigt — men det er et sted man *forla
 et sted man opholder sig. Den ligger yderst til venstre i bundlinjen, altså først i
 læseretningen, foran ANALYTICS og LOG.
 
-**Anbefaling:** flyt den ind under Analytics (en handling i toppen af den skærm, eller et
-punkt i dens menu) og frigiv fanepladsen. Fire faner er også en roligere bundlinje end fem.
-**Ejerbeslutning** — hvis eksporten bruges dagligt er argumentet svagere.
+**Ejerens afgørelse 2026-08-12: flyttes til Analytics, og pladsen bruges til Settings.**
+
+AI-eksporten nås nu to steder: som handling i Analytics' topbar, ved siden af de tal den
+eksporterer, og som en linje under Settings > Data. Bundlinjen er stadig fem faner — men
+femte plads er nu et sted man vender tilbage til frem for en udgang. Se AC4.
 
 ### AC4. Der findes ingen indstillingsskærm
 
@@ -134,8 +136,27 @@ Symptomet på samme sag: **Backup & Restore er appens eneste globale indstilling
 en session-menu.** Samme dropdown holder "Edit Sets" og "Delete Workout", som handler om
 denne ene session. Der er en divider imellem, og det er ikke nok.
 
-**Anbefaling:** en indstillingsskærm der *samler* det der allerede findes (stangvægt,
-hviletid, muskelmål, backup) frem for at flytte det. De kontekstuelle genveje beholdes.
+**Ejerens afgørelse 2026-08-12: bygget**, i AI-fanens plads (AC3).
+
+Skærmen **samler** og flytter ikke: stangvægten kan stadig sættes fra en sætrække, hviletiden
+fra timer-baren, muskelmålene fra loggens volumen-header. Hvert af de steder er det rigtige
+sted at ændre netop dét *mens man træner*. Det der manglede var et sted at finde dem når man
+ikke er midt i en session.
+
+To af kontrollerne var ikke bare svære at nå — de kunne slet ikke nås:
+
+| Indstilling | Før |
+|---|---|
+| Standard hviletid | **Blev aldrig gemt.** `restTimerDuration` levede kun i `WorkoutSessionState`, blev sat når en timer startede, og var 180 igen ved hver appstart. Dropdownen i timer-baren påstod at huske valget; det døde med processen |
+| Dæmp musik når hvilet slutter | Præferencen blev **læst** af `WorkoutTimerService`, men intet kunne skrive den, så den var permanent `true` |
+
+Ingen af dem er nye funktioner. Begge er den manglende halvdel af en.
+
+Genbrug frem for kopier: `MuscleTargetEditorSheet` tager rene værdier og bruges nu fra begge
+skærme, og builderens private `SettingRow` er forfremmet til `IronLogSettingRow` i
+`ui/components/`. `computeEffectiveTarget` er trukket ud af `WorkoutSessionViewModel` til
+`data/models/MuscleGroupTarget.kt` med ni tests — to skærme der hver udleder "det effektive
+mål" er nøjagtig formen på regel 12's årsakse-fejl.
 
 ### AC5. Fire filer er blevet for store til at være sikre
 

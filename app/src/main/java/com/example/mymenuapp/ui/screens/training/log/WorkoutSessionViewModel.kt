@@ -16,6 +16,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -631,6 +632,11 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun startRestTimer(seconds: Int) {
         _state.update { it.copy(restTimerDuration = seconds) }
+        // Picking a preset in the timer bar sets the default too — that is what the bar has
+        // always claimed to do, and until AC3/AC4 the claim died with the process. Writing it
+        // here rather than in the bar keeps the two entry points (bar and settings screen)
+        // agreeing without either knowing about the other.
+        viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
         timerManager.startTimer(seconds)
         val intent = Intent(context, WorkoutTimerService::class.java).apply {
             action = "ACTION_START"
@@ -738,7 +744,14 @@ class WorkoutSessionViewModel @Inject constructor(
                     TAG, "UserPrefs flow crashed", e
                 )
             }.collect { prefs ->
-                _state.update { it.copy(barbellWeight = prefs.barbellWeight) }
+                _state.update {
+                    it.copy(
+                        barbellWeight = prefs.barbellWeight,
+                        // AC3/AC4: the rest length is a setting now, so it arrives from
+                        // DataStore rather than defaulting to 180 on every process start.
+                        restTimerDuration = prefs.restTimerSeconds
+                    )
+                }
                 _hiddenMuscleGroups.value = prefs.hiddenMuscleGroups
             }
         }
@@ -1034,13 +1047,18 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    /**
+     * AC3/AC4: the body moved to `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt`
+     * so the settings screen can ask for the same number instead of deriving its own. This
+     * wrapper stays because the call site here has a `ProgramPeriodization`, not a multiplier.
+     */
     private fun computeEffectiveTarget(
         muscle: MuscleGroup, periodization: ProgramPeriodization?, baselineFromDb: Int?
-    ): Int {
-        val baseline = baselineFromDb ?: getDefaultTarget(muscle)
-        val multiplier = periodization?.weekConfig?.volumeMultiplier ?: 1.0f
-        return (baseline * multiplier).roundToInt().coerceIn(2, 36)
-    }
+    ): Int = computeEffectiveTarget(
+        muscle = muscle,
+        baseline = baselineFromDb,
+        volumeMultiplier = periodization?.weekConfig?.volumeMultiplier
+    )
 
     fun setCurrentPageDate(date: LocalDate) {
         val oldWeek = _state.value.currentPageDate.with(DayOfWeek.MONDAY)

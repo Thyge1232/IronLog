@@ -30,6 +30,14 @@ data class UserPreferences(
     val hasSeenAiDisclaimer: Boolean,
     val barbellWeight: Double,
     val isTimerSoundEnabled: Boolean = true,
+    /**
+     * Seconds the rest timer counts down by default.
+     *
+     * AC3/AC4: this used to live only in `WorkoutSessionState`, set when a timer started and
+     * reset to 180 on every app start — so the preset picked in the timer bar's dropdown was
+     * forgotten the moment the process died. It is a setting, so it belongs here.
+     */
+    val restTimerSeconds: Int = 180,
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet() // 👈 Tilføjet
 )
 
@@ -47,6 +55,7 @@ class UserPreferencesRepository @Inject constructor(
     private val NEXT_WORKOUT_INDEX_KEY = intPreferencesKey("next_workout_index")
     private val HAS_SEEN_AI_DISCLAIMER_KEY = booleanPreferencesKey("has_seen_ai_disclaimer")
     private val BARBELL_WEIGHT_KEY = doublePreferencesKey("barbell_weight")
+    private val REST_TIMER_SECONDS_KEY = intPreferencesKey("rest_timer_seconds")
     private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
@@ -79,6 +88,7 @@ class UserPreferencesRepository @Inject constructor(
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             barbellWeight = preferences[BARBELL_WEIGHT_KEY] ?: 20.0,
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
+            restTimerSeconds = preferences[REST_TIMER_SECONDS_KEY] ?: 180,
             hiddenMuscleGroups = hiddenMuscles
         )
     }
@@ -186,6 +196,26 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setBarbellWeight(weight: Double) {
         dataStore.edit { prefs -> prefs[BARBELL_WEIGHT_KEY] = weight }
+    }
+
+    /**
+     * The rest timer's default length. Clamped rather than trusted: the settings screen offers
+     * a fixed list, but a value read back from a restored backup or an older build is outside
+     * this function's control, and a zero-second rest timer is not a setting anyone chose.
+     */
+    suspend fun setRestTimerSeconds(seconds: Int) {
+        dataStore.edit { prefs -> prefs[REST_TIMER_SECONDS_KEY] = seconds.coerceIn(30, 600) }
+    }
+
+    /**
+     * Whether the rest timer ducks music when it finishes.
+     *
+     * The preference was already read — `WorkoutTimerService` collects it and uses it to decide
+     * whether to take audio focus — but nothing could write it, so it was permanently true.
+     * This is the missing half, not a new feature.
+     */
+    suspend fun setTimerSoundEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[TIMER_SOUND_ENABLED_KEY] = enabled }
     }
     fun getFavoriteExerciseIds(): Flow<Set<Long>> = dataStore.data.map { prefs ->
         prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
