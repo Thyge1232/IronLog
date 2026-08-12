@@ -1,0 +1,332 @@
+# Implementation log
+
+---
+
+## [2026-08-12 22:43] - Fase 4: `analytics` (#A18) — Sessions bliver en vandret stribe
+
+Dette **erstatter A16 og A17** fra fase 2. Læs denne post først; de to nedenfor beskriver et layout
+der ikke findes længere.
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED` + `VERIFIED` (ét screenshot; enheden blev derefter givet tilbage)
+- **Ejerbeslutning:** vandret stribe, valgt frem for "Show all"-knap, rækker-som-lazy-items og egen skærm.
+- **Baggrund:** ejeren spurgte om kortet ikke kunne scrolle. Lodret scroll inde i en lodret side blev frarådet — `verticalScroll` komponerer alle børn præcis som en `Column`, så kappet ville stå tilbage, og en fuldbreddes indre lodret scroller fanger sidens gesture. Vandret er den sikre indlejring: Compose deler gesten efter akse.
+- **Tilvalgt løsning:** `LazyRow` af fliser à 104 dp (`SessionTileWidth`), fire linjer pr. flise — dato, topsæt, RPE, "e1RM 72.0" — med `scrollAwareFadeEdges` mod kortfladen.
+- **Konsekvenser:**
+  - **Kappet er fjernet helt.** `SESSION_LIST_LIMIT` er slettet som død kode. En `LazyRow` virtualiserer, så et år koster det samme som fire uger. Det lukker A18 uden en "vis flere"-knap.
+  - **A16 rullet tilbage.** Kolonneoverskrifterne "RPE"/"e1RM" gav kun mening over en lodret tabel. Enheden er i stedet flyttet ind i flisens egen tekst, hvor den gentages pr. flise — det er prisen for at hver flise kan læses alene, og alternativet var at lade farven bære "estimat", altså kulør som eneste kanal.
+  - **A19 vendt om.** Reglen er den samme — vis tallet kun når listen ikke selv kan vise det — men svaret blev det modsatte: striben viser tre fliser ad gangen uanset periode, så totalen er aldrig aflæselig af det synlige. Derfor står "8 sessions" nu altid.
+  - **A17 overflødig.** Rækkehøjden findes ikke mere; `SessionRowHeight` er blevet til `SessionTileWidth`.
+- **Verifikation:** build + 660/660 + `assembleDebug`. Installeret og fotograferet: `analytics-sessions-stribe-efter-fase4.png` viser 10 Aug / 8 Aug / 2 Aug, nyeste først, "8 sessions" i overskriften, og hele kortet plus Form Gap-kortet plus starten af Volume på én skærm.
+- **Filer ændret:** `AnalyticsScreen.kt`
+- **Resterende risiko / nyt fund:** kant-fadet (14 % af bredden) lander midt i tredje flises cifre — "47.5 x **17**" og "e1RM 77.**8**" toner ud. Det signalerer korrekt at der er mere, men det er et tal der falmer frem for et mellemrum. Ikke rettet; kræver enten smallere fade eller en flisebredde der lader tredje flise slutte før kanten.
+- **Ikke verificeret:** striben er kun set med otte sessioner. Adfærden ved ~99 fliser på 1-års-perioden er læst, ikke set.
+
+---
+
+## [2026-08-12 22:20] - VERIFIED på enheden: `analytics` (fase 1)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Hvad der blev gjort:** Ny debug-build installeret over den kørende app (`installDebug` — ingen signaturkonflikt, data bevaret, ingen afinstallation). Otte efter-screenshots og fem UI-dumps hentet. Skærmen ført tilbage til udgangspunktet: lyst tema, Exercise-fanen, Crunches, toppen.
+- **Status pr. ID:**
+
+| ID | Resultat | Bevis |
+| --- | --- | --- |
+| A1 | `PASS [UMÅLT PÅ SKÆRM]` for 3–7 % og >7 % | SUCCESS-grenen fotograferet og probet (`#166534`). WARNING-grenen findes ikke i ejerens data — fire løft prøvet, alle under 3 %. Tokenet `#92400E` er probet på samme skærm i verdict-overskriften |
+| A2 | `PASS` | "Tonnage ▲", 64 dp i en ~104 dp tile, ingen ellipsis |
+| A3 | `PASS` | Klikbar node pr. PR-række, 328×48 dp; tryk lander på Hack Squat på Exercise-fanen |
+| A4 | `PASS` (kildelæsning) | Ingen danske strenge tilbage i skærmens semantik |
+| A5 | `PASS` | `#166534` 7,13:1 lys, `#4ADE80` 9,99:1 mørk, `#991B1B` 8,31:1 for DANGER |
+| A8 | Ikke set | "Avg vs plan" viste ikke et nul-delta i denne kørsel |
+| A9 | Ikke set | Samme kort; tilstanden kom ikke frem |
+| A10 | `PASS` | Kortet er titel + én sætning + "Show chart" (86×48 dp) |
+| A11 | `PASS` | Hip Abduction og Seated Calf Raise står én gang hver mod to før |
+| A12 | `PASS` | Undertitlen er "Jul 13–Aug 12" |
+
+- **Hul lukket undervejs:** Sessions-kortet, som aldrig blev fanget i før-runden, er nu fotograferet (`analytics-exercise-sessions-efter-fase1.png`).
+- **Nyt fund, se A15 nedenfor.**
+- **Ikke verificeret:** A8 og A9 kræver at RPE-afvigelsen er nul og at delta-tilen har data — ingen af delene var fremme. Begge er rene formateringsændringer verificeret ved læsning.
+
+---
+
+## [2026-08-12 22:27] - Fase 2: `analytics` (#A15, #A16, #A17)
+
+Alle tre implementeret, installeret og verificeret på enheden. Skærmen stillet tilbage: lyst tema,
+Exercise-fanen, Crunches, toppen.
+
+### A15 — drill-down lander i toppen
+
+- **Status:** `IMPLEMENTED` + `VERIFIED`
+- **Tilvalgt løsning:** `LazyListState` hejst pr. fane (to separate instanser) og `scrollToItem(0)` på Exercise-fanens state ved drill-down. Kun der — en almindelig swipe mellem faner beholder sin position, hvilket er korrekt: det er navigation, ikke en anmodning om et andet emne.
+- **Fravalgte alternativer:** Én delt `LazyListState` for begge faner. Ville binde de to fanes scroll sammen, hvilket ingen af dem gør i dag.
+- **Verifikation:** Exercise-fanen scrollet fire swipes ned, derefter tryk på Hack Squat-rækken → landede på Coach's Corner. Før landede samme tryk midt i Form Gap-kortet.
+- **Evidens:** `analytics-pr-drilldown-efter-fase2.png`
+
+### A16 — e1RM-kolonnen har et navn
+
+- **Status:** `IMPLEMENTED` + `VERIFIED`
+- **Problem:** "69.6" er `session.raw1RM` — den estimerede 1RM for sessionens topsæt, præcis det tal prikken i grafen ovenover er tegnet ud fra. Blå, uden label, og det eneste tal i rækken en læser ikke kunne udlede.
+- **Tilvalgt løsning:** Én header-række for hele kortet med "RPE" og "e1RM" højrejusteret over deres kolonner. Dato og topsæt får ingen label.
+- **Fravalgte alternativer:** Header over alle fire kolonner (tre labels der forklarer en dato, en vægt og et rep-tal for en styrkeløfter — rule 26); undertitel i stedet for header (læseren skal selv koble tekst til kolonne).
+- **Verifikation:** "RPE" på `[706,679][827,719]` og "e1RM" på `[827,679][992,719]` — nøjagtig over `@8.0`- og værdikolonnen.
+- **Evidens:** `analytics-exercise-sessions-efter-fase2.png`
+
+### A17 — rækkehøjde 48 → 36 dp
+
+- **Status:** `IMPLEMENTED` + `VERIFIED`
+- **Problem:** Rækkerne brugte `SecondaryActionHeight` (48 dp) — et touch target-token — på rækker der ikke kan trykkes på. Otte sessioner fyldte 384 dp af et indholdsområde på 565 dp.
+- **Tilvalgt løsning:** Ny `SessionRowHeight = 36.dp` med en note om at den skal tilbage til `SecondaryActionHeight`, hvis rækkerne nogensinde gøres klikbare.
+- **Verifikation:** Målt rækkeafstand på enheden: 753 → 852 → 951 → 1050 = **99 px = 36,0 dp**. Otte rækker gik fra 1056 til 792 px, altså 96 dp sparet — en fjerdedel, som forudsagt. Hele kortet er nu synligt på én skærm sammen med Form Gap-kortet under det.
+- **Evidens:** `analytics-exercise-sessions-efter-fase2.png`
+
+---
+
+## [2026-08-12 22:27] - NYT: `analytics` (#A18)
+
+- **Fundet under:** ejerens spørgsmål om 1-års-perioden.
+- **Status:** `ÅBEN` — afventer ejerbeslutning.
+- **Severity:** Low
+- **Problem:** Sessionslisten er kappet ved 40 rækker, og overskriften siger "40 of 99". Der er ingen vej til de resterende 59. Kortets erklærede formål er "tallene bag grafen", men på et år plotter grafen hele året mens listen dækker de nyeste ~40 sessioner — for et løft trænet to gange om ugen er det de seneste fem måneder af tolv.
+- **Hvorfor kappet findes:** kortet er ét `LazyColumn`-item, så hver række komponeres uanset om den er synlig. Kappet er en reel ydelsesgrænse, ikke et tilfælde — det skal ikke bare hæves.
+- **Muligheder:** lade overskriften sige *hvilke* 40 og ikke kun hvor mange (fx den ældste viste dato), så man kan se hvor listen holder op i forhold til grafen; gøre kortet til sin egen skærm på lange perioder; gruppere pr. måned over et vist antal.
+- **Anbefaling:** den billige og ærlige er den første. "40 of 99" siger hvor meget der mangler, ikke hvor snittet ligger.
+- **Filer ændret:** Ingen.
+
+---
+
+## [2026-08-12 22:20] - NYT: `analytics` (#A15)
+
+- **Fundet under:** verifikation af A3.
+- **Status:** `LUKKET` — implementeret i fase 2, se ovenfor.
+- **Severity:** Low
+- **Problem:** Et tryk på en PR-række skifter til Exercise-fanen, men fanen beholder sin tidligere scroll-position. I testen landede trykket på Hack Squat midt i Form Gap-kortet — ikke ved Coach's Corner. Løfteren har lige valgt et nyt løft og ser først et kort langt nede i stakken for det løft.
+- **Muligheder:** scrolle Exercise-fanen til toppen ved et drill-down (og kun der, så en almindelig swipe mellem faner beholder sin position); eller lade det være, fordi den bevarede position er korrekt for alle andre måder at skifte fane på.
+- **Anbefaling:** scroll til toppen ved drill-down. Handlingen betyder "vis mig dette løft", og svaret på det begynder ved Coach's Corner.
+- **Filer ændret:** Ingen.
+
+Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screenshots) er ikke rørt.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A1)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** Form Gap-tallet brugte WARNING-rollens `base` direkte på den hvide kortflade. Målt 2,15:1 (>7 %) og 1,72:1 (3–7 %) mod et gulv på 3:1 for 18sp bold. Kun lyst tema.
+- **Tilvalgt løsning:** Begge warning-niveauer bruger nu `signalPalette(WARNING).onTint`, og success-grenen `signalPalette(SUCCESS).onTint`. Den nedtonede 0,7-variant er fjernet, ikke rettet. `formGapReliable = false` beholder NEUTRAL `base` (= `onSurfaceVariant`, målt 10,31:1 lys / 6,86:1 mørk) — den var aldrig en del af fejlen.
+- **Fravalgte alternativer:**
+  - Beholde 0,7-varianten og hæve alphaen indtil den klarede 3:1: ville kræve ~0,95 og dermed være visuelt uskelnelig fra fuld styrke alligevel, men med et magisk tal i koden.
+  - Give NOTABLE en helt tredje farve: en ny farve i skalaen for et niveau der ligger mellem to eksisterende er præcis den slags drift `SignalRole` blev indført for at stoppe.
+  - Skifte hele `SignalPalette.base` til on-tint-tonen: `base` bruges 12 steder i appen, de fleste til ikoner og kanter hvor 3:1 er det rigtige krav og den rå kulør er det rigtige valg. Ændringen er holdt til de call sites hvor rollen bruges som **tekstfarve**.
+- **Konsekvens for niveauskellet:** NOTABLE og HIGH har nu samme kulør. De skelnes stadig tre andre steder: af selve tallet, af grafens 3 %- og 7 %-linjer lige nedenunder, og af verdict-stripen der først slår om til "HIGH FATIGUE" ved den øvre grænse. Se `docs/owner_decisions.md`.
+- **Acceptkriterier adresseret:** AC-A1a, AC-A1b, AC-A1c — målt mod tokens, ikke fotograferet.
+- **Målt efter ændring:** amber onTint 7,09:1 (lys) / 10,43:1 (mørk); green onTint 7,13:1 / 9,99:1.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** `:app:compileDebugKotlin` OK. `testDebugUnitTest` 658/658. `assembleDebug` OK.
+- **Evidens:** Ingen ny. Tilstanden findes ikke i ejerens data (Crunches står på 0,0 %).
+- **Resterende risiko:** Ingen test dækker farvevalget. Ændringen er verificeret ved måling på tokens plus handoffens pixel-probe, der viser at tokens rammer skærmen uændret.
+- **Opfølgning:** REVIEW kan ikke lukke A1 på et screenshot af den grønne tilstand. Se `docs/analytics/review-evidence.md`, afsnittet om de tre Form Gap-billeder.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A2)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** "+80.0 % · Vol ▲ · vs prev 4w" (ugentlig tonnage) mod "Hard sets +13 % vs prev 4w" tre kort nede (sæt). Samme periodetekst, ingen enhed på tilen.
+- **Tilvalgt løsning:** Tilens label er "Tonnage ▲ / ▼ / Δ" i stedet for "Vol ▲ / ▼ / Δ". Ingen beregning rørt.
+- **Fravalgte alternativer:**
+  - Enheden i sub-labelen ("tonnage · vs prev 4w"): sub-labelen er 11sp i en ~104dp bred tile og bryder allerede til to linjer ved 20 tegn. Enheden hører desuden til metrikkens navn, ikke til sammenligningsvinduet.
+  - Omdøbe Volume-kortets "Hard sets" i stedet: det er den af de to der allerede siger hvad den er.
+- **Acceptkriterier adresseret:** AC-A2.
+- **Længdekontrol:** "Tonnage ▲" er 9 tegn i `labelSmall` (11sp, DataFont) i en tile på ~104dp — under halvdelen af bredden. `maxLines = 1` med ellipsis er bevaret, så en større fontskala afkorter frem for at bryde layoutet.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** Build og tests som ovenfor.
+- **Resterende risiko:** Ved font_scale 1,3+ kan "Tonnage ▼" ellipsiseres til "Tonnag…". Ikke observeret; kræver et screenshot ved stor skrift.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A4)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** `stateDescription` i `MuscleHeatmapRow` var dansk i en engelsk app. TalkBack læste "2 af 9 sæt, 3 færre end sidste uge".
+- **Tilvalgt løsning:** Fire strenge oversat til engelsk: "N of M sets", ", N more than last week", ", N fewer than last week", ", unchanged from last week".
+- **Fravalgte alternativer:** Flytte teksterne til string resources. Skillen foretrækker resources, men hele denne skærm bygger sine strenge inline, og at flytte én composables semantik ud i `strings.xml` uden at flytte resten ville efterlade to konventioner i samme fil. Logget som bevidst afvigelse fra implementeringsstandarden.
+- **Acceptkriterier adresseret:** AC-A4.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** Build og tests som ovenfor. Ingen test dækker `stateDescription`.
+- **Resterende risiko:** Ingen. Ændringen er ren tekst i en semantics-blok uden visuel effekt.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A5)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Severity:** Medium
+- **Status:** `IMPLEMENTED`
+- **Problem:** Grønt KPI-tal målte 3,30:1 på kortfladen — WCAG's 3:1 for stor tekst er bestået, skærmens eget genskins-mål på 7:1 ikke.
+- **Tilvalgt løsning:** `kpiDeltaColor` returnerer `signalPalette(role).onTint` i stedet for `.base`. Rammer Tonnage- og Trend-tilen i Coach's Corner. Samme greb anvendt på RPE Adherence-kortets delta-tile, som havde nøjagtig samme konstruktion.
+- **Fravalgte alternativer:** Lade den være, fordi WCAG er bestået. Fravalgt fordi handoffen måler mod domænets krav, og fordi rettelsen er den samme linje som A1 alligevel kræver.
+- **Acceptkriterier adresseret:** AC-A5.
+- **Målt efter ændring:** 7,13:1 lys / 9,99:1 mørk (success), 8,31:1 / 6,29:1 (danger).
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** Build og tests som ovenfor.
+- **Resterende risiko:** Kuløren er mørkere i lyst tema. Handoffen har ikke et kriterium om at grøn skal være genkendelig på afstand; hvis ejeren synes signalet er blevet for dæmpet, er det en æstetisk afvejning mod 3,30 → 7,13.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A8)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low
+- **Problem:** "Avg vs plan" viste "+0.0".
+- **Diagnose ud over handoffen:** Fortegnet blev afgjort på den rå float (`value > 0f`), mens tallet blev afrundet til én decimal bagefter. En afvigelse på 0,04 blev derfor til "+0.0". Nul-tilfældet var altså aldrig forkert — fortegnet stammede fra en værdi der ikke var nul, men som blev printet som nul.
+- **Tilvalgt løsning:** `formatSignedRpe` afrunder først og sætter fortegn ud fra det printede tal. Alt der vises som nul, vises nu som "0.0" i begge retninger. "—" for manglende data er urørt.
+- **Fravalgte alternativer:** Vise flere decimaler så fortegnet fik noget at referere til. Fravalgt: to decimalers RPE-afvigelse er under målestøjen for en 0,5-trins skala.
+- **Acceptkriterier adresseret:** Ingen eksplicit AC i handoffen.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** Build og tests som ovenfor. **Ingen unit test dækker `formatSignedRpe`** — den er `private`. Se opfølgning.
+- **Resterende risiko:** Lav. Funktionen har tre grene og kaldes ét sted.
+- **Opfølgning:** Værd at overveje en test af formateringen, i samme ånd som `AiReportEngineTest`'s locale-test.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A9)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low
+- **Problem:** "+4" på linje 1, "vs prev 4w" på linje 2, "pp" alene på linje 3.
+- **Tilvalgt løsning:** Enheden er flyttet ind i værdien ("+4 pp"), og sub-labelen er `null` når der er data. "no baseline" er bevaret når der ikke er.
+- **Fravalgte alternativer:** Flytte "pp" op i labelen ved siden af "vs prev 4w". Fravalgt: labelen beskriver sammenligningsvinduet, ikke størrelsen.
+- **Acceptkriterier adresseret:** Ingen eksplicit AC.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** Build og tests som ovenfor.
+- **Resterende risiko:** Tilen har nu ingen sub-label mens dens to naboer har. Rækken bliver altså ujævn på den anden led. Vurderet som mindre end at have enheden to linjer fra sit tal, men det er en afvejning REVIEW bør se på et billede.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A13)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `SKIPPED`
+- **Severity:** Low
+- **Problem:** KPI-rækken er ujævn: "latest · vs baseline" bryder til to linjer (84 px) mod 40 px for de to andre.
+- **Begrundelse for fravalg:** Alle veje til en jævn række koster mere end skævheden.
+  - Forkorte til "vs baseline": "latest" bærer et faktum de to andre ikke har. Tonnage og Trend sammenligner **periode mod periode**; Form Gap sammenligner **seneste måling** mod et grundniveau. Uden "latest" læses den som de andre.
+  - Give de to andre en lige så lang sub-label, så alle tre bryder: tilføjer tekst for at rette et layout, imod CLAUDE.md regel 26.
+  - Reservere to linjers højde i alle tre: ændrer intet visuelt, da rækkehøjden allerede sættes af den højeste tile.
+- **Konsekvens:** Rækken er fortsat ujævn i bunden. Ejeren kan overrule.
+- **Filer ændret:** Ingen.
+- **Opfølgning:** Reviewer bør enten acceptere fravalget eller omformulere kriteriet, jf. ux-flow: builder må afvise, reviewer retter specen frem for at forsvare den.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A14)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `SKIPPED`
+- **Severity:** Low
+- **Problem (påstand):** 4,0 dp mellem periode- og øvelsesvælgerens touch-områder, under 8 dp-anbefalingen.
+- **Egen måling:** Målet er rigtigt, men det måler det forkerte. `AnalyticsFilterBar` sætter en `Spacer(4.dp)` mellem de to, og **hver af dem bærer 10 dp vandret padding indenfor sit eget klikområde**. Afstanden mellem det nærmeste *indhold* i de to kontroller er derfor 4 + 10 + 10 = 24 dp. De 4 dp er polstring mellem to allerede polstrede targets, ikke mellem to tekster.
+- **Konsekvens af et fejltryk:** Begge kontroller åbner en vælger man kan lukke igen. Ingen destruktiv handling, intet datatab.
+- **Begrundelse for fravalg:** At hæve mellemrummet til 8 dp ville skubbe øvelsesvælgeren 4 dp ind og bryde den justering mod kort-titlerne nedenunder, som den eksisterende kommentar i koden siger den bevidst holder.
+- **Filer ændret:** Ingen.
+- **Opfølgning:** Afvist med måling, jf. handoffens egen note om at builder må gøre det.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A3)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: kun PR-rækker, bliv på skærmen.
+- **Severity:** High
+- **Problem:** Nul clickable noder i hele indholdsområdet på begge faner.
+- **Tilvalgt løsning:** PR-rækkerne er klikbare. Et tryk sender `SelectExercise(id)` og swiper til Exercise-fanen. `PrRow` bærer nu `exerciseId` — feltet fandtes i `PrEvent` hele vejen op og blev tabt i mappingen til UI-modellen. Rækken var allerede 48 dp høj (`SecondaryActionHeight`); den var bare ikke et target. Perioden røres ikke, så man lander i samme vindue.
+- **Fravalgte alternativer:**
+  - Sessionsrækker til loggen: kræver en nav-rute med dato-argument og en log-skærm der kan åbne på en given dato. Ejeren fravalgte det for denne omgang.
+  - Muskelrækker: der er ikke noget oplagt at åbne.
+  - Navigere til en ny skærm: hele Exercise-fanen er allerede downstream af netop denne ene værdi, så der er ingen ny skærm at bygge.
+- **Acceptkriterier adresseret:** AC-A3a (48 dp klikbar node), AC-A3b (trykket lander på den øvelse).
+- **Filer ændret:** `AnalyticsScreen.kt`, `AnalyticsViewModel.kt`
+- **Verifikation:** `compileDebugKotlin`, `testDebugUnitTest` 660/660, `assembleDebug` — alle OK.
+- **Resterende risiko:** Ingen test dækker fane-skiftet. Kræver `analytics-pr-drilldown-efter-<fase>.png`.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A10)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: fold sammen ved flad nul.
+- **Severity:** Low
+- **Problem:** Form Gap-kortet brugte ~600 px på en linje der lå konstant på 0 % gennem hele vinduet.
+- **Tilvalgt løsning:** Nyt flag `formGapAllZero` i `AnalyticsUiState`, sat i ViewModel'en fra **samme `ys` som grafen plotter**, så den sammenfoldede tilstand og grafen ikke kan blive uenige. Er den sat, viser kortet én linje — "No gap in this window — at or above your 2–8 week baseline" — plus "Show chart", der folder grafen ud. Toggle'en er `rememberSaveable` nøglet på `selectedExerciseId`, så den lukker igen når man skifter løft.
+- **Fravalgte alternativer:**
+  - Skjule kortet helt: et kort der forsvinder er også et kort man ikke kan finde igen. Ejeren fravalgte det.
+  - Udlede fladheden i composablen: to steder der beregner det samme, hvilket er rule 12's fælde.
+  - Genbruge den udvidede undertitel: "flat = at or above baseline" forklarer hvordan man læser en linje, og der er ingen linje. Rule 26.
+- **Acceptkriterier adresseret:** Handoffens success metric — den sammenfoldede tilstand er to tekstlinjer mod et 160 dp chart plus akse og legende.
+- **Filer ændret:** `AnalyticsScreen.kt`, `AnalyticsViewModel.kt`
+- **Verifikation:** Build og tests som ovenfor.
+- **Resterende risiko:** `plotData.ys.all { it == 0f }` er en float-lighed. `FormGapCalculator` clamper eksplicit til 0, så nullerne er ægte. Skulle den nogensinde clampe til fx 1e-7, holder flaget op med at udløse og kortet ser ud som før — fejler i den sikre retning.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A11)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: gældende rekord pr. løft.
+- **Severity:** Low
+- **Problem:** Fire af otte rækker var rekorder som en række længere oppe i samme liste allerede havde slået.
+- **Tilvalgt løsning:** `PrCalculator.recent` dedupikerer på `exerciseId`. Rækkefølgen er dato-faldende fra `findPrs`, og `findPrs` udsender kun en hændelse når det løbende maksimum overgås, så den første forekomst er både den nyeste og den bedste.
+- **Fravalgte alternativer:** Dedupikere i kortet. Fravalgt fordi `limit` så ville blive brugt på rækker der bagefter forsvandt — et kort der beder om otte løft ville vise tre. Rækkefølgen er: filtrér, dedupikér, begræns.
+- **Testændring:** `recent caps the list` testede før at ti PR'er for ÉT løft blev skåret til tre — nøjagtig den adfærd der nu er forkert. Omskrevet til ti forskellige løft, så den stadig tester cap'en og ikke dedupe. To nye tests dækker den nye regel: at rækken er den gældende rekord, og at cap'en tæller løft frem for overhalede rekorder. **Baseline 658 → 660.**
+- **Filer ændret:** `PrCalculator.kt`, `PrCalculatorTest.kt`
+- **Verifikation:** 660/660.
+- **Resterende risiko:** Ingen. Reglen er pinned i tre tests.
+
+---
+
+## [2026-08-12] - Implementering: `analytics` (#A12)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: drop ugenumrene.
+- **Severity:** Low
+- **Problem:** "4 weeks" gav readout'et "W29–W33 · Jul 13–Aug 12" — fem ugenumre for en fire-ugers periode.
+- **Tilvalgt løsning:** Undertitlen er datointervallet alene. `IsoFields` bruges stadig seks andre steder i filen til akselabels, så importen står.
+- **Fravalgte alternativer:** Snære vinduet til hele ISO-uger. Det ville ændre hvilke data der indgår i hvert kort og hver KPI på skærmen — en domæneændring forklædt som en label-rettelse. Ejeren fravalgte det.
+- **Underliggende forhold, IKKE rettet:** "4 weeks" dækker faktisk 31 dage, fordi `periodStart` snappes tilbage til foregående mandag. Frequency-kortet siger det højt: "19 in 31 days". Rettelsen fjerner modsigelsen i topbjælken, ikke i vinduet. Bør rejses som eget ID hvis de to skal stemme.
+- **Filer ændret:** `AnalyticsScreen.kt`
+- **Verifikation:** Build og tests som ovenfor.
+- **Resterende risiko:** Ingen.
+
+---
+
+## [2026-08-12] - Lukket uden ændring: `analytics` (#A6, #A7)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `SKIPPED` — anbefalet lukket, ejeren gjorde ikke indsigelse.
+- **A6 (Coach's Corner fylder for meget):** At dele kortet i to gør stakken højere, ikke lavere — der kommer en kort-afstand og en kort-titel mere. Den billigste plads ligger i `ReadinessAdvisor.kt:99`, hvor verdict-sætningen gentager begge tal fra tilerne nedenunder. Det er domænekopi, ikke layout, og er ikke rørt.
+- **A7 (tom filterbjælke-halvdel på Whole Body):** Den eksisterende designbegrundelse slår fundet. En bjælke der skifter højde når man swiper, er værre end en der er halvt tom — samme argument som koden allerede fører om at perioden ikke må flytte sig. Der er intet oplagt at fylde i som kun gælder Whole Body.
+- **Filer ændret:** Ingen.
+
+---
+
+## [2026-08-12] - HISTORIK: oprindeligt BLOCKED (#A3, #A6, #A7, #A10, #A11, #A12)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
+- **Status:** `BLOCKED`
+- **Årsag:** Alle seks er markeret "Ejeren:" i handoffens issue-tabel, og hver af dem afgør hvad appen fortæller løfteren — ikke hvordan den gør det. CLAUDE.md regel 16: et bredt "ret det hele" er ikke godkendelse af designvalgene indeni.
+  - **A3** (drill-down): ny navigation, ikke en UI-rettelse. Kræver beslutning om hvilke rækker der åbner hvad, og hvad der sker med den valgte periode.
+  - **A6** (Coach's Corner fylder for meget): forslaget er at dele kortet i to. Det ændrer skærmens struktur.
+  - **A7** (tom filterbjælke-halvdel): "fyld eller formindsk" er to forskellige skærme.
+  - **A10** (fladt Form Gap-kort folder sammen): ændrer hvornår en graf er synlig.
+  - **A11** (Recent PRs viser overhalede rekorder): "hændelser i perioden" eller "gældende rekorder" er et domænevalg.
+  - **A12** ("4 weeks" → "W29–W33"): kræver at ejeren siger hvad readout'et skal betyde.
+- **Filer ændret:** Ingen.
+- **Opfølgning:** Afventer ejerbeslutning. Ingen af dem er auto-besluttet.

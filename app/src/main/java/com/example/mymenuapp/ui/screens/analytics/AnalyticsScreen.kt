@@ -29,10 +29,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -106,6 +109,7 @@ import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -268,24 +272,31 @@ fun AnalyticsScreen(
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
 
+    // A12: dates only. The subtitle used to lead with the ISO week span — "W29–W33 · Jul 13–Aug
+    // 12" — while the control above it said "4 weeks". Both were true and they read as a
+    // contradiction: a 28-day window snapped back to the previous Monday covers 31 days and
+    // TOUCHES five week numbers, one of them partial at each end. Counting the W's gave five.
+    //
+    // The dates are the half a lifter can check against their own log, so they are the half that
+    // stays. Week numbers keep their job on the charts' x-axis, where they are a compact tick
+    // label for a column and not a claim about the window's length.
     val dateRangeLabel = remember(periodStart, today, uiState.selectedPeriod) {
-        val longSpan = uiState.selectedPeriod.weeks >= 52
         val crossesYear = periodStart.year != today.year
-        val fmt = if (longSpan || crossesYear)
+        val fmt = if (uiState.selectedPeriod.weeks >= 52 || crossesYear)
             DateTimeFormatter.ofPattern("MMM d, ''yy", Locale.ENGLISH)
         else
             DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-        val dates = "${periodStart.format(fmt)}–${today.format(fmt)}"
-        if (longSpan) dates
-        else {
-            val wStart = periodStart.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-            val wEnd = today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-            "W$wStart–W$wEnd · $dates"
-        }
+        "${periodStart.format(fmt)}–${today.format(fmt)}"
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val pagerState = rememberPagerState(pageCount = { AnalyticsTab.entries.size })
     val scope = rememberCoroutineScope()
+    // A15: one list state per tab, hoisted so the PR drill-down can reach the Exercise tab's.
+    // They must be separate instances — a shared one would tie the two tabs' scroll together,
+    // which is not what either of them does today. Hoisting changes nothing else: a LazyColumn
+    // inside a pager page already keeps its position across swipes, and it still does.
+    val exerciseListState = rememberLazyListState()
+    val bodyListState = rememberLazyListState()
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
@@ -390,6 +401,8 @@ fun AnalyticsScreen(
 
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 LazyColumn(
+                    state = if (AnalyticsTab.entries[page] == AnalyticsTab.Exercise)
+                        exerciseListState else bodyListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = ScreenPadding, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -507,6 +520,31 @@ fun AnalyticsScreen(
                             item {
                                 RecentPrsCard(
                                     prs = uiState.recentPrs,
+                                    // A3: the row opens the lift it names. It selects the
+                                    // exercise and swipes to the tab that reads that selection,
+                                    // rather than navigating anywhere — every card on the
+                                    // Exercise tab is already downstream of this one value, so
+                                    // there is nothing else to route to. The period is untouched,
+                                    // so you land on the same window you were just looking at.
+                                    onSelectPr = { exerciseId ->
+                                        viewModel.onEvent(AnalyticsEvent.SelectExercise(exerciseId))
+                                        scope.launch {
+                                            // A15: to the top, not to wherever the Exercise tab
+                                            // was left. Verified on device: a tap on the Hack
+                                            // Squat row landed halfway down its Form Gap card,
+                                            // because the tab keeps its scroll position. The tap
+                                            // means "show me this lift" and the answer to that
+                                            // starts at Coach's Corner.
+                                            //
+                                            // Only here. A plain swipe between tabs still keeps
+                                            // its place, which is correct — that is navigation,
+                                            // not a request for a different subject.
+                                            exerciseListState.scrollToItem(0)
+                                            pagerState.animateScrollToPage(
+                                                AnalyticsTab.entries.indexOf(AnalyticsTab.Exercise)
+                                            )
+                                        }
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -846,6 +884,43 @@ private fun FatigueCard(
             "Not enough history on this lift yet — Form Gap needs about 8 weeks",
             modifier
         )
+        return
+    }
+    // A10: a gap of zero at every point is the card's most common shape and its best news, and it
+    // was drawn at full height — a y-axis to 8%, two threshold lines, a three-item legend and a
+    // flat line on the axis floor, ~600px to report that there is nothing to report. Collapsed it
+    // is one sentence; the chart is one tap away for anyone who wants to see the flat line.
+    //
+    // Keyed on the exercise so switching lifts closes it again: the expansion is a decision about
+    // THIS lift's flat window, and carrying it to the next one would silently re-expand a card
+    // for data the lifter has not looked at yet.
+    var showFlatChart by rememberSaveable(uiState.selectedExerciseId) { mutableStateOf(false) }
+    if (uiState.formGapAllZero && !showFlatChart) {
+        AnalyticsCard(modifier = modifier, title = "$FORM_GAP_SERIES_LABEL (%)") {
+            Column {
+                // Not the expanded card's subtitle. That one explains how to read a line
+                // ("flat = at or above baseline"); with no line to read, repeating it would be
+                // the redundancy rule 26 is about. This states the result instead.
+                Text(
+                    text = "No gap in this window — at or above your 2–8 week baseline",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Show chart",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { showFlatChart = true }
+                        .heightIn(min = SecondaryActionHeight)
+                        .wrapContentHeight()
+                        .padding(horizontal = 4.dp)
+                )
+            }
+        }
         return
     }
     val labelColor = MaterialTheme.colorScheme.onSurface
@@ -1583,8 +1658,16 @@ private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
     // Deliberate exception: an unsignalled KPI value keeps full-strength onSurface rather than
     // the palette's dimmer neutral. This is the tile's headline number, and legibility of a
     // figure the lifter reads first outranks palette purity.
+    //
+    // A5: `onTint`, not `base`. The palette's own doc says base is "the raw signal, for borders,
+    // icons and full-strength marks" — it is not a text colour, and these tiles are text on the
+    // plain card surface. Measured against that surface: SignalGreen base is 3.30:1 in light,
+    // which clears WCAG's 3:1 for 18sp bold and nothing more, while the screen's own bar for a
+    // number read under gym glare is 7:1. The onTint tier is the signal-800 in light and the
+    // signal-400 in dark, so the hue that makes the tile scannable survives: green 7.13:1 light
+    // / 9.99:1 dark, amber 7.09 / 10.43, red 8.31 / 6.29.
     return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
-    else signalPalette(role).base
+    else signalPalette(role).onTint
 }
 @Composable
 private fun CoachCornerCard(
@@ -1711,10 +1794,17 @@ private fun CoachCornerCard(
 
                 KpiTile(
                     modifier = Modifier.weight(1f),
+                    // A2: "Tonnage", not "Vol". This figure is the change in weekly TONNAGE
+                    // (AnalyticsRepository's volumeChangePercent). Three cards down, the Volume
+                    // card's own subtitle says "Hard sets +13% vs prev 4w" — a different
+                    // statistic, correctly computed, carrying the same "vs prev 4w" tail. With
+                    // "Vol" naming neither of them, the two read as one number contradicting
+                    // itself by a factor of six. Nothing is recomputed here; the label just says
+                    // which of the two quantities it is.
                     label = when {
-                        kpiData.volumeChangePercent > 5 -> "Vol ▲"
-                        kpiData.volumeChangePercent < -5 -> "Vol ▼"
-                        else -> "Vol Δ"
+                        kpiData.volumeChangePercent > 5 -> "Tonnage ▲"
+                        kpiData.volumeChangePercent < -5 -> "Tonnage ▼"
+                        else -> "Tonnage Δ"
                     },
 
                 value = volText,
@@ -1747,15 +1837,25 @@ private fun CoachCornerCard(
                     sublabel = "latest · vs baseline",
                     // Warning at both thresholds, not danger: the readiness strip calls the same
                     // HIGH_GAP_PERCENT crossing "monitor recovery", and two tiles describing one
-                    // number must not disagree about how alarmed to be. The milder level keeps
-                    // its dimmed variant.
+                    // number must not disagree about how alarmed to be.
+                    //
+                    // A1: the two warning levels used to differ by an alpha, and both were
+                    // unreadable in light. Measured on the white card: raw SignalAmber is 2.15:1
+                    // and the 0.7 variant 1.72:1, against a 3:1 floor for 18sp bold. The same two
+                    // measure 10.13:1 and 4.57:1 on the dark surface, which is why nothing caught
+                    // it — the failure exists in one theme only, and it was worst in the state
+                    // that means "you are notably weaker than baseline".
+                    //
+                    // The dimmed variant is gone rather than corrected. A signal made harder to
+                    // read because it is less severe is still a number the lifter has to read, and
+                    // the two levels are already distinguished three other ways: by the figure
+                    // itself, by the chart's 3% and 7% threshold lines directly below, and by the
+                    // verdict strip flipping to "HIGH FATIGUE" only at the upper crossing.
                     color = when {
                         !kpiData.formGapReliable -> signalPalette(SignalRole.NEUTRAL).base
-                        kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT ->
-                            signalPalette(SignalRole.WARNING).base
                         kpiData.fatiguePercent > FormGapCalculator.NOTABLE_GAP_PERCENT ->
-                            signalPalette(SignalRole.WARNING).base.copy(alpha = 0.7f)
-                        else -> signalPalette(SignalRole.SUCCESS).base
+                            signalPalette(SignalRole.WARNING).onTint
+                        else -> signalPalette(SignalRole.SUCCESS).onTint
                     }
                 )
             }
@@ -2199,7 +2299,11 @@ private fun AnalyticsCard(
  * no records by definition, and an explanation of that on the analytics screen would be noise.
  */
 @Composable
-private fun RecentPrsCard(prs: List<PrRow>, modifier: Modifier = Modifier) {
+private fun RecentPrsCard(
+    prs: List<PrRow>,
+    onSelectPr: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
     AnalyticsCard(modifier = modifier, title = "Recent PRs") {
         if (prs.isEmpty()) {
             Text(
@@ -2215,7 +2319,14 @@ private fun RecentPrsCard(prs: List<PrRow>, modifier: Modifier = Modifier) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight),
+                    // A3: SecondaryActionHeight is 48dp, so the row was already tall enough to be
+                    // a target — it simply was not one. `clickable` before the padding so the
+                    // whole row height belongs to the touch area, and the ripple is clipped to
+                    // the row rather than bleeding over the card's corners.
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { onSelectPr(pr.exerciseId) }
+                    .heightIn(min = SecondaryActionHeight)
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -2332,14 +2443,20 @@ private fun RpeAdherenceCard(
             )
             KpiTile(
                 label = "vs prev ${periodWeeks}w",
-                value = delta?.let { (if (it > 0) "+" else "") + "$it" } ?: "—",
+                // A9: the unit rides with the number. "pp" used to be the sublabel, which put it
+                // on the tile's THIRD line — "+4", then "vs prev 4w", then "pp" — so the quantity
+                // and the unit that gives it meaning were separated by the comparison window.
+                // "+4 pp" is one chunk and reads as one.
+                value = delta?.let { (if (it > 0) "+" else "") + "$it pp" } ?: "—",
+                // A5, same reasoning as the Coach's Corner tiles: this is text on the plain card
+                // surface, where SignalGreen base measures 3.30:1 and SignalAmber base 2.15:1.
                 color = when {
                     delta == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    delta > 0 -> signalPalette(SignalRole.SUCCESS).base
-                    delta < 0 -> signalPalette(SignalRole.WARNING).base
+                    delta > 0 -> signalPalette(SignalRole.SUCCESS).onTint
+                    delta < 0 -> signalPalette(SignalRole.WARNING).onTint
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                sublabel = if (delta == null) "no baseline" else "pp",
+                sublabel = if (delta == null) "no baseline" else null,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -2377,8 +2494,25 @@ private fun formatOneDecimal(value: Float): String = String.format(Locale.US, "%
 private fun formatLiftedWeight(kg: Float): String =
     formatWeight(kotlin.math.round(kg * 100.0) / 100.0)
 
-private fun formatSignedRpe(value: Float): String =
-    (if (value > 0f) "+" else "") + formatOneDecimal(value)
+/**
+ * A signed RPE deviation, with the sign decided by what is PRINTED rather than by the raw float.
+ *
+ * A8: the sign used to come from `value > 0f`, so an average deviation of 0.04 rendered "+0.0" —
+ * a signed zero, in a tile whose neighbour already uses "—" to mean "nothing to compare with".
+ * A reader has three states to tell apart (above plan, on plan, no data) and two of them looked
+ * like a rounding artefact. Rounding first and signing the result collapses every deviation that
+ * displays as zero onto one string, in both directions.
+ */
+private fun formatSignedRpe(value: Float): String {
+    // `formatOneDecimal` is Locale.US, so this always parses back and "-0.0" == 0.0 catches the
+    // negative side of the same rounding.
+    val printed = formatOneDecimal(value)
+    return when {
+        printed.toDouble() == 0.0 -> "0.0"
+        printed.startsWith("-") -> printed
+        else -> "+$printed"
+    }
+}
 
 /**
  * How often training actually happened, and how much of the window was rest.
@@ -2475,18 +2609,29 @@ private fun SessionHistoryCard(
     sessions: List<Session1RMPoint>,
     modifier: Modifier = Modifier
 ) {
+    val stripState = rememberLazyListState()
+
     AnalyticsCard(
         modifier = modifier,
         title = "Sessions",
+        // A19: the count appears ONLY when the list is capped.
+        //
+        // It used to show unconditionally, as a bare "8" in the corner — an unlabelled number,
+        // the same fault A16 fixed one row below it. But labelling it just moved the problem:
+        // over eight visible rows, "8 sessions" states a fact the reader can get by counting.
+        // The number earns its place in exactly one case, and it is the case where the list
+        // CANNOT show it: 40 rows drawn out of 99 that exist. Then it is the only thing on the
+        // card saying that 59 sessions are missing, and dropping it would let the card read as
+        // the whole history. Rule 26 cuts the redundant instance, not the load-bearing one.
+        //
+        // A18 turned that answer around, and the same test is why. As a horizontal strip the card
+        // shows three tiles at a time whatever the period holds, so the total is never derivable
+        // from what is on screen — not at eight sessions and not at ninety-nine. The count is now
+        // load-bearing in every case, so it is always shown.
         trailing = if (sessions.isNotEmpty()) {
             {
                 Text(
-                    // "40 of 99" when capped, so the header cannot be read as a promise about
-                    // what is below it. A bare "99" over 40 rows is the card telling you it holds
-                    // something it does not.
-                    text = if (sessions.size > SESSION_LIST_LIMIT)
-                        "$SESSION_LIST_LIMIT of ${sessions.size}"
-                    else "${sessions.size}",
+                    text = "${sessions.size} sessions",
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -2503,67 +2648,100 @@ private fun SessionHistoryCard(
             return@AnalyticsCard
         }
 
-        // Capped, and the count above says by how much. A year of a twice-weekly lift is ~100
-        // rows, and this is a single LazyColumn item — every row inside it composes at once,
-        // so the cap is what keeps the whole tab's scroll from paying for a card most of which
-        // is off screen. The 1-year period is the deep lookup; the cap is what makes it cheap.
-        sessions.take(SESSION_LIST_LIMIT).forEach { session ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = session.date.format(PR_DATE_FORMAT),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(56.dp)
-                )
-                Text(
-                    // The lift itself. reps of 0 means the row predates topReps being carried
-                    // through, which no live query produces — guarded rather than printing "x 0".
-                    text = if (session.topReps > 0)
-                        "${formatLiftedWeight(session.topWeight)} x ${session.topReps}"
-                    else formatLiftedWeight(session.topWeight),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = DataFontFamily,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    // An unrated set shows nothing rather than a zero. The strength chart plots
-                    // it on a different e1RM scale for the same reason (see toSession1RMPoints).
-                    text = session.topRpe?.let { "@${formatOneDecimal(it)}" } ?: "",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.width(44.dp),
-                    textAlign = TextAlign.End
-                )
-                Text(
-                    // One decimal, like the "150.0 kg" the chart above prints for the PR. This is
-                    // an ESTIMATE — the extra digits formatWeight used to emit here were not
-                    // precision, they were the float's binary expansion.
-                    text = formatOneDecimal(session.raw1RM),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    modifier = Modifier.width(60.dp),
-                    textAlign = TextAlign.End
-                )
+        // A18 + A17: a horizontal strip, not a vertical table.
+        //
+        // Two problems had one answer. The card was a Column of 48dp rows inside a single
+        // LazyColumn item: eight sessions took 384dp of a 565dp viewport, and because a Column
+        // composes every child whether or not it is on screen, a year of a twice-weekly lift had
+        // to be capped at 40 of ~99 rows with no way to reach the rest.
+        //
+        // A LazyRow fixes both. It virtualises — only the tiles on screen compose — so the cap is
+        // gone entirely and a year is as cheap as a month. And the card is now one tile tall
+        // instead of eight rows.
+        //
+        // Horizontal inside a vertical page is also the SAFE nesting, which a vertical inner list
+        // would not have been: Compose splits the gesture by axis, so sideways drags move the
+        // strip and vertical ones move the tab. An inner vertical scroller on a full-width card
+        // traps the page instead — your thumb scrolls the card and the screen stands still until
+        // the inner list hits its end.
+        //
+        // The cost, stated plainly: you can no longer scan a column of e1RM values down the page.
+        // Three sessions are visible at a time and each tile carries its own labels. That is the
+        // trade the owner chose — glance at the last few, rather than compare the whole column.
+        LazyRow(
+            state = stripState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .scrollAwareFadeEdges(
+                    color = MaterialTheme.colorScheme.surface,
+                    canScrollLeft = stripState.canScrollBackward,
+                    canScrollRight = stripState.canScrollForward
+                ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // `count`, not the `items(List)` extension: this file already imports the grid
+            // package's `items`, and the two collide by name.
+            items(sessions.size) { index ->
+                val session = sessions[index]
+                Column(modifier = Modifier.width(SessionTileWidth)) {
+                    Text(
+                        text = session.date.format(PR_DATE_FORMAT),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(
+                        // The lift itself. reps of 0 means the row predates topReps being carried
+                        // through, which no live query produces — guarded rather than "x 0".
+                        text = if (session.topReps > 0)
+                            "${formatLiftedWeight(session.topWeight)} x ${session.topReps}"
+                        else formatLiftedWeight(session.topWeight),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = DataFontFamily,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Text(
+                        // An unrated set shows nothing rather than a zero. The strength chart
+                        // plots it on a different e1RM scale for the same reason.
+                        text = session.topRpe?.let { "@${formatOneDecimal(it)}" } ?: "",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(
+                        // The unit rides with the number, because the strip has no column header
+                        // to carry it — that was A16's answer for a table and it does not survive
+                        // the layout change. Naming it per tile costs four characters and keeps
+                        // each tile readable on its own; leaving the colour to say "estimate"
+                        // would make hue the only channel.
+                        //
+                        // One decimal: this is an ESTIMATE, and the extra digits formatWeight
+                        // used to emit here were the float's binary expansion, not precision.
+                        text = "e1RM ${formatOneDecimal(session.raw1RM)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Rows shown in [SessionHistoryCard]. The header carries the true count, so this caps what is
- * drawn without hiding how much there is.
+ * A17 + A18: width of one session tile in the horizontal strip.
+ *
+ * The rows this replaced used `SecondaryActionHeight` (48dp) — a TOUCH TARGET token, on a list
+ * nothing could touch — and eight of them took 384dp of a 565dp viewport. The strip is one tile
+ * tall instead.
+ *
+ * 104dp holds the widest realistic line, "47.5 x 17" at 14sp in the monospaced data face, and
+ * puts three tiles plus a sliver of the fourth on a 329dp card — the sliver being what says the
+ * strip scrolls, together with the edge fade.
  */
-private const val SESSION_LIST_LIMIT = 40
+private val SessionTileWidth = 104.dp
 
 @Composable
 private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
@@ -2606,13 +2784,19 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 // FIX BUG-009: Accessibility state
+                // A4: English. The app's UI is English and this was the only Danish left in the
+                // screen's semantics, so TalkBack read "2 af 9 sæt, 3 færre end sidste uge" in
+                // the middle of an otherwise English screen. Same class as CLAUDE.md rule 28:
+                // the language has to be the app's, not whichever one was nearest when the line
+                // was written. It survived this long because nothing renders it visually — only
+                // a screen reader ever says it out loud.
                 stateDescription = buildString {
-                    append("${entry.hardSets} af ${entry.weeklyTarget} sæt")
+                    append("${entry.hardSets} of ${entry.weeklyTarget} sets")
                     when {
                         delta == null -> {}
-                        delta > 0 -> append(", $delta flere end sidste uge")
-                        delta < 0 -> append(", ${-delta} færre end sidste uge")
-                        else -> append(", uændret fra sidste uge")
+                        delta > 0 -> append(", $delta more than last week")
+                        delta < 0 -> append(", ${-delta} fewer than last week")
+                        else -> append(", unchanged from last week")
                     }
                 }
             },

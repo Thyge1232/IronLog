@@ -127,6 +127,16 @@ data class AnalyticsUiState(
     // historicalPR it gives the screen "x kg from PR" without a second query.
     val latestOneRM: Float? = null,
     val formGapRpeCompliance: Int? = null,
+    /**
+     * A10: true when the plotted form gap is zero at every point in the window.
+     *
+     * The gap is clamped at zero by `FormGapCalculator` — a session at or above baseline scores
+     * zero, never a negative — so an all-zero series is the card's most common shape, and it is
+     * good news. It was drawn as a full-height chart: a y-axis to 8%, two threshold lines, a
+     * three-item legend and a flat line lying on the axis floor, all to report that there is
+     * nothing to report. The flag lets the card say it in one line instead.
+     */
+    val formGapAllZero: Boolean = false,
     val readinessChannels: ReadinessChannels = ReadinessChannels(),
     /**
      * Whole-body RPE adherence over the period, against the equally long period before it.
@@ -161,6 +171,12 @@ data class ReadinessChannels(
  * function over ids — the same split the three chart calculators use.
  */
 data class PrRow(
+    /**
+     * A3: carried so the row can open the lift it names. The card used to hold only the name,
+     * which reads fine and cannot be navigated from — selecting that lift on the Exercise tab
+     * meant swiping back and finding the name again in a picker.
+     */
+    val exerciseId: Long,
     val exerciseName: String,
     val date: LocalDate,
     val weight: Double,
@@ -462,11 +478,25 @@ class AnalyticsViewModel @Inject constructor(
                         formGapReliable = plotData.reliable
                     )
                 }
-                _uiState.update { it.copy(hasFatigueData = true, formGapRpeCompliance = comp) }
+                _uiState.update {
+                    it.copy(
+                        hasFatigueData = true,
+                        formGapRpeCompliance = comp,
+                        // A10. Read off the same `ys` the chart plots, so the collapsed state and
+                        // the graph can never disagree about whether there is a gap.
+                        formGapAllZero = plotData.ys.all { y -> y == 0f }
+                    )
+                }
             } else {
                 fatigueModelProducer.runTransaction { lineSeries { } }
                 _kpiData.update { it.copy(fatiguePercent = 0f, formGapReliable = true) }
-                _uiState.update { it.copy(hasFatigueData = false, formGapRpeCompliance = null) }
+                _uiState.update {
+                    it.copy(
+                        hasFatigueData = false,
+                        formGapRpeCompliance = null,
+                        formGapAllZero = false
+                    )
+                }
             }
         }.launchIn(viewModelScope)
     }
@@ -688,6 +718,7 @@ class AnalyticsViewModel @Inject constructor(
                     // showing a bare id.
                     names[pr.exerciseId]?.let { name ->
                         PrRow(
+                            exerciseId = pr.exerciseId,
                             exerciseName = name,
                             date = pr.date,
                             weight = pr.weight,

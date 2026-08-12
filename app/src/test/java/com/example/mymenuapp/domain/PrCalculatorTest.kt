@@ -193,11 +193,43 @@ class PrCalculatorTest {
 
     @Test
     fun `recent caps the list`() {
+        // Ten lifts improving once each: the cap is what limits the list, not the dedupe.
         val all = PrCalculator.findPrs(
-            (1..10).map { best(bench, it, 100.0 + it, 5) }
+            (1..10).flatMap { listOf(best(it.toLong(), 1, 100.0, 5), best(it.toLong(), 8, 105.0, 5)) }
         )
 
         assertEquals(3, PrCalculator.recent(all, since = day(1), limit = 3).size)
+    }
+
+    @Test
+    fun `recent keeps one row per lift, and it is the standing record`() {
+        // Bench improved twice inside the window. The day-8 record was beaten by the day-15 one
+        // and is no longer a record — showing both spends two rows to say one thing.
+        val all = PrCalculator.findPrs(
+            listOf(
+                best(bench, 1, 100.0, 5), best(bench, 8, 105.0, 5), best(bench, 15, 110.0, 5),
+                best(squat, 1, 140.0, 5), best(squat, 9, 145.0, 5)
+            )
+        )
+
+        val recent = PrCalculator.recent(all, since = day(1), limit = 10)
+
+        assertEquals(2, recent.size)
+        assertEquals(listOf(bench, squat), recent.map { it.exerciseId })
+        assertEquals(110.0, recent.first { it.exerciseId == bench }.weight, 0.001)
+    }
+
+    @Test
+    fun `the cap counts lifts, not superseded records`() {
+        // Two lifts, five records each. A cap of 2 must return both lifts — not bench twice.
+        val all = PrCalculator.findPrs(
+            (1..5).map { best(bench, it, 100.0 + it, 5) } +
+                    (1..5).map { best(squat, it, 140.0 + it, 5) }
+        )
+
+        val recent = PrCalculator.recent(all, since = day(1), limit = 2)
+
+        assertEquals(listOf(bench, squat).sorted(), recent.map { it.exerciseId }.sorted())
     }
 
     @Test

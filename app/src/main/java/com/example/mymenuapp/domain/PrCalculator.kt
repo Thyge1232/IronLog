@@ -124,14 +124,28 @@ object PrCalculator {
         get() = OneRMCalculator.estimate1RM(weight, reps, rpe)
 
     /**
-     * The PRs falling on or after [since], newest first, capped at [limit].
+     * The standing record per lift among the PRs falling on or after [since], newest first,
+     * capped at [limit].
      *
      * Filtering *after* [findPrs] rather than narrowing its input is the point of splitting these
      * two: a record is only a record against everything that came before, so the search has to
      * see all of history even when the card shows eight weeks. Narrowing first would make the
      * first session in any window look like a PR — the same warm-up-seeding trap the EMA in
      * `OneRmTrendCalculator` documents.
+     *
+     * A11: one row per exercise. This used to return every PR EVENT, so a lift improved twice in
+     * a window appeared twice — and the lower entry was, by construction, a record the row above
+     * it had already beaten. On a real four-week window that spent four of the card's eight rows
+     * restating four of the other four. `distinctBy` keeps the FIRST occurrence and the list is
+     * date-descending, so the survivor is the newest, which for a PR series is also the best:
+     * `findPrs` only emits an event when it clears the running maximum.
+     *
+     * Deduplicating here rather than in the card keeps [limit] meaning what it says. Applied
+     * after `take`, the cap would be spent on rows that then vanished, and a card asking for
+     * eight lifts would show three.
      */
     fun recent(allPrs: List<PrEvent>, since: LocalDate, limit: Int): List<PrEvent> =
-        allPrs.filter { !it.date.isBefore(since) }.take(limit)
+        allPrs.filter { !it.date.isBefore(since) }
+            .distinctBy { it.exerciseId }
+            .take(limit)
 }
