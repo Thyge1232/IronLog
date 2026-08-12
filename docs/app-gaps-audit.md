@@ -8,8 +8,8 @@ tilsigtet**, og den kiggede slet ikke på hvad der sker når noget går galt.
 Fundet 2026-08-12, efter AC5. Rækkefølgen er efter konsekvens, ikke efter hvor let de er.
 
 **Status ved dagens slutning: B1 til B11 er lukket.** To ting står tilbage, begge bevidst og ingen
-af dem en mangel: dialogens sprog i B11 (en platformskomponent der følger enheden), og B8's
-SQL-view, som er en forbedring der koster en migration på netop denne database.
+af dem en mangel: B8's SQL-view, som er en forbedring der koster en migration på netop denne
+database, og de 42 forældreløse sæt, som nu tælles af ingenting.
 
 ---
 
@@ -800,9 +800,29 @@ To fejl fulgte med, begge fordi koden aldrig var blevet kørt:
   stemmer det tilfældigvis, så fejlen ville være sluppet igennem her og været forkert for enhver
   vest for London.
 
-**Restpunkt, ikke rettet:** dialogen er en platformskomponent og følger enhedens sprog, så den
-skriver "Vælg dato" og "august 2026" over vores egne "Cancel"/"Choose". Ét ark, to sprog. Det er
-en anden fejlklasse end regel 28 — den handler om tal og datoer *vi* formaterer — men det ses.
+**Sproget: rettet 2026-08-12, og hvor grænsen går blev målt frem for gættet.**
+
+Dialogen er en platformskomponent der lokaliserer sig selv to gange over, og de to steder læser
+hver sin ting — læst i Material3 1.4.0's kilder fra Gradle-cachen, ikke gættet:
+
+| Hvad | Hvor det kommer fra |
+|---|---|
+| Kalendergitteret, månedsnavne, ugestart | `defaultLocale()` → `LocalConfiguration.current.locales[0]` |
+| Titlen "Select date" | `getString(Strings.DatePickerTitle)` → `LocalContext.current.resources` |
+
+Begge locals overskrives derfor. **Og de skal overskrives to gange:**
+
+Første forsøg lagde kun én `CompositionLocalProvider` udenfor. Resultatet på skærmen: gitteret
+blev engelsk ("August 2026", S M T W T F S, uge der starter søndag) mens titlen stadig sagde
+"Vælg dato" og datolinjen "12. aug. 2026". **Halvt i hvert sprog, hvilket er værre end begge dele.**
+
+Opdelingen siger præcis hvor grænsen ligger: `DatePickerDialog` åbner sit eget vindue, og den
+komposition genudleverer selv `LocalContext` og `LocalConfiguration` — så en overskrivning udenfor
+kan ikke nå noget dialogen *tegner*. Gitteret blev engelsk fordi **state'en** bygges udenfor, og
+`rememberDatePickerState` afgør sin locale én gang ved konstruktion.
+
+Altså begge: udenfor for state'en, indeni for alt der tegnes. Verificeret på skærmen i begge
+forsøg — den første halve løsning ville have set korrekt ud i en kodegennemgang.
 
 ---
 

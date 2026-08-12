@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -37,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +56,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -103,7 +107,6 @@ fun WorkoutCalendarScreen(
     val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState()
     val today by viewModel.reactiveToday.collectAsStateWithLifecycle()
 
     val hiddenMuscleGroups by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
@@ -341,26 +344,18 @@ fun WorkoutCalendarScreen(
         )
     }
     if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        // UTC, not the system zone. DatePicker hands back UTC midnight for the
-                        // chosen day; reading it in a zone behind UTC lands on the previous date.
-                        // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
-                        // shipped looking correct and been off by one for anyone west of London.
-                        val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC)
-                            .toLocalDate();
-                        val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked)
-                            .toInt(); scope.launch { pagerState.scrollToPage(target) }
-                    }; showDatePicker = false
-                }) { Text("Choose") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+        JumpToDateDialog(
+            // Read here rather than seeded through the DateStrip's callback: the dialog is only
+            // composed while open, so it can simply ask which page is showing.
+            initialDate = pageToDate(pagerState.currentPage),
+            onDismiss = { showDatePicker = false },
+            onPick = { picked ->
+                showDatePicker = false
+                val target =
+                    PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked).toInt()
+                scope.launch { pagerState.scrollToPage(target) }
             }
-        ) { DatePicker(state = datePickerState) }
+        )
     }
     if (uiMeta.showTargetEditor) {
         MuscleTargetEditorSheet(
@@ -473,15 +468,7 @@ fun WorkoutCalendarScreen(
                             )
                         }
                         },
-                        onSelectedDateTapped = {
-                            // Seed the dialog with the day you are standing on. It opened on
-                            // nothing before — which nobody saw, because nothing opened it.
-                            // toEpochDay * 86_400_000 is UTC midnight, which is the clock
-                            // DatePicker itself works in.
-                            datePickerState.selectedDateMillis =
-                                pageToDate(pagerState.currentPage).toEpochDay() * 86_400_000L
-                            showDatePicker = true
-                        },
+                        onSelectedDateTapped = { showDatePicker = true },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -764,3 +751,97 @@ private fun NumpadOverlay(
         }
     }
 }
+
+/**
+ * Jump to any date, in the app's own language.
+ *
+ * `DatePickerDialog` is a platform component, and it localises itself twice over: the month and
+ * weekday names come from the CalendarModel's locale, and the "Select date" title comes from
+ * Material's own string resources. Both resolve from the DEVICE, so on a Danish phone the sheet
+ * read "Vælg dato" and "august 2026" above our own "Cancel" and "Choose" — one dialog, two
+ * languages. Every other screen in this app is English on purpose.
+ *
+ * Overriding one of the two is not enough, and which one you would reach for first is the trap:
+ * read from the 1.4.0 sources rather than guessed at.
+ *
+ *  - `defaultLocale()` — what the calendar grid is built from — is
+ *    `LocalConfiguration.current.locales[0]`.
+ *  - `getString(Strings.DatePickerTitle)` — the title — is `LocalContext.current.resources`.
+ *
+ * So both locals are provided. The state is created INSIDE the override because
+ * `rememberDatePickerState` resolves the locale once, at construction, and a state built outside
+ * would keep the Danish calendar however the strings were dressed.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JumpToDateDialog(
+    initialDate: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val englishConfiguration = remember(configuration) {
+        Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
+    }
+    val englishContext = remember(context, englishConfiguration) {
+        context.createConfigurationContext(englishConfiguration)
+    }
+
+    CompositionLocalProvider(
+        LocalConfiguration provides englishConfiguration,
+        LocalContext provides englishContext
+    ) {
+        val state = rememberDatePickerState(
+            // toEpochDay * a day of millis is UTC midnight, which is the clock DatePicker itself
+            // works in. It opened on nothing at all before — never noticed, because until B11
+            // nothing could open it.
+            initialSelectedDateMillis = initialDate.toEpochDay() * MILLIS_PER_DAY
+        )
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(onClick = {
+                    val millis = state.selectedDateMillis
+                    if (millis == null) {
+                        onDismiss()
+                    } else {
+                        // UTC, not the system zone. DatePicker hands back UTC midnight for the
+                        // chosen day; reading it in a zone behind UTC lands on the previous date.
+                        // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
+                        // shipped looking correct and been off by one for anyone west of London.
+                        onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                }) { Text("Choose") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        ) {
+            // Provided a SECOND time, inside the dialog's content.
+            //
+            // Verified on the device, not assumed: with the override only on the outside, the
+            // calendar grid came out English ("August 2026", S M T W T F S, weeks starting
+            // Sunday) while the title still read "Vælg dato" and the headline "12. aug. 2026".
+            // Half a dialog in each language, which is worse than either.
+            //
+            // The split says exactly where the boundary is. DatePickerDialog opens its own
+            // window, and that window's composition re-provides LocalContext and
+            // LocalConfiguration from itself — so an override outside the dialog cannot reach
+            // anything the dialog draws. The grid was English because the STATE is built out
+            // here, and rememberDatePickerState resolves its locale once at construction. Title
+            // and headline are rendered inside, from resources and a formatter that both read
+            // the locals afresh.
+            //
+            // Hence both: outside for the state, inside for everything drawn.
+            CompositionLocalProvider(
+                LocalConfiguration provides englishConfiguration,
+                LocalContext provides englishContext
+            ) {
+                DatePicker(state = state)
+            }
+        }
+    }
+}
+
+private const val MILLIS_PER_DAY = 86_400_000L
