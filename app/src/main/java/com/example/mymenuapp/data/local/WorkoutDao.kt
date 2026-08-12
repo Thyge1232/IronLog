@@ -76,6 +76,7 @@ JOIN planned_workouts pw ON pe.workoutId = pw.id
 WHERE pw.dayId = :dayId
 AND pw.isCompleted = 1
 AND s.isCompleted = 1
+AND pe.isDeleted = 0
 AND pw.scheduledDate = (
     SELECT MAX(pw2.scheduledDate)
     FROM planned_workouts pw2
@@ -541,25 +542,17 @@ ORDER BY s.setNumber ASC
         val exerciseTemplateId: Long
     )
 
-    @Query(
-        """
-        SELECT COUNT(DISTINCT pw.id)
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pe.exerciseId = :exerciseId
-          AND s.isCompleted = 1
-          AND s.estimated1RM > 0
-    """
-    )
-    suspend fun getSessionCountForExercise(exerciseId: Long): Int
+    // getSessionCountForExercise lived here, unused and without an isDeleted filter, one screen
+    // away from getSessionCountForExerciseSince which has both a caller and the filter. Two
+    // near-identical names where only one is correct is how the wrong one gets picked.
 
     @Query(
         """
         SELECT MAX(s.estimated1RM)
         FROM set_inputs s
         WHERE s.plannedExerciseId IN (
-            SELECT id FROM planned_exercises WHERE workoutId = :workoutId AND exerciseId = :exerciseId
+            SELECT id FROM planned_exercises
+            WHERE workoutId = :workoutId AND exerciseId = :exerciseId AND isDeleted = 0
         ) AND s.isCompleted = 1
     """
     )
@@ -597,21 +590,11 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
-    @Query("""
-    SELECT
-        pw.scheduledDate as date,
-        MAX(s.estimated1RM) as max1RM
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    JOIN planned_workouts pw ON pe.workoutId = pw.id
-    WHERE pe.exerciseId = :exerciseTemplateId
-    AND s.isCompleted = 1
-    AND s.estimated1RM > 0
-    AND s.rpe IS NOT NULL
-    GROUP BY pw.scheduledDate
-    ORDER BY pw.scheduledDate ASC
-""")
-    fun get1RMProgressionForExercise(exerciseTemplateId: Long): Flow<List<DailyMax1RM>>
+    // get1RMProgressionForExercise lived here. It had no callers and it did not exclude deleted
+    // exercises, so it would have charted sets the lifter had removed from their log. Deleted
+    // rather than fixed, for the reason the same file gives about getRecentPerformance: an
+    // unused query that quietly counts the wrong population is a trap for whoever needs
+    // "1RM over time" next, and a fixed-but-unused one is the same trap with a clean face.
 
     // PR-01: RPE gate removed so historical best matches the session-side currentBest
     // (e1RM regardless of whether RPE was logged). A lifter's record is their best
@@ -664,20 +647,9 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getPreviousCompletedDurationForDay(dayId: Long, beforeDate: String): Long?
 
-    @Query(
-        """
-        SELECT 
-            COUNT(*) as workoutCount,
-            SUM(s.volume) as totalVolume,
-            AVG(s.estimated1RM) as avg1RM
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pw.scheduledDate BETWEEN :startDate AND :endDate
-          AND s.isCompleted = 1
-    """
-    )
-    suspend fun getSummaryStatsInRange(startDate: LocalDate, endDate: LocalDate): SummaryStats?
+    // getSummaryStatsInRange lived here — same story, no callers and no isDeleted filter. Its
+    // COUNT(*) was also counting SETS while calling the column workoutCount, which is a second
+    // reason not to keep it warm for a future caller to trust.
 
 
     // app/src/main/java/com/example/mymenuapp/data/local/WorkoutDao.kt
@@ -729,12 +701,16 @@ ORDER BY s.setNumber ASC
     ): Double?
 
 
+    // `pe.isDeleted = 0` added 2026-08-12 (B8). A deleted exercise was still setting personal
+    // records, and this record is what Suggestloadusecase puts on the bar — so a set the lifter
+    // removed from their log could raise the weight the app told them to lift next time.
     @Query("""
     SELECT MAX(s.estimated1RM)
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
     WHERE pe.exerciseId = :exerciseId 
     AND s.isCompleted = 1
+    AND pe.isDeleted = 0
     AND s.estimated1RM > 0
     AND s.rpe IS NOT NULL
 """)
@@ -745,7 +721,7 @@ ORDER BY s.setNumber ASC
     fun getSetsForMultipleExercisesFlow(exerciseIds: List<Long>): Flow<List<SetInput>>
 
     data class DailyVolume(val date: LocalDate, val totalVolume: Double)
-    data class DailyMax1RM(val date: LocalDate, val max1RM: Double)
     data class ExercisePR(val exerciseId: Long, val personalRecord: Double)
-    data class SummaryStats(val workoutCount: Int, val totalVolume: Double?, val avg1RM: Double?)
+    // DailyMax1RM and SummaryStats went with the two queries that returned them — a row type
+    // with no query is the next agent's invitation to write the query back.
 }
