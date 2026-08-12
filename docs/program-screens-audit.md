@@ -248,3 +248,56 @@ gulv så en mindre skriftstørrelse aldrig smalner kolonnerne.
 ("Bench Pr…"), fordi navnekolonnen har `weight(1f)` og afgiver pladsen. Et afkortet navn kan
 udledes af rækkefølgen og resten af rækken; et afkortet tal kan ikke. Det er den samme
 prioritering LX16 traf for muskelstriben — dataene taber aldrig til etiketten.
+
+---
+
+# Runde 12 — kommandokortet og programnavnet (ejer-rapporteret)
+
+Ejeren: *"kortet hvor indstillingerne sættes … står meget rodet"* og *"måden hvorpå
+programnavnet præsenteres virker lidt tilfældig"*. To rapporter om samme skærmregion, og de
+viste sig at have samme rod: **noget der er skrevet fem gange driver fem steder.**
+
+## PB8. Kortets fem rækker havde ingen fælles grammatik
+
+Rækkerne var skrevet ud én ad gangen og var drevet fra hinanden på hver akse der ikke var
+tvunget:
+
+| Akse | Hvad der drev |
+|---|---|
+| **Struktur** | Fire rækker var `ikon + etiket (+ undertekst) + kontrol`. Periodiseringsrækken var `ikon + værdi + ikon + værdi + ikon` — to rækkers indhold på én linje, og **den eneste række uden etiket overhovedet** |
+| **Underteksternes font** | "5 training + 3 rest" var `labelSmall` (JetBrains Mono); "All programs · saved immediately" var `bodySmall` (Inter). Ét slot, to skrifter, på nabo-rækker |
+| **Højrekant** | Målt på telefonen: 34,9 / 44,0 / 50,2 / 39,3 / 60,7 dp fra kortkanten — **25,8 dp spredning** |
+
+Værst var den manglende etiket: rækken viste "INT · Wk 2" og overlod til læseren at vide at
+*dét* var periodiseringsindstillingen — på den række der bærer kortets mest konsekvensrige
+kontrol.
+
+**Rettelse:** én `SettingRow`, brugt fem gange. Etiket på alle fem, blokken skrevet helt ud
+("Intensification" frem for "INT" — forkortelsen var tvunget af den gamle plads), og K13's
+regel læst begge veje: **underteksten er en sætning om en indstilling → Inter; værdien er en
+aflæsning → mono.**
+
+Efter: **15,6 dp spredning.** Rækkerne 4 og 5 endte 21 dp fra hinanden før og er nu ens. Det
+der er tilbage er ikke justering men **glyf-bæring**: ON-pillens tekst har 10 dp intern
+polstring, og stepperens "+" centrerer en 20 dp glyf i et 48 dp trykmål. Containerne flugter;
+at jage det sidste blæk ville koste et ægte 48 dp tommelmål for et optisk.
+
+## PB9. Navnet blev tegnet på to måder, og den forkerte var den man ser
+
+Feltet havde to præsentationer:
+
+| Tilstand | Hvad man fik |
+|---|---|
+| **Opret** program | Kort med titlen "Program Name *" og et `IronLogTextField` med pladsholder |
+| **Rediger** program | **Titelløst** kort om et råt `BasicTextField` i `headlineMedium` |
+
+Redigering er den vej man går på næsten hvert besøg, og det var den uden etiket, uden
+pladsholder, uden kant og uden markør før man rørte den: **en overskrift der tilfældigvis kunne
+skrives i.** Præcis det ejeren kaldte "tilfældigt".
+
+Det var også appens **eneste håndrullede tekstinput**. Runde 4 ledte efter rå
+`OutlinedTextField` og fandt nul — dette er et `BasicTextField` og lå dermed lige uden for det
+sweep. Fjerde gang en greps afgrænsning skjulte noget.
+
+**Rettelse:** opret-tilstandens behandling i begge tilstande. Appen havde allerede det rigtige
+mønster og forlod det.

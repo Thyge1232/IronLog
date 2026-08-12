@@ -560,61 +560,43 @@ fun ProgramBuilderScreen(
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
 
-                    if (uiState.isEditMode) {
-                        IndustrialSectionCard(
-                            title = null,
+                    // PB9: one presentation, not two. The same field was drawn two ways —
+                    // creating a programme got a titled card and an IronLogTextField with a
+                    // placeholder; editing one got a TITLELESS card wrapping a raw
+                    // BasicTextField at headlineMedium. The edit path is the one seen on almost
+                    // every visit, and it was the one with no label, no placeholder, no border
+                    // and no cursor until touched: a heading that happened to be typeable.
+                    // Reported as looking "lidt tilfældigt", which is exactly what an unlabelled
+                    // 28sp field in an untitled box is.
+                    //
+                    // It was also the app's only hand-rolled text input. Round 4 checked for raw
+                    // OutlinedTextField and found none — this is a BasicTextField, so it sat
+                    // just outside that sweep. Fourth time a grep's edge hid something.
+                    //
+                    // The create-mode treatment was already right, so both modes use it now.
+                    IndustrialSectionCard(
+                        title = "Program Name *",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                    ) {
+                        IronLogTextField(
+                            value = uiState.programName,
+                            onValueChange = viewModel::onProgramNameChange,
+                            placeholder = { Text("e.g. Push Pull Legs 4-Day") },
+                            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = ScreenPadding, vertical = 4.dp)
-                        ) {
-                            BasicTextField(
-                                value = uiState.programName,
-                                onValueChange = viewModel::onProgramNameChange,
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isNameError) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onBackground
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() }
+                                .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() },
+                            isError = isNameError
+                        )
+                        if (isNameError) {
+                            Text(
+                                text = "Program name required",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                             )
-                            if (isNameError) {
-                                Text(
-                                    text = "Program name required",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        IndustrialSectionCard(
-                            title = "Program Name *",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = ScreenPadding, vertical = 4.dp)
-                        ) {
-                            IronLogTextField(
-                                value = uiState.programName,
-                                onValueChange = viewModel::onProgramNameChange,
-                                placeholder = { Text("e.g. Push Pull Legs 4-Day") },
-                                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() },
-                                isError = isNameError
-                            )
-                            if (isNameError) {
-                                Text(
-                                    text = "Program name required",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                                )
-                            }
                         }
                     }
                 }
@@ -633,71 +615,34 @@ fun ProgramBuilderScreen(
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
-                        // Row 1 — periodization. Timeline, not Sync: the row below is the one
-                        // about synchronising, and the two carried the same glyph on adjacent
-                        // lines of one card. Not Layers either — that is the LIBRARY tab's icon,
-                        // sitting in the nav bar at the foot of this very screen.
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = SecondaryActionHeight)
-                                .clickable { viewModel.onPeriodizationEditClick() },
-                            verticalAlignment = Alignment.CenterVertically
+                        // PB8: this row now says what it IS. It was the only one of the five
+                        // without a label — "INT · Wk 2" with no word for what that configures —
+                        // and it carried two icon+value pairs where every sibling carries one
+                        // label. The block name is spelled out rather than abbreviated now that
+                        // there is room: "INT" was a compression forced by the old layout.
+                        SettingRow(
+                            icon = Icons.Default.Timeline,
+                            label = "Periodization",
+                            subtitle = "${uiState.blockType.displayName} · Wk ${uiState.weekInBlock}",
+                            onClick = { viewModel.onPeriodizationEditClick() }
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Timeline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            // P36: two lines, not one. At font_scale 1.30 this rendered
-                            // "INT · W…" — the WEEK, which is the thing this row exists to
-                            // state, ellipsised away first while "RPE 8.5 · Vol 105%" beside it
-                            // stayed whole. That was not a priority anyone chose: the RPE text
-                            // carried no weight() and so took its full intrinsic width, leaving
-                            // this one to absorb the entire shortfall. Worse, the RPE and volume
-                            // are DERIVED from the block and week (weekConfig(weekInBlock)), so
-                            // the layout was dropping the cause to keep the consequence.
-                            //
-                            // The row is heightIn(min = ...), so it may grow. Letting it do so
-                            // respects the type scale the user asked for instead of spending it.
-                            Text(
-                                text = "$blockShortCode · Wk ${uiState.weekInBlock}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                Icons.Default.TrackChanges,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                // fill = false so it still takes only what it needs at normal
-                                // scale, but it now yields alongside its sibling instead of
-                                // being the one text in the row that never gives way.
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit block",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit block",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
 
                         // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
@@ -708,31 +653,11 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // Row 2 — auto-sync as STATUS
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = SecondaryActionHeight)
-                                .clickable { viewModel.onAutoSyncEditClick() },
-                            verticalAlignment = Alignment.CenterVertically
+                        SettingRow(
+                            icon = Icons.Default.Sync,
+                            label = "Auto-update weights",
+                            onClick = { viewModel.onAutoSyncEditClick() }
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Auto-update weights",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(8.dp))
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
 
@@ -744,75 +669,33 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // Row 3 — rotation length. On the front page, not buried in the volume
-                        // sheet: it defines what a "rotation" means for the analytics heatmap
-                        // too, so it is a property of the program, not of one view of it. It
-                        // sat inside a sheet titled "Planned Volume", which is not where anyone
-                        // looks to describe their program's structure.
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = SecondaryActionHeight),
-                            verticalAlignment = Alignment.CenterVertically
+                        SettingRow(
+                            icon = Icons.Default.CalendarMonth,
+                            label = "Rotation length",
+                            // PB8: bodySmall like every other subtitle. It was labelSmall, which
+                            // is JetBrains Mono — a sentence about a setting, set in the number
+                            // font, directly above a sentence set in Inter.
+                            subtitle = "${volumeSummary.trainingDays} training + ${volumeSummary.restDays} rest"
                         ) {
-                            Icon(
-                                Icons.Default.CalendarMonth,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays - 1) },
+                                    enabled = volumeSummary.restDays > 0,
+                                    modifier = Modifier.size(48.dp)
+                                ) { Icon(Icons.Default.Remove, "Shorter rotation", modifier = Modifier.size(20.dp)) }
                                 Text(
-                                    text = "Rotation length",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
+                                    "${volumeSummary.rotationDays}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.width(32.dp),
+                                    textAlign = TextAlign.Center
                                 )
-                                // Always the resolved rotation, never the -1 sentinel. An "AUTO"
-                                // chip said nothing about what it would do — and what it did was
-                                // silently assume a seven-day week, which is exactly how an
-                                // 8-day rotation came to be computed as 7 on two screens at
-                                // once. A number that is wrong can be seen; a hidden rule that
-                                // is wrong cannot. Touching ± writes the resolved value, so the
-                                // sentinel disappears the first time anyone looks at it.
-                                // The day count moved out of this line and into the stepper, so
-                                // the sentence is short enough to hold one line. It used to carry
-                                // both and break after "+ 3", stranding the word "rest" alone on
-                                // line two.
-                                Text(
-                                    text = "${volumeSummary.trainingDays} training + ${volumeSummary.restDays} rest",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2
-                                )
+                                IconButton(
+                                    onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays + 1) },
+                                    enabled = volumeSummary.restDays < 7,
+                                    modifier = Modifier.size(48.dp)
+                                ) { Icon(Icons.Default.Add, "Longer rotation", modifier = Modifier.size(20.dp)) }
                             }
-                            // The stepper shows the ROTATION, not the rest days it writes. One
-                            // more rest day is exactly one more day in the rotation, so the two
-                            // are the same grip — but the bold number beside a title reading
-                            // "Rotation length" used to be 3 while the rotation was 8, and the
-                            // number with the typographic weight is the one that gets read as
-                            // the answer to the title.
-                            IconButton(
-                                onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays - 1) },
-                                enabled = volumeSummary.restDays > 0,
-                                modifier = Modifier.size(48.dp)
-                            ) { Icon(Icons.Default.Remove, "Shorter rotation", modifier = Modifier.size(20.dp)) }
-                            Text(
-                                "${volumeSummary.rotationDays}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                // Two digits: five training days against the seven-rest ceiling
-                                // reaches twelve.
-                                modifier = Modifier.width(32.dp),
-                                textAlign = TextAlign.Center
-                            )
-                            IconButton(
-                                onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays + 1) },
-                                enabled = volumeSummary.restDays < 7,
-                                modifier = Modifier.size(48.dp)
-                            ) { Icon(Icons.Default.Add, "Longer rotation", modifier = Modifier.size(20.dp)) }
                         }
 
                         // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
@@ -829,38 +712,12 @@ fun ProgramBuilderScreen(
                         // they are global on purpose: MuscleGroupTarget is keyed on the muscle
                         // alone, so editing one changes what EVERY program is measured against,
                         // and it saves immediately rather than waiting for Save Program.
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = SecondaryActionHeight)
-                                .clickable { viewModel.openTargetEditor() },
-                            verticalAlignment = Alignment.CenterVertically
+                        SettingRow(
+                            icon = Icons.Default.Tune,
+                            label = "Weekly targets",
+                            subtitle = "All programs · saved immediately",
+                            onClick = { viewModel.openTargetEditor() }
                         ) {
-                            Icon(
-                                Icons.Default.Tune,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = "Weekly targets",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
-                                )
-                                // Both facts that matter — the scope and the timing — in a line
-                                // short enough not to break. The longer wording broke after
-                                // "straight" and left "away" alone on the second line.
-                                Text(
-                                    text = "All programs · saved immediately",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2
-                                )
-                            }
                             Icon(
                                 Icons.Default.ChevronRight,
                                 null,
@@ -878,59 +735,34 @@ fun ProgramBuilderScreen(
                         )
 
                         // Row 5 — planned volume per muscle
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = SecondaryActionHeight)
-                                .clickable { viewModel.openPlannedVolumeSheet() },
-                            verticalAlignment = Alignment.CenterVertically
+                        SettingRow(
+                            icon = Icons.Default.BarChart,
+                            label = "Planned Volume",
+                            onClick = { viewModel.openPlannedVolumeSheet() }
                         ) {
-                            Icon(
-                                Icons.Default.BarChart,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            // P36: `maxLines = 1` with no `overflow` defaults to Clip, so at
-                            // font_scale 1.30 this rendered "Planned" — a complete-looking but
-                            // different label, with nothing to say a word was missing. Two
-                            // lines plus an ellipsis backstop: the row may grow, and if it ever
-                            // still cannot fit, the truncation is at least visible.
-                            Text(
-                                text = "Planned Volume",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = volumeSummary.teaser,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            // The only one of this card's four sheet-opening rows that had no
-                            // navigation affordance at all, so the muscle-by-muscle breakdown
-                            // behind it was invisible. Matches the chevron on Weekly targets.
-                            Icon(
-                                Icons.Default.ChevronRight,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = volumeSummary.teaser,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    Icons.Default.ChevronRight,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -2383,6 +2215,77 @@ private fun PreviewRow(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
+    }
+}
+
+/**
+ * PB8: one grammar for the command-centre card's rows.
+ *
+ * The five rows were written out five times and drifted on every axis that was not forced:
+ *
+ * - **Structure.** Four had `icon + label (+ subtitle) + control`. The periodization row had
+ *   `icon + value + icon + value + icon` — two rows' worth of content on one line, and the
+ *   only row with no label at all. It showed "INT · Wk 2" and left the reader to know that
+ *   this was the periodization setting, on the row carrying the card's most consequential
+ *   control.
+ * - **Subtitle font.** "5 training + 3 rest" was `labelSmall` (JetBrains Mono) and
+ *   "All programs · saved immediately" was `bodySmall` (Inter) — one slot, two typefaces, on
+ *   adjacent rows. K13's rule settles it: these are sentences about a setting, so Inter. The
+ *   VALUES stay mono, which is the same rule read the other way.
+ * - **Right edge.** Measured on the phone, the five trailing controls ended 34.9, 44.0, 50.2,
+ *   39.3 and 60.7dp from the card's edge — a 25.8dp spread, with nothing to align to. That is
+ *   most of what "rodet" was.
+ *
+ * [trailing] sits in a `CenterEnd` box so every row's control ends on the same x whatever its
+ * own width is. The stepper is the one exception it cannot fix: its "+" is a 48dp touch target
+ * that centres a 20dp glyph, so that glyph lands ~14dp inside the shared edge. Splitting the
+ * stepper's targets to chase the last 14dp would trade a real 48dp thumb target for an optical
+ * one.
+ */
+@Composable
+private fun SettingRow(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = SecondaryActionHeight)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(contentAlignment = Alignment.CenterEnd) { trailing() }
     }
 }
 
