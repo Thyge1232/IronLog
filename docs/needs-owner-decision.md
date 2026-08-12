@@ -14,9 +14,11 @@ hvordan noget skal se ud, og derfor kan de ikke afgøres herfra.
 
 | ID | Spørgsmål | Hvorfor det er dit |
 |---|---|---|
-| **AC8** | Hvordan skal gendannelsen håndtere en gemt række med id 0 — afvise/omnummerere ved eksport, eller indsætte med eksplicit rowid uden om Room's autogenerate? | Den første er sikrest, den anden bevarer id'et. Fejlen taber i dag rækken lydløst; ramte én øvelse 12/8 |
 | **AC2** | Skal deload-automatikken bygges færdig, eller skal `rpe_trend`, `deload_suggestions` og `deload_modifiers` fjernes? | Tre tabeller uden læsere. At bygge dem færdige er en træningsbeslutning; at fjerne dem er endelig |
 | **AC3** | Bruges AI-eksporten dagligt? | Hvis ja, bliver den i bundlinjen. Hvis nej, er en af fem faner brugt på en udgang |
+
+**AC8 er afgjort og rettet 12/8:** id-0-rækker omnummereres ved gendannelse, og de ti forældreløse
+triceps-sæt fra maj–juni er samlet med den levende "Daisy Chain Triceps" efter ejerens valg.
 
 **AC1 er afgjort 12/8:** noter hører på øvelsen, hvor de allerede virkede. `set_inputs.note`,
 `painLevel` og `painLocation` er slettet — se `app-coherence-audit.md`. Migrationen er

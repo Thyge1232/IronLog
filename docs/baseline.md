@@ -34,7 +34,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-11 | 455 | `./gradlew testDebugUnitTest` | Coach's Corner dømmer af de tal den viser — ét reading, trigger-navngivet ordlyd, og et målt tegnbudget på statusstrimlen |
 | 2026-08-11 | 457 | `./gradlew testDebugUnitTest` | Prosabudget på verdict-boksen: længste gren 172 → 99 tegn, spredningen 126 → 42 |
 | 2026-08-11 | 464 | `./gradlew testDebugUnitTest` | LX1 — `firstIncompleteTarget`: markøren frøes nu ved sideindlæsning i stedet for kun efter en toggle |
-| 2026-08-11 | **470** | `./gradlew testDebugUnitTest` | LX10 — `stillOpenOn`: frøet drives af gyldighed, så et af-tik ikke fjerner markøren for resten af sessionen |
+| 2026-08-11 | 470 | `./gradlew testDebugUnitTest` | LX10 — `stillOpenOn`: frøet drives af gyldighed, så et af-tik ikke fjerner markøren for resten af sessionen |
+| 2026-08-12 | **480** | `./gradlew testDebugUnitTest` | AC8 — `withZeroIdsNormalized`: én test per relation der kan bære en id-0-reference, plus de tre "lad være"-tilfælde |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

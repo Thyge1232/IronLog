@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.backup.BackupPayload
+import com.example.mymenuapp.data.backup.withZeroIdsNormalized
 import com.example.mymenuapp.data.local.AppDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,7 +56,12 @@ class BackupRepository @Inject constructor(
         }
     }
 
-    private suspend fun restore(p: BackupPayload) {
+    private suspend fun restore(payload: BackupPayload) {
+        // AC8: a row stored with id 0 cannot survive a Room insert — see withZeroIdsNormalized
+        // for the mechanism and for the two different wrong outcomes it produced from one file.
+        // Runs before anything is cleared, so a failure here leaves the database untouched.
+        val p = payload.withZeroIdsNormalized()
+
         // FK OFF under bulk-restore: indsæt med originale ID'er uden rækkefølge-tvang.
         db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = OFF")
         try {
@@ -77,15 +83,19 @@ class BackupRepository @Inject constructor(
                 backupDao.insertDeloadSuggestions(p.deloadSuggestions)
                 backupDao.insertDeloadModifiers(p.deloadModifiers)
             }
-            resetSequences()
+            // There was a resetSequences() call here, whose body was empty under a comment
+            // claiming it guarded AUTOINCREMENT collisions. It did not, and it did not need
+            // to: inserting an explicit rowid above the current sequence makes SQLite raise
+            // sqlite_sequence itself, so after a restore every table's counter already sits
+            // at its highest restored id. Verified against real SQLite, not assumed.
+            //
+            // Deleted rather than implemented, because an empty function under a confident
+            // comment is worse than no function: it reads as a solved problem. The one thing
+            // it was supposed to prevent — a later insert colliding with restored data — is
+            // the AC8 bug, and that is now handled at the payload instead.
             userPrefsRepository.importSnapshot(p.preferences)
         } finally {
             db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = ON")
         }
-    }
-
-    // AUTOINCREMENT-kollision-guard: fremtidige id=0 inserts starter efter højeste restaurerede id.
-    private fun resetSequences() {
-
     }
 }

@@ -182,9 +182,28 @@ gennemgang ikke besvarer.
 (id 129, samme navn) og fjerne tombstonen, hvorefter filen blev gendannet gennem appens egen
 vej frem for et `UPDATE` mod en kørende database.
 
-**Ikke rettet i koden.** To mulige veje, og valget er ikke oplagt: enten afvise/omnummerere
-id-0-rækker ved eksport, eller lade `BackupDao` indsætte med eksplicit rowid uden om Room's
-autogenerate-håndtering. Den første er sikrest; den anden bevarer id'et. **Ejerbeslutning.**
+**Rettet i koden 2026-08-12:** `BackupPayload.withZeroIdsNormalized()` i
+`data/backup/ZeroIdNormalizer.kt`. En ren funktion — ingen database, ingen Room, ingen I/O —
+der kaldes i `BackupRepository.restore` **før** noget ryddes, så en fejl efterlader databasen
+urørt. Den giver hver id-0-række `max + 1` og omskriver alle otte referencer, ikke kun den ene
+der ramte her: fire deklarerede fremmednøgler plus fire udeklarerede
+(`plannedExercises.exerciseId`, `slots.exerciseId`, `workouts.programId`, `workouts.dayId`).
+
+Omnummerering frem for at bevare nullet: en `autoGenerate`-kolonne producerer aldrig 0, så en
+id-0-række kan ikke være skabt af appen — den er skade, sandsynligvis fra en tidligere
+gendannelse. At bevare den ville kræve at man går uden om Room's insert-vej for hver eneste
+entitet for at redde netop den værdi der er anomalien.
+
+Ti unit-tests, én per relation der kan bære en id-0-reference plus tre "lad være"-tilfælde:
+en payload uden id-0 returneres som **samme instans** (så den normale vej ikke betaler i
+kopier af 7.799 sæt), en allerede hængende reference opfindes der ikke en forælder til, og tom
+payload håndteres uden at opfinde id'er.
+
+**Og `resetSequences()` er slettet.** Den var en tom funktion under en kommentar der påstod
+den var en "AUTOINCREMENT-kollision-guard". Den var ikke nogen: SQLite hæver selv
+`sqlite_sequence` når man indsætter et eksplicit rowid over den nuværende værdi, hvilket blev
+efterprøvet mod rigtig SQLite. En tom funktion under en selvsikker kommentar er værre end
+ingen funktion — den læses som et løst problem.
 
 ### AC7. Navigationskontrakten bærer indsætningsrester
 
