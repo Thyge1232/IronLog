@@ -587,3 +587,105 @@ Verifikation: 470 tests + assembleDebug grønne. Veto-mønstret er tidligere enh
 verificeret på to søster-ark; survey-arkets kan først ses ved næste ægte session-
 afslutning. Synligt til eyeball næste gang skærmene er fremme: kickerne i builderens
 sheet (Block Type/WEEK N PREVIEW nu TextBlue) og BackupScreens nye knapper.
+
+---
+
+# Runde 4 — lagene ingen runde har set på (2026-08-12)
+
+Runde 1-3 dækkede knapper, dialoger, ark, kort, tom-tilstande, loading og farveroller.
+Denne runde går efter det, de tre aldrig åbnede: **inputfelter, dividers, snackbars,
+tastaturhåndtering, formatering og lokalitet.** Alt læst i koden, ikke talt. Intet rettet.
+
+| # | Fund | Alvor |
+|---|---|---|
+| P17 | To ark med søgefelt mangler `imePadding` — tastaturet dækker pickerens bekræft-knap | **Brugbarhed** |
+| P20 | 9 dividers modsiger en SKREVET beslutning om at 0,5 dp er sub-pixel her | Konsistens |
+| P21 | 27 `uppercase()` uden `Locale` — inkl. den jeg selv lagde i primærknappen i dag | Korrekthed (i18n) |
+| P19 | `BackupScreen`s snackbar er Short — også når en gendannelse fejler | Brugbarhed |
+| P18 | Snackbar-handlingslabels: "Undo" og "UNDO" 30 linjer fra hinanden i samme fil | Kosmetik |
+| P22 | Fortegnet kg-delta formateres inline 3× mens `Formatters.kt` har søskende-funktionen | Vedligehold |
+| P23 | 29 dialog-flag i `remember`, 7 i `rememberSaveable`, ingen orienteringslås | Robusthed |
+
+## P17. Tastaturet dækker den knap arket findes for
+
+`QuickExercisePickerSheet`: søgefelt (:140) og bekræft-knappen "Add N Exercises" (:316)
+sidder i SAMME kolonne, som har `navigationBarsPadding()` og **ikke** `imePadding()`.
+Skriver man i søgefeltet, ligger tastaturet oven på knappen — i det ark hvis eneste formål
+er at vælge og bekræfte. `AnalyticsScreen:1734` har samme mangel (søgefelt, ingen ime).
+
+Præcedensen er etableret tre steder, med begrundelse i koden:
+`WorkoutSessionComponents:975` *"footer lifts above soft-keyboard"*, `EditExerciseScreen`
+(A#8, to steder), `AiExportScreen:853`. Igen mønstret fra P3/P9: beslutningen blev truffet
+og ikke båret videre.
+
+## P20. En skrevet beslutning der aldrig blev udbredt
+
+`ProgramBuilderScreen:659` siger det ligeud:
+
+> *"1dp, not 0.5dp: a half-dp line is sub-pixel on this device and antialiases into the
+> background, so it renders fainter than the token says."*
+
+Otte dividers følger den. **Ni gør ikke** — heriblandt `IronLogRows.kt:208` og `:317`,
+altså den DELTE rækkekomponent, som tegner appens hyppigste streg. Resultatet er at
+den fælles komponent renderer svagere end de håndskrevne omkring den.
+
+De fem `HorizontalDivider()` uden argument er IKKE drift: M3's default er 1 dp, så de
+ligger allerede på den rigtige side. Tre af dem er menu-separatorer, hvor M3's egen
+default netop er den rigtige.
+
+## P21. `uppercase()` uden Locale — og jeg lavede selv den vigtigste
+
+27 kaldesteder bruger `uppercase()` uden argument; tre bruger `uppercase(Locale.ENGLISH/US)`
+og har altså allerede fanget problemet. På et tyrkisk locale bliver `i` til `İ`, så
+"Intensification" renderer "İNTENSİFİCATİON" — appens tekster er engelske, men
+`uppercase()` retter sig efter TELEFONENS locale, ikke tekstens.
+
+**Det mest brugte af de 27 skrev jeg selv i dag:** `IronLogButtons.kt:121`,
+`text = text.uppercase()` i `IronLogPrimaryButton`s tekst-overload. Den er nu det centrale
+sted hvor appens primære knaplabels versaliseres — altså gik fundet fra 27 spredte til
+1 fælles + 26 spredte i samme omgang som centraliseringen. Rettelsen er ét argument.
+
+## P19. Backup-skærmens kvittering forsvinder for hurtigt
+
+`BackupScreen:56` viser `uiState.message` uden `duration`, dvs. Short (~4 s). Beskeden
+dækker BÅDE "Backup saved" og fejl fra gendannelse — og appens etablerede regel for
+fejl der siger at arbejde ikke blev gemt er Long, dokumenteret ved `dbSyncError`:
+*"this says work was NOT saved, and it must outlast a glance."* En mislykket gendannelse
+er den strengeste udgave af netop det.
+
+## P18. To stavemåder af den samme handling
+
+`WorkoutCalendarScreen:175` `actionLabel = "Undo"` og `:203` `actionLabel = "UNDO"` —
+samme fil, 28 linjer imellem, samme handling. Resten af appen bruger sætningsform
+("Try again", "Clear filters", "Create exercise"), så flertallet peger på "Undo".
+
+## P22. Formatteren findes; tre steder skriver den forfra
+
+`Formatters.kt` indeholder `formatSignedRpeDev` — præcis samme opgave for RPE. Det
+fortegnede kg-delta skrives i stedet ud i hånden tre steder i `WorkoutSessionComponents`
+(:1745, :1815, :1857), og de tre er ikke ens: den ene udleder fortegnet i en separat
+`when`, den anden bruger `if (>= 0) "+" else "−"`, den tredje hardcoder `"+"` fordi
+kaldestedet allerede har filtreret på positive. En `formatSignedKg()` ved siden af
+søskendefunktionen ville samle dem — og gøre det umuligt at glemme "−" til fordel for
+et ASCII-minus, hvilket er den fejl formen inviterer til.
+
+## P23. Dialoger overlever ikke en rotation
+
+29 `var showX by remember` mod 7 `rememberSaveable`, og manifestet har **hverken
+`screenOrientation` eller `configChanges`** — så rotation genskaber aktiviteten og
+lukker enhver åben dialog. Det gælder også de discard-guards, runde 3 lige har indført:
+roterer man mens "Discard changes?" står, forsvinder spørgsmålet, mens arket bliver.
+Ingen data går tabt (guarden holder stadig arket), men brugeren får et ubesvaret spørgsmål
+til at forsvinde. Samme mekanisme rammer ved procesdød, hvilket er det realistiske
+tilfælde på en telefon der ligger i lommen mellem sæt.
+
+## Efterprøvet og fundet i orden
+
+- **Tekstfelter**: `IronLogTextField` bruges konsekvent — **0 rå `OutlinedTextField`** i
+  skærmlaget. Komponentens bevidste fravalg af en `shape`-parameter holder stadig.
+- **Topbarer**: 0 rå `TopAppBar`; alle otte skærme + scaffolden går gennem
+  `CompactIndustrialTopBar`.
+- **Ikoner**: 0 `IconButton` uden `contentDescription`.
+- **Chips**: alle går gennem M3's chip-API'er med `ChipColors.kt` som fælles farvekilde.
+- **Snackbar-varigheder** (bortset fra P19): fejl er Long, kvitteringer Short, og
+  `ProgramBuilderScreen:329` vælger endda dynamisk ud fra om der er en Undo-handling.
