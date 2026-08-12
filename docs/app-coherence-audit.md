@@ -188,9 +188,23 @@ det der betaler for udskillelsen.
    erfaren løfter måske acceptabelt, men det er et hul i "sessionen som helhed".
 2. **Kropsvægt.** Findes ikke. Betyder at e1RM ikke kan relateres til noget, at
    kropsvægtsøvelser ikke kan logges meningsfuldt, og at fremgang kun kan måles i stangvægt.
-3. **En PR-liste.** `getActualPR` findes (`AnalyticsRepository.kt:675`) og bruges til
-   *"3 PRs"* i sessionsopsummeringen, men der er ingen skærm hvor de kan ses. Det er den mest
-   motiverende data appen har, og den vises i to sekunder efter en session.
+3. ~~**En PR-liste.**~~ **Bygget 2026-08-12.** `Recent PRs`-kortet på Analytics, under
+   styrke-grafen som det er toppunkterne af. Følger periode-chipsene som de øvrige kort.
+
+   Udvælgelsen ligger i `domain/PrCalculator` med 15 tests, ikke i skærmen — en PR udledes nu to
+   steder i appen (her og `isPrInSession`), og det er præcis regel 12's form.
+
+   To ting værd at holde fast i:
+
+   - **Rekorder søges over hele historikken, ikke over perioden.** `findPrs` ser alt; `recent`
+     filtrerer bagefter. Havde forespørgslen været afgrænset, ville den første session i ethvert
+     vindue have set ud som en rekord — samme opvarmnings-fælde som EMA'en i
+     `OneRmTrendCalculator`.
+   - **Én session sætter højst én rekord.** Første version gjorde ikke det, fordi
+     `getExtended1RMCandidates` grupperer på reps og RPE ud over dato: en aften hvor der blev
+     arbejdet op gennem 72,5×8 og 80×8 gav to rekorder, og kortet fyldtes med samme løft på samme
+     dato. Femten grønne tests fangede det ikke; ét screenshot gjorde. Typen hed `DailyBest` og
+     lovede noget forespørgslen ikke leverer — den hedder nu `SetRow`.
 
 **Plade-beregner hører ikke på listen** — den er bevidst fjernet, se CLAUDE.md.
 

@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.OneRmTrend
 import com.example.mymenuapp.domain.OneRmTrendCalculator
@@ -103,6 +104,7 @@ data class AnalyticsUiState(
     val selectedExerciseId: Long? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_4_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
+    val recentPrs: List<PrRow> = emptyList(),
     val hasVolumeData: Boolean = false,
     val hasOneRMData: Boolean = false,
     val stagnationStatus: StagnationStatus = StagnationStatus.NO_DATA,
@@ -134,6 +136,20 @@ data class ReadinessChannels(
 ) {
     val hasAny: Boolean get() = fatigue || stress || sleep
 }
+
+/**
+ * One line of the PR card: what was beaten, when, and with what.
+ *
+ * The name is resolved here rather than in `PrCalculator` so the calculator stays a pure
+ * function over ids — the same split the three chart calculators use.
+ */
+data class PrRow(
+    val exerciseName: String,
+    val date: LocalDate,
+    val weight: Double,
+    val reps: Int,
+    val gain: Double
+)
 
 data class ExerciseOption(
     val id: Long,
@@ -230,6 +246,15 @@ class AnalyticsViewModel @Inject constructor(
     private val _kpiData = MutableStateFlow(AnalyticsKpiData())
     val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
+
+    /**
+     * Every PR in the lifter's history, computed once.
+     *
+     * Once, and not per period: a record is decided against all of history, so the expensive
+     * part does not change when the period chips do. Narrowing by period happens in
+     * `PrCalculator.recent`, over this list.
+     */
+    private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
     /**
      * Bumped on resume so the rotation is recomputed against the real date. Replaces the old
      * Monday-anchored week start: a calendar week is the wrong window for any rotation that is
@@ -282,6 +307,8 @@ class AnalyticsViewModel @Inject constructor(
 
     init {
         loadAvailableExercises()
+        loadPrs()
+        setupPrFlow()
         setupExerciseFilterFlow()
         setupInsightsFlow()
         setupMuscleHeatmapFlow()
@@ -551,6 +578,45 @@ class AnalyticsViewModel @Inject constructor(
 
 
         }
+    }
+
+    private fun loadPrs() {
+        viewModelScope.launch {
+            // A failure here must not take the screen with it: the PR card is the least
+            // important thing on it, and every chart below loads independently.
+            val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
+                .getOrDefault(emptyList())
+            _allPrs.value = PrCalculator.findPrs(bests)
+        }
+    }
+
+    /**
+     * The card's rows: recent PRs, named, following the period chips like every other card.
+     *
+     * Waits on `_allExercises` for the same reason `setupExerciseFilterFlow` does — a PR whose
+     * exercise name has not loaded yet would render as an id.
+     */
+    private fun setupPrFlow() {
+        combine(_allPrs, _selectedPeriod, _allExercises) { prs, period, exercises ->
+            if (exercises.isEmpty()) return@combine emptyList()
+            val names = exercises.associate { it.id to it.name }
+            PrCalculator.recent(prs, since = windowStart(period), limit = PR_CARD_LIMIT)
+                .mapNotNull { pr ->
+                    // An exercise deleted from the library takes its records with it rather than
+                    // showing a bare id.
+                    names[pr.exerciseId]?.let { name ->
+                        PrRow(
+                            exerciseName = name,
+                            date = pr.date,
+                            weight = pr.weight,
+                            reps = pr.reps,
+                            gain = pr.gain
+                        )
+                    }
+                }
+        }.onEach { rows ->
+            _uiState.update { it.copy(recentPrs = rows) }
+        }.launchIn(viewModelScope)
     }
 
     private fun setupExerciseFilterFlow() {
@@ -850,5 +916,11 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
+    private companion object {
+        /**
+         * Eight rows. The card is a glance at what was beaten lately, not a record book — past
+         * about this many the list stops being readable at arm's length in a gym.
+         */
+        const val PR_CARD_LIMIT = 8
+    }
 }
-

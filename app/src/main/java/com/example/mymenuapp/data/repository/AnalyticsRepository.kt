@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.SessionReadiness
@@ -662,6 +663,38 @@ class AnalyticsRepository @Inject constructor(
                     }
                     .sortedBy { it.first }
             }
+    }
+
+    /**
+     * Every completed set worth scoring, over all of history, for [PrCalculator].
+     *
+     * All of history on purpose, and not the selected period: a record only means something
+     * against everything before it, so narrowing the query would turn the first session in any
+     * window into a PR. The window is applied afterwards, by `PrCalculator.recent`.
+     *
+     * Reuses `getExtended1RMCandidates`, which groups by date, exercise, reps and RPE — so one
+     * session arrives as several rows. Collapsing them is the calculator's job, not this one's. The date floor is 2000-01-01
+     * rather than `LocalDate.MIN`: the column is a stored ISO string, and comparing against a
+     * year-zero date is a string comparison nobody should have to reason about.
+     */
+    suspend fun getSetRowsForPrs(): List<PrCalculator.SetRow> = withContext(ioDispatcher) {
+        val ids = analyticsDao.getAllUsedExerciseIds()
+        if (ids.isEmpty()) return@withContext emptyList()
+
+        analyticsDao.getExtended1RMCandidates(
+            exerciseIds = ids,
+            start = LocalDate.of(2000, 1, 1),
+            end = LocalDate.now(),
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+        ).map {
+            PrCalculator.SetRow(
+                exerciseId = it.exerciseId,
+                date = it.date,
+                weight = it.maxWeight,
+                reps = it.reps,
+                rpe = it.rpe
+            )
+        }
     }
 
     suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate> =

@@ -43,6 +43,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -93,6 +94,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
@@ -351,6 +353,14 @@ fun AnalyticsScreen(
                 StrengthCard(
                     uiState = uiState,
                     strengthModelProducer = viewModel.oneRMModelProducer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
+                )
+            }
+            item {
+                RecentPrsCard(
+                    prs = uiState.recentPrs,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenPadding)
@@ -2012,6 +2022,83 @@ private fun AnalyticsCard(
         content = content
     )
 }
+
+/**
+ * What the lifter has beaten lately (AC6).
+ *
+ * The app has always known its PRs — `getActualPR` computes them and the post-session summary
+ * says "3 PRs" — but the number appeared for a few seconds after a session and was then gone.
+ * This is the same fact with a memory.
+ *
+ * Placed directly under the strength chart because that chart plots the line these are the peaks
+ * of. Follows the period chips like every other card; an empty period says so rather than
+ * disappearing, since a card that vanishes reads as a bug rather than as "nothing this month".
+ *
+ * Renders nothing at all only when the lifter has never set a PR anywhere — a first program has
+ * no records by definition, and an explanation of that on the analytics screen would be noise.
+ */
+@Composable
+private fun RecentPrsCard(prs: List<PrRow>, modifier: Modifier = Modifier) {
+    AnalyticsCard(modifier = modifier, title = "Recent PRs") {
+        if (prs.isEmpty()) {
+            Text(
+                text = "No new records in this period",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            return@AnalyticsCard
+        }
+
+        prs.forEach { pr ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.EmojiEvents,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = pr.exerciseName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pr.date.format(PR_DATE_FORMAT),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    // The lift itself, not the estimate it was scored on. "112.5 x 5" is what
+                    // the lifter did; the e1RM behind it is the machinery that decided it was a
+                    // record, and putting that number here would invite arguing with it.
+                    text = "${formatWeight(pr.weight)} x ${pr.reps}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = DataFontFamily,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+// Locale.ENGLISH, like every other string on this screen. The default locale rendered the app's
+// English UI as "11 aug." on a Danish phone.
+private val PR_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 @Composable
 private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
