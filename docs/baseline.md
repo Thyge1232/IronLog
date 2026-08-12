@@ -43,7 +43,9 @@ kilden; det er den adfærd der forventes.
 | 2026-08-12 | 586 | `./gradlew testDebugUnitTest` | AC5 — `WorkoutPageLoader` udskilt: 30 på sidebyggerne, 20 på cachene, 26 på sideindlæsning/sætlogning/afslut-workout |
 | 2026-08-12 | 615 | `./gradlew testDebugUnitTest` | AC5 — `DefaultWorkoutPageLoader` selv: begge faser mod mockede repositories, inkl. legacy-strategirækker og preset over blok |
 | 2026-08-12 | 617 | `./gradlew testDebugUnitTest` | B1 — kropsvægtens talsystem i AI-eksporten, målt under `Locale` da-DK så testen faktisk kan fejle |
-| 2026-08-12 | **620** | `./gradlew testDebugUnitTest` | B7 — et udført back-off er et hard set; preview-rækken er stadig ikke |
+| 2026-08-12 | 620 | `./gradlew testDebugUnitTest` | B7 — et udført back-off er et hard set; preview-rækken er stadig ikke |
+| 2026-08-12 | 621 | `./gradlew testDebugUnitTest` | B4 — `saveMuscleGroupTargets` udsender nu på `_dbSyncError` i stedet for at fejle tavst |
+| 2026-08-12 | **652** | `./gradlew testDebugUnitTest` | B9 — `TrainingFrequencyCalculator` (10), `RpeAdherenceCalculator` (13), sessionslisten bag styrkekurven (5), AI-eksportens RPE-population og back-off-target (3) |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

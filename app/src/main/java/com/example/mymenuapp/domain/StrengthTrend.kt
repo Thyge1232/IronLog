@@ -15,7 +15,13 @@ data class Session1RMPoint(
     val raw1RM: Float,
     val topWeight: Float,
     val hasRpe: Boolean,
-    val topRpe: Float? = null
+    val topRpe: Float? = null,
+    /**
+     * Reps in that top set. Carried so the session list under the chart can show the lift that
+     * produced each dot — an e1RM without its reps is an estimate with its workings hidden, and
+     * B6's whole complaint was that the curve could not be clicked into.
+     */
+    val topReps: Int = 0
 )
 
 /** Plot-ready output of [OneRmTrendCalculator]: raw session dots plus the smoothed trend. */
@@ -25,7 +31,20 @@ data class OneRmTrend(
     val trendX: List<Float>,
     val trendY: List<Float>,
     val hasData: Boolean,
-    val historicalPR: Double? = null
+    val historicalPR: Double? = null,
+    /**
+     * The sessions inside the plotted window, newest first — B6's list.
+     *
+     * Derived here rather than in the ViewModel so it cannot disagree with the scatter about
+     * where the window starts. That exact disagreement shipped once: `VolumeCard.getMaxX` and the
+     * ViewModel computed the right edge separately and a whole month's bar stopped rendering
+     * (CLAUDE.md rule 12).
+     *
+     * On the yearly view the scatter aggregates to one dot per month while this stays one row per
+     * session. The two are different granularities of the same window, not two answers — and the
+     * finer one is the one worth listing.
+     */
+    val sessions: List<Session1RMPoint> = emptyList()
 )
 
 /**
@@ -128,6 +147,18 @@ object OneRmTrendCalculator {
             }
         }
 
+        // The same window the scatter was built from, at session granularity. The yearly branch
+        // filters on `date >= startDate` alone because its x is a month index with no upper day
+        // bound; the weekly branch bounds both ends, exactly as the loop above does.
+        val windowSessions = points
+            .filter { point ->
+                point.date >= startDate && (
+                    isYearly ||
+                        ChronoUnit.DAYS.between(startDate, point.date).toFloat() in 0f..periodDays
+                    )
+            }
+            .sortedByDescending { it.date }
+
         // Fall back to the plotted maximum when no rep-max candidate exists, so the PR line still
         // has something honest to sit on.
         val effectivePR = (actualPR ?: scatterY.maxOrNull()?.toDouble())?.takeIf { it > 0.0 }
@@ -137,7 +168,8 @@ object OneRmTrendCalculator {
             trendX = trendX,
             trendY = trendY,
             hasData = scatterY.any { it > 0f },
-            historicalPR = effectivePR
+            historicalPR = effectivePR,
+            sessions = windowSessions
         )
     }
 }

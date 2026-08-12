@@ -15,7 +15,10 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationSession
+import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.SessionReadiness
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,7 +27,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -129,6 +134,16 @@ class AnalyticsRepository @Inject constructor(
          * exempt them. One business rule — it used to be spelled out at three call sites.
          */
         val IMPORT_CUTOFF: LocalDate = LocalDate.of(2026, 4, 23)
+
+        /** Same fallback as AnalyticsCalculator and AiReportEngine.resolveTargetRpe. */
+        const val DEFAULT_TARGET_RPE = 8.0f
+
+        /**
+         * `ignoreUnknownKeys` because a strategy written by a newer build must not take the
+         * whole RPE figure down with it — an unparseable row falls back to the slot's own
+         * targetRpe, which is the honest degradation.
+         */
+        val strategyJson = Json { ignoreUnknownKeys = true }
 
         const val PROGRESSING_1RM_THRESHOLD = 2.5f
         const val REGRESSING_1RM_THRESHOLD = -5f
@@ -366,7 +381,8 @@ class AnalyticsRepository @Inject constructor(
                 raw1RM = e1rm.toFloat(),
                 topWeight = raw.weight.toFloat(),
                 hasRpe = raw.rpe != null,
-                topRpe = raw.rpe
+                topRpe = raw.rpe,
+                topReps = raw.reps
             )
         }
 
@@ -701,6 +717,64 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate> =
         withContext(ioDispatcher) {
             analyticsDao.getCompletedWorkoutDatesInRange(start, end)
+        }
+
+    /**
+     * Training days in a window, with the session count on each. Feeds
+     * [com.example.mymenuapp.domain.TrainingFrequencyCalculator].
+     */
+    fun getSessionsPerDay(start: LocalDate, end: LocalDate): Flow<Map<LocalDate, Int>> =
+        analyticsDao.getSessionsPerDayInRange(start, end)
+            .map { rows -> rows.associate { it.scheduledDate to it.sessions } }
+            .flowOn(ioDispatcher)
+
+    /**
+     * Every completed set in a window, paired with the RPE it was programmed at.
+     *
+     * The target is resolved HERE rather than being handed to the screen raw, because resolving
+     * it needs both the slot's strategy JSON and the set's position, and that is exactly the pair
+     * of facts three separate call sites got wrong in three different ways before
+     * `ProgressionEngine.targetRpeForSet` existed.
+     */
+    fun getRpeSamples(start: LocalDate, end: LocalDate): Flow<List<RpeSample>> =
+        analyticsDao.getRpeAdherenceRows(start, end)
+            .map { rows ->
+                rows.map { row ->
+                    val strategy = parseStrategy(row.progressionStrategyJson)
+                    // Target source mirrors AnalyticsCalculator and AiReportEngine.resolveTargetRpe:
+                    // the strategy's RPE wins, then the slot's own, then 8.0.
+                    val topSetTarget = (strategy as? ProgressionStrategy.RpeAuto)?.targetRpe
+                        ?: row.targetRpe
+                        ?: DEFAULT_TARGET_RPE
+                    RpeSample(
+                        date = row.scheduledDate,
+                        actualRpe = row.rpe,
+                        targetRpe = ProgressionEngine.targetRpeForSet(
+                            strategy = strategy,
+                            topSetTargetRpe = topSetTarget,
+                            setNumber = row.setNumber
+                        )
+                    )
+                }
+            }
+            .flowOn(ioDispatcher)
+
+    /**
+     * Cached because the same JSON string repeats on every set of a slot and across every session
+     * of a program — a 12-week window is thousands of rows over a few dozen distinct strategies,
+     * and parsing each row's JSON separately is the difference between a flow that lands and one
+     * that hitches every time a period chip is pressed.
+     *
+     * `ConcurrentHashMap` because the flow runs on the IO dispatcher and nothing stops two
+     * collections (the two windows, or a re-collection after a chip press) overlapping.
+     */
+    private val strategyCache = ConcurrentHashMap<String, ProgressionStrategy>()
+
+    private fun parseStrategy(json: String?): ProgressionStrategy? =
+        json?.takeIf { it.isNotBlank() }?.let { raw ->
+            strategyCache[raw] ?: runCatching {
+                strategyJson.decodeFromString<ProgressionStrategy>(raw)
+            }.getOrNull()?.also { strategyCache[raw] = it }
         }
 
     suspend fun getActualPR(exerciseId: Long): Double? = withContext(ioDispatcher) {

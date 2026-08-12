@@ -96,6 +96,10 @@ import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
+import com.example.mymenuapp.domain.RpeAdherenceTrend
+import com.example.mymenuapp.domain.Session1RMPoint
+import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -409,6 +413,17 @@ fun AnalyticsScreen(
                                 )
                             }
                             item {
+                                // Directly under the curve it lists, not at the end of the tab.
+                                // The two are one thought — the shape, then the sets that made it
+                                // — and B6 exists because the shape had nothing behind it.
+                                SessionHistoryCard(
+                                    sessions = uiState.exerciseSessions,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
                                 FatigueCard(
                                     uiState = uiState,
                                     fatigueModelProducer = viewModel.fatigueModelProducer,
@@ -437,13 +452,19 @@ fun AnalyticsScreen(
                                 // Readiness follows the period picker; the heatmap is always one
                                 // rotation. Same scope, different windows, so each card states its
                                 // own and the header carries only what the two share.
+                                //
+                                // "WHOLE BODY ·" dropped from both strings. The tab above already
+                                // says the scope, and it said it three times on one screen — tab,
+                                // this header, and the heatmap's "Whole-Body Balance" title. The
+                                // rotation window is NOT redundant in the same way: it is the only
+                                // place that says which window the counts below are taken over.
                                 val rot = uiState.rotation
                                 IronLogGroupHeader(
                                     uppercaseLabel = true,
                                     title = if (rot.anchored) {
-                                        "WHOLE BODY · ROTATION DAY ${rot.dayInRotation}/${rot.lengthDays}"
+                                        "ROTATION DAY ${rot.dayInRotation}/${rot.lengthDays}"
                                     } else {
-                                        "WHOLE BODY · LAST ${rot.lengthDays} DAYS"
+                                        "LAST ${rot.lengthDays} DAYS"
                                     }
                                 )
                             }
@@ -458,7 +479,10 @@ fun AnalyticsScreen(
                             }
                             item {
                                 MuscleHeatmapSection(
-                                    title = "Whole-Body Balance",
+                                    // "Whole-Body Balance" was the third statement of the scope on
+                                    // one screen. The card's own job is the balance between
+                                    // muscles; the tab says whose body.
+                                    title = "Balance",
                                     rotation = uiState.rotation,
                                     entries = uiState.muscleHeatmap,
                                     modifier = Modifier
@@ -469,6 +493,26 @@ fun AnalyticsScreen(
                             item {
                                 RecentPrsCard(
                                     prs = uiState.recentPrs,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            // Two figures that were whole-body all along and lived only in the AI
+                            // export. Below the PR card because both are about HOW the training
+                            // ran rather than what came out of it — the result reads first.
+                            item {
+                                RpeAdherenceCard(
+                                    trend = uiState.rpeAdherence,
+                                    periodWeeks = uiState.selectedPeriod.weeks,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                FrequencyCard(
+                                    frequency = uiState.frequency,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -1724,10 +1768,10 @@ private fun CoachCornerCard(
 /**
  * The screen's subject, pinned under the top bar.
  *
- * Half of the old ScopeCard. It sits in the Scaffold's header rather than in the scrolling list
- * because it names what every card above the WHOLE BODY divider is about — and the lifter reads
- * those cards after scrolling, at which point the old card was long gone. The other half, the
- * period chips, is [PeriodChipRow].
+ * Half of the old ScopeCard. It used to sit in the Scaffold's header, above both groups, where it
+ * governed only half the cards below it. It is now the first row of the Exercise tab — every card
+ * on that tab is downstream of it, and no card on the other tab reads it at all. The other half,
+ * the period chips, is [PeriodChipRow], which stayed in the header because it does govern both.
  */
 @Composable
 private fun ScopeExerciseRow(
@@ -2167,6 +2211,273 @@ private fun RecentPrsCard(prs: List<PrRow>, modifier: Modifier = Modifier) {
 // English UI as "11 aug." on a Danish phone.
 private val PR_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+/**
+ * Whether the lifter trained at the intensity they programmed — whole body, over the period.
+ *
+ * The one figure that says something about EXECUTION rather than about result. Volume says how
+ * much was done and the strength curve says what came of it; neither can tell a block that was
+ * followed from one that was consistently overshot by a point and a half of RPE.
+ *
+ * It existed only inside the AI export until now, which is the argument for the card: a number
+ * this central being visible only in a document generated for a language model means the lifter
+ * is the last to see it.
+ */
+@Composable
+private fun RpeAdherenceCard(
+    trend: RpeAdherenceTrend,
+    periodWeeks: Int,
+    modifier: Modifier = Modifier
+) {
+    AnalyticsCard(modifier = modifier, title = "RPE Adherence") {
+        val current = trend.current
+        if (current == null || current.rated == 0) {
+            Text(
+                // Two different empty states, because the fixes are different: nothing logged at
+                // all, versus sets logged without an RPE on them.
+                text = if (current == null) "No sets logged in this period"
+                else "No RPE logged on this period's ${current.total} sets",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            return@AnalyticsCard
+        }
+
+        val delta = trend.deltaPercentagePoints
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            KpiTile(
+                label = "On target",
+                value = "${current.percent}%",
+                // Deliberately NOT graded good/bad by the percentage itself. Exact-match adherence
+                // of 40% is normal for a lifter who rounds RPE to whole points, and colouring it
+                // red would assert a judgement the number does not support. The DELTA is coloured
+                // instead, because a direction is a fact about this lifter rather than a standard
+                // imposed on them.
+                color = MaterialTheme.colorScheme.onSurface,
+                sublabel = "${current.onTarget} of ${current.rated} rated",
+                modifier = Modifier.weight(1f)
+            )
+            KpiTile(
+                label = "Avg vs plan",
+                value = current.avgDeviation?.let { formatSignedRpe(it) } ?: "—",
+                // Above target is not "bad" and below is not "good": both are the plan not being
+                // followed, and the sign says which way. Same neutral treatment as the percentage.
+                color = MaterialTheme.colorScheme.onSurface,
+                sublabel = "RPE points",
+                modifier = Modifier.weight(1f)
+            )
+            KpiTile(
+                label = "vs prev ${periodWeeks}w",
+                value = delta?.let { (if (it > 0) "+" else "") + "$it" } ?: "—",
+                color = when {
+                    delta == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    delta > 0 -> signalPalette(SignalRole.SUCCESS).base
+                    delta < 0 -> signalPalette(SignalRole.WARNING).base
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                sublabel = if (delta == null) "no baseline" else "pp",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        // Coverage, separate from adherence on purpose — the AI export learned the same lesson.
+        // Folded together, a lifter who logs RPE on half their sets and hits target on every one
+        // of them reads as 50% adherent, which reports a logging gap as poor execution.
+        if (current.rated < current.total) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${current.rated} of ${current.total} sets carried an RPE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// Locale.US: these are decimal numbers in an English UI, and a Danish phone's default would print
+// "+0,4" two lines from the "116.4" formatWeight produces. CLAUDE.md rule 28.
+private fun formatOneDecimal(value: Float): String = String.format(Locale.US, "%.1f", value)
+
+private fun formatSignedRpe(value: Float): String =
+    (if (value > 0f) "+" else "") + formatOneDecimal(value)
+
+/**
+ * How often training actually happened, and how much of the window was rest.
+ *
+ * Rates over the days that have elapsed, not averages over calendar weeks — see
+ * [TrainingFrequencyCalculator], which exists because the AI export computes the same two numbers
+ * and needed a comment explaining that its per-week lines and its average had ended up defining a
+ * rest day two different ways.
+ */
+@Composable
+private fun FrequencyCard(
+    frequency: TrainingFrequency?,
+    modifier: Modifier = Modifier
+) {
+    AnalyticsCard(modifier = modifier, title = "Frequency") {
+        if (frequency == null || !frequency.hasData) {
+            Text(
+                text = "No sessions in this period",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            return@AnalyticsCard
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // A rate needs a week to be a rate. Under seven days the card shows the raw counts
+            // instead of multiplying two days of data up to a weekly figure — an extrapolation
+            // presented in the same type as a measurement is the thing this screen keeps having
+            // to be talked out of.
+            if (frequency.tooShortToRate) {
+                KpiTile(
+                    label = "Sessions",
+                    value = "${frequency.sessions}",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    sublabel = "in ${frequency.daysElapsed} days",
+                    modifier = Modifier.weight(1f)
+                )
+                KpiTile(
+                    label = "Rest days",
+                    value = "${frequency.restDays}",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    sublabel = "in ${frequency.daysElapsed} days",
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                KpiTile(
+                    label = "Sessions/week",
+                    value = formatOneDecimal(frequency.sessionsPerWeek),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    sublabel = "${frequency.sessions} in ${frequency.daysElapsed} days",
+                    modifier = Modifier.weight(1f)
+                )
+                KpiTile(
+                    label = "Rest days/week",
+                    value = formatOneDecimal(frequency.restDaysPerWeek),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    sublabel = "${frequency.restDays} in ${frequency.daysElapsed} days",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Only when they differ. On a normal week they are the same number, and stating it twice
+        // would be the redundant subtitle rule 26 is about.
+        if (frequency.sessions > frequency.trainingDays) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${frequency.sessions} sessions over ${frequency.trainingDays} days",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+
+/**
+ * B6 — the sessions behind the strength curve.
+ *
+ * "What have I done on bench press, session by session, with date, weight, reps and RPE" had no
+ * screen. The trend line above answered a version of it and could not be clicked into, which
+ * makes a curve an assertion rather than a summary.
+ *
+ * One row per session, showing that session's TOP set — the same set each dot on the chart above
+ * is computed from. Not every set of every session: that is a different and much larger screen,
+ * and it would stop this card from being readable as "the numbers behind the graph".
+ */
+@Composable
+private fun SessionHistoryCard(
+    sessions: List<Session1RMPoint>,
+    modifier: Modifier = Modifier
+) {
+    AnalyticsCard(
+        modifier = modifier,
+        title = "Sessions",
+        trailing = if (sessions.isNotEmpty()) {
+            {
+                Text(
+                    text = "${sessions.size}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else null
+    ) {
+        if (sessions.isEmpty()) {
+            Text(
+                text = "No sessions with this lift in this period",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            return@AnalyticsCard
+        }
+
+        // Capped, and the count above says by how much. A year of a twice-weekly lift is ~100
+        // rows, and this is a single LazyColumn item — every row inside it composes at once,
+        // so the cap is what keeps the whole tab's scroll from paying for a card most of which
+        // is off screen. The 1-year period is the deep lookup; the cap is what makes it cheap.
+        sessions.take(SESSION_LIST_LIMIT).forEach { session ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = session.date.format(PR_DATE_FORMAT),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(56.dp)
+                )
+                Text(
+                    // The lift itself. reps of 0 means the row predates topReps being carried
+                    // through, which no live query produces — guarded rather than printing "x 0".
+                    text = if (session.topReps > 0)
+                        "${formatWeight(session.topWeight.toDouble())} x ${session.topReps}"
+                    else formatWeight(session.topWeight.toDouble()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = DataFontFamily,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    // An unrated set shows nothing rather than a zero. The strength chart plots
+                    // it on a different e1RM scale for the same reason (see toSession1RMPoints).
+                    text = session.topRpe?.let { "@${formatOneDecimal(it)}" } ?: "",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(44.dp),
+                    textAlign = TextAlign.End
+                )
+                Text(
+                    text = formatWeight(session.raw1RM.toDouble()),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(60.dp),
+                    textAlign = TextAlign.End
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Rows shown in [SessionHistoryCard]. The header carries the true count, so this caps what is
+ * drawn without hiding how much there is.
+ */
+private const val SESSION_LIST_LIMIT = 40
 
 @Composable
 private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {

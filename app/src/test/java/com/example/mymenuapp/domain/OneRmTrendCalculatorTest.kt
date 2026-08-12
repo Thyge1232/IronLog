@@ -170,4 +170,102 @@ class OneRmTrendCalculatorTest {
         assertEquals(listOf(5f), result.scatterX)
         assertEquals(listOf(100f), result.scatterY)
     }
+
+    // ── the session list under the chart (B6) ───────────────────────────────
+
+    @Test
+    fun `the session list covers the same window as the scatter`() {
+        // The list and the curve are read as one thing, so they must not be able to disagree
+        // about where the window starts. Deriving the list here rather than in the ViewModel is
+        // what makes that structural — the VolumeCard bug (rule 12) was two places computing one
+        // edge, and a whole month's bar stopped rendering.
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(
+                point(start.minusDays(5), 90f),
+                point(start, 100f),
+                point(start.plusDays(10), 110f),
+                point(start.plusDays(40), 120f)   // past the 4-week window
+            ),
+            startDate = start,
+            periodWeeks = 4
+        )
+
+        assertEquals(result.scatterY.size, result.sessions.size)
+        assertEquals(listOf(110f, 100f), result.sessions.map { it.raw1RM })
+    }
+
+    @Test
+    fun `the session list is newest first`() {
+        // The chart reads left to right in time; the list reads top down in recency. A lifter
+        // opening it wants the last session, not the first one of the period.
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(
+                point(start, 100f),
+                point(start.plusDays(7), 105f),
+                point(start.plusDays(14), 110f)
+            ),
+            startDate = start,
+            periodWeeks = 4
+        )
+
+        assertEquals(
+            listOf(start.plusDays(14), start.plusDays(7), start),
+            result.sessions.map { it.date }
+        )
+    }
+
+    @Test
+    fun `warm-up history seeds the trend without appearing in the list`() {
+        // The fetch deliberately reaches 26 weeks before the window so the EMA starts settled.
+        // Those sessions are not in the period and must not be listed as if they were.
+        val result = OneRmTrendCalculator.compute(
+            points = (1..10).map { point(start.minusWeeks(it.toLong()), 90f) } +
+                    point(start.plusDays(2), 100f),
+            startDate = start,
+            periodWeeks = 4
+        )
+
+        assertEquals(1, result.sessions.size)
+        assertEquals(start.plusDays(2), result.sessions.first().date)
+    }
+
+    @Test
+    fun `the yearly list stays per session while the scatter aggregates to months`() {
+        // Not a contradiction: the chart plots one dot per month and the list stays at session
+        // granularity, because the finer of the two is the one worth listing. Pinned so nobody
+        // "fixes" the list to match the dot count.
+        val yearStart = LocalDate.of(2025, 1, 1)
+        val today = LocalDate.of(2025, 6, 15)
+
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(
+                point(LocalDate.of(2025, 3, 3), 100f),
+                point(LocalDate.of(2025, 3, 17), 105f),
+                point(LocalDate.of(2025, 4, 7), 110f)
+            ),
+            startDate = yearStart,
+            periodWeeks = 52,
+            today = today
+        )
+
+        assertEquals("one dot per month", 2, result.scatterY.size)
+        assertEquals("one row per session", 3, result.sessions.size)
+    }
+
+    @Test
+    fun `reps travel with the session so the list can show the lift`() {
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(
+                Session1RMPoint(
+                    date = start.plusDays(1), raw1RM = 120f, topWeight = 100f,
+                    hasRpe = true, topRpe = 8f, topReps = 5
+                )
+            ),
+            startDate = start,
+            periodWeeks = 4
+        )
+
+        assertEquals(5, result.sessions.single().topReps)
+        assertEquals(100f, result.sessions.single().topWeight, 0.001f)
+    }
 }

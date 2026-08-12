@@ -22,7 +22,11 @@ import com.example.mymenuapp.domain.ReadinessAdvisor
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationWindow
+import com.example.mymenuapp.domain.RpeAdherenceCalculator
+import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.Session1RMPoint
+import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
@@ -52,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.inject.Inject
@@ -122,7 +127,19 @@ data class AnalyticsUiState(
     // historicalPR it gives the screen "x kg from PR" without a second query.
     val latestOneRM: Float? = null,
     val formGapRpeCompliance: Int? = null,
-    val readinessChannels: ReadinessChannels = ReadinessChannels()
+    val readinessChannels: ReadinessChannels = ReadinessChannels(),
+    /**
+     * Whole-body RPE adherence over the period, against the equally long period before it.
+     *
+     * Distinct from [formGapRpeCompliance] above, and the distinction is worth stating because
+     * two percentages both called "RPE compliance" is precisely rule 12's trap: that one is
+     * FormGapCalculator's, scoped to the SELECTED EXERCISE, and it exists to decide whether the
+     * form-gap line can be trusted. This one is every lift, and it is the figure itself.
+     */
+    val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
+    val frequency: TrainingFrequency? = null,
+    /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
+    val exerciseSessions: List<Session1RMPoint> = emptyList()
 )
 
 /**
@@ -318,6 +335,8 @@ class AnalyticsViewModel @Inject constructor(
         setupOneRMChartFlow()
         setupFatigueChartFlow()
         setupReadinessFlow()
+        setupRpeAdherenceFlow()
+        setupFrequencyFlow()
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow(),
@@ -388,6 +407,10 @@ class AnalyticsViewModel @Inject constructor(
                         hasOneRMData = plotData.hasData,
                         historicalPR = plotData.historicalPR,
                         latestOneRM = plotData.scatterY.lastOrNull(),
+                        // B6. Comes off the same computation as the scatter rather than a second
+                        // query, so the list cannot cover a different window than the curve it
+                        // sits under — the failure mode rule 12 was written for.
+                        exerciseSessions = plotData.sessions,
                         // #2: span inkl. trend + PR, så step-placeren dækker alt der plottes.
                         strengthYRange = if (plotData.hasData) {
                             val ys = plotData.scatterY + plotData.trendY +
@@ -494,6 +517,63 @@ class AnalyticsViewModel @Inject constructor(
                 )
             }
         }.launchIn(viewModelScope)
+    }
+
+    /**
+     * Whole-body RPE adherence, period-scoped — like [setupReadinessFlow] and unlike the four
+     * per-lift charts.
+     *
+     * How closely you hit the RPE you programmed is a property of how you trained, not of which
+     * lift is selected. It also could not be looked up anywhere in the app before this: the only
+     * place the figure existed over more than one session was inside the AI export.
+     *
+     * Fetches BOTH windows in one query and splits in the calculator. Two queries with two
+     * separately computed start dates is how a boundary ends up defined twice.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupRpeAdherenceFlow() {
+        _selectedPeriod.flatMapLatest { period ->
+            val today = LocalDate.now()
+            val start = windowStart(period)
+            // The previous window is the same length again, so the fetch reaches back twice the
+            // window plus one day — RpeAdherenceCalculator.trend re-derives the same boundary
+            // from currentStart and today rather than being handed a second date to disagree with.
+            val fetchFrom = start.minusDays(ChronoUnit.DAYS.between(start, today) + 1)
+            analyticsRepository.getRpeSamples(fetchFrom, today)
+                .map { samples ->
+                    RpeAdherenceCalculator.trend(
+                        samples = samples,
+                        currentStart = start,
+                        today = today
+                    )
+                }
+        }.flowOn(defaultDispatcher).onEach { trend ->
+            _uiState.update { it.copy(rpeAdherence = trend) }
+        }.launchIn(viewModelScope)
+    }
+
+    /**
+     * Sessions per week and rest days per week over the period. Whole body.
+     *
+     * Ends at today, not at the period's nominal end: days that have not happened yet are not
+     * rest days, and counting them as such made every in-progress window look like a deload.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupFrequencyFlow() {
+        combine(_selectedPeriod, _today) { period, today -> period to today }
+            .flatMapLatest { (period, today) ->
+                val start = windowStart(period)
+                analyticsRepository.getSessionsPerDay(start, today)
+                    .map { byDay ->
+                        TrainingFrequencyCalculator.compute(
+                            sessionsByDay = byDay,
+                            start = start,
+                            today = today
+                        )
+                    }
+            }.flowOn(defaultDispatcher).onEach { frequency ->
+                _uiState.update { it.copy(frequency = frequency) }
+            }.launchIn(viewModelScope)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
