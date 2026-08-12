@@ -575,6 +575,57 @@ billigt uden at skjule hvor meget der er.
 Som sidegevinst bliver AC5's fjerde store fil tractabel: tre sidefiler frem for 2.242 linjer — og
 med en grund ud over oprydning, hvilket AC5 udtrykkeligt krævede.
 
+### Efter ejerens gennemsyn, samme dag
+
+Tre indvendinger, alle tre efterkommet.
+
+**RPE- og Frequency-kortet skal øverst på Whole Body.** Begge siger noget om *hvordan* træningen
+kørte, og begge er noget man kan gøre anderledes i morgen; readiness, balance og rekorder er
+resultaterne under. Nederst behandlede dem som et appendiks til de kort de skal læses før.
+
+**Banneret skal helt væk.** Gjort. Den ene kendsgerning det bar alene — hvor langt inde i
+rotationen tallene rækker — står nu i heatmap-kortets egen undertekst som `Day 3 of 8`. Det er
+ikke pynt: optællingen er *løbende*, så 4/16 på dag 2 er på pace og de samme 4/16 på dag 7 er
+ikke, og intet andet på kortet skiller de to. Fire kort over de rækker det kvalificerede kunne
+det ikke gøre det arbejde.
+
+**Chromet fyldte en fjerdedel.** Målt mod tokens i koden, ikke aflæst på et screenshot:
+
+| Element | Højde | Kilde |
+|---|---|---|
+| `CompactIndustrialTopBar` | 48 + 1 dp | `heightIn(min = 48.dp)`, `IconButton.size(48.dp)`, `HorizontalDivider(1.dp)` |
+| `PrimaryTabRow` | 48 dp | M3 `PrimaryNavigationTabTokens.ContainerHeight`, kun tekst |
+| Periodechips i `Surface` | 48 dp | `FilterChip` 32 dp + `padding(vertical = 8.dp)` |
+| `LazyColumn` toppadding | 16 dp | `ScreenPadding` |
+| `ScopeExerciseRow` | 48 dp | `heightIn(min = SecondaryActionHeight)` |
+
+Skærm 2400 px / 2,75 = 873 dp; minus statusbjælke ~30 og `NavigationBar` 80 → **763 dp brugbart**.
+Exercise-fanen havde **209 dp = 27 %** over det første kort. Ejeren talte det før jeg målte det.
+
+Chippene var rækken der skulle skæres, og grunden er ikke kun højden: **topbarens undertekst var
+periodevælgeren skrevet med ord.** "4 weeks" som chip og "W28–W32 · Jul 6–Aug 12" 50 dp derover er
+ét faktum sagt to gange, og den anden gang kostede en fuldbredde-række. Perioden er nu én kontrol
+i topbaren ved siden af AI-ikonet, og underteksten er blevet dens aflæsning i stedet for dens
+dublet.
+
+| | Før | Efter |
+|---|---|---|
+| Exercise-fanen i ro | 209 dp (27 %) | **161 dp (21 %)** |
+| Whole Body i ro | 209 dp (27 %) | **113 dp (15 %)** |
+| Fastlåst — scroller aldrig væk | 145 dp (19 %) | **97 dp (13 %)** |
+
+Prisen er ét ekstra tryk for at skifte periode. Det er den rigtige byttehandel for et filter man
+sætter én gang og lader stå.
+
+Højden kan ikke løbe løbsk: topbarens række er `heightIn(min = 48.dp)`, og selv når underteksten
+ombrydes til to linjer er `titleMedium` 24 sp + 2 × 12 sp = 48 dp præcis. Bredden er strammere —
+`PeriodPicker` tager ~91 dp af de 385, hvilket lader ~175 dp til titelsøjlen. De almindelige
+undertekster er 22-23 tegn à ~6,6 dp = ~150 dp og går på én linje; et 3-måneders vindue der
+krydser årsskiftet er 33 tegn og ombrydes til to. **Det er ikke set på skærmen.**
+
+`PeriodChipRow` blev slettet frem for at stå tilbage. En død tvilling af en levende kontrol er
+netop B3.
+
 ---
 
 ## B10. "RPE adherence" var tre tal med ét navn — LØST 2026-08-12

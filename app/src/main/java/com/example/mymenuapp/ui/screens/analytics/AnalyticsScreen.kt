@@ -36,6 +36,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
@@ -53,6 +55,8 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -78,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -105,7 +110,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
@@ -303,9 +307,18 @@ fun AnalyticsScreen(
                     // visible as controls a few dp below — the exercise in the row under this bar,
                     // the period as a selected chip — so the bar keeps only the one fact that is
                     // stated nowhere else.
+                    //
+                    // It now doubles as the readout for the period control beside it, which is
+                    // what stopped the two being a duplicate: "4 weeks" as a chip and
+                    // "W28–W32 · Jul 6–Aug 12" 50dp below it were one fact stated twice, and it
+                    // cost a full-width row to say the second time.
                     subtitle = dateRangeLabel,
                     onBack = onBack,
                     actions = {
+                        PeriodPicker(
+                            selectedPeriod = uiState.selectedPeriod,
+                            onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) }
+                        )
                         IconButton(onClick = onNavigateToAiExport) {
                             Icon(
                                 imageVector = Icons.Default.Memory,
@@ -352,24 +365,18 @@ fun AnalyticsScreen(
                 }
             }
 
-            // Under the tabs, above the pager. The tab is navigation and the period is a filter
-            // inside it, so the filter cannot sit above the thing it filters — that inverts the
-            // hierarchy and makes the chips look like the screen's subject. Staying outside the
-            // pager is what still says it governs both tabs: it does not move when they do.
+            // The period chips used to be a full-width row here, between the tabs and the pager.
+            // Measured against the tokens: top bar 49dp + tabs 48dp + chips 48dp + the list's
+            // 16dp top padding + the exercise row's 48dp put 209dp of chrome above the first card
+            // on a 763dp content area — 27%, and the owner counted it before I measured it.
+            //
+            // The chips were the row to cut. They are a filter set once and left, they took a
+            // whole row to offer three values, and the top bar's subtitle already stated the
+            // chosen one in dates. Moving the control up beside the AI icon costs one extra tap
+            // to change period and gives the whole row back. See PeriodPicker.
             if (uiState.isLoading) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
-                )
-            }
-            // Same surface as the tabs above it. Two different greys stacked was the thing that
-            // made the header look like an accident rather than a block.
-            Surface(color = MaterialTheme.colorScheme.surface) {
-                PeriodChipRow(
-                    selectedPeriod = uiState.selectedPeriod,
-                    onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding, vertical = 8.dp)
                 )
             }
 
@@ -1757,8 +1764,11 @@ private fun CoachCornerCard(
  *
  * Half of the old ScopeCard. It used to sit in the Scaffold's header, above both groups, where it
  * governed only half the cards below it. It is now the first row of the Exercise tab — every card
- * on that tab is downstream of it, and no card on the other tab reads it at all. The other half,
- * the period chips, is [PeriodChipRow], which stayed in the header because it does govern both.
+ * on that tab is downstream of it, and no card on the other tab reads it at all.
+ *
+ * The other half, the period, does govern both tabs and is therefore [PeriodPicker] up in the top
+ * bar rather than a row down here. This one stays a row: it belongs to one tab, it scrolls away
+ * with that tab's content, and an exercise name is too long to sit in the bar beside the title.
  */
 @Composable
 private fun ScopeExerciseRow(
@@ -1812,30 +1822,70 @@ private fun ScopeExerciseRow(
     }
 }
 
-/** The other half of the old ScopeCard: three chips, no card around them. */
+/**
+ * The window every card on both tabs is drawn over, as one control in the top bar.
+ *
+ * It was three chips in a full-width row of its own, which is 48dp to offer three values on a
+ * screen whose chrome had grown to 27% of the viewport. This trades one tap for that row.
+ *
+ * Deliberately NOT the app's `ValuePicker` from the settings screen, though it is the same shape:
+ * that one is `private` to its file and sized for a settings row's trailing slot. Two copies of a
+ * small control is the hazard B3 was about — if a third site ever wants this, the answer is to
+ * lift ONE of them into `ui/components/`, not to write a third.
+ *
+ * The label is the same string the chips carried, so the top bar's subtitle beneath it still
+ * reads as this control's expansion rather than as a competing statement of the period.
+ */
 @Composable
-private fun PeriodChipRow(
+private fun PeriodPicker(
     selectedPeriod: ChartPeriod,
-    onSelectPeriod: (ChartPeriod) -> Unit,
-    modifier: Modifier = Modifier
+    onSelectPeriod: (ChartPeriod) -> Unit
 ) {
-    val periods = remember {
-        listOf(
-            ChartPeriod.LAST_4_WEEKS to "4 weeks",
-            ChartPeriod.LAST_3_MONTHS to "3 months",
-            ChartPeriod.LAST_YEAR to "1 year"
-        )
-    }
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        periods.forEach { (period, label) ->
-            IronLogFilterChip(
-                selected = selectedPeriod == period,
-                onClick = { onSelectPeriod(period) },
-                label = { Text(label) }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable { expanded = true }
+                // Vertically this stays inside the bar's 48dp: 6dp + a labelMedium line + 6dp is
+                // well under it, and the IconButton beside it already sets the row's height.
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .semantics { contentDescription = "Period: ${selectedPeriod.label}" },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = selectedPeriod.label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
             )
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ChartPeriod.entries.forEach { period ->
+                DropdownMenuItem(
+                    text = { Text(period.label) },
+                    onClick = { onSelectPeriod(period); expanded = false },
+                    trailingIcon = {
+                        // A menu has no fill to show selection with, so the current value is
+                        // marked rather than merely listed — same reasoning as ValuePicker's.
+                        if (period == selectedPeriod) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                )
+            }
         }
     }
 }
