@@ -111,6 +111,33 @@ class AiReportEngine @Inject constructor(
         setNumber = setNumber
     )
 
+    /**
+     * The plateau band, widened when each side of the comparison is a mean of very few sessions.
+     *
+     * The standard error of a mean falls as 1/√n, so the band scales the same way, anchored so
+     * that [FULL_CONFIDENCE_EDGE] sessions per side gives exactly [NOISE_BAND_PERCENT]. Two per
+     * side gives ±3.5%, three gives ±2.9%.
+     *
+     * Floored at [NOISE_BAND_PERCENT] rather than allowed to keep shrinking: a narrower band on a
+     * well-sampled lift would make the export call moves REGRESS that it calls PLATEAU today, and
+     * widening the doubtful cases is what was asked for — not re-judging the confident ones.
+     */
+    fun noiseBandPercent(edge: Int): Double {
+        if (edge <= 0) return NOISE_BAND_PERCENT
+        val scaled = NOISE_BAND_PERCENT * kotlin.math.sqrt(FULL_CONFIDENCE_EDGE.toDouble() / edge)
+        return maxOf(NOISE_BAND_PERCENT, scaled)
+    }
+
+    /**
+     * "1 session" rather than "1 sessions".
+     *
+     * The only reader is a language model, which is exactly why it is worth the two lines: a
+     * document that is sloppy about the things that are checkable invites doubt about the things
+     * that are not.
+     */
+    internal fun plural(count: Int, singular: String, plural: String = "${singular}s"): String =
+        "$count ${if (count == 1) singular else plural}"
+
     private fun parseStrategy(json: String?): ProgressionStrategy.RpeAuto? = json
         ?.takeIf { it.isNotBlank() }
         ?.let {
@@ -200,6 +227,16 @@ class AiReportEngine @Inject constructor(
          * bench and a 40kg raise.
          */
         const val NOISE_BAND_PERCENT = 2.5
+
+        /**
+         * Sessions per side at which [NOISE_BAND_PERCENT] is the band. Below it the band widens.
+         *
+         * Four sessions of history means two per side, and a mean of two is a noisy thing to hang
+         * a verdict on. It shipped that way: 45° Leg Press landed on −2.7% against a ±2.5% band
+         * and was printed as REGRESS, where 0.2 percentage points the other way would have read
+         * PLATEAU — and the word REGRESS carries none of that fragility to a model reading it.
+         */
+        const val FULL_CONFIDENCE_EDGE = 4
 
         /**
          * How long an exercise may go untrained before it drops out of the trend section.
@@ -575,7 +612,10 @@ class AiReportEngine @Inject constructor(
                         else -> daysTrained.joinToString(", ") { dayOfWeekAbbreviation(it) }
                     }
                     val suffix = if (isCurrentWeek) " (in progress)" else ""
-                    builder.appendLine("- W$week $year: $sessions sessions ($dayNames) – $restDays rest days$suffix")
+                    builder.appendLine(
+                        "- W$week $year: ${plural(sessions, "session")} ($dayNames) – " +
+                                "${plural(restDays, "rest day")}$suffix"
+                    )
                 }
                 if (sortedWeeks.size > maxDetailWeeks) {
                     val avgSessions = totalSessions.toFloat() / sortedWeeks.size
@@ -734,7 +774,7 @@ class AiReportEngine @Inject constructor(
                 if (edge < MIN_ENDPOINT_SESSIONS) {
                     builder.appendLine(
                         "- $name: ${firstVal.fmt()} → ${lastVal.fmt()}kg " +
-                                "(${daily.size} sessions — too few to call a trend; " +
+                                "(${plural(daily.size, "session")} — too few to call a trend; " +
                                 "needs ${MIN_ENDPOINT_SESSIONS * 2}+)" +
                                 consistencyFlag
                     )
@@ -743,10 +783,15 @@ class AiReportEngine @Inject constructor(
 
                 // Relative, not absolute. A flat ±2.5kg band called a 1.7% move on a 150kg
                 // bench "progress" and a 6% move on a 40kg raise the same thing.
+                //
+                // And widened when each side is a mean of very few sessions — see
+                // noiseBandPercent. The printed band is the one actually applied, so the document
+                // cannot claim ±2.5% while judging against ±3.5%.
+                val band = noiseBandPercent(edge)
                 val arrow = when {
-                    pct >= NOISE_BAND_PERCENT -> "↑ PROG"
-                    pct <= -NOISE_BAND_PERCENT -> "↓ REGRESS"
-                    else -> "→ PLATEAU (within ±$NOISE_BAND_PERCENT% noise)"
+                    pct >= band -> "↑ PROG"
+                    pct <= -band -> "↓ REGRESS"
+                    else -> "→ PLATEAU (within ±${band.fmt()}% noise)"
                 }
 
                 builder.appendLine(

@@ -282,6 +282,73 @@ class AiReportEngineTest {
         assertTrue(line, line.contains("100% on-target"))
     }
 
+    // ── the plateau band, and small-n ────────────────────────────────────────
+
+    @Test
+    fun `the noise band widens when each side is a mean of very few sessions`() {
+        // B5-3. 45 Leg Press landed on -2.7% against a flat 2.5% band off two sessions per side
+        // and the export printed REGRESS — 0.2 percentage points from PLATEAU, on a mean of two.
+        // The word carries none of that fragility to a model reading it as fact.
+        val twoPerSide = engine.noiseBandPercent(2)
+        val threePerSide = engine.noiseBandPercent(3)
+
+        assertTrue("2.7% must no longer clear the band at n=2", twoPerSide > 2.7)
+        assertEquals(3.54, twoPerSide, 0.01)
+        assertEquals(2.89, threePerSide, 0.01)
+    }
+
+    @Test
+    fun `a well sampled lift keeps the band it always had`() {
+        // The floor matters as much as the widening. Letting the band keep shrinking past four
+        // would make the export call moves REGRESS that it calls PLATEAU today — the opposite of
+        // what was asked for, arriving as a side effect.
+        assertEquals(2.5, engine.noiseBandPercent(4), 0.001)
+        assertEquals(2.5, engine.noiseBandPercent(8), 0.001)
+        assertEquals(2.5, engine.noiseBandPercent(50), 0.001)
+    }
+
+    @Test
+    fun `a zero or negative edge falls back rather than dividing by it`() {
+        assertEquals(2.5, engine.noiseBandPercent(0), 0.001)
+        assertEquals(2.5, engine.noiseBandPercent(-1), 0.001)
+    }
+
+    @Test
+    fun `the band the document prints is the band it judged against`() {
+        // The failure this guards is not a wrong verdict but a document that contradicts itself:
+        // "PLATEAU (within 2.5% noise)" printed beside a 3.1% move that was judged against 3.54%.
+        // Four sessions -> two per side -> band 3.54%. The move is +3.1%: over the default
+        // 2.5% band, under the widened one.
+        val prompt = trendPrompt(
+            mapOf(
+                1L to sessions(
+                    "2026-07-01" to 100.0, "2026-07-08" to 100.0,
+                    "2026-07-15" to 103.1, "2026-07-22" to 103.1
+                )
+            )
+        )
+
+        val line = prompt.lineSequence().first { it.contains("PLATEAU") || it.contains("PROG") }
+        assertTrue(line, line.contains("PLATEAU"))
+        assertTrue("the printed band must be the widened one", line.contains("3.5"))
+        assertFalse("and not the default it was not judged against", line.contains("2.5%"))
+    }
+
+    // ── plural ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun `one is singular`() {
+        assertEquals("1 session", engine.plural(1, "session"))
+        assertEquals("1 rest day", engine.plural(1, "rest day"))
+    }
+
+    @Test
+    fun `everything else is plural, including zero`() {
+        // "0 rest days" is right; "0 rest day" is not.
+        assertEquals("0 rest days", engine.plural(0, "rest day"))
+        assertEquals("2 sessions", engine.plural(2, "session"))
+    }
+
     // ── the one forward-looking section ─────────────────────────────────────
 
     private fun nextSessionPrompt(vararg slots: AiReportEngine.NextSessionSlot): String =
