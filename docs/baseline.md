@@ -36,7 +36,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-11 | 464 | `./gradlew testDebugUnitTest` | LX1 — `firstIncompleteTarget`: markøren frøes nu ved sideindlæsning i stedet for kun efter en toggle |
 | 2026-08-11 | 470 | `./gradlew testDebugUnitTest` | LX10 — `stillOpenOn`: frøet drives af gyldighed, så et af-tik ikke fjerner markøren for resten af sessionen |
 | 2026-08-12 | 480 | `./gradlew testDebugUnitTest` | AC8 — `withZeroIdsNormalized`: én test per relation der kan bære en id-0-reference, plus de tre "lad være"-tilfælde |
-| 2026-08-12 | **489** | `./gradlew testDebugUnitTest` | AC3/AC4 — `computeEffectiveTarget` udtrukket fra `WorkoutSessionViewModel` så Settings og loggen deler ét tal |
+| 2026-08-12 | 489 | `./gradlew testDebugUnitTest` | AC3/AC4 — `computeEffectiveTarget` udtrukket fra `WorkoutSessionViewModel` så Settings og loggen deler ét tal |
+| 2026-08-12 | **491** | `./gradlew testDebugUnitTest` | AC9 — stangvægtens tests erstattet af hviletid (inkl. clamp) og timer-lydens skrivevej |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

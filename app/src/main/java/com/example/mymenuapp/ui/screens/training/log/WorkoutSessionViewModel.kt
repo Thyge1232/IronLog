@@ -207,7 +207,6 @@ data class UiMetaSnapshot(
     val currentPageDate: LocalDate,
     val activeProgramPeriodization: ProgramPeriodization?,
     val restTimerDuration: Int,
-    val barbellWeight: Double,
     val isDeletingWorkout: Boolean,
     val showTemplateOverwriteDialog: Boolean,
     val isSessionFinished: Boolean,
@@ -261,7 +260,6 @@ data class WorkoutSessionState(
     val sessionStartTime: Long = 0L,
     val isSessionFinished: Boolean = false,
     val sessionSummary: AnalyticsCalculator.SessionSummary? = null,
-    val barbellWeight: Double = 20.0,
     val nextDayTemplateId: Long? = null,
     val historicalCache: ImmutableMap<LocalDate, HistoricalWorkoutState> = persistentMapOf(),
     val activeProgramPeriodization: ProgramPeriodization? = null,
@@ -520,7 +518,6 @@ class WorkoutSessionViewModel @Inject constructor(
             currentPageDate = s.currentPageDate,
             activeProgramPeriodization = s.activeProgramPeriodization,
             restTimerDuration = s.restTimerDuration,
-            barbellWeight = s.barbellWeight,
             isDeletingWorkout = s.isDeletingWorkout,
             showTemplateOverwriteDialog = s.showTemplateOverwriteDialog,
             isSessionFinished = s.isSessionFinished,
@@ -549,7 +546,6 @@ class WorkoutSessionViewModel @Inject constructor(
             currentPageDate = LocalDate.now(),
             activeProgramPeriodization = null,
             restTimerDuration = 180,
-            barbellWeight = 20.0,
             isDeletingWorkout = false,
             showTemplateOverwriteDialog = false,
             isSessionFinished = false,
@@ -744,14 +740,9 @@ class WorkoutSessionViewModel @Inject constructor(
                     TAG, "UserPrefs flow crashed", e
                 )
             }.collect { prefs ->
-                _state.update {
-                    it.copy(
-                        barbellWeight = prefs.barbellWeight,
-                        // AC3/AC4: the rest length is a setting now, so it arrives from
-                        // DataStore rather than defaulting to 180 on every process start.
-                        restTimerDuration = prefs.restTimerSeconds
-                    )
-                }
+                // AC3/AC4: the rest length is a setting now, so it arrives from DataStore
+                // rather than defaulting to 180 on every process start.
+                _state.update { it.copy(restTimerDuration = prefs.restTimerSeconds) }
                 _hiddenMuscleGroups.value = prefs.hiddenMuscleGroups
             }
         }
@@ -1048,9 +1039,9 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     /**
-     * AC3/AC4: the body moved to `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt`
-     * so the settings screen can ask for the same number instead of deriving its own. This
-     * wrapper stays because the call site here has a `ProgramPeriodization`, not a multiplier.
+     * AC3/AC4: the body moved to `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt`,
+     * where it is tested. This wrapper stays because the call site here holds a
+     * `ProgramPeriodization` rather than a bare multiplier.
      */
     private fun computeEffectiveTarget(
         muscle: MuscleGroup, periodization: ProgramPeriodization?, baselineFromDb: Int?
@@ -3255,9 +3246,6 @@ class WorkoutSessionViewModel @Inject constructor(
         loadPageForDate(date, visibleDates)
     }
 
-    fun setBarbellWeight(weight: Double) {
-        viewModelScope.launch { userPrefsRepository.setBarbellWeight(weight) }
-    }
 
     fun openSurvey() {
         _state.update { it.copy(showSurvey = true) }

@@ -636,7 +636,6 @@ fun WorkoutCalendarScreen(
                                         valStr
                                     )
                                 },
-                                barbellWeight = uiMeta.barbellWeight,
                                 onEmptyAction = { action ->
                                     when (action) {
                                         is EmptyWorkoutAction.ImportTemplate -> {
@@ -665,7 +664,6 @@ fun WorkoutCalendarScreen(
                                     viewModel.loadExercisesForPicker()
                                     showExercisePicker = true
                                 },
-                                onChangeBarbell = { viewModel.setBarbellWeight(it) },
                                 onAddSet = onAddSet,
                                 onDeleteSet = onDeleteSet,
                                 onDeleteExercise = onDeleteExercise,

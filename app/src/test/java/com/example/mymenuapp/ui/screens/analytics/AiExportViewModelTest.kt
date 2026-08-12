@@ -45,8 +45,7 @@ class AiExportViewModelTest {
             UserPreferences(
                 startDate = null,
                 nextWorkoutIndex = 0,
-                hasSeenAiDisclaimer = hasSeenAiDisclaimer,
-                barbellWeight = 20.0
+                hasSeenAiDisclaimer = hasSeenAiDisclaimer
             )
         )
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)

@@ -138,10 +138,15 @@ denne ene session. Der er en divider imellem, og det er ikke nok.
 
 **Ejerens afgørelse 2026-08-12: bygget**, i AI-fanens plads (AC3).
 
-Skærmen **samler** og flytter ikke: stangvægten kan stadig sættes fra en sætrække, hviletiden
-fra timer-baren, muskelmålene fra loggens volumen-header. Hvert af de steder er det rigtige
-sted at ændre netop dét *mens man træner*. Det der manglede var et sted at finde dem når man
-ikke er midt i en session.
+Skærmen blev **kortere end foreslået**, og begge nedskæringer var ejerens:
+
+- **Stangvægt** røg fordi den ikke gjorde noget — se AC9.
+- **Ugentlige muskelmål** hører til i loggens volumen-header, hvor de tal de styrer er på
+  skærmen. Et mål redigeres mens man ser hvor langt man er igennem det.
+
+Tilbage er det der ikke har et bedre hjem: hviletimerens defaults og de to dataeksporter.
+Backup boede før i loggens overflow-menu ved siden af "Edit Sets" og "Delete Workout" —
+sessionshandlinger — selvom den er appens eneste globale.
 
 To af kontrollerne var ikke bare svære at nå — de kunne slet ikke nås:
 
@@ -240,6 +245,38 @@ den var en "AUTOINCREMENT-kollision-guard". Den var ikke nogen: SQLite hæver se
 `sqlite_sequence` når man indsætter et eksplicit rowid over den nuværende værdi, hvilket blev
 efterprøvet mod rigtig SQLite. En tom funktion under en selvsikker kommentar er værre end
 ingen funktion — den læses som et løst problem.
+
+### AC9. Stangvægten var en indstilling der ikke gjorde noget
+
+Ejeren, da Settings-skærmen stod færdig: *"Virker funktionen barbell weight overhovedet?? Jeg
+logger jo altid det samlede antal kg? og der er ingen platecalculator"*. Nej, den virkede ikke.
+
+Kæden fulgt fra ende til anden:
+
+```
+DataStore → UserPreferences.barbellWeight
+          → WorkoutSessionState → UiMetaSnapshot
+          → WorkoutCalendarScreen → WorkoutSessionScreen
+          → øvelseskortet → UnifiedSetRow   ← og her stopper det
+```
+
+`UnifiedSetRow` **erklærede** `barbellWeight` som parameter og læste den aldrig. `onChangeBarbell`
+blev trådet hele vejen ned og aldrig kaldt. Grep over hele `app/src/main` uden store/små
+bogstaver: ingen anden forbruger. Præferencen blev gemt, taget backup af, gendannet og migreret
+— og påvirkede intet.
+
+Årsagen er næsten sikkert at den fodrede plade-beregneren. `PlateCalculator.kt` findes ikke
+længere (CLAUDE.md siger stadig at objektet er "tomt med vilje"; filen er slettet). Beregneren
+gik, indstillingen blev stående uden aftager.
+
+**Ejerens afgørelse: fjernes, og ingen plade-beregner.** Hele kæden er væk — seks filer,
+`setBarbellWeight` i både ViewModel og repository, og feltet i `PreferencesSnapshot`. Ældre
+backups bærer det stadig; `ignoreUnknownKeys` gør at de dekoder uændret.
+
+**Hvordan det nåede så langt.** Jeg samlede den op i Settings uden at tjekke at den gjorde
+noget — regel 13, auditér før du bygger, sprunget over for præcis den række. Havde jeg fulgt
+tallet først, var rækken aldrig blevet skrevet. Det var ejeren der fandt symptomet ved at læse
+skærmen, hvilket er regel 17 nøjagtigt som den er formuleret.
 
 ### AC7. Navigationskontrakten bærer indsætningsrester
 

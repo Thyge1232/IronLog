@@ -30,7 +30,9 @@ data class BackupPayload(
 
 @Serializable
 data class PreferencesSnapshot(
-    val barbellWeight: Double = 20.0,
+    // AC9: barbellWeight was removed in v39 — it fed a plate calculator that no longer
+    // exists, and reached UnifiedSetRow as a parameter nothing read. Older files still
+    // carry it; ignoreUnknownKeys lets them decode unchanged.
     val hiddenMuscleGroups: List<String> = emptyList(),
     val favoriteExerciseIds: List<Long> = emptyList(),
     val timerSoundEnabled: Boolean = true,

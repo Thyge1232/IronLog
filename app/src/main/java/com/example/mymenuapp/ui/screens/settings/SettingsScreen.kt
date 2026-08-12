@@ -18,8 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Timer
@@ -34,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,24 +40,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
-import com.example.mymenuapp.ui.screens.training.log.MuscleTargetEditorSheet
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
 /**
  * The one place that answers "what can I actually change?" (AC4).
  *
- * It **gathers** rather than moves: the barbell weight is still settable from a set row, the
- * rest length is still pickable from the timer bar, and the muscle targets still open from the
- * log's volume header. Each of those is the right place to change that thing *while training*.
- * What did not exist was a place to find them when not mid-session — and Backup & Restore, the
- * app's only global action, was living in a menu otherwise made of "this session" items.
+ * Deliberately short. Two rows that were proposed for it were cut by the owner on the day it
+ * was built, and both cuts were right:
  *
- * Two of these controls are new in the sense that nothing could reach them before: the rest
- * timer's default was never persisted at all (it reset to 3:00 on every app start), and the
- * timer's audio ducking was read by `WorkoutTimerService` from a preference nothing could
- * write. Neither is a new feature; both are the missing half of one.
+ *  - **Barbell weight** was a setting that did nothing. It threaded from DataStore through six
+ *    files to `UnifiedSetRow`, which declared it as a parameter and never read it — the plate
+ *    calculator it once fed was removed long ago. Gathering it here would have given a dead
+ *    preference a prominent home. It is gone from the app entirely (AC9).
+ *  - **Weekly muscle targets** belong to the log's volume header, where the numbers they govern
+ *    are on screen. A target is edited while looking at how far through it you are.
+ *
+ * What is left is what has no better home: the rest timer's defaults, and the two data
+ * exports. Backup in particular used to live in the log's overflow menu, beside "Edit Sets"
+ * and "Delete Workout" — session actions — despite being the app's only global one.
+ *
+ * Both timer controls were unreachable before, not merely hard to find. The default rest
+ * length was never persisted at all (it reset to 3:00 every process start, while the timer
+ * bar's dropdown claimed to remember it), and the audio ducking was read by
+ * `WorkoutTimerService` from a preference nothing could write. Neither is a new feature.
  */
 @Composable
 fun SettingsScreen(
@@ -71,110 +76,83 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showTargetEditor by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        IndustrialSectionCard(title = "TRAINING") {
-            IronLogSettingRow(
-                icon = Icons.Default.FitnessCenter,
-                label = "Barbell weight",
-                subtitle = "Used when a set is logged against a bar"
-            ) {
-                ValuePicker(
-                    current = state.barbellWeight,
-                    options = BARBELL_OPTIONS,
-                    label = { "%.1f kg".format(it) },
-                    onSelect = viewModel::setBarbellWeight
-                )
+    Column(modifier = modifier.fillMaxSize()) {
+        // Every other screen in the app announces itself with this bar; the first version of
+        // this one started straight at a card, so the only thing naming the screen was the tab
+        // label at the opposite end of the display. No back arrow: it is a tab root, and an
+        // arrow here would offer to pop a back stack that has nothing on it.
+        CompactIndustrialTopBar(title = "SETTINGS")
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IndustrialSectionCard(title = "Rest Timer") {
+                IronLogSettingRow(
+                    icon = Icons.Default.Timer,
+                    label = "Default rest",
+                    subtitle = "What the timer starts at after a logged set"
+                ) {
+                    ValuePicker(
+                        current = state.restTimerSeconds.toDouble(),
+                        options = REST_OPTIONS,
+                        label = { formatRest(it.toInt()) },
+                        onSelect = { viewModel.setRestTimerSeconds(it.toInt()) }
+                    )
+                }
+                IronLogSettingRow(
+                    icon = Icons.Default.VolumeUp,
+                    label = "Duck music when rest ends",
+                    subtitle = "Briefly lowers other audio instead of playing an alarm"
+                ) {
+                    Switch(
+                        checked = state.isTimerSoundEnabled,
+                        onCheckedChange = viewModel::setTimerSoundEnabled
+                    )
+                }
             }
-            IronLogSettingRow(
-                icon = Icons.Default.GpsFixed,
-                label = "Weekly muscle targets",
-                subtitle = targetsSubtitle(state),
-                onClick = { showTargetEditor = true }
-            ) { Chevron() }
-        }
 
-        IndustrialSectionCard(title = "REST TIMER") {
-            IronLogSettingRow(
-                icon = Icons.Default.Timer,
-                label = "Default rest",
-                subtitle = "What the timer starts at after a logged set"
-            ) {
-                ValuePicker(
-                    current = state.restTimerSeconds.toDouble(),
-                    options = REST_OPTIONS,
-                    label = { formatRest(it.toInt()) },
-                    onSelect = { viewModel.setRestTimerSeconds(it.toInt()) }
-                )
+            IndustrialSectionCard(title = "Data") {
+                IronLogSettingRow(
+                    icon = Icons.Default.SaveAlt,
+                    label = "Backup & Restore",
+                    subtitle = "Export every set to a JSON file you keep",
+                    onClick = onNavigateToBackup
+                ) { Chevron() }
+                IronLogSettingRow(
+                    icon = Icons.Default.Memory,
+                    label = "AI data export",
+                    subtitle = "Build a prompt about your training to paste elsewhere",
+                    onClick = onNavigateToAiExport
+                ) { Chevron() }
             }
-            IronLogSettingRow(
-                icon = Icons.Default.VolumeUp,
-                label = "Duck music when rest ends",
-                subtitle = "Briefly lowers other audio instead of playing an alarm"
-            ) {
-                Switch(
-                    checked = state.isTimerSoundEnabled,
-                    onCheckedChange = viewModel::setTimerSoundEnabled
-                )
-            }
-        }
 
-        IndustrialSectionCard(title = "DATA") {
-            IronLogSettingRow(
-                icon = Icons.Default.SaveAlt,
-                label = "Backup & Restore",
-                subtitle = "Export every set to a JSON file you keep",
-                onClick = onNavigateToBackup
-            ) { Chevron() }
-            IronLogSettingRow(
-                icon = Icons.Default.Memory,
-                label = "AI data export",
-                subtitle = "Build a prompt about your training to paste elsewhere",
-                onClick = onNavigateToAiExport
-            ) { Chevron() }
-        }
-
-        IndustrialSectionCard(title = "ABOUT") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "IronLog",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = appVersion,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            IndustrialSectionCard(title = "About") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "IronLog",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = appVersion,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
-    }
-
-    if (showTargetEditor) {
-        // The same sheet the log screen opens. It takes plain values rather than a ViewModel,
-        // which is what makes it reusable here without either screen learning about the other.
-        MuscleTargetEditorSheet(
-            currentBaselines = state.targetBaselines,
-            effectiveTargets = state.effectiveTargets,
-            hiddenMuscles = state.hiddenMuscles,
-            activeBlock = state.activeBlock,
-            onDismiss = { showTargetEditor = false },
-            onSaveTargets = { viewModel.saveTargets(it); showTargetEditor = false },
-            onToggleVisibility = viewModel::toggleMuscleVisibility
-        )
     }
 }
+
 
 /**
  * A compact "pick one of a few" control for the trailing slot: the current value, a caret, and
@@ -247,19 +225,7 @@ private fun Chevron() {
     )
 }
 
-/**
- * Says how many muscles the lifter has moved off the defaults, and how many are hidden — the two
- * facts that make the sheet worth opening. Counting saved rows rather than all groups matters:
- * a muscle with no row follows the default and changes when the default does.
- */
-private fun targetsSubtitle(state: SettingsUiState): String {
-    val customised = state.targetBaselines.size
-    val hidden = state.hiddenMuscles.size
-    val base = if (customised == 0) "All on defaults" else "$customised set by you"
-    return if (hidden == 0) base else "$base · $hidden hidden"
-}
 
 private fun formatRest(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
 
-private val BARBELL_OPTIONS = listOf(15.0, 20.0, 25.0)
 private val REST_OPTIONS = listOf(60.0, 90.0, 120.0, 180.0, 240.0, 300.0)

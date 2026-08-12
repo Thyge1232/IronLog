@@ -64,7 +64,7 @@ class ComputeToggleMutationTest {
     @Before
     fun setUp() {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
-            UserPreferences(null, 0, false, 20.0)
+            UserPreferences(null, 0, false)
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())

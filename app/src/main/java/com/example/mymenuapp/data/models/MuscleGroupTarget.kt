@@ -36,10 +36,15 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
 /**
  * What this week actually asks for: the lifter's baseline scaled by the block's multiplier.
  *
- * Lifted out of `WorkoutSessionViewModel` when the settings screen needed the same number
- * (AC3/AC4). Two screens computing "the effective target" separately is precisely the shape of
- * the yearly-axis bug in CLAUDE.md rule 12 — two derivations of one figure that must agree, and
- * silently stop agreeing.
+ * Lifted out of `WorkoutSessionViewModel` when the settings screen was going to need the same
+ * number (AC3/AC4). The owner then cut that row — targets belong beside the volume figures in
+ * the log, not in a settings list — so this has exactly one caller again.
+ *
+ * It stays out here anyway, and the honest reason is not "two callers": it is that the rule
+ * being applied (a missing baseline is not a baseline of zero; a light week still asks for
+ * something) is training logic, it now has tests, and putting it back inside a 3,600-line
+ * ViewModel would take the tests with it. Rule 12's yearly-axis bug is still the warning worth
+ * keeping in view if a second caller ever appears.
  *
  * A null [baseline] means the lifter has never saved a target for this muscle, which is not the
  * same as a target of zero; [getDefaultTarget] answers for them. A null [volumeMultiplier] means

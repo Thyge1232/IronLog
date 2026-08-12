@@ -63,8 +63,7 @@ class WorkoutSessionViewModelTest {
             UserPreferences(
                 startDate = null,
                 nextWorkoutIndex = 0,
-                hasSeenAiDisclaimer = false,
-                barbellWeight = 20.0
+                hasSeenAiDisclaimer = false
             )
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)

@@ -46,16 +46,39 @@ class UserPreferencesRepositoryTest {
         assertNull(prefs.startDate)
         assertEquals(0, prefs.nextWorkoutIndex)
         assertEquals(false, prefs.hasSeenAiDisclaimer)
-        assertEquals(20.0, prefs.barbellWeight, 0.0) // standard olympic bar
+        assertEquals(180, prefs.restTimerSeconds)    // three minutes
         assertTrue(prefs.isTimerSoundEnabled)        // sound on unless turned off
         assertTrue(prefs.hiddenMuscleGroups.isEmpty())
     }
 
     @Test
-    fun `barbell weight round-trips`() = runTest {
-        repository.setBarbellWeight(15.0)
+    fun `the rest timer length round-trips`() = runTest {
+        repository.setRestTimerSeconds(240)
 
-        assertEquals(15.0, repository.userPreferencesFlow.first().barbellWeight, 0.0)
+        assertEquals(240, repository.userPreferencesFlow.first().restTimerSeconds)
+    }
+
+    /**
+     * AC3/AC4: the setter clamps rather than trusts. The settings screen offers a fixed list,
+     * but a value arriving from a restored backup or an older build is outside its control, and
+     * a zero-second rest is not a setting anyone chose.
+     */
+    @Test
+    fun `an out-of-range rest length is clamped at both ends`() = runTest {
+        repository.setRestTimerSeconds(5)
+        assertEquals(30, repository.userPreferencesFlow.first().restTimerSeconds)
+
+        repository.setRestTimerSeconds(9_999)
+        assertEquals(600, repository.userPreferencesFlow.first().restTimerSeconds)
+    }
+
+    @Test
+    fun `the timer sound flag round-trips, which is what it never could before`() = runTest {
+        // The preference was read by WorkoutTimerService from the start; nothing could write
+        // it, so it was permanently true. This test guards the half that was missing.
+        repository.setTimerSoundEnabled(false)
+
+        assertEquals(false, repository.userPreferencesFlow.first().isTimerSoundEnabled)
     }
 
     @Test
@@ -144,7 +167,6 @@ class UserPreferencesRepositoryTest {
 
     @Test
     fun `export then import restores every field, including a null start date`() = runTest {
-        repository.setBarbellWeight(15.0)
         repository.toggleFavoriteExercise(7L)
         repository.toggleMuscleVisibility(MuscleGroup.CALVES)
         repository.setHasSeenAiDisclaimer(true)

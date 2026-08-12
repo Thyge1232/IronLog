@@ -28,7 +28,6 @@ data class UserPreferences(
     val startDate: LocalDate?,
     val nextWorkoutIndex: Int,
     val hasSeenAiDisclaimer: Boolean,
-    val barbellWeight: Double,
     val isTimerSoundEnabled: Boolean = true,
     /**
      * Seconds the rest timer counts down by default.
@@ -54,7 +53,6 @@ class UserPreferencesRepository @Inject constructor(
     private val START_DATE_KEY = stringPreferencesKey("program_start_date")
     private val NEXT_WORKOUT_INDEX_KEY = intPreferencesKey("next_workout_index")
     private val HAS_SEEN_AI_DISCLAIMER_KEY = booleanPreferencesKey("has_seen_ai_disclaimer")
-    private val BARBELL_WEIGHT_KEY = doublePreferencesKey("barbell_weight")
     private val REST_TIMER_SECONDS_KEY = intPreferencesKey("rest_timer_seconds")
     private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
@@ -86,7 +84,6 @@ class UserPreferencesRepository @Inject constructor(
             startDate = dateString?.let { LocalDate.parse(it) },
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
-            barbellWeight = preferences[BARBELL_WEIGHT_KEY] ?: 20.0,
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
             restTimerSeconds = preferences[REST_TIMER_SECONDS_KEY] ?: 180,
             hiddenMuscleGroups = hiddenMuscles
@@ -96,7 +93,6 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun exportSnapshot(): PreferencesSnapshot =
         dataStore.data.first().let { p ->
             PreferencesSnapshot(
-                barbellWeight = p[BARBELL_WEIGHT_KEY] ?: 20.0,
                 hiddenMuscleGroups = (p[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()).toList(),
                 favoriteExerciseIds = (p[FAVORITE_EXERCISES_KEY]
                     ?: emptySet()).mapNotNull { it.toLongOrNull() },
@@ -109,7 +105,6 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun importSnapshot(s: PreferencesSnapshot) {
         dataStore.edit { p ->
-            p[BARBELL_WEIGHT_KEY] = s.barbellWeight
             p[HIDDEN_MUSCLE_GROUPS_KEY] = s.hiddenMuscleGroups.toSet()
             p[FAVORITE_EXERCISES_KEY] = s.favoriteExerciseIds.map { it.toString() }.toSet()
             p[TIMER_SOUND_ENABLED_KEY] = s.timerSoundEnabled
@@ -194,9 +189,6 @@ class UserPreferencesRepository @Inject constructor(
 
 
 
-    suspend fun setBarbellWeight(weight: Double) {
-        dataStore.edit { prefs -> prefs[BARBELL_WEIGHT_KEY] = weight }
-    }
 
     /**
      * The rest timer's default length. Clamped rather than trusted: the settings screen offers
