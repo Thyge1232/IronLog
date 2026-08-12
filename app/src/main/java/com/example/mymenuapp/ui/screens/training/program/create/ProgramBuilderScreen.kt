@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusRequester
@@ -1269,12 +1270,14 @@ fun DayHeader(
             }
         },
         trailing = {
-            // REVIEW-fix: 16dp spacer between "+" (add, low-risk) and "⋮" (menu, potentially destructive).
-            // Reduces slip-risk during thumb-operated single-hand use on a fatigued user.
-            // Both buttons remain 48dp hit-rects, only the visual and physical gap increases.
+            // PB5: the gap was 16dp here and 4dp on the other side of "⋮" (IronLogRow adds that
+            // one before the chevron). The original 16dp was slip-protection for the menu — but
+            // it sat on only ONE of the menu's two neighbours, and the unprotected side was the
+            // chevron, which is the control tapped most often on this row. 8dp both sides gives
+            // the destructive control equal clearance and lets the three read as one cluster.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -1282,16 +1285,36 @@ fun DayHeader(
                         .clickable { onAddExercise() },
                     contentAlignment = Alignment.Center
                 ) {
+                    // PB5: was a solid `primary` CIRCLE — reported from the phone as looking
+                    // "off" against the rest of the app, and it measured that way too.
+                    //
+                    // Every other CircleShape in this app is a STATE indicator: the radio dot in
+                    // both exercise pickers, the analytics legend dot, the set toggle's unchecked
+                    // ring. Circles meant "state". This one was the only circle that was an
+                    // action, so it borrowed the one shape the app had already spent, and it
+                    // borrowed a mini-FAB's silhouette while sitting inside a list row.
+                    //
+                    // It was also the loudest thing on the screen: solid primary, repeated once
+                    // per day, while the screen's actual commit action is a NEUTRAL grey FAB.
+                    // Adding one exercise out-shouted saving the programme, five times over.
+                    //
+                    // Now the app's own secondary tier, in icon form — the same measured recipe
+                    // as IronLogSecondaryButton (tonal primaryContainer at 0.35 with a primary
+                    // border at 0.7). A plain tonal fill was tried first and rejected: it
+                    // measures 1.11:1 against the row in light and 1.32:1 in dark, so the
+                    // boundary would have been invisible. LX18 hit exactly this on the numpad
+                    // keys and answered it the same way — the border is what carries the edge.
                     Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape,
-                        modifier = Modifier.size(28.dp)
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Add,
                                 "Add exercise",
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(18.dp)
                             )
                         }

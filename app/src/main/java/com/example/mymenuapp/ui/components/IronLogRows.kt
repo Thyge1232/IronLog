@@ -307,7 +307,12 @@ internal fun IronLogGroupHeader(
                 }
                 trailing?.invoke(this)
                 if (expanded != null) {
-                    Spacer(Modifier.width(4.dp))
+                    // PB5: 8dp, matching the gap the builder's day row now uses between its own
+                    // trailing controls. At 4dp the chevron crowded whatever the row put last —
+                    // on the day row that is the "⋮" menu, so the destructive control had 16dp
+                    // of clearance on one side and 4dp on the other, with the tighter side
+                    // facing the control tapped most often.
+                    Spacer(Modifier.width(8.dp))
                     RowChevron(expanded)
                 }
             }

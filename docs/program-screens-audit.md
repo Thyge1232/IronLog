@@ -113,3 +113,91 @@ Ført på `needs-owner-decision.md`.
   sekundære (Activate, 48 dp), én neutral FAB. Ingen konkurrence.
 - **Den aktive række** bæres af tre kanaler på én gang — sektionsoverskrift, venstre
   accentbjælke og knaptype — ikke af farve alene.
+
+---
+
+# Runde 10 — biblioteket, øvelses-editoren, og en brugerrapport
+
+2026-08-12. De to sidste skærme uden egen audit, plus et fund ejeren rapporterede undervejs.
+
+| # | Fund | Alvor |
+|---|---|---|
+| PB5 | Byggerens "+"-knap er appens eneste FYLDTE cirkel, og skriger højere end at gemme | **Rapporteret af ejeren** |
+| LB1 | Biblioteket kender to slags tomhed, men ikke den tredje | Brugbarhed |
+| LB2 | Favoritstjernen har ingen beskrivelse — den eneste markør for en ægte tilstand | Tilgængelighed |
+
+## PB5. "Den ser ret off ud i forhold til resten af applikationen"
+
+Ejerens ord, og målingen giver dem ret på to måder.
+
+**Formen var lånt.** Knappen var `Surface(color = primary, shape = CircleShape, 28.dp)`.
+Hver anden `CircleShape` i appen er en **tilstands-indikator**: radio-prikken i begge
+øvelses-pickere, analytics' legende-prik, sæt-togglens uafkrydsede ring. Cirkler betød
+"tilstand". Denne ene var en cirkel der var en *handling* — og samtidig en mini-FAB-silhuet
+placeret inde i en listerække, hvor FAB'er ellers svæver.
+
+**Vægten var vendt om.** Solid `primary` er appens kraftigste fyld, brugt her på en gentaget
+række-handling — fem gange på skærmen — mens skærmens egentlige commit-handling er en **grå**
+neutral FAB. At tilføje én øvelse råbte højere end at gemme programmet.
+
+**Rettelse:** appens egen sekundær-tier i ikonform, med `IronLogSecondaryButton`s allerede
+målte opskrift (tonal `primaryContainer` @0,35 + `primary`-kant @0,7 + `onPrimaryContainer`),
+`shapes.medium`, 32 dp i et uændret 48 dp-mål.
+
+Et rent tonalt fyld uden kant blev prøvet først og **forkastet på måling**: containeren mod
+rækkefladen giver **1,11:1** i lyst og **1,32:1** i mørkt tema — grænsen ville være usynlig.
+LX18 ramte nøjagtig det på numpad-tasterne og svarede med det samme middel: kanten bærer
+kanten.
+
+### PB5b. Beskyttelsen sad på den forkerte side
+
+Samme række havde `spacedBy(16.dp)` mellem "+" og "⋮" med en dokumenteret begrundelse:
+slip-risiko mellem en ufarlig og en potentielt destruktiv knap. Men `IronLogRow` lægger selv
+**4 dp** ind før chevronen — så den destruktive knap havde 16 dp fri på den ene side og 4 dp
+på den anden, og den trange side vendte mod **chevronen**, som er den kontrol man trykker på
+oftest for at folde en dag ud.
+
+**Rettelse:** 8 dp på begge sider. Den destruktive kontrol får lige stor afstand hele vejen
+rundt, den mest trykkede nabo får dobbelt så meget luft som før, og de tre læses som én
+klynge frem for to grupper.
+
+## LB1. Den tredje slags tomhed
+
+Biblioteket skelner allerede mellem to — `75cd482` hedder ligefrem *"Tell the library which
+kind of empty it is, and offer the way out"*:
+
+- **filteret er tomt** → "No matching exercises" + *Clear filters*
+- **biblioteket er tomt** → "No exercises yet" + *Create exercise*
+
+Begge besvares ved at fortryde noget. Men **Favorites slået til uden nogensinde at have
+favoritmarkeret** er ingen af delene: filteret virker, samlingen er bare ikke startet. Den
+faldt i første kurv og fik "Clear filters", som kun fører løfteren tilbage hvor de kom fra,
+uden at fortælle hvordan man laver en favorit — og stjernen bor i hver rækkes ⋮-menu, altså
+netop det slags sted en første-gangs-tilstand skal sige højt.
+
+**Rettelse:** "No favourites yet" + *"Open any exercise's ⋮ menu and choose Add Favorite."* +
+udgangen *Show all exercises*. Verificeret på enheden.
+
+## LB2. Stjernen der ikke siger noget
+
+En favoritmarkeret øvelse kendes fra alle andre på præcis én ting: en 14 dp stjerne foran
+navnet. Den var `contentDescription = null`. For en skærmlæser var en favorit og en
+ikke-favorit altså identiske — og når Favorites-filteret er slået til, var der intet svar på
+hvorfor netop de rækker blev tilbage. Samme klasse som P24: `null` er rigtigt for et
+dekorativt ikon, og forkert for et der bærer tilstand.
+
+---
+
+## Fire kandidater der ikke holdt
+
+Denne runde dræbte flere fund end den beholdt. Det er ikke spild — det er hvad "læs, tæl
+ikke" koster og er værd.
+
+1. **"Der er et Favorites-filter, men ingen favorit-markering på rækkerne."** Der er en
+   stjerne; ingen af de synlige QUADS-øvelser var favoritter. Fundet krympede til LB2.
+2. **"SAVE EXERCISE står i fuld primærfarve med begge påkrævede felter tomme."** Sandt, men
+   bevidst: `saveExercise()` sætter `showValidationErrors`, skærmen ruller til toppen, og
+   fejlen står ved feltet. Det følger appens dokumenterede filosofi fra byggerens FAB — hold
+   knappen levende, forklar fejlen — frem for at deaktivere den.
+3. **Kolonnejusteringen i byggerens gitter** — målt til 0,55 dp. Se runde 9.
+4. **FAB'en dækker en dagsrække** — 104 dp er reserveret. Se runde 9.

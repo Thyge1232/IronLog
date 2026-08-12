@@ -353,7 +353,29 @@ fun ExerciseLibraryScreen(
                         uiState.filterFavoritesOnly ||
                         searchQuery.isNotBlank()
 
-                if (hasFilters) {
+                // LB1: a third kind of empty. The two above are "the filter is empty" and "the
+                // library is empty", and both are answered by undoing something. Favourites-on
+                // with nothing ever favourited is neither: the filter is working, the collection
+                // is simply unstarted, and the honest answer is how to start it — not "clear
+                // filters", which only takes the lifter back to where they were. The star lives
+                // in each row's ⋮ menu, which is exactly the kind of thing a first-time state
+                // should say out loud.
+                val favouritesUnstarted = uiState.filterFavoritesOnly &&
+                        uiState.favoriteIds.isEmpty() &&
+                        uiState.filterMuscle == null &&
+                        uiState.filterEquipmentType == null &&
+                        searchQuery.isBlank()
+
+                if (favouritesUnstarted) {
+                    EmptyStateCompact(
+                        title = "No favourites yet",
+                        subtitle = "Open any exercise's ⋮ menu and choose Add Favorite.",
+                        icon = Icons.Default.StarBorder,
+                        actionLabel = "Show all exercises",
+                        onAction = { viewModel.setFavoritesOnlyFilter(false) },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else if (hasFilters) {
                     EmptyStateCompact(
                         title = "No matching exercises",
                         icon = Icons.Default.FilterAltOff,
@@ -907,7 +929,11 @@ fun ExerciseLibraryRow(
             if (isFavorite) {
                 Icon(
                     Icons.Default.Star,
-                    null,
+                    // LB2: not null. This star is the ONLY thing that distinguishes a
+                    // favourited exercise from any other in the list — it carries state, not
+                    // decoration, so a screen reader that skips it cannot tell the two apart
+                    // and cannot tell why the Favorites filter kept this row.
+                    contentDescription = "Favourite",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
                 )
