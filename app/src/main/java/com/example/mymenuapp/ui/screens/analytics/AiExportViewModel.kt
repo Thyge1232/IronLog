@@ -661,7 +661,9 @@ class AiExportViewModel @Inject constructor(
 
         val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
-            writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock,note\n")
+            // AC1: the trailing `note` column is gone. It carried set_inputs.note, which no
+            // screen could write, so every row exported an empty final field.
+            writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock\n")
 
             // FIX BUG-001: Skriv faktiske datarækker
             allRows.forEach { row ->
@@ -696,8 +698,7 @@ class AiExportViewModel @Inject constructor(
             append("${adherenceByWorkout[row.workoutId] ?: ""},")
             append("${row.durationMinutes ?: ""},")
             append(escapeCsv(row.blockType)); append(',')
-            append("${row.weekInBlock ?: ""},")
-            append(escapeCsv(row.setNote))
+            append("${row.weekInBlock ?: ""}")
             append('\n')
         }
     }

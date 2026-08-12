@@ -457,23 +457,16 @@ class AiReportEngine @Inject constructor(
                     }
 
                     // ── Qualitative context (gated behind Notes metric) ──────────
+                    //
+                    // AC1: the set-level half of this block is gone. It filtered on
+                    // `SetInput.note`, a column no screen in the app could ever write —
+                    // so the line it produced was unreachable, and the model was being
+                    // offered a category of evidence that could not exist. The exercise
+                    // note below is the real channel: the log screen's row menu writes it
+                    // (Add Notes / Edit Notes), and the builder writes it too.
                     if (MetricType.Notes in config.includedMetrics) {
-                        // Exercise-level note (independent of logged sets)
                         ex.exercise.notes?.takeIf { it.isNotBlank() }?.let { note ->
                             builder.appendLine("  Note [${ex.exerciseName}]: \"$note\"")
-                        }
-                        // Set-level notes on ALL completed sets (not just validSets)
-                        val noteSets = ex.sets.filter { it.isCompleted && !it.note.isNullOrBlank() }
-                        if (noteSets.isNotEmpty()) {
-                            val noteParts =
-                                noteSets.map { s -> "set ${s.setNumber}: \"${s.note.orEmpty()}\"" }
-                            builder.appendLine(
-                                "  Set notes [${ex.exerciseName}]: ${
-                                    noteParts.joinToString(
-                                        "; "
-                                    )
-                                }"
-                            )
                         }
                     }
 

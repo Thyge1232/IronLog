@@ -509,8 +509,6 @@ WHERE id = :id
     """
     )
     suspend fun updateRpeAndEstimated1RM(id: Long, rpe: Float?, estimated1RM: Double, now: Long)
-    @Query("UPDATE set_inputs SET note = :note, updatedAt = :now WHERE id = :id")
-    suspend fun updateNote(id: Long, note: String, now: Long)
 
     @Query("""
 WITH latest_dates AS (

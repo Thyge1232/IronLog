@@ -28,7 +28,10 @@ motoren (`ProgressionEngine.kt:8-11`). Den gamle kode substituerede mål-RPE for
 måling, hvilket fik et umålt sæt til at læse som "ramte præcist" og progrediere vægten på
 det. Nogen har skelnet mellem *ingen data* og *data der ligner planen*.
 
-**Men tråden kører kun én vej.** Se AC1.
+Den første version af dette dokument påstod at tråden kun kører én vej — at appen aldrig
+lytter tilbage. Det holdt ikke: noter per øvelse findes og virker. Se rettelsen i AC1, og
+læs den som en advarsel om at en helhedsvurdering skrevet oven på grep-resultater kan tage
+fejl af netop det den er skrevet for at bedømme.
 
 ---
 
@@ -36,31 +39,48 @@ det. Nogen har skelnet mellem *ingen data* og *data der ligner planen*.
 
 Rækkefølgen er efter værdi per indsats, ikke efter hvor generende de er.
 
-### AC1. Noter og smerte kan læses, men ikke skrives — appen lytter ikke
+### AC1. ~~Appen lytter ikke~~ — halvt forkert, og løst 2026-08-12
 
-Motoren dømmer på tre tal: vægt, reps, RPE. Løfteren har ingen kanal til at sige *"skulderen
-gjorde ondt"*, *"dårlig dag"*, *"stangen gled"*. RPE bliver bedt om at bære alt det, og RPE
-kan ikke skelne mellem tungt og forkert.
+**Rettelse først.** Den oprindelige version af dette fund påstod at appen ikke havde nogen
+kanal til at modtage kvalitativ information fra løfteren. Det var forkert, og ejeren fangede
+det med det samme: *"Der kan vel tilføjes note til hver øvelse via loggingskærmen."*
 
-Plumbing'en findes i forvejen — det er kun skrivehalvdelen der mangler:
+Det kan der. ⋮ på øvelsesrækken → **Add Notes / Edit Notes** → dialog →
+`updateExerciseNotes` → `planned_exercises.notes`, og AI-rapporten læser den
+(`AiReportEngine.kt:462`). Program-builderen skriver det samme felt. Kanalen har været der
+hele tiden og virker.
 
-| Led | Status |
-|---|---|
-| `SetInput.note`, `painLevel`, `painLocation` | Findes (`SetInput.kt:33,38,39`) |
-| `WorkoutDao.updateNote(id, note, now)` | Findes (`WorkoutDao.kt:513`) — **nul kaldere** |
-| AI-rapporten læser noter | `AiReportEngine.kt:466` udskriver `set 3: "…"` til modellen |
-| CSV-eksporten læser noter | `AiExportViewModel.kt:700` |
-| UI der skriver en note | **Findes ikke** |
-| UI der skriver eller viser smerte | **Findes ikke** — `painLevel` læses helt op i `AnalyticsRepository.kt:290` og vises aldrig |
+**Hvordan fejlen opstod:** jeg søgte på `updateNote` og `setNote` — begge navne på feltet per
+*sæt* — og konkluderede "ingen UI skriver noter". Feltet per *øvelse* hedder `notes`. Syvende
+gang i dette repo at en grep-søgnings omfang skjuler netop det den blev skrevet for at finde.
 
-Det er den værste af de tre former for død kode: ikke ubrugt, men *halvt* brugt. Læsesiden
-lover indhold som skrivesiden aldrig kan levere, og AI-eksporten lover modellen noter der
-altid er tomme.
+**Det der faktisk var dødt**, og som nu er fjernet:
 
-**Anbefaling:** byg skrivesiden. Note per sæt hører til i sæt-rækkens langtryk eller i ⋮-menuen
-på øvelsen; smerte hører formentlig til i afslutnings-arket ved siden af søvn og stress,
-ikke per sæt. **Ejerbeslutning:** per sæt eller per øvelse — det afgør om smerte kan spores
-til en bevægelse eller kun til en dag.
+| Felt | Læsere | Skrivere |
+|---|---|---|
+| `set_inputs.note` (per sæt) | `AiReportEngine`, CSV-eksporten | **Ingen, nogensinde** |
+| `set_inputs.painLevel` | `AnalyticsRepository` → model | **Ingen, nogensinde** |
+| `set_inputs.painLocation` | samme | **Ingen, nogensinde** |
+
+"Nogensinde" er ikke et skøn: `git log -S` finder ingen revision i repoets historie hvor der
+tildeles en værdi til nogen af dem. Kolonnerne har eksisteret siden første commit og er NULL
+i hver eneste række.
+
+**Ejerens afgørelse:** alle tre slettes. Noter hører til på øvelsen, hvor de allerede virker.
+
+**Udført** (`MIGRATION_36_37`, skemaversion 36 → 37):
+
+- Felterne fjernet fra `SetInput` og `WorkoutExerciseSetJoin`
+- `si.note`, `si.painLevel`, `si.painLocation` ud af begge `AnalyticsDao`-projektioner
+- `WorkoutDao.updateNote` slettet — den kalderløse skrivevej
+- `AiReportEngine`s "Set notes […]"-blok slettet; øvelsesnoten bliver stående
+- CSV-eksportens `note`-kolonne fjernet fra både header og rækker
+- Tabellen bygget om frem for `ALTER TABLE ... DROP COLUMN`, som kræver SQLite 3.35+ (API 31)
+  mod appens minSdk 28
+
+Ombygningen er sikker af en grund der er værd at holde adskilt fra MIGRATION_34_35's:
+`set_inputs` er et **blad**. Ingen tabel peger på den, så `DROP TABLE` udløser ingen kaskade.
+34_35 byggede en *forælder* om, og dér tog en kaskade engang 7.783 sæt med sig.
 
 ### AC2. Tre døde tabeller bliver båret rundt for evigt
 
@@ -165,8 +185,33 @@ Skrevet ned fordi en fundliste ellers læser som om alt er galt.
 
 ## Beslutninger der venter på ejeren
 
-| ID | Spørgsmål |
-|---|---|
-| AC1 | Note per sæt eller per øvelse? Og hører smerte i afslutnings-arket frem for på sættet? |
-| AC2 | Skal deload-automatikken bygges færdig, eller skal de tre tabeller fjernes? |
-| AC3 | Bruges AI-eksporten dagligt? Ellers flyttes den ud af bundlinjen. |
+| ID | Spørgsmål | Status |
+|---|---|---|
+| AC1 | Note per sæt eller per øvelse? | **Afgjort 12/8** — per øvelse, som allerede virkede. Smerte og sæt-noten slettet |
+| AC2 | Skal deload-automatikken bygges færdig, eller skal de tre tabeller fjernes? | Åben |
+| AC3 | Bruges AI-eksporten dagligt? Ellers flyttes den ud af bundlinjen. | Åben |
+
+---
+
+## Verifikationsstatus for AC1's migration
+
+`MigrationTest` er udvidet med `aLoggedSetSurvivesTheColumnDropFrom36ToCurrent`, som sår et
+sæt på v36 med værdier i alle tre kolonner og kræver det tilbage bagefter. **Den har ikke
+kunnet køre på telefonen:** MIUI afviser installationen af test-APK'en med
+`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. Almindelig `installDebug` virker;
+det er kun instrumenterings-APK'en der blokeres, hvilket kræver "Installer via USB" i
+udviklerindstillingerne.
+
+Migrationens SQL er derfor kørt direkte mod rigtig SQLite i stedet, med statements læst ud af
+Kotlin-kilden så det er dem der faktisk shipper der testes. Alle otte kontroller passerer:
+
+- hver række overlever ombygningen
+- det loggede sæt beholder vægt, reps, RPE, volumen, e1RM og begge tidsstempler
+- et sæt hvis forælder-øvelse mangler bliver kopieret med, ikke tabt
+- alle tre kolonner er væk, og kolonnelisten matcher det eksporterede v37-skema præcist
+- indekset er genskabt
+- `AUTOINCREMENT`-sekvensen overlever: næste id efter 7.783 blev 7.784, ikke et genbrugt id
+
+Det dækker det der kan ødelægge data. Det dækker **ikke** Room's egen skemavalidering ved
+åbning — den kræver `MigrationTest` på en enhed. Skal den køres, skal telefonen slippe
+test-APK'en ind.

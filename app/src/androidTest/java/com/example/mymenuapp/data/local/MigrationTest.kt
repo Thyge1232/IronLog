@@ -27,7 +27,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 36
+        const val CURRENT_VERSION = 37
     }
 
     @get:Rule
@@ -140,6 +140,48 @@ class MigrationTest {
             c.moveToFirst()
             assertEquals("the orphan's set was lost", 1, c.getInt(0))
         }
+        migrated.close()
+    }
+
+    /**
+     * MIGRATION_36_37 rebuilds `set_inputs` to drop `note`, `painLevel` and `painLocation`.
+     * A rebuild is the operation that loses rows when it goes wrong, so this seeds a set at
+     * v36 — with values in all three doomed columns, which is more than any real row has ever
+     * had — and asserts the set is still there afterwards with its numbers untouched.
+     *
+     * The three columns are checked gone as well: dropping them is the entire point, and a
+     * migration that quietly left them would still pass Room's validation only until the next
+     * schema export disagreed.
+     */
+    @Test
+    fun aLoggedSetSurvivesTheColumnDropFrom36ToCurrent() {
+        helper.createDatabase(TEST_DB, 36).use { db ->
+            db.seedWorkoutWithOneSet()
+            db.execSQL(
+                "UPDATE set_inputs SET note = 'felt heavy', painLevel = 3, painLocation = 'left shoulder' WHERE id = 1"
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB, CURRENT_VERSION, true, *AppDatabase.ALL_MIGRATIONS
+        )
+
+        migrated.query("SELECT weight, reps, isCompleted FROM set_inputs WHERE id = 1").use { c ->
+            assertTrue("the logged set was lost in the column drop", c.moveToFirst())
+            assertEquals(100.0, c.getDouble(0), 0.001)
+            assertEquals(5, c.getInt(1))
+            assertEquals(1, c.getInt(2))
+        }
+
+        val columns = mutableSetOf<String>()
+        migrated.query("PRAGMA table_info(set_inputs)").use { c ->
+            val nameIndex = c.getColumnIndexOrThrow("name")
+            while (c.moveToNext()) columns += c.getString(nameIndex)
+        }
+        assertTrue("note survived the drop", "note" !in columns)
+        assertTrue("painLevel survived the drop", "painLevel" !in columns)
+        assertTrue("painLocation survived the drop", "painLocation" !in columns)
+
         migrated.close()
     }
 

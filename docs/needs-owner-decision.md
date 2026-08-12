@@ -14,9 +14,13 @@ hvordan noget skal se ud, og derfor kan de ikke afgøres herfra.
 
 | ID | Spørgsmål | Hvorfor det er dit |
 |---|---|---|
-| **AC1** | Note per sæt eller per øvelse? Og hører smerte i afslutnings-arket frem for på det enkelte sæt? | Per sæt kan spore smerte til en bevægelse; per session kan kun spore den til en dag. Det afgør hvad data'en senere kan svare på |
 | **AC2** | Skal deload-automatikken bygges færdig, eller skal `rpe_trend`, `deload_suggestions` og `deload_modifiers` fjernes? | Tre tabeller uden læsere. At bygge dem færdige er en træningsbeslutning; at fjerne dem er endelig |
 | **AC3** | Bruges AI-eksporten dagligt? | Hvis ja, bliver den i bundlinjen. Hvis nej, er en af fem faner brugt på en udgang |
+
+**AC1 er afgjort 12/8:** noter hører på øvelsen, hvor de allerede virkede. `set_inputs.note`,
+`painLevel` og `painLocation` er slettet — se `app-coherence-audit.md`. Migrationen er
+verificeret mod SQLite, men `MigrationTest` kunne ikke køre på telefonen (MIUI afviser
+test-APK'en), så Room's skemavalidering ved åbning er ikke bevist på enheden.
 
 ---
 

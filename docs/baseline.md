@@ -49,8 +49,11 @@ hvis du skal bruge tallet som evidens.
 
 | | |
 |---|---|
-| Room-version i `AppDatabase` | **36** |
+| Room-version i `AppDatabase` | **37** |
 | Telefonens `user_version` pr. 2026-08-07 | **36** |
+
+`MIGRATION_36_37` (AC1) dropper `note`, `painLevel` og `painLocation` fra `set_inputs` ved
+at bygge tabellen om. Telefonen står på 36 og migrerer ved næste installation.
 
 Installerer du en build hvis skema er ÆLDRE end telefonens, nægter Room at
 åbne databasen og appen crasher ved start. Der er ingen
