@@ -1055,3 +1055,49 @@ komfortable linjer forklaring på den ting, overskriften ikke fik lov at sige f�
   har brug for den.
 
 Skriftskalaen er sat tilbage til 1.0, som den blev fundet.
+
+---
+
+# Runde 9 — to enhedstilstande mere (2026-08-12)
+
+Runde 8's metode gentaget på de næste to tilstande appen ikke kontrollerer.
+
+## Landskab: kan ikke nås via adb på denne enhed
+
+Manifestet sætter hverken `screenOrientation` eller `configChanges`, så appen KAN roteres, og
+auto-rotate er slået til på telefonen — landskab er altså nåeligt i virkelig brug. Men det
+kan ikke fremtvinges herfra: `settings put system user_rotation 1` nulstilles af MIUI inden
+for sekunder, og `wm set-user-rotation` findes ikke på denne Android-version.
+
+**Uafprøvet, ikke frikendt.** Ført på ejerens liste; det tager ti sekunder at dreje telefonen
+og se efter, og det er den eneste vej.
+
+## Smal skærm (320 dp): holder
+
+Density sat til 540, altså 1080/540×160 = **320 dp bred** — den klassiske minimumsbredde og
+en god stedfortræder for en lille telefon. Byggeren holder helt: periodiseringsrækken,
+"Planned Volume", rotationslængden og bundnavigationen ombryder alle pænt.
+
+Værd at bemærke: **det er runde 8's P36-rettelser der bærer det.** De blev fundet og målt ved
+font_scale 1.30 og løser 320 dp uden at være rørt igen. Det er signalet på at rettelsen var
+strukturel (lad rækken vokse) frem for tunet til én tilstand.
+
+## Hændelse: jeg gemte brugerens program ved et uheld
+
+Ved density 540 flød layoutet om, og FAB'en "SAVE PROGRAM" flyttede ind på den koordinat jeg
+havde målt til LOG-fanen ved density 440. Trykket landede på gem.
+
+**Hvad der skete med data: intet.** Der var ikke redigeret noget — kun navigeret og set på —
+så gemmet skrev programmet tilbage som det allerede var. Efterprøvet mod billeder fra
+tidligere samme dag: "5 days · 29 exercises", uændret; alle seks programmers dag- og
+øvelsestal uændrede; byggerens fem dage med 6/6/6/5 øvelser uændrede; "73 sets · 2 off"
+uændret; "Last trained 1d ago" uændret.
+
+**Lektien er ny og skal stå:** memory-reglen siger at koordinater bliver forældede når noget
+*scroller*. Den dækker ikke dette. **Et skift af density eller font_scale ombryder HELE
+layoutet**, så hver eneste koordinat fra før skiftet peger et andet sted hen — inklusive
+koordinater til bundnavigationen, som ellers er det mest stabile på skærmen. Regel: efter
+enhver ændring af en display-indstilling er ALLE tidligere koordinater ugyldige; tag et nyt
+skærmbillede før det næste tryk, uden undtagelse.
+
+Density og rotation er sat tilbage til det fundne (440, auto-rotate til).
