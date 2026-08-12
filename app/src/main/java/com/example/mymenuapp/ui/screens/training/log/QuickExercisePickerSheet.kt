@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -67,6 +68,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -110,9 +112,14 @@ fun QuickExercisePickerSheet(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        // P17: imePadding, not just navigationBarsPadding. The search field and the confirm
+        // button live in this same column, so typing a query put the soft keyboard on top of
+        // "Add N Exercises" — the one control the sheet exists to reach. Same fix and same
+        // reason as the notes sheet's footer (#10) and EditExercise's SAVE bar (A#8).
         Column(modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()) {
+            .navigationBarsPadding()
+            .imePadding()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -177,7 +184,7 @@ fun QuickExercisePickerSheet(
                     ) {
                         tabs.forEachIndexed { index, muscleGroup ->
                             val isSelected = pagerState.currentPage == index
-                            val label = muscleGroup.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+                            val label = muscleGroup.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                             IronLogFilterChip(
                                 selected = isSelected,
                                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
@@ -221,7 +228,7 @@ fun QuickExercisePickerSheet(
                             label = { Text("All", style = MaterialTheme.typography.labelMedium) })
                         availableEquipment.forEach { equip ->
                             val label = equip.name.replace("_", " ").lowercase()
-                                .replaceFirstChar { it.uppercase() }
+                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                             IronLogFilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = {

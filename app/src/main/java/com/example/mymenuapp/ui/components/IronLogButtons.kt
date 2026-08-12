@@ -33,6 +33,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import com.example.mymenuapp.ui.theme.NeutralActionContainer
 import com.example.mymenuapp.ui.theme.NeutralActionContent
+import java.util.Locale
 
 
 /**
@@ -82,8 +83,13 @@ internal fun IronLogPrimaryButton(
  * M3 default with ExtraBold and hand-rolled letterSpacing. Two primary buttons on two screens
  * were the same blue box with different type inside. This overload is the convention the caps
  * labels (DONE, ADVANCE, APPLY BLOCK) were already reaching for, made self-enforcing: uppercase,
- * labelLarge, Bold, 0.5sp tracking. `uppercase()` lives here so a call site passing "Save All"
+ * labelLarge, Bold, 0.5sp tracking. The uppercasing lives here so a call site passing "Save All"
  * and one passing "SAVE ALL" render identically.
+ *
+ * `Locale.ENGLISH`, not the default: the labels are English strings, but a bare `uppercase()`
+ * follows the PHONE's locale — on a Turkish device it maps `i` to `İ`, so "Finish" becomes
+ * "FİNİSH". Centralising the label made this the app's busiest uppercase call, which is why it
+ * is also the one that had to be pinned. See P21.
  *
  * Use the slot variant only when the content genuinely is not a text label — a spinner while
  * saving, or the AI-export grid's deliberately compact labelMedium pair.
@@ -118,7 +124,7 @@ internal fun IronLogPrimaryButton(
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            text = text.uppercase(),
+            text = text.uppercase(Locale.ENGLISH),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp

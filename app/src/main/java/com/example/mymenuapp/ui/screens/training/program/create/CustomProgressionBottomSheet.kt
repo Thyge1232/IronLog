@@ -147,7 +147,7 @@ fun CustomProgressionBottomSheet(
     // confirmValueChange rather than onDismissRequest: M3 hides the sheet BEFORE calling
     // onDismissRequest, so a dialog raised only from there guards a sheet that is already gone.
     val initialStrategy = remember(slot.id, initialJson) { strategy }
-    var showDiscardDialog by remember { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
     val sheetState = rememberModalBottomSheetState(
         confirmValueChange = { value ->

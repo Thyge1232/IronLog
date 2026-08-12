@@ -59,6 +59,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,6 +99,7 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -125,7 +127,7 @@ fun ExerciseLibraryScreen(
     val chipScrollState = rememberLazyListState()
     val canScrollLeft by remember { derivedStateOf { chipScrollState.canScrollBackward } }
     val canScrollRight by remember { derivedStateOf { chipScrollState.canScrollForward } }
-    var showMuscleFilterSheet by remember { mutableStateOf(false) }
+    var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
@@ -216,7 +218,7 @@ fun ExerciseLibraryScreen(
                             val muscleLabel = uiState.filterMuscle?.name
                                 ?.replace("_", " ")
                                 ?.lowercase()
-                                ?.replaceFirstChar { it.uppercase() } ?: "All"
+                                ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) } ?: "All"
                             IronLogFilterChip(
                                 selected = uiState.filterMuscle != null,
                                 onClick = { showMuscleFilterSheet = true },
@@ -522,7 +524,7 @@ fun ExerciseLibraryScreen(
                         val label = muscle.name
                             .replace("_", " ")
                             .lowercase()
-                            .replaceFirstChar { it.uppercase() }
+                            .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                         Surface(
                             onClick = {
                                 viewModel.setMuscleFilter(muscle)
@@ -636,7 +638,7 @@ private fun BrandPickerBottomSheet(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = group.name.uppercase(),
+                    text = group.name.uppercase(Locale.ENGLISH),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.primary,
@@ -807,7 +809,7 @@ fun ExerciseLibraryRow(
     val metaLabel = if (variantOf == null) {
         meta.exercise.equipment?.let { equip ->
             val equipName =
-                equip.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() }
+                equip.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) }
             buildString {
                 append(equipName)
                 meta.exercise.brand?.takeIf { it.isNotBlank() }
@@ -1041,14 +1043,14 @@ private fun ExerciseOptionsBottomSheet(
         ) {
             IronLogSheetHeader(onClose = onDismiss) {
                 Text(
-                    text = meta.exercise.name.uppercase(),
+                    text = meta.exercise.name.uppercase(Locale.ENGLISH),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
             }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
             Surface(
                 onClick = onToggleFavorite,
@@ -1156,7 +1158,7 @@ private fun FlatVariantGroupRow(
     isSingleSelect: Boolean,
     onClick: () -> Unit
 ) {
-    val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()?.replaceFirstChar { it.uppercase() }
+    val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
     val brandsPart = if (equipName != null) "$equipName · ${group.variants.size} brands"
     else "${group.variants.size} brands"
     val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount selected" else brandsPart

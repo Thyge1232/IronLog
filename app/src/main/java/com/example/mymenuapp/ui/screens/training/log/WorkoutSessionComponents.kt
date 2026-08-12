@@ -133,6 +133,7 @@ import com.example.mymenuapp.ui.components.RowProgressBadge
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -231,10 +232,10 @@ fun ExerciseGridCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
-    var showDeleteExerciseDialog by remember { mutableStateOf(false) }
+    var showDeleteExerciseDialog by rememberSaveable { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
-    var showNotesDialog by remember { mutableStateOf(false) }
-    var notesText by remember { mutableStateOf("") }
+    var showNotesDialog by rememberSaveable { mutableStateOf(false) }
+    var notesText by rememberSaveable { mutableStateOf("") }
     val currentOnLogSet by rememberUpdatedState(onLogSet)
     val currentOnUpdateSet by rememberUpdatedState(onUpdateSet)
     val currentOnCellTap by rememberUpdatedState(onCellTap)
@@ -442,7 +443,7 @@ fun ExerciseGridCard(
 
                         val metaTag = item.template?.brand?.takeIf { it.isNotBlank() }
                             ?: item.template?.equipment?.name?.lowercase()
-                                ?.replaceFirstChar { it.uppercase() }
+                                ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                         metaTag?.let { RowMeta(" · $it") }
                     }
                     if (isReadOnly) {
@@ -903,11 +904,11 @@ fun ExerciseNotesSheet(
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>
 ) {
-    var notesText by remember { mutableStateOf(initialNotes) }
+    var notesText by rememberSaveable { mutableStateOf(initialNotes) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var historicalNotes by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(true) }
-    var showDiscardDialog by remember { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     // Single source of truth for "did the user change anything" — drives BOTH the
     // dismiss-guard and the Save-button enabled-state so they can never disagree
@@ -1468,7 +1469,7 @@ fun PostSessionFlashScreen(
     onDone: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    var showAdvanceConfirm by remember { mutableStateOf(false) }
+    var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
 
     val effectiveDone = if (isToday) maxOf(weekSessionsDone, 1) else weekSessionsDone
     val isLastSessionInWeek = weekSessionsTotal == 0 || effectiveDone >= weekSessionsTotal
@@ -1726,15 +1727,9 @@ fun PostSessionFlashScreen(
                     if (summary.totalCompletedSets == 0) {
                     } else if (heroName != null && heroDelta != null) {
                         val delta = heroDelta
-                        // Colour and background now come from KgDeltaChip — the shared recipe.
-                        // Only the sign is still decided here. Zero deliberately gets no sign,
-                        // so a session that matched its best reads "0.0 KG" and not "+0.0 KG".
-                        val deltaSign = when {
-                            delta > 0.0 -> "+"
-                            delta < 0.0 -> "−"
-                            else -> ""
-                        }
-
+                        // Colour and background come from KgDeltaChip, the string from
+                        // formatSignedKg (P22) — the sign rule, including "no sign at zero",
+                        // now lives beside its RPE sibling instead of in three copies here.
                         val selectionReason = when {
                             delta > 0.0 && isNonTestingPhase -> "NEW BLOCK PR"
                             delta > 0.0 -> "TOP GAIN"
@@ -1742,7 +1737,7 @@ fun PostSessionFlashScreen(
                             else -> "NO CHANGE"
                         }
 
-                        val deltaText = "$deltaSign${String.format(Locale.US, "%.1f", kotlin.math.abs(delta))} KG"
+                        val deltaText = formatSignedKg(delta)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1811,9 +1806,7 @@ fun PostSessionFlashScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 KgDeltaChip(
-                                    text = "${if (allTimeForHero.deltaKg >= 0.0) "+" else "−"}${
-                                        String.format(Locale.US, "%.1f", kotlin.math.abs(allTimeForHero.deltaKg))
-                                    } KG",
+                                    text = formatSignedKg(allTimeForHero.deltaKg),
                                     // Not signalRoleForDelta: this block only renders in a
                                     // non-testing phase, under a caption that has just said
                                     // drops vs all-time are expected here. Red would contradict
@@ -1854,7 +1847,7 @@ fun PostSessionFlashScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     KgDeltaChip(
-                                        text = "+${String.format(Locale.US, "%.1f", lift.deltaKg)} KG",
+                                        text = formatSignedKg(lift.deltaKg),
                                         role = SignalRole.SUCCESS
                                     )
                                 }
@@ -2193,7 +2186,7 @@ fun PostWorkoutSurveyDialog(
     var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
     var stress by rememberSaveable { mutableStateOf<Int?>(null) }
     var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
-    var showCancelDialog by remember { mutableStateOf(false) }
+    var showCancelDialog by rememberSaveable { mutableStateOf(false) }
     if (showCancelDialog) {
         IronLogConfirmDialog(
             title = "Discard survey?",
@@ -2350,7 +2343,7 @@ fun <T> SegmentedGridRow(
             .padding(vertical = 10.dp)
     ) {
         Text(
-            text = label.uppercase(),
+            text = label.uppercase(Locale.ENGLISH),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,

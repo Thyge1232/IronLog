@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
+import java.util.Locale
 
 @Composable
 internal fun <T> FlowChipGroup(
@@ -17,7 +18,7 @@ internal fun <T> FlowChipGroup(
     onSelect: (T) -> Unit,
     multiSelect: Boolean = false,
     modifier: Modifier = Modifier,
-    label: (T) -> String = { it.toString().replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase() } }
+    label: (T) -> String = { it.toString().replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) } }
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth(),

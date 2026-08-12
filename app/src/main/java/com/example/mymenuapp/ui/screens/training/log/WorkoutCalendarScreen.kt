@@ -101,7 +101,7 @@ fun WorkoutCalendarScreen(
     val haptic = LocalHapticFeedback.current
     val activeFocusTarget by viewModel.activeFocusTarget.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
     val today by viewModel.reactiveToday.collectAsStateWithLifecycle()
 
@@ -200,7 +200,9 @@ fun WorkoutCalendarScreen(
         viewModel.setDeletedEvent.collect {
             val result = snackbarHostState.showSnackbar(
                 message = "Set deleted",
-                actionLabel = "UNDO",
+                // P18: "Undo", not "UNDO" — the exercise-deleted snackbar 28 lines up says it
+                // this way, as does every other action label in the app.
+                actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) viewModel.undoSetDelete()

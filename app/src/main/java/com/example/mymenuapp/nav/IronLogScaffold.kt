@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -153,9 +154,14 @@ fun IronLogScaffold(navController: NavHostController) {
     val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
         .collectAsStateWithLifecycle(initialValue = TimerState())
     val timerBarVisible = logViewModel != null && timerState.isRunning
+    // P23, the rule for the whole app: a flag that holds a QUESTION or an editor survives
+    // (rememberSaveable), a transient popup MENU does not (remember). The manifest sets no
+    // screenOrientation and no configChanges, so a rotation recreates the activity — and a
+    // half-answered "Delete this workout?" vanishing is a question the user never got to
+    // answer, while a dropdown reopening itself under a rotated finger is just noise.
     var showTopBarMenu by remember { mutableStateOf(false) }
-    var showEditConfirm by remember { mutableStateOf(false) }
-    var showDeleteWorkoutConfirm by remember { mutableStateOf(false) }
+    var showEditConfirm by rememberSaveable { mutableStateOf(false) }
+    var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
     val restDurationFlow = remember(logViewModel) {
         logViewModel?.uiMetaFlow
             ?.map { it.restTimerDuration }

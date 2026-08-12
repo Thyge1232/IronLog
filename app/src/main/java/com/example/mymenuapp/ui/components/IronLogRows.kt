@@ -65,6 +65,7 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.TextBlue
+import java.util.Locale
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
 enum class RowEmphasis { Normal, Selected, Focused, Dragging }
@@ -205,7 +206,7 @@ internal fun IronLogRow(
         if (dragHandleModifier != null) RowDragZone(dragHandleModifier)
     }
     if (showDivider) {
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -288,7 +289,7 @@ internal fun IronLogGroupHeader(
                     }
                 } else {
                     Text(
-                        text = if (uppercaseLabel) title.uppercase() else title,
+                        text = if (uppercaseLabel) title.uppercase(Locale.ENGLISH) else title,
                         style = if (uppercaseLabel) MaterialTheme.typography.labelLarge
                         else MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
@@ -314,7 +315,7 @@ internal fun IronLogGroupHeader(
         }
     }
     if (!tonal && explicitColor == null) {   // divider udenfor Surface (original adfærd)
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

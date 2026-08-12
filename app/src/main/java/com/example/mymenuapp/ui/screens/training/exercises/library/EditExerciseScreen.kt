@@ -274,7 +274,7 @@ fun EditExerciseScreen(
                             ) {
                                 MuscleGroup.entries.forEach { muscle ->
                                     val label = muscle.name.replace("_", " ").lowercase()
-                                        .replaceFirstChar { it.uppercase() }
+                                        .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                                     val isSelected = uiState.primaryMuscle == muscle
                                     IronLogFilterChip(
                                         selected = isSelected,
@@ -329,7 +329,7 @@ fun EditExerciseScreen(
                                                     uiState.secondaryMuscles.contains(muscle)
                                                 val label =
                                                     muscle.name.replace("_", " ").lowercase()
-                                                        .replaceFirstChar { it.uppercase() }
+                                                        .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                                                 IronLogFilterChip(
                                                     selected = isSelected,
                                                     onClick = {
@@ -361,7 +361,7 @@ fun EditExerciseScreen(
                                 EquipmentType.entries.forEach { equip ->
                                     val isSelected = uiState.equipment == equip
                                     val label = equip.name.replace("_", " ").lowercase()
-                                        .replaceFirstChar { it.uppercase() }
+                                        .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                                     IronLogFilterChip(
                                         selected = isSelected,
                                         onClick = { viewModel.setEquipment(equip) }, // antag at der er en setEquipment

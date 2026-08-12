@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PureWhite
 import com.example.mymenuapp.ui.theme.SteelBlue
+import java.util.Locale
 
 @Composable
 fun CompactIndustrialTopBar(
@@ -103,7 +104,7 @@ fun CompactIndustrialTopBar(
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = title.uppercase(),
+                            text = title.uppercase(Locale.ENGLISH),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 1.2.sp
@@ -131,7 +132,7 @@ fun CompactIndustrialTopBar(
                 Row(verticalAlignment = Alignment.CenterVertically, content = actions)
             }
             HorizontalDivider(
-                thickness = 0.5.dp,
+                thickness = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant
             )
         }

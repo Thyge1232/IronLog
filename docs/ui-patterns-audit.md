@@ -689,3 +689,23 @@ tilfælde på en telefon der ligger i lommen mellem sæt.
 - **Chips**: alle går gennem M3's chip-API'er med `ChipColors.kt` som fælles farvekilde.
 - **Snackbar-varigheder** (bortset fra P19): fejl er Long, kvitteringer Short, og
   `ProgramBuilderScreen:329` vælger endda dynamisk ud fra om der er en Undo-handling.
+
+## Runde 4 — status (samme dag, ejerens ord: "Fix alle")
+
+| # | Status |
+|---|---|
+| P17 | **Rettet** — `imePadding()` på pickerens ydre kolonne (samme kolonne som søgefelt OG bekræft-knap) og på Analytics-arkets kolonne |
+| P20 | **Rettet** — alle ni 0,5 dp hævet til 1 dp. Reglen viste sig at stå **to** steder: builderens kommentar OG `DividerHairline`s doc i `Theme.kt`, sidstnævnte i fed. Dokumenteret to gange, brudt ni. De fem argumentløse `HorizontalDivider()` er urørte — M3's default ER 1 dp |
+| P21 | **Rettet** — 27 → 0 bare `uppercase()`; alle er nu `uppercase(Locale.ENGLISH)`, med importen tilføjet i otte filer. Begrundelsen står ved `IronLogPrimaryButton`, hvor jeg selv indførte den vigtigste af dem tidligere samme dag |
+| P19 | **Rettet** — `SnackbarDuration.Long` på backup/gendan-kanalen |
+| P18 | **Rettet** — "UNDO" → "Undo" |
+| P22 | **Rettet** — `formatSignedKg()` ved siden af `formatSignedRpeDev` i `Formatters.kt`; tre inline-kopier erstattet. Bemærk at den tredje hardcodede `"+"` — den nye funktion udleder fortegnet, så et negativt tal i den liste ikke længere kan rendere som positivt |
+| P23 | **Rettet med en grænse, ikke en fejemaskine** — 23 dialog/ark-flag til `rememberSaveable`, 6 popup-menuer bevidst ladt på `remember`, og reglen skrevet ved `IronLogScaffold`: *et flag der holder et SPØRGSMÅL eller en editor overlever, en transient menu gør ikke*. To `notesText`-felter blev konverteret MED deres flag: en discard-guard der overlever rotationen mens teksten den vogter nulstilles, ville være værre end den fejl den retter |
+
+Verifikation: 470 tests + assembleDebug grønne (én mellemliggende fejl: `formatSignedKg`
+manglede importen — fanget af compileren, rettet). Installeret på enheden.
+
+**Ikke set på skærmen endnu:** P17's tastatur-adfærd, som er den eneste af de syv man kan
+se virke. Telefonen stod låst da bygget landede, og en låst telefon driver jeg ikke.
+Prøven er: åbn øvelses-pickeren, skriv i søgefeltet, og se at "Add N Exercises" stadig er
+synlig over tastaturet.

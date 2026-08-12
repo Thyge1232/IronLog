@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 
 @Composable
 internal fun MetaBadges(
@@ -23,7 +24,7 @@ internal fun MetaBadges(
             MetaBadge(label = equipmentShortCode(equipment))
         }
         if (!brand.isNullOrEmpty()) {
-            MetaBadge(label = brand.uppercase())
+            MetaBadge(label = brand.uppercase(Locale.ENGLISH))
         }
     }
 }
@@ -52,5 +53,5 @@ internal fun equipmentShortCode(equipment: String): String = when (equipment) {
     "KETTLEBELL" -> "KB"
     "BODYWEIGHT" -> "BW"
     "BAND" -> "BD"
-    else -> equipment.take(3).uppercase()
+    else -> equipment.take(3).uppercase(Locale.ENGLISH)
 }

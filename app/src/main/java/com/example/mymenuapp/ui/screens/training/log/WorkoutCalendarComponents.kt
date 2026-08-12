@@ -285,7 +285,7 @@ fun TemplatePickerBottomSheet(
                 }
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 8.dp),
-                    thickness = 0.5.dp,
+                    thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
             }

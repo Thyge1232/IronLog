@@ -442,8 +442,8 @@ private fun CustomDateRangeSheet(
     val initToMs = remember(initTo, zone) { initTo.atStartOfDay(zone).toInstant().toEpochMilli() }
     val fromState = rememberDatePickerState(initialSelectedDateMillis = initFromMs)
     val toState = rememberDatePickerState(initialSelectedDateMillis = initToMs)
-    var showFromPicker by remember { mutableStateOf(false) }
-    var showToPicker by remember { mutableStateOf(false) }
+    var showFromPicker by rememberSaveable { mutableStateOf(false) }
+    var showToPicker by rememberSaveable { mutableStateOf(false) }
 
     val fromLocal = remember(fromState.selectedDateMillis, zone) {
         fromState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
@@ -974,7 +974,7 @@ private fun MetricHelpSheet(onDismiss: () -> Unit) {
                             )
                         }
                     }
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
                         text = "• Hard set = RPE ≥ ${HardSetConstants.RPE_THRESHOLD} (fixed threshold)",
                         style = MaterialTheme.typography.bodySmall,
@@ -1050,7 +1050,7 @@ private fun PromptPreviewWithExportSection(
             )
         }
 
-        HorizontalDivider(thickness = 0.5.dp, color = outlineVariantColor)
+        HorizontalDivider(thickness = 1.dp, color = outlineVariantColor)
 
         // 3. M3-farveintegrerede eksportknapper
         val primaryKey = lastUsedDestination ?: "gemini"

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -1563,7 +1564,7 @@ private fun CoachCornerCard(
             }
             // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1681,7 +1682,7 @@ private fun ScopeExerciseRow(
             )
         }
         HorizontalDivider(
-            thickness = 0.5.dp,
+            thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant
         )
         }
@@ -1740,7 +1741,10 @@ private fun AnalyticsExercisePickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 32.dp)
+                // P17: this sheet's whole point is its search field; without imePadding the
+                // keyboard covered the results it filters.
+                .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // The shared sheet header, like the other three sheets in the app. This one had a
@@ -2111,5 +2115,5 @@ private fun muscleGroupLabel(group: MuscleGroup): String = when (group) {
     MuscleGroup.HAMSTRINGS -> "Hamstrings"; MuscleGroup.GLUTES -> "Glutes"; MuscleGroup.SHOULDERS -> "Shoulders"
     MuscleGroup.TRICEPS -> "Triceps"; MuscleGroup.BICEPS -> "Biceps"; MuscleGroup.CALVES -> "Calves"
     MuscleGroup.CORE -> "Core"
-    else -> group.name.lowercase().replaceFirstChar { it.uppercase() }
+    else -> group.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 }

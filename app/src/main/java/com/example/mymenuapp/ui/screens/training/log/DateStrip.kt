@@ -171,7 +171,7 @@ private fun DateStripItem(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = dayName.take(3).uppercase(),
+                text = dayName.take(3).uppercase(Locale.ENGLISH),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Black,
@@ -212,7 +212,7 @@ private fun DateStripItem(
             }
             if (dayTypeLabel != null) {
                 Text(
-                    text = dayTypeLabel.take(5).uppercase(),
+                    text = dayTypeLabel.take(5).uppercase(Locale.ENGLISH),
                     style = IronLogLabelMicro,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

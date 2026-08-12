@@ -92,6 +92,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -260,7 +261,7 @@ fun ProgramBuilderScreen(
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
-    var showActiveSaveConfirm by remember { mutableStateOf(false) }
+    var showActiveSaveConfirm by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -1208,7 +1209,7 @@ fun DayHeader(
     dragHandleModifier: Modifier? = null
 ) {
     var showDayMenu by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
+    var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var renameText by remember(day.name) { mutableStateOf(day.name) }
     IronLogGroupHeader(
         expanded = isExpanded,
@@ -1399,11 +1400,11 @@ fun ExerciseGridRow(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
 ) {
     var showRowMenu by remember { mutableStateOf(false) }
-    var showStrategySheet by remember { mutableStateOf(false) }
-    var showCustomConfig by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showNotesDialog by remember { mutableStateOf(false) }
-    var notesText by remember { mutableStateOf("") }
+    var showStrategySheet by rememberSaveable { mutableStateOf(false) }
+    var showCustomConfig by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showNotesDialog by rememberSaveable { mutableStateOf(false) }
+    var notesText by rememberSaveable { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
 
     val preset = slot.progressionPreset
@@ -1423,7 +1424,7 @@ fun ExerciseGridRow(
             ?.takeIf { ProgressionEngine.producesBackoffs(it) } as? ProgressionStrategy.RpeAuto
     }
     val setsOwnedByStrategy = backoffStrategy != null
-    var showSetsInfo by remember { mutableStateOf(false) }
+    var showSetsInfo by rememberSaveable { mutableStateOf(false) }
 
     if (showSetsInfo && backoffStrategy != null) {
         BackoffSetsInfoDialog(
@@ -1550,7 +1551,7 @@ fun ExerciseGridRow(
     ) {
         val subText = slot.brand?.takeIf { it.isNotBlank() }
             ?: slot.equipment?.takeIf { it.isNotBlank() }?.lowercase()
-                ?.replaceFirstChar { it.uppercase() }
+                ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 
         Column(
             modifier = Modifier.padding(end = 8.dp)
@@ -2708,7 +2709,7 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
             // and every row carries one. The verdict underneath is what the row is for. It keeps
             // SemiBold, so the names still scan as the column you read down.
             Text(
-                row.muscle.name.lowercase().replaceFirstChar { it.uppercase() },
+                row.muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,

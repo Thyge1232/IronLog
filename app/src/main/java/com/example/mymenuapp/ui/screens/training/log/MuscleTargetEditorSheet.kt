@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,8 +73,8 @@ fun MuscleTargetEditorSheet(
     onToggleVisibility: (MuscleGroup) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    var showResetDialog by remember { mutableStateOf(false) }
-    var showDiscardDialog by remember { mutableStateOf(false) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     val targetsState = remember {
         mutableStateMapOf<MuscleGroup, Int>().apply {
@@ -213,17 +215,17 @@ fun MuscleTargetEditorSheet(
                                 imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 // #12: state + muskelnavn → screen‑reader entydig (ikon‑variant + farve allerede bærer state)
                                 contentDescription = if (isHidden) "Show ${
-                                    muscle.name.lowercase().replaceFirstChar { it.uppercase() }
+                                    muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                                 } on volume bar"
                                 else "Hide ${
-                                    muscle.name.lowercase().replaceFirstChar { it.uppercase() }
+                                    muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                                 } on volume bar",
                                 tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                muscle.name.replaceFirstChar { it.uppercase() },
+                                muscle.name.replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface

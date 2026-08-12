@@ -19,6 +19,26 @@ internal fun formatSignedRpeDev(v: Float): String = when {
     else -> "−${"%.1f".format(Locale.US, kotlin.math.abs(v))}"
 }
 
+/**
+ * The kg sibling of [formatSignedRpeDev]. The session report wrote this out by hand three
+ * times and the three did not agree: one derived the sign in a separate `when`, one used
+ * `if (>= 0) "+" else "−"`, and one hardcoded `"+"` because its call site had already
+ * filtered to positives. Written by hand, the minus is also the character most likely to
+ * come out as ASCII `-` beside the true `−` its neighbours use.
+ *
+ * Zero gets no sign, matching the report's existing rule that a session which matched its
+ * best reads "0.0 KG" rather than "+0.0 KG".
+ */
+internal fun formatSignedKg(v: Double): String {
+    val magnitude = "%.1f".format(Locale.US, kotlin.math.abs(v))
+    val sign = when {
+        v > 0.0 -> "+"
+        v < 0.0 -> "−"
+        else -> ""
+    }
+    return "$sign$magnitude KG"
+}
+
 // Bevidst 3-tegn display-kode pr. muskel (erstatter blind name.take(3), R2).
 // Exhaustive when: ny MuscleGroup-value = compile-error → tvinger kurateret kode.
 // Konstanter (ingen runtime-alloc i composable-scope). BACK = "BCK" (konsonant-stamme;

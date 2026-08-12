@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -53,7 +54,12 @@ fun BackupScreen(
     ) { uri -> if (uri != null) pendingRestoreUri = uri }
 
     LaunchedEffect(uiState.message) {
-        uiState.message?.let { snackbarHostState.showSnackbar(it) }
+        // P19: Long, not the default Short. This one channel carries both "Backup saved" and
+        // a failed restore, and the app's rule for the latter is already written at
+        // dbSyncError: a message saying work was NOT saved must outlast a glance.
+        uiState.message?.let {
+            snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
+        }
     }
 
     if (pendingRestoreUri != null) {
