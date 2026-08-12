@@ -354,6 +354,26 @@ val ChipMinHeight = 38.dp
 
 const val HighlightAlpha = 0.15f
 
+/**
+ * A value the app is SUGGESTING rather than one the lifter has entered.
+ *
+ * Two screens show this and neither could read it. The log screen's set cell dimmed the
+ * programmed target to `onSurface` at 0.3 — measured **1.94:1** in light, **2.57:1** in dark —
+ * and the builder's cell used `onSurfaceVariant` at 0.5, at **2.55:1**. Same concept, two
+ * recipes, both under the 4.5:1 floor for text this size (`IronLogCellValue` is 20sp, below
+ * WCAG's 24sp large-text threshold, so no exemption applies).
+ *
+ * That mattered more here than a contrast number usually does: the placeholder IS the target
+ * weight, reps or RPE — the number the lifter reads to know what to load, in a gym, under
+ * fatigue, often at arm's length. It was the faintest text in the app.
+ *
+ * 0.60 on `onSurface`, measured on both screens' backgrounds: 4.68:1 / 6.41:1 on the log
+ * cell's surface, 4.52:1 / 5.92:1 on the builder cell's surfaceVariant. The FontWeight
+ * difference (Normal against the entered value's Bold) stays — it was always meant to carry
+ * the distinction WITH the alpha rather than instead of it, and now it has to.
+ */
+const val PlaceholderAlpha = 0.60f
+
 
 val ScreenPadding = 16.dp
 val SheetPadding = 20.dp

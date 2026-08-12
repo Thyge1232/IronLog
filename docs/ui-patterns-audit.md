@@ -839,3 +839,84 @@ Den udestående prøve fra runde 4 er kørt i Analytics-arket (skrivefri vej; pi
 ikke nås på en færdig session, som kun tilbyder "Add Notes"). Søgefelt fokuseret, "leg"
 skrevet: indholdet stopper rent over tastaturet, feltet er synligt, resultaterne filtreres.
 Lukket via X uden at ændre ejerens valg.
+
+---
+
+# Runde 6 — dæmpning, tastatur og lister (2026-08-12)
+
+Denne runde gik efter tastatur-handlinger, datoformater, pladsholdertekst, listenøgler,
+modifier-rækkefølge og alpha-brug. **To af de seks kandidater forsvandt ved læsning** — se
+nederst. Tre blev til fund, og det første er det alvorligste i hele denne audit.
+
+| # | Fund | Alvor |
+|---|---|---|
+| P29 | Målvægten — tallet løfteren læser for at vide hvad der skal på stangen — er appens svageste tekst: **1,94:1** | **Kritisk (WCAG + brug)** |
+| P31 | Tre Analytics-tekster dæmper `onSurfaceVariant` en gang til: 4,33:1 / 4,03:1 | Tilgængelighed |
+| P30 | To omdøb-dialoger; den ene kan afsluttes fra tastaturet, den anden ikke | Konsistens |
+
+## P29. Den faintest tekst i appen er det vigtigste tal på skærmen
+
+`SwipeAdjustCell`s pladsholder er ikke dekoration. `showPlaceholder` er sand når feltet er
+tomt OG der findes en `targetValue` — altså viser cellen **den programmerede målvægt, de
+programmerede reps eller den programmerede RPE**. Det er tallet man læser for at vide hvad
+der skal på stangen, i et træningscenter, under træthed, ofte på en telefon på en bænk.
+
+Det blev tegnet med `onSurface` ved alpha **0,3**:
+
+| | Log-cellen (var) | Builder-cellen (var) | Krav |
+|---|---|---|---|
+| Lys | **1,94:1** | 2,55:1 | 4,5:1 |
+| Mørk | **2,57:1** | — | 4,5:1 |
+
+Ingen storskrift-undtagelse gælder: `IronLogCellValue` er 20 sp, under WCAG's 24 sp-grænse,
+og pladsholderen bruger endda `FontWeight.Normal`.
+
+To skærme viser samme begreb med hver sin opskrift — `onSurface`@0,3 mod
+`onSurfaceVariant`@0,5. **Rettet** med ét delt token, `PlaceholderAlpha = 0.60f` på
+`onSurface`, målt på begge skærmes flader: 4,68:1 / 6,41:1 (log) og 4,52:1 / 5,92:1
+(builder). Vægtforskellen (Normal mod Bold) bliver — kodens egen kommentar sagde altid at
+den skulle bære skelnen *sammen med* alfaen, ikke i stedet for; nu er den nødt til det.
+
+## P31. At dæmpe den farve der allerede er dæmpningen
+
+Tre steder i Analytics sætter `onSurfaceVariant.copy(alpha = 0.7f)` på ægte tekst — en
+KPI-underetiket, en diagramsignatur ("│ target ▲▼ vs last rotation") og "no data"-badgen.
+Målt **4,33:1** lyst / **4,03:1** mørkt ved 11 sp: under gulvet.
+
+`onSurfaceVariant` ER M3's sekundærtekst-rolle; at dæmpe den igen er at gøre det samme to
+gange. **Rettet** ved at fjerne alfaen: 10,31:1 / 6,86:1, og hierarkiet er intakt, fordi
+trinnet under primærtekst stadig er onSurfaceVariant mod onSurface.
+
+## P30. Samme handling, to opførsler
+
+`TrainingProgramListScreen`s "Rename Program" åbner med feltet fokuseret og gemmer på
+tastaturets bekræft-tast, med en kommentar der forklarer at dialogen skal kunne afsluttes
+enhåndigt uden at flytte tommelen. `ProgramBuilderScreen`s "Rename Day" — samme gestus, samme
+slags objekt — havde hverken fokus eller `imeAction`. **Rettet** efter søsterens mønster,
+inklusive at SAVE-knappen og tastaturtasten nu kalder præcis samme lambda.
+
+Det er i øvrigt de eneste to `keyboardOptions` i hele skærmlaget; søgefelterne filtrerer
+mens man skriver og har intet at "sende", så standarden er rigtig der.
+
+## To kandidater der forsvandt ved læsning
+
+- **Listenøgler.** Seks `items(` så nøgleløse ud i grep. Fem havde `key =` på NÆSTE linje —
+  mit vindue var for smalt. De tre ægte er `MuscleGroup.entries` ×2 (fast enum, rækkefølgen
+  ændrer sig aldrig) og en skrivebeskyttet noteliste. Ingen fejl. **Femte gang i denne audit
+  at læsning slår optælling** — og første gang det fjernede fundet helt.
+- **Pladsholder-ordforråd.** "—" ×7, "no data" ×2, "N/A" ×2 så ud som drift. Læst: "—" er
+  *"denne værdi findes ikke"* (dokumenteret i koden: *"A zero delta and an absent comparison
+  are different facts"*), "no data" er *"denne øvelse har ingen historik"*, og "N/A" står kun
+  i `AiReportEngine`, hvis læser er en sprogmodel. Tre begreber, tre ord. Ikke drift.
+
+## Efterprøvet og fundet i orden
+
+- **Modifier-rækkefølge**: 0 steder med `.padding()` før `.clickable()` — ingen døde
+  trykzoner langs kanten af en række.
+- **Deaktiveret tilstand**: fire steder, alle `alpha = 0.38f`, altså M3's egen værdi. Den ene
+  tier der ALDRIG drev.
+- **Datoformater**: syv mønstre, men hvert sit formål (fuld dato i vælgere, "EEE, MMM d" som
+  LX3's fælles form, kompakte varianter på diagramakser, ISO i eksportfilnavne).
+- **`EmptyStates`' ikon** ved alpha 0,5 måler 2,63:1 mod 3:1-kravet — men det er
+  `contentDescription = null` og dekorativt pr. WCAG 1.4.11, med titlen som bærer af
+  betydningen. Lades stå; se noten til ejeren.

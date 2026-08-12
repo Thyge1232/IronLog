@@ -7,6 +7,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -159,6 +164,7 @@ import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
@@ -1297,6 +1303,17 @@ fun DayHeader(
         }
     )
     if (showRenameDialog) {
+        // P30: the app's OTHER rename dialog (Rename Program) opens with the field focused
+        // and submits on the keyboard's confirm key, with a comment explaining that it is so
+        // the dialog can be finished one-handed without moving the thumb. This one is the same
+        // gesture on the same kind of object and had neither, so the same action behaved
+        // differently depending on which screen you renamed from.
+        val renameFocus = remember { FocusRequester() }
+        val commitRename = {
+            if (renameText.isNotBlank()) onNameChange(renameText.trim())
+            showRenameDialog = false
+        }
+        LaunchedEffect(Unit) { renameFocus.requestFocus() }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             title = { Text("Rename Day", fontWeight = FontWeight.Bold) },
@@ -1306,18 +1323,15 @@ fun DayHeader(
                     onValueChange = { renameText = it },
                     label = { Text("Day Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { commitRename() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(renameFocus)
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (renameText.isNotBlank()) {
-                            onNameChange(renameText.trim())
-                        }
-                        showRenameDialog = false
-                    }
-                ) {
+                TextButton(onClick = commitRename) {
                     Text("SAVE", fontWeight = FontWeight.Bold)
                 }
             },
@@ -1781,7 +1795,10 @@ fun GridCell(
                 fontFamily = DataFontFamily,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                 color = when {
-                    placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    // P29: same recipe as the log screen's set cell — onSurface, not
+                    // onSurfaceVariant, at the shared PlaceholderAlpha. The old
+                    // onSurfaceVariant@0.5 measured 2.55:1.
+                    placeholderStyle -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
                     locked -> MaterialTheme.colorScheme.onSurfaceVariant
                     dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface

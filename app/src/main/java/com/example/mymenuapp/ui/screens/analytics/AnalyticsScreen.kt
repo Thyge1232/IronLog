@@ -455,7 +455,11 @@ private fun KpiTile(
             Text(
                 text = sublabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                // P31: no alpha. onSurfaceVariant IS the secondary-text role, and three sites
+                // here dimmed it a second time to 0.7 — measured 4.33:1 light / 4.03:1 dark,
+                // just under the 4.5:1 floor for 11sp. Undimmed it is 10.31:1 / 6.86:1, and
+                // the tier below it is still onSurfaceVariant-against-onSurface.
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 // Wraps rather than ellipsising: "vs prev 12w" losing its number would leave the
                 // figure above it comparing against nothing stated. Two short lines are readable;
@@ -1388,7 +1392,7 @@ private fun MuscleHeatmapSection(
                     if (rotation.hasPreviousRotation) append("   ▲▼ vs last rotation")
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             entries.forEach { entry ->
@@ -1900,7 +1904,7 @@ private fun AnalyticsExercisePickerSheet(
                                         Text(
                                             text = "no data",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
                                     }

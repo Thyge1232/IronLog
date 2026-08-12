@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.TextBlue
 import androidx.compose.animation.core.animateFloatAsState
@@ -1344,7 +1345,7 @@ fun SwipeAdjustCell(
                     fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
                 ),
                 color = when {
-                    showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                    showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )
