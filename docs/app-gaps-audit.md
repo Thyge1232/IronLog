@@ -271,7 +271,7 @@ grundlaget er under fx tre sessioner i hver ende.
 
 ---
 
-## B6. Én øvelses fulde historik kan ikke slås op
+## B6. Én øvelses fulde historik kan ikke slås op — placeret, se B9
 
 Log-kortet viser **kun sidste session** for en øvelse (`WorkoutSessionComponents.kt:288`), og
 `getExercisesHistory` henter tilsvarende afgrænset. Analytics kan vælge en enkelt øvelse og tegne
@@ -283,6 +283,15 @@ en trendkurve troværdig — en kurve man ikke kan klikke ind i er en påstand.
 
 Markeret som **spørgsmål, ikke fejl**: det kan udmærket være bevidst, og AI-eksporten dækker
 behovet for den der bruger den. Værd at afgøre frem for at lade stå.
+
+**Afgjort 2026-08-12: den bygges, og den hører under `StrengthCard` på B9's Exercise-fane.** Ikke
+som en ny skærm — det var min første vurdering og den var forkert. Øvelsesvælgeren, den valgte
+øvelse i state og kurven findes allerede; der mangler ét kort med tallene bag kurven. Så bliver
+fanen tre lag om samme øvelse: dommen, kurven, sættene.
+
+Åbent valg når den bygges: skal listen følge periodevælgeren eller vise hele historikken? Jeg
+hælder til perioden, så kortet kan læses som "tallene bag grafen ovenfor" — samme vindue, ellers
+hænger de to ikke sammen.
 
 ---
 
@@ -422,6 +431,76 @@ en enhed der ikke kan køre instrumenterede tests (regel 3b). Kravet er opfyldt 
 
 **Rester:** 42 fuldførte sæt (18.882 kg) hænger på 20 slettede øvelser. De tælles nu af
 ingenting, så det er kosmetik. Ikke ryddet — databasen røres ikke for kosmetik.
+
+---
+
+---
+
+## B9. Analytics skal deles i to faner efter scope — PLAN, ikke bygget
+
+Ejerens forslag, 2026-08-12, og det er en bedre inddeling end den jeg foreslog først.
+
+Jeg havde foreslået en tredeling efter **emne** (Readiness / Strength / Volume). Det var en
+taksonomi jeg fandt på. Ejerens deler efter **scope** — ét løft eller hele kroppen — og det er et
+skel dataene selv laver: `selectedExerciseId` styrer nogle kort og ikke andre.
+
+Det er også dét der er galt med skærmen i dag. Øvelsesvælgeren er **pinned øverst**, over en liste
+hvor tre af syv kort ignorerer den. Du vælger bænkpres, og heatmappet ændrer sig ikke. Vælgeren
+ser ud som om den styrer skærmen.
+
+### Scope, læst funktion for funktion
+
+| Kort | Scope |
+|---|---|
+| `CoachCornerCard` | øvelse |
+| `StrengthCard` | øvelse |
+| `FatigueCard` | øvelse |
+| `VolumeCard` | øvelse |
+| `ReadinessCard` | **hele kroppen** — `setupReadinessFlow` følger kun `_selectedPeriod` |
+| `MuscleHeatmapSection` | hele kroppen |
+| `RecentPrsCard` | hele kroppen |
+
+Ejeren dømte uafhængigt at readiness hører til hele kroppen og volumen til øvelsen. Begge domme
+passer på koden som den står. **Der er ingen fejl at rette** — kun en skærm der ikke viser skellet.
+
+### Planen
+
+| Fane | Kort |
+|---|---|
+| **Exercise** | Coach's Corner, Strength, Form Gap, Volume, + B6's sessionsliste |
+| **Body** | Readiness, Muscle Heatmap, Recent PRs |
+
+- `TabRow` + `HorizontalPager`. **Ikke ren swipe.** Loggens pager bladrer gennem *datoer* — ensartede,
+  ordnede, med "i dag" som anker og en DateStrip der siger hvor du er. Emner har ingen af delene, og
+  en fane man ikke kan se, opdager man ikke.
+- Øvelsesvælgeren flyttes fra den pinnede header **ind på Exercise-fanen**. Det er hele pointen.
+- Periodevælgeren bliver liggende over begge — den gælder dem begge.
+- AI-eksporten bliver hvor den er. Ejeren bruger den ugentligt, men den er en *handling*, ikke en
+  visning, og en fane man swiper forbi ved et uheld og lander i en konfigurationsskærm føles
+  forkert. Udskudt, ikke afvist.
+
+Som sidegevinst bliver AC5's fjerde store fil tractabel: tre sidefiler frem for 2.242 linjer — og
+med en grund ud over oprydning, hvilket AC5 udtrykkeligt krævede.
+
+### Tre målefejl i træk, samme årsag
+
+Værd at skrive ned, fordi mønsteret er tydeligere end hver enkelt fejl.
+
+1. **54 mod 53 sæt** (B5-1, tilbagetrukket): sammenlignede en rækkes sum med et antal sæt, uden at
+   vide at et sæt tælles i hver af sine primære muskler.
+2. **"Fem af syv kort ignorerer vælgeren"**: greppede efter øvelses-navne *inde i* kort-komposablerne.
+   Scopingen sker i ViewModel'ens flows.
+3. **"Readiness er øvelses-scoped"**: et script scannede 90 linjer frem fra et `combine` og løb ind i
+   `setupReadinessFlow`, en helt anden funktion.
+
+Alle tre er tekstsøgning brugt hvor funktionen skulle have været læst. Vinduet i søgningen svarede
+ikke til nogen grænse i koden. Tabellen ovenfor er den første i dette område der er lavet ved at læse
+hver flow-funktion helt igennem — og filens egen kommentar (*"everything from Coach's Corner to Volume
+obeys the exercise + period picker, the heatmap obeys neither"*) sagde det rigtige hele tiden, mens jeg
+troede mere på mit eget grep.
+
+**Regel: i denne kodebase er et grep en måde at finde en funktion på, ikke en måde at konkludere om
+den på.** Særligt når svaret afhænger af hvad der sker *nedstrøms* for et `combine`.
 
 ---
 
