@@ -920,3 +920,49 @@ mens man skriver og har intet at "sende", så standarden er rigtig der.
 - **`EmptyStates`' ikon** ved alpha 0,5 måler 2,63:1 mod 3:1-kravet — men det er
   `contentDescription = null` og dekorativt pr. WCAG 1.4.11, med titlen som bærer af
   betydningen. Lades stå; se noten til ejeren.
+
+---
+
+# Runde 7 — brugerens egne strenge (2026-08-12)
+
+Alle tidligere runder så på appens egne tekster. Denne ser på de strenge **brugeren selv
+skriver** — øvelsesnavne, programnavne — som ingen længdegrænse i appen kontrollerer.
+
+| # | Fund | Alvor |
+|---|---|---|
+| P32 | Øvelses-pickeren lader et brugernavngivet øvelsesnavn vokse rækken uden grænse | Layout |
+| P34 | Programnavnet som sektionsoverskrift i skabelon-arket: ingen grænse, og en P15-rest | Layout + konsistens |
+| ~~P33~~ | ~~`RowTitle` uden `overflow`~~ — **FALSK POSITIV**, se nedenfor | — |
+
+## P32. Den tredje picker
+
+`QuickExercisePickerSheet:362` tegner `exercise.name` i en `weight(1f)`-kolonne uden
+`maxLines` og uden `overflow`. Appens to ANDRE øvelses-pickere (AI-eksport og analytics)
+sætter begge `maxLines = 2, overflow = Ellipsis`. Navnene er brugerens egne — "Iso-Lateral
+High Row", "Bench Press (Speed)", "Diverging Seated Row" — så længden er ikke bundet af noget
+appen bestemmer, og rækken kan vokse ubegrænset midt i en liste med `heightIn(min = 56.dp)`.
+**Rettet** til samme grænse som søstrene.
+
+## P34. Et programnavn brugt som overskrift
+
+`WorkoutCalendarComponents:251` sætter `program.name.uppercase()` som sektionsoverskrift over
+hvert programs dage i skabelon-arket — uden `maxLines`. Versalisering gør strengen bredere
+endnu. **Rettet** til én linje med ellipse.
+
+Samme linje bar `colorScheme.primary` på en labelSmall+Bold-overskrift, altså **femte
+P15-rest**. De fire foregående blev fundet fordi de lå i `ui/screens/`; denne og
+`IndustrialStepper`s lå uden for det sweep. Rettet med.
+
+## P33 var min fejl, og compileren fangede den
+
+Jeg noterede `RowTitle(text = …, maxLines = 2)` i `TrainingProgramListScreen` som "maxLines
+uden overflow → Clip". **Forkert:** `RowTitle` er husets rækkekomponent og sætter selv
+`overflow = TextOverflow.Ellipsis` internt (`IronLogRows.kt:357`). Mit grep så `maxLines` på
+kaldstedet og antog en rå `Text`.
+
+Fejlen kostede intet, fordi `overflow` ikke er en parameter på `RowTitle` og
+Kotlin-compileren afviste den med det samme. Men den er **sjette gang i denne audit** at et
+grep-resultat ikke holdt til at blive læst — og første gang fejlen var min egen tilføjelse
+frem for en fejllæsning af eksisterende kode. Mønsteret er nu så konsistent at det fortjener
+at stå som regel: *et kaldsted der ligner et rå Compose-kald kan være en husets komponent
+med defaults; slå komponenten op før du kalder dens kaldsted mangelfuldt.*

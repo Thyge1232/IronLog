@@ -46,6 +46,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -250,8 +251,12 @@ fun TemplatePickerBottomSheet(
                 Text(
                     text = program.name.uppercase(Locale.ENGLISH),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    // P15 residue (fifth): a section kicker on primary rather than TextBlue.
+                    color = TextBlue,
                     fontWeight = FontWeight.Bold,
+                    // P34: a user-named programme used as a section header, uncapped.
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
                 )
                 days.forEach { day ->

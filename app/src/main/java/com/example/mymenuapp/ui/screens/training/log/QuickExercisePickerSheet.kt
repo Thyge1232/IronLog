@@ -362,7 +362,13 @@ private fun ExercisePickerRow(
                     text = exercise.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    // P32: the app's two other exercise pickers both cap at two lines; this
+                    // one let a user-created name grow the row without limit. Names here are
+                    // the user's own ("Iso-Lateral High Row", "Bench Press (Speed)"), so the
+                    // length is not bounded by anything the app controls.
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 exercise.equipment?.let { equip ->
                     Text(
