@@ -2077,8 +2077,14 @@ private fun RecentPrsCard(prs: List<PrRow>, modifier: Modifier = Modifier) {
                         // The bodyweight multiple only appears once a session has recorded one,
                         // so every record set before AC6 shows the date alone rather than a
                         // fabricated 1.0x.
+                        // Locale.ENGLISH like the date above it and like formatWeight beside
+                        // it. Without it the phone's locale put a comma in "0,71x BW" next to a
+                        // period in "152.5", inside one row.
                         text = pr.bodyweightMultiple
-                            ?.let { "${pr.date.format(PR_DATE_FORMAT)}  ·  ${"%.2f".format(it)}x BW" }
+                            ?.let {
+                                "${pr.date.format(PR_DATE_FORMAT)}  ·  " +
+                                        String.format(Locale.ENGLISH, "%.2fx BW", it)
+                            }
                             ?: pr.date.format(PR_DATE_FORMAT),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
