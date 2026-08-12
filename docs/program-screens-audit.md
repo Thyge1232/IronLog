@@ -88,8 +88,20 @@ Men den beslutning stammer fra log-skærmens logik, hvor "fortsæt din træning"
 formålet. På **denne** skærm er CONTINUE en genvej til noget LOG-fanen allerede er indgangen
 til, mens "lav et nyt program" kun findes her.
 
-**Ikke rettet.** At flytte emfase mellem to knapper er et designvalg, ikke en fejl (regel 16).
-Ført på `needs-owner-decision.md`.
+**Lukket 2026-08-12 uden ændring — målt frem for afgjort på smag.**
+
+Der er ingen defekt at rette. Den neutrale FAB måler **4,08:1** mod baggrunden i lyst tema og
+**3,96:1** i mørkt, og dens hvide label **4,83:1** mod sin egen flade. Alle tre er over
+kravene. Knappen er *stille*, ikke usynlig, og det er præcis hvad tredje tier er til for.
+
+Mellemvejen blev også målt: tonal `primaryContainer` med `primary`-kant giver 1,03:1 for
+fladen alene og 3,37:1 for kanten. Den ville altså bestå — men den er ikke mærkbart mere
+fremtrædende end en solid mørkegrå flade med hvid tekst, og den ville bringe appens
+handlingsfarve ind på en skærm hvis dokumenterede regel er at CONTINUE er den eneste solide
+primary.
+
+Så: fundet var et spørgsmål, ikke en fejl, og svaret er nej. At flytte emfasen ville være en
+smagsændring uden en måling bag sig, imod en beslutning der hænger sammen.
 
 ---
 
