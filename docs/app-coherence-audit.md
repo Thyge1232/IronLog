@@ -181,6 +181,39 @@ blev skrevet.
 `WorkoutSessionViewModel` som en seam der kan fakes, og lad testdækningen af sæt-logning være
 det der betaler for udskillelsen.
 
+#### Plan, skrevet ned 2026-08-12 så den overlever en komprimering
+
+Målt i kilden, ikke husket:
+
+| | |
+|---|---|
+| Referencer til `pageCache` i ViewModel'en | **91** |
+| Cachen selv | `WorkoutSessionState.pageCache: ImmutableMap<LocalDate, WorkoutPageState>` (linje 251) |
+| Den der fylder den | `loadPageForDate` (linje 1597) |
+| Repositories den kalder undervejs | `loggingRepository` ×4, `exerciseRepository`, `workoutRepository` |
+
+**Det er ikke cachen der er problemet — det er indlæsningen.** Cachen er et felt i `_state`, og
+et felt kan altid sættes. Grunden til at sæt-logning og afslut-workout er utestede er at den
+eneste vej til en *udfyldt* cache i dag går gennem `loadPageForDate`, som skal have seks
+repository-kald stubbet i rigtig rækkefølge før en enkelt `WorkoutPageState` findes.
+
+Derfor: **udskil indlæsningen, ikke cachen.**
+
+1. Flyt kroppen af `loadPageForDate`s dataopsamling til en `WorkoutPageLoader`-klasse med én
+   suspend-funktion: `suspend fun load(date: LocalDate): WorkoutPageState`. Den tager de seks
+   repositories; ViewModel'en tager kun loaderen.
+2. ViewModel'ens `loadPageForDate` beholder alt det andet — generations-tælleren, jobbet per
+   dato, evictions, `addPageToCacheLimited`. Det er ægte ViewModel-ansvar og skal ikke flytte.
+3. Testene giver en fake loader der returnerer en færdigbygget `WorkoutPageState`. Så bliver
+   sæt-logning, sideindlæsning og afslut-workout testbare uden en database.
+
+**Ikke** en in-memory Room-database i stedet: den ville kræve instrumenterede tests, og dem kan
+denne telefon ikke køre — se CLAUDE.md regel 3b, som kostede en hel træningshistorik at lære.
+
+Rækkefølgen er vigtig: udskil først, skriv så testene. En udskillelse uden tests bagefter er
+netop den oprydning for oprydningens skyld som denne anbefaling advarer imod, og de øvrige tre
+filer på listen røres slet ikke før den første har betalt for sig.
+
 ### AC6. Manglende funktioner, rangeret
 
 1. **Opvarmningssæt.** Der er *ingenting* om warm-up i kodebasen — nul træffere på
