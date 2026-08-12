@@ -322,9 +322,17 @@ fun AnalyticsScreen(
             // are. These are TOPICS, with no order and no anchor, and a page you cannot see is a
             // page you never find. The tabs make the second one discoverable; the swipe stays
             // because it is the faster way once you know it is there.
+            // `surface`, not `background`. background is 0xFFE9ECF0 in the light theme — a grey
+            // that made the whole header read as a dimmed strip above the content. surface is the
+            // card colour, so the chrome now matches the cards it introduces.
+            //
+            // contentColor is a token rather than Color.Black, which is what was actually asked
+            // for: onSurface is Charcoal in light and OffWhite in dark, so "black text" holds
+            // where it was asked for without blacking out the dark theme.
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,
-                containerColor = MaterialTheme.colorScheme.background
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 AnalyticsTab.entries.forEachIndexed { index, tab ->
                     Tab(
@@ -350,13 +358,17 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                 )
             }
-            PeriodChipRow(
-                selectedPeriod = uiState.selectedPeriod,
-                onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
-            )
+            // Same surface as the tabs above it. Two different greys stacked was the thing that
+            // made the header look like an accident rather than a block.
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                PeriodChipRow(
+                    selectedPeriod = uiState.selectedPeriod,
+                    onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                )
+            }
 
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 LazyColumn(
