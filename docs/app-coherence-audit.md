@@ -202,6 +202,10 @@ Fire nye filer:
 | `WorkoutPageBuilders.kt` | De fire rene funktioner (`buildTargetDisplay`, `adjustStrategyForBlock`, `buildPreviewSetInputs`, `calculateLoadSuggestion`). De rørte aldrig ViewModel'en — de var utestbare udelukkende på grund af deres adresse. | 30 |
 | `di/PageLoaderModule.kt` | `@Binds`, uscoped. | — |
 
+Loaderen selv fik 29 tests bagefter mod mockede repositories — begge faser, inkl. hviledage
+der ikke koster en eneste ekstra forespørgsel, legacy-strategirækker uden diskriminator, og
+at et gemt `CUSTOM`-preset overlever en Peak-uge (regel 24).
+
 `loadPageForDate` gik fra 309 til 79 linjer. Det der blev tilbage er generations-tælleren, jobbet
 per dato og eviction af de fire dato-nøglede sidestrukturer — ægte ViewModel-ansvar.
 Testene bruger `FakeWorkoutPageLoader`, som afleverer en færdigbygget side. **26 nye tests**
@@ -230,7 +234,7 @@ begrundelse skrevet ind, så en senere rettelse bliver et bevidst valg og ikke e
 #### Resten af listen
 
 De øvrige tre filer er urørte, og det var med vilje: rækkefølgen var udskil først, skriv så
-testene, og lad den første betale for sig før den næste røres. Den betalte 76 tests. Næste
+testene, og lad den første betale for sig før den næste røres. Den betalte 105 tests. Næste
 kandidat er `WorkoutSessionComponents.kt` (2.660), som er ren UI og derfor en anden slags
 opgave — den har ingen testgæld at indfri, kun læsbarhed.
 

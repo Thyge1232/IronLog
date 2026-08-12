@@ -220,15 +220,14 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
   exercise picker, undo safety net, plus page loading / set logging / finish-workout via
   `FakeWorkoutPageLoader` — see rule 27).
 - **The log screen's page pipeline** — `WorkoutPageBuilders` (the four pure functions),
-  `PageSupportCaches` (incl. the per-workout PR key and the client-id swap), and
+  `PageSupportCaches` (incl. the per-workout PR key and the client-id swap),
+  `DefaultWorkoutPageLoader` (both phases, against mocked repositories), and
   `WorkoutSessionPageTest` against a fake `WorkoutPageLoader`.
 - **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
   pure DAO delegation with no logic; tests would only assert that MockK works.
 - **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`; the
   substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
-  `FormGapCalculator`, all covered there), and `DefaultWorkoutPageLoader.load` itself —
-  the seam is tested from both sides, but the real implementation's two phases still want
-  their own test with mocked repositories.
+  `FormGapCalculator`, all covered there).
 
 26. **No unnecessary prose — in the app's copy, and in what you write back.** The settings
     screen shipped its first draft with a subtitle under every row: "What the timer starts at
