@@ -201,3 +201,50 @@ ikke" koster og er værd.
    knappen levende, forklar fejlen — frem for at deaktivere den.
 3. **Kolonnejusteringen i byggerens gitter** — målt til 0,55 dp. Se runde 9.
 4. **FAB'en dækker en dagsrække** — 104 dp er reserveret. Se runde 9.
+
+---
+
+# Runde 11 — det sidste åbne fund, og hvad det afslørede
+
+Spørgsmålet var "er alt implementeret?". Svaret krævede en gennemgang af hvert
+audit-dokument for fund markeret som ikke-rettede, ikke en hukommelsesbaseret ja.
+
+Det fandt **ét** ægte åbent punkt — `ui-audit-2.md` **#7**, skrevet som *"Ikke implementeret.
+Verificeret som et ægte problem"* og aldrig lukket. Det havde to halvdele:
+
+| Halvdel | Status ved gennemgangen |
+|---|---|
+| `DateStripItem` klipper ved 1,3× | **Lukket** af LX17 (`dateStripCellSize()` ganger med `fontScale`) |
+| Numpadens smalle kolonne: `DONE`/`NEXT`/trin-label uden `maxLines` eller autosize | **Stadig åben** |
+
+## PB7. Numpadens højre kolonne
+
+`weight(0.25f)` er cirka 74 dp brugbar bredde ved 360 dp. Kolonnen holder "DONE", "NEXT" og
+en trin-label bygget som `"+$contextStep"` — altså "+1.25" ved et fint increment — i
+`titleLarge` 22 sp fed, på en tast med **fast** højde. Det er nøjagtig den mekanik der klippede
+"APPLY STRATEGY" (P35): en ombrydning gør ikke tasten højere, den koster den anden linje.
+
+**Rettet** med samme opskrift, tredje gang: én linje, aldrig ombryd, krymp til 14 sp som gulv.
+Verificeret på enheden ved 1,3× — "NEXT", "DONE", "+2" og "−2" står alle hele.
+
+## PB6. Og verifikationen fandt noget værre lige ved siden af
+
+For at se numpad'en ved 1,3× skulle en dag foldes ud, og dermed kom byggerens datagitter på
+skærmen ved den skala for første gang:
+
+- overskrifterne brækkede **midt i ordet** til "Set/s" og "Rep/s" — samme brud som
+  `IndustrialStepper`s egen kommentar beskriver fra sin historie ("Rep / s", "Bac / kof / fs")
+- og **"137.5" blev til "137." over "5"**
+
+Det andet er ikke en afkortning. Et vægttal brudt over to linjer er et **andet tal**, og 137
+er en fuldt plausibel vægt. På den skærm hvor programmets tal defineres.
+
+Årsagen var fem flade dp-konstanter (`SetsColWidth` 30, `RepsColWidth` 30, `KgColWidth` 50,
+`RpeColWidth` 34, `TrailingMenuWidth` 38) delt mellem overskriftsrækken og datarækkerne.
+**Rettet** som LX17 rettede datostriben: gang med `fontScale`, med den oprindelige værdi som
+gulv så en mindre skriftstørrelse aldrig smalner kolonnerne.
+
+**Byttet er bevidst og er den rigtige vej rundt.** Ved 1,3× ellipsiserer øvelsesnavnene nu
+("Bench Pr…"), fordi navnekolonnen har `weight(1f)` og afgiver pladsen. Et afkortet navn kan
+udledes af rækkefølgen og resten af rækken; et afkortet tal kan ikke. Det er den samme
+prioritering LX16 traf for muskelstriben — dataene taber aldrig til etiketten.

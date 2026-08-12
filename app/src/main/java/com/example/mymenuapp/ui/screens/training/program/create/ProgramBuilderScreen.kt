@@ -129,6 +129,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.times
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -1405,11 +1407,44 @@ fun DayHeader(
     }
 }
 
-private val SetsColWidth = 30.dp
-private val RepsColWidth = 30.dp
-private val KgColWidth = 50.dp
-private val RpeColWidth = 34.dp
-private val TrailingMenuWidth = 38.dp
+/**
+ * PB6: the grid's five columns, scaled with the type scale.
+ *
+ * These were flat dp, and the grid is the densest thing in the app — four numeric columns and
+ * a menu inside one row. At font_scale 1.30 the 50dp Kg column could not hold "137.5", so it
+ * wrapped, and because the row is a fixed height the number came out as "137." above a lone
+ * "5". A weight broken across two lines is not a truncated weight; it is a DIFFERENT weight,
+ * and 137 is a plausible one. The headers went with it: "Sets" and "Reps" broke to "Set/s"
+ * and "Rep/s" — the same mid-word break `IndustrialStepper` documents from its own history
+ * ("Rep / s", "Bac / kof / fs").
+ *
+ * Same remedy as LX17 gave the date strip: multiply by `fontScale`, and floor at the original
+ * value so scaling type DOWN never narrows the columns below what they were designed for.
+ * The widths stay a single source for the header row and the data rows, which is why the two
+ * cannot drift apart while this is fixed.
+ */
+private val SetsColWidthBase = 30.dp
+private val RepsColWidthBase = 30.dp
+private val KgColWidthBase = 50.dp
+private val RpeColWidthBase = 34.dp
+private val TrailingMenuWidthBase = 38.dp
+
+private data class GridColumnWidths(
+    val sets: Dp, val reps: Dp, val kg: Dp, val rpe: Dp, val menu: Dp
+)
+
+@Composable
+private fun gridColumnWidths(): GridColumnWidths {
+    val scale = LocalDensity.current.fontScale
+    fun scaled(base: Dp) = (base * scale).coerceAtLeast(base)
+    return GridColumnWidths(
+        sets = scaled(SetsColWidthBase),
+        reps = scaled(RepsColWidthBase),
+        kg = scaled(KgColWidthBase),
+        rpe = scaled(RpeColWidthBase),
+        menu = scaled(TrailingMenuWidthBase)
+    )
+}
 
 @Composable
 fun TableHeader() {
@@ -1420,6 +1455,7 @@ fun TableHeader() {
             .padding(start = ScreenPadding, end = RowPaddingCompact),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val cols = gridColumnWidths()
         Text(
             "Exercise",
             modifier = Modifier.weight(1f),
@@ -1428,32 +1464,32 @@ fun TableHeader() {
         )
         Text(
             "Sets",
-            modifier = Modifier.width(SetsColWidth),
+            modifier = Modifier.width(cols.sets),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "Reps",
-            modifier = Modifier.width(RepsColWidth),
+            modifier = Modifier.width(cols.reps),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "Kg",
-            modifier = Modifier.width(KgColWidth),
+            modifier = Modifier.width(cols.kg),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             "RPE",
-            modifier = Modifier.width(RpeColWidth),
+            modifier = Modifier.width(cols.rpe),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
-        Spacer(modifier = Modifier.width(TrailingMenuWidth))
+        Spacer(modifier = Modifier.width(cols.menu))
     }
 }
 
@@ -1524,6 +1560,9 @@ fun ExerciseGridRow(
         ProgressionPreset.CUSTOM -> "Custom"
     }
 
+    // PB6: same widths the header row reads, so the two cannot drift apart.
+    val cols = gridColumnWidths()
+
     IronLogRow(
         emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,
         startPadding = ScreenPadding,
@@ -1535,7 +1574,7 @@ fun ExerciseGridRow(
             GridCell(
                 value = slot.sets,
                 isFocused = isFocused && focusField == SlotField.SETS,
-                modifier = Modifier.width(SetsColWidth),
+                modifier = Modifier.width(cols.sets),
                 onClick = {
                     if (setsOwnedByStrategy) showSetsInfo = true else onCellTap(SlotField.SETS)
                 },
@@ -1546,7 +1585,7 @@ fun ExerciseGridRow(
             GridCell(
                 value = slot.reps,
                 isFocused = isFocused && focusField == SlotField.REPS,
-                modifier = Modifier.width(RepsColWidth),
+                modifier = Modifier.width(cols.reps),
                 onClick = { onCellTap(SlotField.REPS) },
                 onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
             Spacer(Modifier.width(4.dp))
@@ -1554,7 +1593,7 @@ fun ExerciseGridRow(
             GridCell(
                 value = slot.weight.ifEmpty { "Auto" },
                 isFocused = isFocused && focusField == SlotField.WEIGHT,
-                modifier = Modifier.width(KgColWidth),
+                modifier = Modifier.width(cols.kg),
                 onClick = { onCellTap(SlotField.WEIGHT) },
                 placeholderStyle = slot.weight.isEmpty(),
                 onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) })
@@ -1562,12 +1601,12 @@ fun ExerciseGridRow(
             GridCell(
                 value = slot.rpe,
                 isFocused = isFocused && focusField == SlotField.RPE,
-                modifier = Modifier.width(RpeColWidth),
+                modifier = Modifier.width(cols.rpe),
                 onClick = { onCellTap(SlotField.RPE) },
                 dimmed = dimRpe,
                 onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) })
 
-            Box(Modifier.width(TrailingMenuWidth), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(cols.menu), contentAlignment = Alignment.Center) {
                 if (!slot.notes.isNullOrBlank()) {
                     Icon(
                         imageVector = Icons.Default.EditNote,

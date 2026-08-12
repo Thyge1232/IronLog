@@ -22,6 +22,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -255,11 +258,27 @@ private fun NumpadButton(
         tonalElevation = 2.dp
     ) {
         Box(contentAlignment = Alignment.Center) {
+            // ui-audit-2 #7, the half that was verified and never implemented: the right-hand
+            // column is weight(0.25f) — roughly 74dp of usable width at 360dp — and it holds
+            // "DONE", "NEXT" and a step label built as "+$contextStep", which is "+1.25" at a
+            // fine increment. At titleLarge (22sp) Bold that is already tight at 1.0x, and the
+            // key's height is FIXED at PrimaryActionHeight, so a wrap does not make the key
+            // taller: it loses the second line. Exactly what P35 did to "APPLY STRATEGY".
+            //
+            // Same remedy, third time: one line, never wrap, shrink to a floor instead. 14sp
+            // keeps a digit legible at arm's length, which is the whole point of this pad.
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = colors.content
+                color = colors.content,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Visible,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 14.sp,
+                    maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+                )
             )
         }
     }
