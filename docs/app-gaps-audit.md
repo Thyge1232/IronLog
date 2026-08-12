@@ -436,7 +436,7 @@ ingenting, så det er kosmetik. Ikke ryddet — databasen røres ikke for kosmet
 
 ---
 
-## B9. Analytics skal deles i to faner efter scope — PLAN, ikke bygget
+## B9. Analytics delt i to faner efter scope — BYGGET, med rester
 
 Ejerens forslag, 2026-08-12, og det er en bedre inddeling end den jeg foreslog først.
 
@@ -478,6 +478,63 @@ passer på koden som den står. **Der er ingen fejl at rette** — kun en skærm
 - AI-eksporten bliver hvor den er. Ejeren bruger den ugentligt, men den er en *handling*, ikke en
   visning, og en fane man swiper forbi ved et uheld og lander i en konfigurationsskærm føles
   forkert. Udskudt, ikke afvist.
+
+### Bygget 2026-08-12
+
+`PrimaryTabRow` over en `HorizontalPager`, to faner: **Exercise** og **Whole Body**.
+Øvelsesvælgeren flyttet fra den pinnede header ind på Exercise-fanen. Rækkefølgen er
+topbar → faner → periodechips → pager.
+
+Faner **over** periodechippene, efter ejerens indvending, og den var stærkere end min
+oprindelige placering: en fane er navigation, en periode er et filter inde i den, så filteret
+kan ikke stå over det det filtrerer. Pointen jeg forsvarede — at perioden gælder begge faner —
+overlever alligevel og bedre: chippene ligger uden for pageren og flytter sig derfor synligt
+ikke når fanerne gør. Adfærd siger det stærkere end placering gjorde.
+Fanernes labels er `titleSmall` + `Bold`; de var lettere end de chips de stod over.
+
+**Ikke verificeret på skærmen.** `installDebug` lykkedes, men telefonen var låst da jeg ville
+tage et screenshot, og `KEYCODE_WAKEUP` åbner ikke en låseskærm — at swipe blindt forbi den
+lander på hvad der nu ligger bagved, og her er det en live træningslog. To layout-ændringer i
+træk er lagt ud uden at nogen har set dem.
+
+### Rester, i den rækkefølge jeg ville tage dem
+
+**1. "Whole Body" står tre gange på den fane.**
+
+```
+Fanen:      Whole Body
+Overskrift: WHOLE BODY · ROTATION DAY 3/8
+Kortet:     Whole-Body Balance
+```
+
+Overskriften bærer også rotationsvinduet, og *det* er ikke overflødigt — det siger hvilket
+vindue tallene under gælder. Så: behold `ROTATION DAY 3/8`, drop `WHOLE BODY`, og trim kortets
+titel til `Balance`. Fanen siger scopet én gang; de to andre siger hvad de hver især viser.
+
+**2. To kort fra post-session-skærmen til Whole Body.**
+
+Ejerens forslag. Værd at være selektiv med: post-session svarer på *"hvordan gik den session"* —
+et øjeblik. Whole Body svarer på *"hvordan går træningen"* — en tendens. Nogle tal oversætter,
+andre gør ikke. `AnalyticsKpiData` har i forvejen `workoutCount`, `volumeChangePercent`,
+`oneRMChangeKg` og `fatiguePercent`, så meget er allerede dækket.
+
+| Hent | Hvorfor |
+|---|---|
+| **RPE-efterlevelse over tid** | Det ene tal der siger om du træner med den intensitet du planlagde. Én dårlig dag betyder intet; seks uger på 60 % betyder noget. Findes kun i AI-eksporten i dag. Og populationen blev netop ændret i B7, så udførte back-offs tæller med |
+| **Frekvens og hviledage** | AI-eksporten har en hel `TRAINING FREQUENCY & REST DAYS`-sektion (4,0 sessioner/uge, 2,6 hviledage). Analytics viser den slet ikke. Hele kroppen, en tendens, et hul |
+
+| Lad ligge | Hvorfor |
+|---|---|
+| Tonnage i kg | Dublerer `VolumeCard`. To kort der svarer "hvor meget har jeg lavet" i hver sin enhed er regel 12's fælde i UI-form |
+| Top-lift delta, PR-optælling | Hører til én session. Som tendens er `topLiftName` meningsløs, og PR'er har `RecentPrsCard` |
+| Varighed | Grænsetilfælde. Siger mere om dit liv end om din træning — en travl uge giver kortere sessioner uden at noget er galt |
+
+De to bringer Whole Body fra tre kort til fem, jævnbyrdigt med Exercise, uden at flytte
+`RecentPrsCard`. Det løser den ubalance ejeren selv pegede på.
+
+**3. B6 — sessionslisten under `StrengthCard`.** Se B6. Åbent valg: følger listen periodevælgeren
+eller viser den hele historikken? Jeg hælder til perioden, så kortet kan læses som "tallene bag
+grafen ovenfor" — samme vindue, ellers hænger de to ikke sammen.
 
 Som sidegevinst bliver AC5's fjerde store fil tractabel: tre sidefiler frem for 2.242 linjer — og
 med en grund ud over oprydning, hvilket AC5 udtrykkeligt krævede.
