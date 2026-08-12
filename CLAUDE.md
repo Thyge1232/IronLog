@@ -291,6 +291,21 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
     with a `finally` that restores it, and assert the comma form is absent. See
     `AiReportEngineTest`.
 
+29. **`formatWeight` is for a weight that came out of the database, not for one you computed.**
+    It ends in `v.toString()`, which is exact and correct for a `Double` read from a column —
+    112.5 prints "112.5". Hand it anything that has been through a `Float` and it prints the
+    float's binary expansion instead: `147.56227f.toDouble()` is `147.56227111816406`, and every
+    digit of that reached the screen. It shipped in the analytics session list as
+    "147.5622711181 6406", wrapping over three lines in a 60dp column so each row was three rows
+    tall — which is how it was noticed at all.
+
+    The hazard is structural, not a slip: chart and domain types here carry `Float`
+    (`Session1RMPoint.raw1RM`, `topWeight`, everything Vico plots) while the DB and the log carry
+    `Double`, so the widening happens at exactly the boundary where a number goes to the screen.
+    Round to the precision the thing actually has before formatting — two decimals for a loaded
+    bar, one for an estimate — or use a formatter that specifies its own. `formatWeight` was left
+    alone on purpose: its contract is right for its other callers.
+
 ## Working practices
 
 Each of these cost real rework in the 2026-08-07 analytics session (see

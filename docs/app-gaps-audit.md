@@ -5,8 +5,11 @@ stiller et andet spørgsmål. Den første kiggede på om appen **hænger sammen*
 tabeller, en fane der ikke hørte til. Den kiggede ikke systematisk efter om tingene **virker som
 tilsigtet**, og den kiggede slet ikke på hvad der sker når noget går galt.
 
-Fundet 2026-08-12, efter AC5. Intet er rettet. Rækkefølgen er efter konsekvens, ikke efter
-hvor let de er.
+Fundet 2026-08-12, efter AC5. Rækkefølgen er efter konsekvens, ikke efter hvor let de er.
+
+**Status ved dagens slutning: B1 til B11 er lukket.** To ting står tilbage, begge bevidst og ingen
+af dem en mangel: dialogens sprog i B11 (en platformskomponent der følger enheden), og B8's
+SQL-view, som er en forbedring der koster en migration på netop denne database.
 
 ---
 
@@ -54,7 +57,7 @@ begge steder. Det er latent, ikke i stykker.
 
 ---
 
-## B2. Der er ingen synlig sikkerhedsnet omkring to års træningshistorik — DELVIST LØST
+## B2. Der er ingen synlig sikkerhedsnet omkring to års træningshistorik — LUKKET 2026-08-12
 
 Målt, ikke gættet:
 
@@ -120,7 +123,7 @@ en forældreløs import. Ingen adfærd ændret — de blev aldrig kaldt.
 
 ---
 
-## B4. Fejlhåndtering der ikke siger noget — DELVIST LØST
+## B4. Fejlhåndtering der ikke siger noget — LØST 2026-08-12
 
 Talt i `ui/`:
 
@@ -271,7 +274,7 @@ Rettet med en `plural()`-hjælper frem for tre håndskrevne if'er. Tre steder br
 hviledagene og "too few to call a trend". Et dokument der er sjusket med det der kan efterprøves,
 inviterer til tvivl om det der ikke kan.
 
-### B5-3. REGRESS er en hård tærskel på et meget lille datagrundlag
+### B5-3. REGRESS er en hård tærskel på et meget lille datagrundlag — LØST 2026-08-12
 
 ```
 - 45° Leg Press · Gym80: 476.2 → 463.5kg ↓ REGRESS (-12.7kg, -2.7%) [mean of first 2 vs last 2 of 4 sessions]
@@ -298,7 +301,7 @@ mod ±3,54 % ville være et dokument der modsiger sig selv, og det er en test de
 
 ---
 
-## B6. Én øvelses fulde historik kan ikke slås op — placeret, se B9
+## B6. Én øvelses fulde historik kan ikke slås op — BYGGET 2026-08-12, se B9
 
 Log-kortet viser **kun sidste session** for en øvelse (`WorkoutSessionComponents.kt:288`), og
 `getExercisesHistory` henter tilsvarende afgrænset. Analytics kan vælge en enkelt øvelse og tegne
@@ -462,7 +465,7 @@ ingenting, så det er kosmetik. Ikke ryddet — databasen røres ikke for kosmet
 
 ---
 
-## B9. Analytics delt i to faner efter scope — BYGGET, med rester
+## B9. Analytics delt i to faner efter scope — BYGGET 2026-08-12, ingen rester
 
 Ejerens forslag, 2026-08-12, og det er en bedre inddeling end den jeg foreslog først.
 
@@ -759,7 +762,7 @@ den på.** Særligt når svaret afhænger af hvad der sker *nedstrøms* for et `
 
 ---
 
-## B11. En datovælger der er bygget færdig og ikke kan nås — ÅBEN
+## B11. En datovælger der er bygget færdig og ikke kan nås — LØST 2026-08-12
 
 `WorkoutCalendarScreen.kt:342`. Hele `DatePickerDialog` findes: bekræft-knap, afvis-knap, og
 udregningen der oversætter den valgte dato til en pagerside
