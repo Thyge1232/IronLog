@@ -436,14 +436,25 @@ tokens an agent has to emit or match verbatim — `Gemt i: <filsti>`, `FIX [id]`
 
 ### Roller
 
-- reviewer (UX-auditor): ENESTE agent der må åbne docs/screenshots/.
+- reviewer (UX-auditor): ENESTE agent der henter screenshots fra enheden.
   Diagnostiserer og specificerer – skriver ALDRIG kode.
-  Skriver HANDOFF til docs/handoff.md OG evidenskravene til
-  docs/review-evidence.md.
-- builder (implementeringsagent): arbejder "blindt" ud fra docs/handoff.md
-  og verbal feedback. Må IKKE læse docs/screenshots/. Må IKKE skrive
-  docs/review-evidence.md. Skriver kode og bekræfter altid med
-  "Gemt i: <filsti>".
+  Skriver HANDOFF til docs/<skærmnavn>/handoffs/ OG evidenskravene til
+  docs/<skærmnavn>/review-evidence.md.
+- builder (implementeringsagent): implementerer ud fra handoff-filen. Må
+  LÆSE screenshots og UI-dumps som sekundær kontekst, men aldrig hente nye
+  og aldrig ændre dem. Må IKKE skrive review-evidence.md. Skriver kode og
+  bekræfter altid med "Gemt i: <filsti>".
+
+  Builderen arbejdede tidligere "blindt", og kontrollen var at en
+  builder-rapport med visuelle detaljer der ikke stod i handoffen beviste
+  at reglen var brudt. Den kontrol blev opgivet 2026-08-12, fordi den ikke
+  eksisterede i praksis: under Claude Code kører begge roller i SAMME
+  session, så revieweren har allerede billederne i kontekst når builderen
+  begynder. En regel der kun kan overholdes ved at modellen glemmer noget
+  den lige har set, er ikke en regel. Prisen er reel og skal kendes:
+  handoffen er ikke længere tvunget til at være komplet uden billeder, så
+  en spec med huller kan nu se ud til at virke. Revieweren skal skrive som
+  om læseren er blind, selv om læseren ikke er det.
 - qa (regressions-agent): læser diff + kode + før/efter-screenshots, og
   kører et reelt build mod koden hvor det er muligt (ikke kun statisk
   læsning). Skriver ALDRIG kode. Rapporterer kun; builder retter via
@@ -451,23 +462,46 @@ tokens an agent has to emit or match verbatim — `Gemt i: <filsti>`, `FIX [id]`
 
 ### Fil-konventioner
 
-- docs/screenshots/<skærm>-<state>-foer.png og -efter-<fase>.png
-- docs/handoff.md = autoritativ UX-spec, ALTID den nuværende/levende
-  version (reviewer skriver, builder og qa læser)
-- docs/handoff-history/handoff-v<n>.md = snapshot af tidligere
-  handoff.md-versioner, taget af reviewer lige før hver overskrivning
-  (n = løbenummer). Kun til audit/historik – ingen agent læser herfra
-  som aktiv spec.
-- docs/review-evidence.md = hvilke screenshots der kræves efter
-  implementering. **Reviewer ejer filen.** Builder må læse den, aldrig
-  skrive den – en implementeringsagent der definerer sit eget acceptbevis
-  er ikke et kontrolled.
+**Stien udledes af SKÆRMEN, aldrig af agenten.** Alt om én skærm – handoff,
+evidens, dumps, screenshots, logs – ligger i `docs/<skærmnavn>/`, hvor
+`<skærmnavn>` er lowercase kebab-case: `analytics`, `logging`,
+`program-builder`, `program-list`. En agent der lægger sit arbejde i en mappe
+opkaldt efter sig selv, splitter én skærms historik over lige så mange mapper
+som der er roller, og den næste agent finder kun sin egen tredjedel.
+
+Under `docs/<skærmnavn>/`:
+
+- `handoffs/<skærmnavn>-handoff.md` = autoritativ UX-spec, ALTID den
+  nuværende/levende version (reviewer skriver, builder og qa læser). Øverst
+  står `<!-- version: N -->`.
+- `handoffs/history/<skærmnavn>-handoff-v<n>.md` = snapshot af tidligere
+  versioner, taget af reviewer lige før hver overskrivning. Kun til
+  audit/historik – ingen agent læser herfra som aktiv spec.
+- `screenshots/<skærm>-<tilstand>-foer.png` og `-efter-<fase>.png` = ét
+  billede pr. tilstand, navngivet. Ikke ét `live_device.png` der overskrives:
+  en skærm med faner og scroll er flere tilstande, og en handoff der skal
+  kunne læses igen om en måned har brug for dem alle ved navn.
+- `dump-<tilstand>.xml` = UI-hierarki, ét pr. tilstand, samme navngivning.
+- `review-evidence.md` = hvilke screenshots der kræves efter implementering.
+  **Reviewer ejer filen.** Builder må læse den, aldrig skrive den – en
+  implementeringsagent der definerer sit eget acceptbevis er ikke en kontrol.
+- `implementation_log.md` og `owner_decisions.md` = builderens. Én post pr.
+  behandlet ID, også for dem der fravælges.
+
+Uden for skærmmapperne:
+
 - docs/baseline.md = antal unit-tests og andre tal agenter skal kunne slå
   op frem for at huske. Opdateres af den agent der ændrer tallet.
 
+To skærme fulgte 2026-08-12 stadig en ældre form (`docs/screens/program-builder/`,
+`docs/screens/program-list/`). De er den anden agents og blev ikke flyttet af den
+her grund alene: at flytte en anden agents committede filer er regel 18's hazard
+i en anden forklædning. Den der ejer dem, flytter dem.
+
 ### Loop (maks. 3 runder)
 
-1. reviewer: ANALYSÉR screenshot -> HANDOFF gemmes i docs/handoff.md
+1. reviewer: hent AL evidens i én runde -> ANALYSÉR -> HANDOFF gemmes i
+   docs/<skærmnavn>/handoffs/
 2. builder: PLAN -> BRUGEREN GODKENDER -> IMPLEMENT ("Gemt i:"-bekræftelse)
 3. qa: QA på diff + før/efter-screenshots
 4. reviewer: REVIEW på nyt efter-screenshot -> nummereret forskelsliste
@@ -485,7 +519,7 @@ Hver agent starter uden samtalens kontekst. Alt der kun er sagt, findes
 ikke.
 
 - **Intet parkeres mundtligt.** Et ID, en udsættelse, en afgørelse eller en
-  ændret prioritet skrives til docs/handoff.md i samme tur den træffes.
+  ændret prioritet skrives til skærmens handoff-fil i samme tur den træffes.
   Et parkeret ID uden disk-spor eksisterer ikke for den næste agent.
 - **Tal slås op, ikke huskes.** Test-baselines og lignende læses fra
   docs/baseline.md eller tælles i kilden. En agent der får et tal udleveret
@@ -508,7 +542,7 @@ ikke.
 
 ### Evidens
 
-- Reviewer angiver i docs/review-evidence.md de EKSAKTE filnavne der kræves,
+- Reviewer angiver i docs/<skærmnavn>/review-evidence.md de EKSAKTE filnavne der kræves,
   efter navnekonventionen ovenfor.
 - Orchestrator tjekker at hver fil findes FØR qa køres. Mangler en, hentes
   den først – en runde der lukker med CANNOT VERIFY er ikke lukket.
@@ -521,9 +555,20 @@ ikke.
 **Nothing enforces the role boundaries.** The pipeline was originally built for OpenCode,
 whose path-based `permission:` rules kept an agent out of a directory at the harness level.
 Claude Code's `tools:` frontmatter controls which *tools* an agent has, not which paths it
-may touch. So "builder must not read `docs/screenshots/`" is an instruction in the agent's
-own prompt and nothing more. A builder report citing visual detail absent from the handoff
-means the rule was broken: discard it and rerun the step.
+may touch. Every boundary in this section is therefore an instruction in a prompt and
+nothing more.
+
+The blind-builder rule was the one that depended on enforcement, and it is gone (see
+"Roller"). What survives without it is the part that never needed a harness: **the reviewer
+does not write code, and the builder does not write `review-evidence.md`.** Those hold
+because they are about who produces which artefact, not about who avoids reading which
+file — and an artefact in the wrong hand is visible in the diff.
+
+The remaining exposure is worth naming: with both roles in one session, the builder can
+silently paper over a gap in the spec using something only the screenshot said. It happened
+on 2026-08-12 and is written up in `docs/analytics/owner_decisions.md`. The mitigation is
+the log — a builder that records "the handoff did not say X, I read it off the capture"
+leaves the spec's hole visible instead of closing it invisibly.
 
 Agents, commands and skills are registered at **session start**. Adding, deleting or
 restoring these files mid-session may not re-register them; assume a restart is needed.

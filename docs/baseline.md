@@ -1,0 +1,87 @@
+# Baseline
+
+Tal som agenter skal kunne slå op frem for at huske. Opdateres af den agent
+der ændrer tallet, i samme commit som ændringen.
+
+Baggrund: gennem én arbejdsdag blev test-antallet videregivet mundtligt som
+262, 282, 292 og 302 — alle forkerte på det tidspunkt de blev brugt. Tallet
+levede i beskeder i stedet for i en fil, og hver agent arvede den forrige
+agents forældede version. To agenter opdagede selv afvigelsen ved at tælle i
+kilden; det er den adfærd der forventes.
+
+## Unit-tests
+
+| Dato | Antal | Kommando | Ændret af |
+|---|---|---|---|
+| 2026-08-07 | 316 | `./gradlew testDebugUnitTest` | UX-pipeline, Trin B (`61a828d`) — +5 i `TrainingProgramListViewModelTest` |
+| 2026-08-08 | 370 | `./gradlew testDebugUnitTest` | Volumen-sessionen — back-off-optælling, blok-multiplikatorer, hovedløft-prædikat |
+| 2026-08-09 | 375 | `./gradlew testDebugUnitTest` | Post-session-audit — RPE-population, back-off-RPE, varighed |
+| 2026-08-09 | 379 | `./gradlew testDebugUnitTest` | Semantiske farveroller — SignalRole + signalRoleForDelta |
+| 2026-08-09 | 380 | `./gradlew testDebugUnitTest` | Error states — retry-identitet i program builderen |
+| 2026-08-10 | 392 | `./gradlew testDebugUnitTest` | Strategi-bevidst progression — styrende sæt, umålt RPE, foreskrevet vægt, én fejl-tærskel |
+| 2026-08-10 | 402 | `./gradlew testDebugUnitTest` | `AxisScale` — y-akse-step udtrukket fra `AnalyticsScreen` så det kan testes |
+| 2026-08-10 | 405 | `./gradlew testDebugUnitTest` | Autosave i program builderen — kladde-flaget, eksisterende program, fortryd der skriver |
+| 2026-08-10 | 414 | `./gradlew testDebugUnitTest` | AI-export — brand i øvelsesnavnet, forældede øvelser ude af trends |
+| 2026-08-10 | 419 | `./gradlew testDebugUnitTest` | AI-export audit A1-A5 — ét target-map, multiplier i blok-linjen, eksport-vindue, fire sessioner før en dom |
+| 2026-08-10 | 420 | `./gradlew testDebugUnitTest` | Blok-multiplikatoren trykkes med to decimaler — 1,05 læste "1.0" i en rigtig udskrift |
+| 2026-08-10 | 422 | `./gradlew testDebugUnitTest` | AI-exporten skæres på rotationer i stedet for kalenderuger |
+| 2026-08-10 | 425 | `./gradlew testDebugUnitTest` | NEXT SESSION — exporten fik sin første fremadrettede sektion |
+| 2026-08-10 | 427 | `./gradlew testDebugUnitTest` | En færdig session påstår ikke længere et back-off-antal sættene kan modsige |
+| 2026-08-10 | 433 | `./gradlew testDebugUnitTest` | Preset'et slås op ét sted — den gemte kolonne før udledning, så det viste og det dømte target er samme tal |
+| 2026-08-10 | 437 | `./gradlew testDebugUnitTest` | Post-session runde 2 — varighed mod forrige session på samme programdag; ingen sammenligning er ikke et nul |
+| 2026-08-10 | 440 | `./gradlew testDebugUnitTest` | Et logget sæt får samme tidsstempel i hukommelsen som i rækken — R10, varigheden blev afkortet ved sidste sideindlæsning |
+| 2026-08-10 | 445 | `./gradlew testDebugUnitTest` | En mislykket session kan ikke længere hæve målet til den vægt der blev fejlet på — HOLD og REGRESS ankrer begge i foreskrivningen |
+| 2026-08-11 | 455 | `./gradlew testDebugUnitTest` | Coach's Corner dømmer af de tal den viser — ét reading, trigger-navngivet ordlyd, og et målt tegnbudget på statusstrimlen |
+| 2026-08-11 | 457 | `./gradlew testDebugUnitTest` | Prosabudget på verdict-boksen: længste gren 172 → 99 tegn, spredningen 126 → 42 |
+| 2026-08-11 | 464 | `./gradlew testDebugUnitTest` | LX1 — `firstIncompleteTarget`: markøren frøes nu ved sideindlæsning i stedet for kun efter en toggle |
+| 2026-08-11 | 470 | `./gradlew testDebugUnitTest` | LX10 — `stillOpenOn`: frøet drives af gyldighed, så et af-tik ikke fjerner markøren for resten af sessionen |
+| 2026-08-12 | 480 | `./gradlew testDebugUnitTest` | AC8 — `withZeroIdsNormalized`: én test per relation der kan bære en id-0-reference, plus de tre "lad være"-tilfælde |
+| 2026-08-12 | 489 | `./gradlew testDebugUnitTest` | AC3/AC4 — `computeEffectiveTarget` udtrukket fra `WorkoutSessionViewModel` så Settings og loggen deler ét tal |
+| 2026-08-12 | 491 | `./gradlew testDebugUnitTest` | AC9 — stangvægtens tests erstattet af hviletid (inkl. clamp) og timer-lydens skrivevej |
+| 2026-08-12 | 507 | `./gradlew testDebugUnitTest` | AC6 — `PrCalculator`: rekord-udvælgelse, uafgjort er ikke en rekord, og én session sætter højst én |
+| 2026-08-12 | 510 | `./gradlew testDebugUnitTest` | AC6 — kropsvægt: ingen aflæsning giver intet multiplum frem for 1,0 |
+| 2026-08-12 | 586 | `./gradlew testDebugUnitTest` | AC5 — `WorkoutPageLoader` udskilt: 30 på sidebyggerne, 20 på cachene, 26 på sideindlæsning/sætlogning/afslut-workout |
+| 2026-08-12 | 615 | `./gradlew testDebugUnitTest` | AC5 — `DefaultWorkoutPageLoader` selv: begge faser mod mockede repositories, inkl. legacy-strategirækker og preset over blok |
+| 2026-08-12 | 617 | `./gradlew testDebugUnitTest` | B1 — kropsvægtens talsystem i AI-eksporten, målt under `Locale` da-DK så testen faktisk kan fejle |
+| 2026-08-12 | 620 | `./gradlew testDebugUnitTest` | B7 — et udført back-off er et hard set; preview-rækken er stadig ikke |
+| 2026-08-12 | 621 | `./gradlew testDebugUnitTest` | B4 — `saveMuscleGroupTargets` udsender nu på `_dbSyncError` i stedet for at fejle tavst |
+| 2026-08-12 | 652 | `./gradlew testDebugUnitTest` | B9 — `TrainingFrequencyCalculator` (10), `RpeAdherenceCalculator` (13), sessionslisten bag styrkekurven (5), AI-eksportens RPE-population og back-off-target (3) |
+| 2026-08-12 | 658 | `./gradlew testDebugUnitTest` | B5-3 — plateau-båndet skalerer med 1/√n og har et gulv; B5-2 — `plural()` |
+| 2026-08-12 | **660** | `./gradlew testDebugUnitTest` | A11 — `PrCalculator.recent` viser gældende rekord pr. løft: to nye tests for dedupe og for at cap'en tæller løft, og `recent caps the list` skrevet om fordi den testede den nu forkerte adfærd |
+
+Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
+overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens
+sandheden var 370. Dubletten er nu fjernet fra CLAUDE.md — tallet står kun her.
+
+Filen blev slettet i `6989c40` sammen med resten af `docs/`-træet og gendannet
+2026-08-12 fra `6989c40^`. Det var ikke oprydningen der var forkert, men at
+CLAUDE.md og begge UX-skills stadig peger hertil for tallet: en regel der
+henviser til en fil der ikke findes, er en regel der bliver ignoreret. Slettes
+den igen, skal henvisningerne fjernes i samme commit.
+
+Tallet tælles i `app/build/test-results/testDebugUnitTest/*.xml`, ikke i
+Gradles konsol-output — en UP-TO-DATE kørsel udskriver intet og beviser
+ingenting. Tving en reel kørsel med `--rerun` eller `cleanTestDebugUnitTest`
+hvis du skal bruge tallet som evidens.
+
+## Skema
+
+| | |
+|---|---|
+| Room-version i `AppDatabase` | **39** |
+| Telefonens `user_version` pr. 2026-08-07 | **36** |
+
+`MIGRATION_36_37` (AC1) dropper `note`, `painLevel` og `painLocation` fra `set_inputs` ved
+at bygge tabellen om. `MIGRATION_37_38` (AC2) dropper `rpe_trend`, `deload_suggestions` og
+`deload_modifiers` helt. `MIGRATION_38_39` (AC6) tilføjer `planned_workouts.bodyweightKg` —
+nullable uden default, så to års tavshed ikke bliver til to år hvor du vejede nul.
+
+Installerer du en build hvis skema er ÆLDRE end telefonens, nægter Room at
+åbne databasen og appen crasher ved start. Der er ingen
+`fallbackToDestructiveMigration` i projektet, så data går ikke tabt — men
+appen starter ikke. Læs telefonens version med:
+
+```
+adb shell run-as com.example.ironlog od -A d -t u1 -j 60 -N 4 \
+  databases/ironlog_database.db
+```
