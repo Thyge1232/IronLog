@@ -2111,6 +2111,12 @@ class WorkoutSessionViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Set undo failed", e)
+                // The worst of the five delete paths to leave silent. The lifter pressed UNDO,
+                // which is a promise; the reload that follows shows the set still gone, which
+                // looks exactly like the button not registering. There is no second undo — the
+                // payload was consumed at the top of this function — so without this line the set
+                // is gone for good and nothing ever said so.
+                _dbSyncError.tryEmit("Undo failed — the set is still deleted")
                 invalidateCache(payload.date)
             }
         }
@@ -2224,6 +2230,11 @@ class WorkoutSessionViewModel @Inject constructor(
                     _muscleVolumeTrigger.tryEmit(Unit)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error deleting set from DB, rolling back", e)
+                    // invalidateCache alone does put the row back on screen, which is why this was
+                    // filed as "weaker feedback, not silence". But a row reappearing on its own is
+                    // indistinguishable from a mis-tap, and the lifter's next move is to delete it
+                    // again — into the same failure. Say which of the two happened.
+                    _dbSyncError.tryEmit("Set not deleted — try again")
                     invalidateCache(date)
                 }
             }
@@ -2806,7 +2817,13 @@ class WorkoutSessionViewModel @Inject constructor(
             try {
                 loggingRepository.deleteWorkoutCascade(workoutId)
             } catch (e: Exception) {
-                Log.e(TAG, "Delete workout failed", e); invalidateCache(date)
+                Log.e(TAG, "Delete workout failed", e)
+                // The largest destructive action in the app, and the reload puts an entire
+                // session back on screen with nothing to explain it. That reads as the app having
+                // resurrected a workout by itself, which is a far more alarming thing to see than
+                // "it did not delete".
+                _dbSyncError.tryEmit("Session not deleted — try again")
+                invalidateCache(date)
             } finally {
                 _state.update { it.copy(isDeletingWorkout = false) }
                 _weekSessionsRefresh.update { it + 1 }   // #9 undo-paritet
@@ -2906,6 +2923,15 @@ class WorkoutSessionViewModel @Inject constructor(
                 throw e  // ✅ Undo annullerede — stop uden fejl
             } catch (e: Exception) {
                 Log.e("IronLog", "Error deleting exercise", e)
+                // Neither of these ran: invalidateCache sits after the delete inside the try, so
+                // on failure the screen kept the row hidden and the undo snackbar up while the
+                // exercise was still in the database. The state and the data disagreed until the
+                // next page load happened to correct it.
+                _dbSyncError.tryEmit("Exercise not deleted — try again")
+                _state.update {
+                    it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
+                }
+                invalidateCache(date)
             }
         }
     }
@@ -2924,6 +2950,15 @@ class WorkoutSessionViewModel @Inject constructor(
                 _muscleVolumeTrigger.tryEmit(Unit)
             } catch (e: Exception) {
                 Log.e("IronLog", "Error restoring exercise", e)
+                // Same shape as undoSetDelete, and the same promise broken. The state clear also
+                // sits inside the try, so a failed restore left the undo snackbar on screen
+                // offering a second press that would do nothing — the exercise is soft-deleted and
+                // stays that way. Clear the offer, say what happened, reload from the truth.
+                _dbSyncError.tryEmit("Undo failed — the exercise is still deleted")
+                _state.update {
+                    it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
+                }
+                invalidateCache(date)
             }
         }
     }
