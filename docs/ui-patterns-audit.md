@@ -966,3 +966,29 @@ grep-resultat ikke holdt til at blive læst — og første gang fejlen var min e
 frem for en fejllæsning af eksisterende kode. Mønsteret er nu så konsistent at det fortjener
 at stå som regel: *et kaldsted der ligner et rå Compose-kald kan være en husets komponent
 med defaults; slå komponenten op før du kalder dens kaldsted mangelfuldt.*
+
+---
+
+## P35 — regression fra min egen knap-ændring (rapporteret fra telefonen, 2026-08-12)
+
+Ejeren: *"Custom progression sheets knap 'apply strategy' er skåret i bunden.. som om
+teksten ikke kan være på knappen"*.
+
+Den kunne den heller ikke. `IronLogPrimaryButton`s tekst-overload — som jeg indførte samme dag
+— versaliserer labelen OG lægger 0,5 sp bogstavafstand på. "Apply Strategy" → "APPLY STRATEGY"
+med tracking er bredere end den plads en `weight(1f)`-knap har i en to-knaps-footer. Teksten
+ombrød til to linjer, og fordi knappen har FAST højde (`SecondaryActionHeight`, 48 dp) blev
+anden linje klippet i stedet for at gøre knappen højere.
+
+Det er værd at notere hvorfor det ikke blev fanget: knappen blev enhedsverificeret samme dag,
+men på de kaldsteder jeg kunne nå uden at skrive i ejerens data — DONE, ADD 1 EXERCISE, PLAN
+WORKOUT. Alle korte. Den længste label i appen sad bag to niveauer af programbyggeren.
+
+**Rettet i komponenten, ikke på kaldstedet.** Presset kommer fra overloadens egne valg
+(versalisering + tracking), så det er overloadens ansvar at absorbere det; ellers skal hvert
+kaldsted kende sin egen labels renderede bredde. Samme opskrift som bundnavigationens
+labels, der ramte det samme først: `maxLines = 1`, `softWrap = false`,
+`overflow = Visible`, `autoSize = TextAutoSize.StepBased(11.sp .. labelLarge)`. En for lang
+label krymper nu i stedet for at ombryde, med 11 sp som gulv.
+
+Verificeret på enheden i selve arket: "APPLY STRATEGY" står på én linje ved siden af CANCEL.

@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,11 +125,28 @@ internal fun IronLogPrimaryButton(
             )
             Spacer(Modifier.width(8.dp))
         }
+        // Never wrap, shrink instead. A button has a fixed height, so a label that wraps to a
+        // second line does not make the button taller — it gets its descenders clipped, which
+        // is what "APPLY STRATEGY" did on a weight(1f) half-width footer button. Reported from
+        // the phone as the text being cut off at the bottom.
+        //
+        // The uppercase and the 0.5sp tracking this overload adds are what pushed that
+        // particular label over the line, so the component that introduced the pressure is the
+        // right place to absorb it — otherwise every caller has to know how wide its own label
+        // renders. Same recipe as the bottom navigation's labels (IronLogScaffold), which hit
+        // this first: one line, allowed to overflow visibly, auto-sized down to a floor.
         Text(
             text = text.uppercase(Locale.ENGLISH),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp
+            letterSpacing = 0.5.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 11.sp,
+                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+            )
         )
     }
 }
