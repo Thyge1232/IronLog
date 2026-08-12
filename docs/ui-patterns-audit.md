@@ -709,3 +709,96 @@ manglede importen — fanget af compileren, rettet). Installeret på enheden.
 se virke. Telefonen stod låst da bygget landede, og en låst telefon driver jeg ikke.
 Prøven er: åbn øvelses-pickeren, skriv i søgefeltet, og se at "Add N Exercises" stadig er
 synlig over tastaturet.
+
+---
+
+# Runde 5 — de sidste ulæste lag (2026-08-12)
+
+Efter runde 4 var input, dividers, snackbars, ime, formatering og lokalitet dækket.
+Tilbage stod: **form-tokens, ikonskala, elevation, og tilgængelighed ud over
+`contentDescription`.** Læst i koden; elevation målt. Intet rettet.
+
+| # | Fund | Alvor |
+|---|---|---|
+| P24 | Appens egne klikbare ikoner har INGEN label — runde 4's "0 ikoner uden beskrivelse" var scope-betinget | **Tilgængelighed** |
+| P26 | Ark-footere bruger to forskellige elevationsmekanismer; den ene tonerer fladen blå | Konsistens |
+| P25 | Numpadens `⌫` er en rå glyf som eneste label | Tilgængelighed |
+| P27 | `RoundedCornerShape(6.dp)` 8 steder — en radius uden for skalaen 4/8/12 | Konsistens |
+| P28 | Otte forskellige ikonstørrelser uden dokumenteret skala | Kosmetik |
+
+## P24. De knapper skærmlæseren ikke kan navngive
+
+`IndustrialStepperButton` — `+`/`−` i muskelmål-editoren og i programbyggeren —
+renderer `Icon(icon, null, ...)` som **eneste** indhold i en klikbar `Surface(onClick)`.
+`contentDescription = null` er korrekt for et dekorativt ikon ved siden af tekst; her er
+der ingen tekst. TalkBack annoncerer altså "knap" uden at sige hvilken.
+
+**Og det afslører en fejl i runde 4's egen frikendelse.** Der står: *"Ikoner: 0 `IconButton`
+uden `contentDescription`."* Det er sandt — og utilstrækkeligt, fordi appens egne
+interaktive ikoner ikke ER `IconButton`, de er `Surface(onClick)` med et `Icon` indeni.
+Samme fejlklasse som P11 (sweepet dækkede `ui/screens/`, ikke appen): en optælling hvis
+afgrænsning ikke blev læst. Tredje gang samme familie af fejl i denne audit.
+
+Det gælder også `RepeatablePressBox`-varianten, altså netop de steppere hvis hold-at-trykke
+-adfærd allerede står i CLAUDE.md regel 21.
+
+## P26. To slags højde, og den ene farver fladen
+
+Fire ark/skærme har en footer-bar. Tre bruger `shadowElevation = 8.dp`
+(`EditExerciseScreen:165`, `CustomProgressionBottomSheet:373`, `ProgramBuilderScreen:2187`).
+`PostSessionFlashScreen:1524` bruger **`tonalElevation = 4.dp`** — en anden mekanisme, ikke
+en anden værdi.
+
+MÅLT: `tonalElevation` toner fladen med `surfaceTint` (= primary). Ved 4 dp lander M3 på
+ca. 9 % alpha:
+
+| Tema | Ren surface | Session-rapportens footer | Forskel |
+|---|---|---|---|
+| Lys | `#FFFFFF` | `#EBF1FD` (blålig) | 1,13:1 |
+| Mørk | `#1A1A1A` | `#1D232E` (blålig) | 1,10:1 |
+
+Så den ene footer er blåtonet OG uden skygge, mens de tre andre er rene og kaster skygge.
+Det er præcis den fælde `ui-measure`-skillen allerede advarer om — *"measuring the numpad
+against `surface` while `tonalElevation` was tinting it: a token value is not a rendered
+value"*. Her er den ikke en målefejl, men et designvalg truffet to gange forskelligt.
+
+## P25. Én tast af tolv taler ikke
+
+Numpadens taster er selvbeskrivende tekst — cifre, `+2.5`, `NEXT`, `DONE` — på nær
+`⌫`, hvor glyffen selv ER labelen. Skærmlæsere udtaler U+232B uensartet (nogle siger
+"slet baglæns", nogle springer den over). Den skal have `contentDescription = "Backspace"`.
+
+Bemærk at decimaltasten er i orden: når decimaler er slået fra, er den både tom og
+`enabled = false` — ikke en usynlig, klikbar tast.
+
+## P27. En hjørneradius uden for skalaen
+
+`IronLogShapes` er 4/8/12 dp. Otte kaldesteder i fem filer bruger `RoundedCornerShape(6.dp)`
+— en værdi der ikke findes i skalaen og aldrig er begrundet. Fire af dem er i
+`WorkoutSessionComponents`. Dertil fire literaler der **duplikerer** tokens ordret
+(`RoundedCornerShape(8.dp)` ×2 = `shapes.medium`, `RoundedCornerShape(4.dp)` ×2 =
+`shapes.small`); de følger ikke med hvis skalaen ændres.
+
+`RoundedCornerShape(50)` (pille) ×10 er ikke drift — der findes intet pille-token, og
+formen er bevidst (LX11's datopille, chips, status-chips).
+
+## P28. Otte ikonstørrelser
+
+18 dp (38 steder), 20 dp (23), 24 dp (9), 16 dp (9), 14 dp (8), 12 dp (4), 28 dp (3),
+22 dp (2). De 48 dp er berøringsmål, ikke ikoner. Der er en de facto-skala — 18 dominerer,
+16/20/24 er de almindelige naboer — men 22 dp optræder to gange og 12 dp fire, uden at
+noget siger hvornår hvad gælder. Laveste alvor på listen; nævnt fordi en skala man ikke
+kan slå op, er en skala der driver videre.
+
+## Efterprøvet og fundet i orden
+
+- **Sæt-toggle'ens semantik** er forbilledlig: `role = Role.Button`, kontekstuel
+  `contentDescription` ("Log set" / "Unlog set" / "Delete set N") OG `stateDescription`
+  ("Logged" / "Not logged"). Appens vigtigste kontrol er den bedst annoncerede.
+- **Pluralis** håndteres eksplicit syv steder i UI-laget ("1 set" vs "N sets",
+  "1 Exercise" vs "N Exercises"). Kun `AiReportEngine` skriver "1 sets" — og dens læser
+  er en sprogmodel, ikke et menneske.
+- **Udfold/sammenfold** annoncerer sin tilstand (`"Collapse"` / `"Expand"`).
+- **Animationsvarigheder**: 150 ms seks steder, 300 ms ét. Ikke drift.
+- **Berøringsmål**: stepperne er 48 dp selv om den visuelle knap er mindre — kommentaren
+  i koden siger det udtrykkeligt.
