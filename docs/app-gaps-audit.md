@@ -732,6 +732,31 @@ den på.** Særligt når svaret afhænger af hvad der sker *nedstrøms* for et `
 
 ---
 
+## B11. En datovælger der er bygget færdig og ikke kan nås — ÅBEN
+
+`WorkoutCalendarScreen.kt:342`. Hele `DatePickerDialog` findes: bekræft-knap, afvis-knap, og
+udregningen der oversætter den valgte dato til en pagerside
+(`PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked)`).
+
+`showDatePicker` sættes til `false` tre steder — linje 344, 352 og 356. **Intet sted i kodebasen
+sætter den til `true`**, så dialogen kan ikke åbnes.
+
+Det er ikke død kode af samme slags som B3's tvillinger: der er ingen levende kopi den er en
+dårligere udgave af. Det er en færdig funktion uden indgang — "hop til en dato" i en log der i dag
+kun kan blades dag for dag.
+
+To udveje, og de er ikke lige store:
+
+- **Giv den en indgang.** Et tryk på datoen i DateStrip'en er det oplagte sted. Lille ændring.
+- **Slet den.** Hvis at bladre er den tilsigtede måde at navigere på, er 17 linjer der lader som
+  om noget andet er muligt, værre end ingenting.
+
+Ejerens valg — det er en funktionsbeslutning, ikke oprydning. Fundet 2026-08-12 mens B9's rester
+blev lukket; noteret her frem for i en besked, fordi et fund uden diskspor ikke findes for den
+næste agent.
+
+---
+
 ## Tjekket og rent
 
 Skrevet ned så næste runde ikke bruger tid på det igen.
