@@ -66,6 +66,31 @@ they do not prove the full app (resources, manifest, packaging) still builds.
    (`local.properties` was previously wrongly force-added to git despite a `.gitignore`
    rule; it has since been untracked).
 
+3b. **NEVER run `./gradlew connectedAndroidTest` / `connectedDebugAndroidTest` against the
+   user's phone. It UNINSTALLS the app when it finishes, and that deletes their entire
+   training history.** This is AGP's normal behaviour, not a malfunction: the task installs
+   the app APK and the instrumentation APK, runs the tests, and removes both. Nothing warns
+   you, the Gradle output says the tests passed, and the app is simply gone.
+
+   It happened on 2026-08-12. `MigrationTest` — the tests that exist precisely to protect
+   that history — were run to verify `MIGRATION_36_37`, and the run destroyed the database
+   they were guarding. The user had taken a manual backup nine minutes earlier
+   (`ironlog-backup-2026-08-12.json`: 7,799 sets, 463 sessions back to 2024-07-30), which is
+   the only reason this was recoverable. That backup was their initiative, not a safety net
+   anyone had designed.
+
+   Note the first attempt *failed* to install the instrumentation APK
+   (`INSTALL_FAILED_USER_RESTRICTED`, MIUI blocking it) and that failure was treated as an
+   obstacle to work around rather than as the protection it was. Retrying past a device
+   refusing an install is exactly the wrong instinct on a phone holding irreplaceable data.
+
+   Verify migrations without the device instead. The SQL can be executed against real SQLite
+   from Python, with the statements read out of the Kotlin source so it is the shipping ones
+   that run — that covers row survival, column lists, indices and the AUTOINCREMENT sequence.
+   It does not cover Room's schema validation on open; say so rather than implying full
+   coverage. If instrumented tests genuinely must run, they need a second device or an
+   emulator, never this one.
+
 4. **`db.withTransaction { }` cannot be mocked by mocking the `AppDatabase`/`db` alone.**
    It's a Room *extension function*, not a virtual method — mocking `db` doesn't
    intercept it, and the real implementation dispatches through a transaction executor
