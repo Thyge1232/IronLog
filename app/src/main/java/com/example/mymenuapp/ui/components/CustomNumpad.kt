@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -115,7 +117,8 @@ fun CustomNumpad(
                     NumpadButton(
                         text = "⌫",
                         modifier = Modifier.weight(1f),
-                        role = NumpadKeyRole.BACKSPACE
+                        role = NumpadKeyRole.BACKSPACE,
+                        contentLabel = "Backspace"
                     ) { config.onBackspace() }
                 }
             }
@@ -226,13 +229,25 @@ private fun NumpadButton(
     modifier: Modifier = Modifier,
     role: NumpadKeyRole = NumpadKeyRole.DIGIT,
     enabled: Boolean = true,
+    /**
+     * P25: only for keys whose glyph is not its own name. Eleven of the twelve keys are
+     * self-describing text — digits, `+2.5`, `NEXT`, `DONE` — and pass nothing. The
+     * backspace key's label is the raw character `⌫`, which screen readers speak
+     * inconsistently or skip entirely.
+     */
+    contentLabel: String? = null,
     onClick: () -> Unit
 ) {
     val colors = numpadKeyColors(role)
 
     Surface(
         onClick = onClick,
-        modifier = modifier.height(PrimaryActionHeight),
+        modifier = modifier
+            .height(PrimaryActionHeight)
+            .then(
+                if (contentLabel != null) Modifier.semantics { contentDescription = contentLabel }
+                else Modifier
+            ),
         shape = MaterialTheme.shapes.medium,
         color = colors.container,
         border = colors.border?.let { BorderStroke(1.dp, it) },

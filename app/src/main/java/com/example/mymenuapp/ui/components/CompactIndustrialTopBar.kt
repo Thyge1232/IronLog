@@ -32,8 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.PureWhite
-import com.example.mymenuapp.ui.theme.SteelBlue
+import com.example.mymenuapp.ui.theme.LogoGlyph
+import com.example.mymenuapp.ui.theme.LogoTile
 import java.util.Locale
 
 @Composable
@@ -65,17 +65,16 @@ fun CompactIndustrialTopBar(
                         )
                     }
                 } else {
-                    // The mark is a logo, so it keeps ONE blue in both themes rather than
-                    // following colorScheme.primary. Light primary #2563EB carries white at
-                    // 5.17:1; dark primary #3B82F6 carries it at only 3.68:1, and the label is
-                    // 11sp — below the 4.5:1 floor. Same reasoning as the chip border in
-                    // ChipColors.kt: one value, not a per-theme pair.
+                    // Theme-adaptive: dark field / white glyph in light, light field / dark
+                    // glyph in dark. The reasoning, the measurements and what the pinned
+                    // single blue looked like beside the accent bar live at LogoTile in
+                    // Theme.kt.
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .padding(start = 12.dp, end = 4.dp)
                             .size(28.dp)
-                            .background(SteelBlue, RoundedCornerShape(8.dp))
+                            .background(LogoTile, MaterialTheme.shapes.medium)
                             .clearAndSetSemantics { contentDescription = "IronLog" }
                     ) {
                         Text(
@@ -84,7 +83,7 @@ fun CompactIndustrialTopBar(
                                 fontFamily = DataFontFamily,
                                 fontWeight = FontWeight.Black
                             ),
-                            color = PureWhite
+                            color = LogoGlyph
                         )
                     }
                 }

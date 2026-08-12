@@ -106,6 +106,7 @@ import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
 import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -781,7 +782,7 @@ private fun AiExportExercisePickerSheet(
                         val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
                         Card(
                             onClick = { onToggle(ex.id, !isSelected) },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = IronLogCompactShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected)
                                     MaterialTheme.colorScheme.primaryContainer

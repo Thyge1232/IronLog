@@ -36,10 +36,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.TextBlue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -73,7 +78,10 @@ internal fun IndustrialStepperCard(
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                // P15 residue: this card kicker was missed when the seven screen-level ones
+                // moved to TextBlue, because that sweep searched ui/screens/ and this lives in
+                // ui/components/. Same role, same colour.
+                color = TextBlue,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier.fillMaxWidth()
@@ -85,7 +93,8 @@ internal fun IndustrialStepperCard(
             ) {
                 IndustrialStepperButton(
                     Icons.Default.Remove, onDecrease,
-                    Modifier, decreaseEnabled, repeatable
+                    Modifier, decreaseEnabled, repeatable,
+                    label = "Decrease $label"
                 )
                 Text(
                     value,
@@ -99,20 +108,28 @@ internal fun IndustrialStepperCard(
                 )
                 IndustrialStepperButton(
                     Icons.Default.Add, onIncrease,
-                    Modifier, increaseEnabled, repeatable
+                    Modifier, increaseEnabled, repeatable,
+                    label = "Increase $label"
                 )
             }
         }
     }
 }
 
+/**
+ * [label] is required, not optional: the icon is the ONLY content of a clickable surface, so
+ * without it TalkBack announces "button" and nothing else. Passing `contentDescription = null`
+ * on the Icon is correct — the description belongs on the clickable, which is what a screen
+ * reader focuses; putting it on the child would nest two announcements. See P24.
+ */
 @Composable
 private fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    repeatable: Boolean = false
+    repeatable: Boolean = false,
+    label: String
 ) {
     // Unfilled. The filled slab was what made this control shout, but the slab was also what
     // gave it width: it used to arrive carrying weight(1f) from a full-width Row. Dropping the
@@ -128,6 +145,10 @@ private fun IndustrialStepperButton(
             modifier = modifier
                 .size(48.dp)
                 .background(containerColor, MaterialTheme.shapes.medium)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = label
+                }
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
         }
@@ -137,7 +158,9 @@ private fun IndustrialStepperButton(
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
-            modifier = modifier.size(48.dp)
+            modifier = modifier
+                .size(48.dp)
+                .semantics { contentDescription = label }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))

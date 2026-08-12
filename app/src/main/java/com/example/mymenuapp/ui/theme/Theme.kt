@@ -385,6 +385,48 @@ val ControlBorder: Color
     @Composable
     get() = if (isSystemInDarkTheme()) ControlBorderDark else ControlBorderLight
 
+
+/**
+ * The "IL" mark in the top bar: a filled tile with the glyph knocked out of it.
+ *
+ * This used to pin ONE blue (`SteelBlue`) across both themes, on the grounds that white on
+ * dark `primary` (#3B82F6) measures only 3.68:1 and the glyph is 11sp. That reasoning was
+ * right about the TEXT and wrong about the lever: pinning the container made the container
+ * the odd one out. In dark mode the top bar then showed three blues within 40dp — the tile
+ * at #2563EB (**3.37:1** against surface, a dull block), the accent bar 4dp away at
+ * primary #3B82F6 (4.73:1), and the subtitle at TextBlue #93C5FD (9.65:1). In light mode the
+ * tile and the bar were the same colour, so the mismatch existed only in dark. Reported from
+ * the phone as "the logo looks strange in dark mode", which is exactly what it was.
+ *
+ * A logo does not need one hex across themes; it needs one IDENTITY. So the tile inverts the
+ * way M3 inverts a container: dark field with a white glyph in light, light field with a dark
+ * glyph in dark. The glyph goes from 5.17:1 to **9.65:1**, and the tile lands in the same
+ * brightness family as the bar and subtitle beside it instead of below both.
+ */
+val LogoTileLight = SteelBlue          // #2563EB — unchanged; white on it measures 5.17:1
+val LogoTileDark = TextBlueDark        // #93C5FD — 9.65:1 against dark surface
+val LogoTile: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) LogoTileDark else LogoTileLight
+val LogoGlyphLight = PureWhite
+val LogoGlyphDark = Color(0xFF1A1A1A)  // the dark surface itself, knocked out of the tile
+val LogoGlyph: Color
+    @Composable
+    get() = if (isSystemInDarkTheme()) LogoGlyphDark else LogoGlyphLight
+
+
+/**
+ * A compact container tier between [IronLogShapes]'s `small` (4dp) and `medium` (8dp).
+ *
+ * Eight call sites in five files wrote `RoundedCornerShape(6.dp)` by hand: the AI-export and
+ * analytics exercise rows, the copy sheet's day-type tag, the survey's two segmented controls
+ * and the builder's preview chip. Six distinct elements, all of them small containers, all
+ * choosing the same off-scale value — that is a tier someone meant, not drift, and the only
+ * thing missing was a name to look it up by. Naming it changes no pixels; it just stops the
+ * ninth call site from having to guess.
+ */
+val IronLogCompactShape = RoundedCornerShape(6.dp)
+
 // P-08: neutral handlingsflade til den næstvigtigste handling på en skærm
 // ("Create Program"), der skal skille sig ud fra baggrunden UDEN at blive et
 // andet solidt blåt element (P-03.2 / K23: kun ét solidt primary pr. skærm).

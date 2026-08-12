@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.TextBlue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -867,7 +868,7 @@ fun UnifiedSetRow(
                                 .fillMaxSize()
                                 .background(
                                     MaterialTheme.colorScheme.primary,
-                                    RoundedCornerShape(8.dp)
+                                    MaterialTheme.shapes.medium
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1123,7 +1124,7 @@ fun ExerciseNotesSheet(
                                                 if (weekTag != null) {
                                                     Spacer(Modifier.width(8.dp))
                                                     Surface(
-                                                        shape = RoundedCornerShape(4.dp),
+                                                        shape = MaterialTheme.shapes.small,
                                                         color = MaterialTheme.colorScheme.primaryContainer
                                                     ) {
                                                         Text(
@@ -1521,7 +1522,12 @@ fun PostSessionFlashScreen(
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 4.dp,
+                // P26: shadowElevation, matching the app's three other footer bars. This was
+                // tonalElevation, which is a different MECHANISM, not a different number: it
+                // tints the surface with surfaceTint (primary), so this footer rendered
+                // #EBF1FD in light and #1D232E in dark — visibly blue beside three plain-white
+                // ones — and cast no shadow at all.
+                shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -2353,8 +2359,8 @@ fun <T> SegmentedGridRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SecondaryActionHeight)
-                .border(1.dp, outlineColor, RoundedCornerShape(6.dp))
-                .clip(RoundedCornerShape(6.dp))
+                .border(1.dp, outlineColor, IronLogCompactShape)
+                .clip(IronLogCompactShape)
         ) {
             options.forEachIndexed { index, option ->
                 val isSelected = selectedValue == option
@@ -2410,8 +2416,8 @@ fun <T> SegmentedGridRow(
                     modifier = Modifier
                         .weight(interleavedOptions.size.toFloat())
                         .height(SecondaryActionHeight)
-                        .border(1.dp, outlineColor, RoundedCornerShape(6.dp))
-                        .clip(RoundedCornerShape(6.dp))
+                        .border(1.dp, outlineColor, IronLogCompactShape)
+                        .clip(IronLogCompactShape)
                 ) {
                     interleavedOptions.forEachIndexed { index, option ->
                         val isSelected = selectedValue == option

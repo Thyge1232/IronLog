@@ -159,6 +159,7 @@ import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -1958,7 +1959,8 @@ private fun StrategyRow(
             icon,
             null,
             tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
+            // P28: 20dp, the size every other icon-beside-text in a row uses here.
+            modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -2236,7 +2238,7 @@ private fun PreviewRow(
 
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(6.dp)
+            shape = IronLogCompactShape
         ) {
             Text(
                 value,
@@ -2751,7 +2753,7 @@ private fun VolumeBar(status: VolumeRowStatus, planned: Int, target: Int) {
             // whatever colour it carried. Height does not change a contrast ratio; the colours
             // above do that. The extra height is so the target tick has something to sit in.
             .height(8.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(MaterialTheme.shapes.small)
     ) {
         val h = size.height
         drawRect(color = trackColor, size = size)

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.SheetPadding
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -224,7 +225,7 @@ private fun SessionRow(
                     val tagTextColor = if (session.dayType != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = IronLogCompactShape,
                         color = tagBg,
                         tonalElevation = 1.dp
                     ) {

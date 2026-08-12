@@ -416,7 +416,10 @@ fun IronLogScaffold(navController: NavHostController) {
                                     Icon(
                                         imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
                                         contentDescription = destination.label,
-                                        modifier = Modifier.size(22.dp)
+                                        // P28: 24dp is M3's own NavigationBarItem size and the
+                                        // app's standalone-icon size. 22dp appeared exactly
+                                        // twice in the codebase and nowhere else.
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 },
                                 label = {

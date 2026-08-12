@@ -96,6 +96,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ChartLine
 import com.example.mymenuapp.ui.theme.ChartSleep
@@ -1815,7 +1816,7 @@ private fun AnalyticsExercisePickerSheet(
                         val isSelected = ex.id == selectedId
                         Card(
                             onClick = { onSelect(ex.id) },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = IronLogCompactShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                             ),

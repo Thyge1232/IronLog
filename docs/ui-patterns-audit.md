@@ -802,3 +802,40 @@ kan slå op, er en skala der driver videre.
 - **Animationsvarigheder**: 150 ms seks steder, 300 ms ét. Ikke drift.
 - **Berøringsmål**: stepperne er 48 dp selv om den visuelle knap er mindre — kommentaren
   i koden siger det udtrykkeligt.
+
+## Runde 5 — status (samme dag, ejerens ord: "Fix dem alle")
+
+| # | Status |
+|---|---|
+| P24 | **Rettet** — `IndustrialStepperButton` tager nu en PÅKRÆVET `label`, sat fra stepper-kortets egen etiket ("Increase Reps" / "Decrease Backoffs"). Begge varianter, også `RepeatablePressBox`, som får `role = Role.Button` med |
+| P25 | **Rettet** — `contentLabel = "Backspace"` på `⌫`. Parameteren er nullable og bruges af netop den ene tast; de elleve andre er selvbeskrivende tekst og sender ingenting |
+| P26 | **Rettet** — session-rapportens footer til `shadowElevation = 8.dp` som appens tre andre. Den var `tonalElevation`, altså en anden mekanisme: målt gav den `#EBF1FD` (lyst) / `#1D232E` (mørkt) mod tre rene footere, plus ingen skygge |
+| P27 | **Rettet ved at navngive, ikke ved at flytte pixels** — `IronLogCompactShape` (6 dp) i `Theme.kt` med begrundelsen; de otte kaldesteder peger på den. De fire literaler der duplikerede tokens (`8.dp`×2, `4.dp`×2) peger nu på `shapes.medium` / `shapes.small`. Nul visuel ændring |
+| P28 | **Rettet minimalt** — de to 22 dp er de eneste ægte afvigere: bundnavigationen til 24 dp (M3's egen `NavigationBarItem`-størrelse), builderens rækkeikon til 20 dp (dens naboer). Der blev IKKE opfundet et ikonstørrelses-token: `ui-measure`-skillen advarer eksplicit mod tokens uden forbrugere, og `IronLogCellValue` er husets egen præcedens for netop den fejl |
+
+**Sidefund undervejs:** `IndustrialStepperCard`s etiket var stadig `colorScheme.primary` —
+en **P15-rest**. Runde 3 flyttede syv kickers til `TextBlue`, men søgte i `ui/screens/`, og
+denne bor i `ui/components/`. Fjerde forekomst af samme scope-fejl i denne audit; rettet med.
+
+### Logo-flisen (brugerrapporteret: "i mørk tilstand ser det mærkeligt ud")
+
+Diagnosen holdt i pixels. I mørkt tema stod der **tre blå inden for 40 dp**: flisen på
+`SteelBlue` #2563EB (**3,37:1** mod fladen — en mat klods), accentbjælken 4 dp derfra på
+primary #3B82F6 (4,73:1), og underteksten på TextBlue #93C5FD (9,65:1). I lyst tema er
+flise og bjælke SAMME farve, så uoverensstemmelsen fandtes kun i mørk.
+
+Årsagen var en rigtig observation med forkert håndtag: kommentaren låste ÉN blå fordi hvid
+på mørk primary kun måler 3,68:1 — sandt om teksten, men at låse containeren gjorde
+containeren til den afvigende. Et logo behøver ikke én hex på tværs af temaer; det behøver
+én IDENTITET. Flisen inverterer nu som M3 inverterer en container: mørk flade/hvid glyf i
+lyst, lys flade/mørk glyf i mørkt. Glyffen går fra 5,17:1 til **9,65:1**.
+
+Verificeret på enheden i mørkt tema — probet: flise `#93C5FD`, bjælke `#3B82F6`, flade
+`#1A1A1A`. Tema genskabt til lyst, som det blev fundet.
+
+### P17 endelig verificeret på enheden
+
+Den udestående prøve fra runde 4 er kørt i Analytics-arket (skrivefri vej; pickeren kan
+ikke nås på en færdig session, som kun tilbyder "Add Notes"). Søgefelt fokuseret, "leg"
+skrevet: indholdet stopper rent over tastaturet, feltet er synligt, resultaterne filtreres.
+Lukket via X uden at ændre ejerens valg.
