@@ -217,14 +217,18 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
   `ProgramRepository` (replace-vs-append on save), `UserPreferencesRepository`.
 - **ViewModels** — `EditExerciseViewModel`, `ExerciseLibraryViewModel`,
   `ProgramBuilderViewModel`, and `WorkoutSessionViewModel` (numpad/active-input path,
-  exercise picker, undo safety net).
+  exercise picker, undo safety net, plus page loading / set logging / finish-workout via
+  `FakeWorkoutPageLoader` — see rule 27).
+- **The log screen's page pipeline** — `WorkoutPageBuilders` (the four pure functions),
+  `PageSupportCaches` (incl. the per-workout PR key and the client-id swap), and
+  `WorkoutSessionPageTest` against a fake `WorkoutPageLoader`.
 - **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
   pure DAO delegation with no logic; tests would only assert that MockK works.
 - **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`; the
   substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
-  `FormGapCalculator`, all covered there), and the parts of
-  `WorkoutSessionViewModel` that need a populated page cache (set logging, page loading,
-  finish-workout). Those need either a fake page-cache seam or an in-memory Room DB.
+  `FormGapCalculator`, all covered there), and `DefaultWorkoutPageLoader.load` itself —
+  the seam is tested from both sides, but the real implementation's two phases still want
+  their own test with mocked repositories.
 
 26. **No unnecessary prose — in the app's copy, and in what you write back.** The settings
     screen shipped its first draft with a subtitle under every row: "What the timer starts at
@@ -243,6 +247,28 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
 
     **Code comments are explicitly exempt.** Those should stay full — they carry the *why*,
     including rejected alternatives, and they are the reason this repo can be audited at all.
+
+27. **Never use `runTest` or `advanceUntilIdle()` on `WorkoutSessionViewModel`.** Its `init`
+    starts a date-rollover guard — `while (isActive) { delay(until midnight); refreshToday() }`
+    — which is correct in production and fatal under a virtual clock: it never completes and
+    reschedules itself forever. `advanceUntilIdle()` walks into it, and `runTest` walks into it
+    on its own when it drains the scheduler after the body ends, so removing the explicit call
+    is not enough.
+
+    The failure has no diagnostic value whatsoever: the run hangs with no assertion, no output
+    and no stack trace, and the Gradle worker eventually dies with "daemon disappeared". It is
+    indistinguishable from a deadlock in the code under test, and that is where the time goes.
+
+    Write these tests the way `WorkoutSessionViewModelTest` and `WorkoutSessionPageTest` do:
+    plain non-suspend `@Test` bodies, `UnconfinedTestDispatcher` installed as Main **and** as
+    all three injected dispatchers so everything runs eagerly on the test thread, a plain
+    `CoroutineScope(testDispatcher)` for `WhileSubscribed` collectors (cancelled in `@After`),
+    and `testDispatcher.scheduler.runCurrent()` where something needs draining. `runCurrent`
+    runs what is queued at the current instant without moving the clock, so the midnight loop
+    stays parked.
+
+    Also: the ViewModel preloads `LocalDate.now()` from its own `init`. Pick a fixed date that
+    is deliberately not today, or the test passes or fails on the calendar.
 
 ## Working practices
 

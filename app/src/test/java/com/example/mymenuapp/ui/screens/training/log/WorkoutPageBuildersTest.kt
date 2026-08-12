@@ -1,0 +1,361 @@
+package com.example.mymenuapp.ui.screens.training.log
+
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * AC5 — the four functions that came out of `WorkoutSessionViewModel` when the page loader was
+ * extracted.
+ *
+ * They were private methods on a 3,600-line class, reachable only by standing up the ViewModel
+ * with nine mocks and a populated page cache. Nothing about them ever needed that; they take
+ * their inputs as parameters and return a value.
+ */
+class WorkoutPageBuildersTest {
+
+    private fun periodization(block: BlockType, week: Int) = ProgramPeriodization(
+        programId = 1L,
+        programName = "Test",
+        blockType = block,
+        weekInBlock = week,
+        currentWeek = 1,
+        progressionScheme = "RPE"
+    )
+
+    // ── buildTargetDisplay ──────────────────────────────────────────────────
+
+    @Test
+    fun `a stored target is shown as weight reps and RPE`() {
+        val display = buildTargetDisplay(
+            nextWeight = 102.5, nextReps = 5, nextRpe = 8f, strategy = null, periodization = null
+        )
+
+        assertEquals("→ 102.5×5 @8", display)
+    }
+
+    @Test
+    fun `a whole-number target loses its decimal point`() {
+        // Via the shared formatters, so the target line and the set rows cannot print the same
+        // weight two different ways.
+        val display = buildTargetDisplay(100.0, 5, 8.5f, null, null)
+
+        assertEquals("→ 100×5 @8.5", display)
+    }
+
+    @Test
+    fun `a target weight of zero is not a decision, so the plan is shown instead`() {
+        // A progression that has not run yet leaves 0.0 here. Printing "→ 0×5 @8" would tell the
+        // lifter to load an empty bar.
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 6, targetRpe = 8f, backoffPercentage = 0.85f,
+            backoffSetCount = 2, smallestIncrementKg = 2.5f
+        )
+
+        val display = buildTargetDisplay(0.0, 5, 8f, strategy, null)
+
+        assertEquals("Plan: 6 reps @ 8 + 2×85%×6", display)
+    }
+
+    @Test
+    fun `an incomplete stored target falls back to the plan rather than printing a blank`() {
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 6, targetRpe = 8f, backoffPercentage = 0.85f,
+            backoffSetCount = 0, smallestIncrementKg = 2.5f
+        )
+
+        // Weight known, reps not: progression stores all three or none, so this is a corrupt row.
+        val display = buildTargetDisplay(100.0, null, 8f, strategy, null)
+
+        assertEquals("Plan: 6 reps @ 8", display)
+    }
+
+    @Test
+    fun `a deload week says so, on both branches`() {
+        val deload = periodization(BlockType.DELOAD, 1)
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 6, targetRpe = 8f, backoffPercentage = 0.85f,
+            backoffSetCount = 0, smallestIncrementKg = 2.5f
+        )
+
+        assertTrue(buildTargetDisplay(80.0, 5, 6f, null, deload)!!.startsWith("Deload "))
+        assertTrue(buildTargetDisplay(null, null, null, strategy, deload)!!.startsWith("Deload "))
+    }
+
+    @Test
+    fun `no target and no strategy produces null rather than an empty line`() {
+        assertNull(buildTargetDisplay(null, null, null, null, null))
+    }
+
+    @Test
+    fun `the back-off suffix is formatted in the English number system`() {
+        // CLAUDE.md has this bug twice already: a Danish locale renders 85% as "85" but a decimal
+        // as "0,85", so one row can carry both separators.
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 8, targetRpe = 7.5f, backoffPercentage = 0.9f,
+            backoffSetCount = 3, smallestIncrementKg = 2.5f
+        )
+
+        val display = buildTargetDisplay(null, null, null, strategy, null)!!
+
+        assertTrue("no comma may appear in '$display'", ',' !in display)
+        assertEquals("Plan: 8 reps @ 7.5 + 3×90%×8", display)
+    }
+
+    // ── adjustStrategyForBlock ──────────────────────────────────────────────
+
+    private val storedStrategy = ProgressionStrategy.RpeAuto(
+        targetReps = 5, targetRpe = 8f, backoffPercentage = 0.85f,
+        backoffSetCount = 2, smallestIncrementKg = 2.5f
+    )
+
+    @Test
+    fun `no active program leaves the stored strategy exactly as it is`() {
+        assertEquals(
+            storedStrategy,
+            adjustStrategyForBlock(storedStrategy, null, ProgressionPreset.BLOCK_DEFAULT)
+        )
+    }
+
+    @Test
+    fun `the block default is bent to the week`() {
+        val intensification = periodization(BlockType.INTENSIFICATION, 2)
+        val config = BlockType.INTENSIFICATION.weekConfig(2)
+
+        val adjusted =
+            adjustStrategyForBlock(storedStrategy, intensification, ProgressionPreset.BLOCK_DEFAULT)
+
+        assertEquals(config.baseRpe, adjusted.targetRpe)
+        assertEquals(config.backoffSets, adjusted.backoffSetCount)
+        assertEquals(config.backoffPercent, adjusted.backoffPercentage)
+    }
+
+    @Test
+    fun `the target reps and the increment are never touched by a block`() {
+        // A block changes intensity and volume. Rep target is the exercise's job, and the
+        // smallest increment is a property of the lifter's plates — neither is the week's to move.
+        val adjusted = adjustStrategyForBlock(
+            storedStrategy, periodization(BlockType.PEAK, 1), ProgressionPreset.BLOCK_DEFAULT
+        )
+
+        assertEquals(5, adjusted.targetReps)
+        assertEquals(2.5f, adjusted.smallestIncrementKg)
+    }
+
+    @Test
+    fun `a custom preset overrules the block, which is the whole point of storing it`() {
+        val adjusted = adjustStrategyForBlock(
+            storedStrategy, periodization(BlockType.DELOAD, 1), ProgressionPreset.CUSTOM
+        )
+
+        assertEquals(storedStrategy, adjusted)
+    }
+
+    @Test
+    fun `every non-default preset survives the block untouched`() {
+        // The `!= BLOCK_DEFAULT` branch, over the whole enum rather than one example: a preset
+        // added later must not silently start being overwritten by the week's config.
+        val deload = periodization(BlockType.DELOAD, 1)
+        ProgressionPreset.entries
+            .filter { it != ProgressionPreset.BLOCK_DEFAULT }
+            .forEach { preset ->
+                assertEquals(
+                    "$preset must not be bent by the block",
+                    storedStrategy,
+                    adjustStrategyForBlock(storedStrategy, deload, preset)
+                )
+            }
+    }
+
+    @Test
+    fun `a deload asks for a lower RPE than an accumulation week`() {
+        val inDeload = adjustStrategyForBlock(
+            storedStrategy, periodization(BlockType.DELOAD, 1), ProgressionPreset.BLOCK_DEFAULT
+        )
+        val inAccumulation = adjustStrategyForBlock(
+            storedStrategy, periodization(BlockType.ACCUMULATION, 1), ProgressionPreset.BLOCK_DEFAULT
+        )
+
+        assertTrue(
+            "deload ${inDeload.targetRpe} should be easier than accumulation ${inAccumulation.targetRpe}",
+            inDeload.targetRpe < inAccumulation.targetRpe
+        )
+    }
+
+    // ── buildPreviewSetInputs ───────────────────────────────────────────────
+
+    private val metrics = listOf(
+        ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 5, rpe = 8f),
+        ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 5, rpe = 8.5f)
+    )
+
+    @Test
+    fun `preview sets are numbered on from the set they follow`() {
+        val previews = buildPreviewSetInputs(metrics, plannedExerciseId = 7L, startingSetNumber = 2)
+
+        assertEquals(listOf(2, 3), previews.map { it.setNumber })
+    }
+
+    @Test
+    fun `preview sets are marked auto-generated and not completed`() {
+        val previews = buildPreviewSetInputs(metrics, 7L, 2)
+
+        assertTrue(previews.all { it.isAutoGenerated })
+        assertTrue(previews.none { it.isCompleted })
+    }
+
+    @Test
+    fun `preview volume and e1RM are zero, because nothing has been lifted yet`() {
+        // A preview counted as volume would inflate the muscle bar with work not done.
+        val previews = buildPreviewSetInputs(metrics, 7L, 2)
+
+        assertTrue(previews.all { it.volume == 0.0 && it.estimated1RM == 0.0 })
+    }
+
+    @Test
+    fun `preview ids are negative, so they cannot be mistaken for database rows`() {
+        val previews = buildPreviewSetInputs(metrics, 7L, 2)
+
+        assertTrue(previews.all { it.id < 0 })
+    }
+
+    @Test
+    fun `the same preview row gets the same id every time the page is rebuilt`() {
+        // The reason this is one shared function rather than three call sites: a random id would
+        // make Compose tear the row down on every recomposition, and would make "has this preview
+        // already been persisted" unanswerable.
+        val first = buildPreviewSetInputs(metrics, 7L, 2)
+        val second = buildPreviewSetInputs(metrics, 7L, 2)
+
+        assertEquals(first.map { it.id }, second.map { it.id })
+    }
+
+    @Test
+    fun `two exercises cannot collide on a preview id`() {
+        val a = buildPreviewSetInputs(metrics, plannedExerciseId = 1L, startingSetNumber = 2)
+        val b = buildPreviewSetInputs(metrics, plannedExerciseId = 2L, startingSetNumber = 2)
+
+        assertNotEquals(a.map { it.id }.toSet(), b.map { it.id }.toSet())
+        assertTrue((a.map { it.id } + b.map { it.id }).toSet().size == 4)
+    }
+
+    @Test
+    fun `a negative planned exercise id still yields a negative preview id`() {
+        // An optimistically added exercise has a negative temp id until its insert returns, and
+        // `-(-5 * 1_000_000 + n)` would come out positive without the abs().
+        val previews = buildPreviewSetInputs(metrics, plannedExerciseId = -5L, startingSetNumber = 1)
+
+        assertTrue("ids were ${previews.map { it.id }}", previews.all { it.id < 0 })
+    }
+
+    @Test
+    fun `no metrics produces no rows`() {
+        assertTrue(buildPreviewSetInputs(emptyList(), 7L, 2).isEmpty())
+    }
+
+    // ── calculateLoadSuggestion ─────────────────────────────────────────────
+
+    private fun planned(targetReps: Int = 5, targetRpe: Float? = 8f) = PlannedExercise(
+        id = 1L, exerciseId = 10L, workoutId = 1L, order = 0,
+        targetSets = 3, targetReps = targetReps, targetRpe = targetRpe
+    )
+
+    private fun historySet(e1rm: Double) = SetInput(
+        id = 1L, plannedExerciseId = 1L, setNumber = 1, reps = 5, weight = 100.0,
+        volume = 500.0, estimated1RM = e1rm, isCompleted = true
+    )
+
+    @Test
+    fun `no history and no record suggests nothing rather than zero kilos`() {
+        // An empty field is honest for an exercise never performed; "0 kg" is a statement.
+        assertNull(calculateLoadSuggestion(planned(), emptyList(), historicalBest1RM = 0.0))
+    }
+
+    @Test
+    fun `the suggestion is floored to the increment, never rounded up`() {
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 5, targetRpe = 8f, backoffPercentage = 0.85f,
+            backoffSetCount = 2, smallestIncrementKg = 2.5f
+        )
+
+        val suggestion = calculateLoadSuggestion(
+            planned(), listOf(historySet(120.0)), historicalBest1RM = 0.0, parsedStrategy = strategy
+        )!!
+
+        assertEquals("must land on a loadable weight", 0.0, suggestion % 2.5, 1e-9)
+        val exact = com.example.mymenuapp.domain.OneRMCalculator.estimateLoad(120.0, 5, 8f)
+        assertTrue("$suggestion must not exceed the exact $exact", suggestion <= exact + 1e-9)
+    }
+
+    @Test
+    fun `the better of last session and best ever is used as the baseline`() {
+        val fromRecord = calculateLoadSuggestion(planned(), listOf(historySet(100.0)), 150.0)!!
+        val fromHistory = calculateLoadSuggestion(planned(), listOf(historySet(150.0)), 100.0)!!
+
+        assertEquals("both name a baseline of 150", fromRecord, fromHistory, 1e-9)
+    }
+
+    @Test
+    fun `the best set in history wins, not the last one in the list`() {
+        val suggestion = calculateLoadSuggestion(
+            planned(), listOf(historySet(150.0), historySet(90.0)), historicalBest1RM = 0.0
+        )
+        val fromBestOnly = calculateLoadSuggestion(
+            planned(), listOf(historySet(150.0)), historicalBest1RM = 0.0
+        )
+
+        assertEquals(fromBestOnly, suggestion)
+    }
+
+    @Test
+    fun `a history of only uncounted sets falls back to the record`() {
+        // estimated1RM is 0.0 for a set that was never completed; treating that as a baseline
+        // would suggest an empty bar after a session the lifter abandoned.
+        val suggestion = calculateLoadSuggestion(planned(), listOf(historySet(0.0)), 140.0)
+
+        assertEquals(calculateLoadSuggestion(planned(), emptyList(), 140.0), suggestion)
+    }
+
+    @Test
+    fun `a target of zero reps is treated as eight rather than dividing by nothing`() {
+        val suggestion = calculateLoadSuggestion(planned(targetReps = 0), emptyList(), 140.0)
+
+        assertEquals(calculateLoadSuggestion(planned(targetReps = 8), emptyList(), 140.0), suggestion)
+    }
+
+    @Test
+    fun `no strategy falls back to two and a half kilos`() {
+        val suggestion = calculateLoadSuggestion(planned(), emptyList(), 140.0)!!
+
+        assertEquals(0.0, suggestion % 2.5, 1e-9)
+    }
+
+    @Test
+    fun `a smaller increment gives a suggestion at least as close to the exact figure`() {
+        val fine = ProgressionStrategy.RpeAuto(
+            targetReps = 5, targetRpe = 8f, backoffPercentage = 0.85f,
+            backoffSetCount = 2, smallestIncrementKg = 1.0f
+        )
+
+        val coarse = calculateLoadSuggestion(planned(), emptyList(), 140.0)!!
+        val precise = calculateLoadSuggestion(planned(), emptyList(), 140.0, fine)!!
+
+        assertTrue("$precise should not be below the 2.5kg floor $coarse", precise >= coarse)
+    }
+
+    @Test
+    fun `asking for more reps at the same record suggests less weight`() {
+        val forFives = calculateLoadSuggestion(planned(targetReps = 5), emptyList(), 140.0)!!
+        val forTens = calculateLoadSuggestion(planned(targetReps = 10), emptyList(), 140.0)!!
+
+        assertTrue("$forTens should be lighter than $forFives", forTens < forFives)
+    }
+}

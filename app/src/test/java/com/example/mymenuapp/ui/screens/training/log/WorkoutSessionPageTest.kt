@@ -1,0 +1,618 @@
+package com.example.mymenuapp.ui.screens.training.log
+
+import android.content.Context
+import com.example.mymenuapp.data.repository.AnalyticsRepository
+import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.ProgramRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferences
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.domain.TimerState
+import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * AC5's payoff: page loading, set logging and finishing a workout.
+ *
+ * CLAUDE.md listed all three as "not yet covered — needs either a fake page-cache seam or an
+ * in-memory Room DB". This is the fake seam. Every test here starts by handing
+ * [FakeWorkoutPageLoader] a finished page; before the extraction the same setup meant stubbing
+ * six repository calls in the right order, and getting one wrong produced an empty page with no
+ * explanation of why.
+ *
+ * An in-memory Room database was the alternative and is not available: it needs instrumented
+ * tests, and those cannot run on this phone (CLAUDE.md rule 3b).
+ *
+ * ## Why there is no `runTest` here
+ *
+ * `WorkoutSessionViewModel.init` starts a date-rollover guard: `while (isActive) { delay(until
+ * midnight); refreshToday() }`. It is correct in production — it closes the "app in the
+ * foreground across midnight" hole — but it never completes, and it reschedules itself in
+ * *virtual* time. `runTest` drains the scheduler when the body ends, so it advances the clock
+ * into that loop forever: the run hangs with no failure, no output and no stack, and the Gradle
+ * worker eventually dies. `advanceUntilIdle()` does the same thing inside the body. Two hours
+ * went into this; the symptom is indistinguishable from a deadlock in the code under test.
+ *
+ * So: no `runTest`, no `advanceUntilIdle`. `UnconfinedTestDispatcher` is installed as Main and as
+ * all three injected dispatchers, which makes every coroutine here run eagerly to its first real
+ * suspension — synchronously, on the test thread. [settle] drains what is queued at the current
+ * virtual instant without ever moving the clock, so the midnight loop stays parked where it is.
+ * `WorkoutSessionViewModelTest` in this package is built the same way, for the same reason.
+ *
+ * One shared [UnconfinedTestDispatcher] across the rule, the constructor and the collectors —
+ * CLAUDE.md rule 5.
+ */
+class WorkoutSessionPageTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
+    private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
+    private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
+    private val programRepository = mockk<ProgramRepository>(relaxed = true)
+    private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
+    private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
+    private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
+    private val timerManager = mockk<TimerManager>(relaxed = true)
+    private val context = mockk<Context>(relaxed = true)
+
+    private val pageLoader = FakeWorkoutPageLoader()
+    private lateinit var viewModel: WorkoutSessionViewModel
+
+    /** Stands in for the screen. Cancelled in [tearDown] so a collector cannot outlive its test. */
+    private val collectors = CoroutineScope(testDispatcher)
+
+    /** Deliberately not `LocalDate.now()` — see [setUp]. */
+    private val day: LocalDate = LocalDate.of(2026, 3, 4)
+
+    @Before
+    fun setUp() {
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = false)
+        )
+        every { userPrefsRepository.getSessionStart() } returns flowOf(null)
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
+        every { timerManager.timerState } returns MutableStateFlow(TimerState())
+        coEvery { loggingRepository.getNextScheduledDayId() } returns null
+
+        viewModel = WorkoutSessionViewModel(
+            loggingRepository, userPrefsRepository, trainingProgramRepository,
+            exerciseRepository, programRepository, targetRepository, analyticsRepository,
+            workoutRepository, pageLoader, timerManager,
+            Json { ignoreUnknownKeys = true }, context,
+            testDispatcher, testDispatcher, testDispatcher
+        )
+        // The ViewModel preloads LocalDate.now() from its own init. That is real behaviour, not
+        // something to suppress — but it is not what any test here is about, and leaving it in
+        // the record would make every "was this date loaded" assertion depend on the calendar.
+        pageLoader.forgetLoads()
+    }
+
+    @After
+    fun tearDown() {
+        collectors.cancel()
+    }
+
+    /**
+     * Runs whatever is queued at the current virtual instant. Never advances the clock — see the
+     * class comment for what happens if it does.
+     */
+    private fun settle() = testDispatcher.scheduler.runCurrent()
+
+    /**
+     * `pageCacheFlow` and `uiMetaFlow` are `stateIn(WhileSubscribed)`, so nothing upstream runs
+     * until something collects — see `ExerciseLibraryViewModelTest` for the same pattern.
+     */
+    private fun observePages() {
+        collectors.launch { viewModel.pageCacheFlow.collect {} }
+        collectors.launch { viewModel.uiMetaFlow.collect {} }
+    }
+
+    private fun page(date: LocalDate = day) = viewModel.pageCacheFlow.value[date]
+
+    private fun sets(date: LocalDate = day) =
+        page(date)?.exercises?.flatMap { it.sets } ?: emptyList()
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Page loading
+    // ═══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun `a preloaded date lands in the cache as a finished page`() {
+        observePages()
+        pageLoader.givePage(testPage(day))
+
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val loaded = page()!!
+        assertFalse("the spinner must be gone", loaded.isLoading)
+        assertTrue(loaded.hasWorkout)
+        assertEquals(1, loaded.exercises.size)
+    }
+
+    @Test
+    fun `every visible date is loaded, not only the one in the middle`() {
+        observePages()
+        val dates = setOf(day.minusDays(1), day, day.plusDays(1))
+        dates.forEach { pageLoader.givePage(testPage(it)) }
+
+        viewModel.preloadDates(dates)
+        settle()
+
+        assertEquals(dates, pageLoader.loadedDates.toSet())
+        // Containment, not equality: the cache also holds today, preloaded by the ViewModel's own
+        // init. Asserting equality here would make the test pass or fail on the calendar.
+        assertTrue(viewModel.pageCacheFlow.value.keys.containsAll(dates))
+    }
+
+    @Test
+    fun `a rest day is cached as an empty page rather than left absent`() {
+            observePages()
+            // Nothing given to the loader for this date.
+            viewModel.preloadDates(setOf(day))
+            settle()
+
+            val loaded = page()!!
+            assertFalse("an absent page would leave the screen spinning", loaded.isLoading)
+            assertFalse(loaded.hasWorkout)
+            assertTrue(loaded.exercises.isEmpty())
+        }
+
+    @Test
+    fun `a loader failure clears the spinner instead of leaving it turning`() {
+            observePages()
+            pageLoader.failWith = IllegalStateException("database gone")
+
+            viewModel.preloadDates(setOf(day))
+            settle()
+
+            val loaded = page()!!
+            assertFalse("a failed load must not look like a load in progress", loaded.isLoading)
+            assertFalse(loaded.hasWorkout)
+        }
+
+    @Test
+    fun `a date already loaded is not loaded a second time`() {
+        observePages()
+        pageLoader.givePage(testPage(day))
+
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        assertEquals("one load, not two", 1, pageLoader.loadedDates.count { it == day })
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Set logging
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private fun givenPageWithOneOpenSet(weight: Double = 100.0, reps: Int = 5) {
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = weight, reps = reps, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `completing a set marks it completed on the page`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
+        settle()
+
+        assertTrue(sets().single().isCompleted)
+    }
+
+    @Test
+    fun `completing a set adds its volume to the page total`() {
+        observePages()
+        givenPageWithOneOpenSet(weight = 100.0, reps = 5)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        assertEquals("nothing logged yet", 0.0, page()!!.totalVolume, 0.001)
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        assertEquals(500.0, page()!!.totalVolume, 0.001)
+    }
+
+    @Test
+    fun `un-completing a set takes its volume back off`() {
+        observePages()
+        givenPageWithOneOpenSet(weight = 100.0, reps = 5)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = false, date = day)
+        settle()
+
+        assertFalse(sets().single().isCompleted)
+        assertEquals(0.0, page()!!.totalVolume, 0.001)
+    }
+
+    @Test
+    fun `completing a set is written to the database`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+    }
+
+    @Test
+    fun `completing a set starts the rest timer`() {
+        // The single most-repeated interaction in the app: log a set, get a countdown, without
+        // touching anything else.
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        io.mockk.verify { timerManager.startTimer(any()) }
+    }
+
+    @Test
+    fun `un-completing a set does not start a rest timer`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+        io.mockk.clearMocks(timerManager, answers = false)
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = false, date = day)
+        settle()
+
+        io.mockk.verify(exactly = 0) { timerManager.startTimer(any()) }
+    }
+
+    @Test
+    fun `the first completed set of the day starts the session clock`() {
+        // The clock is what the summary's duration is measured from, so starting it late
+        // understates every session.
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        coVerify { userPrefsRepository.saveSessionStart(any(), day) }
+    }
+
+    @Test
+    fun `un-completing the only logged set clears the session clock again`() {
+            // Otherwise a mis-tap at 08:00 that is undone immediately still dates the session
+            // from 08:00, and the summary reports hours of training that did not happen.
+            observePages()
+            givenPageWithOneOpenSet()
+            viewModel.preloadDates(setOf(day))
+            settle()
+            viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+            settle()
+
+            viewModel.toggleSetCompleted(1000L, isCompleted = false, date = day)
+            settle()
+
+            coVerify { userPrefsRepository.clearSessionStart() }
+        }
+
+    /**
+     * Found by writing this test, not by reading the code — the first thing AC5's extraction made
+     * reachable.
+     *
+     * The guard in `toggleSetCompleted` reads `pageCache[date] ?: return@withLock`. That returns
+     * from the *lock lambda*, not from the coroutine, so everything below the lock still runs and
+     * the set is written to the database. The visible half — the page update, the rest timer, the
+     * session clock — is skipped, so the tap is honoured in storage and nowhere else.
+     *
+     * Pinned as it behaves, not as it arguably should: whether that guard wants to be
+     * `return@launch` changes what happens to a tap on a row whose page has been evicted, and
+     * that is the owner's call. Recorded under AC5 in docs/app-coherence-audit.md.
+     */
+    @Test
+    fun `toggling a set on a date with no page writes to the database but not to the screen`() {
+        observePages()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        assertNull("no page is invented for the date", page())
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+        io.mockk.verify(exactly = 0) { timerManager.startTimer(any()) }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Adding and removing sets
+    // ═══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun `an added set continues the numbering and copies the previous set`() {
+            observePages()
+            givenPageWithOneOpenSet(weight = 102.5, reps = 6)
+            viewModel.preloadDates(setOf(day))
+            settle()
+
+            viewModel.addSet(plannedExerciseId = 100L, date = day)
+            settle()
+
+            val added = sets().maxByOrNull { it.setNumber }!!
+            assertEquals(2, added.setNumber)
+            assertEquals("the bar is still loaded from the last set", 102.5, added.weight, 0.001)
+            assertEquals(6, added.reps)
+            assertFalse("a new set starts open", added.isCompleted)
+        }
+
+    @Test
+    fun `an added set is not counted as volume until it is logged`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.addSet(100L, day)
+        settle()
+
+        assertEquals(0.0, page()!!.totalVolume, 0.001)
+    }
+
+    @Test
+    fun `adding a set to an exercise that is not on the page does nothing`() {
+            observePages()
+            givenPageWithOneOpenSet()
+            viewModel.preloadDates(setOf(day))
+            settle()
+
+            viewModel.addSet(plannedExerciseId = 999L, date = day)
+            settle()
+
+            assertEquals(1, sets().size)
+        }
+
+    @Test
+    fun `a set can be deleted and put back`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.deleteSetWithUndo(setId = 1000L, date = day)
+        settle()
+        assertTrue("the row must leave the screen at once", sets().isEmpty())
+
+        viewModel.undoSetDelete()
+        settle()
+
+        coVerify { loggingRepository.restoreSet(match { it.id == 1000L }) }
+        assertEquals("undo reloads the page from the database", 1, sets().size)
+    }
+
+    @Test
+    fun `undo with nothing deleted is a no-op`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.undoSetDelete()
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.restoreSet(any()) }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Finishing a workout
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private fun givenLoggedSession() {
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 100.0, reps = 5, isCompleted = true)
+                        ),
+                        historicalBest1RM = 100.0
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `finishing marks the workout completed on the page`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        assertTrue(page()!!.workout!!.isCompleted)
+    }
+
+    @Test
+    fun `finishing produces a summary the screen can show`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val meta = viewModel.uiMetaFlow.value
+        assertTrue(meta.isSessionFinished)
+        assertFalse("the survey must close behind it", meta.showSurvey)
+        val summary = meta.sessionSummary
+        assertNotNull(summary)
+        assertEquals(500.0, summary!!.totalTonnage, 0.001)
+        assertEquals(1, summary.totalCompletedSets)
+    }
+
+    @Test
+    fun `the survey answers reach the database`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = 1L, sleep = 7, stress = 3, fatigueRating = 6f,
+                bodyweightKg = any(), targetUpdates = any(), slotUpdates = any(),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+    }
+
+    /**
+     * AC6 — the bodyweight field added to the post-session survey. It is optional, and the
+     * distinction between "not given" and "zero" has to survive all the way to the column: a
+     * stored 0.0 would make every relative-strength figure infinite.
+     */
+    @Test
+    fun `a bodyweight entered in the survey is stored`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        val captured = mutableListOf<Double?>()
+
+        viewModel.finishWorkout(day, 7, 3, 6f, bodyweightKg = 116.4)
+        settle()
+
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = captureNullable(captured), targetUpdates = any(), slotUpdates = any(),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        assertEquals(116.4, captured.single()!!, 0.001)
+    }
+
+    @Test
+    fun `a skipped bodyweight is stored as nothing, not as zero`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        val captured = mutableListOf<Double?>()
+
+        viewModel.finishWorkout(day, 7, 3, 6f, bodyweightKg = null)
+        settle()
+
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = captureNullable(captured), targetUpdates = any(), slotUpdates = any(),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        assertNull(captured.single())
+    }
+
+    @Test
+    fun `finishing a date with no page writes nothing`() {
+        observePages()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+        assertFalse(viewModel.uiMetaFlow.value.isSessionFinished)
+    }
+
+    @Test
+    fun `a failed save says so instead of claiming the session was finished`() {
+            // The worst possible silent failure in this app: the lifter is told the session is
+            // saved, closes the app, and the sets are gone.
+            observePages()
+            givenLoggedSession()
+            viewModel.preloadDates(setOf(day))
+            settle()
+            coEvery {
+                loggingRepository.completeWorkoutAndProgressTargets(
+                    any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+                )
+            } throws IllegalStateException("disk full")
+
+            viewModel.finishWorkout(day, 7, 3, 6f)
+            settle()
+
+            val meta = viewModel.uiMetaFlow.value
+            assertFalse("it did not finish", meta.isSessionFinished)
+            assertNotNull("the lifter must be told", meta.errorMessage)
+            assertFalse(page()!!.workout!!.isCompleted)
+        }
+}

@@ -163,56 +163,76 @@ skærme, og builderens private `SettingRow` er forfremmet til `IronLogSettingRow
 `data/models/MuscleGroupTarget.kt` med ni tests — to skærme der hver udleder "det effektive
 mål" er nøjagtig formen på regel 12's årsakse-fejl.
 
-### AC5. Fire filer er blevet for store til at være sikre
+### AC5. Fire filer er blevet for store til at være sikre — LØST for den første
 
-| Fil | Linjer |
-|---|---|
-| `WorkoutSessionViewModel.kt` | 3.627 |
-| `ProgramBuilderScreen.kt` | 2.804 |
-| `WorkoutSessionComponents.kt` | 2.660 |
-| `AnalyticsScreen.kt` | 2.128 |
+| Fil | Linjer før | Linjer efter |
+|---|---|---|
+| `WorkoutSessionViewModel.kt` | 3.627 | **3.312** |
+| `ProgramBuilderScreen.kt` | 2.804 | urørt |
+| `WorkoutSessionComponents.kt` | 2.660 | urørt |
+| `AnalyticsScreen.kt` | 2.128 | urørt |
 
-Det er dér de næste fejl kommer til at bo. CLAUDE.md indrømmer allerede konsekvensen: sæt-
-logning, sideindlæsning og afslut-workout er utestede fordi de kræver en udfyldt page-cache.
-En fil på 3.600 linjer er ikke i sig selv en fejl — men den er grunden til at testen ikke
+Det er dér de næste fejl kommer til at bo. CLAUDE.md indrømmede allerede konsekvensen: sæt-
+logning, sideindlæsning og afslut-workout var utestede fordi de krævede en udfyldt page-cache.
+En fil på 3.600 linjer er ikke i sig selv en fejl — men den var grunden til at testen ikke
 blev skrevet.
 
-**Anbefaling:** ikke en oprydning for oprydningens skyld. Skær page-cachen ud af
-`WorkoutSessionViewModel` som en seam der kan fakes, og lad testdækningen af sæt-logning være
-det der betaler for udskillelsen.
+#### Hvad der blev gjort, 2026-08-12
 
-#### Plan, skrevet ned 2026-08-12 så den overlever en komprimering
-
-Målt i kilden, ikke husket:
+Målt i kilden før noget blev rørt:
 
 | | |
 |---|---|
 | Referencer til `pageCache` i ViewModel'en | **91** |
-| Cachen selv | `WorkoutSessionState.pageCache: ImmutableMap<LocalDate, WorkoutPageState>` (linje 251) |
-| Den der fylder den | `loadPageForDate` (linje 1597) |
-| Repositories den kalder undervejs | `loggingRepository` ×4, `exerciseRepository`, `workoutRepository` |
+| Cachen selv | `WorkoutSessionState.pageCache` (et felt i `_state`) |
+| Den der fyldte den | `loadPageForDate`, 309 linjer |
+| Repositories den kaldte undervejs | `loggingRepository` x4, `exerciseRepository`, `workoutRepository` |
 
-**Det er ikke cachen der er problemet — det er indlæsningen.** Cachen er et felt i `_state`, og
-et felt kan altid sættes. Grunden til at sæt-logning og afslut-workout er utestede er at den
-eneste vej til en *udfyldt* cache i dag går gennem `loadPageForDate`, som skal have seks
-repository-kald stubbet i rigtig rækkefølge før en enkelt `WorkoutPageState` findes.
+**Det var ikke cachen der var problemet — det var indlæsningen.** Cachen er et felt, og et felt
+kan altid sættes. Grunden til at de tre veje var utestede var at den eneste rute til en *udfyldt*
+cache gik gennem `loadPageForDate`, som skulle have seks repository-kald stubbet i rigtig
+rækkefølge før én `WorkoutPageState` fandtes. Derfor blev **indlæsningen** udskilt, ikke cachen.
 
-Derfor: **udskil indlæsningen, ikke cachen.**
+Fire nye filer:
 
-1. Flyt kroppen af `loadPageForDate`s dataopsamling til en `WorkoutPageLoader`-klasse med én
-   suspend-funktion: `suspend fun load(date: LocalDate): WorkoutPageState`. Den tager de seks
-   repositories; ViewModel'en tager kun loaderen.
-2. ViewModel'ens `loadPageForDate` beholder alt det andet — generations-tælleren, jobbet per
-   dato, evictions, `addPageToCacheLimited`. Det er ægte ViewModel-ansvar og skal ikke flytte.
-3. Testene giver en fake loader der returnerer en færdigbygget `WorkoutPageState`. Så bliver
-   sæt-logning, sideindlæsning og afslut-workout testbare uden en database.
+| Fil | Hvad | Tests |
+|---|---|---|
+| `WorkoutPageLoader.kt` | Interface med ét kald: `load(date, periodization)`. `DefaultWorkoutPageLoader` er de to faser (IO, så CPU). | — |
+| `PageSupportCaches.kt` | De fem cacher, med ét navngivet spørgsmål per opslag i stedet for `_prCache.value[PrKey(a,b)] ?: 0.0` skrevet ud i hånden tre steder. | 20 |
+| `WorkoutPageBuilders.kt` | De fire rene funktioner (`buildTargetDisplay`, `adjustStrategyForBlock`, `buildPreviewSetInputs`, `calculateLoadSuggestion`). De rørte aldrig ViewModel'en — de var utestbare udelukkende på grund af deres adresse. | 30 |
+| `di/PageLoaderModule.kt` | `@Binds`, uscoped. | — |
 
-**Ikke** en in-memory Room-database i stedet: den ville kræve instrumenterede tests, og dem kan
-denne telefon ikke køre — se CLAUDE.md regel 3b, som kostede en hel træningshistorik at lære.
+`loadPageForDate` gik fra 309 til 79 linjer. Det der blev tilbage er generations-tælleren, jobbet
+per dato og eviction af de fire dato-nøglede sidestrukturer — ægte ViewModel-ansvar.
+Testene bruger `FakeWorkoutPageLoader`, som afleverer en færdigbygget side. **26 nye tests**
+dækker nu sideindlæsning, sætlogning og afslut-workout (inkl. AC6's kropsvægt hele vejen ned i
+kaldet til repositoriet).
 
-Rækkefølgen er vigtig: udskil først, skriv så testene. En udskillelse uden tests bagefter er
-netop den oprydning for oprydningens skyld som denne anbefaling advarer imod, og de øvrige tre
-filer på listen røres slet ikke før den første har betalt for sig.
+**Ikke** en in-memory Room-database: den kræver instrumenterede tests, og dem kan denne telefon
+ikke køre — CLAUDE.md regel 3b.
+
+#### Fund, ikke rettet: et af-tik uden side skriver alligevel til databasen
+
+Fundet af den første test der blev skrevet mod den nu tilgængelige kode — altså præcis det
+udskillelsen var til for.
+
+`toggleSetCompleted` starter med `val page = currentState.pageCache[date] ?: return@withLock`.
+`return@withLock` forlader **lambdaen der er givet til `withLock`**, ikke coroutinen. Alt under
+låsen kører derfor videre, og sættet bliver skrevet til databasen — mens den synlige halvdel
+(sideopdatering, hviletimer, sessionsur) springes over.
+
+Det ligner en `return@launch` der er blevet til en `return@withLock`. Men hvad der *bør* ske ved
+et tryk på en række hvis side er blevet evicted, er ikke et spørgsmål jeg skal afgøre på egen
+hånd (regel 16): at droppe skrivningen taber brugerens tryk, at beholde den efterlader skærmen
+uenig med databasen indtil næste indlæsning. Nuværende adfærd er pinnet i en test med den
+begrundelse skrevet ind, så en senere rettelse bliver et bevidst valg og ikke et uheld.
+
+#### Resten af listen
+
+De øvrige tre filer er urørte, og det var med vilje: rækkefølgen var udskil først, skriv så
+testene, og lad den første betale for sig før den næste røres. Den betalte 76 tests. Næste
+kandidat er `WorkoutSessionComponents.kt` (2.660), som er ren UI og derfor en anden slags
+opgave — den har ingen testgæld at indfri, kun læsbarhed.
 
 ### AC6. Manglende funktioner, rangeret
 

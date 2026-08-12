@@ -39,7 +39,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-12 | 489 | `./gradlew testDebugUnitTest` | AC3/AC4 — `computeEffectiveTarget` udtrukket fra `WorkoutSessionViewModel` så Settings og loggen deler ét tal |
 | 2026-08-12 | 491 | `./gradlew testDebugUnitTest` | AC9 — stangvægtens tests erstattet af hviletid (inkl. clamp) og timer-lydens skrivevej |
 | 2026-08-12 | 507 | `./gradlew testDebugUnitTest` | AC6 — `PrCalculator`: rekord-udvælgelse, uafgjort er ikke en rekord, og én session sætter højst én |
-| 2026-08-12 | **510** | `./gradlew testDebugUnitTest` | AC6 — kropsvægt: ingen aflæsning giver intet multiplum frem for 1,0 |
+| 2026-08-12 | 510 | `./gradlew testDebugUnitTest` | AC6 — kropsvægt: ingen aflæsning giver intet multiplum frem for 1,0 |
+| 2026-08-12 | **586** | `./gradlew testDebugUnitTest` | AC5 — `WorkoutPageLoader` udskilt: 30 på sidebyggerne, 20 på cachene, 26 på sideindlæsning/sætlogning/afslut-workout |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

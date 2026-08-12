@@ -77,7 +77,8 @@ class WorkoutSessionViewModelTest {
         viewModel = WorkoutSessionViewModel(
             loggingRepository, userPrefsRepository, trainingProgramRepository,
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
-            workoutRepository, timerManager, Json { ignoreUnknownKeys = true }, context,
+            workoutRepository, FakeWorkoutPageLoader(), timerManager,
+            Json { ignoreUnknownKeys = true }, context,
             testDispatcher, testDispatcher, testDispatcher
         )
     }

@@ -49,6 +49,22 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    testOptions {
+        unitTests {
+            // AC5: WorkoutSessionViewModel's set-logging path reaches android.jar on its way out —
+            // completing a set starts the rest timer, which builds an `Intent` and hands it to a
+            // Service. Without this, that constructor throws "Method not mocked" from inside
+            // viewModelScope, where nothing catches it; the failure then lands on whichever
+            // coroutine test runs next (CLAUDE.md rule 10).
+            //
+            // The cost is real and worth stating: an unmocked Android call now returns 0/null/
+            // false instead of failing loudly, so a test that depends on real framework behaviour
+            // will pass while proving nothing. Nothing here depends on the Intent — it is
+            // constructed, handed to a mocked Context, and never read.
+            isReturnDefaultValues = true
+        }
+    }
+
 
 
     kotlin {
