@@ -803,3 +803,37 @@ data. Hvis det stadig læses for stille, er næste håndtag netop den farve, ikk
 
 **Ingen af de fire kan jeg verificere.** Sæt-rækken findes kun i en aktiv, ufuldført session, og
 den kan ikke fremkaldes uden at oprette træningsdata. Begge er ført på ejerens liste.
+
+### LX29c–d. Formen skulle ned i vægt, ikke bare have en form
+
+Ejeren efter første forsøg: *"Ved ikke om knapperne nu vejer for meget i hierarkiet?"* og
+derefter *"Det ser ikke meget bedre nu."* Begge gange korrekt, og de peger på to forskellige
+overkorrektioner.
+
+**LX29c — skalaen.** Første version brugte ark-footerens opskrift: to `weight(1f)`-knapper,
+lige brede. I en ark-footer ER de to knapper begivenheden; i et øvelseskort er de hjælpere
+under en tabel. To halvbrede slabs fyldte lige så meget som alle sætrækkerne tilsammen og var
+kortets eneste containere. Rigtig tier, forkert skala → bredden gav efter, højden blev (48 dp
+er tommelgulvet).
+
+**LX29d — og selv da var det for meget, fordi de var lige tunge.** Add Set trykkes flere
+gange pr. session; Remove Sets sjældent og aldrig to gange i træk. At give dem hver sin
+container sagde at de var jævnbyrdige. Nu bærer **kun den hyppige en flade** — tonal med
+primary-kant — og den sjældne er tekst. Det er M3's egen fyldt-plus-tekst-parring, og det er
+også forklaringen på hvorfor den ALLERførste version var forkert af en anden grund: dér havde
+*ingen* af dem en flade, og de var samtidig slynget ud til hver sin kant.
+
+Tre forsøg, og de to første var mine egne overkorrektioner. Værd at skrive ned: "giv det
+husets form" og "giv det husets *vægt*" er to forskellige opgaver, og den første uden den
+anden flytter bare problemet.
+
+### LX32. Hviletimeren fyldte to rækker for et valg man træffer sjældent
+
+De fem interval-chips (1:00 / 1:30 / 2:00 / 3:00 / 4:00) havde en **permanent fuldbredde-række
+for sig selv** — på den skærm hvor lodret plads er knappest, til et valg der træffes sjældent
+og derefter ligger fast.
+
+**Rettet:** foldet ind i en dropdown forankret på den nuværende værdi. Baren er nu én række,
+og den chip der før var én ud af fem viser i stedet den gældende default og åbner de andre.
+Den valgte markeres med et flueben i menuen — chip-rækken viste valget med fyld, og en menu
+har ikke fyld at vise det med.

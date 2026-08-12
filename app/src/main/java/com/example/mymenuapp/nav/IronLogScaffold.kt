@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
@@ -496,10 +498,12 @@ private fun RestTimerBar(
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        // LX32: one row, not two. The five preset chips had a full-width row to themselves —
+        // a permanent second bar, on the screen where vertical space is scarcest, for a choice
+        // that is made rarely and then left alone. Folded into a dropdown anchored on the
+        // current value: the bar now states the default AND offers the change in the space one
+        // chip used to take.
+        Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -524,6 +528,53 @@ private fun RestTimerBar(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.widthIn(min = 52.dp)
                 )
+                Spacer(Modifier.width(8.dp))
+                var presetMenuOpen by remember { mutableStateOf(false) }
+                Box {
+                    TimerPresetChip(
+                        label = String.format(Locale.US, "%d:%02d", selectedDuration / 60, selectedDuration % 60),
+                        selected = false,
+                        trailingCaret = true,
+                        onClick = { presetMenuOpen = true }
+                    )
+                    DropdownMenu(
+                        expanded = presetMenuOpen,
+                        onDismissRequest = { presetMenuOpen = false }
+                    ) {
+                        presets.forEach { preset ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = DataFontFamily,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        fontWeight = if (selectedDuration == preset) FontWeight.Bold
+                                        else FontWeight.Normal
+                                    )
+                                },
+                                // The current default is ticked rather than merely bolded: the
+                                // chip row showed selection by fill, and a menu has no fill.
+                                trailingIcon = if (selectedDuration == preset) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Done,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else null,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPresetSelected(preset)
+                                    presetMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.weight(1f))
                 CompactTimerButton(
                     label = "−30",
@@ -546,24 +597,6 @@ private fun RestTimerBar(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                presets.forEach { preset ->
-                    TimerPresetChip(
-                        label = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
-                        selected = selectedDuration == preset,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onPresetSelected(preset)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
         }
     }
 }
@@ -573,7 +606,9 @@ private fun TimerPresetChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** LX32: marks the chip as a menu anchor rather than one of a row of choices. */
+    trailingCaret: Boolean = false
 ) {
     Surface(
         onClick = onClick,
@@ -586,16 +621,27 @@ private fun TimerPresetChip(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxSize()
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (trailingCaret) {
+                    Spacer(Modifier.width(2.dp))
+                    Icon(
+                        Icons.Default.ArrowDropDown,
+                        contentDescription = "Change rest interval",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }

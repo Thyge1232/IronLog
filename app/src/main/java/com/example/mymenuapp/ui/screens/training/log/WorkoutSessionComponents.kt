@@ -555,9 +555,15 @@ fun ExerciseGridCard(
                     // action) and Remove Sets in the TERTIARY (plain outlined — a rare mode
                     // switch that must not compete with it).
                     //
-                    // weight(1f) each rather than wrap-content: two buttons of different label
-                    // lengths sitting at different widths is what made 24dp of hand-tuned gap
-                    // necessary in the first place. Equal halves need no tuning.
+                    // LX29c: sized to their labels, NOT weight(1f). The first version of this
+                    // used equal halves — the sheet-footer recipe — and the owner caught what
+                    // that costs here: in a sheet footer two buttons ARE the event, but in an
+                    // exercise card they are utilities under a table, and two full-half slabs
+                    // took as much area as all three set rows together while being the only
+                    // bordered containers in the card. Right tier, wrong scale.
+                    //
+                    // Height stays SecondaryActionHeight — 48dp is the thumb target floor and
+                    // this is pressed mid-session. Only the width gives way.
                     //
                     // The error tint on the delete-mode label is preserved rather than
                     // redesigned — it tells the lifter which mode the card is in, and the row's
@@ -573,21 +579,25 @@ fun ExerciseGridCard(
                         IronLogSecondaryButton(
                             text = "Add Set",
                             onClick = onAddSet,
-                            icon = Icons.Default.Add,
-                            modifier = Modifier.weight(1f)
+                            icon = Icons.Default.Add
                         )
 
-                        IronLogTertiaryButton(
+                        // LX29d: no container. Two boxed buttons of equal weight said the two
+                        // actions are peers, and they are not — Add Set is pressed several times
+                        // a session, Remove Sets rarely and never twice in a row. Giving both a
+                        // face made the pair heavier than the set rows they serve, which is what
+                        // the owner saw twice.
+                        //
+                        // So the frequency is encoded instead: the common action carries the
+                        // container, the rare one is text. That is M3's own filled-plus-text
+                        // pairing, and it is why the FIRST version of this row was wrong for a
+                        // different reason — there, NEITHER had a face and both were flung to
+                        // opposite edges.
+                        TextButton(
                             onClick = { isDeleteMode = !isDeleteMode },
                             // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit the mode.
                             enabled = isDeleteMode || item.sets.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isDeleteMode) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.outline
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
+                            colors = ButtonDefaults.textButtonColors(
                                 contentColor = if (isDeleteMode) MaterialTheme.colorScheme.error
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
