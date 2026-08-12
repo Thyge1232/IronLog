@@ -215,7 +215,7 @@ kaldet til repositoriet).
 **Ikke** en in-memory Room-database: den kræver instrumenterede tests, og dem kan denne telefon
 ikke køre — CLAUDE.md regel 3b.
 
-#### Fund, ikke rettet: et af-tik uden side skriver alligevel til databasen
+#### Fund, rettet efter ejerens afgørelse: et af-tik uden side skrev alligevel til databasen
 
 Fundet af den første test der blev skrevet mod den nu tilgængelige kode — altså præcis det
 udskillelsen var til for.
@@ -225,11 +225,17 @@ udskillelsen var til for.
 låsen kører derfor videre, og sættet bliver skrevet til databasen — mens den synlige halvdel
 (sideopdatering, hviletimer, sessionsur) springes over.
 
-Det ligner en `return@launch` der er blevet til en `return@withLock`. Men hvad der *bør* ske ved
-et tryk på en række hvis side er blevet evicted, er ikke et spørgsmål jeg skal afgøre på egen
-hånd (regel 16): at droppe skrivningen taber brugerens tryk, at beholde den efterlader skærmen
-uenig med databasen indtil næste indlæsning. Nuværende adfærd er pinnet i en test med den
-begrundelse skrevet ind, så en senere rettelse bliver et bevidst valg og ikke et uheld.
+Den dyre halvdel er ikke skrivningen — det er `sessionStartTime`, som aldrig bliver sat.
+Sessionens varighed måles derfra, så et første sæt logget på den måde daterer sessionen fra
+det *andet* sæt. Det er en stille datafejl i en historik der ikke kan rekonstrueres.
+
+**Afgjort af ejeren 12/8: `return@launch`.** En toggle er hel eller slet ikke. Sæt-id'et giver
+kun mening mod den side det kom fra, og uden den side er der intet at verificere det imod —
+id'et kan pege på et sæt på en anden dato eller på et der er slettet. At droppe trykket er
+synligt og kan gentages; at anvende det halvt er usynligt. Vinduet er i praksis smalt:
+`invalidateCache` beholder siden og markerer den kun som indlæsende, så siden mangler kun hvis
+den er evicted (ud over 30 cachede dage) eller aldrig indlæst — og i begge tilfælde kan
+skærmen alligevel ikke vise en rigtig sæt-række for den dato.
 
 #### Resten af listen
 
@@ -390,12 +396,17 @@ stand til at bede om et bestemt skema.
 log-skærmen mørk **inklusive logo-flisen**, som er en af de femten. Det er beviset for at
 override'et driver dem og ikke systemet.
 
-### AC7. Navigationskontrakten bærer indsætningsrester
+### AC7. Navigationskontrakten bærer indsætningsrester — LØST 2026-08-12
 
-`Screen.kt:1` starter med `// ERSTAT HELE FILEN MED:` og har `// ← tilføj` to steder. Rent
-kosmetisk, men det er den fil der definerer samtlige skærme i appen.
+`Screen.kt:1` startede med `// ERSTAT HELE FILEN MED:` og havde `// ← tilføj` stående. Rent
+kosmetisk, men det var den fil der definerer samtlige skærme i appen — og en instruktion til
+en agent, efterladt i produktionskode, er en instruktion til den næste agent der læser den.
 
-**Anbefaling:** ryd op næste gang filen alligevel røres. Ikke en runde værd i sig selv.
+Ryddet: destinationerne står nu i den rækkefølge de nås i, `Backup` er flyttet ned til
+Settings hvor den hører til efter AC3/AC4, og `AiExport` har fået nøjagtig én linje om hvorfor
+den ikke længere er en fane. Klassen fik en kommentar om at `@Serializable` er nødvendig på
+både den forseglede klasse og hvert enkelt objekt — udelades den på et argumentløst objekt,
+fejler det ved navigation, ikke ved oversættelse.
 
 ---
 
@@ -425,8 +436,13 @@ Skrevet ned fordi en fundliste ellers læser som om alt er galt.
 | ID | Spørgsmål | Status |
 |---|---|---|
 | AC1 | Note per sæt eller per øvelse? | **Afgjort 12/8** — per øvelse, som allerede virkede. Smerte og sæt-noten slettet |
-| AC2 | Skal deload-automatikken bygges færdig, eller skal de tre tabeller fjernes? | Åben |
-| AC3 | Bruges AI-eksporten dagligt? Ellers flyttes den ud af bundlinjen. | Åben |
+| AC2 | Skal deload-automatikken bygges færdig, eller skal de tre tabeller fjernes? | **Afgjort 12/8** — fjernet. `MIGRATION_37_38` dropper `rpe_trend`, `deload_suggestions`, `deload_modifiers` |
+| AC3 | Bruges AI-eksporten dagligt? Ellers flyttes den ud af bundlinjen. | **Afgjort 12/8** — flyttet til Analytics; pladsen i bundlinjen gik til Settings |
+| AC5 | Skal et tryk uden cachet side skrives til databasen? | **Afgjort 12/8** — nej. `return@launch`, så en toggle er hel eller slet ikke |
+
+Ingen åbne beslutninger. Tabellen skal holdes ærlig: den er det eneste sted ejeren læser for at
+vide hvad der venter på dem, og den stod med AC2 og AC3 som åbne i timevis efter begge var
+afgjort.
 
 ---
 

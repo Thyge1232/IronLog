@@ -2525,7 +2525,25 @@ class WorkoutSessionViewModel @Inject constructor(
             toggleMutex.withLock {
                 try {
                     val currentState = _state.value
-                    val page = currentState.pageCache[date] ?: return@withLock
+                    // `return@launch`, not `return@withLock`. This read `return@withLock` until
+                    // AC5's tests reached it: that leaves the *lock lambda* and lets everything
+                    // below it run, so a toggle with no cached page wrote the set to the database
+                    // and skipped the whole visible half — no page update, no rest timer, and
+                    // crucially no session start time, which is what the summary measures
+                    // duration from. A first set logged that way dated the session from the
+                    // second one.
+                    //
+                    // A toggle is all of it or none of it. The set id is only meaningful against
+                    // the page it came from, and without that page there is nothing to verify it
+                    // against — the id may name a set on another date, or one already deleted.
+                    // Dropping the tap is visible and recoverable: the row stays open and the
+                    // lifter taps again. Half-applying it is invisible.
+                    //
+                    // In practice the window is narrow. `invalidateCache` keeps the page and only
+                    // marks it loading, so the page is absent only if it was evicted (past 30
+                    // cached days) or never loaded — and in both cases the screen cannot be
+                    // showing a real set row for that date anyway.
+                    val page = currentState.pageCache[date] ?: return@launch
                     val mutation = computeToggleMutation(
                         page,
                         setId,

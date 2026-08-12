@@ -355,28 +355,27 @@ class WorkoutSessionPageTest {
         }
 
     /**
-     * Found by writing this test, not by reading the code — the first thing AC5's extraction made
-     * reachable.
+     * The bug AC5's extraction was written to find, and the first thing it found.
      *
-     * The guard in `toggleSetCompleted` reads `pageCache[date] ?: return@withLock`. That returns
-     * from the *lock lambda*, not from the coroutine, so everything below the lock still runs and
-     * the set is written to the database. The visible half — the page update, the rest timer, the
-     * session clock — is skipped, so the tap is honoured in storage and nowhere else.
+     * The guard read `pageCache[date] ?: return@withLock`, which leaves the *lock lambda* and not
+     * the coroutine — so the database write below it ran while the page update, the rest timer
+     * and the session clock were all skipped. The last of those is the damaging one: session
+     * duration is measured from `sessionStartTime`, so a first set logged this way dated the
+     * session from the second set instead.
      *
-     * Pinned as it behaves, not as it arguably should: whether that guard wants to be
-     * `return@launch` changes what happens to a tap on a row whose page has been evicted, and
-     * that is the owner's call. Recorded under AC5 in docs/app-coherence-audit.md.
+     * Now `return@launch`. A toggle is all of it or none of it.
      */
     @Test
-    fun `toggling a set on a date with no page writes to the database but not to the screen`() {
+    fun `toggling a set on a date with no page is dropped whole, not applied by halves`() {
         observePages()
 
         viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
         settle()
 
         assertNull("no page is invented for the date", page())
-        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
         io.mockk.verify(exactly = 0) { timerManager.startTimer(any()) }
+        coVerify(exactly = 0) { userPrefsRepository.saveSessionStart(any(), any()) }
     }
 
     // ═══════════════════════════════════════════════════════════════════════
