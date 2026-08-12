@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
@@ -115,6 +116,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -460,7 +463,20 @@ fun ProgramBuilderScreen(
             // it would save is already being saved: every edit runs through triggerAutoSave, and
             // BACK flushes anything still inside the debounce window. Collapsing the day brings
             // it back. The numpad already hid it on the same reasoning.
-            if (uiState.activeInput == null && uiState.expandedDayId == null) {
+            //
+            // PB1: and hidden when there is nothing to write. This screen autosaves, so for a
+            // programme that already exists and is clean the button achieves nothing — its own
+            // comment calls it "just write it now" — while the subtitle beside it says the work
+            // is saved. A screen that says "saved" and offers a "save" button asks the user to
+            // decide which one is lying.
+            //
+            // It still shows for a programme that has never been committed: autosave writes
+            // those as a DRAFT, and only saveProgramFinal clears isDraft, so there the button is
+            // the whole point. It also shows for an untouched new programme with no name yet —
+            // that is the path where tapping it explains which half is missing.
+            val savePending =
+                uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving
+            if (uiState.activeInput == null && uiState.expandedDayId == null && savePending) {
                 IronLogNeutralExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
@@ -1448,7 +1464,11 @@ fun ExerciseGridRow(
     val progressionIcon = when (preset) {
         ProgressionPreset.BLOCK_DEFAULT -> Icons.Default.Link
         ProgressionPreset.HIT_STANDARD -> Icons.Default.FlashOn
-        ProgressionPreset.STRAIGHT_SETS -> Icons.Default.Remove
+        // PB3: TrendingFlat, not Remove. The minus glyph already means "decrease" on every
+        // stepper in the app and "delete set" on the log screen since LX14 — two actions. Using
+        // it for a CATEGORY made three meanings for one shape. A flat arrow says "unchanged",
+        // which is what straight sets are, and the icon is already in use here.
+        ProgressionPreset.STRAIGHT_SETS -> Icons.AutoMirrored.Filled.TrendingFlat
         ProgressionPreset.NONE -> Icons.Default.Edit
         ProgressionPreset.CUSTOM -> Icons.Default.Settings
     }
@@ -1771,6 +1791,18 @@ fun GridCell(
                 // Guard: ignore click if a drag gesture was just active.
                 // Prevents accidental cell-open after swipe-step.
                 if (!isDragging) onClick()
+            }
+            // PB4: a locked cell looks like the others and does not behave like them — the
+            // asterisk is 10sp superscript and its meaning lives only inside the dialog the tap
+            // opens, so the user has to guess there is something to tap in order to be told why.
+            // A screen reader got neither: no description at all. Same half-fix as P24 gave the
+            // steppers — the cheap half, which is saying what the control is.
+            .semantics {
+                contentDescription = if (locked) {
+                    "$value sets, set by the progression strategy. Opens an explanation."
+                } else {
+                    "$value, editable"
+                }
             }
             .pointerInput(locked) {
                 if (locked || updatedOnSwipeStep == null) return@pointerInput

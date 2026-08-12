@@ -4,7 +4,7 @@ Ting Claude ikke kan eller ikke bør afgøre alene. Ført løbende, så en auton
 skal stoppe for at spørge. Slet en linje når den er afgjort — og skriv afgørelsen ind i det
 dokument den hører til, ikke kun her.
 
-Sidst opdateret: 2026-08-12, efter beslutningsrunden.
+Sidst opdateret: 2026-08-12, efter auditen af programlisten og -byggeren.
 
 ---
 
@@ -40,6 +40,30 @@ at låse appen til portræt i manifestet — en gymlogger har ingen grund til la
 på. Komponenten krymper nu labelen frem for at ombryde, med 11 sp som gulv. De næstlængste
 er **"APPLY BLOCK"** i blok-arket og **"COPY TO WED, AUG 13"** i kopi-arket. Sig til hvis en
 af dem nu står mærkbart mindre end sine naboer; alternativet er en kortere tekst.
+
+### 4. Er "Create Program" for stille? (PL1 — designvalg)
+
+Listeskærmen har to opgaver: vælg et program, og lav et nyt. Den første er en solid blå
+56 dp-knap (CONTINUE); den anden er en **grå** FAB.
+
+Det er bevidst — koden dokumenterer at CONTINUE skal være *"skærmens eneste solide primary
+(north star)"*. Men den beslutning stammer fra log-skærmens logik. På listeskærmen er
+CONTINUE en genvej til noget LOG-fanen allerede er indgangen til, mens "lav et nyt program"
+kun findes her.
+
+**Jeg har ikke rørt det** — at flytte emfase mellem to knapper er et designvalg, ikke en fejl.
+Sig til hvis skabelses-knappen skal have mere vægt.
+
+### 5. Se at gemme-knappen opfører sig rigtigt (PB1)
+
+Byggeren autosaver. Den permanente **SAVE PROGRAM**-FAB vises nu kun når den har noget at
+udrette: mens programmet er en kladde der aldrig er committet, eller mens der er en ændring
+inde i debounce-vinduet. For et eksisterende, rent program er den væk — undertitlen bærer
+tilstanden alene.
+
+Det kan ikke miste data (autosave skriver allerede committede programmer, og BACK flusher),
+men det er en synlig adfærdsændring. **Kig efter:** at knappen kommer tilbage så snart du
+redigerer, og at et helt nyt program stadig har den fra start.
 
 ---
 
