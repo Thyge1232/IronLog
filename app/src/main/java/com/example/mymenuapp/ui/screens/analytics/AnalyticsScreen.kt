@@ -1,5 +1,11 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -204,6 +210,22 @@ private fun weeksPerTick(periodWeeks: Int): Int = if (periodWeeks >= 12) 2 else 
 private val AxisLabelMinWidth = TextComponent.MinWidth.text("888 kg")
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The two questions this screen answers, and the split the cards already made.
+ *
+ * Scope, not topic. Every card on [Exercise] is downstream of the ViewModel's `_selectedExercise`;
+ * nothing on [Body] reads it at all. Before the split the exercise picker was pinned above both
+ * groups, so choosing a lift left the heatmap unchanged while the control still looked global —
+ * the picker appeared to govern a screen it governed half of.
+ *
+ * Two, deliberately. The bottom bar already has five tabs, and tabs inside a tab is two levels of
+ * horizontal navigation; it survives three at most and reads best at two.
+ */
+private enum class AnalyticsTab(val label: String) {
+    Exercise("Exercise"),
+    Body("Whole Body")
+}
+
 @Composable
 fun AnalyticsScreen(
     onBack: () -> Unit,
@@ -255,6 +277,8 @@ fun AnalyticsScreen(
         }
     }
     val snackbarHostState = remember { SnackbarHostState() }
+    val pagerState = rememberPagerState(pageCount = { AnalyticsTab.entries.size })
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
@@ -288,138 +312,151 @@ fun AnalyticsScreen(
                         }
                     }
                 )
-                // Pinned rather than scrolled. It is the screen's subject; scrolling it away is
-                // what let the heatmap at the bottom be read without knowing what it was scoped
-                // to. Costs 48dp of viewport permanently and buys back more than that from the
-                // card it replaces.
-                ScopeExerciseRow(
-                    exerciseName = selectedExerciseName,
-                    exerciseCount = uiState.availableExercises.size,
-                    onClick = { showExercisePicker = true }
-                )
             }
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(top = ScreenPadding, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        )
-        {
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
 
-            // isLoading was set by the ViewModel and read by nothing, so the screen sat on empty
-            // placeholders with no sign that anything was happening. Thin bar rather than a
-            // spinner overlay: the cards below are still readable while it loads.
+            // Above the pager, not inside it: the period governs both tabs, and a control that
+            // scrolled away on one page but not the other would read as two different controls.
             if (uiState.isLoading) {
-                item {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding)
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                )
+            }
+            PeriodChipRow(
+                selectedPeriod = uiState.selectedPeriod,
+                onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+            )
+
+            // A TabRow, not a bare pager. The log screen swipes between DATES: a homogeneous,
+            // ordered run with "today" as an anchor and a DateStrip permanently saying where you
+            // are. These are TOPICS, with no order and no anchor, and a page you cannot see is a
+            // page you never find. The tabs make the second one discoverable; the swipe stays
+            // because it is the faster way once you know it is there.
+            PrimaryTabRow(
+                selectedTabIndex = pagerState.currentPage,
+                containerColor = MaterialTheme.colorScheme.background
+            ) {
+                AnalyticsTab.entries.forEachIndexed { index, tab ->
+                    Tab(
+                        selected = pagerState.currentPage == index,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                        text = { Text(tab.label) }
                     )
                 }
             }
-            // Bare chips, no card. The card around them carried an exercise row (now pinned
-            // above), a divider and 24dp of its own padding for a control that is three chips
-            // wide — 140dp of the first viewport, which ended with the first chart's plot area
-            // entirely below the fold.
-            item {
-                PeriodChipRow(
-                    selectedPeriod = uiState.selectedPeriod,
-                    onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            // The screen changes subject halfway down: everything from Coach's Corner to Volume
-            // obeys the exercise + period picker, the heatmap obeys neither. There used to be a
-            // header on each side of that boundary; the upper one ("THIS LIFT · <name>") is gone
-            // because the pinned row above now states the exercise permanently, and it was the
-            // fourth place on one screen to print the same name. One header, on the edge where
-            // the scope actually changes.
-            item {
-                CoachCornerCard(
-                    verdict = uiState.readinessVerdict,
-                    kpiData = kpiData,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            item {
-                StrengthCard(
-                    uiState = uiState,
-                    strengthModelProducer = viewModel.oneRMModelProducer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            item {
-                RecentPrsCard(
-                    prs = uiState.recentPrs,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            item {
-                FatigueCard(
-                    uiState = uiState,
-                    fatigueModelProducer = viewModel.fatigueModelProducer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            item {
-                VolumeCard(
-                    uiState = uiState,
-                    volumeModelProducer = viewModel.volumeModelProducer,
-                    kpiData = kpiData,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            // The two cards below share a scope (the whole body) but not a window: readiness
-            // follows the period picker, the heatmap is always a single week. So the heading
-            // carries the scope and each card states its own window.
-            item {
-                // The rotation, not the calendar week. On an 8-day rotation a Mon–Sun window
-                // holds four training days some weeks and five in others, so the heading has to
-                // say which window the numbers below belong to.
-                val rot = uiState.rotation
-                IronLogGroupHeader(
-                    uppercaseLabel = true,
-                    title = if (rot.anchored) {
-                        "WHOLE BODY · ROTATION DAY ${rot.dayInRotation}/${rot.lengthDays}"
-                    } else {
-                        "WHOLE BODY · LAST ${rot.lengthDays} DAYS"
+
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = ScreenPadding, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    when (AnalyticsTab.entries[page]) {
+                        // One lift. Every card here is downstream of _selectedExercise, which is
+                        // why the picker belongs on this tab and only this tab. It used to be
+                        // pinned above the whole screen, where three of seven cards ignored it:
+                        // choosing Bench Press left the heatmap unchanged while the control still
+                        // looked like it governed everything below it.
+                        AnalyticsTab.Exercise -> {
+                            item {
+                                ScopeExerciseRow(
+                                    exerciseName = selectedExerciseName,
+                                    exerciseCount = uiState.availableExercises.size,
+                                    onClick = { showExercisePicker = true }
+                                )
+                            }
+                            item {
+                                CoachCornerCard(
+                                    verdict = uiState.readinessVerdict,
+                                    kpiData = kpiData,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                StrengthCard(
+                                    uiState = uiState,
+                                    strengthModelProducer = viewModel.oneRMModelProducer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                FatigueCard(
+                                    uiState = uiState,
+                                    fatigueModelProducer = viewModel.fatigueModelProducer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                VolumeCard(
+                                    uiState = uiState,
+                                    volumeModelProducer = viewModel.volumeModelProducer,
+                                    kpiData = kpiData,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                        }
+
+                        // Whole body. Nothing here reads the exercise selection: readiness
+                        // follows only the period (setupReadinessFlow), the heatmap is a rotation
+                        // window, and the PR list spans every lift.
+                        AnalyticsTab.Body -> {
+                            item {
+                                // Readiness follows the period picker; the heatmap is always one
+                                // rotation. Same scope, different windows, so each card states its
+                                // own and the header carries only what the two share.
+                                val rot = uiState.rotation
+                                IronLogGroupHeader(
+                                    uppercaseLabel = true,
+                                    title = if (rot.anchored) {
+                                        "WHOLE BODY · ROTATION DAY ${rot.dayInRotation}/${rot.lengthDays}"
+                                    } else {
+                                        "WHOLE BODY · LAST ${rot.lengthDays} DAYS"
+                                    }
+                                )
+                            }
+                            item {
+                                ReadinessCard(
+                                    uiState = uiState,
+                                    readinessModelProducer = viewModel.readinessModelProducer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                MuscleHeatmapSection(
+                                    title = "Whole-Body Balance",
+                                    rotation = uiState.rotation,
+                                    entries = uiState.muscleHeatmap,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
+                                RecentPrsCard(
+                                    prs = uiState.recentPrs,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                        }
                     }
-                )
-            }
-            item {
-                ReadinessCard(
-                    uiState = uiState,
-                    readinessModelProducer = viewModel.readinessModelProducer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
-            }
-            item {
-                MuscleHeatmapSection(
-                    title = "Whole-Body Balance",
-                    rotation = uiState.rotation,
-                    entries = uiState.muscleHeatmap,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                )
+                }
             }
         }
     }
