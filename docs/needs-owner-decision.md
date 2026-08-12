@@ -47,10 +47,14 @@ har.
 2. **Landskab.** Appen låser ikke orienteringen, og auto-rotate er slået til, men MIUI lader
    mig ikke fremtvinge det. Ser noget forkert ud når telefonen drejes, er den billige løsning
    at låse appen til portræt i manifestet.
-3. **Sæt-kortets to knapper** (LX29). "+ ADD SET" og "− REMOVE SETS" stod i hver sin ende af
-   kortet med ~250 dp imellem; de står nu 24 dp fra hinanden som én gruppe. Se om afstanden
-   føles rigtig med en tommel.
-4. **Talstørrelsen i sæt-rækken** (LX30). Kg/reps/RPE gik fra 20 til 18 sp efter din
-   beslutning. De skal stadig kunne læses på armslængde — sig til hvis de nu er for små.
+3. **Sæt-kortets to knapper** (LX29 + LX29b). De stod i hver sin ende af kortet og var rå
+   tekstknapper uden container. De er nu husets footer-mønster: to lige brede knapper 12 dp
+   fra hinanden, "Add Set" i sekundær-tier og "Remove Sets" i tertiær. **Du kan se formen
+   allerede** — "Copy from History" på den tomme log-skærm er nøjagtig den behandling "Add
+   Set" har fået.
+4. **Talstørrelserne i sæt-rækken** (LX30 + LX31). Kg/reps/RPE gik fra 20 til 18 sp efter din
+   beslutning, og SET-tallet fra 14 til 16 sp. Hierarkiet er nu: værdi 18 > indeks 16 >
+   øvelsesnavn 16. Sig til hvis værdierne er for små eller SET-tallet stadig for stille — for
+   det sidste er næste håndtag farven, ikke størrelsen.
 5. **De længste knaplabels** — "APPLY BLOCK" og "COPY TO WED, AUG 13" — krymper nu automatisk
    frem for at ombryde. Sig til hvis en af dem står mærkbart mindre end sine naboer.

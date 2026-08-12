@@ -542,38 +542,54 @@ fun ExerciseGridCard(
                     // group of actions belonging to the table above them. Same conclusion as
                     // PB5b reached about the builder's day row, where the protection had been
                     // put on one side only.
+                    // LX29b: and given the app's own clothes. Moving them was half a fix — they
+                    // were still bare `TextButton`s, the one button idiom in this app with no
+                    // container at all, sitting under a table with a hairline border and a
+                    // filled blue toggle. Everything else here has a face: a fill, an edge and
+                    // 8dp corners. These had a label and a ripple.
+                    //
+                    // The pattern already exists — every sheet footer in the app is a Row of two
+                    // equal-width buttons, 12dp apart, the constructive one in the stronger
+                    // tier. That is what this is, so it now looks like it: Add Set in the
+                    // SECONDARY tier (tonal fill, primary border — a frequent constructive
+                    // action) and Remove Sets in the TERTIARY (plain outlined — a rare mode
+                    // switch that must not compete with it).
+                    //
+                    // weight(1f) each rather than wrap-content: two buttons of different label
+                    // lengths sitting at different widths is what made 24dp of hand-tuned gap
+                    // necessary in the first place. Equal halves need no tuning.
+                    //
+                    // The error tint on the delete-mode label is preserved rather than
+                    // redesigned — it tells the lifter which mode the card is in, and the row's
+                    // own ⊖ marks already agree with it. Expressed the way Clear Note expresses
+                    // the same thing: tertiary with an error border and error content.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        IronLogSecondaryButton(
+                            text = "Add Set",
                             onClick = onAddSet,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "ADD SET",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                            icon = Icons.Default.Add,
+                            modifier = Modifier.weight(1f)
+                        )
 
-                        TextButton(
+                        IronLogTertiaryButton(
                             onClick = { isDeleteMode = !isDeleteMode },
                             // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit the mode.
                             enabled = isDeleteMode || item.sets.isNotEmpty(),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = if (isDeleteMode) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDeleteMode) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.outline
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (isDeleteMode) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         ) {
                             Icon(
@@ -581,11 +597,13 @@ fun ExerciseGridCard(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (isDeleteMode) "DONE" else "REMOVE SETS",
+                                text = if (isDeleteMode) "Done" else "Remove Sets",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                                maxLines = 1
                             )
                         }
                     }
@@ -743,12 +761,21 @@ fun UnifiedSetRow(
                             .weight(COL_WEIGHT_SET)
                             .fillMaxHeight()
                     ) {
+                        // LX31: bodyLarge (16sp), was bodyMedium (14sp). The set index was the
+                        // smallest thing in its own row — 14sp AND dimmed to onSurfaceVariant,
+                        // quiet on two channels at once — while it answers the question a
+                        // lifter mid-session actually asks: which set am I on.
+                        //
+                        // 16sp, not 18: the values are 18sp after LX30, and the index should
+                        // stay a rung below the numbers it labels. It keeps onSurfaceVariant
+                        // for the same reason — an index is not data. If it still reads too
+                        // quiet, the next lever is that colour, not another 2sp.
                         Text(
                             text = "${set.setNumber}",
                             textAlign = TextAlign.Center,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum")
                         )
                     }
                     Spacer(Modifier.width(ColumnDividerWidth))

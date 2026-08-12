@@ -764,5 +764,42 @@ ikke længere tungere end navnet det står under.
 Ingen kontrast-regression: 18 sp er fortsat under WCAG's 24 sp-grænse for "stor tekst", så
 kravet på 4,5:1 gælder uændret, og `PlaceholderAlpha` (P29) er målt mod netop det krav.
 
-**Ingen af de to kan jeg verificere.** Sæt-rækken findes kun i en aktiv, ufuldført session, og
+### LX29b. Og formen var det egentlige problem
+
+Ejeren, da flytningen var lavet: *"Du skulle ikke bare flytte knapperne … men ændre dem så de
+følger appens tema/følelse"* og *"deres form lige nu er off"*. Korrekt — flytningen var halvt
+arbejde.
+
+De var rå `TextButton`s: appens **eneste knap-idiom uden container**. Under en tabel med
+hårfin kant og en fyldt blå toggle stod to kontroller der kun bestod af en label og en ripple,
+mens alt andet på skærmen har flade, kant og 8 dp hjørner.
+
+Mønstret fandtes allerede: **hver eneste ark-footer i appen er en Row med to lige brede
+knapper, 12 dp fra hinanden, hvor den konstruktive ligger i den stærkere tier.** Det er
+præcis hvad det her er, så nu ser det sådan ud:
+
+| Knap | Tier | Hvorfor |
+|---|---|---|
+| **Add Set** | Sekundær — tonal flade, primary-kant | Hyppig og konstruktiv; samme behandling som "Copy from History" på tom-tilstanden |
+| **Remove Sets** | Tertiær — ren outline, neutral | Sjældent tilstands-skifte der ikke må konkurrere |
+
+`weight(1f)` på begge frem for wrap-content: to labels af forskellig længde der sætter sig i
+forskellige bredder var netop grunden til at LX29 måtte håndjustere 24 dp mellemrum. Lige
+halvdele skal ikke justeres.
+
+Fejlfarven på DONE-labelen er **bevaret, ikke redesignet** — den fortæller hvilken tilstand
+kortet er i, og rækkernes egne ⊖ er allerede enige. Den er blot udtrykt som appen udtrykker
+det samme i "Clear Note": tertiær med error-kant og error-indhold.
+
+### LX31. SET-tallet var det mindste i sin egen række
+
+`bodyMedium` (14 sp) **og** dæmpet til `onSurfaceVariant` — stille på to kanaler samtidig —
+mens det svarer på det spørgsmål en løfter faktisk stiller midt i en session: hvilket sæt er
+jeg på.
+
+**Rettet til `bodyLarge` (16 sp).** Ikke 18: værdierne er 18 sp efter LX30, og indekset skal
+blive et trin under de tal det navngiver. Farven er urørt af samme grund — et indeks er ikke
+data. Hvis det stadig læses for stille, er næste håndtag netop den farve, ikke yderligere 2 sp.
+
+**Ingen af de fire kan jeg verificere.** Sæt-rækken findes kun i en aktiv, ufuldført session, og
 den kan ikke fremkaldes uden at oprette træningsdata. Begge er ført på ejerens liste.
