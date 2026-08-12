@@ -24,6 +24,16 @@ import javax.inject.Singleton
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
+/**
+ * AC10: what the app should follow when choosing light or dark.
+ *
+ * SYSTEM is the default and stays it. The override exists because a gym is not a room with one
+ * light level — a phone that has decided it is daytime is hard to read under a rack, and
+ * Android's own per-app theme setting is buried three levels into Settings and absent before
+ * API 33.
+ */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 data class UserPreferences(
     val startDate: LocalDate?,
     val nextWorkoutIndex: Int,
@@ -37,6 +47,7 @@ data class UserPreferences(
      * forgotten the moment the process died. It is a setting, so it belongs here.
      */
     val restTimerSeconds: Int = 180,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet() // 👈 Tilføjet
 )
 
@@ -54,6 +65,7 @@ class UserPreferencesRepository @Inject constructor(
     private val NEXT_WORKOUT_INDEX_KEY = intPreferencesKey("next_workout_index")
     private val HAS_SEEN_AI_DISCLAIMER_KEY = booleanPreferencesKey("has_seen_ai_disclaimer")
     private val REST_TIMER_SECONDS_KEY = intPreferencesKey("rest_timer_seconds")
+    private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
     private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
@@ -86,6 +98,10 @@ class UserPreferencesRepository @Inject constructor(
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
             restTimerSeconds = preferences[REST_TIMER_SECONDS_KEY] ?: 180,
+            // An unparseable value means a downgrade or a hand-edited store, not a crash.
+            themeMode = preferences[THEME_MODE_KEY]
+                ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+                ?: ThemeMode.SYSTEM,
             hiddenMuscleGroups = hiddenMuscles
         )
     }
@@ -206,6 +222,10 @@ class UserPreferencesRepository @Inject constructor(
      * whether to take audio focus — but nothing could write it, so it was permanently true.
      * This is the missing half, not a new feature.
      */
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { prefs -> prefs[THEME_MODE_KEY] = mode.name }
+    }
+
     suspend fun setTimerSoundEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[TIMER_SOUND_ENABLED_KEY] = enabled }
     }

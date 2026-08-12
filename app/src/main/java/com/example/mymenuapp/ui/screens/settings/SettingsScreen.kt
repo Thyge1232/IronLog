@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.SaveAlt
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
@@ -91,6 +93,16 @@ fun SettingsScreen(
                 .padding(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            IndustrialSectionCard(title = "Appearance") {
+                IronLogSettingRow(
+                    icon = Icons.Default.DarkMode,
+                    label = "Theme",
+                    subtitle = "System follows the phone's own light and dark schedule"
+                ) {
+                    ThemePicker(current = state.themeMode, onSelect = viewModel::setThemeMode)
+                }
+            }
+
             IndustrialSectionCard(title = "Rest Timer") {
                 IronLogSettingRow(
                     icon = Icons.Default.Timer,
@@ -214,6 +226,64 @@ private fun ValuePicker(
         }
     }
 }
+
+/**
+ * The same compact menu as [ValuePicker], over an enum instead of a number. Kept separate
+ * rather than made generic: one shared function taking a label lambda and a list of `Any` would
+ * be shorter to write and worse to read at both call sites.
+ */
+@Composable
+private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable { expanded = true }
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = current.label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = "Change",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ThemeMode.entries.forEach { mode ->
+                DropdownMenuItem(
+                    text = { Text(mode.label) },
+                    onClick = { onSelect(mode); expanded = false },
+                    trailingIcon = {
+                        if (mode == current) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private val ThemeMode.label: String
+    get() = when (this) {
+        ThemeMode.SYSTEM -> "System"
+        ThemeMode.LIGHT -> "Light"
+        ThemeMode.DARK -> "Dark"
+    }
 
 @Composable
 private fun Chevron() {

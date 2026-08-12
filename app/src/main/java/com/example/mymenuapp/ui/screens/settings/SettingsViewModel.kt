@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,7 +25,8 @@ import javax.inject.Named
  */
 data class SettingsUiState(
     val restTimerSeconds: Int = 180,
-    val isTimerSoundEnabled: Boolean = true
+    val isTimerSoundEnabled: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
 @HiltViewModel
@@ -36,7 +38,8 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = userPrefsRepository.userPreferencesFlow.map { prefs ->
         SettingsUiState(
             restTimerSeconds = prefs.restTimerSeconds,
-            isTimerSoundEnabled = prefs.isTimerSoundEnabled
+            isTimerSoundEnabled = prefs.isTimerSoundEnabled,
+            themeMode = prefs.themeMode
         )
     }.stateIn(
         scope = viewModelScope,
@@ -47,6 +50,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setRestTimerSeconds(seconds: Int) = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setRestTimerSeconds(seconds) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setThemeMode(mode) }
     }
 
     fun setTimerSoundEnabled(enabled: Boolean) = viewModelScope.launch {

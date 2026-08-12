@@ -13,6 +13,8 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -115,7 +117,7 @@ val ChartSleepLight = Color(0xFF0F766E)
 val ChartSleepDark = Color(0xFF2DD4BF)
 val ChartSleep: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) ChartSleepDark else ChartSleepLight
+    get() = if (isDark) ChartSleepDark else ChartSleepLight
 
 // ═════════════════════════════════════════════════════════════════
 // COLOR SCHEMES
@@ -404,21 +406,21 @@ val CardHairlineLight = MediumGray     // #9CA3AF ≈ 2.1:1 mod background (synl
 val CardHairlineDark = GraphiteLight   // #4B5563 (synlig på mørkt surfaceVariant)
 val CardHairline: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) CardHairlineDark else CardHairlineLight
+    get() = if (isDark) CardHairlineDark else CardHairlineLight
 
 
 val TextBlueLight = Color(0xFF1E40AF)
 val TextBlueDark = Color(0xFF93C5FD)
 val TextBlue: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) TextBlueDark else TextBlueLight
+    get() = if (isDark) TextBlueDark else TextBlueLight
 
 
 val ControlBorderLight = DarkGray      // #4B5563 ≈ 7:1 mod surfaceVariant/background
 val ControlBorderDark = MediumGray     // #9CA3AF ≈ 6:1 mod dark surfaceVariant/surface
 val ControlBorder: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) ControlBorderDark else ControlBorderLight
+    get() = if (isDark) ControlBorderDark else ControlBorderLight
 
 
 /**
@@ -442,12 +444,12 @@ val LogoTileLight = SteelBlue          // #2563EB — unchanged; white on it mea
 val LogoTileDark = TextBlueDark        // #93C5FD — 9.65:1 against dark surface
 val LogoTile: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) LogoTileDark else LogoTileLight
+    get() = if (isDark) LogoTileDark else LogoTileLight
 val LogoGlyphLight = PureWhite
 val LogoGlyphDark = Color(0xFF1A1A1A)  // the dark surface itself, knocked out of the tile
 val LogoGlyph: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) LogoGlyphDark else LogoGlyphLight
+    get() = if (isDark) LogoGlyphDark else LogoGlyphLight
 
 
 /**
@@ -492,10 +494,10 @@ val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
 val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)
 val FatigueThreshold3: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) SignalYellow else FatigueThreshold3Light
+    get() = if (isDark) SignalYellow else FatigueThreshold3Light
 val FatigueThreshold7: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) SignalAmber else FatigueThreshold7Light
+    get() = if (isDark) SignalAmber else FatigueThreshold7Light
 
 // K12 extension (SSOT): a signal-colored FOREGROUND (text OR icon) sitting on
 // its own signal-tint container must use these theme-aware "on-tint" shades,
@@ -517,16 +519,16 @@ val SignalRedOnTintLight    = Color(0xFF991B1B) // red-800   (NEW in 1b)
 val SignalRedOnTintDark     = Color(0xFFF87171) // red-400   (NEW in 1b)
 val SignalGreenOnTint: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) SignalGreenOnTintDark else SignalGreenOnTintLight
+    get() = if (isDark) SignalGreenOnTintDark else SignalGreenOnTintLight
 val SignalAmberOnTint: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) SignalAmberOnTintDark else SignalAmberOnTintLight
+    get() = if (isDark) SignalAmberOnTintDark else SignalAmberOnTintLight
 val SignalOrangeOnTint: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) SignalOrangeOnTintDark else SignalOrangeOnTintLight
+    get() = if (isDark) SignalOrangeOnTintDark else SignalOrangeOnTintLight
 val SignalRedOnTint: Color
     @Composable
-    get() = if (isSystemInDarkTheme()) SignalRedOnTintDark else SignalRedOnTintLight
+    get() = if (isDark) SignalRedOnTintDark else SignalRedOnTintLight
 
 
 // ═════════════════════════════════════════════════════════════════
@@ -634,7 +636,7 @@ private val VolumeOverLight = Color(0xFFC2410C)  // orange-700, 4.71:1 vs the li
 
 @Composable
 fun volumeRampColor(progress: Float): Color {
-    val dark = isSystemInDarkTheme()
+    val dark = isDark
     val low = if (dark) SignalRed else VolumeLowLight
     val mid = if (dark) SignalYellow else VolumeMidLight
     val high = if (dark) SignalGreen else VolumeHighLight
@@ -683,7 +685,7 @@ private val HeatHighDark = Color(0xFF22C55E)
  */
 @Composable
 fun heatRampColor(intensity: Float, emptyColor: Color): Color {
-    val dark = isSystemInDarkTheme()
+    val dark = isDark
     val low = if (dark) HeatLowDark else HeatLowLight
     val mid = if (dark) HeatMidDark else HeatMidLight
     val high = if (dark) HeatHighDark else HeatHighLight
@@ -721,6 +723,23 @@ fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRol
 // MAIN THEME
 // ═════════════════════════════════════════════════════════════════
 
+/**
+ * Whether the app is currently drawing its dark palette.
+ *
+ * AC10: every colour accessor in this file used to ask `isSystemInDarkTheme()` directly, which
+ * made them answer to the *system* rather than to the theme actually in force. That was
+ * invisible while the app only ever followed the system — and would have broken the moment it
+ * stopped, leaving a forced-light app with a dark hairline, dark chart ramps and a dark logo
+ * tile. Fifteen accessors, each wrong in its own small way.
+ *
+ * Null means "nobody has said", which happens in a `@Preview` or any composable outside
+ * [IronLogTheme]; then the system's answer is still the right one.
+ */
+internal val LocalIsDarkTheme = compositionLocalOf<Boolean?> { null }
+
+private val isDark: Boolean
+    @Composable get() = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+
 @Composable
 fun IronLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -746,10 +765,12 @@ fun IronLogTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = IronLogTypography,
-        shapes = IronLogShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = IronLogTypography,
+            shapes = IronLogShapes,
+            content = content
+        )
+    }
 }

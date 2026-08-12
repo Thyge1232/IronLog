@@ -278,6 +278,30 @@ noget — regel 13, auditér før du bygger, sprunget over for præcis den rækk
 tallet først, var rækken aldrig blevet skrevet. Det var ejeren der fandt symptomet ved at læse
 skærmen, hvilket er regel 17 nøjagtigt som den er formuleret.
 
+### AC10. Tema fulgte systemet, og femten farver fulgte det uanset hvad
+
+Ejeren: *"Skal der være en indstilling til light / dark theme"*. Ja — men det afslørede en
+fælde der lå og ventede.
+
+`IronLogTheme` tog allerede `darkTheme` som parameter. Men **femten farve-accessorer i
+`Theme.kt` kaldte `isSystemInDarkTheme()` direkte**, altså udenom temaet. Det var usynligt så
+længe appen kun fulgte systemet, og ville være brudt i samme sekund den holdt op: en app tvunget
+til lys ville have haft mørk kort-hairline, mørk `TextBlue`, mørke graf-ramper og en mørk
+logo-flise. Femten steder, hver især forkert på sin egen lille måde.
+
+**Rettet:** `LocalIsDarkTheme` — en `compositionLocalOf<Boolean?>` som `IronLogTheme` udfylder,
+med en privat accessor der falder tilbage på systemet når værdien er `null`. Null betyder
+"ingen har sagt det", hvilket sker i en `@Preview` eller udenfor temaet, og der er systemets
+svar stadig det rigtige.
+
+Valget læses i `MainActivity` og ikke inde i `IronLogTheme`, så temaet forbliver en ren funktion
+af sit argument — det er dét der holder `@Preview` og en eventuel fremtidig screenshot-test i
+stand til at bede om et bestemt skema.
+
+**Verificeret på enheden:** telefonens system står i lyst tema. Med `Dark` valgt blev hele
+log-skærmen mørk **inklusive logo-flisen**, som er en af de femten. Det er beviset for at
+override'et driver dem og ikke systemet.
+
 ### AC7. Navigationskontrakten bærer indsætningsrester
 
 `Screen.kt:1` starter med `// ERSTAT HELE FILEN MED:` og har `// ← tilføj` to steder. Rent
