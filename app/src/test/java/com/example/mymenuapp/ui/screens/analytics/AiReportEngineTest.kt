@@ -556,4 +556,74 @@ class AiReportEngineTest {
         // them used to say which was which.
         assertTrue(prompt.contains("Export window: 2026-07-13 – 2026-08-10"))
     }
+
+    // ── B1: the number system the document is written in ────────────────────
+
+    /**
+     * The bug: `"%.1f".format(it)` with no locale follows the *device's* locale, not this
+     * document's. On a Danish phone the bodyweight printed "116,4" while every other weight in
+     * the same report printed "152.5" — two number systems handed to a language model as fact,
+     * with nothing anywhere saying which is which.
+     *
+     * `Locale.setDefault` is what makes this test worth having. Asserting `contains("116.4")`
+     * on an English CI machine is green whether or not the bug is present; the whole failure
+     * mode is that the default is something else. Restored in a `finally` because a leaked
+     * default would quietly change every other test in the run.
+     */
+    @Test
+    fun `the bodyweight uses this document's number system, not the phone's`() {
+        val danish = java.util.Locale.forLanguageTag("da-DK")
+        val original = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(danish)
+
+            val prompt = promptWithBodyweight(116.4)
+
+            assertTrue("expected a decimal point in: $prompt", prompt.contains("116.4"))
+            assertFalse("a decimal comma reached the prompt: $prompt", prompt.contains("116,4"))
+        } finally {
+            java.util.Locale.setDefault(original)
+        }
+    }
+
+    @Test
+    fun `a session with no bodyweight says nothing rather than inventing a zero`() {
+        val prompt = promptWithBodyweight(null)
+
+        assertFalse(prompt.contains("Bodyweight"))
+    }
+
+    private fun promptWithBodyweight(bodyweightKg: Double?): String {
+        val date = LocalDate.of(2026, 8, 12)
+        val workout = PlannedWorkout(
+            id = 1L, scheduledDate = date, programId = 1L, dayId = 1L, dayType = "PUSH",
+            isCompleted = true, sleepQuality = 7, lifeStress = 3,
+            bodyweightKg = bodyweightKg
+        )
+        val exercise = PlannedExercise(
+            id = 10L, exerciseId = 100L, workoutId = 1L, order = 0,
+            targetSets = 1, targetReps = 5, targetRpe = 8f
+        )
+        val set = SetInput(
+            id = 1L, plannedExerciseId = 10L, setNumber = 1, reps = 5, rpe = 8f,
+            weight = 152.5, isCompleted = true, volume = 762.5, estimated1RM = 177.9
+        )
+        return engine.generatePrompt(
+            workouts = listOf(
+                WorkoutWithExercisesAndSetsManual(
+                    workout = workout,
+                    exercises = listOf(
+                        ExerciseWithSetsManual(exercise, "Bench Press", listOf(set))
+                    )
+                )
+            ),
+            config = ExportConfig(
+                includedMetrics = setOf(MetricType.Recovery, MetricType.Notes)
+            ),
+            activeProgram = null,
+            weeklyVolume = emptyMap(),
+            muscleTargets = emptyMap(),
+            baselineTargets = emptyMap()
+        ).first
+    }
 }

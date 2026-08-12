@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.BackupRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +16,9 @@ import javax.inject.Inject
 
 @HiltViewModel
 class BackupViewModel @Inject constructor(
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val userPrefsRepository: UserPreferencesRepository,
+    private val timeSource: TimeSource
 ) : ViewModel() {
     data class UiState(val isWorking: Boolean = false, val message: String? = null)
     private val _uiState = MutableStateFlow(UiState())
@@ -25,7 +29,13 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true, message = null) }
             backupRepository.exportBackup(uri)
-                .onSuccess { _uiState.update { it.copy(isWorking = false, message = "Backup complete") } }
+                .onSuccess {
+                    // B2. Stamped only on success, and only here. A failed export that still
+                    // moved the date would be worse than no date at all — the Data card exists
+                    // to say when the history was last actually safe.
+                    userPrefsRepository.setLastBackupAt(timeSource.wallClockMs())
+                    _uiState.update { it.copy(isWorking = false, message = "Backup complete") }
+                }
                 .onFailure { e -> _uiState.update { it.copy(isWorking = false, message = "Backup failed: ${e.message}") } }
         }
     }

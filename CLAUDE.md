@@ -269,6 +269,28 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
     Also: the ViewModel preloads `LocalDate.now()` from its own `init`. Pick a fixed date that
     is deliberately not today, or the test passes or fails on the calendar.
 
+28. **Every number and date formatted for the screen or the export needs an explicit
+    `Locale.US`/`Locale.ENGLISH`.** The app's UI is English; `Locale.getDefault()` is the
+    *phone's*. On a Danish device that difference turns "116.4" into "116,4", and the two then
+    sit in the same view or the same document with nothing to say which is which.
+
+    Three times now, all found late and none by a test:
+    - `DateTimeFormatter.ofPattern("d MMM")` printed "11 aug." on a PR card.
+    - `"%.2f".format(...)` printed "0,71x BW" beside "152.5".
+    - `"%.1f".format(bodyweightKg)` put "Bodyweight: 122,1 kg" into the AI export, two lines
+      from "97.5kg×10" — eighteen times in one real report, and that report is read by a
+      language model as fact.
+
+    The bare `String.format(...)`/`.format(...)` extension and `DateTimeFormatter.ofPattern(...)`
+    are the whole hazard: both take a locale and both silently default. Prefer the shared
+    helpers in `ui/components/Formatters.kt`, or a class-local `fmt()` like `AiReportEngine`'s.
+
+    **A test that only asserts `contains("116.4")` does not guard this** — it is green on an
+    English CI machine whether or not the bug exists, because the failure *is* the default being
+    something else. Wrap the assertion in `Locale.setDefault(Locale.forLanguageTag("da-DK"))`
+    with a `finally` that restores it, and assert the comma form is absent. See
+    `AiReportEngineTest`.
+
 ## Working practices
 
 Each of these cost real rework in the 2026-08-07 analytics session (see

@@ -384,7 +384,13 @@ class AiReportEngine @Inject constructor(
                         // AC6: measured after training, so it moves with hydration and food.
                         // Said plainly here rather than left for the model to assume, because a
                         // model handed a bare weight series will read 1.5 kg of water as a trend.
-                        w.workout.bodyweightKg?.let { "Bodyweight: ${"%.1f".format(it)} kg (post-session, unfasted)" }
+                        // `.fmt()` rather than a bare `"%.1f".format(it)`: without an explicit
+                        // locale, String.format follows the *device's*, not this report's. On a
+                        // Danish phone that printed "116,4" into a document where every other
+                        // weight reads "152.5" — two number systems handed to a language model
+                        // as fact, with nothing to say which is which. Third time this class of
+                        // bug has landed here; see CLAUDE.md rule 28.
+                        w.workout.bodyweightKg?.let { "Bodyweight: ${it.fmt()} kg (post-session, unfasted)" }
                     )
                     if (parts.isNotEmpty()) {
                         builder.appendLine(" > Recovery: ${parts.joinToString(", ")}")

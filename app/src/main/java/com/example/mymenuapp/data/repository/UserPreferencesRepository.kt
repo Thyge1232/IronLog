@@ -84,6 +84,30 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    private val lastBackupAtKey = longPreferencesKey("last_backup_at")
+
+    /**
+     * When a full JSON backup last succeeded, as wall-clock millis. Null means never.
+     *
+     * B2. The app has no scheduled backup, no reminder and, until this key, no memory that one
+     * ever happened — so the only signal a lifter had about the safety of two years of training
+     * was whether they happened to remember. On 2026-08-12 an instrumented test run wiped the
+     * database and the sole reason 7,799 sets survived was a manual export taken nine minutes
+     * earlier, on the owner's own initiative. Nothing in the app suggested it.
+     *
+     * Deliberately NOT the AI export. That is a text report and cannot restore anything; counting
+     * it here would let the Data card reassure someone who has no backup at all.
+     *
+     * Wall-clock rather than elapsed-realtime, for the reason the rest timer documents: this has
+     * to survive a reboot and be rendered as a date. Being wrong by however much the user moves
+     * their clock is acceptable for "roughly when"; counting from boot is not.
+     */
+    val lastBackupAt: Flow<Long?> = dataStore.data.map { prefs -> prefs[lastBackupAtKey] }
+
+    suspend fun setLastBackupAt(epochMillis: Long) {
+        dataStore.edit { prefs -> prefs[lastBackupAtKey] = epochMillis }
+    }
+
 
     val userPreferencesFlow: Flow<UserPreferences> = dataStore.data.map { preferences ->
         val dateString = preferences[START_DATE_KEY]

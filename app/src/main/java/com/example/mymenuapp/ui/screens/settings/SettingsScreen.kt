@@ -45,6 +45,7 @@ import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
+import java.util.Locale
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
 /**
@@ -130,7 +131,24 @@ fun SettingsScreen(
                     icon = Icons.Default.SaveAlt,
                     label = "Backup & Restore",
                     onClick = onNavigateToBackup
-                ) { Chevron() }
+                ) {
+                    // B2. The one thing this screen says that the lifter cannot work out for
+                    // themselves. There is no scheduled backup and no reminder, so before this
+                    // line the only record that a backup had ever happened was whether they
+                    // remembered taking one. On 2026-08-12 the entire training history came down
+                    // to a manual export from nine minutes earlier.
+                    Text(
+                        text = formatLastBackup(state.lastBackupAt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (state.lastBackupAt == null) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Chevron()
+                }
                 IronLogSettingRow(
                     icon = Icons.Default.Memory,
                     label = "AI data export",
@@ -291,6 +309,28 @@ private fun Chevron() {
 }
 
 
-private fun formatRest(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
+/**
+ * `Locale.US` even here. `%d` on a value under an hour renders the same in Danish and English, so
+ * this was latent rather than broken — but the bodyweight line in the AI export was the third time
+ * an omitted locale reached a user in this repo, and "it happens to be safe today" is how the
+ * previous two survived review. See CLAUDE.md rule 28.
+ */
+private fun formatRest(seconds: Int): String =
+    String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+
+/**
+ * When the last backup happened, as a date rather than "3 days ago".
+ *
+ * A relative phrase reads as reassurance — "recently" is what a lifter wants to hear and is not
+ * what this row is for. A date makes them do the subtraction themselves, and that is the moment
+ * the row is meant to create.
+ */
+private fun formatLastBackup(epochMillis: Long?): String {
+    if (epochMillis == null) return "Never"
+    val date = java.time.Instant.ofEpochMilli(epochMillis)
+        .atZone(java.time.ZoneId.systemDefault())
+        .toLocalDate()
+    return date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+}
 
 private val REST_OPTIONS = listOf(60.0, 90.0, 120.0, 180.0, 240.0, 300.0)

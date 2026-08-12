@@ -10,7 +10,7 @@ hvor let de er.
 
 ---
 
-## B1. Kropsvægten går til sprogmodellen med komma, i en tekst fuld af punktummer
+## B1. Kropsvægten går til sprogmodellen med komma — BEKRÆFTET I RIGTIG EKSPORT, LØST
 
 `AiReportEngine.kt:387`
 
@@ -29,8 +29,21 @@ ved siden af "152.5" — begge fanget i denne session. De to blev rettet ét ste
 er argumentet for at gøre det til en regel i stedet: hvert tal der formateres til den engelske UI
 skal have `Locale.ENGLISH` eller `Locale.US` eksplicit.
 
-Reproducerer kun hvis telefonens sprog bruger komma som decimaltegn. Jeg kunne ikke tjekke
-telefonens `persist.sys.locale` — den var koblet fra da jeg nåede dertil. Ét opslag afgør det.
+**Bekræftet.** Ejeren leverede en rigtig eksport (B5). Fejlen er i den, 18 gange — én per session
+med en kropsvægt:
+
+```
+ > Recovery: Sleep: 3/5, Stress: 2/5, Session RPE: 8.0/10, Bodyweight: 122,1 kg (post-session, unfasted)
+- Seated Leg Curl · Gym80: 97.5kg×10 @8.0 (e1RM: 140.4)
+```
+
+Komma og punktum, to linjer fra hinanden, i det samme dokument. Ingen telefonopslag var nødvendigt
+til sidst — outputtet svarede selv.
+
+**Rettet:** kaldet bruger nu klassens egen `fmt()`, som allerede havde `Locale.US`, i stedet for en
+løs `"%.1f".format(...)`. En regressionstest sætter `Locale` til `da-DK` og fejler uden rettelsen —
+en test der bare asserter `"116.4"` er grøn på en engelsk maskine uanset hvad, og hele fejlen er at
+standarden er noget andet.
 
 **Beslægtet, men uskadeligt:** `SettingsScreen.kt:294` bruger `"%d:%02d".format(...)` uden locale.
 `%d` på heltal under 1000 giver samme resultat på dansk og engelsk, så hviletiden viser "3:00"
@@ -41,7 +54,7 @@ begge steder. Det er latent, ikke i stykker.
 
 ---
 
-## B2. Der er ingen synlig sikkerhedsnet omkring to års træningshistorik
+## B2. Der er ingen synlig sikkerhedsnet omkring to års træningshistorik — DELVIST LØST
 
 Målt, ikke gættet:
 
@@ -67,10 +80,21 @@ gammel, og ved geninstallation gendanner den lydløst det den har. Samme dag fik
 8. august til at ligne en vellykket gendannelse af ejerens egen JSON. Appen siger intet om hvilken
 tilstand man er i.
 
-**Til triage.** Det billigste der flytter mest er formentlig ikke automatik, men **at appen husker
-og viser hvornår der sidst blev eksporteret**. En linje på Settings' Data-kort: "Sidste eksport: 12.
-aug." eller "Aldrig". Det kræver én DataStore-nøgle og ingen ny logik, og det gør et hul der er
-usynligt i dag til noget man opdager på en dårlig dag i stedet for en katastrofal.
+**Valgt af ejeren og bygget:** appen husker nu hvornår der sidst blev taget en JSON-backup, og
+Data-kortet viser datoen ved siden af *Backup & Restore* — eller **"Never"** i fejlfarve.
+
+Tre valg der blev truffet undervejs, skrevet ned så de ikke skal gættes igen:
+
+- **Kun JSON-backup tælles, ikke AI-eksporten.** AI-eksporten er en tekstrapport og kan ikke
+  gendanne noget. Talte den med, ville kortet berolige nogen der ikke har en backup overhovedet.
+- **En dato, ikke "for 3 dage siden".** En relativ formulering læses som en beroligelse, og
+  "for nylig" er præcis hvad man gerne vil høre. En dato tvinger dig til selv at trække fra, og
+  det er det øjeblik rækken findes for.
+- **Stemplet kun ved succes.** En fejlet eksport der alligevel flyttede datoen ville være værre
+  end ingen dato.
+
+Resten af B2 står åbent: der er stadig ingen planlagt backup og ingen påmindelse. Det var
+bevidst — en selvopfundet alarm er svær at gøre stille, og den beslutning er ikke taget.
 
 ---
 
@@ -112,7 +136,7 @@ bruges når du har besluttet at den er værd at bruge.
 
 ---
 
-## B5. AI-eksporten er stadig aldrig blevet læst som en rigtig tekst
+## B5. AI-eksporten er stadig aldrig blevet læst som en rigtig tekst — LÆST 2026-08-12
 
 `AiReportEngine.kt` er 873 linjer og har 25 unit-tests. Den er ikke utestet. Den er **uverificeret**:
 ingen har genereret en rapport fra den rigtige database og læst den igennem påstand for påstand.
@@ -126,8 +150,82 @@ B1 er beviset for at reglen har fat i noget. Kommafejlen sad i den fil, den kom 
 ændring, og de 25 tests fangede den ikke — en test der asserter på `"116,4"` ville være grøn på en
 dansk maskine og rød på en engelsk. Den slags findes ved at læse output, ikke ved at læse kode.
 
-**Anbefaling: næste runde.** Generér en rigtig eksport fra ejerens database, læs den fra ende til
-anden, og tjek hvert tal mod hvad databasen faktisk indeholder.
+**Gjort.** Ejeren genererede en rapport fra sin egen database — 329 linjer, 18 sessioner,
+2026-07-15 til 2026-08-11 — og den er læst igennem og talt efter. Resultatet står nedenfor.
+
+### Hvad der holdt
+
+Talt i selve dokumentet, ikke taget for gode varer:
+
+| Påstand i rapporten | Kontrol | Resultat |
+|---|---|---|
+| "Manual sets logged: 244" | talt i TRAINING LOG-sektionen | **244** ✓ |
+| "Sets with RPE: 244/244 (100%)" | talt | **244** ✓ |
+| "Rotations with logged sessions: 4/4" | 4 rækker, 4 rotationer | ✓ |
+| Rotation Jul 14–Jul 21: 55 primære hard sets | sæt logget i intervallet | **55** ✓ |
+| Rotation Jul 22–Jul 29: 76 | | **76** ✓ |
+| Rotation Jul 30–Aug 6: 60 | | **60** ✓ |
+
+Tre af fire rotationer stemmer på sættet. Det er stærkere end det ser ud: det betyder at hver
+øvelse i programmet har præcis én primær muskel, og at hvert logget sæt tæller som et hard set —
+to antagelser rapporten hviler på uden at sige dem.
+
+De strukturelle advarsler i teksten gør også deres arbejde. Rotationsrækkerne siger eksplicit at
+de er 8-dages og ikke kalenderuger; FOREARMS på 0% får en linje der forklarer at musklen kun blev
+trænet sekundært; NEXT SESSION advarer om at "(computed)" kan være en uændret foreskrivning
+løfteren ikke nåede; STRENGTH TRENDS siger at Analytics-skærmen svarer på et andet spørgsmål og
+derfor vil vise noget andet. Det er et dokument der er skrevet af nogen der har tænkt over at en
+model læser det bogstaveligt.
+
+### B5-1. Den sidste rotation tæller ét sæt som loggen ikke viser
+
+| | |
+|---|---|
+| Rotation Aug 7–Aug 12, sum af primære hard sets | **54** |
+| Sæt i TRAINING LOG for de samme dage | **53** |
+
+De tre foregående rotationer stemte nøjagtigt, så det er ikke en afrundingsforskel.
+
+Årsagen er strukturel og fundet i koden, ikke gættet. De to tal kommer fra to forskellige
+forespørgsler med to forskellige definitioner af "logget arbejde":
+
+- **TRAINING LOG** fodres af `getCompletedWorkoutsAggregated` og springer desuden enhver session
+  over uden mindst ét fuldført sæt (`AiReportEngine`, `hasCompletedWork`). Den viser altså kun
+  **afsluttede sessioner**.
+- **EXECUTIVE SUMMARY** fodres af `getMuscleVolume` → `getCompletedSetsForPeriod`, som filtrerer
+  på `s.isCompleted = 1` — altså på **sættet**, uanset om sessionen er afsluttet.
+
+Et fuldført sæt i en igangværende session tælles derfor i volumen-oversigten og findes ikke i
+loggen. Modellen får et tal den ikke kan efterprøve mod noget den kan se, og forskellen er størst
+netop når man spørger om i dag.
+
+Det er CLAUDE.md regel 12's form: ét tal udledt to steder, som er enige lige indtil de ikke er.
+
+**Ikke rettet.** Hvilken af de to definitioner der er den rigtige er et valg: skal en igangværende
+session tælle med i ugens volumen (ja, arbejdet er gjort) eller ikke (nej, sessionen er ikke
+vurderet endnu)? Begge svar kan forsvares, og de giver forskellige tal til løfteren *og* til
+modellen.
+
+### B5-2. "1 rest days"
+
+Linje 327: `- W33 2026: 2 sessions (Mon, Tue) – 1 rest days (in progress)`. Flertals-s på ét.
+Kosmetisk, men det er en tekst hvis eneste læser er en sprogmodel, og den slags er billig at rette.
+
+### B5-3. REGRESS er en hård tærskel på et meget lille datagrundlag
+
+```
+- 45° Leg Press · Gym80: 476.2 → 463.5kg ↓ REGRESS (-12.7kg, -2.7%) [mean of first 2 vs last 2 of 4 sessions]
+- Hack Squat · Gym80: 256.8 → 261.8kg → PLATEAU (within ±2.5% noise) (5.0kg, 2.0%) [mean of first 2 vs last 2 of 4 sessions]
+```
+
+Støjbåndet er ±2,5 %. Leg Press lander på −2,7 % og får dommen **REGRESS**; 0,2 procentpoint
+tættere på nul havde givet PLATEAU. Grundlaget er to sessioner mod to.
+
+Rapporten er ærlig om sit grundlag — den skriver `[mean of first 2 vs last 2 of 4 sessions]` ud,
+og det er mere end de fleste værktøjer gør. Men ordet "REGRESS" bærer ikke den usikkerhed, og en
+model der læser det vil bygge en anbefaling på det. **Til ejerens vurdering:** enten et bredere
+bånd ved lille n, eller en tredje dom mellem PLATEAU og REGRESS, eller at ordet dæmpes når
+grundlaget er under fx tre sessioner i hver ende.
 
 ---
 

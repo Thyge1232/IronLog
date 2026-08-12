@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,7 +27,14 @@ import javax.inject.Named
 data class SettingsUiState(
     val restTimerSeconds: Int = 180,
     val isTimerSoundEnabled: Boolean = true,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /**
+     * When the last JSON backup succeeded, or null for never.
+     *
+     * B2. Shown beside the Backup row rather than as a subtitle under it: a date is a value, and
+     * a label plus its value is a row (rule 26). "Never" is the case the line exists for.
+     */
+    val lastBackupAt: Long? = null
 )
 
 @HiltViewModel
@@ -35,11 +43,15 @@ class SettingsViewModel @Inject constructor(
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
-    val uiState: StateFlow<SettingsUiState> = userPrefsRepository.userPreferencesFlow.map { prefs ->
+    val uiState: StateFlow<SettingsUiState> = combine(
+        userPrefsRepository.userPreferencesFlow,
+        userPrefsRepository.lastBackupAt
+    ) { prefs, lastBackup ->
         SettingsUiState(
             restTimerSeconds = prefs.restTimerSeconds,
             isTimerSoundEnabled = prefs.isTimerSoundEnabled,
-            themeMode = prefs.themeMode
+            themeMode = prefs.themeMode,
+            lastBackupAt = lastBackup
         )
     }.stateIn(
         scope = viewModelScope,
