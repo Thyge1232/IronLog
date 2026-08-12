@@ -317,21 +317,6 @@ fun AnalyticsScreen(
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
 
-            // Above the pager, not inside it: the period governs both tabs, and a control that
-            // scrolled away on one page but not the other would read as two different controls.
-            if (uiState.isLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
-                )
-            }
-            PeriodChipRow(
-                selectedPeriod = uiState.selectedPeriod,
-                onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
-            )
-
             // A TabRow, not a bare pager. The log screen swipes between DATES: a homogeneous,
             // ordered run with "today" as an anchor and a DateStrip permanently saying where you
             // are. These are TOPICS, with no order and no anchor, and a page you cannot see is a
@@ -345,10 +330,33 @@ fun AnalyticsScreen(
                     Tab(
                         selected = pagerState.currentPage == index,
                         onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                        text = { Text(tab.label) }
+                        text = {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     )
                 }
             }
+
+            // Under the tabs, above the pager. The tab is navigation and the period is a filter
+            // inside it, so the filter cannot sit above the thing it filters — that inverts the
+            // hierarchy and makes the chips look like the screen's subject. Staying outside the
+            // pager is what still says it governs both tabs: it does not move when they do.
+            if (uiState.isLoading) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                )
+            }
+            PeriodChipRow(
+                selectedPeriod = uiState.selectedPeriod,
+                onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+            )
 
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 LazyColumn(
