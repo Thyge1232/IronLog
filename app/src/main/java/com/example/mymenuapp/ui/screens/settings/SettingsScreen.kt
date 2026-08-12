@@ -96,8 +96,7 @@ fun SettingsScreen(
             IndustrialSectionCard(title = "Appearance") {
                 IronLogSettingRow(
                     icon = Icons.Default.DarkMode,
-                    label = "Theme",
-                    subtitle = "System follows the phone's own light and dark schedule"
+                    label = "Theme"
                 ) {
                     ThemePicker(current = state.themeMode, onSelect = viewModel::setThemeMode)
                 }
@@ -106,8 +105,7 @@ fun SettingsScreen(
             IndustrialSectionCard(title = "Rest Timer") {
                 IronLogSettingRow(
                     icon = Icons.Default.Timer,
-                    label = "Default rest",
-                    subtitle = "What the timer starts at after a logged set"
+                    label = "Default rest"
                 ) {
                     ValuePicker(
                         current = state.restTimerSeconds.toDouble(),
@@ -118,8 +116,7 @@ fun SettingsScreen(
                 }
                 IronLogSettingRow(
                     icon = Icons.Default.VolumeUp,
-                    label = "Duck music when rest ends",
-                    subtitle = "Briefly lowers other audio instead of playing an alarm"
+                    label = "Duck music when rest ends"
                 ) {
                     Switch(
                         checked = state.isTimerSoundEnabled,
@@ -132,13 +129,11 @@ fun SettingsScreen(
                 IronLogSettingRow(
                     icon = Icons.Default.SaveAlt,
                     label = "Backup & Restore",
-                    subtitle = "Export every set to a JSON file you keep",
                     onClick = onNavigateToBackup
                 ) { Chevron() }
                 IronLogSettingRow(
                     icon = Icons.Default.Memory,
                     label = "AI data export",
-                    subtitle = "Build a prompt about your training to paste elsewhere",
                     onClick = onNavigateToAiExport
                 ) { Chevron() }
             }

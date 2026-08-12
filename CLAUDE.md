@@ -226,6 +226,24 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
   `WorkoutSessionViewModel` that need a populated page cache (set logging, page loading,
   finish-workout). Those need either a fake page-cache seam or an in-memory Room DB.
 
+26. **No unnecessary prose — in the app's copy, and in what you write back.** The settings
+    screen shipped its first draft with a subtitle under every row: "What the timer starts at
+    after a logged set" under **Default rest**, "Briefly lowers other audio instead of playing
+    an alarm" under **Duck music when rest ends**, "System follows the phone's own light and
+    dark schedule" under **Theme**. Each restated its own label at greater length, turning
+    one-line rows into three-line ones and making a short screen look heavy. The owner asked
+    for this to be a standing rule, not a note about one screen.
+
+    A label plus its value is usually enough. Write a subtitle only when the row does something
+    that cannot be inferred from its name, and then write it short. In doubt, leave it out — a
+    missing explanation gets noticed within a day, a redundant one never does.
+
+    The same applies to replies: no restating what just happened, no summary of a table
+    directly above it, no preamble before the point.
+
+    **Code comments are explicitly exempt.** Those should stay full — they carry the *why*,
+    including rejected alternatives, and they are the reason this repo can be audited at all.
+
 ## Working practices
 
 Each of these cost real rework in the 2026-08-07 analytics session (see
