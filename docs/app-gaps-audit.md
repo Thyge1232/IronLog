@@ -93,8 +93,10 @@ Tre valg der blev truffet undervejs, skrevet ned så de ikke skal gættes igen:
 - **Stemplet kun ved succes.** En fejlet eksport der alligevel flyttede datoen ville være værre
   end ingen dato.
 
-Resten af B2 står åbent: der er stadig ingen planlagt backup og ingen påmindelse. Det var
-bevidst — en selvopfundet alarm er svær at gøre stille, og den beslutning er ikke taget.
+**Resten af B2 er droppet, ejerens afgørelse 2026-08-12.** Der kommer ingen planlagt backup og
+ingen påmindelse. Datoen på Data-kortet er nettet: den siger hvornår du sidst tog en, og lader dig
+selv om resten. En selvopfundet alarm er svær at gøre stille igen, og den ville skulle råbe om
+noget appen ikke kan gøre for dig.
 
 ---
 
@@ -154,10 +156,22 @@ Begge udsender nu på `_dbSyncError`, som skærmen allerede viser som snackbar �
 allerede en tom side), `jsonToPreset` og `defaultStrategy` (parse-fallbacks der er designet til at
 falde tilbage), og baggrundsindlæsningerne `loadProgram` / `loadExercises` / `triggerAutoSave`.
 
-**Ikke gennemgået enkeltvis:** de resterende sletnings- og fortryd-veje i loggen
-(`onDeleteSet`, `undoSetDelete`, `deleteExercise`, `undoDeleteExercise`, `deleteWorkout`). De
-kalder alle `invalidateCache`, så skærmen retter sig selv ved næste indlæsning — brugeren ser
-rækken komme tilbage. Det er en svagere form for besked end en snackbar, men det er ikke tavshed.
+**Gennemgået enkeltvis 2026-08-12 — og to af dem var værre end den formodning.** Antagelsen var
+at alle fem kalder `invalidateCache`, så skærmen retter sig selv. **To gør det ikke:**
+
+| Vej | Hvad der faktisk skete ved fejl |
+|---|---|
+| `undoSetDelete` | Sættet kom ikke tilbage. Payloaden er opbrugt øverst i funktionen, så der er **ingen anden fortryd** — sættet er væk for altid, og intet sagde det |
+| `undoDeleteExercise` | Genskabelsen fejlede, `_state`-nulstillingen lå *inde i* try'et, så fortryd-snackbaren blev stående og tilbød et tryk mere der ikke kunne virke |
+| `deleteExercise` | `invalidateCache` lå efter slettekaldet i try'et. Ved fejl blev rækken skjult og snackbaren vist mens øvelsen stadig lå i databasen — state og data var uenige til næste sideindlæsning |
+| `onDeleteSet` | Rækken kom tilbage af sig selv, hvilket ikke er til at skelne fra et fejltryk. Næste træk er at slette igen — ind i samme fejl |
+| `deleteWorkout` | Hele sessionen dukkede op igen uden forklaring. At appen genopliver en session af sig selv er langt mere alarmerende at se end "den blev ikke slettet" |
+
+Alle fem udsender nu på `_dbSyncError`, som skærmen allerede viser som snackbar. De tre der
+manglede `invalidateCache` eller en state-nulstilling i fejlgrenen har fået dem.
+
+De to fortryd-veje er de vigtigste: **fortryd er et løfte**, og en tavs fejl på den ser præcis ud
+som en knap der ikke registrerede trykket.
 
 ---
 
@@ -248,10 +262,14 @@ læser den, hverken af et menneske eller af modellen. Det er værd at overveje s
 punkt: enten mærk back-off-sæt i loggen, eller skriv summen ud som noget der ikke inviterer til
 den sammenligning.
 
-### B5-2. "1 rest days"
+### B5-2. "1 rest days" — LØST 2026-08-12
 
 Linje 327: `- W33 2026: 2 sessions (Mon, Tue) – 1 rest days (in progress)`. Flertals-s på ét.
 Kosmetisk, men det er en tekst hvis eneste læser er en sprogmodel, og den slags er billig at rette.
+
+Rettet med en `plural()`-hjælper frem for tre håndskrevne if'er. Tre steder brugte den: ugelinjen,
+hviledagene og "too few to call a trend". Et dokument der er sjusket med det der kan efterprøves,
+inviterer til tvivl om det der ikke kan.
 
 ### B5-3. REGRESS er en hård tærskel på et meget lille datagrundlag
 
@@ -265,9 +283,18 @@ tættere på nul havde givet PLATEAU. Grundlaget er to sessioner mod to.
 
 Rapporten er ærlig om sit grundlag — den skriver `[mean of first 2 vs last 2 of 4 sessions]` ud,
 og det er mere end de fleste værktøjer gør. Men ordet "REGRESS" bærer ikke den usikkerhed, og en
-model der læser det vil bygge en anbefaling på det. **Til ejerens vurdering:** enten et bredere
-bånd ved lille n, eller en tredje dom mellem PLATEAU og REGRESS, eller at ordet dæmpes når
-grundlaget er under fx tre sessioner i hver ende.
+model der læser det vil bygge en anbefaling på det.
+
+**Ejerens valg: bredere bånd. Bygget 2026-08-12.** `noiseBandPercent(edge)` skalerer båndet som
+1/√n — middelværdiens standardfejl gør det samme — forankret så fire sessioner per side giver
+præcis de 2,5 % det altid har været. To per side giver ±3,5 %, tre giver ±2,9 %.
+
+**Gulvet er lige så vigtigt som udvidelsen.** Uden det ville et velbelagt løft få et *smallere*
+bånd, og eksporten ville begynde at kalde bevægelser REGRESS som den i dag kalder PLATEAU — det
+modsatte af det der blev bedt om, ankommet som bivirkning.
+
+Det trykte bånd er nu det anvendte. "PLATEAU (within ±2.5% noise)" ved siden af en bevægelse dømt
+mod ±3,54 % ville være et dokument der modsiger sig selv, og det er en test der holder fast.
 
 ---
 
@@ -754,6 +781,25 @@ To udveje, og de er ikke lige store:
 Ejerens valg — det er en funktionsbeslutning, ikke oprydning. Fundet 2026-08-12 mens B9's rester
 blev lukket; noteret her frem for i en besked, fordi et fund uden diskspor ikke findes for den
 næste agent.
+
+**Afgjort samme dag: den får en indgang. Bygget og set på telefonen.**
+
+Indgangen er **et tryk på den dato man allerede står på** i DateStrip'en. Den gestus gjorde
+ingenting før — den genvalgte den valgte dato og animerede pageren til den side den stod på — og
+strip'en spænder kun ±45 dage, så "hop længere væk" er præcis det behov der ikke var dækket.
+
+To fejl fulgte med, begge fordi koden aldrig var blevet kørt:
+
+- **Dialogen åbnede på ingenting.** `rememberDatePickerState()` uden startværdi. Den forudfyldes
+  nu med den dag man står på, så kalenderen åbner på den rigtige måned.
+- **Tilbagevejen læste UTC-midnat i systemets tidszone.** `DatePicker` afleverer UTC-midnat for
+  den valgte dag; læst i en zone bag UTC lander man på dagen før. På en dansk telefon (UTC+1/+2)
+  stemmer det tilfældigvis, så fejlen ville være sluppet igennem her og været forkert for enhver
+  vest for London.
+
+**Restpunkt, ikke rettet:** dialogen er en platformskomponent og følger enhedens sprog, så den
+skriver "Vælg dato" og "august 2026" over vores egne "Cancel"/"Choose". Ét ark, to sprog. Det er
+en anden fejlklasse end regel 28 — den handler om tal og datoer *vi* formaterer — men det ses.
 
 ---
 

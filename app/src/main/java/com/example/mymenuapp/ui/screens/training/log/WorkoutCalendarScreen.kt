@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -345,7 +346,11 @@ fun WorkoutCalendarScreen(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val picked = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                        // UTC, not the system zone. DatePicker hands back UTC midnight for the
+                        // chosen day; reading it in a zone behind UTC lands on the previous date.
+                        // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
+                        // shipped looking correct and been off by one for anyone west of London.
+                        val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC)
                             .toLocalDate();
                         val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked)
                             .toInt(); scope.launch { pagerState.scrollToPage(target) }
@@ -467,6 +472,15 @@ fun WorkoutCalendarScreen(
                                 targetPage
                             )
                         }
+                        },
+                        onSelectedDateTapped = {
+                            // Seed the dialog with the day you are standing on. It opened on
+                            // nothing before — which nobody saw, because nothing opened it.
+                            // toEpochDay * 86_400_000 is UTC midnight, which is the clock
+                            // DatePicker itself works in.
+                            datePickerState.selectedDateMillis =
+                                pageToDate(pagerState.currentPage).toEpochDay() * 86_400_000L
+                            showDatePicker = true
                         },
                         modifier = Modifier.fillMaxWidth()
                     )

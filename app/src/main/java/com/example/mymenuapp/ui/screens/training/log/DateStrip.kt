@@ -75,6 +75,15 @@ fun DateStrip(
     completedDayTypes: Map<LocalDate, String>,
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Tapping the day you are already on.
+     *
+     * That tap did nothing at all before — it re-selected the selected date and animated the pager
+     * to the page it was on. The strip spans ±45 days and the log has no other way to reach beyond
+     * that, so the gesture with nothing behind it is given the jump-to-date dialog, which was
+     * built, complete, and unreachable (B11).
+     */
+    onSelectedDateTapped: (() -> Unit)? = null,
 ) {
     val visibleDatesCount = 90
     val dates = remember(today) {
@@ -128,7 +137,13 @@ fun DateStrip(
                     dayTypeLabel = completedDayTypes[date],
                     width = cellWidth,
                     height = cellHeight,
-                    onClick = { onDateSelected(date) }
+                    onClick = {
+                        if (date == selectedDate && onSelectedDateTapped != null) {
+                            onSelectedDateTapped()
+                        } else {
+                            onDateSelected(date)
+                        }
+                    }
                 )
             }
         }
