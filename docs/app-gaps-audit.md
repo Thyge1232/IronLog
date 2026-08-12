@@ -608,23 +608,64 @@ periodevælgeren skrevet med ord.** "4 weeks" som chip og "W28–W32 · Jul 6–
 i topbaren ved siden af AI-ikonet, og underteksten er blevet dens aflæsning i stedet for dens
 dublet.
 
+Første forsøg lagde perioden op i topbaren. Ejeren foreslog derefter en bedre form: **integrér
+perioden i øvelsesvælgeren, og lad hele baren tilpasse sig efter om fanen er per øvelse eller hele
+kroppen.** Det er den der står nu, og den løser to ting på én gang — den anden var at
+øvelsesvælgeren scrollede væk, så hvilken øvelse kortene handlede om var en oplysning man skulle
+scrolle tilbage efter.
+
+`AnalyticsFilterBar`: perioden til venstre, øvelsen til højre, fastlåst under fanerne, og
+øvelseshalvdelen findes kun på Exercise. Perioden holder sin plads på begge faner fordi den styrer
+begge; **en kontrol der flytter sig når man swiper, læses som en anden kontrol**, så den der
+overlever swipet er den der ikke må rykke sig.
+
 | | Før | Efter |
 |---|---|---|
-| Exercise-fanen i ro | 209 dp (27 %) | **161 dp (21 %)** |
-| Whole Body i ro | 209 dp (27 %) | **113 dp (15 %)** |
-| Fastlåst — scroller aldrig væk | 145 dp (19 %) | **97 dp (13 %)** |
+| Exercise-fanen i ro | 209 dp (27 %) | **162 dp (21 %)** |
+| Whole Body i ro | 209 dp (27 %) | **162 dp (21 %)** |
+| Fastlåst — scroller aldrig væk | 145 dp (19 %) | **146 dp (19 %)** |
+| Øvelsesvælgeren | scrollede væk | **fastlåst** |
 
-Prisen er ét ekstra tryk for at skifte periode. Det er den rigtige byttehandel for et filter man
-sætter én gang og lader stå.
+Fastlåst højde er uændret, men den holder nu øvelsesvælgeren med. Havde de to rækker stået hver
+for sig med vælgeren fastlåst, ville det have været 194 dp.
 
-Højden kan ikke løbe løbsk: topbarens række er `heightIn(min = 48.dp)`, og selv når underteksten
-ombrydes til to linjer er `titleMedium` 24 sp + 2 × 12 sp = 48 dp præcis. Bredden er strammere —
-`PeriodPicker` tager ~91 dp af de 385, hvilket lader ~175 dp til titelsøjlen. De almindelige
-undertekster er 22-23 tegn à ~6,6 dp = ~150 dp og går på én linje; et 3-måneders vindue der
-krydser årsskiftet er 33 tegn og ombrydes til to. **Det er ikke set på skærmen.**
+`$n exercises`-tællingen i rækken røg. Den passede da rækken havde én kontrol; nu har den to, og
+karetten siger allerede at navnet er en vælger. Der hvor tallet faktisk er nyttigt er inde i arket,
+som er det det beskriver.
 
-`PeriodChipRow` blev slettet frem for at stå tilbage. En død tvilling af en levende kontrol er
-netop B3.
+Den grå søm mellem fanerne og øvelsesrækken er væk som sidegevinst: det var listens 16 dp
+toppadding malet i `background` mellem to hvide rækker, og den læste som en samling frem for et
+mellemrum.
+
+`PeriodChipRow` og `ScopeExerciseRow` blev slettet frem for at stå tilbage. En død tvilling af en
+levende kontrol er netop B3.
+
+### Set på telefonen, og hvad det fangede
+
+Ejeren bad om at få enheden kørt. Fire ting, hvoraf den værste var min:
+
+**Sessions-kortet skrev rå float-støj.** `147.5622711181 6406` i e1RM-kolonnen, ombrudt over tre
+linjer i en 60 dp-kolonne, så hver række blev tre gange for høj.
+
+```kotlin
+internal fun formatWeight(v: Double): String =
+    if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+```
+
+`v.toString()` er *rigtigt* for en logget pladevægt — en eksakt `Double` lige fra databasen. Det er
+forkert for alt der har været igennem en `Float`: `147.56227f.toDouble()` er `147.56227111816406`,
+og hvert ciffer blev skrevet. `raw1RM` er en `Float`.
+
+Rettet lokalt frem for i `formatWeight`, hvis kontrakt er rigtig for sine andre kaldere:
+`formatLiftedWeight` runder til to decimaler før den afleverer (så 1,25 kg-plader overlever), og
+e1RM'en skrives med én decimal som det estimat den er — samme form som "150.0 kg" på grafen over.
+
+**`formatWeight` er en latent fælde for enhver beregnet `Double`.** Ikke rørt her, men værd at
+vide: den skriver fuld binær udfoldning for alt der ikke er et rundt tal fra databasen.
+
+**Sessions-headeren lovede mere end kortet holdt.** "99" over 40 rækker. Den skriver "40 of 99" nu.
+
+Form Gap, Volume, Readiness, Balance og Recent PRs blev efterset og var i orden.
 
 ---
 

@@ -308,17 +308,12 @@ fun AnalyticsScreen(
                     // the period as a selected chip — so the bar keeps only the one fact that is
                     // stated nowhere else.
                     //
-                    // It now doubles as the readout for the period control beside it, which is
-                    // what stopped the two being a duplicate: "4 weeks" as a chip and
-                    // "W28–W32 · Jul 6–Aug 12" 50dp below it were one fact stated twice, and it
-                    // cost a full-width row to say the second time.
+                    // It is the readout for the period control in the filter bar below, which is
+                    // what stops the two being a duplicate: "4 weeks" as a control and
+                    // "W28–W32 · Jul 6–Aug 12" as the window it resolves to.
                     subtitle = dateRangeLabel,
                     onBack = onBack,
                     actions = {
-                        PeriodPicker(
-                            selectedPeriod = uiState.selectedPeriod,
-                            onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) }
-                        )
                         IconButton(onClick = onNavigateToAiExport) {
                             Icon(
                                 imageVector = Icons.Default.Memory,
@@ -365,15 +360,28 @@ fun AnalyticsScreen(
                 }
             }
 
-            // The period chips used to be a full-width row here, between the tabs and the pager.
-            // Measured against the tokens: top bar 49dp + tabs 48dp + chips 48dp + the list's
-            // 16dp top padding + the exercise row's 48dp put 209dp of chrome above the first card
-            // on a 763dp content area — 27%, and the owner counted it before I measured it.
+            // ONE bar for everything that decides what you are looking at, pinned under the tabs
+            // and reshaped by the tab you are on. The owner's design, and it is the better one.
             //
-            // The chips were the row to cut. They are a filter set once and left, they took a
-            // whole row to offer three values, and the top bar's subtitle already stated the
-            // chosen one in dates. Moving the control up beside the AI icon costs one extra tap
-            // to change period and gives the whole row back. See PeriodPicker.
+            // Three rows of chrome had accumulated here — period chips, then the exercise row
+            // below them, then a 16dp seam of `background` grey between the two. Measured against
+            // the tokens that was 209dp above the first card on a 763dp content area, 27%, which
+            // the owner counted before I measured it. Two of those rows are one row now.
+            //
+            // The period sits on the LEFT and never moves between tabs, because it governs both;
+            // the exercise fills the rest and exists only where it means something. A control
+            // that changes position when you swipe reads as a different control.
+            AnalyticsFilterBar(
+                selectedPeriod = uiState.selectedPeriod,
+                onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+                // currentPage, not targetPage: targetPage flips the moment a drag begins, so the
+                // exercise half would vanish on any stray horizontal touch. currentPage changes
+                // at the halfway point, where the tab underline moves too.
+                showExercise =
+                    AnalyticsTab.entries[pagerState.currentPage] == AnalyticsTab.Exercise,
+                exerciseName = selectedExerciseName,
+                onPickExercise = { showExercisePicker = true }
+            )
             if (uiState.isLoading) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
@@ -393,13 +401,10 @@ fun AnalyticsScreen(
                         // choosing Bench Press left the heatmap unchanged while the control still
                         // looked like it governed everything below it.
                         AnalyticsTab.Exercise -> {
-                            item {
-                                ScopeExerciseRow(
-                                    exerciseName = selectedExerciseName,
-                                    exerciseCount = uiState.availableExercises.size,
-                                    onClick = { showExercisePicker = true }
-                                )
-                            }
+                            // The exercise picker was the first item of this list and scrolled
+                            // away with it. It is pinned in AnalyticsFilterBar now, at the owner's
+                            // request: the cards below are all about one lift, and which lift that
+                            // is should not be a fact you have to scroll back up to recover.
                             item {
                                 CoachCornerCard(
                                     verdict = uiState.readinessVerdict,
@@ -1760,80 +1765,98 @@ private fun CoachCornerCard(
 
 
 /**
- * The screen's subject, pinned under the top bar.
+ * Everything that decides what you are looking at, in one pinned row that reshapes per tab.
  *
- * Half of the old ScopeCard. It used to sit in the Scaffold's header, above both groups, where it
- * governed only half the cards below it. It is now the first row of the Exercise tab — every card
- * on that tab is downstream of it, and no card on the other tab reads it at all.
+ * This replaced two rows and the seam between them. The period was three chips in a full-width
+ * row; the exercise was a second full-width row below it, scrolling away with the list; and the
+ * list's 16dp top padding painted a strip of `background` grey between the two white rows that
+ * read as a join rather than as spacing. Measured against the tokens, the chrome above the first
+ * card had reached 209dp of a 763dp content area — 27%, counted by the owner before I measured it.
  *
- * The other half, the period, does govern both tabs and is therefore [PeriodPicker] up in the top
- * bar rather than a row down here. This one stays a row: it belongs to one tab, it scrolls away
- * with that tab's content, and an exercise name is too long to sit in the bar beside the title.
+ * The period is on the LEFT and holds that position on both tabs, because it governs both. The
+ * exercise fills the remainder and appears only where it means something: no card on the Whole
+ * Body tab reads it. A control that moves when you swipe reads as a different control, so the one
+ * that survives the swipe is the one that must not move.
+ *
+ * The "$n exercises" count that used to sit in this row is gone. It fitted when the row held one
+ * control and does not now, and the caret already says the name is a picker — where the count is
+ * genuinely useful is inside the sheet, which is the thing it describes.
  */
 @Composable
-private fun ScopeExerciseRow(
+private fun AnalyticsFilterBar(
+    selectedPeriod: ChartPeriod,
+    onSelectPeriod: (ChartPeriod) -> Unit,
+    /** False on the Whole Body tab, where nothing reads the selection. */
+    showExercise: Boolean,
+    /** Null means nothing is selected yet — a different state from [showExercise] being false. */
     exerciseName: String?,
-    exerciseCount: Int,
-    onClick: () -> Unit,
+    onPickExercise: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
         Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = SecondaryActionHeight)
-                .clickable(onClick = onClick)
-                .padding(horizontal = ScreenPadding),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = exerciseName ?: "Select exercise",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (exerciseName == null) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    // Only 8dp at the start: PeriodPicker carries its own 10dp so its tap target
+                    // extends past the text, and stacking both would set it in from the screen
+                    // edge further than the card titles below it.
+                    .padding(start = 8.dp, end = ScreenPadding),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PeriodPicker(
+                    selectedPeriod = selectedPeriod,
+                    onSelectPeriod = onSelectPeriod
+                )
+                if (showExercise) {
+                    Spacer(Modifier.width(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = SecondaryActionHeight)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onPickExercise)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            text = exerciseName ?: "Select exercise",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (exerciseName == null)
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Change exercise",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 2.dp).size(18.dp)
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
             )
-            Text(
-                // "26 exercises" changed to 43 and then 62 as the period changed, because the
-                // list was filtered by it — a count that looked like a property of the library
-                // and moved for reasons nothing on screen explained. The list is the whole
-                // library now, so the number is stable and means what it says.
-                text = "$exerciseCount exercises",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = "Change exercise",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp).size(18.dp)
-            )
-        }
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
         }
     }
 }
 
 /**
- * The window every card on both tabs is drawn over, as one control in the top bar.
- *
- * It was three chips in a full-width row of its own, which is 48dp to offer three values on a
- * screen whose chrome had grown to 27% of the viewport. This trades one tap for that row.
+ * The window every card on both tabs is drawn over.
  *
  * Deliberately NOT the app's `ValuePicker` from the settings screen, though it is the same shape:
  * that one is `private` to its file and sized for a settings row's trailing slot. Two copies of a
  * small control is the hazard B3 was about — if a third site ever wants this, the answer is to
  * lift ONE of them into `ui/components/`, not to write a third.
  *
- * The label is the same string the chips carried, so the top bar's subtitle beneath it still
+ * The label is the same string the chips it replaced carried, so the top bar's subtitle still
  * reads as this control's expansion rather than as a competing statement of the period.
  */
 @Composable
@@ -2339,6 +2362,21 @@ private fun RpeAdherenceCard(
 // "+0,4" two lines from the "116.4" formatWeight produces. CLAUDE.md rule 28.
 private fun formatOneDecimal(value: Float): String = String.format(Locale.US, "%.1f", value)
 
+/**
+ * A weight that reached here as a `Float`, printed the way a barbell is loaded.
+ *
+ * `formatWeight` ends in `v.toString()`, which is exactly right for a logged plate weight — an
+ * exact `Double` straight out of the DB — and wrong for anything that has been through a `Float`.
+ * Widening one carries its binary expansion along: `147.56227f.toDouble()` is
+ * `147.56227111816406`, and every digit of that was printed. It put
+ * "147.5622711181 6406" in the session list, wrapped over three lines, in a 60dp column.
+ *
+ * Rounding to two decimals rather than one keeps 1.25kg fractional plates honest while leaving
+ * nothing for the expansion to hide in.
+ */
+private fun formatLiftedWeight(kg: Float): String =
+    formatWeight(kotlin.math.round(kg * 100.0) / 100.0)
+
 private fun formatSignedRpe(value: Float): String =
     (if (value > 0f) "+" else "") + formatOneDecimal(value)
 
@@ -2443,7 +2481,12 @@ private fun SessionHistoryCard(
         trailing = if (sessions.isNotEmpty()) {
             {
                 Text(
-                    text = "${sessions.size}",
+                    // "40 of 99" when capped, so the header cannot be read as a promise about
+                    // what is below it. A bare "99" over 40 rows is the card telling you it holds
+                    // something it does not.
+                    text = if (sessions.size > SESSION_LIST_LIMIT)
+                        "$SESSION_LIST_LIMIT of ${sessions.size}"
+                    else "${sessions.size}",
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -2481,12 +2524,13 @@ private fun SessionHistoryCard(
                     // The lift itself. reps of 0 means the row predates topReps being carried
                     // through, which no live query produces — guarded rather than printing "x 0".
                     text = if (session.topReps > 0)
-                        "${formatWeight(session.topWeight.toDouble())} x ${session.topReps}"
-                    else formatWeight(session.topWeight.toDouble()),
+                        "${formatLiftedWeight(session.topWeight)} x ${session.topReps}"
+                    else formatLiftedWeight(session.topWeight),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = DataFontFamily,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -2495,13 +2539,18 @@ private fun SessionHistoryCard(
                     text = session.topRpe?.let { "@${formatOneDecimal(it)}" } ?: "",
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                     modifier = Modifier.width(44.dp),
                     textAlign = TextAlign.End
                 )
                 Text(
-                    text = formatWeight(session.raw1RM.toDouble()),
+                    // One decimal, like the "150.0 kg" the chart above prints for the PR. This is
+                    // an ESTIMATE — the extra digits formatWeight used to emit here were not
+                    // precision, they were the float's binary expansion.
+                    text = formatOneDecimal(session.raw1RM),
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
                     modifier = Modifier.width(60.dp),
                     textAlign = TextAlign.End
                 )
