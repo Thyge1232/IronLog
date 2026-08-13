@@ -2,6 +2,7 @@ package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.DailyRawSet
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.data.local.PeriodSummaryStats
 import io.mockk.coEvery
 import io.mockk.every
@@ -43,13 +44,15 @@ class AnalyticsRepositoryTest {
      * A daily top set whose recomputed e1RM is exactly [e1rm]. `estimated1RM` is left at zero on
      * purpose — if the repository ever reads the stored column again instead of recomputing,
      * every stagnation test here collapses to INSUFFICIENT_DATA.
+     *
+     * R2 made that trap structural instead: `DailyRawSet` no longer carries the stored column at
+     * all, so this path cannot read it even by accident.
      */
     private fun topSet(daysAgo: Long, e1rm: Double) = DailyRawSet(
         date = LocalDate.now().minusDays(daysAgo),
         weight = weightFor(e1rm),
         reps = 3,
-        rpe = null,
-        estimated1RM = 0.0
+        rpe = null
     )
 
     // ── comparePeriods / evaluateStagnationStatus ──────────────────
@@ -291,13 +294,34 @@ class AnalyticsRepositoryTest {
     }
 
     @Test
-    fun `falls back to the stored e1RM column when no 1-to-5 rep candidate is usable`() = runTest {
+    fun `an eight-rep set counts towards the PR, because the ceiling is twelve`() = runTest {
+        // R2: the window was 2..5, which made this a fourth definition of "PR" on one screen —
+        // Recent PRs counted 1..12, the curve counted anything. A set at eight reps is inside the
+        // range the app calls reliable, so it is a PR candidate like any other.
         coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 8, maxWeight = 80.0, rpe = null, maxE1RM = 0.0) // outside 1..5
+            AnalyticsDao.RepMaxCandidate(reps = 8, maxWeight = 80.0, rpe = null, maxE1RM = 0.0)
         )
-        coEvery { analyticsDao.getMaxEstimated1RM(1L) } returns 123.4
 
-        assertEquals(123.4, repository.getActualPR(1L)!!, 0.0)
+        assertEquals(
+            OneRMCalculator.estimate1RM(80.0, 8, null),
+            repository.getActualPR(1L)!!,
+            0.001
+        )
+    }
+
+    @Test
+    fun `no set inside the ceiling means no PR, not the stored column`() = runTest {
+        // R2's guard. This used to fall back to `getMaxEstimated1RM` — the stored column, with
+        // neither a rep ceiling nor a date window — and that is how a 13-rep set became the
+        // "135.1 kg" PR the strength curve was measured against while refusing to plot the
+        // session it came from. The stub below is deliberately generous: if anyone reinstates
+        // the fallback, this test fails. The DAO query it used, `getMaxEstimated1RM`, was deleted
+        // with it — a guard in the type system beats a guard in a test.
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+            AnalyticsDao.RepMaxCandidate(reps = 15, maxWeight = 80.0, rpe = null, maxE1RM = 0.0)
+        )
+
+        assertNull(repository.getActualPR(1L))
     }
 
     // ── detectStagnation ────────────────────────────────────────────
@@ -306,14 +330,14 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `no sessions at all reports INSUFFICIENT_DATA`() = runTest {
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(emptyList())
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(emptyList())
 
         assertEquals(StagnationStatus.INSUFFICIENT_DATA, repository.detectStagnation(1L).status)
     }
 
     @Test
     fun `fewer than 2 recent sessions reports INSUFFICIENT_DATA`() = runTest {
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(topSet(daysAgo = 3, e1rm = 100.0)) // one recent session, nothing older
         )
 
@@ -322,7 +346,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `no older sessions to compare against reports INSUFFICIENT_DATA`() = runTest {
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(
                 topSet(daysAgo = 3, e1rm = 100.0),
                 topSet(daysAgo = 10, e1rm = 100.0),
@@ -335,7 +359,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `a clear e1RM regression against older sessions is detected`() = runTest {
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(
                 topSet(daysAgo = 3, e1rm = 90.0),    // recent window: mean 90
                 topSet(daysAgo = 14, e1rm = 90.0),
@@ -356,7 +380,7 @@ class AnalyticsRepositoryTest {
         // only. The SQL this replaced used `>= recentStart` for one window and an inclusive
         // BETWEEN ending on the same date for the other, so a boundary session landed in both
         // and quietly pulled the two averages towards each other.
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(
                 topSet(daysAgo = 3, e1rm = 94.0),
                 topSet(daysAgo = 28, e1rm = 94.0),  // exactly on recentStart
@@ -379,7 +403,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `the reading reports the same two averages the verdict used, in kilos`() = runTest {
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(
                 topSet(daysAgo = 3, e1rm = 90.0),    // recent mean 90
                 topSet(daysAgo = 14, e1rm = 90.0),
@@ -398,7 +422,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `a reading without a baseline reports no numbers rather than zeroes it invented`() = runTest {
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(emptyList())
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(emptyList())
 
         val reading = repository.detectStagnation(1L)
 
@@ -411,7 +435,7 @@ class AnalyticsRepositoryTest {
     fun `a regression driven by volume alone is labelled as such`() = runTest {
         // Strength flat, volume halved. The classification ORs the two, so this reaches
         // REGRESSING on the volume side — and the coach text must be able to say which.
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(
                 topSet(daysAgo = 3, e1rm = 100.0),
                 topSet(daysAgo = 14, e1rm = 100.0),
@@ -434,7 +458,7 @@ class AnalyticsRepositoryTest {
         // expectVolumeDrop neutralises the volume signal, so the same collapse as above must
         // not fire the volume side — otherwise the app diagnoses a deload as a regression and
         // prescribes a deload.
-        every { analyticsDao.getDailyTopSets(1L, any()) } returns flowOf(
+        every { analyticsDao.getCompletedSetsSince(1L, any()) } returns flowOf(
             listOf(
                 topSet(daysAgo = 3, e1rm = 100.0),
                 topSet(daysAgo = 14, e1rm = 100.0),

@@ -364,6 +364,31 @@ class AnalyticsRepository @Inject constructor(
         )
     }
 
+    /**
+     * Raw sets in, one point per training day out — the day's best set, by an e1RM this function
+     * computes itself.
+     *
+     * R2: both halves of that sentence changed here. The day's representative used to be picked
+     * in SQL by ranking on the STORED `estimated1RM` column, and the rep range was unbounded, so
+     * a 13-rep set could speak for a day and the number it spoke with was one this very function
+     * refuses to trust. On 11 August 2026 that made Hip Abduction's day read 135.1 off a 13-rep
+     * set, while `getActualPR` — through an unfiltered fallback — reported the same set as the
+     * all-time PR to compare against.
+     *
+     * Now the selection and the value are one computation, in one place, and nothing on this path
+     * reads the stored column.
+     *
+     * **No rep ceiling here — that is deliberate, and it is the owner's call.** `getActualPR` is
+     * bounded by `E1RM_RELIABLE_REP_CEILING`, because a PR is a claim about a best. The curve is
+     * not: it is a record of what was done, and the owner chose to keep every session on it rather
+     * than lose most of an accessory's history. Measured on their data, a 12-rep ceiling would
+     * have cut the Crunches curve from eight points to two — the lift is programmed at 17 to 20
+     * reps, so almost every session would have vanished.
+     *
+     * The consequence has to be known rather than discovered: the curve can now plot a point ABOVE
+     * the PR line, because the point may come from a rep range the PR refuses to count. See the
+     * note on R2 in `docs/analytics/implementation_log.md`.
+     */
     private fun List<DailyRawSet>.toSession1RMPoints(): List<Session1RMPoint> =
         mapNotNull { raw ->
             // P0: ALWAYS recompute e1RM from weight/reps/rpe — never trust the stored
@@ -385,15 +410,20 @@ class AnalyticsRepository @Inject constructor(
                 topReps = raw.reps
             )
         }
+        // Best set of each day, by the e1RM computed just above. `maxByOrNull` on a non-empty
+        // group cannot return null; the elvis is there so the type is not nullable downstream.
+        .groupBy { it.date }
+        .mapNotNull { (_, sets) -> sets.maxByOrNull { it.raw1RM } }
+        .sortedBy { it.date }
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
-        return analyticsDao.getDailyTopSets(exerciseId, startDate)
+        return analyticsDao.getCompletedSetsSince(exerciseId, startDate)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
     }
 
     fun getSession1RMProgressionFull(exerciseId: Long): Flow<List<Session1RMPoint>> =
-        analyticsDao.getAllDailyTopSets(exerciseId)
+        analyticsDao.getAllCompletedSets(exerciseId)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
 
     /**
@@ -472,7 +502,7 @@ class AnalyticsRepository @Inject constructor(
         // off numbers that no other part of the screen agreed with. `first()` reads the Flow
         // once; duplicating its twenty-line top-set subquery as a suspend variant would be the
         // worse trade.
-        val points = analyticsDao.getDailyTopSets(exerciseId, olderStart)
+        val points = analyticsDao.getCompletedSetsSince(exerciseId, olderStart)
             .first()
             .toSession1RMPoints()
 
@@ -786,21 +816,37 @@ class AnalyticsRepository @Inject constructor(
         // first; these take the best across all of them.
 
         // 1. Tjek for faktisk 1-rep max (hvor weight er king)
+        //
+        // R2: this branch is untouched by the ceiling on purpose. A single is a MEASURED PR, not
+        // an estimate, so no reliability bound applies to it.
         candidates.filter { it.reps == 1 }
             .maxOfOrNull { it.maxWeight }
             ?.takeIf { it > 0.0 }
             ?.let { return@withContext it }
 
-        // 2. Beregn e1RM for 2-5 reps kandidater sikkert i Kotlin (SSOT)
+        // 2. Best estimated PR, over the SAME rep range every other card uses.
+        //
+        // R2: was `2..5`. That was a fourth definition of "PR" on one screen — Recent PRs took
+        // 1..12, the curve took anything, and this took 2..5 — so the three could not agree, and
+        // "x kg from PR" subtracted a 2-to-5-rep best from an all-rep latest. For a lift trained
+        // at ten and eleven reps the gap was mostly an artefact of rep range.
         val bestE1RM = candidates
-            .filter { it.reps in 2..5 }
+            .filter { it.reps in 2..OneRMCalculator.E1RM_RELIABLE_REP_CEILING }
             .maxOfOrNull { OneRMCalculator.estimate1RM(it.maxWeight, it.reps, it.rpe) }
             ?: 0.0
 
         if (bestE1RM > 0.0) return@withContext bestE1RM
 
-        // 3. Fallback til DB-kolonne KUN hvis ingen rå data kunne behandles (bør ikke ske)
-        analyticsDao.getMaxEstimated1RM(exerciseId)
+        // 3. No reliable set exists, so there is no honest PR to report.
+        //
+        // R2: this used to fall back to `getMaxEstimated1RM`, the stored column with neither a
+        // rep ceiling nor a window. That is how a 13-rep set became the "135.1 kg" PR the curve
+        // was measured against while refusing to plot the very session it came from. Reaching
+        // here now means the lift has no set at 12 reps or fewer, and an unbounded maximum is the
+        // worst possible answer to that: it would reinstate exactly the number the ceiling exists
+        // to exclude. `null` is honest, and the caller already handles it by falling back to the
+        // plotted maximum — which is itself now bounded by the same ceiling.
+        null
     }
 
 }

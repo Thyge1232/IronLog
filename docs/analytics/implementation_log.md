@@ -2,6 +2,86 @@
 
 ---
 
+## [2026-08-13] - Runde 3, del 2: `analytics` (#R2) — ét loft, men kun på PR-tallet
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v2)
+- **Status:** `PARTIAL` — bevidst, efter ejerbeslutning truffet midt i implementeringen
+- **Severity:** Major
+
+### Scopet blev ændret undervejs, og hvorfor
+
+Planen var ét loft på 12 reps for alt estimeret: PR-tallet, kurven, striben, Form Gap og
+stagnations-sammenligningen. Ejeren godkendte den plan.
+
+Da koden var skrevet, regnede jeg konsekvensen efter på ejerens egne tal frem for at aflevere den
+uset. **Crunches ville gå fra otte punkter på kurven til to** — løftet programmeres på 17–20 reps,
+så næsten hver session ville forsvinde. Det samme ville ramme lægge og mavearbejde.
+
+Da jeg oprindeligt beskrev bivirkningen, sagde jeg "et løft der **udelukkende** køres over 12 reps
+mister sin kurve". Det var for snævert. Virkeligheden er at et løft der køres *overvejende* over
+loftet mister det meste af sin historik. Forelagt det valgte ejeren: **loftet gælder kun
+PR-tallet; kurven beholder alle sine punkter.**
+
+### Tilvalgt løsning
+
+**Med loft — PR-siden:**
+
+- `getActualPR` trin 2 går fra `reps in 2..5` til `2..E1RM_RELIABLE_REP_CEILING`. Trin 1, den ægte
+  single, er urørt: en single er en målt PR, ikke et estimat.
+- Trin 3 er fjernet. Den faldt tilbage på `getMaxEstimated1RM` — den lagrede kolonne, uden loft og
+  uden vindue — og det var den vej der gjorde et 13-reps-sæt til den "135,1 kg" kurven blev målt
+  imod. Returnerer nu `null`; kaldstedet falder allerede tilbage på kurvens eget maksimum.
+- **`getMaxEstimated1RM` er slettet.** Den havde ingen andre kaldere, og en garanti i typesystemet
+  er bedre end en garanti i en test.
+
+**Uden loft — men rettet på anden vis:**
+
+- Dagens repræsentative sæt vælges nu i Kotlin med `OneRMCalculator`, ikke i SQL ved at rangordne
+  på den lagrede `estimated1RM`. Det var to tal til ét formål: udvælgelsen brugte kolonnen, mens
+  `toSession1RMPoints` én kaldstak væk indledte med at nægte at stole på den.
+- `DailyRawSet` bærer ikke længere kolonnen. Den kan ikke læses på denne sti mere, heller ikke ved
+  et uheld. Testhjælperens gamle fælde — `estimated1RM = 0.0`, så en regression ville kollapse
+  hver stagnationstest — er dermed blevet strukturel.
+- De to DAO-forespørgsler hedder nu `getCompletedSetsSince` og `getAllCompletedSets`, fordi de
+  returnerer hvert sæt og ikke længere dagens ene topsæt. En funktion der hed `getDailyTopSets` og
+  returnerede alt ville være en løgn.
+
+### Konsekvens ejeren skal kende
+
+Med loft på den ene side af subtraktionen og ikke på den anden **kan kurven nu plotte et punkt
+over PR-linjen.** For Hip Abduction er dagens repræsentant den 11. august 13-reps-sættet (135,1),
+mens `getActualPR` højst kan nå 11-reps-sættet (123,8). `atPr` er `gap <= 0.05`, så kortet vil
+skrive "At PR" mens prikken sidder over den stiplede PR-linje.
+
+Det er ikke en fejl i implementeringen; det er den valgte models pris. Det bør op som eget ID.
+
+### Verifikation
+
+`cleanTestDebugUnitTest` + `testDebugUnitTest` + `assembleDebug` — **662/662**, baseline opdateret.
+
+Bygget i et **isoleret worktree**, ikke i arbejdstræet: den anden agent havde `AiExportScreen.kt`,
+`AiExportViewModel.kt` og `ChipColors.kt` i gang, og deres redigering brød kompileringen med
+`Unresolved reference 'SlateGray'` og `'LocalConfiguration'`. Ingen af de filer er mine. For at
+kunne sige noget sandt om min egen ændring blev kun mine fire filers diff anvendt oven på HEAD i
+et rent træ og bygget der.
+
+### Fravalgte alternativer
+
+- Loft på kurven med forklaret tom tilstand: ejerens oprindelige valg, omgjort da tallene forelå.
+- Markere over-loft-punkter frem for at fjerne dem: efterlader et tal appen ikke tror på, på
+  skærmen, og kræver at kortet forklarer to slags prikker.
+- Kun rep-loft i SQL uden Kotlin-udvælgelsen: havde efterladt udvælgelsen på den lagrede kolonne.
+
+### Resterende risiko
+
+- "At PR" over PR-linjen, som beskrevet. Nyt ID.
+- Stagnations-sammenligningen får den nye udvælgelse, men ikke loftet. Kommentaren i
+  `detectStagnation` siger den deler grundlag med styrkegrafen — det passer stadig, netop fordi
+  kurven ikke fik loft.
+- Ikke set på enheden.
+
+---
+
 ## [2026-08-13] - VERIFICERET på enheden: `analytics` (#R1, #Q1)
 
 Bygget og installeret fra et **rent worktree** på `078e84a`, ikke fra arbejdstræet: den anden

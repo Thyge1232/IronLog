@@ -602,57 +602,28 @@ ORDER BY s.reps ASC
 
     @Query(
         """
-SELECT MAX(s.estimated1RM)
-FROM set_inputs s
-JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-WHERE pe.exerciseId = :exerciseId
-AND s.isCompleted = 1
-AND s.estimated1RM > 0
-AND pe.isDeleted = 0
-"""
-    )
-    suspend fun getMaxEstimated1RM(exerciseId: Long): Double?
-
-    @Query(
-        """
-SELECT pw.scheduledDate as date, s.weight, s.reps, s.rpe, s.estimated1RM
+SELECT pw.scheduledDate as date, s.weight, s.reps, s.rpe
 FROM set_inputs s
 JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
 JOIN planned_workouts pw ON pe.workoutId = pw.id
 WHERE pe.exerciseId = :exerciseId AND s.weight > 0 AND s.reps > 0 AND s.isCompleted = 1
-AND s.id = (
-  SELECT s2.id FROM set_inputs s2
-  JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
-  JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-  WHERE pe2.exerciseId = :exerciseId AND pw2.scheduledDate = pw.scheduledDate
-  AND s2.isCompleted = 1 AND s2.weight > 0 AND s2.reps > 0
-  ORDER BY s2.estimated1RM DESC, s2.setNumber DESC LIMIT 1
-)
 ORDER BY pw.scheduledDate ASC
 """
     )
-    fun getAllDailyTopSets(exerciseId: Long): Flow<List<DailyRawSet>>
+    fun getAllCompletedSets(exerciseId: Long): Flow<List<DailyRawSet>>
 
     @Query(
         """
-SELECT pw.scheduledDate as date, s.weight, s.reps, s.rpe, s.estimated1RM
+SELECT pw.scheduledDate as date, s.weight, s.reps, s.rpe
 FROM set_inputs s
 JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
 JOIN planned_workouts pw ON pe.workoutId = pw.id
 WHERE pe.exerciseId = :exerciseId AND pw.scheduledDate >= :startDate
 AND s.weight > 0 AND s.reps > 0 AND s.isCompleted = 1
-AND s.id = (
-  SELECT s2.id FROM set_inputs s2
-  JOIN planned_exercises pe2 ON s2.plannedExerciseId = pe2.id AND pe2.isDeleted = 0
-  JOIN planned_workouts pw2 ON pe2.workoutId = pw2.id
-  WHERE pe2.exerciseId = :exerciseId AND pw2.scheduledDate = pw.scheduledDate
-  AND s2.isCompleted = 1 AND s2.weight > 0 AND s2.reps > 0
-  ORDER BY s2.estimated1RM DESC, s2.setNumber DESC LIMIT 1
-)
 ORDER BY pw.scheduledDate ASC
 """
     )
-    fun getDailyTopSets(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
+    fun getCompletedSetsSince(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
 
     // The post-session survey, and nothing else. The other routes to these three columns
     // (getWorkoutDataDirect, exportWorkoutDataFlow) drag the whole set-level join along,
@@ -687,12 +658,20 @@ data class SessionReadinessRow(
     val sessionFatigueRating: Float?
 )
 
+/**
+ * One completed set, as raw as it comes out of the table.
+ *
+ * R2: the stored `estimated1RM` column is deliberately NOT here. It used to be, and it was what
+ * the day's representative set was chosen by — while `toSession1RMPoints`, one call away, opened
+ * by refusing to trust that same column for the VALUE. Selection and display therefore ran on two
+ * different numbers. Now nothing reads the column on this path: e1RM is recomputed once, in
+ * Kotlin, and the best set of a day is picked from that.
+ */
 data class DailyRawSet(
     val date: LocalDate,
     val weight: Double,
     val reps: Int,
-    val rpe: Float?,
-    val estimated1RM: Double   // SSOT e1RM — samme metrik som scatter/PR
+    val rpe: Float?
 )
 
 
