@@ -191,8 +191,12 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
 - **Fravalgte alternativer:** Se `owner_decisions.md` (#Q1). Kort: ikke bytte titel og undertitel, og ikke hæve nogen skriftstørrelse.
 - **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`, `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
 - **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
-- **Resterende risiko:** Linjen bliver længere. Ved font_scale > 1.0 eller på en smallere skærm kan den afkortes — ikke målt. `completedDayTypes` er navngivet efter gennemførte dage; på en dag uden dagtype falder feltet til null og linjen ser ud som før.
-- **Opfølgning:** kræver et screenshot af top-baren på en dag med dagtype, og ét ved forstørret tekst.
+- **RETTET 2026-08-13 efter enhedstest — første forsøg gjorde ingenting.** Feltet blev slået op i `completedDayTypes`, hvis kilde er `getCompletedDayTypesInRange`, og den SQL ender i `AND isCompleted = 1`, fordi datostrimlen bruger den til at mærke dage man HAR gennemført. Dagens session er per definition ikke en af dem, så top-baren var tavs på præcis den dag ændringen var skrevet til. Risikoen stod i denne post fra starten — "på en dag uden dagtype falder feltet til null" — men jeg tjekkede ikke om det gjaldt i dag, og compileren kan ikke se den slags. Fanget på enheden, ikke i review.
+- **Rettelsen:** `page?.workout?.dayType`. `PlannedWorkout.dayType` er udfyldt uanset om dagen er gennemført, og siden holder allerede rækken — så ingen ny query og ingen ny flow. Den ekstra `combine`-arm er fjernet igen.
+- **Verificeret på enheden:** top-baren viser `TODAY · Thu, Aug 13 · UPPER 3 - SPEED`. På 14. aug, uden planlagt session, står der `Fri, Aug 14` uden dagtype — null-stien virker.
+- **Bifund:** dagtypen i dag er `UPPER 3 - SPEED`, altså en TREDJE distinkt upper-dag ud over `UPPER 2 - VOLUME`. `take(5)` viste dem alle som "UPPER". L5's fund var større end først beskrevet.
+- **Resterende risiko:** Linjen bliver længere. Ved font_scale > 1.0 eller på en smallere skærm kan den afkortes — stadig ikke målt.
+- **Evidens:** `screenshots/logging-topbar-dagtype-efter-2.png`, `dumps/dump-topbar-dagtype-efter.xml`.
 
 ---
 

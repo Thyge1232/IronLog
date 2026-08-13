@@ -205,6 +205,10 @@ data class ScaffoldUiState(
      * "LOWER 2 - HINGE" and "LOWER 3 - SQUAT" identically as "LOWER". Four distinct days in the
      * owner's rotation were being shown as two, and the strip is where a lifter would look to
      * tell them apart.
+     *
+     * Comes from the page's own `PlannedWorkout.dayType`, NOT from `completedDayTypes` — see the
+     * note at the assignment. Null on a day with no planned workout, and the line then reads
+     * exactly as it did before.
      */
     val currentPageDayType: String? = null
 )
@@ -456,9 +460,8 @@ class WorkoutSessionViewModel @Inject constructor(
             _state.map { it.pageCache to it.activeProgramPeriodization }
                 .distinctUntilChanged(),
             _state.map { it.isEditingCompletedSession }.distinctUntilChanged(),
-            _reactiveToday,
-            _state.map { it.completedDayTypes }.distinctUntilChanged()
-        ) { currentPageDate, (cache, periodization), editing, today, dayTypes ->
+            _reactiveToday
+        ) { currentPageDate, (cache, periodization), editing, today ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null && !page.workout.isCompleted && page.exercises.isNotEmpty(),
@@ -467,7 +470,16 @@ class WorkoutSessionViewModel @Inject constructor(
                 isEditingCompletedSession = editing,
                 currentPageDate = currentPageDate,
                 currentPageIsToday = currentPageDate == today,
-                currentPageDayType = currentPageDate?.let { dayTypes[it] }
+                // Read off the page's OWN workout, not `completedDayTypes`. The first attempt used
+                // that map and shipped a change that did nothing on the day it was written for:
+                // the map is filled by `getCompletedDayTypesInRange`, whose SQL ends in
+                // `AND isCompleted = 1`, because the date strip uses it to label days you have
+                // already DONE. Today's session is by definition not one of those, so the top bar
+                // stayed silent on the only day that matters. Caught on the device, not in review.
+                //
+                // `PlannedWorkout.dayType` is populated whether or not the day is finished, and
+                // the page already holds the row, so this needs no query and no new flow.
+                currentPageDayType = page?.workout?.dayType
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
