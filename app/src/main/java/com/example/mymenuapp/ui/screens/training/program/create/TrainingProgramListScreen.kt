@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -195,6 +196,14 @@ fun TrainingProgramListScreen(
     var openMenuForId by remember { mutableStateOf<Long?>(null) }
     val anyMenuOpen = openMenuForId != null
 
+    // Collapse open menu while scrolling so the FAB and list stay visually stable.
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            openMenuForId = null
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
@@ -368,6 +377,7 @@ fun TrainingProgramListScreen(
             val (activePrograms, inactivePrograms) = uiState.programs.partition { it.program.isActive }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),

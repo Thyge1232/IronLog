@@ -211,6 +211,16 @@ fun EditExerciseScreen(
         var secondaryExpanded by remember { mutableStateOf(false) }
         var advancedExpanded by remember { mutableStateOf(false) }
 
+        // Collapse expandable sections and close anchored menus while scrolling
+        // so the UI doesn't leave large open panels visible during fast scrolls.
+        LaunchedEffect(listState.isScrollInProgress) {
+            if (listState.isScrollInProgress) {
+                secondaryExpanded = false
+                advancedExpanded = false
+                isBrandMenuOpen = false
+            }
+        }
+
         LaunchedEffect(uiState.isLoading) {
             if (!uiState.isLoading) {
                 secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()

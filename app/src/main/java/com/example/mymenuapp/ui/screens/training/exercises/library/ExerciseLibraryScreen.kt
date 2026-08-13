@@ -41,6 +41,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import com.example.mymenuapp.ui.theme.NeutralActionContainer
+import com.example.mymenuapp.ui.theme.NeutralActionContent
+import com.example.mymenuapp.ui.components.menuScrim
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,6 +124,13 @@ fun ExerciseLibraryScreen(
     val fabExpanded by remember {
         derivedStateOf {
             !listState.isScrollInProgress || listState.firstVisibleItemIndex == 0
+        }
+    }
+
+    // Collapse filter sheet while scrolling so FAB and list don't overlap open panels.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            showMuscleFilterSheet = false
         }
     }
 
@@ -282,7 +293,7 @@ fun ExerciseLibraryScreen(
                 ExtendedFloatingActionButton(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     text = {
                         Text(
                             "Create Exercise",
@@ -290,9 +301,12 @@ fun ExerciseLibraryScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                     },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.height(SecondaryActionHeight)
+                    // Match TrainingProgramList FAB styling
+                    containerColor = NeutralActionContainer,
+                    contentColor = NeutralActionContent,
+                    modifier = Modifier
+                        .height(SecondaryActionHeight)
+                        .menuScrim(showMuscleFilterSheet, FloatingActionButtonDefaults.extendedFabShape)
                 )
             }
         }

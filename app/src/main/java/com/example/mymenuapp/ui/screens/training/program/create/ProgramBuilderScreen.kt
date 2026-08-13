@@ -62,6 +62,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import com.example.mymenuapp.ui.theme.NeutralActionContainer
+import com.example.mymenuapp.ui.theme.NeutralActionContent
+import com.example.mymenuapp.ui.components.menuScrim
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -242,6 +246,16 @@ fun ProgramBuilderScreen(
             // FAB only visible when user is at the top of the list.
             // Prevents overlap with "+" and chevron icons on rows near the bottom.
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 50
+        }
+    }
+
+    // Collapse sheets while scrolling to avoid large panels being left open.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            // Dismiss non-critical sheets hosted by the viewmodel
+            viewModel.onPeriodizationDismiss()
+            viewModel.onAutoSyncDismiss()
+            viewModel.closePlannedVolumeSheet()
         }
     }
     val focusManager = LocalFocusManager.current
@@ -467,7 +481,7 @@ fun ProgramBuilderScreen(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     },
@@ -480,9 +494,15 @@ fun ProgramBuilderScreen(
                             viewModel.saveProgramFinal()
                         }
                     },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.height(SecondaryActionHeight)
+                    // Use neutral tonal FAB like TrainingProgramList
+                    containerColor = NeutralActionContainer,
+                    contentColor = NeutralActionContent,
+                    modifier = Modifier
+                        .height(SecondaryActionHeight)
+                        .menuScrim(
+                            uiState.showPeriodizationSheet || uiState.showAutoSyncSheet || uiState.showPlannedVolumeSheet,
+                            FloatingActionButtonDefaults.extendedFabShape
+                        )
                 )
             }
         }
