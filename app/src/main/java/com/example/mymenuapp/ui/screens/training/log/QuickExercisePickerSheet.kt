@@ -69,6 +69,15 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/**
+ * One spelling of an equipment name for the whole sheet: "Machine", not "MACHINE".
+ *
+ * The chip and the row label built this string separately, and only the chip lowercased it, so the
+ * same value appeared in two cases a few rows apart. Shared here so they cannot drift again.
+ */
+private fun EquipmentType.displayLabel(): String =
+    name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun QuickExercisePickerSheet(
@@ -248,8 +257,7 @@ fun QuickExercisePickerSheet(
                             onClick = { selectedEquipment = null },
                             label = { Text("All", style = MaterialTheme.typography.labelMedium) })
                         availableEquipment.forEach { equip ->
-                            val label = equip.name.replace("_", " ").lowercase()
-                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                            val label = equip.displayLabel()
                             IronLogFilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = {
@@ -393,7 +401,10 @@ private fun ExercisePickerRow(
                 )
                 exercise.equipment?.let { equip ->
                     Text(
-                        text = equip.name.replace("_", " "),
+                        // Was `equip.name.replace("_", " ")`, which printed the enum constant as
+                        // typed — "MACHINE", "BARBELL" — while the filter chip for the same value
+                        // three rows above read "Machine". Same word, two cases, on one screen.
+                        text = equip.displayLabel(),
                         style = MaterialTheme.typography.labelSmall,
                         // K18/#1 (SSOT): selected meta = FULL onPrimaryContainer, never a diluted
                         // tint (the 0.7/0.5 alphas were blue-on-blue on the selected fill); unselected

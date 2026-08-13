@@ -129,6 +129,73 @@ Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/CopyHis
 
 ---
 
+## [2026-08-13] - Ejerønsker uden for handoffen: `modelsheet-loggings` (#O1, #O2, #O3)
+
+Tre direkte ønsker fra ejeren, ikke fund fra en audit. Skrevet her fordi de ændrer skærmen lige så
+meget som et ID gør, og fordi den næste agent ellers vil læse dem som uforklarede afvigelser.
+
+### O1 — udstyr skal ikke stå med caps
+
+`QuickExercisePickerSheet` skrev `equip.name.replace("_", " ")` i øvelsesrækken, altså enum-konstanten
+som den står i koden: "MACHINE", "BARBELL". Filter-chippen for samme værdi tre rækker over skrev
+"Machine". Samme ord, to kasser, på én skærm.
+
+Begge går nu gennem `EquipmentType.displayLabel()`. Fravalgt: at rette kun rækken — de to ville
+kunne drifte igen næste gang nogen rører den ene.
+
+**Ikke rørt:** tomlistens `"No ${...lowercase()} exercises in this group"`. Den står midt i en
+sætning, hvor små bogstaver er korrekt engelsk. `displayLabel()` ville give "No Barbell exercises".
+
+Verificeret: `Machine`, `Barbell`, `Cable` i dumpet, ingen versaler.
+
+### O2 — dagtypen under datoen: maks syv tegn
+
+Strimlen viste "LOWER 2 - HI…" og "UPPER 2 - VO…", breddebestemt. Nu "LOWER 2…" og "UPPER 2…".
+
+**Det er ikke `take(5)` der kommer tilbage.** LX18 fjernede netop en `take(5)` fordi den klippede
+lydløst og gjorde `Ellipsis` til død kode. Her følges de syv tegn af et synligt "…" når de har
+klippet noget, og `maxLines` + `Ellipsis` bliver stående til den smallere sag hvor otte glyffer
+alligevel ikke er plads til.
+
+Syv rammer godt på ejerens data: "UPPER 2 - VOLUME" bliver til "UPPER 2…", altså den halvdel der
+identificerer dagen. Det er held, ikke design — hedder en dagtype "LOWER/UPPER SPLIT A", er de syv
+tegn ikke nødvendigvis den informative del.
+
+Logikken ligger i `capDayTypeLabel()` med fem tests frem for tre linjer inde i composablen, fordi
+netop denne linje har været forkert før. Testen med "FULLBODY" er den vigtigste: otte tegn, ét over
+grænsen — præcis den sag der slap igennem sidst.
+
+**Læsningen af "maks 7 tegn":** syv tegn INDHOLD, plus afkortningstegnet som ottende glyf. Alternativet
+— seks tegn plus "…" for at ramme syv i alt — ville koste blok-nummeret ("UPPER…" i stedet for
+"UPPER 2…"). Valget er skrevet ned og pinnet i en test, så en anden læsning bliver en bevidst ændring.
+
+### O3 — datoen ud af topbaren
+
+`IronLogScaffold` skrev "TODAY · Thu, Aug 13 · UPPER 3 - SPEED". Nu "TODAY · UPPER 3 - SPEED", og
+på en anden dag bare "LOWER 2 - HINGE". `TOP_BAR_DATE`-formatteren er væk med sin sidste bruger.
+
+**Der ligger en risiko her, og den er ejerens at bære — men den skal være set.** Kommentaren LX3 på
+samme sted siger hvorfor datoen kom: datostrimlen kollapser når en øvelse foldes ud, så topbaren kan
+være det eneste på skærmen der siger hvilken dag der logges i, og at logge i den forkerte dag kan
+appen ikke fortryde.
+
+Det der overlever er "TODAY": til stede i dag, fraværende alle andre dage. Fravær er en stillere
+advarsel end en dato. **Fjern derfor ikke også "TODAY"-præfikset**, og hvis fejl-dag-hændelsen
+nogensinde indtræffer, er det denne linje der skal ses på først.
+
+Verificeret i begge tilstande: i dag "Intensification · Wk 2 / TODAY · UPPER 3 - SPEED", på
+11. august "Intensification · Wk 2 / LOWER 2 - HINGE".
+
+Topbarens dagtype er **ikke** cappet til syv. O2 gjaldt teksten under datoen i strimlen; topbaren
+har plads og viser hele navnet.
+
+Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt`
+Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/DateStrip.kt`
+Gemt i: `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
+Gemt i: `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/DayTypeLabelTest.kt`
+
+---
+
 ## Verifikation for hele runden
 
 - **Build:** `testDebugUnitTest installDebug` SUCCESS. **673 tests, 0 failures, 0 errors**, talt i

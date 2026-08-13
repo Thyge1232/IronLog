@@ -47,6 +47,23 @@ import java.util.Locale
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
 /**
+ * Owner's cap on the day-type label under the date, 2026-08-13. Content only — a visible "…" is
+ * added on top when the cap cuts, so the truncation is never silent (see LX18 below).
+ */
+private const val DayTypeMaxChars = 7
+
+/**
+ * Caps the day-type label and marks the cut.
+ *
+ * A function with tests rather than three lines inside the composable, because this exact line has
+ * been wrong before: LX18 found a `take(5)` that cut silently, and "FULLBODY" reached the screen as
+ * "FULLB" with nothing to say so. The rule worth pinning is not the number — it is that a cut is
+ * always visible.
+ */
+internal fun capDayTypeLabel(label: String, maxChars: Int = DayTypeMaxChars): String =
+    if (label.length > maxChars) label.take(maxChars) + "…" else label
+
+/**
  * LX17: one cell's footprint, sized once and read by both the item and the centring maths.
  *
  * The width used to be a bare `72.dp` written twice — in [DateStripItem]'s modifier and in
@@ -261,8 +278,15 @@ private fun DateStripItem(
                 // characters always fit. "FULLBODY" arrived as "FULLB" with nothing to say it had
                 // been cut, and the owner's own UPPER/LOWER hid it because both are exactly 5.
                 // maxLines + Ellipsis were always the right pair; they just never got the chance.
+                //
+                // The owner asked on 2026-08-13 for a hard cap of seven characters. That is a cap,
+                // not a return of `take(5)`: the seven are followed by a visible "…" when they cut
+                // something, so LX18's lesson survives. Seven happens to land well on this data —
+                // "UPPER 2 - VOLUME" becomes "UPPER 2…", which is the half that identifies the day.
+                // maxLines + Ellipsis stay for the narrower case where even eight glyphs will not
+                // fit the cell.
                 Text(
-                    text = dayTypeLabel.uppercase(Locale.ENGLISH),
+                    text = capDayTypeLabel(dayTypeLabel.uppercase(Locale.ENGLISH)),
                     style = IronLogLabelMicro,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

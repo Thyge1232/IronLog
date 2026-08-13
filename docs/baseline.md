@@ -52,9 +52,11 @@ kilden; det er den adfærd der forventes.
 | 2026-08-13 | 662 | `./gradlew testDebugUnitTest` | R2 — ét rep-loft: et otte-reps-sæt tæller nu til PR'en, og intet sæt inden for loftet giver `null` frem for den lagrede kolonne, hvis forespørgsel er slettet med fallbacken |
 | 2026-08-13 | 663 | `./gradlew testDebugUnitTest` | R5 — PR-linjen er det største af den rep-cappede PR og kurvens maksimum, så en prik ikke kan stå over linjen mens kortet skriver "At PR" |
 | 2026-08-13 | 668 | `./gradlew testDebugUnitTest` | ai-studio A2 — ejerbeslutningerne pinnet: "Select Logged" udvider frem for at erstatte, og "Clear All"s undo bærer hele den tidligere mængde. Begge kunne rulles tilbage uden at noget blev rødt |
-| 2026-08-13 | **673** | `./gradlew testDebugUnitTest` | S5 — Copy from History's uge-inddeling udtrukket til `groupSessionsByRecency(sessions, today)`: fem tests på mandagsgrænsen fra begge sider, på at samme session flytter sektion når `today` gør, og på at rækkefølgen This Week → Last Week holder. Logikken kunne ikke testes før, fordi den læste `LocalDate.now()` inde i et `remember` |
+| 2026-08-13 | 673 | `./gradlew testDebugUnitTest` | S5 — Copy from History's uge-inddeling udtrukket til `groupSessionsByRecency(sessions, today)`: fem tests på mandagsgrænsen fra begge sider, på at samme session flytter sektion når `today` gør, og på at rækkefølgen This Week → Last Week holder. Logikken kunne ikke testes før, fordi den læste `LocalDate.now()` inde i et `remember` |
 
-Tallet 673 er talt mod `agents/modelsheet-loggings`. Analytics' R7/R8 (669 på
+| 2026-08-13 | **678** | `./gradlew testDebugUnitTest` | O2 — dagtype-etiketten under datoen cappes til syv tegn med et synligt afkortningstegn. Fem tests på `capDayTypeLabel`, inkl. LX18's "FULLBODY", som er præcis ét tegn over og derfor den sag der ville slippe igennem igen |
+
+Tallet 678 er talt mod `agents/modelsheet-loggings`. Analytics' R7/R8 (669 på
 `agents/analytics`) er endnu ikke merget ind i `ux/fase-1`, så de to grene tæller hver sit
 korrekte tal indtil sammenfletningen. Det er ikke drift — det er to grene.
 
