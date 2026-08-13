@@ -130,6 +130,15 @@ fun ExerciseLibraryScreen(
 
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
+    // Muskelfilteret lukkes ved første scroll i listen bagved. Arket dækker en liste hvis indhold
+    // det selv bestemmer, så et rul under et åbent filter er en handling på et resultat man ikke
+    // kan se hele.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            showMuscleFilterSheet = false
+        }
+    }
+
     LaunchedEffect(isBatchAddMode, isSwapMode) {
         if (isBatchAddMode || isSwapMode) {
             viewModel.toggleSelectionMode(true)

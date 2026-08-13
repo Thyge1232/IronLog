@@ -138,6 +138,16 @@ fun TrainingProgramListScreen(
     var openMenuForId by remember { mutableStateOf<Long?>(null) }
     val anyMenuOpen = openMenuForId != null
 
+    // En åben rækkemenu følger ikke sin ophavsrække under scroll — den er ankret til det sted på
+    // skærmen hvor den blev åbnet, mens rækken flytter sig. Den dæmpning `menuScrim` lægger på ALLE
+    // andre elementer, peger derfor på en forkert række så snart listen bevæger sig. Menuen lukkes
+    // i stedet ved første scroll.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            openMenuForId = null
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {

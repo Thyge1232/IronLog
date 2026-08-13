@@ -211,6 +211,20 @@ fun EditExerciseScreen(
         var secondaryExpanded by remember { mutableStateOf(false) }
         var advancedExpanded by remember { mutableStateOf(false) }
 
+        // De udfoldelige sektioner og brand-menuen lukkes ved første scroll: åbne paneler gør siden
+        // flere skærme høj, så man ruller forbi det man ledte efter.
+        //
+        // Bemærk rækkefølgen mod effekten nedenunder. Den her kører ved scroll, den anden når
+        // indlæsningen er færdig — de kan ikke slås om det samme, for `isLoading` går kun falsk én
+        // gang, før der er noget at scrolle i.
+        LaunchedEffect(listState.isScrollInProgress) {
+            if (listState.isScrollInProgress) {
+                secondaryExpanded = false
+                advancedExpanded = false
+                isBrandMenuOpen = false
+            }
+        }
+
         LaunchedEffect(uiState.isLoading) {
             if (!uiState.isLoading) {
                 secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()

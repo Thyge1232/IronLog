@@ -254,6 +254,21 @@ fun ProgramBuilderScreen(
 
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
+
+    // Arkene lukkes ved første scroll. De er ikke-kritiske paneler over en liste der stadig kan
+    // scrolles bag dem, så et rul er i praksis "jeg vil videre" — og et halvt ark over en rullende
+    // liste er hverken lukket eller åbent.
+    //
+    // Auto-sync-arket stod også på denne liste da ændringen blev skrevet på
+    // `agents/projekt-visibility-check`. Det findes ikke mere: `modelsheet-program-builder` slettede
+    // det. Havde grenen været merget frem for skrevet af på den nuværende top, var det blevet et
+    // kald til en metode der ikke er der.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            viewModel.onPeriodizationDismiss()
+            viewModel.closePlannedVolumeSheet()
+        }
+    }
     val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
     var showActiveSaveConfirm by rememberSaveable { mutableStateOf(false) }
