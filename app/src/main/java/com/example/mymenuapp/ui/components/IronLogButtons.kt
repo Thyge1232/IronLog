@@ -199,6 +199,50 @@ internal fun IronLogTertiaryButton(
     )
 }
 
+/**
+ * MS-03: the primary owns its label so "Save All" and "SAVE ALL" render alike; the slot-only
+ * tertiary had no such convention, so `Text("Cancel")` and `Text("CANCEL")` sat in two footers
+ * and, in Configure Volume, beside an uppercased primary. Same recipe as the primary rather
+ * than uppercasing inside the slot variant, which cannot see its own content.
+ */
+@Composable
+internal fun IronLogTertiaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = SecondaryActionHeight,
+    shape: Shape = MaterialTheme.shapes.medium,
+    border: BorderStroke? = null,
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding
+) {
+    IronLogTertiaryButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        height = height,
+        shape = shape,
+        border = border,
+        colors = colors,
+        contentPadding = contentPadding
+    ) {
+        Text(
+            text = text.uppercase(Locale.ENGLISH),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 11.sp,
+                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+            )
+        )
+    }
+}
+
 @Composable
 internal fun IronLogSecondaryButton(
     text: String,

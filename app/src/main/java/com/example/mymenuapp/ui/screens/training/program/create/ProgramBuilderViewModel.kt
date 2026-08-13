@@ -116,7 +116,6 @@ data class ProgramBuilderUiState(
     val currentWeek: Int = 1,
     val weekInBlock: Int = 1,
     val autoSyncTargets: Boolean = false,
-    val showAutoSyncSheet: Boolean = false,
     val showPlannedVolumeSheet: Boolean = false,
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
@@ -476,16 +475,12 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun onToggleAutoSync(enabled: Boolean) {
+        // MS-06 removed the sheet this used to be reached through, so the row is now a
+        // one-tap autosaved write with nothing in front of it. Same shape of edit as
+        // setRestDaysPerRotation above, and it takes the same snapshot.
+        pushUndo()
         _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
         triggerAutoSave()
-    }
-
-    fun onAutoSyncEditClick() {
-        _uiState.update { it.copy(showAutoSyncSheet = true) }
-    }
-
-    fun onAutoSyncDismiss() {
-        _uiState.update { it.copy(showAutoSyncSheet = false) }
     }
 
     fun onNumpadInput(value: String) {

@@ -151,6 +151,9 @@ fun CustomProgressionBottomSheet(
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
     val sheetState = rememberModalBottomSheetState(
+        // MS-01: opening half height cut the sheet at Backoff Intensity and left APPLY
+        // STRATEGY off-screen, so the guard below fired on edits the user could not keep.
+        skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && isDirtyNow) {
                 showDiscardDialog = true
@@ -386,12 +389,13 @@ fun CustomProgressionBottomSheet(
                 ) {
                     IronLogTertiaryButton(
                         // Through the same guard as the scrim, so the two ways out agree.
+                        // MS-03: through the text overload, so this footer cannot spell its
+                        // own label differently from APPLY STRATEGY beside it.
+                        text = "Cancel",
                         onClick = requestDismiss,
                         modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.large
-                    ) {
-                        Text("CANCEL", fontWeight = FontWeight.Bold)
-                    }
+                    )
                     IronLogPrimaryButton(
                         text = "Apply Strategy",
                         onClick = {

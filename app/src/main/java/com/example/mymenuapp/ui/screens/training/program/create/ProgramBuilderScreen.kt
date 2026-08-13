@@ -85,7 +85,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -115,8 +114,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -675,10 +678,17 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
+                        // MS-06: the row toggles directly. The sheet it used to open held one
+                        // switch duplicating this pill, under a title and a sentence that both
+                        // restated the label. Owner's call, 2026-08-13.
                         IronLogSettingRow(
                             icon = Icons.Default.Sync,
                             label = "Auto-update weights",
-                            onClick = { viewModel.onAutoSyncEditClick() }
+                            modifier = Modifier.semantics {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(uiState.autoSyncTargets)
+                            },
+                            onClick = { viewModel.onToggleAutoSync(!uiState.autoSyncTargets) }
                         ) {
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
@@ -1014,13 +1024,6 @@ fun ProgramBuilderScreen(
                     onSave = { blockType, scheme, week ->
                         viewModel.updatePeriodization(blockType, scheme, week)
                     }
-                )
-            }
-            if (uiState.showAutoSyncSheet) {
-                AutoSyncSettingsSheet(
-                    enabled = uiState.autoSyncTargets,
-                    onToggle = viewModel::onToggleAutoSync,
-                    onDismiss = viewModel::onAutoSyncDismiss
                 )
             }
             if (uiState.showTargetEditor) {
@@ -2075,6 +2078,9 @@ fun ProgramPeriodizationSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // MS-01: half height put APPLY BLOCK below the screen edge. Sheets that only close
+        // (Planned Volume, Auto-Update) keep the partial state; ones with a footer cannot.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -2259,12 +2265,11 @@ fun ProgramPeriodizationSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 IronLogTertiaryButton(
+                    text = "Cancel",
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large
-                ) {
-                    Text("CANCEL", fontWeight = FontWeight.Bold)
-                }
+                )
                 IronLogPrimaryButton(
                     text = "Apply Block",
                     onClick = {
@@ -2354,70 +2359,6 @@ private fun AutoSyncStatusPill(on: Boolean) {
             color = fg,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AutoSyncSettingsSheet(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding, vertical = 16.dp)
-                .navigationBarsPadding()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Auto-Update Weights",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                // The "when off" half is the toggle's other position and needs no sentence.
-                text = "Writes progressed weights back into the plan after each session.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight)
-                    .clickable { onToggle(!enabled) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Update weights after each workout",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                )
-                Switch(checked = enabled, onCheckedChange = onToggle)
-            }
-            Spacer(Modifier.height(8.dp))
-        }
     }
 }
 
@@ -2670,6 +2611,10 @@ private fun PlannedVolumeSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // MS-01: the only sheet that keeps the partial opening, and it keeps it on purpose —
+        // read-only, no footer to strand below the fold. Stated rather than left to default,
+        // because the default standing unread is what put SAVE ALL off-screen in three others.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

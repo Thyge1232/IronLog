@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -54,6 +55,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.RepeatablePressBox
@@ -98,6 +100,9 @@ fun MuscleTargetEditorSheet(
     // Returning false here vetoes the hide, so the sheet stays put while the dialog asks.
     val isDirtyNow by rememberUpdatedState(isDirty)
     val sheetState = rememberModalBottomSheetState(
+        // MS-01: opening half height left SAVE ALL off-screen, so the guard below fired on a
+        // swipe-down for edits the user had no visible way to keep.
+        skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && isDirtyNow) {
                 showDiscardDialog = true
@@ -177,10 +182,19 @@ fun MuscleTargetEditorSheet(
             }
             Spacer(Modifier.height(16.dp))
             // MUSCLE LIST (scrollende; weight sikrer plads til footer, heightIn cap'er på store skærme)
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxWidth()
                     .weight(1f, fill = false)
-                    .heightIn(max = 450.dp),
+                    .heightIn(max = 450.dp)
+                    // MS-02: the cap always cuts a row, so mark the cut instead of chasing a
+                    // height that fits twelve rows and would not fit thirteen.
+                    .scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.surface,
+                        canScrollUp = listState.canScrollBackward,
+                        canScrollDown = listState.canScrollForward
+                    ),
                 contentPadding = PaddingValues(horizontal = DialogPadding, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -330,11 +344,10 @@ fun MuscleTargetEditorSheet(
                 IronLogTertiaryButton(
                     // Through the same guard as the scrim, so the two ways out agree —
                     // the notes sheet routes its Cancel identically.
+                    text = "Cancel",
                     onClick = requestDismiss,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Cancel")
-                }
+                )
                 IronLogPrimaryButton(
                     text = "Save All",
                     onClick = {
