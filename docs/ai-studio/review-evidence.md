@@ -39,7 +39,21 @@ er derfor målt i pixels eller læst som tokens, og det står ved hver enkelt.
 
 ---
 
-## Efter-evidens — KRÆVES før QA kan køre
+## Efter-evidens — LEVERET 2026-08-13
+
+Alle elleve filer er hentet mellem 10:38 og 10:51 med
+`adb exec-out screencap -p`, direkte fra enheden. **Ingen af dem er konverteret
+fra JPG** — det var kravet efter runde 1, og A13 er dermed lukket.
+
+Én afvigelse fra listen nedenfor, sagt rent ud frem for skjult: i lyst tema er
+`ai-studio-top-efter-lys.png` og `ai-studio-trend-efter-lys.png` **samme frame**.
+Trend Exercises-kortet ligger helt inde i top-capturen, så to filer ville være to
+kopier af de samme pixels. I mørkt tema er de to forskellige frames, fordi kortet
+dér blev fanget efter at markeringen var gendannet.
+
+---
+
+## Efter-evidens — det oprindelige krav
 
 Tages som **PNG**, ikke JPG. JPEG er tabsgivende, og A4 og A5 lukkes på
 pixel-probes hvor et par trins afvigelse er nok til at gøre resultatet
@@ -58,11 +72,29 @@ Placeres i `docs/ai-studio/screenshots/`.
 | ai-studio-picker-efter-lys.png | Lyst tema, picker, ikke scrollet | A5, A6 |
 | ai-studio-picker-efter-moerk.png | Mørkt tema, picker, ikke scrollet | A5 |
 | ai-studio-picker-clearall-efter.png | Picker umiddelbart efter tryk på "Clear All" | A2 |
-| ai-studio-metrics-fravalgt-efter.png | "Strength Trend" fravalgt | A10 |
+| ai-studio-metrics-fravalgt-efter-lys.png | Lyst tema, "Strength Trend" fravalgt | A10, A14, A15 |
+| ai-studio-metrics-fravalgt-efter-moerk.png | Mørkt tema, "Strength Trend" fravalgt | A14 |
 
 **Ét billede pr. anker.** A4 og A5 er kontrast-AC'er i to temaer og kræver hver
 to filer. Ét billede har gentagne gange skjult netop det symptom kriteriet var
 skrevet for at fange.
+
+**Ændret i v2:** `ai-studio-metrics-fravalgt-efter.png` er delt i et lyst og et
+mørkt. v1 bad om ét billede, fordi A10 kun handlede om hvorvidt kortet var der.
+A14 er en kontrast-AC på samme tilstand, og den regel der gælder for A4 og A5
+gælder så også her.
+
+**To advarsler til den der henter dem.** Begge tilstande skriver til ejerens
+prefs, og ingen af dem er dækket af en undo der virker af sig selv:
+
+- **"Clear All"** tømmer den gemte øvelsesmængde. Snackbarens "Undo" skal trykkes
+  mens den står, og valget skal derefter genlæses på en frisk capture. Ellers er
+  ejerens fire valgte øvelser væk. `CLAUDE.md` regel 21: et tryk er ikke et bevis.
+- **Fravalg af "Strength Trend"** ændrer `includedMetrics` i prefs. Den skal slås
+  til igen bagefter, og også det verificeres på en capture.
+
+Noter i `qa-report.md` hvilken tilstand prefs stod i før og efter. Et fravalg der
+bliver liggende, ser ud som ejerens eget valg næste gang nogen åbner skærmen.
 
 ---
 

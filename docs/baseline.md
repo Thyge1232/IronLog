@@ -50,7 +50,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-12 | 660 | `./gradlew testDebugUnitTest` | A11 — `PrCalculator.recent` viser gældende rekord pr. løft: to nye tests for dedupe og for at cap'en tæller løft, og `recent caps the list` skrevet om fordi den testede den nu forkerte adfærd |
 | 2026-08-13 | 661 | `./gradlew testDebugUnitTest` | R1 — vinduets længde udledes af vinduet: ny regressionstest for at en session i mandags-snappets hale bliver plottet, og tre tests skrevet om fordi de fastholdt antagelsen "4 weeks = 28 days" som fejlen bestod i |
 | 2026-08-13 | 662 | `./gradlew testDebugUnitTest` | R2 — ét rep-loft: et otte-reps-sæt tæller nu til PR'en, og intet sæt inden for loftet giver `null` frem for den lagrede kolonne, hvis forespørgsel er slettet med fallbacken |
-| 2026-08-13 | **663** | `./gradlew testDebugUnitTest` | R5 — PR-linjen er det største af den rep-cappede PR og kurvens maksimum, så en prik ikke kan stå over linjen mens kortet skriver "At PR" |
+| 2026-08-13 | 663 | `./gradlew testDebugUnitTest` | R5 — PR-linjen er det største af den rep-cappede PR og kurvens maksimum, så en prik ikke kan stå over linjen mens kortet skriver "At PR" |
+| 2026-08-13 | **668** | `./gradlew testDebugUnitTest` | ai-studio A2 — ejerbeslutningerne pinnet: "Select Logged" udvider frem for at erstatte, og "Clear All"s undo bærer hele den tidligere mængde. Begge kunne rulles tilbage uden at noget blev rødt |
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens

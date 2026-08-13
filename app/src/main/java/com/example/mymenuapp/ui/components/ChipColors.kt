@@ -25,6 +25,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,7 +43,13 @@ internal fun ironLogChipColors(): SelectableChipColors =
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+        selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        // A14: M3's defaults gav 2,31:1 lyst / 3,03:1 mørkt på onSurface@0,38. WCAG
+        // undtager inaktive kontroller, men Trend Exercises-kortet blev netop bevaret
+        // deaktiveret FOR at valgene kunne læses — undtagelsen gælder ikke et indhold
+        // der er hele formålet. Målt her: 9,37:1 lyst, 5,96:1 mørkt.
+        disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
 
@@ -119,7 +130,12 @@ internal fun IronLogFilterChip(
         // SlateGray works in both themes against both the surface a chip can sit on and the
         // background it can sit on: 4.83:1 / 4.08:1 in light, 3.60:1 / 3.96:1 in dark. One value,
         // not a per-theme pair, because the failure was symmetrical.
-        border = if (selected) null else BorderStroke(1.dp, SlateGray)
+        //
+        // A14: den deaktiverede chip får også kanten. Dens surfaceVariant-fyld står kun
+        // 1,10:1 mod kortet, så fladen alene kan ikke bære 1.4.11's 3:1 — kanten måler
+        // 4,39:1 mod fyldet og 4,83:1 mod kortet. Fyldet kan ikke bare gøres mørkere:
+        // så holder det op med at se inaktivt ud.
+        border = if (selected && enabled) null else BorderStroke(1.dp, SlateGray)
     )
 }
 
@@ -139,6 +155,34 @@ internal fun IronLogRemovableChip(
     subLabel: String? = null,
     enabled: Boolean = true
 ) {
+    // A17: TalkBack annoncerede chippen som "selected" mens et tryk sletter — det
+    // stik modsatte af hvad den gør. Årsagen er ikke FilterChip: både den og
+    // InputChip går gennem M3's private SelectableChip, som sætter
+    // `role = Role.Checkbox` og videregiver `selected`. Et komponentskifte flytter
+    // derfor ingenting, og det blev efterprøvet i frameworkets kilde frem for antaget.
+    //
+    // Semantikken sættes i stedet her, yderst i kæden, hvor den vinder over chippens
+    // egen: én knap der hedder det den gør. `clearAndSetSemantics` frem for
+    // `semantics` fordi det er selected-TILSTANDEN der skal væk, ikke suppleres.
+    val removeAction = if (subLabel.isNullOrEmpty()) "Remove $label"
+                       else "Remove $label, $subLabel"
+    val semanticsModifier = if (enabled) {
+        Modifier.clearAndSetSemantics {
+            contentDescription = removeAction
+            role = Role.Button
+            // Skal erklæres her. clearAndSetSemantics fjerner også `selectable`s
+            // klik-handling, og uden den annoncerer TalkBack en knap den ikke kan
+            // aktivere — målt i uiautomator-dumpet, hvor noden kom ud med
+            // clickable=false mens de øvrige chips havde en klikbar forfader.
+            onClick(label = "Remove") { onRemove(); true }
+        }
+    } else {
+        // Deaktiveret er chippen ren information — ingen rolle, intet at trykke på.
+        Modifier.clearAndSetSemantics {
+            contentDescription = if (subLabel.isNullOrEmpty()) label else "$label, $subLabel"
+        }
+    }
+
     IronLogFilterChip(
         selected = true,
         onClick = onRemove,
@@ -148,7 +192,7 @@ internal fun IronLogRemovableChip(
         // Tallet står nu i kaldet, så det ikke kan lyve igen.
         minHeight = SecondaryActionHeight,
         showSelectedCheck = false,
-        modifier = modifier,
+        modifier = modifier.then(semanticsModifier),
         label = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text = label)
@@ -161,23 +205,33 @@ internal fun IronLogRemovableChip(
                     // Underordningen sker via størrelse alene, ikke via alpha:
                     // onPrimaryContainer ved alpha 0.7 måler 3,16:1 i lyst tema og
                     // falder dermed under 4,5:1. Fuld styrke måler 5,49:1 lyst og
-                    // 8,10:1 mørkt. Farverollen er samtidig rettet fra onSurface,
-                    // som ikke er den korrekte on-farve for en primaryContainer-flade.
+                    // 8,10:1 mørkt.
+                    //
+                    // A16: farven sættes IKKE her. Den var låst til onPrimaryContainer
+                    // og fulgte derfor ikke med chippen ned i deaktiveret tilstand —
+                    // 5,22:1 for "no data" mod 2,31:1 for navnet den kvalificerer.
+                    // Arvet fra LocalContentColor er den onPrimaryContainer når chippen
+                    // er aktiv, altså uændret, og dæmpet sammen med labelen når den ikke er.
                     Text(
                         text = subLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
         },
-        trailingIcon = {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Remove $label",
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        // A15: krydset udgår når chippen ikke kan trykkes. Samme begrundelse som A10
+        // brugte til at fjerne "Add exercise" frem for at gøre den grå — et
+        // affordance-signal for en handling der ikke kan udføres. Det argument blev
+        // ført i samme ID og nåede ikke hertil.
+        trailingIcon = if (enabled) {
+            {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Remove $label",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else null
     )
 }
 
