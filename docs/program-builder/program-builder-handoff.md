@@ -320,14 +320,17 @@ autosavende skærm, og den afvisning er stadig rigtig. Det her er status, ikke h
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| BLD-01 | ÅBEN | HIGH | Venstre 129,6dp af dagsrækken sluger tryk | Builder implementerer; to tryk-screenshots |
-| BLD-02 | ÅBEN | HIGH | Delete Day nævner ikke dagen | Navn i menu + dialog |
-| BLD-03 | ÅBEN | HIGH | SAVE PROGRAM-FAB uden tilgængeligt navn | Fælles fix med LST-01 |
-| BLD-04 | ÅBEN | MEDIUM | 34 identiske kontrolnavne | Tilføj dag-/øvelsesnavn |
-| BLD-05 | ÅBEN, BEGRÆNSET | MEDIUM | Celler 34–47dp med 0dp imellem | Kun (c): inset hitboksene. Bredder og fontstørrelser er låst af 1b |
-| BLD-06 | ÅBEN | MEDIUM | Autosave uden synlig status | Status i top-barens undertekst |
-| BLD-07 | ÅBEN | LOW | Dagmenu uden flade- og dæmpningsadskillelse | Samme behandling som FIX-P02-A |
-| BLD-08 | ÅBEN | LOW | "*" har to betydninger | Vælg to markører |
+Opdateret 2026-08-13 efter implementering og to review-runder paa enheden. **Kun BLD-10 er
+aabent.** Detaljerne staar i `implementation_log.md`; denne tabel er kun status.
+
+| BLD-01 | LUKKET | HIGH | Venstre 129,6dp af dagsrækken slugte tryk | Verificeret: tryk ved x=44 folder ud, x=200 kollapser, langt tryk løfter stadig rækken |
+| BLD-02 | LUKKET | HIGH | Delete Day nævnte ikke dagen | Verificeret: menuoverskrift og dialogtekst bærer navnet |
+| BLD-03 | LUKKET | HIGH | SAVE PROGRAM-FAB uden tilgængeligt navn | Verificeret paa et nyt program: én node, `desc="Save program"` |
+| BLD-04 | LUKKET | MEDIUM | 34 identiske kontrolnavne | Verificeret: alle bærer dag eller øvelse |
+| BLD-05 | LUKKET | MEDIUM | Celler 34–47dp med 0dp imellem | Hitboksene indsat 4dp pr. side. Maalt paa ADFAERD, ikke paa dumpet — se loggen |
+| BLD-06 | LUKKET | MEDIUM | "Saving…" kunne aldrig naa skaermen | Verificeret: "New program · Saving…" fanget i debounce-vinduet. Fundet var overdrevet — statussen fandtes, raekkefoelgen var forkert |
+| BLD-07 | DELVIST | LOW | Dagmenu uden flade- og dæmpningsadskillelse | Lys: 1,00:1 → 3,60:1, PASS. Moerk: 1,06:1 → 1,18:1. Rest udskilt som BLD-10 |
+| BLD-08 | LUKKET | LOW | "*" havde to betydninger | Stjernen fjernet fra "Program Name"; cellen beholder sin |
 | BLD-09 | LUKKET | LOW | Bånd/række 1,10:1 | Ejeren valgte ikke at hæve tonen |
 | BLD-10 | BLOCKED | LOW | Dagmenuens flade måler 1,18:1 mod den dæmpede grund i MØRKT tema (3,60:1 i lys). En sort scrim på i forvejen sorte flader har ikke luminans at tage af | Ejeren vælger: lysere flade i mørkt tema, 1dp `outline`-kant, eller accept af at skyggen bærer den alene |
 

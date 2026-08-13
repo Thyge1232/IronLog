@@ -198,11 +198,14 @@ et menupunkt er billigst for TalkBack. Vælg det ene og lad rækkeklikket blive.
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| LST-01 | ÅBEN | HIGH | FAB uden tilgængeligt navn (NAF), 3 skærme | Builder implementerer; dump verificerer |
-| LST-02 | AFVENTER EJER | MEDIUM | Primærhandling uden for tommelzonen | Ejeren vælger (a), (b) eller (c) |
-| LST-03 | ÅBEN | MEDIUM | Rækkens handling har ingen affordance | Vælg chevron eller menupunkt |
+Opdateret 2026-08-13 efter implementering og review paa enheden. **Ingen aabne ID'er paa denne
+skaerm.** Detaljerne staar i `implementation_log.md`; denne tabel er kun status.
+
+| LST-01 | LUKKET | HIGH | FAB uden tilgængeligt navn, 3 skærme | Verificeret. Krævede tre forsøg — se loggen. AC1 var selv forkert formuleret og er rettet ovenfor |
+| LST-02 | LUKKET | MEDIUM | Primærhandling uden for tommelzonen | Ejeren accepterede placeringen. Ikke parkeret — lukket med begrundelse i `owner_decisions.md` |
+| LST-03 | LUKKET | MEDIUM | Rækkens handling har ingen affordance | "Edit" øverst i ⋮-menuen. Verificeret: navigerer til builderen |
 | LST-04 | NOTERET | LOW | Tilbagepil på nav-rod, app-bredt | Ingen — noteret mod gentagelse |
-| LST-05 | SPØRGSMÅL | LOW | INACTIVE sorteres alfabetisk; recency vises men bruges ikke til rækkefølge | Spørg ejeren om recency-sortering ønskes |
+| LST-05 | LUKKET | LOW | INACTIVE sorteredes alfabetisk | Sorterer nu efter senest trænet. Verificeret: PPL/UL Hybrid står først |
 
 ---
 
