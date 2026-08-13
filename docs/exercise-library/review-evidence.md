@@ -8,8 +8,8 @@ Runde 1, sat 2026-08-13.
 **Orchestrator: tjek at HVER fil nedenfor findes, før QA køres.** Mangler én, hentes den først —
 en runde der lukker med CANNOT VERIFY er ikke lukket.
 
-Alle stier er relative til `docs/exercise-library/`. Alle captures i `.png` (adb `exec-out
-screencap -p`); før-billederne er `.jpg`, fordi de kom fra telefonens eget galleri.
+Alle stier er relative til `docs/exercise-library/`. Alle captures i `.png` — efter-billederne fra
+adb (`exec-out screencap -p`), før-billederne konverteret fra telefonens eget galleri.
 
 ---
 
@@ -17,14 +17,14 @@ screencap -p`); før-billederne er `.jpg`, fordi de kom fra telefonens eget gall
 
 | Fil | Tilstand |
 | --- | --- |
-| `screenshots/exercise-library-liste-top-moerk-foer.jpg` | Liste, top, mørk |
-| `screenshots/exercise-library-liste-top-lys-foer.jpg` | Liste, top, lys |
-| `screenshots/exercise-library-brandsheet-moerk-foer.jpg` | Brand-ark (45° Leg Press), mørk |
-| `screenshots/exercise-library-brandsheet-lys-foer.jpg` | Brand-ark (Leg Extension), lys |
-| `screenshots/exercise-library-raekkemenu-moerk-foer.jpg` | ⋮-menu, mørk |
-| `screenshots/exercise-library-raekkemenu-lys-foer.jpg` | ⋮-menu, lys |
-| `screenshots/exercise-library-muskelsheet-lys-foer.jpg` | Muskelfilter-ark, lys |
-| `screenshots/exercise-library-filter-barbell-lys-foer.jpg` | Barbell-filter aktivt, lys |
+| `screenshots/exercise-library-liste-top-moerk-foer.png` | Liste, top, mørk |
+| `screenshots/exercise-library-liste-top-lys-foer.png` | Liste, top, lys |
+| `screenshots/exercise-library-brandsheet-moerk-foer.png` | Brand-ark (45° Leg Press), mørk |
+| `screenshots/exercise-library-brandsheet-lys-foer.png` | Brand-ark (Leg Extension), lys |
+| `screenshots/exercise-library-raekkemenu-moerk-foer.png` | ⋮-menu, mørk |
+| `screenshots/exercise-library-raekkemenu-lys-foer.png` | ⋮-menu, lys |
+| `screenshots/exercise-library-muskelsheet-lys-foer.png` | Muskelfilter-ark, lys |
+| `screenshots/exercise-library-filter-barbell-lys-foer.png` | Barbell-filter aktivt, lys |
 
 Der findes **ingen** UI-dumps fra før. EL7 og EL9 kan derfor kun sammenlignes mod kilden, ikke mod
 en tidligere dump.

@@ -16,7 +16,7 @@
 | --- | --- |
 | Enheds-konfidens | **Middel.** Screenshots er ægte enheds-captures, men leveret som filer — ikke hentet af denne runde. |
 | ADB-status | **Ikke brugt.** Ejeren bad udtrykkeligt om at telefonen ikke røres. Ingen `adb devices`, ingen `wm size/density`. |
-| Screenshot-status | 8 filer, alle 1080×2400 px, JPEG. Se inventaret nedenfor. |
+| Screenshot-status | 8 filer, alle 1080×2400 px, PNG. Se inventaret nedenfor. |
 | UI-dump-status | **Ingen.** Der findes ingen `dump-*.xml` for denne skærm. Alle påstande om `bounds`, `content-desc`, `clickable` og `enabled` er læst i KILDEN, ikke i accessibility-træet. |
 | Skærmstørrelse | 1080×2400 px = **392,7 × 872,7 dp** |
 | Density | **2,750 px/dp** — udledt, ikke antaget: muskel-sheetets rækker måler 154 px mod token `PrimaryActionHeight` = 56dp (2,750), og listerækkerne måler 157 px mod `SetRowHeight` 56dp + 1dp divider (2,754). To uafhængige tokens er enige. |
@@ -25,7 +25,7 @@
 
 ### Usikkerheder og huller
 
-- JPEG er tabsgivende. På flader er afvigelsen målt til ≤1 pr. kanal (FAB'ens fyld måler `#6B7380` mod token `#6B7280`). På tynde streger og antialiaseret tekst er den større; hvor det betyder noget, står både den målte og den token-forudsagte værdi.
+- Filerne er PNG, men pixlerne har været igennem en JPEG: telefonens galleri leverede dem som JPEG, og de er senere konverteret. Komprimeringens artefakter er altså stadig i billedet — de er bare gemt tabsfrit nu. På flader er afvigelsen målt til ≤1 pr. kanal (FAB'ens fyld måler `#6B7380` mod token `#6B7280`); på tynde streger og antialiaseret tekst er den større, og hvor det betyder noget, står både den målte og den token-forudsagte værdi. Alle mål i dette dokument er taget på JPEG-udgaven og genbekræftet efter konverteringen: PNG'erne er pixel-identiske med de filer der blev målt (maks. kanalafvigelse 0), så intet tal herunder er flyttet.
 - **Muskel-sheetet findes kun i lyst tema.** Brand-sheetet findes i begge, men på to FORSKELLIGE øvelser (mørk = 45° Leg Press, 3 brands; lys = Leg Extension, 4 brands) — de er ikke et parret før/efter-sæt.
 - **Otte tilstande er slet ikke fotograferet** og er analyseret på tokens alene: loading-skeleton, `loadFailed`, de tre tomme tilstande, selection mode, swap mode og batch-add. Se afsnit 7.
 - Ingen TalkBack-kørsel, ingen large-text-kørsel, ingen first-run.
@@ -34,18 +34,19 @@
 
 | Fil | Tilstand |
 | --- | --- |
-| `screenshots/exercise-library-liste-top-moerk-foer.jpg` | Liste, top, mørkt tema, ingen filtre |
-| `screenshots/exercise-library-liste-top-lys-foer.jpg` | Samme, lyst tema |
-| `screenshots/exercise-library-brandsheet-moerk-foer.jpg` | Brand-picker, 45° Leg Press (3 brands), mørkt |
-| `screenshots/exercise-library-brandsheet-lys-foer.jpg` | Brand-picker, Leg Extension (4 brands), lyst |
-| `screenshots/exercise-library-raekkemenu-moerk-foer.jpg` | Rækkens ⋮-menu (Add Favorite / Edit / Delete), mørkt |
-| `screenshots/exercise-library-raekkemenu-lys-foer.jpg` | Samme, lyst |
-| `screenshots/exercise-library-muskelsheet-lys-foer.jpg` | Muskelfilter-sheet, lyst |
-| `screenshots/exercise-library-filter-barbell-lys-foer.jpg` | Barbell-filter aktivt, tre grupper med split-tællere |
+| `screenshots/exercise-library-liste-top-moerk-foer.png` | Liste, top, mørkt tema, ingen filtre |
+| `screenshots/exercise-library-liste-top-lys-foer.png` | Samme, lyst tema |
+| `screenshots/exercise-library-brandsheet-moerk-foer.png` | Brand-picker, 45° Leg Press (3 brands), mørkt |
+| `screenshots/exercise-library-brandsheet-lys-foer.png` | Brand-picker, Leg Extension (4 brands), lyst |
+| `screenshots/exercise-library-raekkemenu-moerk-foer.png` | Rækkens ⋮-menu (Add Favorite / Edit / Delete), mørkt |
+| `screenshots/exercise-library-raekkemenu-lys-foer.png` | Samme, lyst |
+| `screenshots/exercise-library-muskelsheet-lys-foer.png` | Muskelfilter-sheet, lyst |
+| `screenshots/exercise-library-filter-barbell-lys-foer.png` | Barbell-filter aktivt, tre grupper med split-tællere |
 
 Filerne lå oprindeligt i `docs/Exercise-library/` med kameraets tidsstempel-navne. De er flyttet til
 `docs/exercise-library/screenshots/` og navngivet efter tilstand, jf. fil-konventionen i CLAUDE.md.
-Extension er bevaret som `.jpg` — det er hvad ejeren leverede; efter-captures hentes som `.png`.
+De blev leveret som `.jpg` og konverteret til `.png` 2026-08-13, så hele mappen — før som efter —
+har ét format.
 
 ---
 
@@ -70,7 +71,7 @@ Alle seks skjulte er underkrop, core og underarme — inklusive QUADS, som står
 
 ## 2. Ergonomi (Fitts, Hoober)
 
-Alle mål er px omregnet ved 2,750 px/dp og målt på `exercise-library-liste-top-lys-foer.jpg`
+Alle mål er px omregnet ved 2,750 px/dp og målt på `exercise-library-liste-top-lys-foer.png`
 medmindre andet står.
 
 | Element | Målt | Krav | Vurdering |
@@ -191,7 +192,7 @@ Enhåndsbetjening: listen og FAB'en er inden for rækkevidde, chips og søgefelt
 **Hvad/hvor.** `ExerciseLibraryScreen.kt`, muskelfilter-`ModalBottomSheet`, den indre `LazyColumn`
 med `heightIn(max = 380.dp)`.
 
-**Målt evidens** (`exercise-library-muskelsheet-lys-foer.jpg`):
+**Målt evidens** (`exercise-library-muskelsheet-lys-foer.png`):
 
 | Måling | Værdi |
 | --- | --- |
@@ -230,7 +231,7 @@ antages. Et to-kolonne-grid ville løse pladsen men bryder med brand-arkets én-
 
 **Hvad/hvor.** Chip-`LazyRow` i topbar-kolonnen, med `scrollAwareFadeEdges(background, …)`.
 
-**Målt evidens** (`exercise-library-liste-top-moerk-foer.jpg`):
+**Målt evidens** (`exercise-library-liste-top-moerk-foer.png`):
 
 | Måling | Værdi |
 | --- | --- |
@@ -275,7 +276,7 @@ et signal der koster indholdet det peger på, er ikke et signal.
 
 ### EL3 — FAB'en dækker rækkens ⋮ og folder sig ud igen med det samme
 
-**Målt evidens** (`exercise-library-liste-top-lys-foer.jpg`, identisk geometri i mørk):
+**Målt evidens** (`exercise-library-liste-top-lys-foer.png`, identisk geometri i mørk):
 
 - FAB: **172,4 × 48,0dp**, x 204,4–376,7dp, y 681,5–729,1dp.
 - ⋮-kolonne: tegnet 40dp state layer, centrum x = 357dp → x 337–377dp.
@@ -334,7 +335,7 @@ i træk. Hvis det viser sig sådan, er favorit-delen den der skal falde — ikke
 
 ### EL5 — Muskel-sheetets rækker har ingen kant
 
-**Målt evidens.** Pixelprobe i `exercise-library-muskelsheet-lys-foer.jpg`: arkets flade måler
+**Målt evidens.** Pixelprobe i `exercise-library-muskelsheet-lys-foer.png`: arkets flade måler
 `#FFFFFF` (500, 1330), rækken `#F3F4F6` (500, 1400).
 
 | Tema | Række mod ark | Krav (WCAG 1.4.11) |
@@ -358,7 +359,7 @@ rapporteret som PASS.
 
 ### EL6 — To rækketyper, ét udseende, to adfærd
 
-**Evidens** (kilde + `exercise-library-liste-top-*-foer.jpg`). `ExerciseListItem.Single` og
+**Evidens** (kilde + `exercise-library-liste-top-*-foer.png`). `ExerciseListItem.Single` og
 `ExerciseListItem.VariantGroup` tegnes af hver sin composable, men med samme `IronLogRow`, samme
 titeltypografi og samme trailing `⋮`. Forskellene er:
 
