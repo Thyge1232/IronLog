@@ -426,21 +426,25 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
 ## UX pipeline
 
-Screens are iterated by three roles — reviewer, builder, qa. This section is the authoritative
-specification of that workflow; the role prompts implement it.
+Screens are iterated by three roles, each a skill. This section is the authoritative
+specification of that workflow; the skills implement it.
 
-The three roles exist **twice**, and only one copy is the live one:
+| Rolle | Skill |
+| --- | --- |
+| reviewer | `.claude/skills/ux-review/` |
+| builder | `.claude/skills/ui-builder/` |
+| qa | `.claude/skills/ux-qa/` |
 
-| Rolle | Skill (invoked with `/`, kept current) | Agent (`.claude/agents/`, driven by `/ux-flow`) |
-| --- | --- | --- |
-| reviewer | `.claude/skills/ux-review/` | `reviewer.md` |
-| builder | `.claude/skills/ui-builder/` | `builder.md` |
-| qa | `.claude/skills/ux-qa/` | `qa.md` |
+`/ux-flow` in `.claude/commands/` drives the loop. It runs each role as a generic subagent whose
+first action is to invoke that role's skill — the subagent is what gives the cold start the
+pipeline depends on.
 
-**The skills are the maintained copy.** The three agent files still carry the old root paths
-(`docs/handoff.md`, `docs/screenshots/`) and the blind-builder rule that no longer applies.
-Two copies of one prompt is a standing invitation to edit the one that is not loaded — update
-the agents from the skills or delete them, but do not treat them as current.
+`.claude/agents/reviewer.md`, `builder.md` and `qa.md` were deleted 2026-08-12. They were a
+second copy of these three prompts, and they had drifted: old root paths, the blind-builder rule
+that no longer applies, and a header naming a runtime this repo does not use. Same reason
+`.opencode/` went — a prompt that exists twice is a prompt that disagrees with itself, and the
+copy that gets edited is never the one that is loaded. They are in git history if a role prompt
+ever needs recovering.
 
 It is in Danish on purpose. The role prompts are Danish, and the protocol contains literal
 tokens an agent has to emit or match verbatim — `Gemt i: <filsti>`, `FIX [id]`, `[UMÅLT]`,
@@ -566,11 +570,9 @@ ikke.
 
 ### Running it under Claude Code
 
-**Nothing enforces the role boundaries.** The pipeline was originally built for OpenCode,
-whose path-based `permission:` rules kept an agent out of a directory at the harness level.
-Claude Code's `tools:` frontmatter controls which *tools* an agent has, not which paths it
-may touch. Every boundary in this section is therefore an instruction in a prompt and
-nothing more.
+**Nothing enforces the role boundaries.** `tools:` frontmatter controls which *tools* a role
+has, not which paths it may touch. Every boundary in this section is an instruction in a
+prompt and nothing more.
 
 The blind-builder rule was the one that depended on enforcement, and it is gone (see
 "Roller"). What survives without it is the part that never needed a harness: **the reviewer
