@@ -33,9 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -44,7 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -153,8 +158,15 @@ private fun IndustrialStepperButton(
             Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
         }
     } else {
+        // The non-repeating branch goes through `Surface(onClick)`, so it has always had M3's
+        // ripple. It has never had a haptic — which made the two branches of the SAME control
+        // feel different for no reason a lifter could discover.
+        val haptic = LocalHapticFeedback.current
         Surface(
-            onClick = onClick,
+            onClick = {
+                haptic.perform(TouchRole.TICK)
+                onClick()
+            },
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
@@ -172,6 +184,24 @@ private fun IndustrialStepperButton(
 // PB-1 SSOT: hold-to-repeat (400ms initial / 90ms repeat). Structured concurrency:
 // finger-up → pressed=false (LaunchedEffect key skifter → while-loop cancelles);
 // sheet-dismiss → coroutine cancelles → finally sætter pressed=false.
+//
+// This box drives the +/- controls the lifter touches more than anything except the numpad, and
+// until now it acknowledged a press in NO channel at all. It is built on a raw `pointerInput`
+// rather than `clickable`, and `pointerInput` brings no `indication` with it — so unlike the
+// non-repeating branch of [IndustrialStepperButton], which gets M3's ripple from `Surface`,
+// this one drew nothing on press and vibrated nothing. Its container is `Color.Transparent`
+// (see the note above [IndustrialStepperButton]), so there was no fill to darken either. A tap
+// that changes the number LOOKS identical to a tap that missed the 48dp target.
+//
+// Three channels now answer, and they answer different questions:
+//   - the highlight says "this control received your finger" (down, before anything happens)
+//   - TICK / TICK_REPEAT say "and it moved the value" (per step, once per actual onStep)
+//   - REJECT says "received, and declined" — the case that had no expression at all
+//
+// REJECT on a disabled press is a judgement call and worth stating: the icon is already dimmed
+// to 0.38 alpha, so the control does declare itself unavailable. But a lifter mid-set is not
+// reading alpha values at arm's length, and "did my tap land?" is exactly the question the
+// dimming does not answer. Flip it to silence here if it proves noisy — one place, one line.
 @Composable
 internal fun RepeatablePressBox(
     onStep: () -> Unit,
@@ -180,34 +210,62 @@ internal fun RepeatablePressBox(
     initialDelayMs: Long = 400L,
     repeatDelayMs: Long = 90L,
     contentAlignment: Alignment = Alignment.Center,
+    /**
+     * Shape of the press highlight. Defaults to `shapes.medium`, which matches the background
+     * [IndustrialStepperButton] already draws under its icon. The muscle-target sheet's pair sit
+     * inside a `RoundedCornerShape(50)` pill and pass `CircleShape` so the highlight follows the
+     * container it is drawn in rather than cutting a rounded square out of a pill.
+     */
+    pressedShape: Shape? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     var pressed by remember { mutableStateOf(false) }
     val currentOnStep by rememberUpdatedState(onStep)
+    val haptic = LocalHapticFeedback.current
+    val shape = pressedShape ?: MaterialTheme.shapes.medium
+
     LaunchedEffect(pressed) {
         if (!pressed) return@LaunchedEffect
         currentOnStep()
+        // The first step of a hold is a full TICK; the ones inside the 90ms loop are not. At
+        // that interval a full tick eleven times a second stops being a series of ticks and
+        // becomes a buzz, which is why the platform has a separate lighter constant for it.
+        haptic.perform(TouchRole.TICK)
         delay(initialDelayMs)
         while (isActive && pressed) {
             currentOnStep()
+            haptic.perform(TouchRole.TICK_REPEAT)
             delay(repeatDelayMs)
         }
     }
     Box(
-        modifier = modifier.pointerInput(enabled) {
-            if (!enabled) return@pointerInput
-            forEachGesture {
-                awaitPointerEventScope {
-                    awaitFirstDown(requireUnconsumed = false)
-                    pressed = true
-                    try {
-                        waitForUpOrCancellation()
-                    } finally {
-                        pressed = false
+        modifier = modifier
+            // Applied unconditionally with a transparent colour rather than wrapped in an `if`,
+            // so the modifier chain keeps its identity across the press and Compose animates
+            // nothing it does not have to.
+            .background(
+                if (pressed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+                else Color.Transparent,
+                shape
+            )
+            .pointerInput(enabled) {
+                forEachGesture {
+                    awaitPointerEventScope {
+                        awaitFirstDown(requireUnconsumed = false)
+                        if (!enabled) {
+                            haptic.perform(TouchRole.REJECT)
+                            waitForUpOrCancellation()
+                            return@awaitPointerEventScope
+                        }
+                        pressed = true
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            pressed = false
+                        }
                     }
                 }
-            }
-        },
+            },
         contentAlignment = contentAlignment
     ) {
         content()

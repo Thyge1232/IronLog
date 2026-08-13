@@ -5,12 +5,18 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 // KSP argumenter — Room skriver schema JSON til app/schemas/
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
+
+// The design conventions from CLAUDE.md that the compiler cannot check — K13's type scale, the
+// hex-colour ban outside ui/theme/, and TouchRole. Registers `designRules` and hooks it to
+// `check`. See the file itself for why this is a Gradle task rather than an Android Lint module.
+apply(from = rootProject.file("gradle/design-rules.gradle.kts"))
 
 android {
     namespace = "com.example.mymenuapp"
@@ -62,6 +68,11 @@ android {
             // will pass while proving nothing. Nothing here depends on the Intent — it is
             // constructed, handed to a mocked Context, and never read.
             isReturnDefaultValues = true
+
+            // Robolectric has to read the app's real resources to render anything — the Inter and
+            // JetBrains Mono font files above all, since a screenshot with fallback type would be
+            // a golden of the wrong app.
+            isIncludeAndroidResources = true
         }
     }
 
@@ -132,4 +143,40 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    // Screenshot regression tests. They render on the JVM through Robolectric — no device, and
+    // therefore no path to the `connectedAndroidTest` accident that deleted the owner's 7.799
+    // sets on 2026-08-12 (rule 3b). They compile against the real Theme.kt, so a token edit
+    // shows up as a pixel diff on the next `testDebugUnitTest`.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.rule)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.junit)
+}
+
+/**
+ * The one command that runs both design guards.
+ *
+ * It exists because neither guard runs in the loop CLAUDE.md actually mandates:
+ *
+ *  - `testDebugUnitTest` executes the screenshot tests but compares NOTHING. Without a Roborazzi
+ *    task in the graph `captureRoboImage` is a no-op, so the tests pass no matter what the pixels
+ *    say. Verified, not assumed: DividerHairline was moved 0.65 -> 0.40 and `testDebugUnitTest`
+ *    returned BUILD SUCCESSFUL, while `verifyRoborazziDebug` failed both token sheets.
+ *  - `check` would have been the natural host for both, and it is unusable here: it pulls in
+ *    AGP's Android Lint, and `lintAnalyzeDebug` crashes on this project with "Found class
+ *    KaFunctionCall, but interface was expected" out of ComposableFlowOperatorDetector. Same root
+ *    cause as the screenshot plugin — AGP 8.7.3's tooling against Kotlin 2.2.20 — and pre-existing.
+ *
+ * So: `./gradlew verifyDesign` alongside the existing `testDebugUnitTest` + `assembleDebug`.
+ * Folding it into CLAUDE.md's required loop is an owner decision, not something this file can
+ * make on its own.
+ */
+tasks.register("verifyDesign") {
+    group = "verification"
+    description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
+    dependsOn("designRules", "verifyRoborazziDebug")
 }

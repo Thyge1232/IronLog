@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +67,8 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
@@ -248,7 +249,7 @@ internal fun IronLogRow(
     val rowInteractionSource = remember { MutableInteractionSource() }
     val wrappedOnClick = onClick?.let { cb ->
         {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.perform(TouchRole.TICK)
             cb()
         }
     }
@@ -301,6 +302,12 @@ internal fun RowStatus(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium.copy(
+            // design-rules:allow K13-fontsize — 12sp Normal Inter is bodySmall exactly, EXCEPT
+            // for lineHeight: bodySmall is 16sp and this copy keeps bodyMedium's 20sp. Both this
+            // and RowSubtitle are maxLines = 1 inside rows whose height is driven by
+            // SetRowHeight, so swapping would change the line box under two shared row
+            // components at once. Closing this properly means the owner deciding whether the
+            // 12sp tier keeps 20sp leading — a K5 consistency decision, not a cleanup.
             fontSize = 12.sp,
             fontWeight = FontWeight.Normal
         ),
@@ -477,6 +484,9 @@ internal fun RowSubtitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium.copy(
+            // design-rules:allow K13-fontsize — 12sp MEDIUM has no token at all. bodySmall is
+            // 12sp Normal, and the weight is what separates a subtitle from the status text in
+            // RowStatus above. Same owner decision as that one; they should be settled together.
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         ),

@@ -28,7 +28,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -38,6 +37,8 @@ import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -206,7 +207,7 @@ fun WorkoutSessionScreen(
 
                         ReorderableItem(reorderState, key = item.clientId) { isDragging ->
                             LaunchedEffect(isDragging) {
-                                if (isDragging) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (isDragging) haptic.perform(TouchRole.GRAB)
                             }
                             ExerciseGridCard(
                                 item = currentItem,

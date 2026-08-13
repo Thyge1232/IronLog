@@ -111,7 +111,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -163,6 +162,8 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -718,12 +719,12 @@ fun UnifiedSetRow(
         LaunchedEffect(dismissState.currentValue) {
             when (dismissState.currentValue) {
                 SwipeToDismissBoxValue.StartToEnd -> {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleCompleted(
+                    haptic.perform(TouchRole.TOGGLE_ON); onToggleCompleted(
                         true
                     ); dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleCompleted(
+                    haptic.perform(TouchRole.TOGGLE_OFF); onToggleCompleted(
                         false
                     ); dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                 }
@@ -896,10 +897,10 @@ fun UnifiedSetRow(
                             ),
                             onClick = {
                                 if (isDeleteMode) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptic.perform(TouchRole.COMMIT)
                                     onDelete()
                                 } else {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptic.perform(TouchRole.TICK)
                                     currentOnToggleCompleted(!currentIsCompleted)
                                 }
                             }
@@ -1427,7 +1428,7 @@ fun SwipeAdjustCell(
                 if (isCompleted || isReadOnly) return@pointerInput
                 detectDragGesturesAfterLongPress(
                     onDragStart = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.perform(TouchRole.GRAB)
                         dragStartValue = rememberedValue
                         totalDrag = 0f
                         lastStep = 0
@@ -1442,7 +1443,7 @@ fun SwipeAdjustCell(
                         if (steps != lastStep) {
                             lastStep = steps
                             rememberedValue = newValue
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.perform(TouchRole.TICK)
                         }
                     },
                     onDragEnd = {
@@ -1632,7 +1633,7 @@ fun PostSessionFlashScreen(
                 IronLogPrimaryButton(
                     text = "Advance",
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.perform(TouchRole.COMMIT)
                         showAdvanceConfirm = false
                         onAdvanceWeek()
                     }
@@ -2014,7 +2015,7 @@ fun PostSessionFlashScreen(
                             // guarded by the confirm dialog above, haptic on trigger.
                             IronLogTertiaryButton(
                                 onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptic.perform(TouchRole.TICK)
                                     showAdvanceConfirm = true
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -2476,7 +2477,7 @@ fun PostWorkoutSurveyDialog(
                 options = listOf(1, 2, 3, 4, 5),
                 selectedValue = sleep,
                 onValueChange = {
-                    sleep = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    sleep = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { it.toString() },
                 criticalCondition = { it <= 2 },
@@ -2488,7 +2489,7 @@ fun PostWorkoutSurveyDialog(
                 options = listOf(1, 2, 3, 4, 5),
                 selectedValue = stress,
                 onValueChange = {
-                    stress = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    stress = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { it.toString() },
                 criticalCondition = { it >= 4 },
@@ -2501,7 +2502,7 @@ fun PostWorkoutSurveyDialog(
                 interleavedOptions = SESSION_RPE_HALF,  // half-steps inset under the primary gaps
                 selectedValue = rpe,
                 onValueChange = {
-                    rpe = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    rpe = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { formatRpe(it) },
                 criticalCondition = { it >= 9f },

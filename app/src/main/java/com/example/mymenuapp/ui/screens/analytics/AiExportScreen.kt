@@ -81,7 +81,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -116,6 +115,8 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
@@ -1180,7 +1181,7 @@ private fun PromptPreviewWithExportSection(
         ) {
             ExportButton(
                 primary = primaryKey == "csv",
-                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("csv"); onExportCsv() },
+                onClick = { haptic.perform(TouchRole.COMMIT); onRecordDestination("csv"); onExportCsv() },
                 enabled = !isLoading,
                 icon = Icons.Default.Download,
                 label = "CSV",
@@ -1188,7 +1189,7 @@ private fun PromptPreviewWithExportSection(
             )
             ExportButton(
                 primary = primaryKey == "gemini",
-                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("gemini"); onGemini() },
+                onClick = { haptic.perform(TouchRole.COMMIT); onRecordDestination("gemini"); onGemini() },
                 enabled = !isLoading,
                 icon = Icons.Default.AutoAwesome,
                 label = "Gemini",
@@ -1196,7 +1197,7 @@ private fun PromptPreviewWithExportSection(
             )
             ExportButton(
                 primary = primaryKey == "chatgpt",
-                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRecordDestination("chatgpt"); onChatGpt() },
+                onClick = { haptic.perform(TouchRole.COMMIT); onRecordDestination("chatgpt"); onChatGpt() },
                 enabled = !isLoading,
                 icon = Icons.Default.OpenInBrowser,
                 label = "ChatGPT",

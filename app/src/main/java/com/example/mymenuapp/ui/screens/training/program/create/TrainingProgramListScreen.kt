@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +89,8 @@ import com.example.mymenuapp.ui.theme.NeutralActionContainer
 import com.example.mymenuapp.ui.theme.NeutralActionContent
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -246,7 +247,7 @@ fun TrainingProgramListScreen(
             IronLogNeutralExtendedFab(
                 expanded = fabExpanded,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.perform(TouchRole.COMMIT)
                     onCreateNewProgram()
                 },
                 text = {
@@ -599,7 +600,7 @@ fun ProgramRow(
                 IronLogPrimaryButton(
                     text = "Continue",
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.perform(TouchRole.COMMIT)
                         onStartWorkout(summary.program.id)
                     },
                     icon = Icons.Default.PlayArrow,
@@ -616,7 +617,7 @@ fun ProgramRow(
                 IronLogSecondaryButton(
                     text = "Activate",
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptic.perform(TouchRole.TICK)
                         onActivate()
                     },
                     modifier = Modifier.semantics {

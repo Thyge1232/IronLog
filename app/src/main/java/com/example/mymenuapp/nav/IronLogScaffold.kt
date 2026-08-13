@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +73,8 @@ import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -459,7 +460,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                 selected = isSelected,
                                 onClick = {
                                     if (!isSelected) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.perform(TouchRole.TICK)
                                         navController.navigate(destination.route) {
                                             popUpTo(navController.graph.findStartDestination().id) {
                                                 saveState = true
@@ -672,7 +673,7 @@ private fun RestTimerBar(
                                     }
                                 } else null,
                                 onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptic.perform(TouchRole.TICK)
                                     onPresetSelected(preset)
                                     presetMenuOpen = false
                                 }
@@ -684,20 +685,20 @@ private fun RestTimerBar(
                 CompactTimerButton(
                     label = "−30",
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSub30()
+                        haptic.perform(TouchRole.TICK); onSub30()
                     }
                 )
                 CompactTimerButton(
                     label = "+30",
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onAdd30()
+                        haptic.perform(TouchRole.TICK); onAdd30()
                     }
                 )
                 CompactTimerButton(
                     label = "Skip",
                     secondary = true,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSkip()
+                        haptic.perform(TouchRole.TICK); onSkip()
                     }
                 )
             }

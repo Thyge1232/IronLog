@@ -63,7 +63,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,6 +97,8 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -692,7 +693,7 @@ private fun BrandPickerBottomSheet(
 
                     Surface(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.perform(TouchRole.TICK)
                             onSelectVariant(variant.exercise.id)
                         },
                         shape = MaterialTheme.shapes.medium,
@@ -862,7 +863,7 @@ fun ExerciseLibraryRow(
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,
-        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+        onLongClick = { haptic.perform(TouchRole.GRAB); onLongClick() },
         leading = {
             if (selectionMode) {
                 SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)

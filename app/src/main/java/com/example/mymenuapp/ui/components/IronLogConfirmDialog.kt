@@ -7,9 +7,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 
 /**
  * "Are you sure?" — the shape thirteen of the app's twenty `AlertDialog(` call sites had already
@@ -62,7 +63,7 @@ internal fun IronLogConfirmDialog(
             // button turns the signal into background noise. A confirm dialog is the one control
             // in this app that ALWAYS means "yes, do the irreversible thing".
             TextButton(onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptic.perform(TouchRole.COMMIT)
                 onConfirm()
             }) {
                 Text(

@@ -112,7 +112,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -189,6 +188,8 @@ import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.volumeRampColor
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -316,7 +317,7 @@ fun ProgramBuilderScreen(
 
     LaunchedEffect(Unit) {
         viewModel.invalidInputEvent.collect {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptic.perform(TouchRole.REJECT)
         }
     }
 
@@ -328,7 +329,7 @@ fun ProgramBuilderScreen(
     // needs a rollback path, and this is it. Nothing else reaches it right now.
     LaunchedEffect(Unit) {
         viewModel.saveSuccess.collect {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptic.perform(TouchRole.COMMIT)
             snackbarHostState.showSnackbar(
                 message = "Program saved",
                 duration = SnackbarDuration.Short
@@ -352,7 +353,7 @@ fun ProgramBuilderScreen(
                 else SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptic.perform(TouchRole.COMMIT)
                 when {
                     event.retry == RetryAction.SAVE -> viewModel.saveProgramFinal()
                     event.retry == RetryAction.REVERT -> viewModel.undoLastSave()
@@ -461,7 +462,7 @@ fun ProgramBuilderScreen(
                     if (canUndo) {
                         IconButton(
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.perform(TouchRole.COMMIT)
                                 viewModel.undo()
                             },
                             modifier = Modifier.size(48.dp)
@@ -519,7 +520,7 @@ fun ProgramBuilderScreen(
                                 if (uiState.originalIsActive && uiState.isDirty) {
                                     showActiveSaveConfirm = true
                                 } else {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptic.perform(TouchRole.COMMIT)
                                     viewModel.saveProgramFinal()
                                 }
                             }
@@ -530,7 +531,7 @@ fun ProgramBuilderScreen(
                             // missing instead; a new program that has not been touched yet is
                             // not even dirty, so neither inline message is on screen at all.
                             else -> {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.perform(TouchRole.REJECT)
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
                                         message = if (uiState.programName.isBlank())
@@ -860,7 +861,7 @@ fun ProgramBuilderScreen(
                                     val haptic = LocalHapticFeedback.current
                                     LaunchedEffect(isDragging) {
                                         if (isDragging) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            haptic.perform(TouchRole.GRAB)
                                         }
                                     }
                                     val elevation by animateDpAsState(
@@ -965,7 +966,7 @@ fun ProgramBuilderScreen(
                                 val haptic = LocalHapticFeedback.current
                                 LaunchedEffect(isDragging) {
                                     if (isDragging) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptic.perform(TouchRole.GRAB)
                                     }
                                 }
                                 val elevation by animateDpAsState(
@@ -1855,7 +1856,7 @@ fun GridCell(
                     if (locked || updatedOnSwipeStep == null) return@pointerInput
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptic.perform(TouchRole.GRAB)
                             totalDrag = 0f
                             lastStep = 0
                             isDragging = true
@@ -1868,7 +1869,7 @@ fun GridCell(
                                 val delta = steps - lastStep
                                 lastStep = steps
                                 updatedOnSwipeStep?.invoke(delta)
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptic.perform(TouchRole.TICK)
                             }
                         },
                         onDragEnd = { isDragging = false },
@@ -1884,6 +1885,10 @@ fun GridCell(
                     withStyle(
                         SpanStyle(
                             color = markerColor,
+                            // design-rules:allow K13-fontsize — a superscript marker inside a
+                            // SpanStyle, not a text tier. It sizes against the glyph it hangs
+                            // off, so it has no meaning outside this buildAnnotatedString and
+                            // a token in Theme.kt would be a tier nothing else can ever use.
                             fontSize = 10.sp,
                             baselineShift = BaselineShift.Superscript
                         )
@@ -2065,7 +2070,7 @@ private fun StrategyRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptic.perform(TouchRole.TICK)
                 onClick()
             }
             .background(bg, MaterialTheme.shapes.medium)
@@ -2185,7 +2190,7 @@ fun ProgramPeriodizationSheet(
                                     selected = selectedBlockType == type,
                                     onClick = {
                                         selectedBlockType = type
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.perform(TouchRole.TICK)
                                     },
                                     modifier = Modifier.weight(1f),
                                     label = {
@@ -2208,11 +2213,11 @@ fun ProgramPeriodizationSheet(
                 value = week.toString(),
                 onDecrease = {
                     week = (week - 1).coerceAtLeast(1)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.perform(TouchRole.TICK)
                 },
                 onIncrease = {
                     week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.perform(TouchRole.TICK)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 decreaseEnabled = week > 1,
@@ -2325,7 +2330,7 @@ fun ProgramPeriodizationSheet(
                 IronLogPrimaryButton(
                     text = "Apply Block",
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.perform(TouchRole.COMMIT)
                         onSave(selectedBlockType, progressionScheme, week)
                     },
                     modifier = Modifier.weight(1f),
