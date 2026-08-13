@@ -16,7 +16,7 @@
 | --- | --- |
 | Enheds-konfidens | Middel |
 | ADB-status | IKKE BRUGT. Ejeren forbød eksplicit brug af telefonen i denne runde. |
-| Screenshot-status | 6 stk. leveret af ejeren, JPG, 1080x2400 |
+| Screenshot-status | 6 stk. leveret af ejeren, 1080x2400, i docs/ai-studio/screenshots/ |
 | UI-dump-status | MANGLER. Ingen uiautomator-dump findes for denne skærm. |
 | Skærmstørrelse | 1080x2400 px |
 | Density | 2,75 px/dp (verificeret på capture: chip måler 105 px mod token 38 dp) |
@@ -28,10 +28,11 @@
 - **Ingen UI-dump.** Alle touch target- og bounds-tal er derfor målt i pixels på
   screenshot eller læst som tokens i kilden, ikke aflæst fra `bounds`. Hvor et tal
   stammer fra en token, står tokenet nævnt.
-- **Captures er JPG, ikke PNG.** JPEG er tabsgivende, så en pixel-probe rammer
-  1–2 trin ved siden af. Det er verificeret at det ikke ændrer nogen konklusion her:
-  baggrunden måler #E9ECF1 mod token #E9ECF0, og preview-fladen rammer #262626 præcist.
-  Til fremtidige runder bør captures tages som PNG.
+- **Captures er tabsgivende, uanset filendelsen.** De blev leveret som JPG og
+  konverteret til PNG 2026-08-13. Konverteringen ændrer intet ved målingerne: fire
+  punkter blev probet i både den oprindelige JPG fra git og den nye PNG og gav
+  identiske værdier. Det ændrer én påstand i denne handoff — se nedenfor.
+  Til næste runde skal PNG hentes direkte fra enheden med `adb exec-out screencap -p`.
 - **Tre tilstande er ikke fotograferet** og er derfor målt på tokens alene:
   orphan-chippen ("no data"), tom tilstand i Trend Exercises, og privacy-dialogen på
   first run. Se afsnit 6.
@@ -100,7 +101,15 @@ pixel-probe på de leverede captures.
 | Mørk, preview-flade (900,1610) | surfaceVariant #262626 | #262626 — eksakt |
 | Mørk, skærmbaggrund (20,1150) | background #0F0F0F | #0F0F0F — eksakt |
 | Lys, kortflade (200,800) | surface #FFFFFF | #FFFFFF — eksakt |
-| Lys, skærmbaggrund (20,850) | background #E9ECF0 | #E9ECF1 — JPEG-drift |
+| Lys, skærmbaggrund (20,850) | background #E9ECF0 | #E9ECF1 — ét trin fra, årsag ukendt |
+
+**Rettelse til rækken ovenfor.** Den sagde oprindeligt "JPEG-drift". Det kunne ikke
+holde: afvigelsen overlever konverteringen til PNG uændret, så den stammer ikke fra
+JPEG-komprimeringen. Hvad den så stammer fra — enhedens egen rendering, dithering,
+eller noget tredje — er ikke undersøgt, og påstanden er derfor trukket frem for at
+blive erstattet med et nyt gæt. Den ændrer ingen konklusion i dokumentet: ét trin på
+én kanal flytter ingen kontrastmåling over eller under sin grænse, og alle
+kontrasttal er målt mod tokens, ikke mod billedet.
 
 ---
 

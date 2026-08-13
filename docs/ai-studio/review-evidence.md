@@ -8,19 +8,31 @@ Hører til `handoffs/ai-studio-handoff.md` version 1.
 
 ## Før-evidens (runde 1)
 
-Leveret af ejeren, ikke hentet via ADB. Filerne er JPG fra telefonens eget
-galleri og beholder deres oprindelige navne — de er ejerens filer, og en reviewer
-der omdøber en anden parts committede evidens skaber præcis den forvirring
-CLAUDE.md regel 18 handler om.
+Leveret af ejeren, ikke hentet via ADB. Filerne beholder deres oprindelige navne
+fra telefonens galleri — de er ejerens filer, og en reviewer der omdøber en anden
+parts committede evidens skaber præcis den forvirring CLAUDE.md regel 18 handler om.
+
+Alle ligger i `docs/ai-studio/screenshots/`.
 
 | Fil | Tilstand |
 | --- | --- |
-| Screenshot_2026-08-13-08-16-06-422_com.example.ironlog.jpg | Lyst tema, top (Period, Trend Exercises, Response Language) |
-| Screenshot_2026-08-13-08-16-12-909_com.example.ironlog.jpg | Lyst tema, bund (Include Metrics, Prompt Preview & Export) |
-| Screenshot_2026-08-13-08-16-20-496_com.example.ironlog.jpg | Lyst tema, exercise picker-ark |
-| Screenshot_2026-08-13-08-16-29-900_com.example.ironlog.jpg | Mørkt tema, exercise picker-ark |
-| Screenshot_2026-08-13-08-16-33-302_com.example.ironlog.jpg | Mørkt tema, bund |
-| Screenshot_2026-08-13-08-16-37-948_com.example.ironlog.jpg | Mørkt tema, top |
+| Screenshot_2026-08-13-08-16-06-422_com.example.ironlog.png | Lyst tema, top (Period, Trend Exercises, Response Language) |
+| Screenshot_2026-08-13-08-16-12-909_com.example.ironlog.png | Lyst tema, bund (Include Metrics, Prompt Preview & Export) |
+| Screenshot_2026-08-13-08-16-20-496_com.example.ironlog.png | Lyst tema, exercise picker-ark |
+| Screenshot_2026-08-13-08-16-29-900_com.example.ironlog.png | Mørkt tema, exercise picker-ark |
+| Screenshot_2026-08-13-08-16-33-302_com.example.ironlog.png | Mørkt tema, bund |
+| Screenshot_2026-08-13-08-16-37-948_com.example.ironlog.png | Mørkt tema, top |
+
+**De er PNG, men de er ikke bedre end JPG.** Ejeren konverterede de oprindelige
+JPG-filer til PNG 2026-08-13. En konvertering gendanner ikke det JPEG smed væk, og
+det er efterprøvet frem for antaget: fire punkter blev probet i både den gamle
+JPG fra git og den nye PNG, og gav identiske værdier — `#E9ECF1`, `#FFFFFF`,
+`#D7E9FF`, `#DBEAFF`. PNG'en er altså en tabsfri beholder om allerede tabsgivende
+data.
+
+Konsekvensen for næste runde: PNG skal hentes DIREKTE fra enheden med
+`adb exec-out screencap -p`. En konverteret fil ser ud som om kravet er opfyldt
+uden at være det, og det er værre end en JPG der ærligt hedder JPG.
 
 Ingen UI-dump findes for denne skærm. Alle bounds-afhængige påstande i handoffen
 er derfor målt i pixels eller læst som tokens, og det står ved hver enkelt.
