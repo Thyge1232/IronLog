@@ -1,24 +1,24 @@
 package com.example.mymenuapp.ui.screens.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Timer
@@ -36,7 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -95,33 +96,59 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             IndustrialSectionCard(title = "Appearance") {
+                var themeMenuOpen by remember { mutableStateOf(false) }
                 IronLogSettingRow(
-                    icon = Icons.Default.DarkMode,
-                    label = "Theme"
+                    // S2: fulgte ikke tilstanden, så lyst tema viste en måne ved siden af
+                    // ordet "Light". BrightnessAuto for SYSTEM frem for PhoneAndroid, der
+                    // siger "telefon" og ikke "følg telefonen".
+                    icon = when (state.themeMode) {
+                        ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                        ThemeMode.LIGHT -> Icons.Default.LightMode
+                        ThemeMode.DARK -> Icons.Default.DarkMode
+                    },
+                    label = "Theme",
+                    onClick = { themeMenuOpen = true }
                 ) {
-                    ThemePicker(current = state.themeMode, onSelect = viewModel::setThemeMode)
+                    ThemePicker(
+                        current = state.themeMode,
+                        expanded = themeMenuOpen,
+                        onDismiss = { themeMenuOpen = false },
+                        onSelect = { viewModel.setThemeMode(it); themeMenuOpen = false }
+                    )
                 }
             }
 
             IndustrialSectionCard(title = "Rest Timer") {
+                var restMenuOpen by remember { mutableStateOf(false) }
                 IronLogSettingRow(
                     icon = Icons.Default.Timer,
-                    label = "Default rest"
+                    label = "Default rest",
+                    onClick = { restMenuOpen = true }
                 ) {
                     ValuePicker(
                         current = state.restTimerSeconds.toDouble(),
                         options = REST_OPTIONS,
                         label = { formatRest(it.toInt()) },
-                        onSelect = { viewModel.setRestTimerSeconds(it.toInt()) }
+                        expanded = restMenuOpen,
+                        onDismiss = { restMenuOpen = false },
+                        onSelect = { viewModel.setRestTimerSeconds(it.toInt()); restMenuOpen = false }
                     )
                 }
+                // S3: den ene række der IKKE er klikbar i hele bredden. Ejerens afgørelse:
+                // en kontakt der kan rammes langt fra selve kontakten, kan slås om ved et
+                // fejltryk midt i en session, og lyden opdages først når den mangler.
                 IronLogSettingRow(
                     icon = Icons.Default.VolumeUp,
                     label = "Duck music when rest ends"
                 ) {
                     Switch(
                         checked = state.isTimerSoundEnabled,
-                        onCheckedChange = viewModel::setTimerSoundEnabled
+                        onCheckedChange = viewModel::setTimerSoundEnabled,
+                        // S1: labelen er en søskende, ikke et barn, så kontakten havde intet
+                        // navn. De to pickere løses af rækkeklikket; det kan denne ikke.
+                        modifier = Modifier.semantics {
+                            contentDescription = "Duck music when rest ends"
+                        }
                     )
                 }
             }
@@ -157,16 +184,10 @@ fun SettingsScreen(
             }
 
             IndustrialSectionCard(title = "About") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "IronLog",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
+                // S4: var en håndrullet Row. Den gav samme kort en anden venstrekant
+                // (x=88 mod 166 px) og en anden højde (33 mod 48 dp) end de fire øvrige
+                // rækker. Ikke klikbar — den er ren information.
+                IronLogSettingRow(icon = Icons.Default.Info, label = "IronLog") {
                     Text(
                         text = appVersion,
                         style = MaterialTheme.typography.labelSmall,
@@ -186,23 +207,21 @@ fun SettingsScreen(
  * A chip row was the first attempt and does not fit — six rest lengths beside a label overflow
  * the row and force the label to two lines. This is the same shape the rest timer's bar uses
  * for its presets (LX32), which is also where the lifter meets this setting mid-session.
+ *
+ * S3: [expanded] er hejst op til rækken. Pickeren viser og forankrer menuen; den ejer ikke
+ * længere klikket, fordi 76 % af rækkens bredde var død når den gjorde.
  */
 @Composable
 private fun ValuePicker(
     current: Double,
     options: List<Double>,
     label: (Double) -> String,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
     onSelect: (Double) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     Box {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label(current),
                 style = MaterialTheme.typography.bodyMedium,
@@ -212,16 +231,17 @@ private fun ValuePicker(
             Spacer(Modifier.width(2.dp))
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = "Change",
+                // Dekoration nu. "Change" var et navn fordi caret'en var kontrollen.
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(label(option)) },
-                    onClick = { onSelect(option); expanded = false },
+                    onClick = { onSelect(option) },
                     trailingIcon = {
                         // A menu has no fill to show selection with, so the current value is
                         // marked rather than merely listed.
@@ -246,16 +266,14 @@ private fun ValuePicker(
  * be shorter to write and worse to read at both call sites.
  */
 @Composable
-private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+private fun ThemePicker(
+    current: ThemeMode,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (ThemeMode) -> Unit
+) {
     Box {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = current.label,
                 style = MaterialTheme.typography.bodyMedium,
@@ -265,16 +283,16 @@ private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
             Spacer(Modifier.width(2.dp))
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = "Change",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             ThemeMode.entries.forEach { mode ->
                 DropdownMenuItem(
                     text = { Text(mode.label) },
-                    onClick = { onSelect(mode); expanded = false },
+                    onClick = { onSelect(mode) },
                     trailingIcon = {
                         if (mode == current) {
                             Icon(
