@@ -146,3 +146,69 @@ paa 22101316G, density 440, lyst tema, font_scale 1,0.
 Testkoersel efter det sidste fix mangler: en anden agent skriver i ni filer paa log-skaermen, og
 `compileDebugKotlin` fejler i deres `CustomNumpad.kt` og `WorkoutCalendarScreen.kt`. Skal koeres
 naar traeet er frit.
+
+## [2026-08-13 08:15] - Implementering + REVIEW: `program-builder` (#BLD-05, #BLD-06, #BLD-07)
+
+Alle tre skrevet, bygget og maalt paa enheden i samme runde.
+`./gradlew testDebugUnitTest assembleDebug` groen, 661 tests, 0 fejl. Tallet stod allerede
+i `docs/baseline.md` — den ekstra test kom fra en anden agents `078e84a`, ikke herfra.
+
+### #BLD-05 — celleadskillelse — `VERIFIED`
+
+- **Tilvalgt loesning:** et trykla g OVEN PAA tallet, `matchParentSize()` + 4dp vandret padding
+  foer `clickable`/`semantics`/`pointerInput`. Kolonnens tegnede bredde, fokusflade og tal er
+  uroerte; kun traefarealet krymper. `CellTouchInset = 4.dp` giver 8dp mellem to naboer.
+- **Fravalgt:** padding paa selve cellens Box. Proevet foerst og rullet tilbage — den squeezer
+  ogsaa INDHOLDET, og en 50dp Kg-kolonne med "137.5" har ikke 8dp at give. PB6 dokumenterer hvad
+  det koster: tallet braekker til "137." over "5", og 137 er en plausibel vaegt.
+- **AC8 (bredder uaendrede):** PASS, maalt. De tegnede tal staar paa samme x foer og efter —
+  "3" ved 646-669, "137.5" ved 722-837, "8.5" ved 872-941.
+- **Hitboks-AC:** PASS, men **ikke via dumpet**. Dumpet rapporterer stadig 0,0dp mellem
+  cellerne, fordi bounds kommer fra den ydre node og ikke fra det indsatte trykfelt. Maalt paa
+  ADFAERD i stedet:
+
+  | Tryk | Resultat |
+  | --- | --- |
+  | x=592, gammel graense Sets\|Reps | numpad forbliver lukket — graensen er doed |
+  | x=710, gammel graense Reps\|Kg | numpad forbliver lukket |
+  | x=779, midt i Kg | numpad aabner — cellen svarer stadig |
+
+  Bemaerk moenstret: det er ANDEN gang paa denne skaerm at accessibility-traeet ikke kan maale
+  et traefareal. BLD-01 gik den anden vej — traeet paastod `clickable="true"` tvaers gennem en
+  doed zone. Traeet siger hvad der er erklaeret, ikke hvad der kan rammes.
+- **Resterende risiko:** hver celle mistede 8dp bredde, saa et tryk i den 4dp rende rammer nu
+  ingenting. Det er den billigere fejl, men den er reel og skal ses paa enheden af ejeren.
+
+### #BLD-06 — autosave-status — `IMPLEMENTED`, ikke maalt
+
+- **Fundet var overdrevet.** Handoffen skrev "autosave er usynlig". Det er forkert: top-baren
+  viser allerede "Saved HH:mm". Det der faktisk var i stykker er smallere — `isDirty` stod
+  foerst i `when`-kaeden og vinder altid, saa den "Saving…" som autosave saetter kunne aldrig
+  naa skaermen. Underteksten sprang fra "Unsaved" til "Saved 07:24", og det ene oejeblik
+  loefteren har grund til at spoerge var det ene oejeblik intet blev sagt.
+- **Tilvalgt loesning:** "Saving…" faar forrang over "Unsaved". Labelen er flyttet til en delt
+  `SavingLabel`-konstant, saa skaermen og ViewModel'en ikke kan drifte fra hinanden paa en
+  strengsammenligning.
+- **Sidegevinst, rule 28:** tidsstemplet brugte `Locale.getDefault()` — telefonens locale paa en
+  streng der staar paa en engelsk skaerm. Rettet til `Locale.US`. BLD-06 goer netop den streng
+  mere synlig, saa den blev mere vaerd at rette.
+- **IKKE verificeret paa enheden.** At fremkalde "Saving…" kraever en aegte redigering, altsaa en
+  skrivning i ejerens program. CLAUDE.md regel 20 siger at prise det ud foerst frem for at
+  opdage halvvejs at man valgte den dyre vej. Kan verificeres paa et kasseret testprogram hvis
+  ejeren vil have det.
+
+### #BLD-07 — dagmenuens daempning — `VERIFIED`
+
+- **Tilvalgt loesning:** `menuScrim` flyttet fra `TrainingProgramListScreen` til `IronLogRows`
+  og gjort `internal`, og menuens aabenhed hoistet fra `DayHeader` op paa skaermen som
+  `openDayMenuId: Long?`. Alle dagshoveder undtagen ophavet daempes, og alle oevelsesraekker
+  daempes — de er aldrig ophav, for menuen tilhoerer et hoved.
+- **Fravalgt:** en kopi af `menuScrim` i builderen. FIX-P02-A's begrundelse er 60 linjers maalte
+  alpha-vaerdier; to kopier af den er to kopier der kan komme til at modsige hinanden.
+- **Maalt efter:** menufladen #F3F4F6 mod den daempede oevelsesraekke #7F7F7F = **3,60:1**.
+  Foer laa menuen paa 1,00:1 mod dagsbaandet — samme farve, kun skyggen skilte dem.
+  Ophavsraekken staar udaempet som sin egen markering (AC3), og de tomme omraader er urerte (AC4).
+- **Resterende risiko:** kun LIGHT er maalt. FIX-P02-A's alphavalg blev truffet paa maalinger i
+  BEGGE temaer, og dark er ikke gentaget her. Tabelhovedet ("Exercise Sets Reps…") sidder i
+  samme Surface som dagshovedet og er derfor udaempet sammen med ophavet — et lille fragment af
+  "S" staar synligt ved menuens kant.

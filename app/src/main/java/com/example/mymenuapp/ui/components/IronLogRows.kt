@@ -45,6 +45,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,6 +100,80 @@ private fun BoxScope.RowDragZone(handle: Modifier) {
         )
     }
 }
+
+// ─── MENU SCRIM ─────────────────────────────────────────────────────────────
+// Flyttet hertil fra TrainingProgramListScreen 2026-08-13 (BLD-07). Builderens dagmenu har
+// nøjagtig samme problem som programlistens rækkemenu havde, og en kopi nummer to af denne
+// begrundelse ville være en begrundelse der kan komme til at modsige sig selv. Teksten nedenfor
+// er uændret fra FIX-P02-A; kun `private` er blevet `internal`.
+// FIX-P02-A: dropdown-fladen tegnes oven på indholdet under sit anker og
+// efterlader fragmenter — halve Activate-knapper, eller en 11,3dp stribe af
+// "+ Create Program" — der stadig aflæses som selvstændige kontroller.
+//
+// Kravet er PERCEPTUELT, ikke geometrisk (handoffets "Ønsket tilstand"):
+// overlappet må gerne bestå, hvis det overlappede indhold entydigt er trådt
+// tilbage til grund. Skadesmodellen er figur/grund — en halv kontrol er støj
+// fordi øjet forsøger at lukke den (Gestalt closure) og fejler; et fragment på
+// grund forsøger øjet ikke at lukke. En geometrisk løsning er desuden ikke
+// mulig inden for DropdownMenu: Activate-knapperne fylder x 578–889 px, og
+// enhver brugbar menubredde skærer den kolonne — kun en menu under 69dp ville
+// undgå det, altså et komponentskifte for et polish-ID.
+//
+// Sort, og EKSPLICIT sort frem for `colorScheme.scrim`: den rolle er ikke sat i
+// denne app, så den ville falde tilbage på M3's baseline. Baseline er ren sort
+// i dag og dermed harmløs, men at bygge på en usat rolle er præcis det mønster
+// P-14 dokumenterer som fejlkilde.
+internal val MenuScrimColor = Color.Black
+
+// Reviewers målinger, fragment mod UMIDDELBAR OMGIVELSE, i begge temaer. Det
+// bindende element er Activate-knappens kant mod sin rækkeflade i light — det
+// dårligst dæmpede fragment i hele opsætningen, ikke FAB'en:
+//
+//   alpha 0,40 → 3,12 light kant/række           FEJLER AC1's 3:1-grænse
+//   alpha 0,45 → 2,90 light kant/række           (det reelle gulv)
+//   alpha 0,50 → 2,64 light kant/række · 2,54 FAB/bg · 2,00 dark kant/række
+//
+// 0,50 er valgt med 0,45 som gulv; sænk den ikke. Der er også et loft: AC2
+// fastslår at fragmentets INTERNE læsbarhed IKKE er et kriterium ("Acti" må
+// gerne stadig kunne læses inde i fragmentet). At slukke den ville kræve alpha
+// ≥0,55–0,60 og give en rækkemenu modal vægt — selvstændigt et Von
+// Restorff-brud.
+internal const val MenuScrimAlpha = 0.50f
+
+/**
+ * FIX-P02-A: dæmpningen er en REN draw-modifier, aldrig en wrapper-composable
+ * eller en padding. `drawWithContent` tilføjer ingen layout-node og kan derfor
+ * ikke flytte den intrinsiske måling — FIX-P01-A's kæde
+ * `height(IntrinsicSize.Min)` + `heightIn(min = ProgramRowMinHeight)` +
+ * `fillMaxHeight()` på ⋮-ankeret er verificeret til 0,00–0,18dp afvigelse og må
+ * ikke rykke sig. Alt der tilføjer et layout-niveau kan gøre præcis det.
+ *
+ * Dæmpningen lægges PR. ELEMENT, ikke som fuldskærms-overlay. To grunde:
+ * ophavsrækken skal blive udækket OG udæmpet (P-01.2 / AC3) — dæmpningen må
+ * ikke røre den, for den er dens markering; og de tomme områder mellem
+ * elementer skal blive udæmpede, så scrimmens egen kant aldrig falder midt i et
+ * element og ikke skaber synlig banding i tomrum (AC4).
+ *
+ * `shape` findes fordi FAB'en er afrundet: vores draw-modifier ligger uden for
+ * komponentens egen clip, så en `drawRect` ville lægge sorte hjørnefirkanter
+ * uden for dens flade.
+ */
+internal fun Modifier.menuScrim(
+    dimmed: Boolean,
+    shape: Shape = RectangleShape
+): Modifier = if (!dimmed) {
+    this
+} else {
+    this.drawWithContent {
+        drawContent()
+        drawOutline(
+            outline = shape.createOutline(size, layoutDirection, this),
+            color = MenuScrimColor,
+            alpha = MenuScrimAlpha
+        )
+    }
+}
+
 
 val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 

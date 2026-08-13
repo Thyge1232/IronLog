@@ -162,6 +162,7 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.RowEmphasis
+import com.example.mymenuapp.ui.components.menuScrim
 import com.example.mymenuapp.ui.components.RowMenuHeader
 import com.example.mymenuapp.ui.components.RowProgressionTag
 import com.example.mymenuapp.ui.components.RowSubtitle
@@ -300,6 +301,17 @@ fun ProgramBuilderScreen(
     }
 
     val haptic = LocalHapticFeedback.current
+    // BLD-07: hoisted out of DayHeader for the same reason FIX-P02-A hoisted the programme list's
+    // — the day menu is 149dp wide, opens over the row BELOW its anchor, and its fill is
+    // surfaceVariant, which measured 1.00:1 against the day band it lands on. Only the shadow told
+    // the two apart, and the next day's "+" and "⋮" were left as half-controls the eye tries to
+    // close and fails. Dimming needs the siblings to know the menu is open, and a day cannot see
+    // its siblings.
+    //
+    // Screen-level `remember`, never the ViewModel: a menu's openness is transient view state and
+    // must die with this composition rather than survive in a holder that also owns the programme.
+    var openDayMenuId by remember { mutableStateOf<Long?>(null) }
+    val anyDayMenuOpen = openDayMenuId != null
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     // Back no longer needs intercepting to protect unsaved work — there is none. It only has to
     // land an edit made inside the debounce window before the screen goes away.
@@ -423,9 +435,24 @@ fun ProgramBuilderScreen(
                 uiState.isEditMode -> "Editing"
                 else -> "New program"
             }
+            // BLD-06: the order was `isDirty` first, then `lastSavedText`. Autosave sets
+            // "Saving…" while `isDirty` is still true and only clears the flag once the write has
+            // landed, so the first branch always won and the "Saving…" state could never reach the
+            // screen. The subtitle went straight from "Unsaved" to "Saved 07:24", and the one
+            // moment the lifter has a reason to ask — the second or two where the write is in
+            // flight — was the one moment nothing said anything.
+            //
+            // "Saving…" now takes precedence over "Unsaved", because it is strictly more
+            // informative: it says unsaved AND says something is being done about it. Everything
+            // else keeps its old order.
+            //
+            // Note for the audit trail: BLD-06 was written as "autosave is invisible", and that
+            // was too strong — this subtitle already existed and already showed "Saved HH:mm".
+            // What was actually broken is narrower and is what is fixed here.
             val topSubtitle = buildString {
                 append(modeLabel)
                 when {
+                    uiState.lastSavedText == SavingLabel -> append(" · $SavingLabel")
                     uiState.isEditMode && uiState.isDirty -> append(" · Unsaved")
                     uiState.lastSavedText.isNotEmpty() -> append(" · ${uiState.lastSavedText}")
                 }
@@ -813,7 +840,13 @@ fun ProgramBuilderScreen(
                             // its own passing underneath. Without it the clipped first row read
                             // as truncated text rather than as content sliding under a header.
                             // A shadow on every collapsed day head would just be noise.
-                            shadowElevation = if (uiState.expandedDayId == day.id) 3.dp else 0.dp
+                            shadowElevation = if (uiState.expandedDayId == day.id) 3.dp else 0.dp,
+                            // BLD-07: every day head except the one carrying the menu steps back to
+                            // ground. The origin keeps its full rendering — that is its marking,
+                            // the same rule as AC3 on the programme list.
+                            modifier = Modifier.menuScrim(
+                                anyDayMenuOpen && openDayMenuId != day.id
+                            )
                         ) {
                             Column {
                                 ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
@@ -836,6 +869,9 @@ fun ProgramBuilderScreen(
                                             day = day,
                                             isExpanded = uiState.expandedDayId == day.id,
                                             dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                            isMenuOpen = openDayMenuId == day.id,
+                                            onMenuOpen = { openDayMenuId = day.id },
+                                            onMenuDismiss = { openDayMenuId = null },
                                             onToggle = { viewModel.toggleDayExpanded(day.id) },
                                             onNameChange = { viewModel.updateDayName(day.id, it) },
                                             onAddExercise = {
@@ -931,7 +967,13 @@ fun ProgramBuilderScreen(
                                 )
 
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    // BLD-07: an exercise row is never the menu's origin — the day
+                                    // menu belongs to a header — so every one of them dims whenever
+                                    // any day menu is open. These are the rows the menu actually
+                                    // lands on when the expanded day is the one being menued.
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuScrim(anyDayMenuOpen),
                                     shadowElevation = elevation,
                                     color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
                                 ) {
@@ -1105,9 +1147,15 @@ fun DayHeader(
     onNameChange: (String) -> Unit,
     onAddExercise: () -> Unit,
     onRemoveDay: () -> Unit,
-    dragHandleModifier: Modifier? = null
+    dragHandleModifier: Modifier? = null,
+    // BLD-07: the menu's openness is hoisted to the screen, because dimming the OTHER elements
+    // requires them to know about it and a day cannot see its siblings. Same shape as the
+    // programme list's FIX-P02-A: a `Long?` rather than a per-row `Boolean`, so the id also
+    // identifies the origin row — the one element that must NOT be dimmed.
+    isMenuOpen: Boolean = false,
+    onMenuOpen: () -> Unit = {},
+    onMenuDismiss: () -> Unit = {}
 ) {
-    var showDayMenu by remember { mutableStateOf(false) }
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var renameText by remember(day.name) { mutableStateOf(day.name) }
     IronLogGroupHeader(
@@ -1179,12 +1227,12 @@ fun DayHeader(
                 }
                 Box {
                     RowTrailingIconButton(
-                        onClick = { showDayMenu = true },
+                        onClick = onMenuOpen,
                         icon = Icons.Default.MoreVert,
                         // BLD-04: five of these on one screen, previously all "More options".
                         contentDescription = "More options for ${day.name}"
                     )
-                    DropdownMenu(expanded = showDayMenu, onDismissRequest = { showDayMenu = false }) {
+                    DropdownMenu(expanded = isMenuOpen, onDismissRequest = onMenuDismiss) {
                         // BLD-02: the menu names the day it belongs to. It holds Delete Day, and
                         // the menu opens BELOW its row and over the next one — so at the moment of
                         // choosing, the row that owns it is not necessarily what the eye is on.
@@ -1203,7 +1251,7 @@ fun DayHeader(
                                 )
                             },
                             onClick = {
-                                showDayMenu = false
+                                onMenuDismiss()
                                 renameText = day.name
                                 showRenameDialog = true
                             }
@@ -1219,7 +1267,7 @@ fun DayHeader(
                                 )
                             },
                             onClick = {
-                                showDayMenu = false
+                                onMenuDismiss()
                                 onRemoveDay()
                             }
                         )
@@ -1286,6 +1334,11 @@ fun DayHeader(
  * The widths stay a single source for the header row and the data rows, which is why the two
  * cannot drift apart while this is fixed.
  */
+// BLD-05: half the gap between two neighbouring cell hit rects. 4dp each side gives the 8dp of
+// separation Fitts asks for between adjacent targets, and it is taken from the touch area only —
+// the drawn column keeps its full width. See the reasoning in GridCell.
+private val CellTouchInset = 4.dp
+
 private val SetsColWidthBase = 30.dp
 private val RepsColWidthBase = 30.dp
 private val KgColWidthBase = 50.dp
@@ -1712,50 +1765,79 @@ fun GridCell(
                 if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
                 else Color.Transparent,
                 MaterialTheme.shapes.small
-            )
-            .clickable {
-                // Guard: ignore click if a drag gesture was just active.
-                // Prevents accidental cell-open after swipe-step.
-                if (!isDragging) onClick()
-            }
-            // PB4: a locked cell looks like the others and does not behave like them — the
-            // asterisk is 10sp superscript and its meaning lives only inside the dialog the tap
-            // opens, so the user has to guess there is something to tap in order to be told why.
-            // A screen reader got neither: no description at all. Same half-fix as P24 gave the
-            // steppers — the cheap half, which is saying what the control is.
-            .semantics {
-                contentDescription = if (locked) {
-                    "$value sets, set by the progression strategy. Opens an explanation."
-                } else {
-                    "$value, editable"
-                }
-            }
-            .pointerInput(locked) {
-                if (locked || updatedOnSwipeStep == null) return@pointerInput
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        totalDrag = 0f
-                        lastStep = 0
-                        isDragging = true
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        totalDrag += dragAmount.y
-                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
-                        if (steps != lastStep) {
-                            val delta = steps - lastStep
-                            lastStep = steps
-                            updatedOnSwipeStep?.invoke(delta)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    },
-                    onDragEnd = { isDragging = false },
-                    onDragCancel = { isDragging = false }
-                )
-            },
+            ),
         contentAlignment = Alignment.Center
     ) {
+        // BLD-05: the four editable columns measured 34, 43, 47 and 41dp wide with ZERO gap
+        // between their hit rects — [498|592|710|840|952|1080] in the dump — so a thumb that lands
+        // 2dp off edits the neighbouring field of the user's programme instead.
+        //
+        // The obvious fix is wider columns, and it is not available: the row is 393dp, the exercise
+        // name takes 174dp, and the five targets take the remaining 212dp. Five 48dp targets need
+        // 240dp. The owner has also ruled column widths and type sizes out of bounds entirely
+        // (handoff 1b) — they are the one thing on this screen with no slack.
+        //
+        // So the separation is bought from the TOUCH area instead: this layer sits ON TOP of the
+        // number, matches the cell, and insets its interactive modifiers by 4dp on each side. That
+        // puts 8dp between two neighbouring hit rects while the drawn column, its focus fill and
+        // its number stay exactly where they were — nothing measured in the handoff's section 2.2
+        // moves.
+        //
+        // A layer rather than padding on the Box itself, which was tried first and reverted: the
+        // Box's padding also squeezes its CONTENT, and a 50dp Kg column holding "137.5" has no 8dp
+        // to give. PB6 documents what that costs — the number breaks to "137." over "5", and 137
+        // is a plausible weight. The one thing this fix must not do is change a number.
+        //
+        // The trade is worth naming: each target loses 8dp of width, so a tap in the 4dp gutter now
+        // hits nothing. That is the cheaper failure — a tap that does nothing costs one more tap; a
+        // tap in the neighbour writes a wrong number into the programme and only says so later, on
+        // the platform.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(horizontal = CellTouchInset)
+                .clickable {
+                    // Guard: ignore click if a drag gesture was just active.
+                    // Prevents accidental cell-open after swipe-step.
+                    if (!isDragging) onClick()
+                }
+                // PB4: a locked cell looks like the others and does not behave like them — the
+                // asterisk is 10sp superscript and its meaning lives only inside the dialog the tap
+                // opens, so the user has to guess there is something to tap in order to be told
+                // why. A screen reader got neither: no description at all. Same half-fix as P24
+                // gave the steppers — the cheap half, which is saying what the control is.
+                .semantics {
+                    contentDescription = if (locked) {
+                        "$value sets, set by the progression strategy. Opens an explanation."
+                    } else {
+                        "$value, editable"
+                    }
+                }
+                .pointerInput(locked) {
+                    if (locked || updatedOnSwipeStep == null) return@pointerInput
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            totalDrag = 0f
+                            lastStep = 0
+                            isDragging = true
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDrag += dragAmount.y
+                            val steps = (-totalDrag / dragStepThresholdPx).toInt()
+                            if (steps != lastStep) {
+                                val delta = steps - lastStep
+                                lastStep = steps
+                                updatedOnSwipeStep?.invoke(delta)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onDragEnd = { isDragging = false },
+                        onDragCancel = { isDragging = false }
+                    )
+                }
+        )
         val markerColor = MaterialTheme.colorScheme.primary
         Text(
             text = buildAnnotatedString {

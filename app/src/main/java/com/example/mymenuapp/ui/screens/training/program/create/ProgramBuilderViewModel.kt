@@ -86,6 +86,15 @@ data class BuilderSnackbar(
     val retry: RetryAction? = null
 )
 
+/**
+ * BLD-06: the in-flight autosave label, shared with the screen rather than written out twice.
+ *
+ * The top bar has to recognise this exact state to give it precedence over "Unsaved" — and a
+ * literal repeated in two files is a rename away from a subtitle that silently stops appearing,
+ * with nothing failing to say so.
+ */
+internal const val SavingLabel = "Saving…"
+
 // ─── UI STATE ───────────────────────────────────────────────────────────────
 data class ProgramBuilderUiState(
     val restDaysPerRotation: Int = -1,
@@ -420,7 +429,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
         autoSaveJob?.cancel()
         autoSaveJob = viewModelScope.launch {
-            _uiState.update { it.copy(lastSavedText = "Saving…") }
+            _uiState.update { it.copy(lastSavedText = SavingLabel) }
             delay(AUTOSAVE_DEBOUNCE_MS)
 
             val state = _uiState.value
@@ -433,7 +442,11 @@ class ProgramBuilderViewModel @Inject constructor(
 
             try {
                 performSave(isDraft = isDraft)
-                val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                // Locale.US, not getDefault(): this string goes on the screen beside English
+                // labels, and the phone's locale is not the app's. CLAUDE.md rule 28 — the same
+                // default that put "116,4" next to "152.5" and a Danish month name on a PR card.
+                // BLD-06 made this string visible during the write, so it is read more often now.
+                val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
                 _uiState.update {
                     it.copy(
                         isDirty = false,
