@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.horizontalFadeEdges
 import com.example.mymenuapp.ui.components.formatWeight
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -285,7 +286,10 @@ fun CustomProgressionBottomSheet(
                                 .fillMaxWidth()
                                 .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
                                 .horizontalScroll(backoffScrollState)
-                                .horizontalFadeEdges(MaterialTheme.colorScheme.surfaceVariant),
+                                // X1: 0.08 pinned — was this file's default via the now-deleted copy.
+                                .horizontalFadeEdges(
+                                    MaterialTheme.colorScheme.surfaceVariant, 0.08f
+                                ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             BACKOFF_PRESETS.forEach { pct ->

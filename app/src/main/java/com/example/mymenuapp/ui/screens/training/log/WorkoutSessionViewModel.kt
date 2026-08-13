@@ -192,7 +192,21 @@ data class ScaffoldUiState(
     // lifter actually logs in named no date anywhere. The top bar is the one thing that
     // survives it, and it already had a subtitle line. isToday lets it stay quiet on today.
     val currentPageDate: LocalDate? = null,
-    val currentPageIsToday: Boolean = true
+    val currentPageIsToday: Boolean = true,
+    /**
+     * The day's TYPE — "LOWER 2 - HINGE", "UPPER 2 - VOLUME" — for the same reason the date is
+     * here, and it turned out to be the stronger case of the two.
+     *
+     * It exists on screen only inside the date strip, at 8sp, and the strip is one of the two
+     * things that disappear when a card is expanded. So the screen the lifter actually logs in
+     * named neither the date nor what they were training.
+     *
+     * The strip also truncated it to five characters until 2026-08-13, which rendered
+     * "LOWER 2 - HINGE" and "LOWER 3 - SQUAT" identically as "LOWER". Four distinct days in the
+     * owner's rotation were being shown as two, and the strip is where a lifter would look to
+     * tell them apart.
+     */
+    val currentPageDayType: String? = null
 )
 
 @Immutable
@@ -442,8 +456,9 @@ class WorkoutSessionViewModel @Inject constructor(
             _state.map { it.pageCache to it.activeProgramPeriodization }
                 .distinctUntilChanged(),
             _state.map { it.isEditingCompletedSession }.distinctUntilChanged(),
-            _reactiveToday
-        ) { currentPageDate, (cache, periodization), editing, today ->
+            _reactiveToday,
+            _state.map { it.completedDayTypes }.distinctUntilChanged()
+        ) { currentPageDate, (cache, periodization), editing, today, dayTypes ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null && !page.workout.isCompleted && page.exercises.isNotEmpty(),
@@ -451,7 +466,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 isCurrentPageCompleted = page?.workout?.isCompleted == true,
                 isEditingCompletedSession = editing,
                 currentPageDate = currentPageDate,
-                currentPageIsToday = currentPageDate == today
+                currentPageIsToday = currentPageDate == today,
+                currentPageDayType = currentPageDate?.let { dayTypes[it] }
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,

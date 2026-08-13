@@ -386,8 +386,8 @@ retning, startet inde på chip-rækken. Datoen skal være uændret begge gange.
 | L8 | **CLOSED** | Low-Med | Echo-stribe viser felt, værdi, øvelse og sætnummer | — |
 | L11 | **CLOSED** | Low | `long-clickable`: 9 → 0 | — |
 | L10 | **CLOSED (SKIPPED)** | Low | M3-adfærd, ikke appens. AC trukket tilbage | — |
-| Q1 | OPEN | — | Programnavn vs. dagtype i hierarkiet | Ejeren svarer |
-| Q2 | OPEN | — | To tomme-tilstande med hver sin ordlyd | Ejeren svarer |
-| Q3 | OPEN | — | Hviledags-markøren måler nu 4,53:1 mod dagtype-labelens 5,96:1 i mørkt. Rangordningen er næsten flad | Ejeren svarer |
+| Q1 | **CLOSED** | — | Dagtypen er tilføjet til top-barens dato-linje. Titel og undertitel byttede IKKE — dagtyperne fylder 15-16 tegn | — |
+| Q2 | **CLOSED** | — | Bevidst gren, men ét ord nu: begge siger "No workout planned". Grenen bevares for undertekst og knap | — |
+| Q3 | **CLOSED** | — | Accepteret. Form skelner markøren fra labelen længe før styrke, og rangordningen består i begge temaer | — |
 | S1 | OPEN | — | Offline, large text og TalkBack er stadig ikke dækket. Rest-timer og delvist logget session ER nu set (ejerens screenshot 08:01) | Ny capture-runde |
-| X1 | OPEN | — | `scrollAwareFadeEdges` findes i to eksemplarer med forskellige defaults (0,14 og 0,08) og fire kaldsteder delt mellem dem. Kostede denne runde ét fejlslagent build. **Hører til program-builder-skærmen, ikke denne** | Åbnes som ID på `program-builder` |
+| X1 | **CLOSED** | — | Den screen-lokale kopi er slettet. De tre kaldsteder importerer den delte og sender `fadeFraction = 0.08f`, så adfærden er uændret til pixelen | Visuel verifikation hører til `program-builder` |

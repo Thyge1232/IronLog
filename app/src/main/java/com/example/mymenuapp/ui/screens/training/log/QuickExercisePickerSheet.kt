@@ -60,8 +60,8 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.screens.training.program.create.horizontalFadeEdges
-import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.components.horizontalFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import kotlinx.collections.immutable.ImmutableList
@@ -177,7 +177,10 @@ fun QuickExercisePickerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalFadeEdges(MaterialTheme.colorScheme.surface)   // P4
+                            // X1: fadeFraction pinned to the 0.08 this call site had before the duplicate
+                            // implementation in ProgramBuilderScreen.kt was deleted. The shared
+                            // one defaults to 0.14; passing it keeps the pixels identical.
+                            .horizontalFadeEdges(MaterialTheme.colorScheme.surface, 0.08f)   // P4
                             .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -216,7 +219,8 @@ fun QuickExercisePickerSheet(
                             .scrollAwareFadeEdges(
                                 MaterialTheme.colorScheme.surface,
                                 equipCanLeft,
-                                equipCanRight
+                                equipCanRight,
+                                fadeFraction = 0.08f   // X1: see the note above
                             )
                             .horizontalScroll(equipScrollState)
                             .padding(horizontal = 12.dp, vertical = 6.dp),

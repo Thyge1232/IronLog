@@ -43,7 +43,7 @@ valg jeg tog selv og som kræver ejer-review.
 - **Fravalgte alternativer:** Slette duplikatet og flytte alle fire kaldsteder — den rigtige varige rettelse. Fravalgt fordi det er en anden skærms fil med tre andre kaldsteder, uden for denne handoffs scope, og filen var i brug af en anden agent samme dag (regel 18).
 - **Begrundelse:** Adfærden er uændret for alle andre, fordi log-skærmen nu sætter en absolut bredde og dermed ikke rører nogen af de to fraktioner.
 - **Konsekvens:** Duplikatet består. To implementationer af samme modifier med forskellige defaults er en fælde der allerede kostede denne runde et fejlslagent build — næste gang koster den måske en rettelse der ikke virker og ikke fejler. **Det bør åbnes som eget ID på program-builder-skærmen.**
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `SUPERSEDED BY #X1` — duplikatet ER slettet 2026-08-13. Posten bliver stående, fordi begrundelsen for at UDSKYDE oprydningen (en anden agents fil, i brug samme dag) stadig er den rigtige beskrivelse af hvorfor den ikke skete med det samme.
 
 ---
 
@@ -78,3 +78,56 @@ koden, ikke i specen.** Compileren fangede at min første rettelse gik i den for
 Det er noteret her frem for lukket i stilhed, jf. skillens regel om at et hul i specen skal
 være synligt for revieweren. Handoffen er ikke forkert; den er skrevet uden at nogen havde
 grebet duplikatet, og det er værd at vide til næste runde.
+
+---
+
+## [2026-08-13] - Ejerbeslutning for skærm: `logging` (#Q1)
+
+- **Spørgsmål fra handoffen:** Skærmens største tekst er programnavnet, som er identisk hver dag. Dagens type står i 8sp. Skal de bytte vægt?
+- **Delegeret af ejeren** 2026-08-13 med "tag dette".
+- **Autonom Beslutning:** De bytter **ikke**. Dagtypen er tilføjet til top-barens dato-linje i stedet: "TODAY · Thu, Aug 13 · LOWER 2 - HINGE".
+- **Fravalgte alternativer:**
+  - Bytte titel og undertitel, så dagtypen blev den store tekst. Ejerens dagtyper fylder 15-16 tegn (`LOWER 2 - HINGE`, `UPPER 2 - VOLUME`), hvilket en top-bar-titel ville afkorte — og afkortning af netop den streng er hele grunden til at L5 fandtes.
+  - Hæve dagtypens skriftstørrelse i datostrimlen. Forbudt af den stående regel; cellen har 3,3dp luft i alt.
+  - Lade det være. Efter L5 er argumentet stærkere end da spørgsmålet blev stillet: dagtypen fandtes kun ét sted på skærmen, i 8sp, i den strimmel der forsvinder når et kort foldes ud.
+- **Begrundelse:** Koden havde allerede svaret. Kommentaren på `ScaffoldUiState.currentPageDate` (LX3) siger at datoen ligger i top-baren fordi "expanding a card hides BOTH the muscle strip and the date strip, so the state the lifter actually logs in named no date anywhere". Præcis samme argument gælder dagtypen, og den er den eneste af de to der siger hvad man træner.
+- **Konsekvens:** Top-barens anden undertekst-linje bliver længere. På smalle skærme eller ved forstørret tekst kan den afkortes — det er ikke målt ved font_scale > 1.0.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-13] - Ejerbeslutning for skærm: `logging` (#Q2)
+
+- **Spørgsmål fra handoffen:** "No workout planned" i dag mod "No session planned" på andre dage. Bevidst eller drift?
+- **Delegeret af ejeren** 2026-08-13.
+- **Undersøgt:** Bevidst. `WorkoutCalendarComponents.kt:86` er en eksplicit `if (isToday)`-gren.
+- **Autonom Beslutning:** Grenen bliver, ordet ensrettes. Begge tilstande siger nu "No workout planned".
+- **Begrundelse:** "Workout" og "session" betyder det samme i denne app, så forskellen signalerede noget den ikke bar. Den skelnen der ER reel — i dag mod en anden dag — bæres allerede af underteksten og af den primære knap (`Start Next Workout` mod `Plan Workout`). "Workout" er det ord alt andet bruger.
+- **Konsekvens:** Ordet "session" forsvinder fra denne overskrift. Det bruges stadig internt og i analytics.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-13] - Ejerbeslutning for skærm: `logging` (#Q3)
+
+- **Spørgsmål fra handoffen:** L4's rettelse gør hviledags-markøren næsten lige så stærk som dagtype-labelen i mørkt tema. Acceptabelt, eller skal rangordningen bevares på bekostning af de 4,5:1?
+- **Delegeret af ejeren** 2026-08-13.
+- **Autonom Beslutning:** Accepteret som den er. Ingen kodeændring.
+- **Målt på skærmen efter ændringen:** markøren 4,53:1, dagtype-labelen 5,96:1 i mørkt. I lyst er forskellen større: 4,83:1 mod 9,37:1.
+- **Begrundelse:** Rangordningen var aldrig markørens eneste kanal. En "—" og et ord som `LOWER 2 - HINGE` skelnes af deres form længe før deres styrke, og styrkeforskellen er stadig til stede i begge temaer. At give den tilbage ville betyde at gå under 4,5:1 igen på 8sp tekst — altså at bytte et målt tilgængelighedsbrud for en æstetisk gradbøjning.
+- **Konsekvens:** I mørkt tema er hviledage en anelse mere fremtrædende end før. Er det generende i praksis, er det ét tal i `RestDayMarkerAlpha`.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-13] - Ejerbeslutning på tværs af skærme (#X1)
+
+- **Konflikt:** `scrollAwareFadeEdges` og `horizontalFadeEdges` fandtes i to eksemplarer — `ui/components/FadeEdges.kt` (default 0,14) og `ProgramBuilderScreen.kt:201` (default 0,08) — med fem kaldsteder fordelt efter hvilken import nogen tilfældigvis havde skrevet. `FadeEdges.kt`'s egen kommentar påstod at sammenlægningen allerede var sket.
+- **Autonom Beslutning:** Den screen-lokale kopi er slettet. De tre kaldsteder der brugte den — `QuickExercisePickerSheet` (to) og `CustomProgressionBottomSheet` (ét) — importerer nu den delte og sender `fadeFraction = 0.08f` eksplicit.
+- **Fravalgte alternativer:**
+  - Lade begge stå og tilføje parameteren begge steder: cementerer duplikatet.
+  - Slette kopien og lade kaldstederne arve 0,14: ville ændre tre skærmes udseende uden at nogen havde bedt om det, i en oprydning der skulle være usynlig.
+  - Sænke den delte default til 0,08: ville ændre analytics og biblioteket, som bevidst fik 0,14.
+- **Begrundelse:** `ProgramBuilderScreen.kt` kaldte aldrig selv sine egne funktioner, så filen mistede intet. Adfærden er uændret til pixelen for alle fem kaldsteder.
+- **Konsekvens:** Én implementation tilbage. `fadeFraction` findes nu som eksplicit tal på tre kaldsteder frem for som en skjult default — mere støj, men støj der kan læses.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`

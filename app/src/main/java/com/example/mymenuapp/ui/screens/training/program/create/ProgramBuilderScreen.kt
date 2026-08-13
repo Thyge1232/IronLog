@@ -106,11 +106,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
@@ -198,42 +196,19 @@ import kotlin.math.roundToInt
 
 enum class SlotField { WEIGHT, SETS, REPS, RPE }
 
-internal fun Modifier.scrollAwareFadeEdges(
-    color: Color,
-    canScrollLeft: Boolean,
-    canScrollRight: Boolean,
-    fadeFraction: Float = 0.08f
-): Modifier = drawWithContent {
-    drawContent()
-    val w = size.width.toFloat() // K3
-    val fadePx = w * fadeFraction
-    if (fadePx > 0f && canScrollLeft) {
-        drawRect(
-            brush = Brush.horizontalGradient(
-                0f to color, 1f to Color.Transparent,
-                startX = 0f, endX = fadePx
-            )
-        )
-    }
-    if (fadePx > 0f && canScrollRight) {
-        drawRect(
-            brush = Brush.horizontalGradient(
-                0f to Color.Transparent, 1f to color,
-                startX = w - fadePx, endX = w
-            )
-        )
-    }
-}
-
-internal fun Modifier.horizontalFadeEdges(
-    color: Color,
-    fadeFraction: Float = 0.08f
-): Modifier = scrollAwareFadeEdges(
-    color = color,
-    canScrollLeft = true,
-    canScrollRight = true,
-    fadeFraction = fadeFraction
-)
+// X1: `scrollAwareFadeEdges` and `horizontalFadeEdges` lived here as well as in
+// `ui/components/FadeEdges.kt`, whose own comment says it was "promoteret hertil fra
+// ProgramBuilderScreen ... så builder + library deler én implementation". That promotion copied
+// the code and never deleted the original, so the app carried two implementations of one modifier
+// with DIFFERENT defaults — 0.08 here, 0.14 there — and five call sites split between them by
+// which import someone happened to write.
+//
+// It was not theoretical: a fix to the log screen's fade was written into the shared copy, which
+// that screen did not use, and only the compiler caught it.
+//
+// This file never called either function. The three call sites that did — QuickExercisePickerSheet
+// (two) and CustomProgressionBottomSheet (one) — now import the shared one and pass
+// `fadeFraction = 0.08f` explicitly, so their rendering is unchanged to the pixel.
 
 @Immutable
 data class ActiveInputTarget(

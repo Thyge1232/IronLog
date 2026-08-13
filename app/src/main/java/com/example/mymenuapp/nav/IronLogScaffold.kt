@@ -237,9 +237,24 @@ fun IronLogScaffold(navController: NavHostController) {
                 // logs in with no date on it at all — and logging into the wrong day is not a
                 // mistake the app can undo for them. "TODAY" rather than the date on today,
                 // because that is the answer to the question being asked.
+                // LX26 (Q1): the day TYPE joins the date on that line, for the same reason and a
+                // stronger one. The screen's largest text is the PROGRAM name, which is identical
+                // every day and therefore carries nothing about today; what the lifter is training
+                // lived only at 8sp inside the strip that this line exists because it disappears.
+                //
+                // Appended rather than swapped with the title: the owner's day types run 15-16
+                // characters ("LOWER 2 - HINGE"), which a top-bar title would truncate, and the
+                // program name still says WHICH program is running when several exist.
                 val dateLine = scaffoldState.currentPageDate?.let { date ->
-                    if (scaffoldState.currentPageIsToday) "TODAY · " + date.format(TOP_BAR_DATE)
-                    else date.format(TOP_BAR_DATE)
+                    val datePart = if (scaffoldState.currentPageIsToday) {
+                        "TODAY · " + date.format(TOP_BAR_DATE)
+                    } else {
+                        date.format(TOP_BAR_DATE)
+                    }
+                    scaffoldState.currentPageDayType
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { "$datePart · ${it.uppercase(Locale.ENGLISH)}" }
+                        ?: datePart
                 }
                 val topSubtitle = listOfNotNull(blockLine, dateLine)
                     .takeIf { it.isNotEmpty() }

@@ -180,3 +180,48 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
 - **Hvorfor blokeret:** Kræver enheden, og den var i brug af ejeren. Kilden siger entydigt at hele headeren skal folde ud — `IronLogRows.kt:265-279` lægger `combinedClickable` på en `Row` med `.fillMaxWidth()`, og `WorkoutSessionComponents.kt:363` sender `onClick = { onToggleExpand(!isExpanded) }`. Handoffen har selv nedgraderet ID'et til en verifikation og siger "ret ikke noget før dette er reproduceret". Der er ikke rettet noget.
 - **Filer ændret:** ingen.
 - **Opfølgning:** to dumps før og efter ét tryk midt i rækken, jf. `review-evidence.md`.
+
+---
+
+## [2026-08-13] - Implementering: `logging` (#Q1)
+
+- **Status:** `IMPLEMENTED` (visuelt uverificeret)
+- **Problem:** Skærmens største tekst er programnavnet, som er identisk hver dag. Dagtypen — det eneste der siger hvad man træner — fandtes kun i datostrimlen i 8sp, og strimlen er en af de to ting der forsvinder når et kort foldes ud.
+- **Tilvalgt løsning:** `ScaffoldUiState` har fået `currentPageDayType`, slået op i `completedDayTypes` for den viste dato. Top-barens dato-linje viser den efter datoen: "TODAY · Thu, Aug 13 · LOWER 2 - HINGE".
+- **Fravalgte alternativer:** Se `owner_decisions.md` (#Q1). Kort: ikke bytte titel og undertitel, og ikke hæve nogen skriftstørrelse.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`, `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
+- **Resterende risiko:** Linjen bliver længere. Ved font_scale > 1.0 eller på en smallere skærm kan den afkortes — ikke målt. `completedDayTypes` er navngivet efter gennemførte dage; på en dag uden dagtype falder feltet til null og linjen ser ud som før.
+- **Opfølgning:** kræver et screenshot af top-baren på en dag med dagtype, og ét ved forstørret tekst.
+
+---
+
+## [2026-08-13] - Implementering: `logging` (#Q2)
+
+- **Status:** `IMPLEMENTED`
+- **Problem:** "No workout planned" i dag mod "No session planned" på andre dage — to ord for samme ting, brugt til at signalere en forskel de ikke bar.
+- **Tilvalgt løsning:** Begge siger nu "No workout planned". `isToday`-grenen bevares for undertekst og primær knap, hvor forskellen er reel.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarComponents.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
+- **Resterende risiko:** Ingen. Begge tilstande er fotograferet i `foer`-evidensen, så forskellen kan ses.
+
+---
+
+## [2026-08-13] - Behandlet uden kodeændring: `logging` (#Q3)
+
+- **Status:** `SKIPPED — accepteret som den er`
+- **Begrundelse og målinger:** se `owner_decisions.md` (#Q3). Markøren måler 4,53:1 mod dagtype-labelens 5,96:1 i mørkt; i lyst 4,83:1 mod 9,37:1.
+
+---
+
+## [2026-08-13] - Implementering på tværs af skærme (#X1)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (vedligehold)
+- **Problem:** `scrollAwareFadeEdges` og `horizontalFadeEdges` fandtes i to eksemplarer med forskellige defaults (0,08 i `ProgramBuilderScreen.kt`, 0,14 i `ui/components/FadeEdges.kt`), og fem kaldsteder var fordelt mellem dem efter hvilken import nogen tilfældigvis havde skrevet. Det kostede denne runde ét fejlslagent build, fordi en rettelse blev skrevet i den kopi log-skærmen ikke brugte.
+- **Tilvalgt løsning:** Den screen-lokale kopi er slettet. `QuickExercisePickerSheet` (to kaldsteder) og `CustomProgressionBottomSheet` (ét) importerer nu den delte og sender `fadeFraction = 0.08f` eksplicit.
+- **Fravalgte alternativer:** Se `owner_decisions.md` (#X1). Kort: hverken at lade kaldstederne arve 0,14 eller at sænke den delte default, da begge ville ændre skærme ingen havde bedt om at ændre.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/CustomProgressionBottomSheet.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. `ProgramBuilderScreen.kt` kaldte aldrig selv sine egne funktioner, så filen mistede ingen adfærd. To imports (`Brush`, `drawWithContent`) blev ubrugte og er fjernet.
+- **Resterende risiko:** Ingen pixelændring er tilsigtet, men den er ikke fotograferet. Tre skærme berøres visuelt hvis en af de tre `0.08f` er skrevet forkert: øvelsesvælgeren i loggen, og progressions-arket i builderen.
+- **Opfølgning:** hører til `program-builder`-skærmens evidens, ikke loggens. Nævnt her fordi ændringen udgik herfra.

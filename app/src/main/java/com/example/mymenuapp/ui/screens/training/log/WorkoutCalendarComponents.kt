@@ -83,7 +83,14 @@ fun NoWorkoutContent(
     onGoToToday: () -> Unit
 ) {
     val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
-    val title = if (isToday) "No workout planned" else "No session planned"
+    // LX27 (Q2): one noun. This read "No workout planned" on today and "No session planned" on
+    // any other day — a deliberate branch, but the two words mean the same thing in this app, so
+    // the difference signalled something it did not carry. "Workout" is the word everything else
+    // uses: Finish Workout, Delete Workout, Start Next Workout, Plan Workout.
+    //
+    // The today/past branch itself stays, because it drives a genuinely different primary action
+    // and a different subtitle. Only the noun is unified.
+    val title = "No workout planned"
     val formattedDate = date.format(formatter)
     val subtitle = if (isToday) "Start a session or import a plan"
     else if (!programName.isNullOrBlank()) "$programName · $formattedDate"
