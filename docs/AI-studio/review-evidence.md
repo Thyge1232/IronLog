@@ -33,7 +33,7 @@ Tages som **PNG**, ikke JPG. JPEG er tabsgivende, og A4 og A5 lukkes på
 pixel-probes hvor et par trins afvigelse er nok til at gøre resultatet
 uafgørligt.
 
-Placeres i `docs/AI-studio/screenshots/`.
+Placeres i `docs/ai-studio/screenshots/`.
 
 | Filnavn | Tilstand | Lukker ID |
 | --- | --- | --- |

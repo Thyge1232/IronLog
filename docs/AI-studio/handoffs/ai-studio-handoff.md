@@ -343,10 +343,10 @@ severity, men det er en telefon.
 
 ## 8. Verification plan
 
-1. Builder implementerer og logger hvert ID i `docs/AI-studio/implementation_log.md`,
+1. Builder implementerer og logger hvert ID i `docs/ai-studio/implementation_log.md`,
    også fravalgte.
 2. Ejeren afgør A2 og A10 før implementering af netop de to.
-3. Nye captures tages som **PNG** efter navnene i `docs/AI-studio/review-evidence.md`.
+3. Nye captures tages som **PNG** efter navnene i `docs/ai-studio/review-evidence.md`.
 4. QA kører build og læser diff mod acceptkriterierne.
 5. Reviewer måler A3, A4, A5 og A6 igen med `ui-measure` — ikke ved at se på billedet.
 6. Kontrast-ID'er lukkes kun når begge temaer er målt.

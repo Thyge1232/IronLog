@@ -6,7 +6,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A1)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** HIGH
 - **Problem:** Trend Exercise-chips bar både flueben og kryds. Fluebenet er skærmens eget "til"-signal fra Period/Metrics, men her sletter et tryk hvor som helst på chippen.
@@ -22,7 +22,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A2, delvist)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `PARTIAL`
 - **Severity:** HIGH
 - **Problem:** "Clear All" er destruktiv, ser identisk ud med "Select Logged" ved siden af, og har ingen undo — mens enkelt-fjern har.
@@ -39,7 +39,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A3)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** HIGH
 - **Problem:** Destruktivt touch target målt til 38,2 dp mod spec'ens 48 dp. Kodekommentaren påstod 48 dp; tokenet er 38 dp.
@@ -55,7 +55,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A4)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** MEDIUM
 - **Problem:** Preview-overskrift målte 4,11:1 i mørkt tema mod krav 4,5:1 ved 12 sp. Lyst målte 4,70:1.
@@ -71,7 +71,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A5)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** MEDIUM
 - **Problem:** Det fravalgte øvelseskorts kant er eneste signal om at kortet kan trykkes, og målte 2,53:1 lyst / 2,26:1 mørkt mod krav 3:1.
@@ -87,7 +87,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A6)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** MEDIUM
 - **Problem:** Picker-grid låst til fast 400 dp på en 873 dp skærm; ca. 4,5 af 13 rækker synlige.
@@ -103,7 +103,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A7)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** MEDIUM
 - **Problem:** Orphan-chippens "no data" sattes i `titleMedium` (16 sp) i `onSurface` — større og mere kontrastrig end øvelsesnavnet (`labelLarge`, 14 sp).
@@ -119,7 +119,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A8)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** LOW
 - **Problem:** "One-tap export: CSV (last used)" gentog knappen under sig, i datafonten; på first run stod der "(default)".
@@ -135,7 +135,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A9)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** LOW
 - **Problem:** "En" / "Da" var rå enum-navne, hvor alle andre chips på skærmen er ord.
@@ -151,7 +151,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Behandlet: `ai-studio` (#A10)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `BLOCKED`
 - **Severity:** LOW
 - **Problem:** Fravalg af "Strength Trend" fjerner hele Trend Exercises-kortet uden varsel.
@@ -163,7 +163,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ## 2026-08-13 — Implementering: `ai-studio` (#A11)
 
-- **Handoff-fil:** `docs/AI-studio/handoffs/ai-studio-handoff.md` (v1)
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
 - **Status:** `IMPLEMENTED`
 - **Severity:** LOW
 - **Problem:** Den tomme tilstand sagde "click Add exercise to pick" på en telefon.
@@ -191,7 +191,7 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 `6699788` "Audit Create Exercise off six screenshots, and find the grid moving
 under the finger".** Den commit-besked nævner intet om AI Coach Studio, men
 indeholder `ChipColors.kt`, `AiExportScreen.kt`, `AiExportViewModel.kt` og hele
-`docs/AI-studio/`.
+`docs/ai-studio/`.
 
 Sådan skete det: filerne blev staged med eksplicitte stier efter regel 18, og
 `git diff --cached --name-status` blev læst inden commit — netop den kontrol
