@@ -187,28 +187,35 @@ Efterprøvet på billedet frem for antaget: sektionsbåndet måler `#F3F4F6`, hv
 | S5 | **LUKKET PÅ TESTS** | Minor | Ugeinddeling frøs `now()` | Ingen. Fem tests; se forbeholdet i loggen |
 | S6 | **LUKKET** | Info | `tonalElevation` uden virkning | Ingen |
 | S7 | **LUKKET** | Minor | Lyse efter-billeder manglede | Ejeren gav lov; tema sat til Light og tilbage til Dark |
-| S8 | **ÅBEN** | Medium | Filter-chipsene forsvinder i den tomme tilstand | **Ejerbeslutning**, se nedenfor |
+| S8 | **LUKKET — var en fejllæsning** | — | Chipsene forsvinder i den tomme søgning | Ingen. Se nedenfor |
 
-### S8 — den tomme tilstand fjerner den kontrol der kunne komme ud af den
+### S8 — rejst på en forkert præmis, og trukket tilbage
 
-Fundet ved at fotografere en tilstand ingen havde set. Begge chip-rækker ligger bag
-`if (tabs.isNotEmpty())` i `QuickExercisePickerSheet.kt:171` og `:204`, og tomlisten er
-`if (tabs.isEmpty())` på `:255`. Rammer søgningen ingenting, forsvinder muskelrækken og
-udstyrsrækken altså sammen med resultaterne.
+**Observationen var rigtig, forklaringen var forkert, og forskellen er hele ID'et.**
 
-Målt på `sheets-addex-soegning-moerk-efter-fase2.png` mod
-`sheets-addex-ingen-traef-moerk-efter-fase2.png`: med "row" står "Back" og
-"All / Barbell / Cable / Machine"; med "rzzzow" er begge rækker væk, og der er kun titel,
-søgefelt og "No exercises match".
+Observationen: `sheets-addex-ingen-traef-moerk-efter-fase2.png` mod
+`sheets-addex-soegning-moerk-efter-fase2.png` viser at begge chip-rækker forsvinder når
+søgningen ikke rammer noget. Det er korrekt — begge ligger bag `if (tabs.isNotEmpty())`
+(`QuickExercisePickerSheet.kt:171` og `:204`).
 
-**Hvorfor det betyder noget:** tomlisten kan lige så godt skyldes et udstyrsfilter som en
-stavefejl. Har man "Barbell" valgt og søger på noget der kun findes som maskine, er filteret
-forklaringen — og det er netop da at chippen der kunne ryddes, ikke er der. Den eneste vej ud er
-søgefeltets X, som ikke rører filteret.
+Forklaringen jeg skrev: "tomlisten kan lige så godt skyldes et udstyrsfilter som en stavefejl, og
+så er chippen der kunne ryddes, ikke der." **Det er ikke sandt.** Udstyrsfilteret anvendes lokalt
+pr. side på `:293-296`, ikke opstrøms. Rammer det ingenting, er `tabs` stadig fyldt, chipsene står
+der, og der findes allerede en egen tomtilstand på `:297-323` som endda **navngiver filteret**:
+"No barbell exercises in this group".
 
-**Ejerbeslutning, ikke min:** skal chipsene blive stående (så filteret kan ryddes), eller skal
-tomlisten i stedet sige hvad der filtrerer ("Ingen match for 'row' med Barbell")? Det første er
-mindre kode, det andet forklarer mere. Ikke gættet.
+Chipsene forsvinder kun når **søgningen** tømmer `exercises` opstrøms. I det tilfælde er der intet
+at redde ved at rydde en chip — søgningen alene har tømt alt — og søgefeltets X står lige ved siden
+af feltet man skrev i.
+
+**Lærdommen, som er grunden til at dette står her frem for at blive slettet:** et screenshot viser
+hvad der forsvandt, ikke hvorfor. Jeg sluttede fra "kontrollen er væk" til "kontrollen manglede",
+uden at læse hvor filteret faktisk anvendes. Ejeren traf en beslutning på den slutning, og den
+måtte trækkes tilbage. **Læs koden der forklarer tilstanden, ikke kun koden der tegner den.**
+
+Hvad der reelt står tilbage er kosmetisk og ikke rejst som ID: rækkerne hopper væk og tilbage mens
+man taster. Dertil en `[UMÅLT]` mistanke om at `pagerState` kan miste den valgte muskelgruppe når
+`tabs` tømmes og fyldes igen (`:103-107`). Ingen af delene er set som et problem i brug.
 
 ### S4 var to fejl, ikke én
 

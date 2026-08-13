@@ -84,7 +84,7 @@ runder skiftede mellem capture og analyse og holdt telefonen optaget imens.
 | `sheets-addex-chips-venstre-lys-efter-fase2.png` | **S4, lyst** | Båndet `#F3F4F6` ved x=2, 10, 25, 50, 90 og 540 — ensfarvet mod `#FDFDFD` i kanten før. Valgt chip `#DBEAFE` = token'et præcis |
 | `sheets-history-udfoldet-moerk-efter-fase2.png` | State-gap | Udfoldet række med "COPY TO FRI, AUG 14" i mørkt tema. Knappen blev ikke trykket |
 | `sheets-addex-soegning-moerk-efter-fase2.png` | State-gap | Søgning aktiv, chip-rækkerne til stede |
-| `sheets-addex-ingen-traef-moerk-efter-fase2.png` | State-gap → **S8** | "No exercises match", og begge chip-rækker forsvundet |
+| `sheets-addex-ingen-traef-moerk-efter-fase2.png` | State-gap | "No exercises match", og begge chip-rækker forsvundet. Rejste S8, som blev trukket tilbage — se handoffen |
 
 ### S2 lukkede et state-gap som bivirkning
 
