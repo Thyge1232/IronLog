@@ -1,5 +1,45 @@
 # Review-evidens — Logging (Workout Session)
 
+## REVIEW runde 1 — 2026-08-13 08:20-08:30. Samlet: PARTIAL
+
+Build `ab6aec0` installeret på enheden med `installDebug` (ingen signaturkonflikt). Alle mål er
+taget på den installerede build, ikke på tokens alene.
+
+| ID | AC | Resultat | Evidens / måling |
+| --- | --- | --- | --- |
+| L1 | AC-L1a | **PASS** | `Finish Workout` synlig uden menu i `logging-list-top-efter-1.png` |
+| L1 | AC-L1b | **PASS** | Klikbar flade `[44,1901][1036,2033]` = 361x48dp, centrum **y=715dp** af 873dp. Krav: under 580dp |
+| L1 | AC-L1c | **PASS** | Ingen anden solid primary-flade i listetilstanden |
+| L2 | AC-L2a | **PARTIAL** | Lyst tema, samme scroll-position før/efter: x=1040 3,00→17,74:1, x=1048 2,30→**15,74:1**, x=1056 1,82→6,92:1, x=1064 1,47→**3,12:1**. Værdien er læsbar; den yderste glyf-kolonne ligger stadig under 4,5:1 |
+| L2 | AC-L2b | **PASS** | Fade bevaret som scroll-markør; slukket i begge yderpositioner (`canScroll*`=false) |
+| L3 | AC-L3a | **PASS** | Mellemrum RPE → `Log set` = **8,0dp** målt i `dump-oevelse-udvidet-efter.xml` |
+| L3 | AC-L3b | **PASS** | Vægt 102,5 / reps 76,4 / RPE 73,5 / log 56,0 dp, alle 48,0dp høje |
+| L4 | AC-L4a | **PASS** | Hviledags-"—" måler **4,83:1** lys og **4,53:1** mørk, målt på skærmen |
+| L4 | AC-L4b | **PASS** | Cellen er stadig 48dp, labelen på én linje |
+| L5 | AC-L5a | **PASS** | De rigtige dagtyper er `LOWER 2 - HINGE` og `UPPER 2 - VOLUME`. Text-noden er 72dp = cellebredden, ellipsen er synlig |
+| L6 | AC-L6a | **PASS — lukkes** | `dump-raekke-foer-tryk.xml` → `dump-raekke-efter-tryk.xml`: tryk på (200,520) midt i rækken gav `Collapse`. Reviewerens oprindelige observation var et slugt tryk. Ingen kodeændring |
+| L7 | AC-L7a | **PASS funktionelt — AC formuleret forkert** | Sliverne er `enabled=false focusable=false`; de fem hele celler `enabled=true focusable=true`. Tryk på 9,8dp-sliveren ændrede ikke datoen. Compose beholder `clickable`-flaget på en disabled node, så AC'et skal måle `enabled`, ikke `clickable` |
+| L8 | AC-L8a | **PASS** | Echo-striben viser `KG 11` og `Bench Press (Speed) · Set 1` lige over tasterne |
+| L9 | AC-L9a | **CANNOT VERIFY** | Top-bar-menuen blev ikke fotograferet i denne runde |
+| L10 | AC-L10a | **TRUKKET TILBAGE** | M3-adfærd, ikke appens. Se `implementation_log.md` (#L10) |
+| L11 | AC-L11a | **PASS** | `long-clickable=true`: **0**, var 9 |
+
+### Ny observation — hører til næste handoff-version
+
+**Muskelstribens vandrette scroll slår igennem til dag-pageren når den rammer sin ende.** Målt ved
+et uheld: seks swipes mod højre på chip-rækken scrollede først striben tilbage til start og
+flyttede derefter skærmen fra 13. til 14. august. En løfter der fejer gennem sine muskelvolumener
+kan dermed skifte den dag de logger i, uden at have rørt datostrimlen. Samme klasse som L7 — en
+gestus med større konsekvens end den ser ud til.
+
+### Utestet efter ændringen
+
+L9 (menuen), samt de tilstande der stod i handoffens afsnit 8 og stadig gør: offline, large text,
+TalkBack, rest-timer aktiv sammen med finish-baren, og en delvist logget session.
+
+---
+
+
 Ejet af `reviewer`. Builder må læse, aldrig skrive.
 
 Hører til `docs/logging/handoffs/logging-handoff.md` v1. Orchestrator tjekker at hver
