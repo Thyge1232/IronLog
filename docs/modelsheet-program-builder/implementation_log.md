@@ -87,6 +87,25 @@
 
 ---
 
+## [2026-08-13] - Implementering: `modelsheet-program-builder` (#MS-02)
+
+- **Status:** `IMPLEMENTED — ikke set`
+- **Problem:** listen skæres midt i QUADS. Målt efter MS-01: QUADS 49px mod CHEST 54px,
+  underteksten mangler i træet, stepper-tallet er 6px højt.
+- **Tilvalgt løsning:** `scrollAwareFadeEdgesVertical` i `FadeEdges.kt`, lodret tvilling til
+  den vandrette, bundet til `listState.canScrollForward` / `canScrollBackward`.
+- **Fravalgt: at hæve eller fjerne `heightIn(max = 450.dp)`.** Målingen viste hvorfor —
+  listen slutter y=1984, fodrækken begynder y=2137, så der er ~48px at hente mod en
+  rækkehøjde på 54px. Snittet ville flytte sig, ikke forsvinde, og en højde der passer til
+  tolv rækker passer ikke til tretten. Cap'en er ikke problemet; det umarkerede snit er.
+- **Filer ændret:** `FadeEdges.kt`, `MuscleTargetEditorSheet.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK, 668 tests.
+- **Resterende risiko:** gradienten er ikke fotograferet. `fadeHeight` er sat til 32dp uden
+  måling — det er et gæt, og loggens L2 handlede netop om en fade-bredde der var forkert
+  fordi den var valgt frem for målt. Den skal ses mod en rækkehøjde på 54px før AC2 lukkes.
+
+---
+
 ## [2026-08-13] - Enhedsverifikation efter installation
 
 Kørt efter `installDebug` på `22101316G`. Bounds læst fra `uiautomator dump`, farver fra

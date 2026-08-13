@@ -43,7 +43,7 @@ mørkt tema — se "Evidenshul" nedenfor.
 | ID | Severity | Status | Ark |
 | --- | --- | --- | --- |
 | **MS-01** | **High** | **LUKKET — AC1 verificeret på enheden** | Configure Volume, Custom Progression, Edit Training Block |
-| MS-02 | Medium | ÅBEN — bekræftet på enheden, AC omskrevet i v2 | Configure Volume |
+| MS-02 | Medium | IMPLEMENTERET — mangler enhedsverifikation | Configure Volume |
 | MS-03 | Low-Med | **LUKKET — verificeret på enheden** | Configure Volume, Edit Training Block |
 | MS-04 | Low | **LUKKET — målt, intet fund i mørkt** | Custom Progression |
 | MS-05 | Low | DELVIST — mørkt målt, lyst mangler | Planned Volume |
@@ -164,8 +164,16 @@ Fodrækken begynder ved y=2137. Listen stopper altså ved ~1984, midt i QUADS: u
 findes ikke i træet, og stepper-tallet er seks pixels højt. Snittet er stadig der efter
 MS-01 — `heightIn(max = 450.dp)` er årsagen, ikke arkets højde.
 
-**Ikke implementeret.** Retningen — fjerne cap'en, eller lade den stå og tilføje en lodret
-fade — er ikke afgjort. `scrollAwareFadeEdges` er vandret; en lodret variant findes ikke.
+**Implementeret 2026-08-13. Cap'en blev bevaret, snittet blev markeret.**
+
+Målingen afgjorde retningen. Listen slutter y=1984 og fodrækken begynder y=2137, så at fjerne
+cap'en vinder ~48px — rækkehøjden er 54px, så snittet ville stadig falde midt i en række, bare
+en anden. En højde der passer til tolv rækker passer heller ikke til tretten. Derfor markeres
+snittet i stedet: `scrollAwareFadeEdgesVertical` er tilføjet i `FadeEdges.kt` som lodret
+tvilling til den vandrette, og bundet til `listState.canScrollForward` / `canScrollBackward`,
+så markeringen forsvinder når der ikke er mere.
+
+**Ikke set.** Bygget grønt, men gradienten er ikke fotograferet. AC2 kræver enheden.
 
 ---
 
