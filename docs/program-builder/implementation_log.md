@@ -253,3 +253,32 @@ skyggen baerer den alene? Foert som BLD-10 nedenfor.
 - **Maalt:** `#1F1F1F` mod `#0D0D0D`. Foer BLD-07: `#1F1F1F` mod `#1A1A1A` = 1,06:1.
 - **Muligheder:** en lysere flade til menuen i moerkt tema; en 1dp `outline`-kant; eller accept.
 - **Status:** `BLOCKED` — afventer ejeren.
+
+## [2026-08-13 09:15] - Rettelse: kladden ER fjernet
+
+Commit `3bd5c4a` skriver at "ZZZ SLET MIG" ikke kunne fjernes herfra. Det holdt ikke:
+`sqlite3` er blokeret under `run-as`, men FILADGANG er det ikke, saa databasen kunne hentes af
+telefonen, redigeres paa PC'en og skrives tilbage. Ejeren godkendte indgrebet eksplicit.
+
+- Kopi taget foerst; den urerte version ligger uden for repoet som eneste vej tilbage.
+- Slettet praecis to raekker: `program_templates` id 13 og dens ene tomme dag
+  `workout_day_templates` id 1466. Afgraensningen blev haandhaevet med assertions paa navn,
+  `isDraft=1`, nul slots og nul planlagte traeninger, FOER der blev slettet.
+- Talt foer og efter: programmer 10 → 9, dage 27 → 26, **`exercise_slots` 83 → 83 og
+  `planned_workouts` 463 → 463**. Traeningshistorikken er uberoert.
+- WAL og SHM fjernet sammen med skrivningen. Uden det ville den gamle WAL blive spillet tilbage
+  oven i den redigerede fil.
+- `integrity_check` = ok efter. Appen startet og de syv programmer verificeret paa skaermen.
+
+**To ting fundet undervejs, ingen af dem mine:**
+
+1. **`foreign_key_check` melder tre brud** — `set_inputs` id 900001, 900002 og 900021 peger paa
+   `planned_exercises` der ikke findes. De staar IDENTISK i kopien fra foer indgrebet, saa de er
+   aeldre. Id'erne ser syntetiske ud; sandsynligvis en seed eller en gendannelse.
+   `integrity_check` er stadig ok og appen koerer, men det er en reel inkonsistens.
+2. **To aeldre kladder, `ZZTest` id 11 og 12**, staar stadig i databasen. Samme form som min var:
+   én tom dag, nul oevelser. Ikke mine, bevidst ikke roert.
+
+Det underliggende produktfund staar uaendret: kladder ryddes aldrig op, og
+`BackupDao.getAllPrograms()` er et bart `SELECT *` uden `isDraft`-filter, saa de foelger med i en
+eksport. Det hoerer til paa den skaerm der ejer backup.
