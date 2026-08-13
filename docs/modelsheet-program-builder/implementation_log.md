@@ -239,3 +239,87 @@ Kontrolleret at snapshottet rent faktisk bærer feltet før linjen blev skrevet,
 
 Det er en adfærdsændring på undo-stakken og dermed ejerens at afvise. Den står i
 `owner_decisions.md`.
+
+---
+
+## [2026-08-13] - Enhedsverifikation efter runde 2
+
+Kørt efter `installDebug` på `22101316G`, begge temaer. Navigation gennem `uiautomator dump`
+frem for screenshots — et dump koster næsten intet og giver eksakte bounds, så de fire
+optagelser der blev hentet er dem der faktisk skal bruges som evidens.
+
+**Tema verificeret i pixels på hver enkelt fil, ikke på filnavnet** (runde 1's fejl):
+`#FFFFFF` mod `#1A1A1A` som flade. Alle fire stemmer med deres navn.
+
+### AC2's andet led — PASS, målt i begge temaer
+
+Det led QA kaldte ufotograferet. Listen blev scrollet i bund (tre swipes fra
+label-kolonnen, positioner uændrede mellem dumps = klemt).
+
+| Tilstand | Tema | Bunden af listen |
+| --- | --- | --- |
+| Top | Lyst | ink ramper 167 → 193 → 219 → 248 over y=1950-1980 |
+| Top | Mørkt | ink ramper 109 → 84 → 59 → 33 → 26 over y=1950-1990 |
+| Bund | Lyst | stepperkortets flade **konstant 251** over y=1894-1934 |
+| Bund | Mørkt | stepperkortets flade **konstant 30** over y=1894-1934 |
+
+Beviset er de fyrre flade pixels. Kortet ligger inde i det bånd hvor fadet ville stå; en
+gradient ville flytte tallet mod fladen, som den beviseligt gør i top-tilstanden. Den
+flytter sig ikke ét trin. Markeringen tændes altså når der er mere nedenunder og slukkes
+ved enden, i begge temaer.
+
+**En fejllæsning jeg var ét skridt fra at skrive ned som fund.** Sidste synlige række målte
+6,51:1 og 4,32:1 mod hele rækkers 17,74:1 og 10,31:1, og det lignede et fade der ikke gik
+væk. Det er `rowAlpha = if (isHidden) 0.7f else 1f` — `MuscleTargetEditorSheet.kt:214`.
+Regnestykket afgjorde det: glyf ved alpha 0,7 over hvid forudsiger `#585D68` og `#737A85`,
+målt blev `#595E68` og `#737A86`. Inden for ét trin på alle seks kanaler. En dæmpet række er
+ikke et fade før man har spurgt hvad der ellers dæmper.
+
+### AC3 — PASS på den tredje fodrække
+
+`CustomProgressionBottomSheet` efter rettelsen, lyst tema:
+
+| Knap | Bounds | Flade | Glyf | Ratio |
+| --- | --- | --- | --- | --- |
+| `CANCEL` | y=2137-2183 | `#FFFFFF` | `#374151` | 10,31:1 |
+| `APPLY STRATEGY` | y=2138-2182 | `#2563EB` | `#FFFFFF` | 5,17:1 |
+
+Samme bogstavform, samme bånd. Begge over 4,5:1. Arket åbner desuden fuldt udfoldet, så
+MS-01 holder også her.
+
+### MS-01 — det udtrykkelige `false` holder
+
+Planned Volume åbner fortsat delvist, overkant y≈1355. Uændret adfærd, som tilsigtet.
+
+### Til reviewerens Planned Volume-ID: indholdet kan nås, men koster to gestus
+
+Målt i bounds, begge temaer:
+
+- **Åbningstilstand:** 4 af 12 muskler læsbare. Den 5. (`Biceps`) ligger y=2303-2389 på en
+  2400px skærm, altså under navigationslinjen. Intet markerer at der er mere.
+- **Trukket helt op:** `Triceps` rendrer **4 pixels høj** (y=2200-2204). Stadig klippet.
+- **Derefter scrollet:** `Triceps` bliver 46px (y=2101-2147) og er den sidste. Nu læsbar.
+
+Så det er ikke uopnåeligt indhold, men det kræver at brugeren både trækker arket op og
+derefter scroller, uden at noget antyder at nogen af delene er mulige. Samme skade som
+MS-02, i det ark der ikke fik rettelsen.
+
+### Nye optagelser
+
+```
+configurevolume-lys-bund-efter-runde2.png
+configurevolume-moerk-bund-efter-runde2.png
+customprog-lys-fodraekke-efter-runde2.png
+plannedvolume-lys-udfoldet-scrollet-efter-runde2.png
+```
+
+**Rollegrænse krydset, og det skal stå:** revieweren er den eneste rolle der må hente
+screenshots fra enheden. Jeg hentede disse fire som builder, på ejerens anmodning. Alternativet
+var en enhedssession mere for fire billeder.
+
+### Enheden afleveret
+
+Intet ark lukket med `SAVE ALL` eller `APPLY` — alle med BACK. Ingen stepper rørt. Auto-update-
+rækken bevidst ikke rørt, da den nu er kontakten selv. Tema sat tilbage til `Dark` og
+efterprøvet i `user_prefs.preferences_pb`. `/data/local/tmp/d.xml` fjernet. LOG-skærmen som
+den var.
