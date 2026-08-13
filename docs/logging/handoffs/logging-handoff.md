@@ -1,10 +1,10 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 
 # HANDOFF — Logging (Workout Session)
 
 - **Screen name:** Log / Workout Session
 - **Slug:** `logging`
-- **Dato/tid:** 2026-08-12, 21:56–22:10 (enhedens ur)
+- **Dato/tid:** v1 2026-08-12 21:56–22:10. v2 2026-08-13 08:20–08:40 (enhedens ur)
 - **Enhed:** `mba6skkfrwgi4tqw`, 1080x2400 px, density 440 → **2,75 px/dp** (393 x 873 dp)
 - **`dynamicColor`:** slået fra (`IronLogTheme(dynamicColor: Boolean = false)`, ingen override) — hex-baserede påstande herunder er derfor gyldige.
 
@@ -39,6 +39,33 @@ Alle screenshots er md5-verificeret som indbyrdes forskellige. Mørkt tema blev 
 - **Ikke fotograferet:** rest-timer-baren, en session med delvist loggede sæt, fejl-/loading-tilstande, large text, TalkBack, landscape.
 - **Kendt hul i dumpene:** listen er en LazyColumn — det der aldrig var på skærmen står heller ikke i dumpet.
 - **Afbrydelse:** telefonen gik i Sengetid kl. 22:04 midt i den mørke serie; de berørte optagelser blev kasseret og taget om. Enheden blev efterfølgende overtaget af en anden (den stod på Analytics kl. 22:10), så tre verifikationstryk til L6 landede uden for skærmen og indgår ikke som evidens.
+
+## Review history
+
+**v1 → v2, efter REVIEW runde 1 mod build `ab6aec0` (installeret med `installDebug`).**
+
+Elleve af tretten acceptkriterier består, målt på den kørende build. Fuld resultattabel i
+`docs/logging/review-evidence.md`. v1 ligger i `handoffs/history/logging-handoff-v1.md`.
+
+Tre af v1's egne påstande viste sig forkerte, og rettelserne vejer tungere end de beståede:
+
+- **L5's afkortning skjulte information, ikke tegn.** De rigtige dagtyper er `LOWER 2 - HINGE` og
+  `UPPER 2 - VOLUME`. `take(5)` viste dem som `LOWER` og `UPPER` — fire forskellige dage i
+  rotationen præsenteret som to. v1 beskrev det som et kosmetisk afkortningsproblem. Det var det
+  ikke.
+- **AC-L7a målte den forkerte attribut.** Compose beholder `clickable`-flaget på en disabled node,
+  så et kriterium der tæller `clickable=true` kan ikke se forskel på en aktiv og en deaktiveret
+  celle. Kriteriet er omskrevet til at måle `enabled`. Rettelsen er i kriteriet, ikke i koden.
+- **AC-L10a er trukket tilbage.** Verificeret mod M3's egen kilde: `NavigationBar.kt:246-253`
+  sætter `selectable(role = Role.Tab)` ubetinget. Den manglende click-handling på den valgte fane
+  er Compose' oversættelse til `AccessibilityNodeInfo`, ikke appens kode. Kriteriet kunne kun
+  opfyldes ved at hånd-rulle en handling der ikke gør noget.
+
+**L6 er lukket uden kodeændring.** Et tryk på (200,520), midt i rækken, gav `Collapse`.
+Reviewerens ene observation i v1 var en slugt input-hændelse, præcis som kildelæsningen forudsagde.
+Det er grunden til at specen blev rettet frem for forsvaret, og det holdt.
+
+**Ét nyt ID: L12**, fundet ved et uheld under evidensindsamlingen. Se action-tabellen.
 
 ## 1. Executive summary
 
@@ -153,21 +180,23 @@ Datocellen er 132px høj. Indholdet er 40px (dagnavn) + 54px (tal) + 29px (label
 
 ## 5. Prioriteret action-tabel
 
-Ti rækker. **L6 står ikke i den** — det er en åben verifikation, ikke en handling, og det er
-beskrevet i afsnit 6.
+**Statuskolonnen er tilføjet i v2.** Alle ID'er fra v1 er implementeret; det der står tilbage er
+L12 og L9's manglende evidens. L6 står ikke i tabellen — det var en verifikation, ikke en
+handling, og den er lukket.
 
-| ID | Severity | Komponent | Problem | Specifikation | Success metric |
-| --- | --- | --- | --- | --- | --- |
-| L1 | High | `IronLogScaffold.kt` top-bar overflow | `Finish Workout` findes kun på x 341–389dp / y 34–82dp, og deler menu med `Delete Workout` | Giv sessionen en vedvarende afslutte-handling i nederste tredjedel, synlig når `hasActiveWorkout` er sand. Den skal ikke være en tredje solid primary-flade på skærmen. Punktet i overflowet må gerne blive, men må ikke være den eneste vej | `Finish Workout` kan nås uden at åbne en menu, og dens touch target ligger med centrum under y = 580dp |
-| L2 | High | Muskel-chip-rækken | Rulle-gradienten falder hen over den sidste chips TAL, ikke kun over dens kant. Målt 3,00:1 → 1,47:1 (lys) og 4,28:1 → 1,71:1 (mørk) hen over 30px | Fade må ikke kunne ramme et tal. Enten snap-scroll så en chip altid er hel, eller reservér gradienten til et område uden glyffer, eller drop gradienten til fordel for en anden "der er mere"-markør | Ingen glyf i chip-rækken måler under 4,5:1 mod sin flade, i nogen scroll-position, i begge temaer |
-| L3 | Medium | Sætrækken | De fire targets støder op med 1,1dp mellemrum; det fjerde (`Log set`) skriver til databasen | Indfør mindst 8dp mellem `RPE`-cellen og `Log set`. Tages pladsen fra cellerne, skal de blive ≥48dp høje og ≥48dp brede | Målt mellemrum ≥8dp i dumpet; ingen celle under 48dp i nogen dimension |
-| L4 | Medium | `DateStrip.kt:246-251` | Hviledags-markøren "—" er 8sp ved `onSurfaceVariant` @0,45 = 2,30:1 / 2,33:1 | Hæv alphaen: 0,75 i lyst måler 4,68:1, 0,85 i mørkt måler 4,71:1. **Hæv ikke `IronLogLabelMicro`** — cellen har 3,3dp luft i alt | Markøren måler ≥4,5:1 i begge temaer; cellehøjde uændret på 48dp |
-| L5 | Medium | `DateStrip.kt:230` | `dayTypeLabel.take(5)` afkorter hårdt, og `overflow = Ellipsis` kan aldrig udløses fordi `take(5)` allerede har klippet. "FULLBODY" bliver "FULLB" uden tegn på det | Lad `maxLines = 1` + `Ellipsis` gøre arbejdet og fjern `take(5)`, eller behold en grænse og lad ellipsen være synlig | En dagtype på 8+ tegn viser enten hele navnet eller et synligt afkortningstegn |
-| L11 | Low | Sætcellerne | Vægt-, reps- og RPE-cellerne er `long-clickable=true` (9 noder målt i dumpet), men `onLongPress` sendes ikke fra noget kaldsted i appen. Et langt tryk giver haptisk kvittering og gør intet | Enten giv gestussen en handling, eller fjern den så cellen ikke længere registrerer long-click | 0 `long-clickable=true` i `dump-oevelse-udvidet-efter.xml`, ELLER et langt tryk har en synlig virkning |
-| L7 | Medium | Datostrimlen | Delvist synlige datoceller er 9,8dp brede og klikbare; et fejltryk skifter hele skærmens dato | Klip strimlen så en celle enten er hel eller ikke kan trykkes, eller snap-scroll til hele celler | Ingen klikbar datocelle måler under 48dp i bredden |
-| L8 | Low-Med | Numpad | Numpadden fylder 371dp (42,5%), og cellen man skriver i står 232dp over den, uden gentagelse tæt på tasterne | Vis den aktuelle indtastning i eller lige over numpadden, med øvelse og sætnummer | Værdien under indtastning kan aflæses uden at flytte blikket over numpaddens overkant |
-| L9 | Low | Top-bar overflow | `Backup & Restore` er en app-handling i en menu der ellers handler om denne session | Flyt den til Settings | Overflowet indeholder kun session-handlinger |
-| L10 | Low | Bundnavigation | Den valgte `LOG`-fane har ingen clickable node; de fire andre har | Giv den valgte fane samme semantik som de øvrige | Fem clickable nav-noder i dumpet |
+| ID | Severity | Status efter runde 1 | Komponent | Problem | Specifikation | Success metric |
+| --- | --- | --- | --- | --- | --- | --- |
+| **L12** | **Medium** | **ÅBEN — ny i v2** | Muskel-chip-rækken vs. dag-pageren | Vandrette træk på muskelstriben slår igennem til dag-pageren når striben rammer enden af sin egen scroll. Målt: seks swipes mod højre scrollede først striben til start og flyttede derefter skærmen fra 13. til 14. august. En løfter der fejer gennem sine volumener kan dermed skifte den dag de logger i, uden at have rørt datostrimlen | Striben skal forbruge sin egen vandrette gestus, også når den står i sin yderposition — pageren må ikke arve resten af trækket. Samme klasse som L7: en gestus med større konsekvens end den ser ud til | En serie vandrette swipes på chip-rækken ændrer aldrig den viste dato, i begge yderpositioner |
+| L1 | High | IMPLEMENTERET — PASS | `IronLogScaffold.kt` top-bar overflow | `Finish Workout` findes kun på x 341–389dp / y 34–82dp, og deler menu med `Delete Workout` | Giv sessionen en vedvarende afslutte-handling i nederste tredjedel, synlig når `hasActiveWorkout` er sand. Den skal ikke være en tredje solid primary-flade på skærmen. Punktet i overflowet må gerne blive, men må ikke være den eneste vej | `Finish Workout` kan nås uden at åbne en menu, og dens touch target ligger med centrum under y = 580dp |
+| L2 | High | IMPLEMENTERET — **AC-L2a PARTIAL** | Muskel-chip-rækken | Rulle-gradienten falder hen over den sidste chips TAL, ikke kun over dens kant. Målt 3,00:1 → 1,47:1 (lys) og 4,28:1 → 1,71:1 (mørk) hen over 30px | Fade må ikke kunne ramme et tal. Enten snap-scroll så en chip altid er hel, eller reservér gradienten til et område uden glyffer, eller drop gradienten til fordel for en anden "der er mere"-markør | Ingen glyf i chip-rækken måler under 4,5:1 mod sin flade, i nogen scroll-position, i begge temaer |
+| L3 | Medium | IMPLEMENTERET — PASS | Sætrækken | De fire targets støder op med 1,1dp mellemrum; det fjerde (`Log set`) skriver til databasen | Indfør mindst 8dp mellem `RPE`-cellen og `Log set`. Tages pladsen fra cellerne, skal de blive ≥48dp høje og ≥48dp brede | Målt mellemrum ≥8dp i dumpet; ingen celle under 48dp i nogen dimension |
+| L4 | Medium | IMPLEMENTERET — PASS | `DateStrip.kt:246-251` | Hviledags-markøren "—" er 8sp ved `onSurfaceVariant` @0,45 = 2,30:1 / 2,33:1 | Hæv alphaen: 0,75 i lyst måler 4,68:1, 0,85 i mørkt måler 4,71:1. **Hæv ikke `IronLogLabelMicro`** — cellen har 3,3dp luft i alt | Markøren måler ≥4,5:1 i begge temaer; cellehøjde uændret på 48dp |
+| L5 | Medium | IMPLEMENTERET — PASS | `DateStrip.kt:230` | `dayTypeLabel.take(5)` afkorter hårdt, og `overflow = Ellipsis` kan aldrig udløses fordi `take(5)` allerede har klippet. "FULLBODY" bliver "FULLB" uden tegn på det | Lad `maxLines = 1` + `Ellipsis` gøre arbejdet og fjern `take(5)`, eller behold en grænse og lad ellipsen være synlig | En dagtype på 8+ tegn viser enten hele navnet eller et synligt afkortningstegn |
+| L11 | Low | IMPLEMENTERET — PASS | Sætcellerne | Vægt-, reps- og RPE-cellerne er `long-clickable=true` (9 noder målt i dumpet), men `onLongPress` sendes ikke fra noget kaldsted i appen. Et langt tryk giver haptisk kvittering og gør intet | Enten giv gestussen en handling, eller fjern den så cellen ikke længere registrerer long-click | 0 `long-clickable=true` i `dump-oevelse-udvidet-efter.xml`, ELLER et langt tryk har en synlig virkning |
+| L7 | Medium | IMPLEMENTERET — PASS (AC omskrevet) | Datostrimlen | Delvist synlige datoceller er 9,8dp brede og klikbare; et fejltryk skifter hele skærmens dato | Klip strimlen så en celle enten er hel eller ikke kan trykkes, eller snap-scroll til hele celler | Ingen klikbar datocelle måler under 48dp i bredden |
+| L8 | Low-Med | IMPLEMENTERET — PASS | Numpad | Numpadden fylder 371dp (42,5%), og cellen man skriver i står 232dp over den, uden gentagelse tæt på tasterne | Vis den aktuelle indtastning i eller lige over numpadden, med øvelse og sætnummer | Værdien under indtastning kan aflæses uden at flytte blikket over numpaddens overkant |
+| L9 | Low | IMPLEMENTERET — **CANNOT VERIFY** | Top-bar overflow | `Backup & Restore` er en app-handling i en menu der ellers handler om denne session | Flyt den til Settings | Overflowet indeholder kun session-handlinger |
+| L10 | Low | **SKIPPED** — AC trukket tilbage | Bundnavigation | Den valgte `LOG`-fane har ingen clickable node; de fire andre har | Giv den valgte fane samme semantik som de øvrige | Fem clickable nav-noder i dumpet |
 
 ## 6. Detaljerede specifikationer
 
@@ -249,6 +278,33 @@ Jeg retter derfor min egen spec frem for at forsvare den: **L6 er ikke længere 
 ID'et. Virker det ikke, er det en High — for så er den affordance brugeren sigter efter (hele
 rækken) død, mens den der virker er 20dp bred.
 
+### L12 — Muskelstribens swipe slår igennem til dag-pageren (ny i v2)
+
+**Hvad der blev observeret, og hvordan.** Under evidensindsamlingen til L2 skulle chip-rækken
+scrolles til sine to yderpositioner. Tre swipes mod venstre scrollede striben som forventet
+(`CHE…TRI` → `TRI…CAL`). Seks swipes mod højre scrollede den tilbage til start — og flyttede
+derefter skærmen fra **13. til 14. august**. Datoen blev bekræftet i top-baren før og efter.
+
+**Mekanikken.** Chip-rækken er en `horizontalScroll` inde i en vandret pager. Når striben når enden
+af sin egen scroll, forbruger den ikke resten af trækket, så pageren arver det og skifter side.
+Det er nested-scroll-standardadfærd og derfor ikke en fejl i sig selv — men konsekvensen er
+asymmetrisk: striben viser information, pageren **ændrer hvilken dag der logges i**.
+
+**Hvorfor det hører hjemme her og ikke i "det er sådan Compose gør".** Samme klasse som L7. En
+gestus hvis synlige mål er "se den næste muskel" kan ende med at flytte den dag et sæt bliver
+skrevet til. Brugeren har ingen grund til at forvente det, og der er ingen bekræftelse imellem.
+Prisen er ikke datatab — dagen kan skiftes tilbage — men den lifter der ikke opdager det, logger
+sit næste sæt på den forkerte dato.
+
+**Måltilstand.** En vandret gestus der begynder på muskelstriben, bliver på muskelstriben.
+
+**Skyggerisiko.** Bliver striben helt "gestus-tæt", mister brugeren muligheden for at skifte dag
+med en swipe der tilfældigvis starter deroppe. Det er formentlig en gevinst, men det er en
+adfærdsændring og ikke kun en rettelse — noter den i `owner_decisions.md`.
+
+**Verifikation.** To dumps: den viste dato før og efter en serie på mindst seks swipes i hver
+retning, startet inde på chip-rækken. Datoen skal være uændret begge gange.
+
 ## 7. Acceptkriterier
 
 | ID | Kriterie | Verificeres med |
@@ -265,10 +321,12 @@ rækken) død, mens den der virker er 20dp bred.
 | AC-L5a | En dagtype på mindst 8 tegn viser hele navnet eller et synligt afkortningstegn | `logging-datostrimmel-lang-label-efter-1.png` |
 | AC-L6a | Et tryk midt i rækken folder øvelsen ud — eller det gør det ikke, og så er L6 en High i næste runde | `dumps/dump-raekke-foer-tryk.xml`, `dumps/dump-raekke-efter-tryk.xml` |
 | AC-L11a | Ingen `long-clickable=true` i sætbordet, ELLER et langt tryk på en celle har en synlig virkning | `dumps/dump-oevelse-udvidet-efter.xml` |
-| AC-L7a | Ingen klikbar datocelle under 48dp bred | `dumps/dump-list-top-efter.xml` |
+| ~~AC-L7a~~ | **OMSKREVET i v2.** Var: "Ingen klikbar datocelle under 48dp bred". Compose beholder `clickable`-flaget på en disabled node, så kriteriet kunne ikke se forskel på en aktiv og en deaktiveret celle | — |
+| AC-L7a (v2) | Enhver datocelle der viser under 48dp er `enabled=false`, og et tryk på den ændrer ikke den valgte dato | `dumps/dump-list-top-efter.xml` + to dumps omkring et tryk på sliveren |
 | AC-L8a | Den værdi der redigeres kan aflæses uden at flytte blikket over numpaddens overkant | `logging-numpad-vaegt-efter-1.png` |
 | AC-L9a | Top-bar-overflowet indeholder kun session-handlinger | `logging-topbar-menu-efter-1.png` |
-| AC-L10a | Fem clickable nav-noder i dumpet | `dumps/dump-list-top-efter.xml` |
+| ~~AC-L10a~~ | **TRUKKET TILBAGE i v2.** Var: "Fem clickable nav-noder i dumpet". Framework-adfærd, ikke appens — se Review history | — |
+| AC-L12a | En serie vandrette swipes på muskel-chip-rækken ændrer aldrig den viste dato, i begge yderpositioner | To dumps: dato før og efter serien |
 
 **Stående constraint for alle ovenstående:** ingen accept må lukkes med en løsning der hæver en skriftstørrelse. Ejeren har sat det som en generel regel — skærmen bliver hurtigt klemt. Datostrimlen er det målte eksempel: 3,3dp luft i en 48dp celle. Løs på alpha, vægt, farve, plads eller rækkefølge.
 
@@ -285,8 +343,8 @@ rækken) død, mens den der virker er 20dp bred.
 | Large text | **Ikke testet** | Højest prioriterede manglende tilstand, givet 8sp-labels og 3,3dp luft. |
 | TalkBack | **Ikke testet** | Semantik-træet er læst; oplæsningen er ikke hørt. |
 | First-run | Ikke set | Ejerens database har 463 sessioner. |
-| Rest-timer aktiv | **Ikke fotograferet** | `RestTimerBar` sidder i `bottomBar` over navigationen. Kræver at et rigtigt sæt logges. |
-| Delvist logget session | **Ikke fotograferet** | Samme årsag. Den hyppigste rigtige tilstand på skærmen er dermed den eneste ufotograferede. |
+| Rest-timer aktiv | **Dækket i v2** | Ejerens eget screenshot 2026-08-13 08:01: timer på 2:55 med finish-baren under. Stakken timer → finish → nav holder, og finish-baren bærer `navigationBarsPadding()` når navigationen er skjult. Afstanden fra `Skip` ned til `Finish Workout` er ca. 15dp, over 8dp-gulvet. |
+| Delvist logget session | **Dækket i v2** | Samme screenshot: Shoulder Press 1/2, sæt 1 med grønt flueben, sæt 2 aktivt. |
 
 ## 9. Åbne spørgsmål til ejeren
 
@@ -302,22 +360,34 @@ rækken) død, mens den der virker er 20dp bred.
 4. L1 og L8 kan kun verificeres på en session med mindst ét logget sæt. Det skal ejeren gøre på sin egen enhed; instrumenterede tests må ikke køres mod den.
 5. Kontrast-AC'er måles med `ui-measure` mod tokens OG med pixel-probe på et rigtigt screenshot, i begge temaer.
 
+**Tilføjet efter runde 1, fordi de tre ting kostede tid eller nær havde kostet en forkert dom:**
+
+6. **Installér den build der skal måles.** Runde 1 begyndte med `installDebug` og først derefter
+   capture. Måler man på en gammel build, måler man ingenting — og det ses ikke på billedet.
+7. **Læs `enabled`, ikke kun `clickable`.** Compose beholder `clickable`-flaget på en deaktiveret
+   node. Et kriterium der kun tæller `clickable=true` kan ikke se en disabled celle, og AC-L7a
+   fejlede derfor et ID der virkede. Suppler altid dump-attributter med et funktionelt tryk.
+8. **En påstand fra et screenshot alene er ikke et fund.** L5 blev meldt brudt på et billede og
+   var det ikke; dumpet viste teksten korrekt begrænset til 72dp. Læs noden før du melder.
+
 ## 11. Åbne issues
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| L1 | OPEN | High | `Finish Workout` kun i top-højre overflow, ved siden af `Delete Workout` | Builder: PLAN |
-| L2 | OPEN | High | Chip-værdi ædt af fade, 1,47:1 målt | Builder: PLAN |
-| L3 | OPEN | Medium | 1,1dp mellem RPE-celle og `Log set` | Builder: PLAN |
-| L4 | OPEN | Medium | Hviledags-"—" 2,30:1 / 2,33:1 ved 8sp | Builder: PLAN |
-| L5 | OPEN | Medium | `take(5)` afkorter dagtype uden tegn | Builder: PLAN |
-| L6 | OPEN | Low | Rækketryk virkede ikke i ét forsøg; kilden siger det skal | Reproducér FØR der rettes noget |
-| L11 | OPEN | Low | Fantom long-press på 9 sætceller, ingen handler i appen | Builder: PLAN |
-| L7 | OPEN | Medium | 9,8dp klikbare datoceller skifter dato | Builder: PLAN |
-| L8 | OPEN | Low-Med | Numpad 42,5%, indtastning 232dp væk | Builder: PLAN |
-| L9 | OPEN | Low | `Backup & Restore` i session-menu | Builder: PLAN |
-| L10 | OPEN | Low | Valgt `LOG`-fane mangler clickable node | Builder: PLAN |
+| **L12** | **OPEN** | Medium | Swipe på muskelstriben slår igennem til dag-pageren og skifter dagen der logges i | Builder: PLAN |
+| L2 | **PARTIAL** | High | Chip-værdi: 1,47:1 → 3,12:1 i yderste glyf-kolonne. Læsbar, men under 4,5:1 helt ude ved kanten | Ejeren: acceptér, eller åbn snap-scroll som nyt ID |
+| L9 | **CLOSED (uverificeret)** | Low | `Backup & Restore` fjernet fra session-menuen | Mangler ét screenshot af menuen |
+| L1 | **CLOSED** | High | Vedvarende bar, centrum y=715dp af 873 | — |
+| L3 | **CLOSED** | Medium | 8,0dp målt; smalleste target 56x48dp | — |
+| L4 | **CLOSED** | Medium | 4,83:1 lys / 4,53:1 mørk målt på skærmen | — |
+| L5 | **CLOSED** | Medium | `take(5)` skjulte fire dagtyper som to. Ellipsen er nu synlig | — |
+| L6 | **CLOSED** | Low | Rækketryk folder ud. v1's observation var en slugt input-hændelse | — |
+| L7 | **CLOSED** | Medium | Slivere er `enabled=false`; tryk ændrer ikke datoen. AC omskrevet | — |
+| L8 | **CLOSED** | Low-Med | Echo-stribe viser felt, værdi, øvelse og sætnummer | — |
+| L11 | **CLOSED** | Low | `long-clickable`: 9 → 0 | — |
+| L10 | **CLOSED (SKIPPED)** | Low | M3-adfærd, ikke appens. AC trukket tilbage | — |
 | Q1 | OPEN | — | Programnavn vs. dagtype i hierarkiet | Ejeren svarer |
 | Q2 | OPEN | — | To tomme-tilstande med hver sin ordlyd | Ejeren svarer |
-| Q3 | OPEN | — | Rangordning vs. 4,5:1 i mørkt tema | Ejeren svarer |
-| S1 | OPEN | — | Offline, large text, TalkBack, rest-timer og delvist logget session er ikke dækket | Ny capture-runde |
+| Q3 | OPEN | — | Hviledags-markøren måler nu 4,53:1 mod dagtype-labelens 5,96:1 i mørkt. Rangordningen er næsten flad | Ejeren svarer |
+| S1 | OPEN | — | Offline, large text og TalkBack er stadig ikke dækket. Rest-timer og delvist logget session ER nu set (ejerens screenshot 08:01) | Ny capture-runde |
+| X1 | OPEN | — | `scrollAwareFadeEdges` findes i to eksemplarer med forskellige defaults (0,14 og 0,08) og fire kaldsteder delt mellem dem. Kostede denne runde ét fejlslagent build. **Hører til program-builder-skærmen, ikke denne** | Åbnes som ID på `program-builder` |
