@@ -212,3 +212,44 @@ i `docs/baseline.md` — den ekstra test kom fra en anden agents `078e84a`, ikke
   BEGGE temaer, og dark er ikke gentaget her. Tabelhovedet ("Exercise Sets Reps…") sidder i
   samme Surface som dagshovedet og er derfor udaempet sammen med ophavet — et lille fragment af
   "S" staar synligt ved menuens kant.
+
+## [2026-08-13 08:45] - REVIEW runde 2: de tre sidste ankre
+
+Bygget og installeret fra det delte trae, som paa dette tidspunkt holdt seks af en anden agents
+igangvaerende filer (AnalyticsDao, AnalyticsRepository, ChipColors, AiExport x2, en test).
+Ingen af dem ligger paa de stier der maales her, men det skal staa: den anden agent byggede fra
+et RENT worktree til sin egen verifikation, og det er den rigtigere disciplin.
+
+| ID | AC | Resultat |
+| --- | --- | --- |
+| BLD-03 | AC4 | **PASS**. Paa et nyt program er FAB'en synlig, og den er én node: `android.widget.Button` click=true desc="Save program". Nul NAF. Dermed er komponentrettelsen verificeret paa alle tre skaerme |
+| BLD-06 | — | **PASS**. Top-baren viste "New program · Saving…" fanget 0,7s inde i debounce-vinduet. Det er praecis den tilstand der ikke kunne naas foer rettelsen. Tidsstemplet stod som "Draft saved 08:40" — `Locale.US` |
+| BLD-07 | AC6 lys | **PASS**. Menuflade #F3F4F6 mod daempet raekke #7F8081 = 3,60:1, mod 1,00:1 foer |
+| BLD-07 | AC6 moerk | **PARTIAL**. Menuflade #1F1F1F mod daempet raekke #0D0D0D = **1,18:1**, mod 1,06:1 foer. Sort scrim paa i forvejen sorte flader flytter naesten ingenting |
+
+### BLD-07 i moerkt tema — hvad der virker og hvad der ikke goer
+
+Det virker PERCEPTUELT: dæmpningen rammer alt der tegnes i raekken, ogsaa teksten, saa
+"Bench Press", tallene og ⋮-glyfferne er tydeligt traadt tilbage mod den udaempede ophavsraekke.
+Skadesmodellen i FIX-P02-A — en halv kontrol der konkurrerer som figur — er dermed adresseret.
+
+Det virker IKKE som flade: menuens egen kant mod grunden er 1,18:1, altsaa langt under 3:1 for
+en ikke-tekstlig graense. I lys er den 3,60:1. Menuen kendes i moerkt tema kun paa sin skygge og
+paa at dens egen tekst er udaempet.
+
+Aarsagen er mekanisk: scrimmen er sort ved alpha 0,50. Paa en hvid raekke flytter det fladen fra
+#FFFFFF til #7F7F7F — et stort spring. Paa en naesten sort raekke flytter det #1A1A1A til
+#0D0D0D, og menuen ligger selv paa #1F1F1F. Der er ikke luminans nok at tage af.
+
+**Dette er et nyt fund og en ejerbeslutning**, ikke noget jeg retter videre paa: skal den moerke
+menu have sin egen flade (lysere `surfaceContainer`), en synlig kant, eller accepteres det at
+skyggen baerer den alene? Foert som BLD-10 nedenfor.
+
+### BLD-10 [NY] — dagmenuens flade i moerkt tema
+
+- **Severity:** LOW
+- **Problem:** menufladen maaler 1,18:1 mod den daempede grund i moerkt tema (3,60:1 i lys).
+  Graensen mellem menu og indhold baeres alene af skyggen.
+- **Maalt:** `#1F1F1F` mod `#0D0D0D`. Foer BLD-07: `#1F1F1F` mod `#1A1A1A` = 1,06:1.
+- **Muligheder:** en lysere flade til menuen i moerkt tema; en 1dp `outline`-kant; eller accept.
+- **Status:** `BLOCKED` — afventer ejeren.

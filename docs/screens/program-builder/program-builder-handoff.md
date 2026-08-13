@@ -328,4 +328,27 @@ autosavende skærm, og den afvisning er stadig rigtig. Det her er status, ikke h
 | BLD-06 | ÅBEN | MEDIUM | Autosave uden synlig status | Status i top-barens undertekst |
 | BLD-07 | ÅBEN | LOW | Dagmenu uden flade- og dæmpningsadskillelse | Samme behandling som FIX-P02-A |
 | BLD-08 | ÅBEN | LOW | "*" har to betydninger | Vælg to markører |
-| BLD-09 | ÅBEN | LOW | Bånd/række 1,10:1 | Overvej ét tonetrin |
+| BLD-09 | LUKKET | LOW | Bånd/række 1,10:1 | Ejeren valgte ikke at hæve tonen |
+| BLD-10 | BLOCKED | LOW | Dagmenuens flade måler 1,18:1 mod den dæmpede grund i MØRKT tema (3,60:1 i lys). En sort scrim på i forvejen sorte flader har ikke luminans at tage af | Ejeren vælger: lysere flade i mørkt tema, 1dp `outline`-kant, eller accept af at skyggen bærer den alene |
+
+### BLD-10 [NY, fundet under review runde 2, 2026-08-13]
+
+BLD-07's dæmpning blev verificeret i begge temaer, som AC6 kræver, og de to svar er forskellige.
+
+| Tema | Menuflade mod dæmpet række | Før BLD-07 |
+| --- | --- | --- |
+| Lys | #F3F4F6 mod #7F8081 = **3,60:1** | 1,00:1 |
+| Mørk | #1F1F1F mod #0D0D0D = **1,18:1** | 1,06:1 |
+
+Dæmpningen virker perceptuelt i begge: den rammer alt der tegnes i rækken, også teksten, så
+øvelsesnavne, tal og ⋮-glyffer træder tydeligt tilbage mod den udæmpede ophavsrække. FIX-P02-A's
+skadesmodel — en halv kontrol der konkurrerer som figur — er dermed adresseret i begge temaer.
+
+Det der ikke virker i mørkt tema er menuens egen KANT mod grunden. Årsagen er mekanisk: scrimmen
+er sort ved alpha 0,50. På en hvid række flytter det fladen #FFFFFF → #7F7F7F, et stort spring.
+På en næsten sort række flytter det #1A1A1A → #0D0D0D, og menuen ligger selv på #1F1F1F. Der er
+ikke luminans nok at tage af. At hæve alphaen hjælper ikke — den trækker mod sort, som er der
+hvor grunden allerede er.
+
+Derfor er dette ikke en justering af BLD-07's tal, men et selvstændigt valg om den mørke menus
+flade. Det er ejerens.
