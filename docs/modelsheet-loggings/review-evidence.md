@@ -149,7 +149,53 @@ Syv tegn er en påstand om `capDayTypeLabel()`, ikke om bredde. Den lukkes på `
 fem tests plus dumpet, der viser at funktionens resultat faktisk når skærmen. Et screenshot ville
 kun vise at teksten er kortere end før.
 
-### Én agent, tre roller
+## Fase 4 — hentet 2026-08-13, 14:43–14:45, LYST TEMA. Lukker QA's forskel 5
+
+QA's runde 1 fandt at det lyse Templates-billede fra fase 2 stopper ved PPL/UL HYBRID i midten,
+mens **AC4 beder om bunden**. Ejeren gav lov til at skifte tema igen.
+
+| Fil | Lukker | Målt |
+| --- | --- | --- |
+| `sheets-templates-bund-lys-efter-fase4.png` | **S1 AC1–AC4** | Alle fire ankre i ét billede, se nedenfor |
+| `dump-templates-bund-lys-efter-fase4.xml` | **S1 AC1–AC3** | Bounds for hver af dem |
+
+**Målt på dumpet:**
+
+| Anker | Bounds | AC |
+| --- | --- | --- |
+| "Import from Templates" | `[55,249][893,337]` | AC1 |
+| "Adds the selected day to Fri, Aug 14" | `[55,370][686,416]` | AC2 |
+| "FULL BODY", fastgjort | `[66,482][1014,522]` | AC3 |
+| "Day A", første række under kickeren | `[99,544][926,587]` | AC3 |
+| "Legs" under ARNOLD SPLIT, sidste række | `[99,2035][926,2081]` | bunden er nået |
+
+ARNOLD SPLIT er sidste program, og efter dens sidste række står kun arkfladen. **Det er bunden af
+listen, ikke midten** — det var netop forskellen QA rejste.
+
+**Målt på billedet — kickeren er reelt uigennemsigtig:** båndet ved x=700 måler `#FFFFFF` på y=486,
+495, 505, 515 og 521, altså `SurfaceLight` uden indblanding. Første rækkekort begynder på y=545 med
+`#F3F4F6` (`SurfaceVariantLight`). Der er en ren grænse mellem de to, så rækken der glider ind under
+kickeren, skinner ikke igennem. Det er hele pointen med `Surface(color = surface)` omkring
+`stickyHeader`, og her er den målt frem for beskrevet.
+
+### Denne gang dukkede den fastgjorte header OP i dumpet
+
+Fase 1 noterede det modsatte: "This Week" stod tydeligt på billedet og manglede i dumpet, og
+konklusionen var at pinnede headers ikke kan læses der. Her står "FULL BODY" i dumpet — som den
+**sidste** tekstknude, altså tegnet øverst.
+
+Begge iagttagelser er rigtige, og forskellen er ikke forklaret. **Reglen står derfor uændret: læs en
+fastgjort header på billedet.** Et dump der viser den, er en bonus; et dump der ikke gør, beviser
+ingenting.
+
+### Enheden efterladt som fundet
+
+Tema sat til Light 14:43, tilbage til Dark 14:45, bekræftet i `user_prefs.preferences_pb`
+(`theme_mode` → `DARK`) og ikke kun i UI'et. Appen står på LOG, THU 13, alle sæt 0/3 som før.
+Arket blev scrollet og lukket på sit X; ingen dagrække blev trykket, og Fri, Aug 14 står stadig på
+"No workout planned".
+
+## Én agent, tre roller
 
 Hele denne runde — handoff, implementering og denne evidensfil — er skrevet af samme agent. Filens
 egen regel øverst ("ejet af reviewer, builder må aldrig skrive den") er altså ikke håndhævet af

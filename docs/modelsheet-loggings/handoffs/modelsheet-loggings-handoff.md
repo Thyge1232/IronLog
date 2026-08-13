@@ -1,4 +1,4 @@
-<!-- version: 3 -->
+<!-- version: 4 -->
 
 # HANDOFF — Logskærmens modal sheets
 
@@ -10,6 +10,10 @@
 > faktisk blev opnået, og det uopfyldte restpunkt står navngivet under S5 frem for at være pakket
 > ind i et kriterium der lyder opfyldt. QA's øvrige fire forskelle er builder-arbejde og står i
 > `implementation_log.md`.
+>
+> **v4 (2026-08-13, 14:46):** QA's sidste forskel er lukket. AC4's lyse billede er hentet scrollet
+> til bunden, og S1 står nu som lukket i begge temaer. Alle fem forskelle fra QA runde 1 er dermed
+> adresseret. Det åbne punkt om lyse efter-billeder under S7 gælder ikke længere Templates.
 >
 > Tidligere versioner: `handoffs/history/` — kun v1. **v2 blev aldrig committet:** den levede tyve
 > minutter i arbejdstræet, hvor QA læste den, og blev til v3 før den nåede en commit. Vil man se
@@ -215,7 +219,7 @@ Efterprøvet på billedet frem for antaget: sektionsbåndet måler `#F3F4F6`, hv
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| S1 | **LUKKET PÅ SKÆRM** | Major | Templates: titel, dato og programnavn scroller væk | Ingen. AC1–AC3 set i mørkt tema |
+| S1 | **LUKKET, BEGGE TEMAER** | Major | Templates: titel, dato og programnavn scroller væk | Ingen. AC1–AC4 målt; lyst bundbillede hentet i fase 4 |
 | S2 | **IMPLEMENTERET, IKKE SET** | Medium | To scroll-modeller på samme skærm | Ét billede når telefonen er fri |
 | S3 | **LUKKET PÅ SKÆRM** | Minor | "Copy from" bærer intet | Ingen |
 | S4 | **LUKKET, MÅLT** | Minor→2 fejl | Fade ved scroll 0 **og** forkert fade-farve | Ingen |
