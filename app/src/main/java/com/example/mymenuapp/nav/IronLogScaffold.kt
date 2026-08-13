@@ -352,7 +352,22 @@ fun IronLogScaffold(navController: NavHostController) {
                                         }
                                     )
                                 }
-                                if (scaffoldState.hasActiveWorkout) {
+                                // `hasActiveWorkout` requires `!isCompleted`, so until 2026-08-13 a
+                                // FINISHED session could not be deleted at all — not from this
+                                // menu, not from anywhere. A session logged against the wrong date
+                                // was therefore permanent, and that is how the owner found this.
+                                //
+                                // The second half of the gate is `isEditingCompletedSession`, not
+                                // `isCurrentPageCompleted`, and the difference is the whole safety
+                                // argument: offering it on every completed page would hang an
+                                // irreversible red action off every session in the history, one
+                                // stray tap from months of work. Behind "Edit Sets" it takes a
+                                // deliberate unlock — the confirm dialog for which already says
+                                // volume and PR history update immediately — before the delete is
+                                // even visible. Two doors, then the delete's own confirm.
+                                if (scaffoldState.hasActiveWorkout ||
+                                    scaffoldState.isEditingCompletedSession
+                                ) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
