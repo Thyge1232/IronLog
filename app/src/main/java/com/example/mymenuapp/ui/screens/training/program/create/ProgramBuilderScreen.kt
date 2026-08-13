@@ -1346,6 +1346,23 @@ fun DayHeader(
 // the drawn column keeps its full width. See the reasoning in GridCell.
 private val CellTouchInset = 4.dp
 
+/**
+ * Column ORDER is **Sets · Kg · Reps · RPE**, and it is not free to change.
+ *
+ * It matches the log screen's set grid, whose header reads `SET · KG · REPS · RPE`
+ * (`WorkoutSessionComponents.kt`, see `COL_WEIGHT_SET`). Until 2026-08-13 this screen ran
+ * Sets · Reps · Kg · RPE — the middle two the other way round — so a lifter planned "8 reps at
+ * 100 kg" in one column order and logged it in the opposite one. Magnitude usually tells the two
+ * apart; at 10 kg for 10 reps it does not.
+ *
+ * Both files carry a careful note saying their column spec is "one source, so header and rows
+ * cannot drift". Both were right inside their own screen, and neither looked at the other. If you
+ * change the order here, change it there in the same commit.
+ *
+ * The WIDTHS are deliberately NOT shared with that screen: the log grid is proportional weights
+ * over the available width, this one is fixed dp scaled by fontScale. Two sizing models, one
+ * order. Unifying the sizing is a bigger change and is not what the order fix bought.
+ */
 private val SetsColWidthBase = 30.dp
 private val RepsColWidthBase = 30.dp
 private val KgColWidthBase = 50.dp
@@ -1407,15 +1424,15 @@ fun TableHeader() {
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            "Reps",
-            modifier = Modifier.width(cols.reps),
+            "Kg",
+            modifier = Modifier.width(cols.kg),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            "Kg",
-            modifier = Modifier.width(cols.kg),
+            "Reps",
+            modifier = Modifier.width(cols.reps),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelSmall
         )
@@ -1520,20 +1537,20 @@ fun ExerciseGridRow(
                 marker = if (setsOwnedByStrategy) "*" else null)
             Spacer(Modifier.width(4.dp))
             GridCell(
-                value = slot.reps,
-                isFocused = isFocused && focusField == SlotField.REPS,
-                modifier = Modifier.width(cols.reps),
-                onClick = { onCellTap(SlotField.REPS) },
-                onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
-            Spacer(Modifier.width(4.dp))
-
-            GridCell(
                 value = slot.weight.ifEmpty { "Auto" },
                 isFocused = isFocused && focusField == SlotField.WEIGHT,
                 modifier = Modifier.width(cols.kg),
                 onClick = { onCellTap(SlotField.WEIGHT) },
                 placeholderStyle = slot.weight.isEmpty(),
                 onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) })
+            Spacer(Modifier.width(4.dp))
+
+            GridCell(
+                value = slot.reps,
+                isFocused = isFocused && focusField == SlotField.REPS,
+                modifier = Modifier.width(cols.reps),
+                onClick = { onCellTap(SlotField.REPS) },
+                onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) })
             Spacer(Modifier.width(4.dp))
             GridCell(
                 value = slot.rpe,
