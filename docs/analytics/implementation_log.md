@@ -585,3 +585,81 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
   logskærmen bærer tallene der aflæses under et sæt. Begge målinger står, og begge er inden for
   WCAG.
 - **Filer ændret:** Ingen.
+
+---
+
+## [2026-08-13] - Implementeret: `analytics` (#R7)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v5)
+- **Status:** `IMPLEMENTED` — ikke set på en skærm endnu.
+- **Severity:** Major
+- **Problem:** Den stiplede linje hed `Lifted PR` og blev tegnet af et estimat — enten
+  `getActualPR`'s 2..12-reps-gren eller R5's `max(...)` med kurvens maksimum.
+- **Ejerbeslutning:** Linjen skal ALTID være et målt 1RM; findes intet, ingen linje og ingen
+  undertekst. Står i `owner_decisions.md` med de fravalgte veje.
+
+**Ændringen var lille, fordi skærmen allerede var bygget rigtigt.** Linjens serie, legendens
+`Lifted PR`-mærke, underteksten og y-aksens span var alle i forvejen betinget af at `historicalPR`
+ikke er null. AC2, AC3 og AC5 krævede derfor ingen UI-ændring — kun at `historicalPR` ikke længere
+kan komme fra et estimat.
+
+| Fil | Ændring |
+| --- | --- |
+| `AnalyticsRepository.kt` | Ny `getMeasuredSingle` + privat `heaviestSingle` delt med `getActualPR`, så de to ikke kan drifte på hvad "et single" er |
+| `StrengthTrend.kt` | `effectivePR` er `measuredSingle?.takeIf { it > 0.0 }`. R5's `max(...)` væk; parameteren omdøbt `actualPR` → `measuredSingle` |
+| `AnalyticsViewModel.kt` | Kalder `getMeasuredSingle` |
+| `AnalyticsScreen.kt` | Underteksten har tre tilstande i stedet for to — se nedenfor |
+
+- **Autonom beslutning der kræver ejer-review:** R7 genåbner den negative gap som R5 lukkede ved
+  konstruktion. Med linjen tilbage på et målt single kan et estimat passere den, og `gap <= 0.05`
+  alene ville da skrive "At PR" — præcis den sætning R5 fandtes for at stoppe. Jeg har indført en
+  tredje tilstand, **"Est. above PR · x kg"**, frem for at klemme gap'et til nul, som ville skjule
+  et sandt forhold om træningen. **Ejer-review afsluttet 2026-08-13: godkendt som formuleret**, så
+  statussen er ikke længere auto-besluttet.
+  Tilstanden er stadig ikke fotograferet: den kræver at det plottede estimat passerer et målt
+  single, hvilket kun kan ske på Bench Press i de nuværende data. Godkendelsen gælder ordlyden,
+  ikke et billede — leder nogen senere efter evidens for tilstanden, findes der ingen.
+- **Kontrolleret for sideeffekter:** `historicalPR`'s tre aftagere er læst fra disk igen og er
+  uændrede. `markerFormatter`'s `seriesNames` har tre navne, men indeks 2 nås kun når PR-serien
+  findes.
+- **Fund:** `getActualPR` mistede sin sidste produktionskalder ved dette skift. Ikke slettet —
+  begrundelse og åbent spørgsmål står i handoff v5.
+- **Verifikation:** 669 unit-tests grønne, 0 fejl, talt i `app/build/test-results/`.
+  `assembleDebug` SUCCESS. `docs/baseline.md` opdateret i samme ombæring.
+- **Opfølgning:** Verificeret på enheden i runde 5 — se posten nedenfor.
+
+---
+
+## [2026-08-13] - Rettet under verifikation: `analytics` (#R8)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v5)
+- **Status:** `IMPLEMENTED` + verificeret på enheden.
+- **Severity:** Major
+- **Problem:** Da R7 fjernede PR-serien, faldt Strength-kortets x-akse fra fem ugelabels til én for
+  Hip Abduction. Fanget på et efter-billede, ikke af en test.
+- **Årsag, læst i Vico's kilder (`core-2.1.3-sources.jar`), ikke gættet:** `rememberCartesianChart`
+  defaulter `getXStep` til `getXDeltaGcd()`, og `AlignedHorizontalAxisItemPlacer` placerer en label
+  hver `spacing * xStep`. Hip Abductions fire sessioner ligger syv dage fra hinanden → GCD 7 → label
+  hver 49. dag → én label i et 28-dages vindue. PR-serien havde et punkt ved x=0, som trak GCD'en
+  ned til 1.
+- **Fejlen er ældre end R7.** Ethvert løft med regelmæssig kadence og uden PR-linje ville have ramt
+  den. R7 fjernede tilfældigheden der skjulte den.
+- **Rettelse:** `getXStep = { 1.0 }` på Strength-kortet. x er dage på de korte perioder og et
+  månedsindeks på 1-års-visningen; 1.0 er det naturlige skridt for begge.
+- **Fravalgt:** at genindføre en usynlig serie fra x=0 for at holde GCD'en nede. Det ville lade
+  aksen blive ved med at afhænge af data den ikke burde afhænge af.
+- **Ikke dækket af en unit-test.** Det er Compose- og Vico-opsætning, ikke logik der kan kaldes fra
+  JVM'en. Verificeret på enheden i begge retninger i stedet: W29–W33 tilbage for Hip Abduction uden
+  linje, og Bench Press' akse uændret med linje. Sagt højt frem for at lade testtallet antyde
+  dækning der ikke findes.
+- **Verifikation:** 669 tests grønne, `installDebug` + `testDebugUnitTest` SUCCESS.
+
+Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+
+Gemt i: `app/src/main/java/com/example/mymenuapp/data/repository/AnalyticsRepository.kt`
+Gemt i: `app/src/main/java/com/example/mymenuapp/domain/StrengthTrend.kt`
+Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+Gemt i: `app/src/test/java/com/example/mymenuapp/domain/OneRmTrendCalculatorTest.kt`
+Gemt i: `app/src/test/java/com/example/mymenuapp/data/repository/AnalyticsRepositoryTest.kt`
+Gemt i: `docs/baseline.md`

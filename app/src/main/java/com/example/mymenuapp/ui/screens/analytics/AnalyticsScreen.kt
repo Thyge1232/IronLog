@@ -759,10 +759,19 @@ private fun StrengthCard(
             val latest = uiState.latestOneRM
             if (pr != null && pr > 0.0 && latest != null && latest > 0f) {
                 val gap = pr.toFloat() - latest
-                val atPr = gap <= 0.05f
+                // R7 reopened the negative gap that R5 had closed by construction: the line is a
+                // measured single again, so an estimate that has passed it puts the dot above the
+                // line. `gap <= 0.05` alone would call that "At PR", which is the exact sentence
+                // R5 existed to stop. Three states, not two — the rejected alternative was to
+                // clamp the gap at zero, which hides a real fact about the lifter's training.
+                val atPr = gap in -0.05f..0.05f
+                val aboveMeasured = gap < -0.05f
                 Text(
-                    text = if (atPr) String.format(Locale.US, "At PR · %.1f kg", pr)
-                    else String.format(Locale.US, "%.1f kg from PR · %.1f kg", gap, pr),
+                    text = when {
+                        aboveMeasured -> String.format(Locale.US, "Est. above PR · %.1f kg", pr)
+                        atPr -> String.format(Locale.US, "At PR · %.1f kg", pr)
+                        else -> String.format(Locale.US, "%.1f kg from PR · %.1f kg", gap, pr)
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFeatureSettings = "tnum"
                     ),
@@ -779,7 +788,7 @@ private fun StrengthCard(
                     // role's `base` is not a text colour on the card surface, whichever card
                     // the text sits in; legend swatches and chart lines keep it, which is what
                     // it is for.
-                    color = if (atPr) signalPalette(SignalRole.SUCCESS).onTint
+                    color = if (atPr || aboveMeasured) signalPalette(SignalRole.SUCCESS).onTint
                     else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
@@ -876,7 +885,15 @@ private fun StrengthCard(
                     ),
 
                     bottomAxis = bottomAxis,
-                    marker = rememberAnalyticsMarker(markerFormatter)
+                    marker = rememberAnalyticsMarker(markerFormatter),
+                    // Vico's default is `getXDeltaGcd()`, and the axis places a label every
+                    // `spacing * xStep`. That made the week labels depend on how the lifter's
+                    // sessions happen to fall: four sessions exactly a week apart give a GCD of 7,
+                    // so a 28-day window got ONE label instead of five. The PR line had been
+                    // hiding it — its x=0 point pulled the GCD down to 1 — so R7 exposed the bug
+                    // rather than causing it. x is days here and a month index on the yearly
+                    // branch; 1.0 is the natural step for both.
+                    getXStep = { 1.0 }
                 ),
                 modelProducer = strengthModelProducer,
                 zoomState = zoomState,

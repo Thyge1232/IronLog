@@ -106,3 +106,68 @@ Valg truffet af `ui-builder` som ikke entydigt fulgte af handoffen. Alle kræver
 - **Konsekvens af R3:** Lukket som "målt, inden for WCAG, bevidst ikke hævet". Begrundelsen er
   domænemæssig og skal kunne genfindes: analytics læses mellem pas, ikke midt i et sæt — det er
   logskærmen der bærer tal under genskin. Ændrer den brug sig, ændrer svaret sig med.
+
+---
+
+## [2026-08-13] - Ejerinstruks midt i runde 4: `analytics` (#R7)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v5)
+- **Ikke auto-besluttet.** Ejeren gav instruksen uopfordret, mens R6's billeder blev hentet, og
+  besvarede selv det ene tvivlsspørgsmål den rejste.
+
+**Instruksen, i to led:**
+
+1. Den stiplede linje på Strength-kortet skal ALTID angive et **1RM-max**, aldrig et estimat.
+2. Er der ikke taget et 1RM på løftet, skal der **ingen stiplet linje være**.
+
+- **Hvad linjen henter i dag:** `getActualPR` har tre grene — (1) tungeste målte single, `reps == 1`,
+  som er det eneste ægte 1RM; (2) bedste *estimerede* 1RM over 2..12 reps; (3) `null`. Oven på det
+  lagde R5 `effectivePR = max(actualPR, kurvens maksimum)`, hvor kurvens maksimum selv er et e1RM.
+  Linjen kan altså i dag tegnes af to forskellige estimater og har ingen måde at sige hvilket.
+- **Dette ophæver R5's vej 1 for linjens vedkommende.** Vej 1 blev valgt samme dag og var et rigtigt
+  svar på det spørgsmål der blev stillet ("hvad gør vi når prikken står over linjen"). Ejeren har nu
+  besvaret et andet og mere grundlæggende spørgsmål: hvad linjen overhovedet må være. En linje der
+  følger kurven kan ikke samtidig være et målt 1RM.
+- **Legenden har hele tiden lovet det rigtige.** Mærket hedder `Lifted PR`. Et estimat er ikke løftet.
+  Instruksen bringer adfærden i overensstemmelse med den etiket der allerede står på skærmen — samme
+  slags modsigelse som R5 selv handlede om, ét lag dybere.
+- **Konsekvens, målt på ejerens egne data 2026-08-13:** ingen af de løft der blev åbnet under runde 4
+  har et sæt på én rep. Bench Press' tre nyeste topsæt er `125 x 5`, `135 x 3`, `125 x 5` over
+  99 sessioner; Hip Abduction køres på 11 og 13 reps; Crunches på 12 og 14. **Den stiplede linje vil
+  derfor forsvinde fra hvert eneste løft der er set indtil nu.** Det er ikke et argument imod
+  instruksen — det er prisen, og den skal være set før implementeringen, ikke opdaget bagefter.
+- **Konsekvens for R6:** punkt 3 (`getActualPR == null` → fallback til kurvens maksimum) er
+  **overhalet**. Den fallback er præcis det R7 fjerner, så tilstanden er ikke længere værd at
+  fotografere. Punkt 3 lukkes som SUPERSEDED BY #R7 frem for at stå åben i endnu en runde.
+- **Følgespørgsmålet, stillet og besvaret samme dag:** Underteksten "x kg from PR · y kg" henter sine
+  tal fra samme estimat som linjen. Tre veje blev forelagt — ingen undertekst; tungeste løftede vægt
+  ("Best lifted · 135 kg × 3"); eller estimatet beholdt med etiket ("Est. best · 163.7 kg").
+  **Ejeren valgte: ingen undertekst.** Er der intet målt 1RM, er der ingen PR at være "x kg fra".
+  Fravalgt: begge de to andre, som hver især havde beholdt et referencepunkt på kortet.
+- **Konsekvens, accepteret:** Strength-kortet står uden referencepunkt på de løft der ingen single
+  har. Kurven og EMA-trenden bærer kortet alene.
+- **Rettelse til denne posts egen konsekvensvurdering.** Den sagde først at linjen ville forsvinde
+  fra HVERT løft, fordi Bench Press' tre synlige fliser var `125 x 5`, `135 x 3`, `125 x 5`. Målt på
+  enheden efter implementering holder det ikke: `getMeasuredSingle` har intet vindue, og Bench Press
+  har et målt single på **150 kg** længere tilbage. Bænk beholder sin linje — den flyttede fra
+  estimatet 163,7 til 150,0. Hip Abduction og Lat Pulldown mister deres.
+  Prisen er altså mindre end forudsagt, og forudsigelsen var bygget på det synlige udsnit frem for
+  på det funktionen læser.
+- **Status:** `[EJER-BESLUTTET]` — alle tre led. Specen står i handoff v5 under R7 med seks
+  acceptkriterier.
+
+---
+
+## [2026-08-13] - Ejerbeslutning efter R7: `analytics` (#getActualPR)
+
+- **Konflikt:** R7 tog `getActualPR`'s sidste produktionskalder. Repoets egen norm er at død kode
+  ryger ud med det den tilhørte (`SESSION_LIST_LIMIT`, `SessionRowHeight`). Imod det står, at
+  funktionens ni tests er den eneste vagt mod at R2's ubundne fallback kommer tilbage — én af dem
+  er skrevet præcis som den fælde.
+- **Ejerens valg: BEHOLD.** Fravalgt: at slette funktionen med sine tests og lade beslutningen leve
+  i git-historikken.
+- **Konsekvens, accepteret:** en funktion uden kalder står i repoet og kan blive fjernet i god tro
+  af en senere oprydning.
+- **Hvordan den risiko er dækket:** begrundelsen er skrevet i KotlinDoc'en på `getMeasuredSingle`,
+  som peger direkte på `getActualPR` og på testene. En oprydning læser koden, ikke handoffen — så
+  noten skal stå der hvor sletningen ville blive foretaget. Handoffen alene ville ikke have holdt.

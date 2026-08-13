@@ -75,7 +75,9 @@ object OneRmTrendCalculator {
         points: List<Session1RMPoint>,
         startDate: LocalDate,
         periodWeeks: Int,
-        actualPR: Double? = null,
+        // R7: a MEASURED single, never an estimate. Named for what it must be, because the whole
+        // defect was that an estimate could arrive here and be drawn as `Lifted PR`.
+        measuredSingle: Double? = null,
         today: LocalDate = LocalDate.now()
     ): OneRmTrend {
         val isYearly = periodWeeks >= 52
@@ -173,25 +175,20 @@ object OneRmTrendCalculator {
             }
             .sortedByDescending { it.date }
 
-        // R5: the LARGER of the two, not `actualPR ?: plotted max`. The rep ceiling applies to only
-        // one side of this comparison — `getActualPR` takes a measured single or a 2..12-rep set,
-        // while the scatter plots every session's best regardless of reps — so for a lift trained
-        // above twelve the curve can climb past a PR that is not allowed to follow it. Hip
-        // Abduction did: 82.5 x 13 plots at 135.1 while the PR could reach only 123.8, which made
-        // `gap = pr - latest` negative and `atPr` (gap <= 0.05) true. The card read "At PR" with
-        // the dot sitting visibly above the dashed line — two claims that cannot both hold.
+        // R7: the line is the caller's measured single or nothing. No max with the scatter, no
+        // fallback to the plotted peak — both of those are estimates, and the legend calls this
+        // line `Lifted PR`.
         //
-        // Taking the max means the line is "the highest thing on this chart", which is true of
-        // what the chart draws, and `gap` can no longer go negative. The owner accepted the price
-        // on 2026-08-13: for such a lift this number and the one on Recent PRs are different, each
-        // correct inside its own card. The rejected alternative was extra prose on a card that
-        // already carries three lines.
+        // This replaces R5, which made the line `max(measured, plotted max)` so the dot could not
+        // sit above it. R5 answered "what do we do when the dot is above the line"; the owner then
+        // answered the question underneath it — what the line is allowed to be at all — and a line
+        // that follows the curve cannot also be a measured 1RM. R5's own case, Hip Abduction's
+        // 82.5 x 13 plotting at 135.1, now draws no line, because no single was ever performed.
         //
-        // The fallback for a null PR is unchanged and is now just the degenerate case of the same
-        // rule.
-        val effectivePR = listOfNotNull(actualPR, scatterY.maxOrNull()?.toDouble())
-            .maxOrNull()
-            ?.takeIf { it > 0.0 }
+        // The dot CAN once more sit above the line: a lifter whose estimate has passed their last
+        // measured single. That is a true statement about their training, not the contradiction
+        // R5 fixed — the card's text says so rather than claiming "At PR". See AnalyticsScreen.
+        val effectivePR = measuredSingle?.takeIf { it > 0.0 }
         return OneRmTrend(
             scatterX = scatterX,
             scatterY = scatterY,

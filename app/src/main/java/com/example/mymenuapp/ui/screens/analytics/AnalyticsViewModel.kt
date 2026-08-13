@@ -390,7 +390,10 @@ class AnalyticsViewModel @Inject constructor(
                 // 26 extra weeks of history feed the calculator's EMA warm-up; they are not
                 // plotted. See OneRmTrendCalculator.
                 val totalWeeks = sel.period.weeks + 26
-                val actualPR = analyticsRepository.getActualPR(sel.exerciseId)
+                // R7: the measured single, not getActualPR. The dashed line states a 1RM max or it
+                // is not drawn. This was getActualPR's last production caller — see R7's dead-code
+                // note in the handoff before deleting it; its tests are R2's only guard.
+                val measuredSingle = analyticsRepository.getMeasuredSingle(sel.exerciseId)
 
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, totalWeeks)
                     .map { points ->
@@ -398,7 +401,7 @@ class AnalyticsViewModel @Inject constructor(
                             points = points,
                             startDate = sel.startDate,
                             periodWeeks = sel.period.weeks,
-                            actualPR = actualPR
+                            measuredSingle = measuredSingle
                         )
                     }.flowOn(defaultDispatcher)
             }.onEach { plotData ->

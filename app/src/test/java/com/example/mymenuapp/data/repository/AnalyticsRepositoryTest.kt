@@ -324,6 +324,52 @@ class AnalyticsRepositoryTest {
         assertNull(repository.getActualPR(1L))
     }
 
+    // ── getMeasuredSingle ───────────────────────────────────────────
+    // R7. The Strength card's dashed line is drawn from this and nothing else: it states a 1RM
+    // max or it is not drawn. `getActualPR` above may still estimate, because Recent PRs asks
+    // "what is this lift's best, however it was reached" — a different question.
+
+    @Test
+    fun `the measured single is the heaviest one-rep set`() = runTest {
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 140.0, rpe = 8f, maxE1RM = 0.0),
+            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 150.0, rpe = 10f, maxE1RM = 0.0)
+        )
+
+        assertEquals(150.0, repository.getMeasuredSingle(1L)!!, 0.0)
+    }
+
+    @Test
+    fun `a lift never taken to a single has no measured single, however heavy its sets`() = runTest {
+        // Verified on the owner's device 2026-08-13: Hip Abduction and Lat Pulldown are in exactly
+        // this state and draw no line, while Bench Press does have a single at 150 kg and keeps
+        // one. getActualPR would estimate a PR from these rows; the dashed line must not.
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+            AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 135.0, rpe = 8.5f, maxE1RM = 0.0),
+            AnalyticsDao.RepMaxCandidate(reps = 5, maxWeight = 125.0, rpe = 8.5f, maxE1RM = 0.0)
+        )
+
+        assertNull(repository.getMeasuredSingle(1L))
+        // Same rows, other question: the estimating path still answers.
+        assertTrue(repository.getActualPR(1L)!! > 0.0)
+    }
+
+    @Test
+    fun `a one-rep row logged without a weight is not a measured single`() = runTest {
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 0.0, rpe = null, maxE1RM = 0.0)
+        )
+
+        assertNull(repository.getMeasuredSingle(1L))
+    }
+
+    @Test
+    fun `no candidates at all means no measured single`() = runTest {
+        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns emptyList()
+
+        assertNull(repository.getMeasuredSingle(1L))
+    }
+
     // ── detectStagnation ────────────────────────────────────────────
     // Now driven by daily top sets with e1RM recomputed from weight/reps/rpe — the same basis
     // as the strength chart and Form Gap — rather than by an AVG over the stored column.
