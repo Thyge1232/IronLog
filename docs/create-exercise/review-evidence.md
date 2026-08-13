@@ -9,12 +9,12 @@ en runde der lukker med CANNOT VERIFY er ikke lukket.
 
 | Fil | Tilstand |
 | --- | --- |
-| `screenshots/create-exercise-top-lys-foer.jpg` | Lyst tema, toppen: Name (tom), Primary Muscle (Shoulders valgt), Secondary Muscles udfoldet (Biceps valgt) |
-| `screenshots/create-exercise-advanced-lys-foer.jpg` | Lyst tema, bunden: Equipment (Cable valgt), Brand & Increment udfoldet (Gym80, 2,5 kg), SAVE-bar |
-| `screenshots/create-exercise-brandsheet-lys-foer.jpg` | Lyst tema, brand-arket åbent over scrimmet side |
-| `screenshots/create-exercise-top-moerk-foer.jpg` | Mørkt tema, toppen: samme primærmuskel som lys, men Hamstrings valgt som sekundær |
-| `screenshots/create-exercise-advanced-moerk-foer.jpg` | Mørkt tema, bunden: Equipment (Dumbbell valgt), Brand & Increment udfoldet (Gym80, 2 kg) |
-| `screenshots/create-exercise-brandsheet-moerk-foer.jpg` | Mørkt tema, brand-arket åbent |
+| `screenshots/create-exercise-top-lys-foer.png` | Lyst tema, toppen: Name (tom), Primary Muscle (Shoulders valgt), Secondary Muscles udfoldet (Biceps valgt) |
+| `screenshots/create-exercise-advanced-lys-foer.png` | Lyst tema, bunden: Equipment (Cable valgt), Brand & Increment udfoldet (Gym80, 2,5 kg), SAVE-bar |
+| `screenshots/create-exercise-brandsheet-lys-foer.png` | Lyst tema, brand-arket åbent over scrimmet side |
+| `screenshots/create-exercise-top-moerk-foer.png` | Mørkt tema, toppen: samme primærmuskel som lys, men Hamstrings valgt som sekundær |
+| `screenshots/create-exercise-advanced-moerk-foer.png` | Mørkt tema, bunden: Equipment (Dumbbell valgt), Brand & Increment udfoldet (Gym80, 2 kg) |
+| `screenshots/create-exercise-brandsheet-moerk-foer.png` | Mørkt tema, brand-arket åbent |
 
 **Ingen UI-dump i runde 1.** Telefonen måtte ikke bruges. Al geometri er målt i pixels på
 billederne ovenfor og mod tokens i `Theme.kt` / M3 1.4.0-kilden.

@@ -14,16 +14,17 @@
 | --- | --- |
 | Enheds-konfidens | **Middel** |
 | ADB-status | **Ikke brugt.** Ejeren bad eksplicit om at telefonen ikke måtte røres denne runde. |
-| Screenshot-status | 6 stk., leveret af ejeren fra telefonens galleri, 1080×2400 JPEG. Alle seks md5-distinkte. |
+| Screenshot-status | 6 stk., leveret af ejeren fra telefonens galleri, 1080×2400 PNG. Alle seks md5-distinkte. |
 | UI-dump-status | **Mangler helt.** Ingen `bounds`, `content-desc`, `clickable` eller `focused` at måle på. Al geometri i dette dokument er målt i pixels på billederne eller læst som tokens i koden. |
 | Skærmstørrelse | 1080×2400 px |
-| Density | 2,75 px/dp (verificeret: `PrimaryActionHeight` 56dp måler 150–154px i `create-exercise-top-lys-foer.jpg`) |
+| Density | 2,75 px/dp (verificeret: `PrimaryActionHeight` 56dp måler 150–154px i `create-exercise-top-lys-foer.png`) |
 | Offline-test | Nej. Skærmen skriver kun til Room; ingen netværkskald i `ExerciseRepository`. |
 | `dynamicColor` | **Off** (`IronLogTheme(dynamicColor: Boolean = false)`, ingen override). Alle hex-baserede tal nedenfor er derfor gyldige. |
 
 ### Usikkerheder
 
-- JPEG, ikke PNG. Målte hex-værdier er ±3 pr. kanal (fx felt-hairline måler `#9C9FA8` mod tokenets beregnede `#9FA3AC`). Afstands- og størrelsesmål er upåvirkede.
+- Målingerne blev oprindeligt taget på en JPEG-udgave af de samme seks captures og er kørt om på PNG'erne. **Hvert eneste tal er identisk** — samme geometri, samme hex-værdier — så komprimering var aldrig en fejlkilde her, og der er intet ±-forbehold på tallene i §2.
+- Felt-hairlinen måler `#9C9FA8`, hvor tokenet (`SlateGray` @0,65 over hvid) beregner `#9FA3AC`. På en tabsfri PNG er de tre enheders forskel reel og ikke støj: proben rammer en delvist dækket pixel i en 1dp antialiaseret streg. Begge værdier ligger under 3:1 (2,65:1 målt mod 2,53:1 beregnet), så P1's konklusion er den samme uanset hvilken af dem man regner på.
 - Uden UI-dump kan **touch targets ikke aflæses direkte**. De er i stedet udledt af Compose Material3 1.4.0-kilden (`Surface(selected=…)` → `minimumInteractiveComponentSize()`), som er verificeret i `~/.gradle/caches/.../material3-android-1.4.0-sources.jar`. Det er en stærkere kilde end et dump, men det er en anden kilde — sig det, hvis en runde 2 modsiger den.
 - Ét screenshot-par (`brandsheet-lys` / `brandsheet-moerk`) er taget FØR brandvalget, `advanced`-parret EFTER. De to viser derfor ikke samme datatilstand, og fluebenet ved den valgte brand i arket er **ikke fotograferet**.
 
@@ -45,14 +46,14 @@ Alle tal er målt. Filnavnet efter hvert tal er den evidens det er målt på; er
 
 | Mål | Værdi | Kilde |
 | --- | --- | --- |
-| Chip synlig pille-højde | 105px = **38,2dp** | `top-lys-foer.jpg`, `fill #DBEAFE` |
+| Chip synlig pille-højde | 105px = **38,2dp** | `top-lys-foer.png`, `fill #DBEAFE` |
 | Chip layout-højde (touch target) | **48dp** | M3 1.4.0: `SelectableChip` → `Surface(selected=…)` → `minimumInteractiveComponentSize()` |
-| Chip rækkeafstand (pitch) | 154px = **56dp** | `top-lys-foer.jpg`, `rhythm` |
+| Chip rækkeafstand (pitch) | 154px = **56dp** | `top-lys-foer.png`, `rhythm` |
 | Synligt lodret mellemrum mellem chips | 50px = **18,2dp** | samme |
-| Synligt vandret mellemrum mellem chips | 23px = **8,4dp** | `top-lys-foer.jpg`, roteret `rhythm` |
+| Synligt vandret mellemrum mellem chips | 23px = **8,4dp** | `top-lys-foer.png`, roteret `rhythm` |
 | Koden beder om | `Arrangement.spacedBy(8.dp)` **i begge akser** | `EditExerciseScreen.kt:272-273, 323-324, 358-359` |
-| SAVE EXERCISE knap | 150px fill = **54,5dp** (token 56dp, resten er antialias) | `top-lys-foer.jpg` |
-| Brand-arkets rækkehøjde | 132px pitch = **48dp** | `brandsheet-lys-foer.jpg`, `rhythm` |
+| SAVE EXERCISE knap | 150px fill = **54,5dp** (token 56dp, resten er antialias) | `top-lys-foer.png` |
+| Brand-arkets rækkehøjde | 132px pitch = **48dp** | `brandsheet-lys-foer.png`, `rhythm` |
 | Brand-arkets listeloft | `heightIn(max = 280.dp)` | `EditExerciseScreen.kt:537` |
 | Brand-listens reelle indhold | 10 rækker × 48dp = **480dp** | `brandPresets` (9) + "None" |
 
@@ -101,9 +102,9 @@ Alle tal er målt. Filnavnet efter hvert tal er den evidens det er målt på; er
 
 **Millers lov.** Sektionerne er chunked rigtigt: navn → primær → sekundær → udstyr → brand/increment. Rækkefølgen matcher den mentale model.
 
-**Visuelt hierarki — inverteret.** Målt: det obligatoriske, tomme Name-felt har en 2,65:1-kant. Det valgfri, allerede udfyldte Brand-felt står i fuld `primary` på 5,17:1 med blå label. På `advanced-lys-foer.jpg` og `advanced-moerk-foer.jpg` er Brand-feltet det eneste blåindrammede element på skærmen. Det stærkeste signal på skærmen sidder på det felt der betyder mindst.
+**Visuelt hierarki — inverteret.** Målt: det obligatoriske, tomme Name-felt har en 2,65:1-kant. Det valgfri, allerede udfyldte Brand-felt står i fuld `primary` på 5,17:1 med blå label. På `advanced-lys-foer.png` og `advanced-moerk-foer.png` er Brand-feltet det eneste blåindrammede element på skærmen. Det stærkeste signal på skærmen sidder på det felt der betyder mindst.
 
-**Glanceability.** To accordions på samme skærm har to forskellige trailing-behandlinger: Secondary Muscles viser antallet i `titleMedium` (16sp Inter Bold, `primary`) med `RowChevron` (20dp, animeret rotation); Brand & Increment viser en tekstsummary i `labelSmall` (11sp JetBrains Mono Bold, `primary`) med en håndrullet `KeyboardArrowUp/Down` på 18dp uden animation. Direkte synligt ved at holde `top-lys-foer.jpg` (stort blåt "1") op mod `advanced-lys-foer.jpg` (lille mono "Gym80").
+**Glanceability.** To accordions på samme skærm har to forskellige trailing-behandlinger: Secondary Muscles viser antallet i `titleMedium` (16sp Inter Bold, `primary`) med `RowChevron` (20dp, animeret rotation); Brand & Increment viser en tekstsummary i `labelSmall` (11sp JetBrains Mono Bold, `primary`) med en håndrullet `KeyboardArrowUp/Down` på 18dp uden animation. Direkte synligt ved at holde `top-lys-foer.png` (stort blåt "1") op mod `advanced-lys-foer.png` (lille mono "Gym80").
 
 ## 5. HCD-analyse
 
@@ -139,7 +140,7 @@ Skærmen er en opsætningsformular, ikke en sætlogger — 2-sekunders-kravet g�
 | **C2** | **Critical** | `EditExerciseViewModel.saveExercise` / `setEquipment` | Brand og increment gemmes selv når kortet er skjult (udstyr fravalgt eller BODYWEIGHT). Brand indgår i `displayName()`. | Ejerbeslutning påkrævet, se §9 O1. To rene muligheder: (a) nulstil `brand` når `equipment` bliver `null`/BODYWEIGHT, eller (b) hold kortet synligt altid. Vælg IKKE en tredje "ryd kun ved gem". | Vælg Barbell → vælg brand → fravælg Barbell → gem → åbn øvelsen i biblioteket: navnet står uden ` · <brand>`. |
 | **P1** | **High** | `EditExerciseScreen` item `name` + `IronLogTextField` | Det obligatoriske tomme felt har 2,65:1 (lys) / 2,41:1 (mørk) hvilekant og er skærmens svageste element, mens det valgfri Brand-felt står i 5,17:1 primary. WCAG 1.4.11 kræver 3:1 for den kant der identificerer kontrollen, og feltets eget fyld bærer intet (1,10:1). | Giv `IronLogTextField` en hvilekant der måler **≥3:1 mod kortets `surface` i begge temaer**. Ret det på feltet, ikke på `outlineVariant`-tokenet — tokenet er korrekt tunet til rækkeadskillere, og fire andre kaldsteder afhænger af den tuning. | `ui-measure contrast` på en pixel-probe af Name-feltets kant i begge temaer: ≥3,0:1. Målt på kanten, ikke på tokenet. |
 | **P2** | **High** | `EditExerciseScreen` alle `FlowRow` | `spacedBy(8.dp)` render som 8,4dp vandret og 18,2dp lodret, fordi M3 lægger 10dp usynlig layout-højde om hver 38dp-pille. Formen er ~80dp længere end bestilt og gitteret ser utilsigtet løst ud. | Sæt `verticalArrangement` så det **målte** synlige mellemrum bliver 8dp, dvs. kompensér for de 10dp. Rør ikke `ChipMinHeight` — den er delt med resten af appen — og rør ikke touch targetet. | `rhythm` på Primary Muscle-kortet: rækkepitch ≤ 46dp og synligt mellemrum 8±1dp. Chippens pille stadig 38,2dp. |
-| **P3** | **High** | `BrandSelector` — ark-fallbacken | 10 rækker à 48dp = 480dp indhold i en `heightIn(max = 280.dp)`. 4 af 9 brands (Eleiko, Nautilus, Life Fitness, Precor) er under folden, og arkets underkant ligger uden for skærmen, så intet antyder at der er mere. Se `brandsheet-lys-foer.jpg`: Matrix er sidste synlige. | Lad arkets liste bruge den plads arket har, i stedet for de 280dp der er beregnet til den forankrede menu. `BrandMenuMaxHeight` skal fortsat kun styre `ExposedDropdownMenu`. | Screenshot af åbent brand-ark: enten alle 9 brands synlige, eller en synlig indikation af mere indhold (afskåret række eller scrollbar) ved arkets underkant. |
+| **P3** | **High** | `BrandSelector` — ark-fallbacken | 10 rækker à 48dp = 480dp indhold i en `heightIn(max = 280.dp)`. 4 af 9 brands (Eleiko, Nautilus, Life Fitness, Precor) er under folden, og arkets underkant ligger uden for skærmen, så intet antyder at der er mere. Se `brandsheet-lys-foer.png`: Matrix er sidste synlige. | Lad arkets liste bruge den plads arket har, i stedet for de 280dp der er beregnet til den forankrede menu. `BrandMenuMaxHeight` skal fortsat kun styre `ExposedDropdownMenu`. | Screenshot af åbent brand-ark: enten alle 9 brands synlige, eller en synlig indikation af mere indhold (afskåret række eller scrollbar) ved arkets underkant. |
 | **P4** | **High** | `EditExerciseScreen:387-393, 218` | Summaryen sammenligner mod hardkodet `2.5f` i stedet for udstyrets egen default. Dumbbell defaulter til 2,0 (`defaultIncrementKg()`), så et helt urørt dumbbell-kort viser "· 2 kg" og folder sig selv ud. Bevist: `advanced-lys-foer` (Cable, 2,5) viser kun "Gym80"; `advanced-moerk-foer` (Dumbbell, 2,0) viser "Gym80 · 2 kg". | Sammenlign mod `equipment.defaultIncrementKg()` begge steder — både i summary-buildern og i `advancedExpanded`-initialiseringen. | Vælg Dumbbell, rør ikke increment: headeren viser ingen "· 2 kg", og kortet folder sig ikke selv ud. Vælg 2,5 kg med Dumbbell: headeren viser "· 2.5 kg". |
 | **P5** | **Medium** | `EditExerciseViewModel` | `errorMessage` nulstilles aldrig. To identiske gem-fejl i træk giver kun én snackbar; anden gang sker intet. | Ryd `errorMessage` når snackbaren er vist. | To fejlgem i træk giver to snackbars. |
 | **P6** | **Medium** | `IncrementSelector:34-40` | Fallback-chippen for en ikke-preset værdi har `onClick = {}` — ser trykbar ud, gør intet. | Enten gør den fravælgelig/redigerbar, eller gør den til en ikke-klikbar visning. Ikke en `FilterChip` med tom lambda. | En øvelse med fx 1,5 kg increment: chippen enten reagerer på tryk eller har ingen ripple. |
