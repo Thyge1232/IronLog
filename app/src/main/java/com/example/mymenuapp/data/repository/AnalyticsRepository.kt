@@ -814,9 +814,11 @@ class AnalyticsRepository @Inject constructor(
      * gets no line at all. Two questions — "what is a measured 1RM" and "what is this lift's best,
      * however it was reached" — were one function, and the line answered the wrong one.
      *
-     * Splitting them left [getActualPR] with no production caller. It is kept deliberately: its
-     * tests are the only guard that R2's unbounded fallback does not come back, and deleting a
-     * function is the wrong way to retire a decision. Flagged for the owner in handoff v5.
+     * Splitting them left [getActualPR] with no production caller. **The owner decided on
+     * 2026-08-13 to keep it**, against this repo's usual habit of deleting dead code with the thing
+     * it belonged to: its nine tests are the only guard that R2's unbounded fallback stays gone,
+     * and one of them is written as exactly that trap. If you are here to remove an unused
+     * function, that is the reason not to — read `AnalyticsRepositoryTest` before deciding again.
      */
     suspend fun getMeasuredSingle(exerciseId: Long): Double? = withContext(ioDispatcher) {
         heaviestSingle(analyticsDao.getRepMaxCandidates(exerciseId))

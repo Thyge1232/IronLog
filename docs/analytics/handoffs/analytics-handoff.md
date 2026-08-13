@@ -106,9 +106,10 @@ IKKE slettet, og det er en beslutning ejeren skal kende frem for at opdage:
   netop som en fælde — "if anyone reinstates the fallback, this test fails".
 - Repoets egen norm er at død kode ryger ud med det den tilhørte (`SESSION_LIST_LIMIT`,
   `SessionRowHeight`). Den norm trækker mod at slette; vagten trækker mod at beholde.
-- **Åbent spørgsmål til ejeren:** slettes `getActualPR` med sine tests, eller beholdes den til den
-  næste skærm der skal spørge "hvad er dette løfts bedste, uanset hvordan det blev nået"? Ikke
-  besvaret, ikke afgjort på egen hånd.
+- **Afgjort af ejeren 2026-08-13: BEHOLDES.** Vagten vejer tungere end normen mod død kode. Prisen
+  er kendt og accepteret: en funktion uden kalder, som en fremtidig oprydning kan finde og fjerne i
+  god tro. Derfor står begrundelsen i KotlinDoc'en på funktionen selv — det er der en oprydning
+  kigger, ikke i en handoff.
 
 **Hvad R7 gør ved R6 punkt 3.** Punktet skulle fotografere `getActualPR == null` og dens fallback
 til kurvens maksimum. Den fallback er præcis det AC2 fjerner. Punktet lukkes som
@@ -184,7 +185,7 @@ uændret med linje.
 | R7 | **LUKKET PÅ SKÆRM** | Major | Linjen er nu et målt single eller intet | Ingen. AC1–AC5 set på enheden |
 | R8 | **LUKKET PÅ SKÆRM** | Major | x-aksens labels afhang af seriernes GCD | Ingen |
 | R7's "Est. above PR" | ÅBEN | Minor | Ny tredje undertekst-tilstand, `[AUTO-BESLUTTET]` | Ejer-review. Uopnåelig i nuværende data — kræver at estimatet passerer et målt single |
-| `getActualPR` | ÅBEN | Minor | Uden produktionskalder efter R7 | Ejeren afgør: slet med tests, eller behold som vagt |
+| `getActualPR` | **LUKKET** | Minor | Uden produktionskalder efter R7 | Ejeren valgte: behold som vagt mod R2's fallback |
 | Q5 | **LUKKET** | Minor | Striben ved 99 fliser scroller, sidegesten fanges ikke | Ingen |
 | A1 | LUKKET, nyt spor | — | 3–7 %-tilstanden set på 1-års-perioden | Reviewer, hvis A1 nogensinde genåbnes |
 | R6 | LUKKET | — | Pkt 1, 2 og 4 set; pkt 3 superseded af R7 | Ingen |

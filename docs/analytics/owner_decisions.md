@@ -154,4 +154,20 @@ Valg truffet af `ui-builder` som ikke entydigt fulgte af handoffen. Alle kræver
   Prisen er altså mindre end forudsagt, og forudsigelsen var bygget på det synlige udsnit frem for
   på det funktionen læser.
 - **Status:** `[EJER-BESLUTTET]` — alle tre led. Specen står i handoff v5 under R7 med seks
-  acceptkriterier. Ingen kode skrevet endnu; R7 kræver builder-PLAN og godkendelse først.
+  acceptkriterier.
+
+---
+
+## [2026-08-13] - Ejerbeslutning efter R7: `analytics` (#getActualPR)
+
+- **Konflikt:** R7 tog `getActualPR`'s sidste produktionskalder. Repoets egen norm er at død kode
+  ryger ud med det den tilhørte (`SESSION_LIST_LIMIT`, `SessionRowHeight`). Imod det står, at
+  funktionens ni tests er den eneste vagt mod at R2's ubundne fallback kommer tilbage — én af dem
+  er skrevet præcis som den fælde.
+- **Ejerens valg: BEHOLD.** Fravalgt: at slette funktionen med sine tests og lade beslutningen leve
+  i git-historikken.
+- **Konsekvens, accepteret:** en funktion uden kalder står i repoet og kan blive fjernet i god tro
+  af en senere oprydning.
+- **Hvordan den risiko er dækket:** begrundelsen er skrevet i KotlinDoc'en på `getMeasuredSingle`,
+  som peger direkte på `getActualPR` og på testene. En oprydning læser koden, ikke handoffen — så
+  noten skal stå der hvor sletningen ville blive foretaget. Handoffen alene ville ikke have holdt.
