@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,9 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Close
@@ -222,7 +224,7 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TemplatePickerBottomSheet(
     programsWithDays: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
@@ -234,12 +236,16 @@ fun TemplatePickerBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        // S1: header and destination date sit OUTSIDE the scrolling list, and the programme name
+        // is a sticky header. They were all inside one `verticalScroll`, so scrolling to the
+        // fourth programme left "Day B"/"Day C" on screen with nothing saying which programme they
+        // belonged to — and day names are not unique across programmes ("Push" and "Legs" each
+        // appear under three). Picking wrong writes a whole training day onto a date.
+        // CopyHistoryBottomSheet already solved this with stickyHeader; this matches it.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 32.dp)
         ) {
             // N2 header-X + N3-tpl destination subtitle.
             Row(
@@ -270,53 +276,66 @@ fun TemplatePickerBottomSheet(
             } else {
                 Spacer(Modifier.height(16.dp))
             }
-            programsWithDays.forEach { (program, days) ->
-                if (days.isEmpty()) return@forEach
-                Text(
-                    text = program.name.uppercase(Locale.ENGLISH),
-                    style = MaterialTheme.typography.labelSmall,
-                    // P15 residue (fifth): a section kicker on primary rather than TextBlue.
-                    color = TextBlue,
-                    fontWeight = FontWeight.Bold,
-                    // P34: a user-named programme used as a section header, uncapped.
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
-                )
-                days.forEach { day ->
-                    Surface(
-                        onClick = { onSelect(day); onDismiss() },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = SetRowHeight).padding(vertical = 2.dp),
-
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+            LazyColumn(modifier = Modifier.padding(bottom = 32.dp)) {
+                programsWithDays.forEach { (program, days) ->
+                    if (days.isEmpty()) return@forEach
+                    stickyHeader(key = program.name) {
+                        // Opaque, or the rows scroll through the pinned kicker. The sheet's own
+                        // colour, so it looks unchanged while standing still.
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = day.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = "Import training day",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                                text = program.name.uppercase(Locale.ENGLISH),
+                                style = MaterialTheme.typography.labelSmall,
+                                // P15 residue (fifth): a section kicker on primary rather than TextBlue.
+                                color = TextBlue,
+                                fontWeight = FontWeight.Bold,
+                                // P34: a user-named programme used as a section header, uncapped.
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
                             )
                         }
                     }
+                    items(days) { day ->
+                        Surface(
+                            onClick = { onSelect(day); onDismiss() },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = SetRowHeight).padding(vertical = 2.dp),
+
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = day.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                    contentDescription = "Import training day",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
                 }
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
             }
         }
     }
