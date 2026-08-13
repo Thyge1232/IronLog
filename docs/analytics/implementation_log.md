@@ -2,6 +2,30 @@
 
 ---
 
+## [2026-08-13] - VERIFICERET på enheden: `analytics` (#R1, #Q1)
+
+Bygget og installeret fra et **rent worktree** på `078e84a`, ikke fra arbejdstræet: den anden
+agent havde ti kildefiler i gang, heriblandt `Theme.kt` og numpad'en, og en build herfra ville
+have lagt deres halvfærdige arbejde på ejerens telefon. Appen på enheden er præcis den commit.
+
+**R1: PASS.** Sessions-striben for Hip Abduction leder nu med `82.5 x 13 @8.0 · e1RM 135.1` —
+sessionen fra 11. august, som slet ikke fandtes på skærmen før. Derefter `80 x 10 · 115.2`
+(3. aug) og `75 x 10 · 108.0` (26. juli). Før rettelsen var de tre fliser 3. aug / 26. juli /
+18. juli. Den tabte session er tilbage, og rækkefølgen bekræfter at det er den nyeste dag der
+kom med — ikke en tilfældig ekstra.
+
+- **Evidens:** `screenshots/analytics-r1-efter-fase5.png`, `dump-r1-efter.xml`
+
+**Q1: lukket af ejeren.** Jeg nåede ikke at fotografere "At PR"-tilstanden — den burde være nåelig
+nu, fordi latest og PR begge er 135,07 for netop dette løft, hvilket er en konsekvens af R1 — men
+enheden blev taget i brug midt i kontrollen. Ejeren har efterfølgende erklæret Q1 done.
+Kontrastmålingen står uændret: 3,30:1 → 7,13:1 i lyst tema, 5,28:1 → 9,99:1 i mørkt.
+
+**Ikke fanget, og det skal siges:** den capture jeg tog i det øjeblik viste ejerens launcher og
+ikke appen. Den er slettet frem for at ligge i evidensmappen under et navn der lover noget andet.
+
+---
+
 ## [2026-08-13] - Runde 3: `analytics` (#R1, #Q1, #Q2)
 
 ### R1 — vinduets længde blev udledt to steder, og de var uenige
