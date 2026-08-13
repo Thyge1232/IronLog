@@ -5,6 +5,23 @@ tilbage, og prisen står ved hver enkelt.
 
 ---
 
+## Spurgt og besvaret 2026-08-13 — ikke mine
+
+Til protokols, så en senere runde ikke tror de var mine at tage:
+
+| ID | Spurgt | Ejerens svar |
+| --- | --- | --- |
+| PSM-07 | Skal KPI-tallene have flugten i stedet for labels? | **Tallene skal flugte.** LX26's jævne slækfordeling amenderet |
+| PSM-09 | "RPE Match" efter flertallet, alle fire i versaler, eller lad stå? | **"RPE Match"** — den ene retter sig efter de tre |
+| PSM-10 | Sig valgfriheden én gang for arket, kun på feltet, eller lad stå? | **Én gang for hele arket** |
+
+**Åbent efter PSM-07:** den nederste fliserække kommer ikke i flugt af rettelsen — den går
+målt fra 12,7dp til afledt ~20dp, fordi RPE-flisen har en statusrække over sit tal som
+Block PRs ikke har. At lukke den kræver at "On plan" flytter ned under tallet, hvilket vender
+dom-før-evidens. Spørgsmålet er ikke stillet, og rettelsen ikke lavet.
+
+---
+
 ## PSM-02 — et tryk på en skala kan nu fortrydes
 
 **Truffet af:** builder, runde 1. **Ikke spurgt.**

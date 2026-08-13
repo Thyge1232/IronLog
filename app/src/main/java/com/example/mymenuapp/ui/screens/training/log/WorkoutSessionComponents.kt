@@ -2202,11 +2202,22 @@ private fun KpiBlock(
         modifier = modifier
     )
     {
-        // LX26: fillMaxHeight + the two weighted spacers below split any slack the
-        // IntrinsicSize.Max row forces on the shorter tile evenly around the value
-        // block, instead of piling it all under the caption. The label stays pinned
-        // to the top so sibling tiles' titles align; a tile with no slack is
-        // unaffected (the weights collapse to zero).
+        // PSM-07 (owner's call, 2026-08-13), amending LX26: the slack the IntrinsicSize.Max
+        // row forces on the shorter tile now falls ENTIRELY below the value block, where LX26
+        // split it evenly around it. LX26 aligned the labels and measured 0dp between them —
+        // but the labels are not what gets read in two seconds. Measured on the owner's
+        // capture, the two headline numbers sat 13.8dp apart. With the value block anchored a
+        // fixed distance under the label, both tiles put label + 8dp + value, so the numbers
+        // share a baseline and the labels keep theirs too (they were already pinned).
+        //
+        // The bottom row does NOT come into line, and that is arithmetic, not an oversight:
+        // RpeStatusKpiBlock carries an "On plan" status row ABOVE its value that this tile has
+        // no counterpart for. Measured there: "4" at y 1127-1166, "-0.1" at y 1160-1201, i.e.
+        // 12.7dp apart with the old even split. Anchoring lifts "4" by the half-slack it used
+        // to carry, so that gap widens to roughly the status row plus its 4dp spacer (~20dp,
+        // derived — not measurable without the device). Closing it would mean moving the
+        // status row under the number, which reverses a deliberate verdict-then-evidence
+        // reading order. Left for the owner.
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -2236,8 +2247,10 @@ private fun KpiBlock(
                     maxLines = 1
                 )
             }
+            // PSM-07: no weighted spacer here. This one is the whole finding — it put half the
+            // tile's slack between the label and the number, so the number's position depended
+            // on how much content happened to sit below it.
             Spacer(modifier = Modifier.height(8.dp))
-            Spacer(modifier = Modifier.weight(1f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,
@@ -2407,6 +2420,19 @@ fun PostWorkoutSurveyDialog(
                 text = "Feeds recovery trends and RPE suggestions.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            // PSM-10 (owner's call): the sheet never said any of this could be skipped. The
+            // word "Optional" existed only as the bodyweight field's placeholder, and M3 shows
+            // a placeholder solely while the field has focus — so in the resting state, which
+            // is where the lifter decides whether to bother, it was not on the screen at all.
+            // Said once for the whole sheet rather than four times, and in the same vocabulary
+            // as the #1 comment above: a blank is a reading that was not taken.
+            Text(
+                text = "All optional — a blank scale is saved as no reading.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp)
             )
             // PSM-05: this is the sheet's only warning, and it covers the one irreversible thing
@@ -2735,7 +2761,11 @@ private fun RpeStatusKpiBlock(
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("RPE MATCH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
+            // PSM-09 (owner's call): "RPE Match", not "RPE MATCH". Four tiles carried two
+            // casing conventions — KpiBlock prints its label verbatim ("Duration", "Volume",
+            // "Block PRs") and this one was the only shouted one, at the same style, weight
+            // and letterSpacing as the other three. The one follows the three.
+            Text("RPE Match", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))

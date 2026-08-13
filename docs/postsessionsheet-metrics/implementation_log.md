@@ -142,10 +142,49 @@ læste den. Kun kommentaren er ændret.
 
 ---
 
-## Ikke bygget — ejerens at afgøre
+---
 
-| ID | Hvorfor det venter |
-| --- | --- |
-| **PSM-07** | KPI-tallene 13,8dp ude af flugt. Rettelsen bytter labels' flugt for tallenes, og labels' flugt er en eksplicit beslutning (LX26) truffet i en tidligere runde med sin egen begrundelse. Det er ikke mit at vende |
-| **PSM-09** | "RPE MATCH" mod "Duration"/"Volume"/"Block PRs". Ét ord, to retninger, og flertallet er ikke nødvendigvis argumentet — versalerne kan være tilsigtede |
-| **PSM-10** | "Optional" er usynlig i hviletilstand. Rettelsen er ny brugervendt tekst, og hvad der skal stå — og om skalaerne skal sige det samme — er ordlyd, ikke en defekt med ét rigtigt svar |
+## De tre sidste — spurgt og besvaret 2026-08-13
+
+Ejeren svarede på alle tre. Bygget bagefter; build og tests igen grønne, **684 tests, 0 fejl**.
+
+### PSM-07 — tallene fik flugten (ejerens valg: "Tallene skal flugte")
+
+LX26's `Spacer(weight(1f))` **over** værdiblokken er fjernet. Slækket falder nu udelukkende
+under den, så begge fliser lægger label + 8dp + tal, og tallene deler grundlinje. Labels
+beholder deres flugt — de var i forvejen pinnet til toppen, så LX26 mister kun den halvdel af
+sin begrundelse der handlede om at fordele slæk jævnt.
+
+**Den nederste række kommer ikke med, og det målte jeg før jeg rettede noget.** Isoleret på
+ejerens billede: `4` står y 1127-1166, `-0.1` står y 1160-1201 — **12,7dp fra hinanden, i
+modsat retning af den øverste række.** Retningen er hele pointen: i øverste række har den høje
+flise (Volume) sit ekstra indhold *under* tallet, i nederste har den høje flise (RPE) en
+statusrække *over* det. Samme regel flytter derfor det korte tals position op i begge rækker —
+hvilket lukker den øverste og åbner den nederste.
+
+Afledt, ikke målt (kan ikke måles uden enheden): nederste række går fra 12,7dp til omtrent
+statusrækken plus dens 4dp-mellemrum, altså ~20dp. Prisen for at lukke 13,8dp over folden er
+~7dp under den.
+
+At lukke den nederste kræver at "On plan" flytter ned under tallet, og det vender en bevidst
+læserækkefølge — dom først, så evidens. **Ikke min at vende. Det er et nyt spørgsmål til dig,
+ikke en del af PSM-07.**
+
+### PSM-09 — "RPE Match" (ejerens valg: flertallet)
+
+`RpeStatusKpiBlock`s hårdkodede "RPE MATCH" → "RPE Match". Samme style, vægt og letterSpacing
+som før; kun versalerne. De tre andre fliser er urørte.
+
+### PSM-10 — sagt én gang for hele arket (ejerens valg)
+
+Ny linje under "Feeds recovery trends and RPE suggestions.":
+
+> All optional — a blank scale is saved as no reading.
+
+`bodySmall` i `onSurfaceVariant`, altså ét trin under beskrivelsen over den, så den læses som
+fodnote og ikke som en fjerde overskrift. Ordlyden låner #1-kommentarens eget sprog: et blankt
+felt er en aflæsning der ikke blev taget, ikke et nul.
+
+Bodyweight-feltets `placeholder = "Optional"` er urørt. Den er nu redundant i den tilstand hvor
+feltet har fokus, men den skader ikke, og at fjerne den ville ikke ændre noget i hviletilstand
+— som var hele fundet.
