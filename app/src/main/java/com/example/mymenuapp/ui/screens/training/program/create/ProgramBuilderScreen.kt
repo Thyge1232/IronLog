@@ -162,6 +162,7 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.RowEmphasis
+import com.example.mymenuapp.ui.components.RowMenuHeader
 import com.example.mymenuapp.ui.components.RowProgressionTag
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
@@ -398,9 +399,16 @@ fun ProgramBuilderScreen(
     }
 
     if (deleteConfirmDayId != null) {
+        // BLD-02: the dialog is the last checkpoint before the day and its exercises are gone, and
+        // it named nothing. The menu that led here closes on the tap, so by this point there was no
+        // trace of WHICH day — in a programme with "Upper 1", "Upper 2" and "Upper 3", three of
+        // which hold six exercises each. Same lookup as the programme list's delete dialog (P-01).
+        val deleteDayName = uiState.days
+            .find { it.id == deleteConfirmDayId }
+            ?.name ?: "this day"
         IronLogConfirmDialog(
             title = "Delete Day?",
-            body = "All exercises in this day will be removed.",
+            body = "This will permanently remove \"$deleteDayName\" and all its exercises.",
             confirmLabel = "DELETE",
             onConfirm = { viewModel.confirmDeleteDay() },
             onDismiss = { viewModel.cancelDeleteDay() }
@@ -534,7 +542,11 @@ fun ProgramBuilderScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
+                    },
+                    // BLD-03: follows the label rather than repeating it, so the saving state is
+                    // announced too — the spinner that replaces the check mark is the only other
+                    // signal, and it has no description of its own.
+                    contentDescription = if (uiState.isSaving) "Saving program" else "Save program"
                 )
             }
         }
@@ -576,7 +588,13 @@ fun ProgramBuilderScreen(
                     //
                     // The create-mode treatment was already right, so both modes use it now.
                     IndustrialSectionCard(
-                        title = "Program Name *",
+                        // BLD-08: the asterisk is gone, and the grid's "1*" keeps it. Two meanings
+                        // for one glyph on one screen, and this was the half that said the less:
+                        // it is the screen's only required field, it sits at the top, and the save
+                        // button already says "Name your program before saving" when it is empty.
+                        // Removing it costs nothing that was not said twice; removing the other
+                        // would have left the progression marker without any glyph at all.
+                        title = "Program Name",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
@@ -1097,6 +1115,9 @@ fun DayHeader(
         onClick = onToggle,
         horizontalPadding = ScreenPadding,
         dragHandleModifier = dragHandleModifier,
+        // BLD-04: the chevron is not the click target — the row is — so its description is the
+        // only thing distinguishing five collapsed days from one another for a screen reader.
+        chevronTargetName = day.name,
         content = {
             Column {
                 RowTitle(text = day.name)
@@ -1148,7 +1169,8 @@ fun DayHeader(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Add,
-                                "Add exercise",
+                                // BLD-04: five identical "Add exercise" in the list, one per day.
+                                "Add exercise to ${day.name}",
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1159,9 +1181,17 @@ fun DayHeader(
                     RowTrailingIconButton(
                         onClick = { showDayMenu = true },
                         icon = Icons.Default.MoreVert,
-                        contentDescription = "More options"
+                        // BLD-04: five of these on one screen, previously all "More options".
+                        contentDescription = "More options for ${day.name}"
                     )
                     DropdownMenu(expanded = showDayMenu, onDismissRequest = { showDayMenu = false }) {
+                        // BLD-02: the menu names the day it belongs to. It holds Delete Day, and
+                        // the menu opens BELOW its row and over the next one — so at the moment of
+                        // choosing, the row that owns it is not necessarily what the eye is on.
+                        // Same primitive and same reasoning as P-01 on the programme list; this
+                        // menu was built from the same parts and never got the fix.
+                        RowMenuHeader(day.name)
+                        HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text("Rename Day") },
                             leadingIcon = {
@@ -1452,7 +1482,8 @@ fun ExerciseGridRow(
                 RowTrailingIconButton(
                     onClick = { showRowMenu = true },
                     icon = Icons.Default.MoreVert,
-                    contentDescription = "More options"
+                    // BLD-04: 29 of these in one programme, all announcing the same two words.
+                    contentDescription = "More options for ${slot.exerciseName}"
                 )
 
                 DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {

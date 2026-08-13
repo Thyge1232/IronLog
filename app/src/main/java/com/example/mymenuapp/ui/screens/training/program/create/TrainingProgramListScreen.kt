@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -319,6 +320,7 @@ fun TrainingProgramListScreen(
                         modifier = Modifier.size(20.dp)
                     )
                 },
+                contentDescription = "Create Program",
                 modifier = Modifier
                     .menuScrim(anyMenuOpen, FloatingActionButtonDefaults.extendedFabShape)
             )
@@ -327,7 +329,28 @@ fun TrainingProgramListScreen(
         if (uiState.isLoading) {
             LoadingArea(modifier = Modifier.fillMaxSize(), label = "Loading programs")
         } else {
-            val (activePrograms, inactivePrograms) = uiState.programs.partition { it.program.isActive }
+            val (activePrograms, unsortedInactive) = uiState.programs.partition { it.program.isActive }
+
+            // LST-05: INACTIVE stod alfabetisk, mens hver række viste sin recency uden at den
+            // betød noget for rækkefølgen. Ejeren valgte senest-trænet-først: de programmer man
+            // reelt skifter mellem, kommer øverst, og de fem der aldrig er kørt holder op med at
+            // ligge foran det man brugte for en måned siden.
+            //
+            // Tre trin, og det midterste er det eneste ejeren tog stilling til. De fem uden
+            // historik skal stadig sorteres på noget indbyrdes; alfabetisk efter dem med historik
+            // er den eneste rækkefølge der er stabil mellem to besøg, og den er skrevet ned i
+            // owner_decisions.md frem for besluttet i stilhed.
+            //
+            // `remember` på listen, ikke på sorteringen alene: comparatoren er billig, men
+            // partition + sortedWith kører ellers ved hver recomposition af skærmen, og listen
+            // rekomponerer hver gang en menu åbnes eller lukkes (openMenuForId).
+            val inactivePrograms = remember(unsortedInactive) {
+                unsortedInactive.sortedWith(
+                    compareBy<ProgramSummary> { it.lastTrainedDate == null }
+                        .thenByDescending { it.lastTrainedDate ?: LocalDate.MIN }
+                        .thenBy { it.program.name }
+                )
+            }
 
             LazyColumn(
                 state = listState,
@@ -696,6 +719,36 @@ fun ProgramRow(
                     // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
                     RowMenuHeader(summary.program.name)
                     HorizontalDivider()
+                    // LST-03: rækkens eget klik åbnede builderen uden at sige det med et ord —
+                    // ingen chevron, intet navn, ingenting. Rækken så ud som en beholder for
+                    // Continue/Activate og ⋮, og menuen tilbød Rename og Delete, altså alt
+                    // undtagen den handling rækken faktisk udfører. Nu navngiver den sig selv, og
+                    // rækkeklikket er en genvej frem for den eneste vej.
+                    //
+                    // Dette er IKKE P-12's fejl igen. Menuens Activate blev fjernet fordi rækkens
+                    // egen Activate-knap lå 15dp derfra og gjorde nøjagtig det samme. Edit har
+                    // ingen synlig tvilling — det er hele fundet.
+                    //
+                    // `Tune` og ikke `Edit`: blyanten er allerede Rename i punktet nedenunder, og
+                    // to blyanter i én menu adskiller ikke "skift navnet" fra "lav programmet om".
+                    // Tune er appens eget ikon for at justere planen (builderens Progression
+                    // Strategy bruger det).
+                    DropdownMenuItem(
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        text = { Text("Edit") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Tune,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            onMenuDismiss()
+                            onEdit()
+                        }
+                    )
                     // P-12: menuens Activate er FJERNET. Den var funktionelt
                     // identisk med rækkens egen Activate-knap ~15dp derfra —
                     // samme onActivate, samme bekræftelsesdialog, altid samtidig

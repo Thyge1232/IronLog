@@ -302,7 +302,8 @@ fun ExerciseLibraryScreen(
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
-                    }
+                    },
+                    contentDescription = "Create Exercise"
                 )
             }
         }

@@ -17,6 +17,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -259,12 +261,29 @@ internal fun IronLogSecondaryButton(
     }
 }
 
+/**
+ * BLD-03 / LST-01: the label in the `text` slot did not reach the accessibility tree. uiautomator
+ * flagged this FAB `NAF="true"` on all three screens that use it — the only such node on the
+ * program list — and a dump search for the literal string "Create Program" returned nothing. The
+ * icon is decorative by design (`contentDescription = null`), so the button had no name at all.
+ * On the builder that unnamed button is SAVE PROGRAM.
+ *
+ * `contentDescription` is therefore a required parameter, not an optional one: a call site that
+ * forgets it is the bug this fixes, and the compiler is the only thing that reliably remembers.
+ *
+ * `mergeDescendants = true` rather than a bare `semantics {}`: it makes the FAB one node whose
+ * name is this string. A merged node's contentDescription wins over descendant text, so if a
+ * future M3 version starts merging the slot itself, the label is still announced exactly once —
+ * the handoff's requirement that the fix be idempotent rather than two layers that can both speak.
+ * `clearAndSetSemantics` was rejected: it would drop the click action along with the text.
+ */
 @Composable
 internal fun IronLogNeutralExtendedFab(
     expanded: Boolean,
     onClick: () -> Unit,
     text: @Composable () -> Unit,
     icon: @Composable () -> Unit,
+    contentDescription: String,
     modifier: Modifier = Modifier
 ) {
     ExtendedFloatingActionButton(
@@ -276,6 +295,9 @@ internal fun IronLogNeutralExtendedFab(
         contentColor = NeutralActionContent,
         modifier = Modifier
             .height(SecondaryActionHeight)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            }
             .then(modifier)
     )
 }

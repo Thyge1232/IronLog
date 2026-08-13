@@ -249,6 +249,9 @@ internal fun IronLogGroupHeader(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     dragHandleModifier: Modifier? = null,
+    // BLD-04: what the chevron expands, for a screen reader. Only meaningful together with
+    // [expanded]; null keeps the bare "Expand"/"Collapse" the other call sites already render.
+    chevronTargetName: String? = null,
     leading: @Composable (RowScope.() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable (ColumnScope.() -> Unit)? = null
@@ -276,6 +279,32 @@ internal fun IronLogGroupHeader(
                             )
                         } else Modifier
                     )
+                    // BLD-01: the drag handle sits on the ROW, not on a [RowDragZone] overlay.
+                    //
+                    // The overlay was a transparent Box covering the left 33% — 129.6dp on a
+                    // 393dp day header, which is the whole title and all of "N Exercises". It was
+                    // drawn after the Row inside this same Box, and Compose's hit test short-
+                    // circuits on the topmost child that contains the pointer, so every tap in
+                    // that third went to the handle and died there. The handle does nothing with a
+                    // short tap, so the row simply did not respond. Measured on one row at one y:
+                    // x=200px did nothing, x=450px expanded. The accessibility tree was no help
+                    // and actively misleading — it reported clickable="true" across the dead zone
+                    // the whole time, because semantics do not model an overlay.
+                    //
+                    // On one node there is one hit target: the tap reaches `combinedClickable`,
+                    // and a long press reaches the handle. Order matters and this is the reason
+                    // the handle comes last: for the Main pass Compose dispatches pointer
+                    // modifiers in reverse chain order, so the handle sees the gesture first and
+                    // can claim a drag, while a short tap it never claims falls through to the
+                    // click above it.
+                    //
+                    // The price, accepted by the owner 2026-08-12: a long press ANYWHERE on the
+                    // header starts a reorder, not just in the old left third. Nothing new is
+                    // drawn, which is what made this the option that changes no pixels.
+                    //
+                    // [RowDragZone] is untouched and still used by [IronLogRow], where the same
+                    // overlay is harmless — those rows have no row-level click for it to swallow.
+                    .then(dragHandleModifier ?: Modifier)
                     .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -313,10 +342,9 @@ internal fun IronLogGroupHeader(
                     // of clearance on one side and 4dp on the other, with the tighter side
                     // facing the control tapped most often.
                     Spacer(Modifier.width(8.dp))
-                    RowChevron(expanded)
+                    RowChevron(expanded, chevronTargetName)
                 }
             }
-            if (dragHandleModifier != null) RowDragZone(dragHandleModifier)   // ← manglede (K5)
         }
     }
     if (!tonal && explicitColor == null) {   // divider udenfor Surface (original adfærd)
@@ -428,14 +456,20 @@ internal fun RowMeta(text: String) {                  // collapsed preview, bran
 }
 
 @Composable
-internal fun RowChevron(expanded: Boolean) {
+internal fun RowChevron(expanded: Boolean, targetName: String? = null) {
     val degrees by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         label = "rowChevron"
     )
+    // BLD-04: five day headers each announced a bare "Expand", and so did every other expandable
+    // row in the app. The glyph is not the click target — the row is — so this description is all
+    // a screen reader has to tell one collapsed section from the next. [targetName] stays optional
+    // because the caller that has no name for its section is better served by the bare verb than
+    // by a wrong one.
+    val verb = if (expanded) "Collapse" else "Expand"
     Icon(
         imageVector = Icons.Default.KeyboardArrowDown,
-        contentDescription = if (expanded) "Collapse" else "Expand",
+        contentDescription = if (targetName != null) "$verb $targetName" else verb,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .size(20.dp)
