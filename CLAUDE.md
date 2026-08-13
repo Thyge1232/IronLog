@@ -401,16 +401,38 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
     The layout, decided with the owner on 2026-08-13:
 
-    - Worktrees live at `C:\ilwt\<task-slug>\`, **outside** the repo folder. Short path
-      (Windows `MAX_PATH` bites on Gradle's deep build trees) and outside any sync client's
-      reach. A worktree previously sat inside the OneDrive-named folder and was syncing
-      **306 MB of `build/` output** to the cloud; `.gitignore` means nothing to a sync client,
-      which copies what is on disk.
+    ```
+    C:\IronLog\
+        repo\                       <- main tree, branch ux/fase-1. Integration + owner.
+        analytics\                  <- branch agents/analytics
+        program-builder\            <- branch agents/program-builder
+        ai-studio\                  <- branch agents/ai-studio
+        projekt-visibility-check\   <- branch agents/projekt-visibility-check
+    ```
+
+    - **Everything sits under one parent, `C:\IronLog\`.** The main tree is the `repo\`
+      sibling, not the parent — a worktree nested *inside* the main tree would show up as
+      untracked content in the main repo.
+    - **The project moved here on 2026-08-13** from
+      `C:\Users\thyge\OneDrive\Skrivebord\123\IronLog`, and both reasons were measured. The
+      root path went from 46 characters to 15, which is not cosmetic: the longest artefact
+      Gradle writes is a **275-character relative path**, so the old root put real build
+      output at **321 characters** against a `MAX_PATH` of 260. It worked only because the
+      JDK uses extended-length paths internally — neither `core.longpaths` nor Windows'
+      `LongPathsEnabled` is set on this machine, so that was luck rather than configuration.
+      Second, it is out of a folder named OneDrive; a worktree sitting in there had been
+      syncing **306 MB of `build/`** to the cloud, because a sync client copies what is on
+      disk and has never heard of `.gitignore`.
     - One branch per worktree, named `agents/<task-slug>`. This is not a convention you can
       forget: git refuses to check the same branch out twice. It also happens to close
       rule 19 — an agent on its own branch publishes only its own commits when it pushes.
-    - The main tree at `docs/`'s repo root stays the integration tree. It is where branches
-      are merged and where the owner works.
+    - **After moving any worktree, run `git worktree repair` from the main tree.** Both sides
+      store absolute paths, and both break silently. Moving the main tree breaks all four at
+      once.
+    - A directory cannot be moved while any process has it as its working directory, and on
+      Windows that includes the agent's own shell — `mv` fails with "Device or resource busy"
+      or "Permission denied" and names no culprit. Move the *contents* instead; the empty
+      shell can be removed later from outside.
 
     **How a new agent learns this: it does not have to be told.** `CLAUDE.md` is a tracked
     file, so it is present in every worktree the moment the worktree is created. Write the

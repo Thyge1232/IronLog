@@ -50,6 +50,37 @@ Fastslå hvilken skærm opgaven handler om, før første rolle køres, og giv al
 Bruger en tidligere runde allerede et navn for skærmen, så genbrug det. To navne for samme skærm
 er to mapper der ikke ved af hinanden.
 
+## Er du i den rigtige worktree? Tjek FØR første rolle køres
+
+Hver skærm har sin egen worktree og sin egen gren (`CLAUDE.md` regel 19c). Kør:
+
+```
+git rev-parse --show-toplevel     # hvilken worktree står du i
+git branch --show-current         # hvilken gren
+```
+
+Står du i `C:\IronLog\<skærmnavn>` på `agents/<skærmnavn>`, er du klar. Ellers **stop og
+sig det til ejeren** frem for at køre videre i hovedtræet.
+
+**Du kan ikke selv rette det, og det er ikke en mangel ved kommandoen.** En agents
+arbejdsmappe ligger fast fra sessionens start — du kan oprette en worktree, men du kan ikke
+flytte dig selv ind i den, og subagenterne arver din mappe, ikke deres egen. Worktreen skal
+altså findes *før* sessionen begynder. Kommandoen ejeren skal køre, fra `C:\IronLog\repo`:
+
+```
+git worktree add ../<skærmnavn> -b agents/<skærmnavn> HEAD
+```
+
+Derefter startes agenten i `C:\IronLog\<skærmnavn>`.
+
+Kører du alligevel i hovedtræet — fordi ejeren beder om det, eller fordi opgaven er for
+lille til at flytte for — så **skriv det i opsummeringen**. Så er rule 18 og 19 i spil igen:
+et delt index kan tage dine filer med i en andens commit, og et push publicerer begges
+arbejde. Det er et valg, ikke en detalje.
+
+Bemærk at ÉN worktree pr. skærm er nok til alle tre roller. De kører sekventielt på de samme
+filer, så de kan dele den uden at støde sammen.
+
 ## Selvverifikations-regler (gælder HELE workflowet)
 
 1. Efter hvert IMPLEMENT skal builder bekræfte med `Gemt i: <filsti>`. Mangler bekræftelsen,
