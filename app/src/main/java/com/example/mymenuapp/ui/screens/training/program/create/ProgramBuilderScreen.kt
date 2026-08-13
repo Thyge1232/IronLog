@@ -2067,6 +2067,9 @@ fun ProgramPeriodizationSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // MS-01: half height put APPLY BLOCK below the screen edge. Sheets that only close
+        // (Planned Volume, Auto-Update) keep the partial state; ones with a footer cannot.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -2251,12 +2254,11 @@ fun ProgramPeriodizationSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 IronLogTertiaryButton(
+                    text = "Cancel",
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large
-                ) {
-                    Text("CANCEL", fontWeight = FontWeight.Bold)
-                }
+                )
                 IronLogPrimaryButton(
                     text = "Apply Block",
                     onClick = {

@@ -98,6 +98,9 @@ fun MuscleTargetEditorSheet(
     // Returning false here vetoes the hide, so the sheet stays put while the dialog asks.
     val isDirtyNow by rememberUpdatedState(isDirty)
     val sheetState = rememberModalBottomSheetState(
+        // MS-01: opening half height left SAVE ALL off-screen, so the guard below fired on a
+        // swipe-down for edits the user had no visible way to keep.
+        skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && isDirtyNow) {
                 showDiscardDialog = true
@@ -330,11 +333,10 @@ fun MuscleTargetEditorSheet(
                 IronLogTertiaryButton(
                     // Through the same guard as the scrim, so the two ways out agree —
                     // the notes sheet routes its Cancel identically.
+                    text = "Cancel",
                     onClick = requestDismiss,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Cancel")
-                }
+                )
                 IronLogPrimaryButton(
                     text = "Save All",
                     onClick = {

@@ -151,6 +151,9 @@ fun CustomProgressionBottomSheet(
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
     val sheetState = rememberModalBottomSheetState(
+        // MS-01: opening half height cut the sheet at Backoff Intensity and left APPLY
+        // STRATEGY off-screen, so the guard below fired on edits the user could not keep.
+        skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && isDirtyNow) {
                 showDiscardDialog = true
