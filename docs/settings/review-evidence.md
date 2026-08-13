@@ -52,6 +52,38 @@ i den flade der i dag er død. Ét billede af én række beviser ikke de andre:
 selve kontakten som trykflade. Der kræves derfor ingen `settings-tryk-duck-*.png`, og AC5
 lukkes for den række på den skrevne begrundelse i koden.
 
+## Leveret — runde 1, 2026-08-13
+
+Kontrolleret at hver krævet fil findes og er ikke-tom, **før** qa fik lov at køre. Alle otte:
+
+| Fil | Status |
+| --- | --- |
+| `dump-efter-runde1.xml` | leveret |
+| `screenshots/settings-moerkt-efter-runde1.png` | leveret |
+| `screenshots/settings-lyst-efter-runde1.png` | leveret |
+| `screenshots/settings-tema-system-efter-runde1.png` | leveret |
+| `screenshots/settings-tema-light-efter-runde1.png` | leveret |
+| `screenshots/settings-tema-dark-efter-runde1.png` | leveret |
+| `screenshots/settings-tryk-theme-efter-runde1.png` | leveret |
+| `screenshots/settings-tryk-rest-efter-runde1.png` | leveret |
+
+Ingen `CANNOT VERIFY`. Dommen står i `qa-report.md`.
+
+To ting om leverancen der ikke er huller, men som skal være skrevet ned frem for opdaget:
+
+- **`settings-lyst-efter-runde1.png` og `settings-tema-light-efter-runde1.png` er samme
+  optagelse.** Light-temaet og `ThemeMode.LIGHT` er den samme tilstand på denne skærm, så to
+  captures ville have været det samme billede taget to gange. De ligger under begge navne
+  fordi de bærer hver sit acceptkriterium, og et navn der mangler er værre at opdage om en
+  måned end en fil for meget.
+- **`settings-moerkt-efter-runde1.png` blev taget om.** Det første forsøg ramte LOG-fanen:
+  appen starter der efter en installation, ikke på den fane den blev lukket på. Filen på
+  disken er den anden optagelse, taget efter navigation til SETTINGS.
+
+**Ikke hentet, og ikke krævet:** `dump-lyst-efter-runde1.xml`. Ingen farve eller geometri i
+rundens diff afhænger af temaet, så et lyst dump ville have været identisk med det mørke på
+alt det acceptkriterierne måler.
+
 ## Gælder for al evidens
 
 - **Captures hentes friske fra enheden** med `adb exec-out screencap -p`. Konverterede
