@@ -79,6 +79,39 @@ skærmen uændret; det eneste ufotograferede er at det står i netop den ene til
 A1 lukkes som **PASS [UMÅLT PÅ SKÆRM for 3–7 % og >7 %]**. Vil man have billedet, skal det komme fra en
 Compose-preview eller fra data hvor gappet faktisk er der.
 
+## Fase 4 / Runde 2 — hentet 2026-08-13, 07:2x
+
+Bygget fra et rent arbejdstræ på `31b829d` og installeret. Hele listen hentet i én runde;
+skærmen ført tilbage bagefter.
+
+| Fil | Lukker | Målt |
+| --- | --- | --- |
+| `analytics-exercise-top-efter-fase4.png` | Genverifikation | Coach's Corner efter hele runden |
+| `analytics-body-top-efter-fase4.png` | **Q4** | RPE Adherence viser nu "0.0", ikke "+0.0" — A8 verificeret på enheden for første gang |
+| `analytics-body-balance-top-efter-fase4.png` | **Q4** | Balance-kortets øverste rækker set for første gang i nogen runde: header, undertitel "Day 7 of 8 · hard sets vs your 8-day target", kolonnerække, Quads 7/9, Back 11/14, Calves 5/6 |
+| `analytics-body-bund-efter-fase4.png` | Genverifikation | Otte klikbare PR-rækker, 904×132 px = 328×48 dp |
+| `analytics-sessions-stribe-lys-efter-fase4.png` | Genverifikation | Fliseafstand 88 → 418 → 748 px = **330 px = 120 dp** (104 dp flise + 16 dp mellemrum) |
+| `analytics-sessions-stribe-moerk-efter-fase4.png` | **Q5, mørk halvdel** | Kortflade `#1A1A1A`, e1RM `#3B82F6` = **4,73:1** ved 11sp |
+| `analytics-atpr-lys-efter-fase4.png` | **Q1, forsøgt** | Hip Abduction viser "19.8 kg from PR", ikke "At PR" — se nedenfor |
+
+### Q1 kunne stadig ikke fremkaldes
+
+Hip Abduction satte rekord 11. august ifølge Recent PRs, så den var det bedste bud på et løft der
+står PÅ sin PR. Den viser "19.8 kg from PR · 135.1 kg". Årsagen er ikke tilfældig — se R2 i
+runde 2's fund. `atPr` kræver at seneste plottede e1RM rammer den historiske PR inden for 0,05 kg,
+og de to tal beregnes over hver sin rep-population, så de kan i praksis ikke mødes for et løft der
+trænes over fem reps.
+
+Q1 forbliver lukket på måling mod tokens: `#16A34A` på `#FFFFFF` = 3,30:1 ved 12sp SemiBold, hvor
+kravet er 4,5:1.
+
+### Nyt krav til næste runde
+
+| Fil | Skal fange | Til |
+| --- | --- | --- |
+| `analytics-hipabduction-11aug-<fase>.png` | Hip Abduction over en periode der indeholder 11. august, med Sessions-striben synlig | R1 |
+| `analytics-atpr-lys-<fase>.png` | Et løft hvis seneste session ER dets PR — findes måske kun for et 1–5-reps-løft | Q1 |
+
 ## Hvad et efter-billede ikke kan lukke
 
 - Kontrast-ID'er (A1, A5) kræver et **tal**, ikke et billede der ser fint ud.
