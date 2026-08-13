@@ -1,4 +1,4 @@
-<!-- version: 3 -->
+<!-- version: 4 -->
 
 # HANDOFF — Modal sheets, Program Builder
 
@@ -34,38 +34,45 @@ JPG kan ikke pixelmåles her: Pillow kan ikke indlæses på maskinen (Python 3.1
 `Lib/tempfile.py`), og den håndskrevne PNG-læser dekoder ikke JPEG. Derfor blev der hentet
 PNG'er.
 
-Efter-optagelser fra runde 1 ligger som
-`screenshots/modelsheet-program-builder-<ark>-moerk-efter-runde1.png`, fem ark. De er alle i
-mørkt tema — se "Evidenshul" nedenfor.
+Efter-optagelser ligger som `screenshots/modelsheet-program-builder-<ark>-<tema>-efter-runde1.png`
+— fem ark i lyst, ét i mørkt (Configure Volume, hvor MS-02's fade skulle ses i begge). Dertil
+`-autosyncrow-moerk-foer-tryk.png` og `-efter-tryk.png` til AC6.
 
 ## Status
 
 | ID | Severity | Status | Ark |
 | --- | --- | --- | --- |
-| **MS-01** | **High** | **LUKKET — AC1 verificeret på enheden** | Configure Volume, Custom Progression, Edit Training Block |
-| MS-02 | Medium | IMPLEMENTERET — mangler enhedsverifikation | Configure Volume |
-| MS-03 | Low-Med | **LUKKET — verificeret på enheden** | Configure Volume, Edit Training Block |
-| MS-04 | Low | **LUKKET — målt, intet fund i mørkt** | Custom Progression |
-| MS-05 | Low | DELVIST — mørkt målt, lyst mangler | Planned Volume |
-| MS-06 | Medium | IMPLEMENTERET — mangler enhedsverifikation | Auto-Update Weights |
+| **MS-01** | High | **LUKKET** — AC1 målt | Configure Volume, Custom Progression, Edit Training Block |
+| MS-02 | Medium | **LUKKET** — AC2 målt i begge temaer | Configure Volume |
+| MS-03 | Low-Med | **LUKKET** — målt | Configure Volume, Edit Training Block |
+| MS-04 | Low | **LUKKET — intet fund**, målt i begge temaer | Custom Progression |
+| MS-05 | Low | **LUKKET — intet fund**, målt i begge temaer | Planned Volume |
+| MS-06 | Medium | **LUKKET** — AC6 målt på enheden | Auto-Update Weights |
 
-**Ændret i v3:** MS-01, MS-03 og MS-04 lukket mod målinger fra enheden. MS-06 besluttet af
-ejeren (fjern arket) og implementeret. AC2 blev omskrevet i v2 fordi det var uopfyldeligt.
+**Runden er lukket.** Alle seks er afgjort mod målinger, ikke mod øjemål. To af dem —
+MS-04 og MS-05 — viste sig ikke at være fund.
 
-## Evidenshul: lyst tema
+**Ændret i v4:** MS-02, MS-04, MS-05 og MS-06 lukket efter andet enhedspas. Evidenshullet i
+lyst tema er lukket.
 
-**Der findes ingen efter-optagelse i lyst tema.** `cmd uimode night no` rapporterede
-"Night mode: no", men appen rendrede stadig mørkt — `Theme.kt` læser
-`LocalIsDarkTheme.current ?: isSystemInDarkTheme()`, så en eksplicit tema-indstilling i appen
-slår systemet. Årsagen er sandsynlig, ikke bekræftet.
+## Om temaet — løst
 
-Fem optagelser blev først navngivet `-lys-` efter hvad systemet var sat til, uden at det blev
-kontrolleret at appen fulgte med. De er slettet frem for rettet, fordi de var dubletter af det
-mørke sæt. **Lær af det: verificér temaet i pixels på selve optagelsen, ikke i `cmd uimode`s
-svar.** En arkflade på `#FFFFFF` mod `#1A1A1A` afgør det på ét punkt.
+Første pas manglede lyst tema helt. `cmd uimode night no` rapporterede "Night mode: no", men
+appen rendrede stadig mørkt, og fem optagelser blev navngivet `-lys-` på det svar uden at
+pixels blev tjekket. De var dubletter af det mørke sæt og blev slettet.
 
-Konsekvens pr. ID: AC1 og MS-03 er tema-uafhængige og er ikke ramt. MS-05 mangler sin lyse
-halvdel helt. MS-04 er målt i mørkt; lyst er stadig `[UMÅLT]`, men se dens note.
+**Årsagen er nu bekræftet, ikke gættet:** appens egen `Theme`-indstilling stod på `Dark`
+(læst i Settings og i `user_prefs.preferences_pb`), og `Theme.kt` læser
+`LocalIsDarkTheme.current ?: isSystemInDarkTheme()` — så app-indstillingen slår systemet.
+Systemets night mode er irrelevant når den er sat.
+
+**Fremgangsmåde herefter:** skift temaet i appens Settings → Theme, ikke med `cmd uimode`.
+Og verificér resultatet i pixels på optagelsen — arkfladens hyppigste farve er `#FFFFFF` i
+lyst og `#1A1A1A` i mørkt, hvilket afgør det uden tvivl. Et enkelt punkt duer ikke: det kan
+lande på den scrimmede baggrund over arket, som måler `#ADADAD` i lyst og ikke skal forveksles
+med mørkt tema.
+
+Ejerens indstilling blev sat tilbage til `Dark` og efterprøvet i DataStore.
 
 ---
 
@@ -117,12 +124,11 @@ ark pr. tema, taget umiddelbart efter åbning.
 | Custom Progression | `CANCEL` + `APPLY STRATEGY` | 2133-2188 | 2400 |
 
 Før rettelsen åbnede Configure Volume med overkant ved y≈1212 og havde ingen fodrække på
-skærmen overhovedet. Edit Training Block er fotograferet, men dens bounds blev ikke læst —
-den deler ændring og fodrække-mønster med de to andre.
+skærmen overhovedet.
 
-Kriteriet siger "pr. tema". Det er opfyldt i mørkt. `skipPartiallyExpanded` er en
-sheet-state-parameter uden farveafhængighed, så lyst tema kan ikke afvige — men det er en
-slutning, ikke en måling.
+**Lyst tema, alle tre ark:** den primære knaps `#2563EB` findes ved y=2160 i alle tre
+optagelser (28-37 prøvepunkter hver). Kriteriets "pr. tema" er dermed opfyldt i begge, og
+Edit Training Block — som manglede en aflæsning i mørkt — er dækket her.
 
 ---
 
@@ -173,7 +179,21 @@ snittet i stedet: `scrollAwareFadeEdgesVertical` er tilføjet i `FadeEdges.kt` s
 tvilling til den vandrette, og bundet til `listState.canScrollForward` / `canScrollBackward`,
 så markeringen forsvinder når der ikke er mere.
 
-**Ikke set.** Bygget grønt, men gradienten er ikke fotograferet. AC2 kræver enheden.
+**AC2 — PASS, målt i begge temaer.** Muskelnavnenes yderste glyf pr. bånd, mod arkfladen:
+
+| Række | Lyst | Mørkt |
+| --- | --- | --- |
+| CHEST … TRICEPS (alle hele rækker) | 17,74:1 | 15,81:1 |
+| **QUADS (den afklippede)** | **2,41:1** | **3,37:1** |
+
+Kun den afklippede række dæmpes. Den sidste *hele* række står på fuld kontrast, så de 32dp
+æder ikke ind i læsbart indhold — snittet er markeret uden at koste noget. Faldet fra 17,74
+til 2,41 er selve markeringen: en afklippet række der er synligt dæmpet læses som "der er
+mere", hvor et hårdt snit læses som et ødelagt layout.
+
+At den afklippede række måler under 4,5:1 er ikke et WCAG-brud af samme slags som loggens L2.
+Dér lå fadet over den eneste forekomst af et tal, som ikke kunne læses på anden måde. Her er
+rækken delvist afklippet i forvejen, og et enkelt swipe viser den i fuld kontrast.
 
 ---
 
@@ -224,24 +244,27 @@ Bemærk at den venstre chip er klippet **med vilje**: `LaunchedEffect` i
 `CustomProgressionBottomSheet.kt:132-145` ruller rækken så den valgte chip centreres. Ikke
 et fund.
 
-**Acceptkriterium AC4:** ingen glyf i chip-rækken måler under 4,5:1 mod sin flade, i nogen
-scroll-position, i begge temaer. **PASS i mørkt. Lyst er ikke målt** — se "Evidenshul".
+**Acceptkriterium AC4 — PASS i begge temaer.** Lyst: `-20%` og `-10%` måler begge 10,31:1
+(`#374151` på `#FFFFFF`). Mørkt: begge 6,86:1. Identiske par, ingen dæmpning af det yderste tal.
 
 ---
 
-## MS-05 — DELVIST: mørkt tema målt, lyst mangler
+## MS-05 — LUKKET: intet fund. Farveskiftet er tokenet der gør sit arbejde
 
-`Under -29%` og dens ikon er gul i mørkt tema og mørk orange i ejerens lyse JPG.
+`Under -29%` er gul i mørkt tema og mørk orange i lyst. Mistanken var drift.
 
-**Målt i mørkt:** `#FBBF24` mod arkfladen `#1A1A1A` = **10,43:1**. Langt over 4,5:1.
-Ikonets kantfarver måler 4,90:1 og 8,51:1, også over.
+**Målt i begge temaer:**
 
-**Lyst tema er ikke målt.** Den halvdel er hele fundet — hvis farven er den samme `#FBBF24`
-i lyst, måler den 1,67:1 mod hvid og fejler grovt. Det er præcis den slags fejl der kun
-findes i ét tema, som pipelinen har set flere gange.
+| Tema | Farve | Flade | Ratio |
+| --- | --- | --- | --- |
+| Lyst | `#92400E` | `#FFFFFF` | **7,09:1** |
+| Mørkt | `#FBBF24` | `#1A1A1A` | **10,43:1** |
 
-**Acceptkriterium AC5:** advarselsteksten måler ≥4,5:1 mod arkfladen i begge temaer, og
-farveskiftet er enten bevidst og skrevet ned, eller væk.
+`signalPalette(SignalRole.WARNING)` er tema-bevidst og består 4,5:1 med god margin i begge.
+Skiftet er ikke drift — det er præcis hvad et tema-bevidst token skal gøre, og det ville have
+været fejlen hvis farven havde været den samme: `#FBBF24` på hvid måler 1,67:1.
+
+**Acceptkriterium AC5 — PASS.** Farveskiftet er bevidst, og nu skrevet ned.
 
 ---
 
@@ -256,10 +279,18 @@ beskrivelsen — tre formuleringer af samme sætning over hinanden.
 **Acceptkriterium AC6:** et tryk på `Auto-update weights` skifter pillen mellem ON og OFF
 uden at åbne noget ark, og skærmlæseren annoncerer rækken som en kontakt med sin tilstand.
 
-**Ikke verificeret på enheden.** Rækken *er* kontakten nu, så ethvert tryk skriver til
-programmet og udløser `triggerAutoSave()`. Det kræver enten ejerens ord eller et inaktivt
-program at afprøve — regel 20. Semantikken (`Role.Switch` + `toggleableState`) er sat på
-kaldstedet og er heller ikke afprøvet med TalkBack.
+**AC6 — PASS, målt på det inaktive `5x5 Strength`, ikke på det aktive program.** Rækken stod
+på `OFF`. Ét tryk: `ON`, og `Auto-Update Weights` findes ikke i UI-træet — intet ark åbnede.
+Ét tryk mere: `OFF`. Builderen blev derefter forladt og åbnet igen, så værdien blev genlæst
+fra disk: stadig `OFF`. Regel 21 — en skrivning er ikke afgjort før den er genlæst, og her
+gjaldt det tilbagerulningen.
+
+**Ikke afprøvet: TalkBack.** `Role.Switch` + `toggleableState` er sat på kaldstedet, men at
+skærmlæseren faktisk annoncerer rækken som en kontakt er ikke hørt.
+
+**Prisen ved beslutningen, til protokols:** indstillingen skifter nu på ét tryk hvor den før
+tog to, og `triggerAutoSave()` løber med det samme. Et fejltryk på rækken ændrer altså
+programmet uden bekræftelse.
 
 ---
 

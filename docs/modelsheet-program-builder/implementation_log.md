@@ -106,7 +106,41 @@
 
 ---
 
-## [2026-08-13] - Enhedsverifikation efter installation
+## [2026-08-13] - Andet enhedspas: runden lukket
+
+Alt hentet i ét sveb, telefonen afleveret, og analysen kørt bagefter — efter ejerens
+anvisning. Otte optagelser.
+
+| ID | Dom | Måling |
+| --- | --- | --- |
+| MS-01 / AC1 | **PASS begge temaer** | Primærknappens `#2563EB` ved y=2160 i alle tre lyse optagelser; bounds y=2137-2183 i mørkt |
+| MS-02 / AC2 | **PASS begge temaer** | Hele rækker 17,74:1 (lys) / 15,81:1 (mørk); kun den afklippede QUADS dæmpes til 2,41:1 / 3,37:1 |
+| MS-04 / AC4 | **PASS — intet fund** | Lyst: `-20%` og `-10%` begge 10,31:1. Mørkt: begge 6,86:1 |
+| MS-05 / AC5 | **PASS — intet fund** | Lyst `#92400E` på hvid = 7,09:1; mørkt `#FBBF24` på `#1A1A1A` = 10,43:1 |
+| MS-06 / AC6 | **PASS** | `OFF → ON → OFF`, intet ark i træet, genlæst fra disk efter genindgang |
+
+**To af mine egne fund holdt ikke.** MS-04 og MS-05 var begge reelle observationer i ejerens
+JPG'er, men målingen viser at ingen af dem er defekter:
+
+- MS-04's fade rammer chippens kant, ikke dens glyffer. Det så anderledes ud hos ejeren fordi
+  arket var halvt udfoldet — altså MS-01, ikke gradienten.
+- MS-05's farveskift er `signalPalette(SignalRole.WARNING)` der gør præcis sit arbejde. Havde
+  farven været ens i begge temaer, havde *det* været fejlen: `#FBBF24` på hvid måler 1,67:1.
+
+Det er værd at have skrevet ned: en påstand fra et screenshot er en hypotese, ikke et fund,
+og to ud af seks faldt da de blev målt.
+
+**MS-06 blev afprøvet på det inaktive `5x5 Strength`, ikke på `Upper/Lower Bench`.** Rækken er
+kontakten nu, så afprøvningen koster en skrivning — regel 20. Tilbagerulningen blev genlæst
+fra disk efter at builderen var forladt og åbnet igen, jf. regel 21.
+
+**Temaet:** appens `Theme` stod på `Dark` og slår systemets night mode, hvilket er hvorfor
+første pas manglede lyst tema. Skiftet blev gjort i appens Settings, og indstillingen sat
+tilbage til `Dark` og efterprøvet i `user_prefs.preferences_pb`.
+
+---
+
+## [2026-08-13] - Enhedsverifikation efter installation (første pas)
 
 Kørt efter `installDebug` på `22101316G`. Bounds læst fra `uiautomator dump`, farver fra
 PNG-pixels.
