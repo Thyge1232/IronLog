@@ -81,7 +81,10 @@ internal fun IronLogFilterChip(
     showSelectedCheck: Boolean = true,
     // A3: 38dp er fint for et fejltryk der bare vælger en anden periode. Det er
     // ikke fint for et target der sletter. Kaldsstedet kender konsekvensen.
-    minHeight: Dp = ChipMinHeight
+    minHeight: Dp = ChipMinHeight,
+    // A10: bruges når chippen skal kunne LÆSES men ikke ændres — Trend Exercises
+    // vises deaktiveret frem for at forsvinde, når Strength Trend er fravalgt.
+    enabled: Boolean = true
 ) {
     val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected && showSelectedCheck) {
         {
@@ -109,6 +112,7 @@ internal fun IronLogFilterChip(
             }
         },
         modifier = modifier.heightIn(min = minHeight),
+        enabled = enabled,
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
@@ -138,11 +142,13 @@ internal fun IronLogRemovableChip(
     label: String,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
-    subLabel: String? = null
+    subLabel: String? = null,
+    enabled: Boolean = true
 ) {
     IronLogFilterChip(
         selected = true,
         onClick = onRemove,
+        enabled = enabled,
         // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]).
         //
         // A3: kommentaren her lovede "48dp min-højde via eksisterende token" og

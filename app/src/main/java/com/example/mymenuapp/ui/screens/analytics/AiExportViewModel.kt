@@ -242,6 +242,14 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveLastExportDestination(destination) }
     }
 
+    // A2: knappen ERSTATTEDE markeringen. Havde brugeren manuelt valgt en øvelse
+    // der ikke var logget i perioden, forsvandt den uden varsel — labelen lover
+    // "Select", ikke "Replace". Den udvider nu, så et tryk aldrig kan koste et
+    // valg. Ejerbeslutning 2026-08-13.
+    //
+    // Bemærk at tælleren i labelen fortsat er antallet af LOGGEDE øvelser, ikke
+    // hvor mange der bliver valgt i alt. Det er med vilje: tallet beskriver hvad
+    // knappen tilføjer, og resultatet står allerede i "Done · N" nedenfor.
     fun selectActiveExercises() {
         val activeIds = _uiState.value.workouts
             .flatMap { it.exercises }
@@ -249,8 +257,9 @@ class AiExportViewModel @Inject constructor(
             .map { it.exercise.exerciseId }
             .toSet()
 
-        updateConfig { it.copy(strengthTrendExerciseIds = activeIds) }
-        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(activeIds) }
+        val merged = _uiState.value.config.strengthTrendExerciseIds + activeIds
+        updateConfig { it.copy(strengthTrendExerciseIds = merged) }
+        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(merged) }
     }
 
     // A2: "Clear All" sletter hele markeringen og lå side om side med "Select

@@ -23,13 +23,14 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 ## 2026-08-13 — Implementering: `ai-studio` (#A2, delvist)
 
 - **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
-- **Status:** `PARTIAL`
+- **Status:** `IMPLEMENTED` (var `PARTIAL` indtil ejerbeslutning samme dag)
 - **Severity:** HIGH
 - **Problem:** "Clear All" er destruktiv, ser identisk ud med "Select Logged" ved siden af, og har ingen undo — mens enkelt-fjern har.
 - **Tilvalgt løsning:** Ny event `ExportEvent.ShowUndoAll(message, exerciseIds)` og `restoreExercises(ids)` på ViewModel. `clearAllExercises()` fanger den tidligere mængde og udsender undo-snackbaren; skærmen håndterer den præcis som den enkelte. `clearAllExercises()` returnerer nu tidligt hvis mængden allerede er tom, så knappen ikke udsender en meningsløs "Cleared 0 exercises".
 - **Fravalgte alternativer:** (a) `error`-farverolle på knappen — handoffen tillod det, men en rød knap advarer kun; den redder ikke det tryk der allerede er sket, og undo-mønsteret findes i forvejen på skærmen. (b) Genbruge `ShowUndo` med et enkelt id — kan ikke bære en mængde, og det er netop derfor "Clear All" endte uden fortrydelse.
-- **Hvorfor PARTIAL:** handoffens anden halvdel af A2 — om "Select Logged" skal UDVIDE markeringen frem for at ERSTATTE den — er ikke implementeret. Den ændrer hvad knappen gør, ikke hvordan den ser ud, og er ejerens. Se `owner_decisions.md`.
-- **Acceptkriterier adresseret:** A2 (undo-delen)
+- **Anden halvdel, efter ejerbeslutning:** "Select Logged" UDVIDER nu markeringen (`nuværende + activeIds`) frem for at erstatte den, så et tryk aldrig kan koste et manuelt valg. Ejeren valgte udvidelse frem for erstatning-med-undo, fordi en handling der ikke kan miste noget slår en der kan fortrydes.
+- **Bivirkning værd at kende:** knappen kan dermed ikke længere bruges som en nulstilling. Den funktion ligger nu udelukkende hos "Clear All", som til gengæld har fået undo. De to knapper har altså byttet karakter: den venstre kan kun tilføje, den højre kan kun fjerne, og kun den højre kan fortrydes.
+- **Acceptkriterier adresseret:** A2, begge halvdele
 - **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportViewModel.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
 - **Verifikation:** `testDebugUnitTest` og `assembleDebug` grønne. Ingen test dækker `clearAllExercises` — se resterende risiko.
 - **Resterende risiko:** Undo-stien er ikke dækket af en unit-test. `AiExportViewModelTest` findes og ville kunne bære den; det er ikke gjort i denne runde, fordi handoffen ikke krævede det og testtilføjelser ændrer `docs/baseline.md`.
@@ -113,7 +114,8 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 - **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
 - **Verifikation:** `testDebugUnitTest` og `assembleDebug` grønne. Tilstanden kan ikke fotograferes i ejerens data.
 - **Resterende risiko:** Ændringen er aldrig set på skærm, fordi ejeren ingen orphan-øvelser har. Den er verificeret ved token-læsning og måling alene.
-- **Opfølgning:** Revieweren bør bekræfte at afvigelsen accepteres frem for at specen forsvares.
+- **Ejerbeslutning 2026-08-13:** Afvigelsen er ACCEPTERET. Størrelse alene bærer underordningen.
+- **Opfølgning:** Acceptkriteriet A7 i handoffen kræver stadig "dæmpet farverolle" og kan ikke opfyldes. Det skal omskrives af **revieweren** — builderen må ikke redigere handoffens måltilstand. Indtil da vil en QA-kørsel mod den skrevne spec fejle A7 med rette.
 
 ---
 
@@ -149,15 +151,21 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ---
 
-## 2026-08-13 — Behandlet: `ai-studio` (#A10)
+## 2026-08-13 — Implementering: `ai-studio` (#A10)
 
 - **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v1)
-- **Status:** `BLOCKED`
+- **Status:** `IMPLEMENTED` (var `BLOCKED` indtil ejerbeslutning samme dag)
 - **Severity:** LOW
 - **Problem:** Fravalg af "Strength Trend" fjerner hele Trend Exercises-kortet uden varsel.
-- **Hvorfor blokeret:** Valget mellem at skjule kortet og at vise det deaktiveret ændrer hvad skærmen fortæller brugeren om deres egne gemte valg — markeringen bevares i prefs, men skjules. Det er ejerens, ikke builderens. Se `owner_decisions.md`.
-- **Filer ændret:** ingen
-- **Opfølgning:** Ejerbeslutning.
+- **Ejerbeslutning:** Kortet bliver stående, deaktiveret. Se `owner_decisions.md`.
+- **Tilvalgt løsning:** `enabled: Boolean` tilføjet til `IronLogFilterChip` (videresendt til M3's `FilterChip`) og til `IronLogRemovableChip`. `TrendExerciseSection` tager samme parameter; kortet renderes nu altid, og `enabled` udledes af om metricen er valgt. "Add exercise" udgår helt når sektionen er deaktiveret, og en forklaringslinje tilføjes: "Turn on Strength Trend to edit — these stay saved".
+- **Fravalgte alternativer:** (a) Lade "Add exercise" stå grå — en grå knap inviterer stadig til et tryk, og arket den åbner ville producere et ubrugeligt resultat. (b) Skjule chipsene og kun vise forklaringen — så løser man ikke det oprindelige problem, som var at valgene så ud til at være væk.
+- **Bevidst regelbrud:** Forklaringslinjen er en undtagelse fra CLAUDE.md regel 26. Begrundelsen står i koden og i `owner_decisions.md`: årsagen til at kortet er inaktivt ligger på et andet kort længere nede, og kan ikke udledes af hverken titel eller indhold.
+- **Acceptkriterier adresseret:** A10
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- **Verifikation:** `testDebugUnitTest` og `assembleDebug` grønne; `packageDebug` kørte reelt, og APK'en (09:10:30) er nyere end begge kildeændringer (09:07:07, 09:07:43).
+- **Resterende risiko:** Den deaktiverede tilstand er ikke fotograferet. M3's disabled-farver for `FilterChip` er ikke kontrastmålt i denne runde — de er framework-defaults, ikke appens egne tokens, og bør måles i REVIEW.
+- **Opfølgning:** REVIEW skal måle den deaktiverede chips label-kontrast i begge temaer.
 
 ---
 

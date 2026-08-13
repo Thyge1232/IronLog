@@ -250,17 +250,22 @@ fun AiExportScreen(
             }
 
             // 2. Trend Exercises
-            if (MetricType.Strength_Trend in uiState.config.includedMetrics) {
-                item {
-                    IndustrialSectionCard(title = "Trend Exercises") {
-                        TrendExerciseSection(
-                            selectedIds = uiState.config.strengthTrendExerciseIds,
-                            availableExercises = uiState.availableExercises,
-                            orphanNames = uiState.orphanExerciseNames,
-                            onRemove = { id -> viewModel.onExerciseToggled(id, false) },
-                            onAdd = { viewModel.toggleExercisePicker(true) }
-                        )
-                    }
+            // A10: kortet blev tidligere fjernet helt når Strength Trend var
+            // fravalgt. Brugerens valgte øvelser overlevede i prefs, men skærmen
+            // sagde det modsatte — de så ud til at være væk, og layoutet hoppede.
+            // Nu bliver kortet stående i deaktiveret tilstand, så valgene kan
+            // læses mens de ikke kan ændres. Ejerbeslutning 2026-08-13.
+            item {
+                val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
+                IndustrialSectionCard(title = "Trend Exercises") {
+                    TrendExerciseSection(
+                        selectedIds = uiState.config.strengthTrendExerciseIds,
+                        availableExercises = uiState.availableExercises,
+                        orphanNames = uiState.orphanExerciseNames,
+                        enabled = trendEnabled,
+                        onRemove = { id -> viewModel.onExerciseToggled(id, false) },
+                        onAdd = { viewModel.toggleExercisePicker(true) }
+                    )
                 }
             }
 
@@ -605,6 +610,7 @@ private fun TrendExerciseSection(
     selectedIds: Set<Long>,
     availableExercises: List<ExerciseOption>,
     orphanNames: Map<Long, String>,
+    enabled: Boolean,
     onRemove: (Long) -> Unit,
     onAdd: () -> Unit
 ) {
@@ -635,19 +641,38 @@ private fun TrendExerciseSection(
                 IronLogRemovableChip(
                     label = name,
                     subLabel = if (isOrphan) "no data" else null,
+                    enabled = enabled,
                     onRemove = { onRemove(id) }
                 )
             }
         }
 
-        AssistChip(
-            onClick = onAdd,
-            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
-            colors = ironLogAssistChipOutlineColors(),
-            border = BorderStroke(1.dp, ControlBorder),
-            shape = RoundedCornerShape(50),
-            modifier = Modifier.heightIn(min = ChipMinHeight)
+        // A10: "Add exercise" giver ingen mening når sektionen er deaktiveret —
+        // den ville åbne et ark hvis resultat ikke kan bruges. Den udgår helt
+        // frem for at stå grå, så rækken ikke inviterer til et tryk der intet gør.
+        if (enabled) {
+            AssistChip(
+                onClick = onAdd,
+                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
+                colors = ironLogAssistChipOutlineColors(),
+                border = BorderStroke(1.dp, ControlBorder),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.heightIn(min = ChipMinHeight)
+            )
+        }
+    }
+
+    // Undtagelse fra regel 26, og grunden skal stå: kortet er inaktivt af en
+    // årsag der ligger på et ANDET kort længere nede på skærmen. Det kan ikke
+    // udledes af hverken titlen eller chipsene, og uden linjen ser kortet blot
+    // ud til at være i stykker.
+    if (!enabled) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Turn on Strength Trend to edit — these stay saved",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
