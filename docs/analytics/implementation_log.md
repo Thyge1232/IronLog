@@ -614,8 +614,11 @@ kan komme fra et estimat.
   konstruktion. Med linjen tilbage på et målt single kan et estimat passere den, og `gap <= 0.05`
   alene ville da skrive "At PR" — præcis den sætning R5 fandtes for at stoppe. Jeg har indført en
   tredje tilstand, **"Est. above PR · x kg"**, frem for at klemme gap'et til nul, som ville skjule
-  et sandt forhold om træningen. Tilstanden er **uopnåelig i ejerens nuværende data** (intet løft
-  har et single), så den kan ikke fotograferes endnu. `[AUTO-BESLUTTET - Kræver ejer-review]`
+  et sandt forhold om træningen. **Ejer-review afsluttet 2026-08-13: godkendt som formuleret**, så
+  statussen er ikke længere auto-besluttet.
+  Tilstanden er stadig ikke fotograferet: den kræver at det plottede estimat passerer et målt
+  single, hvilket kun kan ske på Bench Press i de nuværende data. Godkendelsen gælder ordlyden,
+  ikke et billede — leder nogen senere efter evidens for tilstanden, findes der ingen.
 - **Kontrolleret for sideeffekter:** `historicalPR`'s tre aftagere er læst fra disk igen og er
   uændrede. `markerFormatter`'s `seriesNames` har tre navne, men indeks 2 nås kun når PR-serien
   findes.
