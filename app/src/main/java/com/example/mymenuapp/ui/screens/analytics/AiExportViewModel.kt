@@ -102,6 +102,11 @@ sealed class ExportEvent {
     data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
     data class ShowInfo(val message: String) : ExportEvent()
     data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent() // A#2: Tilføjet for undo Snackbar
+
+    // A2: samme mekanik for en handling der rammer hele mængden. Den kunne ikke
+    // udtrykkes med ShowUndo, som kun bærer ét id — og det er netop derfor
+    // "Clear All" endte uden fortrydelse, mens enkelt-fjern havde den.
+    data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
 }
 
 data class AiExportUiState(
@@ -248,9 +253,28 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(activeIds) }
     }
 
+    // A2: "Clear All" sletter hele markeringen og lå side om side med "Select
+    // Logged" i samme farve og størrelse — men uden nogen vej tilbage, mens den
+    // langt mindre indgribende enkelt-fjernelse havde en undo-snackbar. Den mest
+    // indgribende af de to handlinger var altså den eneste uden fortrydelse.
+    //
+    // Undo frem for en error-farverolle: mønsteret findes allerede på skærmen,
+    // og en rød knap advarer kun — den redder ikke det tryk der allerede er sket.
     fun clearAllExercises() {
+        val previous = _uiState.value.config.strengthTrendExerciseIds
+        if (previous.isEmpty()) return
         updateConfig { it.copy(strengthTrendExerciseIds = emptySet()) }
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(emptySet()) }
+        _events.tryEmit(
+            ExportEvent.ShowUndoAll("Cleared ${previous.size} exercises", previous)
+        )
+    }
+
+    // Sætter mængden tilbage uden selv at udsende en ny undo — ellers ville en
+    // fortrydelse tilbyde at fortryde sig selv.
+    fun restoreExercises(ids: Set<Long>) {
+        updateConfig { it.copy(strengthTrendExerciseIds = ids) }
+        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(ids) }
     }
 
 

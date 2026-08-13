@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SlateGray
 
 @Composable
@@ -69,9 +71,19 @@ internal fun IronLogFilterChip(
     modifier: Modifier = Modifier,
     multiSelect: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
-    trailingIcon: @Composable (() -> Unit)? = null
+    trailingIcon: @Composable (() -> Unit)? = null,
+    // A1: fluebenet er korrekt når `selected` er en TILSTAND man kan slå fra igen.
+    // Det er det på Period, Language, Granularity og Include Metrics. Det er det
+    // IKKE på den removable chip, hvor hele gruppen per definition er valgt og et
+    // tryk sletter — dér er fluebenet appens eget "til"-signal sat på en knap der
+    // gør det modsatte. Kaldsstedet afgør det, fordi komponenten ikke kan se
+    // forskel: `selected = true` betyder begge dele.
+    showSelectedCheck: Boolean = true,
+    // A3: 38dp er fint for et fejltryk der bare vælger en anden periode. Det er
+    // ikke fint for et target der sletter. Kaldsstedet kender konsekvensen.
+    minHeight: Dp = ChipMinHeight
 ) {
-    val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected) {
+    val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected && showSelectedCheck) {
         {
             Icon(
                 Icons.Default.Check,
@@ -96,7 +108,7 @@ internal fun IronLogFilterChip(
                 }
             }
         },
-        modifier = modifier.heightIn(min = ChipMinHeight),
+        modifier = modifier.heightIn(min = minHeight),
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
@@ -131,18 +143,34 @@ internal fun IronLogRemovableChip(
     IronLogFilterChip(
         selected = true,
         onClick = onRemove,
-        // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]);
-        // 48dp min-højde via eksisterende token.
-        modifier = modifier.heightIn(min = ChipMinHeight),
+        // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]).
+        //
+        // A3: kommentaren her lovede "48dp min-højde via eksisterende token" og
+        // pegede på ChipMinHeight, som er 38dp. Den har været forkert siden den
+        // blev skrevet, og den er grunden til at et destruktivt target på 38,2dp
+        // (målt: 105px ved 2,75px/dp) overlevede flere runder — man læser
+        // kommentaren og tjekker ikke tokenet. Nu står tallet i kaldet.
+        minHeight = SecondaryActionHeight,
+        showSelectedCheck = false,
+        modifier = modifier,
         label = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text = label)
                 if (!subLabel.isNullOrEmpty()) {
                     Spacer(Modifier.width(4.dp))
+                    // A7: var titleMedium (16sp) i onSurface — altså STØRRE og mere
+                    // kontrastrig end det øvelsesnavn den kvalificerer (labelLarge,
+                    // 14sp). Markøren råbte højere end sagen.
+                    //
+                    // Underordningen sker via størrelse alene, ikke via alpha:
+                    // onPrimaryContainer ved alpha 0.7 måler 3,16:1 i lyst tema og
+                    // falder dermed under 4,5:1. Fuld styrke måler 5,49:1 lyst og
+                    // 8,10:1 mørkt. Farverollen er samtidig rettet fra onSurface,
+                    // som ikke er den korrekte on-farve for en primaryContainer-flade.
                     Text(
                         text = subLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }

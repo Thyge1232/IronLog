@@ -82,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
@@ -110,7 +111,7 @@ import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.TextBlue
-import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -165,6 +166,16 @@ fun AiExportScreen(
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         viewModel.restoreExercise(event.exerciseId)
+                    }
+                }
+                is ExportEvent.ShowUndoAll -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = event.message,
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreExercises(event.exerciseIds)
                     }
                 }
                 is ExportEvent.SharePrompt -> {
@@ -614,7 +625,8 @@ private fun TrendExerciseSection(
     ) {
         if (selectedIds.isEmpty()) {
             Text(
-                "No exercises selected — click Add exercise to pick",
+                // A11: "click" på en telefon.
+                "No exercises selected — tap Add exercise to pick",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -770,13 +782,24 @@ private fun AiExportExercisePickerSheet(
                     )
                 }
             } else {
+                // A6: loftet var fast 400.dp. Arket bruger skipPartiallyExpanded og
+                // wrapper sit indhold, så det er loftet — ikke skærmen — der afgør
+                // hvor højt arket bliver: målt viewport ca. 397dp på en 873dp skærm.
+                // Med 26 øvelser i to kolonner er der 13 rækker, hvoraf ca. 4,5 var
+                // synlige.
+                //
+                // fillMaxHeight kan ikke bruges (det var BUG-008: cirkulær constraint
+                // inde i et ark der wrapper indhold), så loftet bliver, men udtrykkes
+                // som en andel af den faktiske skærm. 0,6 giver 524dp på denne enhed
+                // = 7 hele rækker à 64dp + 8dp mellemrum.
+                val maxGridHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = 400.dp) // FIX BUG-008: Sikker højde i stedet for fillMaxHeight
+                        .heightIn(max = maxGridHeight)
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
@@ -788,11 +811,21 @@ private fun AiExportExercisePickerSheet(
                                     MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ),
+                            // A5: den fravalgte kant var outlineVariant
+                            // (SlateGray@0.65) og måler 2,53:1 i lyst og 2,26:1 i
+                            // mørkt tema — under WCAG 1.4.11's 3:1. Kanten er hele
+                            // affordancen her: fyldet er næsten samme tone som arket,
+                            // og et fravalgt kort har intet ikon.
+                            //
+                            // SlateGray er det samme svar som chipsene allerede fik
+                            // i ChipColors.kt af nøjagtig samme grund; disse kort
+                            // blev bare ikke flyttet med. Målt: 4,39:1 mod kortfyldet
+                            // og 4,83:1 mod arket i lyst, 3,13:1 og 3,60:1 i mørkt.
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
                                 color = if (isSelected)
                                     MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
+                                else SlateGray
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -888,10 +921,19 @@ private fun ResponseLanguageContent(
             IronLogFilterChip(
                 selected = config.locale == locale,
                 onClick = { onLocaleChange(locale) },
-                label = { Text(locale.name) }
+                label = { Text(localeLabel(locale)) }
             )
         }
     }
+}
+
+// A9: chippen viste enum-navnet råt — "En" og "Da". Hver anden chip på skærmen
+// er et ord ("4 weeks", "Summary", "Program Context"), og to bogstaver er
+// desuden det eneste sted på skærmen hvor brugeren skal afkode en forkortelse
+// for at vide hvad et tryk gør.
+private fun localeLabel(locale: PromptLocale): String = when (locale) {
+    PromptLocale.En -> "English"
+    PromptLocale.Da -> "Dansk"
 }
 
 @Composable
@@ -1002,7 +1044,14 @@ private fun PromptPreviewWithExportSection(
     onGemini: () -> Unit,
     onRecordDestination: (String) -> Unit
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
+    // A4: var colorScheme.primary, som er tunet til at bære fyldte flader og
+    // ikoner — ikke 12sp tekst på surfaceVariant. Målt dér: 4,11:1 i mørkt tema
+    // mod kravet på 4,5:1 (bodySmall er 12sp, så undtagelsen for stor tekst
+    // gælder ikke), og 4,70:1 i lyst — bestået med 0,2 at give af.
+    //
+    // TextBlue findes præcis til denne rolle og er allerede i brug på skærmen
+    // (DateFieldRow). Målt på samme flade: 7,93:1 lyst, 8,39:1 mørkt.
+    val headingColor = TextBlue
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
     val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
@@ -1014,13 +1063,13 @@ private fun PromptPreviewWithExportSection(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        val annotatedPreview = remember(previewText, primaryColor, onSurfaceVariantColor) {
+        val annotatedPreview = remember(previewText, headingColor, onSurfaceVariantColor) {
             val truncated = previewText.take(300) + if (isTruncated) "..." else ""
             buildAnnotatedString {
                 val lines = truncated.split("\n")
                 lines.forEachIndexed { index, line ->
                     if (line.trimStart().startsWith("#")) {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = primaryColor)) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
                             append(line)
                         }
                     } else {
@@ -1055,19 +1104,14 @@ private fun PromptPreviewWithExportSection(
 
         // 3. M3-farveintegrerede eksportknapper
         val primaryKey = lastUsedDestination ?: "gemini"
-        val primaryLabel = when (primaryKey) {
-            "csv" -> "CSV"
-            "chatgpt" -> "ChatGPT"
-            else -> "Gemini"
-        }
-// B#1: tekstlig begrundelse for den ene fremhævede knap.
-        Text(
-            text = "One-tap export: $primaryLabel (${if (lastUsedDestination == null) "default" else "last used"})",
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DataFontFamily),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        // A8: her stod "One-tap export: <navn> (last used)" som begrundelse for
+        // den fremhævede knap (B#1). Den fyldte to linjer for at sige det knappen
+        // under den allerede siger med fyld og vægt — og på first run stod der
+        // "(default)", som ikke betyder noget for en løfter. CLAUDE.md regel 26.
+        //
+        // Den var samtidig sat i DataFontFamily, altså mono, selv om det er prosa
+        // og ikke tabeldata. Præcis samme drift blev rettet på hjælpeteksten i
+        // PeriodPresetsRow (UI2-#16); denne linje blev ikke flyttet med.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
