@@ -299,7 +299,7 @@ uafhængigt af om en scroll er i gang.
 
 **Skyggerisici — læs denne før du retter.** `rememberCollapsingFabExpandedState` har **tre**
 kaldsteder: denne skærm, `ProgramBuilderScreen` og `TrainingProgramListScreen`. De to sidste er
-dokumenteret under `docs/screens/program-builder/` og `docs/screens/program-list/` — en anden agents
+dokumenteret under `docs/program-builder/` og `docs/program-list/` — en anden agents
 skærme. At ændre helperen ændrer tre skærme på én gang. Enten tages det som en bevidst
 tværgående beslutning (ejerens), eller også får helperen en parameter så kun denne skærm flytter
 sig. Vælg ikke selv.

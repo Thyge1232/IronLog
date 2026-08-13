@@ -2,7 +2,7 @@
 
 ## [2026-08-12 23:05] - Implementering: `program-builder` (#BLD-01)
 
-- **Handoff-fil:** `docs/screens/program-builder/program-builder-handoff.md`
+- **Handoff-fil:** `docs/program-builder/program-builder-handoff.md`
 - **Status:** `IMPLEMENTED` — ikke `VERIFIED`, se Opfølgning
 - **Severity:** High
 - **Problem:** De venstre 33% (129,6dp) af hvert dagshoved slugte tryk. Dagens titel og hele
@@ -36,7 +36,7 @@
 
 ## [2026-08-12 23:05] - Implementering: `program-builder` (#BLD-02)
 
-- **Handoff-fil:** `docs/screens/program-builder/program-builder-handoff.md`
+- **Handoff-fil:** `docs/program-builder/program-builder-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** High
 - **Problem:** Hverken dagmenuen eller Delete Day-dialogen nævnte hvilken dag der blev slettet.
@@ -55,12 +55,12 @@
 
 ## [2026-08-12 23:05] - Implementering: `program-builder` (#BLD-03)
 
-- **Handoff-fil:** `docs/screens/program-builder/program-builder-handoff.md`
+- **Handoff-fil:** `docs/program-builder/program-builder-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** High
 - **Problem:** "SAVE PROGRAM"-FAB'en havde intet tilgængeligt navn.
 - **Tilvalgt løsning:** Samme komponentrettelse som #LST-01 — se
-  `docs/screens/program-list/implementation_log.md` for begrundelsen. Builder-specifikt:
+  `docs/program-list/implementation_log.md` for begrundelsen. Builder-specifikt:
   beskrivelsen følger tilstanden, `"Saving program"` mens `isSaving`, ellers `"Save program"`,
   fordi spinneren der erstatter fluebenet ellers er et tilstandsskift uden nogen beskrivelse.
 - **Acceptkriterier adresseret:** AC4 (afventer dump)
@@ -72,7 +72,7 @@
 
 ## [2026-08-12 23:05] - Implementering: `program-builder` (#BLD-04)
 
-- **Handoff-fil:** `docs/screens/program-builder/program-builder-handoff.md`
+- **Handoff-fil:** `docs/program-builder/program-builder-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** Medium
 - **Problem:** 34 identiske `"More options"`, 5 `"Add exercise"`, 5 `"Expand"`.
@@ -92,7 +92,7 @@
 
 ## [2026-08-13 07:24] - Implementering: `program-builder` (#BLD-08)
 
-- **Handoff-fil:** `docs/screens/program-builder/program-builder-handoff.md`
+- **Handoff-fil:** `docs/program-builder/program-builder-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** Low
 - **Problem:** "*" betød både påkrævet felt ("Program Name *") og progressionsstyret værdi ("1*")

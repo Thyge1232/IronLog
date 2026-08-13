@@ -2,7 +2,7 @@
 
 ## [2026-08-12 23:05] - Implementering: `program-list` (#LST-01)
 
-- **Handoff-fil:** `docs/screens/program-list/program-list-handoff.md`
+- **Handoff-fil:** `docs/program-list/program-list-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** High
 - **Problem:** `IronLogNeutralExtendedFab` nåede accessibility-træet uden navn. uiautomator
@@ -29,7 +29,7 @@
   - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
 - **Verifikation:** `./gradlew testDebugUnitTest` + `./gradlew assembleDebug`, begge
   BUILD SUCCESSFUL. 660 tests, 0 fejl. Testantallet er uændret, så `docs/baseline.md` er ikke rørt.
-- **Evidens:** `docs/screens/program-list/window_dump.xml` (NAF-flaget) som kontekst.
+- **Evidens:** `docs/program-list/window_dump.xml` (NAF-flaget) som kontekst.
 - **Resterende risiko:** Rettelsen er verificeret som *kompilérbar*, ikke som *annonceret*. AC1
   kræver et nyt dump uden `NAF="true"`, og det kan kun tages af ux-auditor. TalkBack er stadig
   ikke kørt af nogen — hverken før eller efter.
@@ -38,7 +38,7 @@
 
 ## [2026-08-13 07:24] - Implementering: `program-list` (#LST-03)
 
-- **Handoff-fil:** `docs/screens/program-list/program-list-handoff.md`
+- **Handoff-fil:** `docs/program-list/program-list-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** Medium
 - **Problem:** Rækkens eget klik åbner builderen, men har ingen synlig affordance og intet navn.
@@ -65,7 +65,7 @@
 
 ## [2026-08-13 07:24] - Implementering: `program-list` (#LST-05)
 
-- **Handoff-fil:** `docs/screens/program-list/program-list-handoff.md`
+- **Handoff-fil:** `docs/program-list/program-list-handoff.md`
 - **Status:** `IMPLEMENTED`
 - **Severity:** Low
 - **Problem:** INACTIVE sorteredes alfabetisk, mens hver række viste sin recency uden at den

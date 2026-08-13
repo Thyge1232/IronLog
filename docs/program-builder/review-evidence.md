@@ -1,7 +1,7 @@
 # Review-evidence — program-builder
 
 Ejet af reviewer. Builder må læse, aldrig skrive.
-Alle filer lægges i `docs/screens/program-builder/`.
+Alle filer lægges i `docs/program-builder/`.
 
 Orchestrator tjekker at HVER fil findes, før qa køres. Mangler én, hentes den først —
 en runde der lukker med CANNOT VERIFY er ikke lukket.

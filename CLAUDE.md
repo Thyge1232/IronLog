@@ -511,10 +511,21 @@ Uden for skærmmapperne:
 - docs/baseline.md = antal unit-tests og andre tal agenter skal kunne slå
   op frem for at huske. Opdateres af den agent der ændrer tallet.
 
-To skærme fulgte 2026-08-12 stadig en ældre form (`docs/screens/program-builder/`,
-`docs/screens/program-list/`). De er den anden agents og blev ikke flyttet af den
-her grund alene: at flytte en anden agents committede filer er regel 18's hazard
-i en anden forklædning. Den der ejer dem, flytter dem.
+**Alle skærmmapper følger nu formen.** To af dem — `program-builder` og
+`program-list` — lå indtil 2026-08-13 under `docs/screens/`. De blev liggende et
+døgn af én grund: de er den anden agents, og at flytte en anden agents committede
+filer er regel 18's hazard i en anden forklædning. De blev flyttet på ejerens
+udtrykkelige anmodning, ikke på eget initiativ. Det er stadig den rigtige rækkefølge
+— spørg først.
+
+Flytningen kostede desuden en lektie værd at kende, hvis en mappe skal omdøbes igen:
+`core.ignorecase` er `true` på denne maskine, så en omdøbning der kun ændrer
+STORE/små bogstaver (`docs/AI-studio` → `docs/ai-studio`) hverken fejler eller
+virker — den bliver stille ignoreret. Den skal gennem et mellemnavn i to trin, og
+`git commit --only -- <sti>` kan ikke bruges til den slags, fordi de to
+stavemåder opløser til hinanden og commit'en så kun tager indholdsændringerne med.
+Commit index'et direkte, med en vagt der tjekker at det ikke indeholder fremmede
+filer.
 
 ### Loop (maks. 3 runder)
 
