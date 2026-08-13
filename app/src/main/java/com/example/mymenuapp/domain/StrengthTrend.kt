@@ -173,9 +173,25 @@ object OneRmTrendCalculator {
             }
             .sortedByDescending { it.date }
 
-        // Fall back to the plotted maximum when no rep-max candidate exists, so the PR line still
-        // has something honest to sit on.
-        val effectivePR = (actualPR ?: scatterY.maxOrNull()?.toDouble())?.takeIf { it > 0.0 }
+        // R5: the LARGER of the two, not `actualPR ?: plotted max`. The rep ceiling applies to only
+        // one side of this comparison — `getActualPR` takes a measured single or a 2..12-rep set,
+        // while the scatter plots every session's best regardless of reps — so for a lift trained
+        // above twelve the curve can climb past a PR that is not allowed to follow it. Hip
+        // Abduction did: 82.5 x 13 plots at 135.1 while the PR could reach only 123.8, which made
+        // `gap = pr - latest` negative and `atPr` (gap <= 0.05) true. The card read "At PR" with
+        // the dot sitting visibly above the dashed line — two claims that cannot both hold.
+        //
+        // Taking the max means the line is "the highest thing on this chart", which is true of
+        // what the chart draws, and `gap` can no longer go negative. The owner accepted the price
+        // on 2026-08-13: for such a lift this number and the one on Recent PRs are different, each
+        // correct inside its own card. The rejected alternative was extra prose on a card that
+        // already carries three lines.
+        //
+        // The fallback for a null PR is unchanged and is now just the degenerate case of the same
+        // rule.
+        val effectivePR = listOfNotNull(actualPR, scatterY.maxOrNull()?.toDouble())
+            .maxOrNull()
+            ?.takeIf { it > 0.0 }
         return OneRmTrend(
             scatterX = scatterX,
             scatterY = scatterY,

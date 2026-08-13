@@ -122,6 +122,24 @@ class OneRmTrendCalculatorTest {
     }
 
     @Test
+    fun `the plotted maximum wins when the curve climbs above the rep-capped PR`() {
+        // R5. `getActualPR` is capped at twelve reps and the scatter is not, so for a lift trained
+        // above that the curve can pass a PR that cannot follow it. Before this, `historicalPR`
+        // took `actualPR` unconditionally, the dashed line sat below the newest dot, and the card
+        // still said "At PR" because `pr - latest` had gone negative.
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(point(start, 100f), point(start.plusDays(7), 135.1f)),
+            startDate = start,
+            periodWeeks = 4,
+            actualPR = 123.8
+        )
+
+        assertEquals(135.1, result.historicalPR!!, 0.001)
+        // The dot and the line meet rather than crossing: nothing plotted is above the PR line.
+        assertTrue(result.scatterY.all { it <= result.historicalPR!! + 0.001 })
+    }
+
+    @Test
     fun `without an actual PR the plotted maximum stands in`() {
         val result = OneRmTrendCalculator.compute(
             points = listOf(point(start, 100f), point(start.plusDays(7), 110f)),

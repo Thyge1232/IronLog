@@ -532,3 +532,56 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
   - **A12** ("4 weeks" → "W29–W33"): kræver at ejeren siger hvad readout'et skal betyde.
 - **Filer ændret:** Ingen.
 - **Opfølgning:** Afventer ejerbeslutning. Ingen af dem er auto-besluttet.
+
+---
+
+## [2026-08-13] - Implementering: `analytics` (#R5)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v3)
+- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: vej 1.
+- **Severity:** Major
+- **Problem:** Kurven kunne plotte en prik OVER PR-linjen, mens kortet skrev "At PR". Rep-loftet
+  gælder kun den ene side af sammenligningen: `getActualPR` tager en målt single eller et
+  2..12-reps-sæt, mens scatteren plotter hver sessions bedste uanset reps. For Hip Abduction er
+  11. august repræsenteret af 82,5 × 13 med e1RM 135,1, mens PR'en højst når 123,8 — så
+  `gap = pr - latest` blev negativ og `atPr` (`gap <= 0.05f`) sand.
+- **Tilvalgt løsning:** `effectivePR` er nu det STØRSTE af `actualPR` og kurvens maksimum, ikke
+  `actualPR ?: maksimum`. `gap` kan dermed ikke blive negativ, og "At PR" bliver sandt præcis når
+  seneste session er den bedste i vinduet — en tilstand der kan nås og som betyder noget.
+  Fallbacken ved `actualPR == null` er uændret og er nu det degenererede tilfælde af samme regel.
+- **Fravalgte alternativer:** Vej 2 (teksten siger hvad den sammenligner) — mere prosa på et kort
+  der har tre linjer, mod CLAUDE.md regel 26. Vej 3 (skjul linjen) løste ikke tilfældet; se
+  `owner_decisions.md`, hvor rettelsen til specen står.
+- **Acceptkriterier adresseret:** Ingen tilstand hvor scatterens maksimum ligger over PR-linjen.
+  "At PR" optræder kun når det er sandt inden for kortets egen definition.
+  Det tredje — verificeres på Hip Abduction på enheden — er IKKE lukket; se R6.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/domain/StrengthTrend.kt`,
+  `app/src/test/java/com/example/mymenuapp/domain/OneRmTrendCalculatorTest.kt`, `docs/baseline.md`
+- **Verifikation:** `testDebugUnitTest` 663/663, 0 failures (talt i
+  `app/build/test-results/testDebugUnitTest/*.xml`, ikke i konsoloutputtet) og `assembleDebug`
+  BUILD SUCCESSFUL — begge fra et isoleret worktree på `a65317c` med kun disse to kildefiler
+  ændret. Arbejdstræet har fortsat den anden agents `AiExportScreen`, `AiExportViewModel` og
+  `ChipColors` i gang og kan ikke bygges.
+- **Kontrolleret for sideeffekter:** `historicalPR` har præcis tre aftagere, alle læst fra disk —
+  PR-linjens serie (`AnalyticsViewModel.kt:411-415`), "x kg from PR" (`AnalyticsScreen.kt:758-765`)
+  og y-aksens span (`AnalyticsViewModel.kt:431-436`). Spanet er uændret, fordi dets `hi` allerede
+  var maksimum af scatter, trend og PR.
+- **Resterende risiko:** Kortets PR-tal og Recent PRs' PR-tal kan nu vise forskellige tal for samme
+  løft. Det er den accepterede pris, ikke en fejl — men det er værd at kende hvis nogen senere
+  rapporterer det som en uoverensstemmelse.
+- **Opfølgning:** Aldrig set på en skærm. R6 dækker det.
+
+---
+
+## [2026-08-13] - Lukket uden ændring: `analytics` (#R3)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v3)
+- **Status:** `SKIPPED` — ejerbeslutning: e1RM er ikke et kritisk tal.
+- **Severity:** Minor
+- **Problem:** e1RM i sessionsstriben er `primary` ved `labelSmall` = 11sp. Målt `#2563EB` på
+  `#FFFFFF` = 5,17:1 og `#3B82F6` på `#1A1A1A` = 4,73:1 — over WCAG's 4,5:1, under skærmens eget
+  mål på 7:1 for kritiske tal ved genskin.
+- **Begrundelse:** Spørgsmålet var domænemæssigt, ikke måleteknisk. Analytics læses mellem pas;
+  logskærmen bærer tallene der aflæses under et sæt. Begge målinger står, og begge er inden for
+  WCAG.
+- **Filer ændret:** Ingen.

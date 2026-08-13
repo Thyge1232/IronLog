@@ -81,3 +81,28 @@ Valg truffet af `ui-builder` som ikke entydigt fulgte af handoffen. Alle kræver
 - **Begrundelse:** CLAUDE.md: "A builder report citing visual detail absent from the handoff means the rule was broken." Alternativet — en separat builder-session uden auditten i kontekst — er den rigtige struktur, hvis ejeren vil have grænsen håndhævet reelt.
 - **Konsekvens:** QA bør læse diff'en mod handoffen og ikke tage denne note som garanti.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-13] - Ejerbeslutninger truffet AF ejeren: `analytics` (#R5, #R3)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v3)
+- **Ikke auto-besluttet.** Begge blev forelagt med anbefaling og besvaret direkte.
+
+| ID | Ejerens valg | Fravalgt |
+| --- | --- | --- |
+| R5 | Vej 1 — PR-linjen følger kurven når kurven er højere | Vej 2 (teksten forklarer sammenligningen); vej 3 (skjul linjen) |
+| R3 | e1RM i sessionsstriben er IKKE et kritisk tal; 5,17:1 / 4,73:1 accepteres | At hæve tokenet til 7:1-niveau |
+
+- **Rettelse til specen, fremlagt før valget:** Handoff v3's vej 3 var skrevet som "ingen PR-linje
+  når intet sæt er inden for loftet". Den løser ikke tilfældet den var skrevet til — Hip Abduction
+  HAR et sæt inden for loftet (11 reps, 123,8), så linjen ville stadig blive tegnet og modsigelsen
+  stå. Vej 3 dækker kun R6's null-tilfælde, som allerede har en fallback. Valget stod derfor reelt
+  mellem vej 1 og vej 2, og det blev sagt højt før ejeren svarede.
+- **Konsekvens af vej 1, accepteret:** For et løft der trænes over tolv reps viser Strength-kortet
+  og Recent PRs to forskellige tal for "PR". Hip Abduction går fra "19.8 kg from PR · 123.8 kg" til
+  "At PR · 135.1 kg". Hvert tal er rigtigt inden for sit eget kort; de mødes ikke længere i én
+  sætning, hvilket var den egentlige fejl.
+- **Konsekvens af R3:** Lukket som "målt, inden for WCAG, bevidst ikke hævet". Begrundelsen er
+  domænemæssig og skal kunne genfindes: analytics læses mellem pas, ikke midt i et sæt — det er
+  logskærmen der bærer tal under genskin. Ændrer den brug sig, ændrer svaret sig med.
