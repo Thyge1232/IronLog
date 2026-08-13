@@ -1,0 +1,151 @@
+# implementation_log — postsessionsheet-metrics
+
+## Runde 1 — syv af ti ID'er plus tre noter
+
+Bygget mod `handoffs/postsessionsheet-metrics-handoff.md` v1.
+
+**Build:** `./gradlew assembleDebug` PASS. `./gradlew testDebugUnitTest` PASS — **684 tests, 0
+fejl**, talt i `app/build/test-results/testDebugUnitTest/*.xml`. Det er præcis
+`docs/baseline.md`'s seneste linje (684, sammenfletningen 2026-08-13). Ingen tests tilføjet,
+ingen brudt.
+
+### Hvad der ikke er verificeret, og hvorfor
+
+**Intet af dette er set på en skærm.** Arket kræver at en rigtig træning afsluttes, og
+rapporten kræver en afsluttet session — derfor leverede ejeren billeder i stedet for at give
+adgang til enheden. Verifikationen er derfor: tokens målt med `ui-measure`, build og tests
+grønne. `review-evidence.md`'s liste over efter-billeder står uændret åben.
+
+Det gælder især **PSM-02**, som er en adfærdsændring. Den kan ikke enhedstestes: logikken er
+én linje inde i en composable, og en Compose-UI-test ville kræve `connectedAndroidTest`, som
+ikke må køres mod ejerens telefon (CLAUDE.md regel 3b). Den skal ses.
+
+---
+
+### PSM-01 — det valgte tal (BLOCKER)
+
+Målt før: `primary` på `primaryContainer` = **4,24:1 lys, 3,13:1 mørk**. Mørk falder under AA.
+
+`Theme.kt` manglede ét par i den blok der ellers findes netop til dette. Kommentaren ved
+`SignalGreenOnTintLight` beskriver problemet ordret: rå signalfarve på sin egen tint fejler,
+fordi forgrund og baggrund deler kulør. Fire signalroller fik deres on-tint-par dengang; den
+blå markering fik aldrig sit. Tilføjet `SelectionBlueOnTint`:
+
+| | Farve | Målt på fyldet |
+| --- | --- | --- |
+| Lys | blue-800 `#1E40AF` | **7,15:1** på `#DBEAFE` |
+| Mørk | blue-200 `#BFDBFE` | **8,10:1** på `#1E3A5F` |
+
+Begge rydder domænets 7:1, ikke bare WCAG's 4,5:1.
+
+**Mørk følger ikke 400-reglen fra de fire andre.** De gælder 12 %-tints; `primaryContainer` i
+mørkt tema er en massiv marineblå flade, ikke en tint, og blue-400 lander omkring 4:1 på den.
+Det står i kommentaren ved tokenet.
+
+**Hvad jeg ikke gjorde:** rettede `onPrimaryContainer` i det lyse skema. Det ville have været
+den mest korrekte M3-rettelse — rollen findes præcis til dette, og den måler 5,49:1, altså
+under 7:1. Men den bruges omkring 30 steder: nav-scaffold, chips, ProgramBuilder,
+ExerciseLibrary, IronLogRows. Det er en egen runde med sine egne målinger, ikke et sidegevinst
+i denne. Tilføjet i stedet et symbol med præcis ét kaldsted.
+
+### PSM-02 — et tryk kunne ikke fortrydes (HIGH)
+
+`onValueChange` er nu `(T?) -> Unit`, og en celle der allerede er valgt, sender `null` tilbage.
+De tre kaldsteder tager imod uden ændring: `sleep`, `stress` og `rpe` er allerede `Int?`,
+`Int?` og `Float?`, fordi #1-kommentaren fra en tidligere runde gjorde dem nullable netop for
+at holde urørte skalaer ude af wellness-trenden. Den beskyttelse var uopnåelig efter første
+tryk. **Ejerens at forkaste — se `owner_decisions.md`.**
+
+### PSM-03 — ingen selection-semantik (HIGH)
+
+`Modifier.clickable` → `Modifier.selectable(selected, role = Role.RadioButton)`, og hele
+skalaen — begge bånd — pakket i `selectableGroup()`. Sektionslabelen markeret som `heading()`.
+
+Gruppen spænder bevidst over begge bånd: halvtrinnene er flere værdier på samme skala, ikke en
+anden kontrol, og en skærmlæser har ingen anden måde at få at vide at 8 og 8.5 udelukker
+hinanden.
+
+**Acceptkriteriet er ikke leveret ordret.** Handoffen skrev "Sleep Quality, 4 af 5, valgt". Jeg
+har ikke lagt skalaens navn i hver celles `contentDescription` — det ville få TalkBack til at
+sige "Sleep Quality" fjorten gange pr. ark. `heading()` løser samme problem billigere: man
+navigerer på overskrift til skalaen og swiper så ind i dens muligheder. **Kan ikke lukkes uden
+TalkBack tændt.**
+
+### PSM-04 — cellekanter under grænsen (MEDIUM)
+
+`outlineVariant` (2,53:1 / 2,26:1) → `ControlBorder` (**7,56:1 lys, 6,86:1 mørk**). Det er
+tokenet hvis egen kommentar siger det findes til kontrolkanter, og `AiExportScreen` bruger det
+allerede to steder.
+
+Kraftigere end de 3:1 kravet lyder på. Det er med vilje: kanten er det eneste der siger at der
+er fem separate mål, fordi det valgte fyld bidrager 1,22:1.
+
+**Bemærk:** bodyweight-feltet ved siden af bruger stadig `outlineVariant`, så kontrollen og
+feltet har nu forskellig kantvægt på samme ark. Feltet er ét mål med en label, ikke fem —
+uden for denne runde, men det er en synlig forskel og skal nævnes frem for at opdages.
+
+### PSM-05 — advarslen var sat som annotation (MEDIUM)
+
+"N sets still incomplete" gik fra `labelMedium` i `onSurfaceVariant` — samme farve som "Poor"
+og "Great", svagere end sektionslabelen over — til en WARNING-tonet Surface med
+advarselsikon og `SignalAmberOnTint`: **6,46:1 lys, 8,44:1 mørk**, samme parring som den
+kritiske skalacelle. Ikonet bærer meningen ved siden af ordene, så den aldrig hviler på farve
+alene (S10).
+
+**Ikke fotograferet, og kan ikke blive det** uden at efterlade ulogede sæt i ejerens data.
+
+### PSM-06 — kort som overskrift over ingenting (MEDIUM)
+
+`if (summary.totalCompletedSets == 0) { }` — en tom then-gren — lå *efter* at kortet havde
+skrevet sin overskrift. `else if`-grenen krævede dertil både `heroName` og `heroDelta`, hvilket
+er en anden vej til samme hovedløse kort: en allerførste session har ingen tidligere bedste at
+blive målt mod.
+
+Kortet afgøres nu før det åbnes. `isNonTestingPhase`, `heroName` og `heroDelta` er hejst ud, og
+`IndustrialSectionCard` renderes kun når der er en sammenligning.
+
+To ting det trak med sig:
+
+- `primaryTitle` læste `activePeriodization.blockType` uden `?.` og hvilede på et smart cast fra
+  `isNonTestingPhase`. Da `isNonTestingPhase` forlod lambdaen, forlod castet den også. Nu
+  udledes `blockName` med `?.` og indgår i betingelsen — samme streng, ingen cast.
+- `hero` og `delta` er non-null kopier taget i vagten. Et smart cast overlever ikke krydset ind
+  i `IndustrialSectionCard`s lambda, som ikke er inline.
+
+### PSM-08 — sektionslabelens farve (LOW)
+
+`colorScheme.primary` (5,17:1 / 4,73:1) → `TextBlue` (**8,72:1 / 9,65:1**). Rapportskærmen
+udskiftede præcis denne farve to gange, i H2-#4 og igen i P15; arket beholdt den begge gange.
+
+### PSM-N1 — `navigationBarsPadding()` på arkets scrollende Column
+
+Målt 23,6dp fri under CANCEL i ejerens billede, så intet klipper i dag. Tilføjet alligevel:
+`PlannedVolumeSheet` klippede under navigationslinjen fra præcis denne konstruktion i sidste
+runde, og `CustomProgressionBottomSheet.kt:386` har den.
+
+### PSM-N2 — cellekroppen var duplikeret
+
+De to bånd havde hver sin kopi under kommentaren "keep the two blocks in sync on any styling
+change". Fire af denne rundes rettelser lander inde i den kopi. Udtrukket til
+`SegmentedGridCell`, så der er ét sted at ændre.
+
+`ControlBorder` læses i én lokal `val` før `drawBehind`, fordi det er en `@Composable` getter og
+draw-lambdaen ikke er et composable scope.
+
+### PSM-N3 — en begrundelse der var forkert
+
+Kommentaren ved ADVANCE-knappen påberåbte sig WCAG's store-tekst-tier og et 3:1-gulv for
+`titleMedium`. Temaets `titleMedium` er 16sp, ikke M3's 22, og undtagelsen begynder ved 18,66sp
+i fed. Labelen skal rydde 4,5:1 og måler 5,17:1 / 4,73:1 — den består på det strenge gulv, så
+der er intet fund. Men den gamle begrundelse ville have givet lov til 3:1 næste gang nogen
+læste den. Kun kommentaren er ændret.
+
+---
+
+## Ikke bygget — ejerens at afgøre
+
+| ID | Hvorfor det venter |
+| --- | --- |
+| **PSM-07** | KPI-tallene 13,8dp ude af flugt. Rettelsen bytter labels' flugt for tallenes, og labels' flugt er en eksplicit beslutning (LX26) truffet i en tidligere runde med sin egen begrundelse. Det er ikke mit at vende |
+| **PSM-09** | "RPE MATCH" mod "Duration"/"Volume"/"Block PRs". Ét ord, to retninger, og flertallet er ikke nødvendigvis argumentet — versalerne kan være tilsigtede |
+| **PSM-10** | "Optional" er usynlig i hviletilstand. Rettelsen er ny brugervendt tekst, og hvad der skal stå — og om skalaerne skal sige det samme — er ordlyd, ikke en defekt med ét rigtigt svar |

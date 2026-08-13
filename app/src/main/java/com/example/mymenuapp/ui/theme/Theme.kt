@@ -566,6 +566,18 @@ val SignalRedOnTint: Color
     @Composable
     get() = if (isDark) SignalRedOnTintDark else SignalRedOnTintLight
 
+// PSM-01: the blue selection fill is the one tint that never got this treatment, and it failed
+// the same way the four above did — `primary` on `primaryContainer` measured 4.24:1 light and
+// 3.13:1 dark, so the ordinary selection was less legible than the amber one flagging a bad
+// reading. Light follows the 800-rule above. Dark does NOT take the 400: `primaryContainer` in
+// dark is a solid navy (#1E3A5F), not a 12 % tint, so it needs a lighter foreground than a tint
+// does — blue-400 lands near 4:1 on it, blue-200 clears 8:1.
+val SelectionBlueOnTintLight = Color(0xFF1E40AF) // blue-800 -> 7.15:1 on #DBEAFE
+val SelectionBlueOnTintDark  = Color(0xFFBFDBFE) // blue-200 -> 8.10:1 on #1E3A5F
+val SelectionBlueOnTint: Color
+    @Composable
+    get() = if (isDark) SelectionBlueOnTintDark else SelectionBlueOnTintLight
+
 
 // ═════════════════════════════════════════════════════════════════
 // SEMANTIC ROLES

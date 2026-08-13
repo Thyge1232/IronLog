@@ -59,6 +59,13 @@ import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.heading
+import com.example.mymenuapp.ui.theme.ControlBorder
+import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
+import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1809,49 +1816,59 @@ fun PostSessionFlashScreen(
             }
                 Spacer(modifier = Modifier.height(24.dp))
 // ── 3. PERFORMANCE ──
-                IndustrialSectionCard {
-                    // Vælg hvilken sammenligning der er primær baseret på blok-type
-                    val isNonTestingPhase = activePeriodization?.blockType?.let {
-                        it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
-                    } == true
+                // Vælg hvilken sammenligning der er primær baseret på blok-type
+                val isNonTestingPhase = activePeriodization?.blockType?.let {
+                    it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
+                } == true
 
-                    // Primær header: Block PR i non-testing, All-Time i testing
-                    val primaryTitle = if (isNonTestingPhase && summary.topBlockLiftName != null) {
-                        "e1RM vs ${activePeriodization.blockType.displayName} Best"
-                    } else {
-                        "e1RM vs. All-Time Best"
-                    }
+                // Vælg primær delta-kilde
+                val heroName = if (isNonTestingPhase && summary.topBlockLiftName != null)
+                    summary.topBlockLiftName else summary.topLiftName
+                val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
+                    summary.topBlockLiftDelta else summary.topLiftDelta
 
-                    Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
-                        color = TextBlue,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    if (isNonTestingPhase) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            // Was: "<Block> prioritises intensity over top weight — drops vs
-                            // all-time are expected." That renders in Accumulation too, where it
-                            // is simply false: Accumulation is the volume block, RPE 7.0-8.0 with
-                            // the multiplier climbing to 1.50. Interpolating a block name into a
-                            // claim that only holds for one block made the app assert something
-                            // untrue about the lifter's own programme. The short version states
-                            // the operative fact and claims nothing about why.
-                            text = "Block best is the fair comparison here.",
-                            style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                // PSM-06: the card is decided before it is opened. It used to print its header
+                // and THEN run an empty then-branch for totalCompletedSets == 0, so a session
+                // with nothing to compare rendered "e1RM vs Intensification Best" and "Block
+                // best is the fair comparison here." over an empty box. The else-if needed
+                // heroName and heroDelta as well, which is a second route to the same headless
+                // card: a first-ever session has no previous best to be measured against.
+                if (summary.totalCompletedSets > 0 && heroName != null && heroDelta != null) {
+                    val hero = heroName      // non-null copies — a smart cast does not survive
+                    val delta = heroDelta    // the crossing into IndustrialSectionCard's lambda
+                    IndustrialSectionCard {
+                        // Primær header: Block PR i non-testing, All-Time i testing
+                        // blockName rather than a smart cast on activePeriodization: hoisting
+                        // isNonTestingPhase out of this lambda took the smart cast with it.
+                        val blockName = activePeriodization?.blockType?.displayName
+                        val primaryTitle = if (isNonTestingPhase && blockName != null && summary.topBlockLiftName != null) {
+                            "e1RM vs $blockName Best"
+                        } else {
+                            "e1RM vs. All-Time Best"
+                        }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                        Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
+                            color = TextBlue,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        if (isNonTestingPhase) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                // Was: "<Block> prioritises intensity over top weight — drops vs
+                                // all-time are expected." That renders in Accumulation too, where
+                                // it is simply false: Accumulation is the volume block, RPE
+                                // 7.0-8.0 with the multiplier climbing to 1.50. Interpolating a
+                                // block name into a claim that only holds for one block made the
+                                // app assert something untrue about the lifter's own programme.
+                                // The short version states the operative fact and claims nothing
+                                // about why.
+                                text = "Block best is the fair comparison here.",
+                                style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
-                    // Vælg primær delta-kilde
-                    val heroName = if (isNonTestingPhase && summary.topBlockLiftName != null)
-                        summary.topBlockLiftName else summary.topLiftName
-                    val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
-                        summary.topBlockLiftDelta else summary.topLiftDelta
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    if (summary.totalCompletedSets == 0) {
-                    } else if (heroName != null && heroDelta != null) {
-                        val delta = heroDelta
                         // Colour and background come from KgDeltaChip, the string from
                         // formatSignedKg (P22) — the sign rule, including "no sign at zero",
                         // now lives beside its RPE sibling instead of in three copies here.
@@ -1879,7 +1896,7 @@ fun PostSessionFlashScreen(
                                     color = if (delta > 0.0 && isNonTestingPhase) signalPalette(SignalRole.SUCCESS).onTint
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(heroName, style = MaterialTheme.typography.titleMedium,
+                                Text(hero, style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 // The comparison basis is NOT repeated here. The card's own header
                                 // eight lines up already reads "e1RM vs <Block> Best" (or "vs.
@@ -1902,8 +1919,8 @@ fun PostSessionFlashScreen(
                         // largest drop" — so next to a block PR it reliably printed the session's
                         // worst lift, and read as a contradiction. If the hero has no all-time
                         // comparison, the line is omitted rather than filled with another lift.
-                        val allTimeForHero = remember(summary, heroName) {
-                            summary.liftDeltas.firstOrNull { it.name == heroName }
+                        val allTimeForHero = remember(summary, hero) {
+                            summary.liftDeltas.firstOrNull { it.name == hero }
                         }
                         if (isNonTestingPhase && allTimeForHero != null) {
                             Spacer(modifier = Modifier.height(12.dp))
@@ -1945,8 +1962,8 @@ fun PostSessionFlashScreen(
 
                         // The KPI tile counts every block PR; showing only the hero left the rest
                         // unaccounted for — "Block PRs 3" against a single named lift.
-                        val otherBlockPRs = remember(summary, heroName) {
-                            summary.blockLiftDeltas.filter { it.deltaKg > 0.0 && it.name != heroName }
+                        val otherBlockPRs = remember(summary, hero) {
+                            summary.blockLiftDeltas.filter { it.deltaKg > 0.0 && it.name != hero }
                         }
                         if (isNonTestingPhase && otherBlockPRs.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(12.dp))
@@ -2011,7 +2028,13 @@ fun PostSessionFlashScreen(
                                 Text(
                                     text = if (activePeriodization.isLastWeekInBlock) "START ${activePeriodization.nextBlockType.displayName.uppercase(Locale.US)}"
                                     else "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}",
-                                    style = MaterialTheme.typography.titleMedium,   // P2: large/bold label -> WCAG large-text tier (3:1 floor); 5.5:1 clears it 1.8x
+                                    // PSM-N3: this used to claim the WCAG large-text tier and a
+                                    // 3:1 floor. It does not qualify — the theme's titleMedium is
+                                    // 16sp, not M3's 22, and the exception starts at 18.66sp bold.
+                                    // The label needs 4.5:1 and measures 5.17:1 light / 4.73:1
+                                    // dark, so it passes on the strict floor. No change, only a
+                                    // correct reason: the old one would have licensed 3:1 here.
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp,
                                     maxLines = 1,
@@ -2351,6 +2374,11 @@ fun PostWorkoutSurveyDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())   // #2-guard: anchors add height; keep SAVE/CANCEL reachable
+                // PSM-N1: measured 23.6dp of clearance under CANCEL on the owner's capture, so
+                // nothing clips today — but the scroll above means the resting position of the
+                // last item is whatever the content height decides, and PlannedVolumeSheet
+                // reached under the nav bar from exactly this construction last round.
+                .navigationBarsPadding()
                 .padding(horizontal = DialogPadding, vertical = DialogPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -2381,15 +2409,40 @@ fun PostWorkoutSurveyDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            // PSM-05: this is the sheet's only warning, and it covers the one irreversible thing
+            // the sheet does — SAVE & FINISH closes those sets unlogged. It used to render as
+            // labelMedium in onSurfaceVariant: the same colour as "Poor" and "Great", weaker
+            // than the section labels above it, and indistinguishable from help text. It now
+            // takes the WARNING role, with the icon carrying the meaning alongside the words so
+            // it never rests on colour alone (S10).
             if (incompleteSets > 0) {
-                Text(
-                    text = if (incompleteSets == 1) "1 set still incomplete"
-                    else "$incompleteSets sets still incomplete",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
+                Surface(
+                    color = signalPalette(SignalRole.WARNING).tint,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.padding(top = 10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = SignalAmberOnTint,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (incompleteSets == 1) "1 set still incomplete"
+                            else "$incompleteSets sets still incomplete",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            // 6.46:1 light, 8.44:1 dark on this tint — the same pairing the
+                            // critical scale cell uses, measured in the same round.
+                            color = SignalAmberOnTint
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
             SegmentedGridRow(
@@ -2467,7 +2520,11 @@ fun <T> SegmentedGridRow(
     label: String,
     options: List<T>,
     selectedValue: T?,          // #1: nullable -> null renders as "no button selected"
-    onValueChange: (T) -> Unit,
+    // PSM-02: the ARGUMENT is nullable too. Re-tapping the selected cell hands back null, so a
+    // mis-tap can be taken back. #1 above exists to keep an untouched scale out of the wellness
+    // trend; before this, the first stray tap made that protection unreachable — "not reported"
+    // was a state you could leave and never return to.
+    onValueChange: (T?) -> Unit,
     display: (T) -> String,
     criticalCondition: (T) -> Boolean = { false },
     startLabel: String? = null,
@@ -2481,72 +2538,54 @@ fun <T> SegmentedGridRow(
     // Null (default) = single-row control, identical to SLEEP/STRESS (K27 extension).
     interleavedOptions: List<T>? = null
 ) {
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp)
+            // PSM-03: one group for the whole scale. It spans BOTH bands on purpose — the
+            // half-steps are more values on the same scale, not a second control, and a
+            // screen reader has no other way to learn that 8 and 8.5 exclude each other.
+            .selectableGroup()
     ) {
         Text(
             text = label.uppercase(Locale.ENGLISH),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)
+            // PSM-08: TextBlue, not primary. The report screen replaced exactly this colour
+            // twice (H2-#4, then P15) because primary measures 4.73:1 in dark; the sheet kept
+            // the one both rounds rejected. TextBlue measures 9.65:1 dark, 8.72:1 light.
+            color = TextBlue,
+            modifier = Modifier
+                .padding(bottom = 6.dp, start = 4.dp)
+                // PSM-03: a heading, so TalkBack can jump between the three scales instead of
+                // swiping through fourteen cells to reach the next one.
+                .semantics { heading() }
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SecondaryActionHeight)
-                .border(1.dp, outlineColor, IronLogCompactShape)
+                // PSM-04: ControlBorder, not outlineVariant. The hairline measured 2.53:1
+                // light and 2.26:1 dark against the sheet — under the 3:1 floor for non-text,
+                // and it is the only thing that says there are five separate targets here.
+                // The selected fill contributes 1.22:1 and cannot carry it.
+                .border(1.dp, ControlBorder, IronLogCompactShape)
                 .clip(IronLogCompactShape)
         ) {
             options.forEachIndexed { index, option ->
-                val isSelected = selectedValue == option
-                val isCritical = criticalCondition(option)
-
-                val bgColor = when {
-                    isSelected && isCritical -> signalPalette(SignalRole.WARNING).tint
-                    isSelected -> MaterialTheme.colorScheme.primaryContainer
-                    else -> Color.Transparent
-                }
-                val textColor = when {
-                    isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(bgColor)
-                        .clickable { onValueChange(option) }
-                        .drawBehind {
-                            if (index < options.size - 1) {
-                                drawLine(
-                                    color = outlineColor,
-                                    start = Offset(size.width, 0f),
-                                    end = Offset(size.width, size.height),
-                                    strokeWidth = 1.dp.toPx()
-                                )
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = display(option),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
-                        ),
-                        color = textColor
-                    )
-                }
+                SegmentedGridCell(
+                    text = display(option),
+                    isSelected = selectedValue == option,
+                    isCritical = criticalCondition(option),
+                    drawTrailingDivider = index < options.size - 1,
+                    onClick = { onValueChange(if (selectedValue == option) null else option) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         // #1-bredde: inset secondary row. Outer Row carries the half-cell leading/
         // trailing offset via weight(0.5f) spacers; the inner bordered band takes
         // weight(size) so its cells match the primary row's cell width exactly.
-        // Chip body is intentionally mirrored from the primary row (same file, same
-        // function — keep the two blocks in sync on any styling change).
         if (!interleavedOptions.isNullOrEmpty()) {
             Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -2555,47 +2594,18 @@ fun <T> SegmentedGridRow(
                     modifier = Modifier
                         .weight(interleavedOptions.size.toFloat())
                         .height(SecondaryActionHeight)
-                        .border(1.dp, outlineColor, IronLogCompactShape)
+                        .border(1.dp, ControlBorder, IronLogCompactShape)
                         .clip(IronLogCompactShape)
                 ) {
                     interleavedOptions.forEachIndexed { index, option ->
-                        val isSelected = selectedValue == option
-                        val isCritical = criticalCondition(option)
-                        val bgColor = when {
-                            isSelected && isCritical -> signalPalette(SignalRole.WARNING).tint
-                            isSelected -> MaterialTheme.colorScheme.primaryContainer
-                            else -> Color.Transparent
-                        }
-                        val textColor = when {
-                            isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint; isSelected -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(bgColor)
-                                .clickable { onValueChange(option) }
-                                .drawBehind {
-                                    if (index < interleavedOptions.size - 1) {
-                                        drawLine(
-                                            color = outlineColor,
-                                            start = Offset(size.width, 0f),
-                                            end = Offset(size.width, size.height),
-                                            strokeWidth = 1.dp.toPx()
-                                        )
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = display(option),
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
-                                ),
-                                color = textColor
-                            )
-                        }
+                        SegmentedGridCell(
+                            text = display(option),
+                            isSelected = selectedValue == option,
+                            isCritical = criticalCondition(option),
+                            drawTrailingDivider = index < interleavedOptions.size - 1,
+                            onClick = { onValueChange(if (selectedValue == option) null else option) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
                 Spacer(Modifier.weight(0.5f))
@@ -2620,6 +2630,69 @@ fun <T> SegmentedGridRow(
                 )
             }
         }
+    }
+}
+
+// PSM-N2: the two bands used to carry a copy of this each, under a comment asking whoever came
+// next to keep them in sync. Four of this round's fixes land inside it — four chances to change
+// one copy and forget the other.
+@Composable
+private fun SegmentedGridCell(
+    text: String,
+    isSelected: Boolean,
+    isCritical: Boolean,
+    drawTrailingDivider: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Read outside drawBehind: ControlBorder is a @Composable getter and the draw lambda is not
+    // a composable scope.
+    val dividerColor = ControlBorder
+    val bgColor = when {
+        isSelected && isCritical -> signalPalette(SignalRole.WARNING).tint
+        isSelected -> MaterialTheme.colorScheme.primaryContainer
+        else -> Color.Transparent
+    }
+    val textColor = when {
+        isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint
+        // PSM-01: SelectionBlueOnTint, not primary — 4.24:1 light and 3.13:1 dark on this fill,
+        // against 6.46:1 and 8.44:1 for the amber cell beside it. The app rendered the flagged
+        // answer clearly and the ordinary one poorly. See the token's note in Theme.kt.
+        isSelected -> SelectionBlueOnTint
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(bgColor)
+            // PSM-03: selectable, not clickable. clickable announces "double tap to activate"
+            // and says nothing about what is chosen; this carries the radio role and the
+            // selected state into the accessibility tree.
+            .selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            .drawBehind {
+                if (drawTrailingDivider) {
+                    drawLine(
+                        color = dividerColor,
+                        start = Offset(size.width, 0f),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFeatureSettings = "tnum",
+                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
+            ),
+            color = textColor
+        )
     }
 }
 
