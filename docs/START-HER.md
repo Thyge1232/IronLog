@@ -14,14 +14,24 @@ frem for at genskabe mappen.
 
 ```
 C:\IronLog\
-    repo\                       <- hovedtræet. Gren: ux/fase-1. Integration + ejeren.
-    analytics\                  <- gren: agents/analytics
-    program-builder\            <- gren: agents/program-builder
-    ai-studio\                  <- gren: agents/ai-studio
-    projekt-visibility-check\   <- gren: agents/projekt-visibility-check
+    repo\                         <- hovedtræet. Gren: ux/fase-1. Integration + ejeren.
+    analytics\                    <- gren: agents/analytics
+    program-builder\              <- gren: agents/program-builder
+    ai-studio\                    <- gren: agents/ai-studio
+    modelsheet-loggings\          <- gren: agents/modelsheet-loggings
+    modelsheet-program-builder\   <- gren: agents/modelsheet-program-builder
+    settings\                     <- gren: agents/settings
 ```
 
-Alle fem er rigtige git-worktrees af samme repo. `git worktree list` viser dem.
+Alle syv er rigtige git-worktrees af samme repo. **`git worktree list` er facit, ikke denne
+liste** — den er blevet forældet én gang allerede, og en agent der stoler på den frem for på
+kommandoen, leder efter en mappe der ikke findes.
+
+`projekt-visibility-check\` stod her indtil 2026-08-13 og findes ikke mere. Dens brugbare
+halvdel — fire skærme der lukker åbne paneler ved scroll — blev skrevet af på toppen som
+`8d51f5c` frem for merget, fordi grenen var 193 commits bagud og kaldte en viewmodel-metode
+der siden var slettet. Grenen er væk fra origin; commit'en er bevaret som tagget
+`arkiv/projekt-visibility-check`.
 
 ## 2. Arbejd i DIN worktree, ikke i `repo\`
 
