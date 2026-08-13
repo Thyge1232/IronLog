@@ -244,8 +244,25 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
     The same applies to replies: no restating what just happened, no summary of a table
     directly above it, no preamble before the point.
 
-    **Code comments are explicitly exempt.** Those should stay full — they carry the *why*,
-    including rejected alternatives, and they are the reason this repo can be audited at all.
+    **Be concise in everything you write. Comments, code, and replies. Every screen, every
+    file, every answer, always.** This is the general rule, not a note about one screen — it
+    is repeated here because it kept being applied narrowly.
+
+    - **Comments.** One or two lines. Name the reason and the rejected alternative; do not
+      restage the argument. Until 2026-08-13 this rule exempted comments outright — "those
+      should stay full" — and the exemption was read as licence for twelve-line comments on
+      one-line changes, re-deriving measurements already written down in `docs/`. The
+      exemption is gone. What it protected is not: **a comment still carries the *why*,
+      including what was rejected.** Length changed, substance did not. Detail belongs in the
+      handoff, and there is always a handoff.
+    - **Code.** The smallest change that meets the acceptance criterion. No parameter added
+      "while we are here", no abstraction for a second caller that does not exist, no helper
+      wrapping a one-line call.
+    - **Replies.** No restating what just happened, no summary of a table directly above,
+      no preamble before the point.
+
+    The test in all three cases is the same: would this line survive being deleted? If the
+    answer is yes, delete it.
 
 27. **Never use `runTest` or `advanceUntilIdle()` on `WorkoutSessionViewModel`.** Its `init`
     starts a date-rollover guard — `while (isActive) { delay(until midnight); refreshToday() }`

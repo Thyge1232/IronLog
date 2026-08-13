@@ -72,18 +72,12 @@ internal fun IronLogFilterChip(
     multiSelect: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
-    // A1: fluebenet er korrekt når `selected` er en TILSTAND man kan slå fra igen.
-    // Det er det på Period, Language, Granularity og Include Metrics. Det er det
-    // IKKE på den removable chip, hvor hele gruppen per definition er valgt og et
-    // tryk sletter — dér er fluebenet appens eget "til"-signal sat på en knap der
-    // gør det modsatte. Kaldsstedet afgør det, fordi komponenten ikke kan se
-    // forskel: `selected = true` betyder begge dele.
+    // A1: fluebenet lyver på den removable chip — hele gruppen er valgt per
+    // definition, og et tryk sletter i stedet for at slå fra.
     showSelectedCheck: Boolean = true,
-    // A3: 38dp er fint for et fejltryk der bare vælger en anden periode. Det er
-    // ikke fint for et target der sletter. Kaldsstedet kender konsekvensen.
+    // A3: 38dp er nok til at vælge en periode, ikke til at slette.
     minHeight: Dp = ChipMinHeight,
-    // A10: bruges når chippen skal kunne LÆSES men ikke ændres — Trend Exercises
-    // vises deaktiveret frem for at forsvinde, når Strength Trend er fravalgt.
+    // A10: læsbar men ikke redigerbar, når Strength Trend er fravalgt.
     enabled: Boolean = true
 ) {
     val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected && showSelectedCheck) {
@@ -150,12 +144,8 @@ internal fun IronLogRemovableChip(
         onClick = onRemove,
         enabled = enabled,
         // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]).
-        //
-        // A3: kommentaren her lovede "48dp min-højde via eksisterende token" og
-        // pegede på ChipMinHeight, som er 38dp. Den har været forkert siden den
-        // blev skrevet, og den er grunden til at et destruktivt target på 38,2dp
-        // (målt: 105px ved 2,75px/dp) overlevede flere runder — man læser
-        // kommentaren og tjekker ikke tokenet. Nu står tallet i kaldet.
+        // A3: forrige kommentar lovede 48dp men pegede på ChipMinHeight = 38dp.
+        // Tallet står nu i kaldet, så det ikke kan lyve igen.
         minHeight = SecondaryActionHeight,
         showSelectedCheck = false,
         modifier = modifier,
