@@ -426,9 +426,21 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
 ## UX pipeline
 
-Screens are iterated by three subagents — `reviewer`, `builder`, `qa` — living in
-`.claude/agents/`, driven by `/ux-flow` in `.claude/commands/`. This section is the
-authoritative specification of that workflow; the agents' own prompts implement it.
+Screens are iterated by three roles — reviewer, builder, qa. This section is the authoritative
+specification of that workflow; the role prompts implement it.
+
+The three roles exist **twice**, and only one copy is the live one:
+
+| Rolle | Skill (invoked with `/`, kept current) | Agent (`.claude/agents/`, driven by `/ux-flow`) |
+| --- | --- | --- |
+| reviewer | `.claude/skills/ux-review/` | `reviewer.md` |
+| builder | `.claude/skills/ui-builder/` | `builder.md` |
+| qa | `.claude/skills/ux-qa/` | `qa.md` |
+
+**The skills are the maintained copy.** The three agent files still carry the old root paths
+(`docs/handoff.md`, `docs/screenshots/`) and the blind-builder rule that no longer applies.
+Two copies of one prompt is a standing invitation to edit the one that is not loaded — update
+the agents from the skills or delete them, but do not treat them as current.
 
 It is in Danish on purpose. The role prompts are Danish, and the protocol contains literal
 tokens an agent has to emit or match verbatim — `Gemt i: <filsti>`, `FIX [id]`, `[UMÅLT]`,
@@ -487,6 +499,8 @@ Under `docs/<skærmnavn>/`:
   implementeringsagent der definerer sit eget acceptbevis er ikke en kontrol.
 - `implementation_log.md` og `owner_decisions.md` = builderens. Én post pr.
   behandlet ID, også for dem der fravælges.
+- `qa-report.md` = qa's dom pr. runde, appendet, aldrig overskrevet. En tidligere
+  rundes dom er den bedste forklaring på hvorfor et ID blev åbnet.
 
 Uden for skærmmapperne:
 
