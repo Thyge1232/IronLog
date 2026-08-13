@@ -97,12 +97,10 @@ fun CopyHistoryBottomSheet(
                     )
                 }
             }
-            Text(
-                text = "Copy from",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-            )
+            // S3: "Copy from" stood here and restated the title it sat under. The sibling sheet's
+            // subtitle names the destination date, which is worth a line; this one named nothing.
+            // The spacing it carried is kept, so nothing else moves.
+            Spacer(Modifier.height(20.dp))
 
             if (sessions.isEmpty()) {
                 Box(
@@ -118,29 +116,28 @@ fun CopyHistoryBottomSheet(
                     )
                 }
             } else {
-                val sectioned = remember(sessions) {
-                    val today = LocalDate.now()
-                    val thisWeekStart = today.with(DayOfWeek.MONDAY)
-                    val lastWeekStart = thisWeekStart.minusWeeks(1)
-
-                    sessions.groupBy { session ->
-                        when {
-                            session.scheduledDate >= thisWeekStart -> "This Week"      // ✅ FIX 4
-                            session.scheduledDate >= lastWeekStart -> "Last Week"      // ✅ FIX 4
-                            else -> "Older"                                            // ✅ FIX 4
-                        }
-                    }.entries.toList()
+                val today = LocalDate.now()
+                val sectioned = remember(sessions, today) {
+                    groupSessionsByRecency(sessions, today)
                 }
 
+                // S2: the 400 dp cap is gone — the owner chose the full-height model that
+                // Import from Templates already used, so the two sheets on this screen stop
+                // answering the same gesture differently. Deliberately NO `weight(1f)`: the list
+                // grows with its content up to the sheet's own bound, so two sessions give a short
+                // sheet and twenty give a tall one. Forcing the remaining space would open a
+                // half-empty sheet on a lifter with little history.
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 400.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     sectioned.forEach { (header, items) ->
                         stickyHeader(key = header) {
+                            // S6: `tonalElevation` was set here and did nothing. M3 applies its
+                            // tonal overlay only when the colour IS `surface`; with an explicit
+                            // `surfaceVariant` it is ignored. Measured before removal: the band
+                            // read #F3F4F6, which is SurfaceVariantLight unchanged.
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                tonalElevation = 1.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -171,6 +168,29 @@ fun CopyHistoryBottomSheet(
 }
 
 
+
+/**
+ * S5: this split used to live inside `remember(sessions)` with `LocalDate.now()` read in the
+ * lambda, so it froze for the sheet's lifetime — open the sheet at 23:55 and use it at 00:05, and
+ * yesterday's session still read "This Week". `today` is a parameter so the boundary can be
+ * asserted in a test rather than by waiting for a calendar day to pass.
+ *
+ * Week starts Monday, matching the rest of the app's rotation maths.
+ */
+internal fun groupSessionsByRecency(
+    sessions: List<PlannedWorkout>,
+    today: LocalDate
+): List<Pair<String, List<PlannedWorkout>>> {
+    val thisWeekStart = today.with(DayOfWeek.MONDAY)
+    val lastWeekStart = thisWeekStart.minusWeeks(1)
+    return sessions.groupBy { session ->
+        when {
+            session.scheduledDate >= thisWeekStart -> "This Week"
+            session.scheduledDate >= lastWeekStart -> "Last Week"
+            else -> "Older"
+        }
+    }.entries.map { it.key to it.value }
+}
 
 @Composable
 private fun SessionRow(
@@ -226,8 +246,7 @@ private fun SessionRow(
 
                     Surface(
                         shape = IronLogCompactShape,
-                        color = tagBg,
-                        tonalElevation = 1.dp
+                        color = tagBg
                     ) {
                         Text(
                             text = tagLabel,

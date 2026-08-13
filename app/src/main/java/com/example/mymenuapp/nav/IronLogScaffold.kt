@@ -77,12 +77,7 @@ import com.example.mymenuapp.ui.theme.TextBlue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-/** LX3: same shape the empty states and the copy sheet already use, so one date reads one way. */
-private val TOP_BAR_DATE: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -245,16 +240,25 @@ fun IronLogScaffold(navController: NavHostController) {
                 // Appended rather than swapped with the title: the owner's day types run 15-16
                 // characters ("LOWER 2 - HINGE"), which a top-bar title would truncate, and the
                 // program name still says WHICH program is running when several exist.
-                val dateLine = scaffoldState.currentPageDate?.let { date ->
-                    val datePart = if (scaffoldState.currentPageIsToday) {
-                        "TODAY · " + date.format(TOP_BAR_DATE)
-                    } else {
-                        date.format(TOP_BAR_DATE)
-                    }
-                    scaffoldState.currentPageDayType
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { "$datePart · ${it.uppercase(Locale.ENGLISH)}" }
-                        ?: datePart
+                // The owner removed the formatted date from this line on 2026-08-13. It was
+                // redundant with the date strip immediately below, which shows weekday and number
+                // at a larger size.
+                //
+                // What LX3 above was protecting is NOT gone, but it is weaker, and that is worth
+                // knowing before this line is trimmed any further. The strip collapses when an
+                // exercise is expanded, so the top bar can be the only thing on screen that says
+                // which day is being logged into. The signal that survives is "TODAY": present on
+                // today, absent on every other day. Absence is a quieter warning than a date, so
+                // if the wrong-day mistake ever actually happens, this is the line to look at
+                // first — do not remove the "TODAY" prefix as well.
+                val dateLine = scaffoldState.currentPageDate?.let { _ ->
+                    val todayPart = "TODAY".takeIf { scaffoldState.currentPageIsToday }
+                    val dayTypePart = scaffoldState.currentPageDayType
+                        ?.takeIf { type -> type.isNotBlank() }
+                        ?.uppercase(Locale.ENGLISH)
+                    listOfNotNull(todayPart, dayTypePart)
+                        .takeIf { parts -> parts.isNotEmpty() }
+                        ?.joinToString(" · ")
                 }
                 val topSubtitle = listOfNotNull(blockLine, dateLine)
                     .takeIf { it.isNotEmpty() }

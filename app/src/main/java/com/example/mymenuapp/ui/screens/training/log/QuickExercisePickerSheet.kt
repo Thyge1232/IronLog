@@ -60,7 +60,6 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.horizontalFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -69,6 +68,15 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+/**
+ * One spelling of an equipment name for the whole sheet: "Machine", not "MACHINE".
+ *
+ * The chip and the row label built this string separately, and only the chip lowercased it, so the
+ * same value appeared in two cases a few rows apart. Shared here so they cannot drift again.
+ */
+private fun EquipmentType.displayLabel(): String =
+    name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -169,19 +177,37 @@ fun QuickExercisePickerSheet(
                 )
             }
             if (tabs.isNotEmpty()) {
+                val muscleScrollState = rememberScrollState()
+                val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
+                val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
                 Surface(
+                    // S6: `tonalElevation` was here and did nothing — M3 only tints when the colour
+                    // IS `surface`. Measured before removal: this band read #F3F4F6, which is
+                    // SurfaceVariantLight unchanged.
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    tonalElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // X1: fadeFraction pinned to the 0.08 this call site had before the duplicate
-                            // implementation in ProgramBuilderScreen.kt was deleted. The shared
-                            // one defaults to 0.14; passing it keeps the pixels identical.
-                            .horizontalFadeEdges(MaterialTheme.colorScheme.surface, 0.08f)   // P4
-                            .horizontalScroll(rememberScrollState())
+                            // S4, two defects in one line. It was
+                            // `horizontalFadeEdges(surface, 0.08f)`, which is literally
+                            // `scrollAwareFadeEdges(canScrollLeft = true, canScrollRight = true)` —
+                            // so it faded the left edge at scroll position 0, washing out the
+                            // selected chip that sits there (measured #EAF2FD against its true
+                            // #DBEAFF). And it faded toward `surface` while this row's background is
+                            // `surfaceVariant`: the left edge measured #1A1A1A on a #262626 band in
+                            // dark, #FDFDFD on #F3F4F6 in light. The equipment row below is correct
+                            // as it stands — it really does sit on `surface` (probed #FFFFFF /
+                            // #1A1A1A at both ends), which is why only this row changes.
+                            // X1's 0.08 is kept: the shared implementation defaults to 0.14.
+                            .scrollAwareFadeEdges(
+                                MaterialTheme.colorScheme.surfaceVariant,
+                                muscleCanLeft,
+                                muscleCanRight,
+                                fadeFraction = 0.08f
+                            )
+                            .horizontalScroll(muscleScrollState)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -231,8 +257,7 @@ fun QuickExercisePickerSheet(
                             onClick = { selectedEquipment = null },
                             label = { Text("All", style = MaterialTheme.typography.labelMedium) })
                         availableEquipment.forEach { equip ->
-                            val label = equip.name.replace("_", " ").lowercase()
-                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                            val label = equip.displayLabel()
                             IronLogFilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = {
@@ -376,7 +401,10 @@ private fun ExercisePickerRow(
                 )
                 exercise.equipment?.let { equip ->
                     Text(
-                        text = equip.name.replace("_", " "),
+                        // Was `equip.name.replace("_", " ")`, which printed the enum constant as
+                        // typed — "MACHINE", "BARBELL" — while the filter chip for the same value
+                        // three rows above read "Machine". Same word, two cases, on one screen.
+                        text = equip.displayLabel(),
                         style = MaterialTheme.typography.labelSmall,
                         // K18/#1 (SSOT): selected meta = FULL onPrimaryContainer, never a diluted
                         // tint (the 0.7/0.5 alphas were blue-on-blue on the selected fill); unselected
