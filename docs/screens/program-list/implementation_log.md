@@ -93,3 +93,41 @@
 | --- | --- | --- |
 | LST-02 | `CLOSED` | Ejeren accepterede placeringen som en konsekvens af listeformen; LOG-fanen er indgangen til dagens træning. Se `owner_decisions.md`. Lukket, ikke parkeret. |
 | LST-04 | `SKIPPED` | Tilbagepil på nav-rod er app-bredt og noteret mod gentagelse, ikke et fund på denne skærm. |
+
+## [2026-08-13 07:55] - FIX efter REVIEW: `program-list` (#LST-01) — tredje forsøg
+
+- **Status:** `VERIFIED` på enheden
+- **Hvad reviewet fandt:** den første implementering var FAIL, ikke PASS. `uiautomator`-dumpet
+  viste tre noder på FAB'ens bounds:
+  - `View clickable="true" focusable="true" content-desc=""` ← den TalkBack lander på
+  - `View clickable="false" focusable="false" content-desc="Create Program"` ← navnet
+  - `Button clickable="false" content-desc=""`
+
+  Navnet lå altså på en node en skærmlæser aldrig stopper på. `NAF="true"` var forsvundet, fordi
+  heuristikken nøjes med en efterkommer — så acceptkriteriet bestod på en navnløs knap.
+- **Forsøg 2 (forkastet):** beskrivelsen på en wrapper inde i `icon`-slottet. Den forsvandt
+  fuldstændig fra træet. M3's `ExtendedFloatingActionButton` rydder semantikken på sit eget
+  indhold — hvilket samtidig forklarer hvorfor label-teksten aldrig nåede træet til at begynde
+  med, og dermed hele det oprindelige fund. NAF var stadig 0 i denne version, på en knap uden
+  navn overhovedet.
+- **Tilvalgt løsning (forsøg 3):** `Modifier.clearAndSetSemantics` på komponentens egen modifier,
+  med `contentDescription`, `Role.Button` og `onClick` genskrevet. Det giver ÉN node. Touch er
+  uberørt — `clearAndSetSemantics` ændrer kun hvad accessibility ser, ikke pointer input.
+- **Målt efter (alle tre skærme):**
+
+  | Skærm | Node |
+  | --- | --- |
+  | Programlisten | `android.widget.Button` click=true desc="Create Program" |
+  | Biblioteket | `android.widget.Button` click=true desc="Create Exercise" |
+  | Builderen | ikke målt — FAB'en er skjult når programmet er rent |
+
+- **Filer ændret:** `IronLogButtons.kt`
+- **Verifikation:** `./gradlew installDebug` grøn 07:54, og målingerne er taget mod netop den APK.
+  **Testkørslen mangler:** en anden agent skriver i ni filer på log-skærmen, og `compileDebugKotlin`
+  fejler i deres `CustomNumpad.kt` og `WorkoutCalendarScreen.kt`. Skal køres om når træet er frit.
+- **Resterende risiko:** TalkBack er stadig ikke kørt af nogen. Noden har nu navn, rolle og
+  klik-handling, hvilket er den rigtige form — men at høre den oplæst er en anden sag end at læse
+  den i et dump. Builderens FAB er uverificeret af samme grund som altid: den kræver et ugemt
+  program.
+- **Lære:** acceptkriteriet var forkert formuleret og er rettet i handoffen. "Ingen NAF" bestod
+  på to versioner, hvoraf den ene ikke havde noget navn i træet overhovedet.

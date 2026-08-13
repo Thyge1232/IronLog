@@ -146,9 +146,19 @@ et menupunkt er billigst for TalkBack. Vælg det ene og lad rækkeklikket blive.
 
 ## 5. Acceptance criteria
 
-- **AC1 (LST-01):** `uiautomator dump` af programlisten indeholder nul `NAF="true"`, og
-  FAB-noden på `[561,1874][1036,2006]` (eller dens nye bounds) har et ikke-tomt
-  `content-desc` eller `text`.
+- **AC1 (LST-01) — RETTET 2026-08-13 efter at den oprindelige formulering bestod på en knap
+  uden navn.** Kriteriet var "nul `NAF="true"` og FAB-noden har et ikke-tomt `content-desc`".
+  Det er ikke godt nok, og det blev målt to gange:
+  - Forsøg 1 gav en node med navnet og `focusable="false"` ved siden af den klikbare node, som
+    stadig havde tomt `content-desc`. NAF-flaget forsvandt. TalkBack stopper på den klikbare.
+  - Forsøg 2 fjernede beskrivelsen helt fra træet. NAF-flaget var STADIG væk.
+
+  uiautomators NAF-heuristik er altså tilfreds med en hvilken som helst efterkommer, og "nul NAF"
+  kan derfor ikke bruges som bevis. Det gyldige kriterium er:
+
+  **Den node der bærer `clickable="true"` skal SELV have et ikke-tomt `content-desc`, og der må
+  kun være én sådan node i FAB'ens bounds.** Verificeres ved at læse netop den nodes egne
+  attributter, ikke ved at tælle flag.
 - **AC2 (LST-01):** samme gælder builderens FAB ("SAVE PROGRAM") og exercise-library'ens.
   Ét fix, tre dumps.
 - **AC3 (LST-03):** dumpet indeholder en klikbar node på ≥48dp, hvis navn indeholder
@@ -193,3 +203,20 @@ et menupunkt er billigst for TalkBack. Vælg det ene og lad rækkeklikket blive.
 | LST-03 | ÅBEN | MEDIUM | Rækkens handling har ingen affordance | Vælg chevron eller menupunkt |
 | LST-04 | NOTERET | LOW | Tilbagepil på nav-rod, app-bredt | Ingen — noteret mod gentagelse |
 | LST-05 | SPØRGSMÅL | LOW | INACTIVE sorteres alfabetisk; recency vises men bruges ikke til rækkefølge | Spørg ejeren om recency-sortering ønskes |
+
+---
+
+## Review history
+
+### Runde 1 — 2026-08-13, paa enhed
+
+| ID | Resultat |
+| --- | --- |
+| LST-01 | FAIL foerste gang, PASS efter tredje forsoeg. Se `implementation_log.md`. Acceptkriteriet var selv forkert og er rettet i AC1 ovenfor |
+| LST-03 | PASS — menuen viser Upper/Lower Bench, Edit, Rename, skel, Delete. Edit navigerer til builderen |
+| LST-05 | PASS — PPL/UL Hybrid (1mo) staar nu foerst i INACTIVE, de fem uden historik alfabetisk derefter |
+| LST-02 | CLOSED af ejeren |
+| LST-04 | SKIPPED |
+
+Evidens: `program-list-default-efter-fase1.png`, `program-list-menu-efter-fase1.png`,
+`window_dump-efter-fase1.xml`.

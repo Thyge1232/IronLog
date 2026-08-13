@@ -273,8 +273,11 @@ autosavende skærm, og den afvisning er stadig rigtig. Det her er status, ikke h
 - **AC2 (BLD-01):** et langt tryk i grebet løfter stadig rækken (drag-elevation synlig).
 - **AC3 (BLD-02):** screenshot af dagmenuen med dagens navn, og af Delete Day-dialogen med
   dagens navn i teksten.
-- **AC4 (BLD-03):** dump af builderen med FAB'en synlig: ingen `NAF="true"`, FAB-noden har
-  navn.
+- **AC4 (BLD-03) — RETTET 2026-08-13.** "Ingen `NAF="true"`" bestod på en knap uden navn
+  overhovedet; se den udførlige rettelse i `program-list-handoff.md` AC1. Gyldigt kriterium:
+  **den node der bærer `clickable="true"` skal selv have et ikke-tomt `content-desc`.**
+  Bemærk desuden at builderens FAB kun er synlig når dagene er kollapsede OG der er noget
+  ugemt — et dump uden begge dele viser ingen FAB og beviser derfor ingenting.
 - **AC5 (BLD-04):** i `window_dump-dag-udfoldet.xml` efter fix optræder ingen `content-desc`
   mere end én gang.
 - **AC6 (BLD-07):** screenshot af åben dagmenu i **begge** temaer. Fejl der kun findes i ét

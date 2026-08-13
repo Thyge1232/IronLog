@@ -2,6 +2,7 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -271,11 +276,27 @@ internal fun IronLogSecondaryButton(
  * `contentDescription` is therefore a required parameter, not an optional one: a call site that
  * forgets it is the bug this fixes, and the compiler is the only thing that reliably remembers.
  *
- * `mergeDescendants = true` rather than a bare `semantics {}`: it makes the FAB one node whose
- * name is this string. A merged node's contentDescription wins over descendant text, so if a
- * future M3 version starts merging the slot itself, the label is still announced exactly once —
- * the handoff's requirement that the fix be idempotent rather than two layers that can both speak.
- * `clearAndSetSemantics` was rejected: it would drop the click action along with the text.
+ * `clearAndSetSemantics` with the role and the click action re-declared by hand, because the two
+ * obvious approaches were both measured on the device and both failed:
+ *
+ * 1. `Modifier.semantics(mergeDescendants = true)` out here produced a node carrying the name with
+ *    `focusable="false"`, while the button's own node kept `clickable="true" focusable="true"` and
+ *    an empty description. TalkBack stops on the focusable one, so the button was still nameless.
+ *    Compose will not merge a descendant that is itself a merging node, and the FAB's clickable
+ *    Surface is exactly that.
+ * 2. Putting the description on a wrapper INSIDE the icon slot removed it from the tree entirely.
+ *    M3's ExtendedFloatingActionButton clears the semantics of its own content — which is also why
+ *    the label in the `text` slot never reached the tree in the first place, and therefore the
+ *    whole reason this FAB had no name. Nothing placed inside it can be seen.
+ *
+ * So the node has to be built out here, as ONE node: cleared, named, `Role.Button`, and with
+ * `onClick` re-declared so a screen reader's double-tap still activates it. Touch is unaffected —
+ * `clearAndSetSemantics` changes what accessibility sees, not pointer input.
+ *
+ * Note what nearly hid all of this: uiautomator's `NAF="true"` flag cleared in BOTH failing
+ * versions, including the one with no description anywhere. The acceptance criterion was written
+ * as "no NAF" and would have passed on a button that announces nothing. Read the focusable node's
+ * own description instead — that is what TalkBack reads.
  */
 @Composable
 internal fun IronLogNeutralExtendedFab(
@@ -286,6 +307,7 @@ internal fun IronLogNeutralExtendedFab(
     contentDescription: String,
     modifier: Modifier = Modifier
 ) {
+    val label = contentDescription
     ExtendedFloatingActionButton(
         text = text,
         icon = icon,
@@ -295,8 +317,10 @@ internal fun IronLogNeutralExtendedFab(
         contentColor = NeutralActionContent,
         modifier = Modifier
             .height(SecondaryActionHeight)
-            .semantics(mergeDescendants = true) {
-                this.contentDescription = contentDescription
+            .clearAndSetSemantics {
+                this.contentDescription = label
+                this.role = Role.Button
+                this.onClick { onClick(); true }
             }
             .then(modifier)
     )

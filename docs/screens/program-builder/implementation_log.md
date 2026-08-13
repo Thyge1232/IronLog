@@ -126,3 +126,23 @@ screenshots i kontekst. Den kontrol der tidligere beviste at en spec var komplet
 ikke kunne se billederne — findes ikke her. Jeg har ikke haft brug for at læse en visuel detalje
 ud af et screenshot for at lukke et af de fire ID'er; alt kom fra handoffen og fra koden. Men
 det er ikke det samme som at specen er testet, og den forskel skal stå her.
+
+## [2026-08-13 07:50] - REVIEW paa enhed: fase 1
+
+Bygget og installeret 07:54 (`installDebug` groen). Alle maalinger er taget mod netop den APK,
+paa 22101316G, density 440, lyst tema, font_scale 1,0.
+
+| ID | AC | Resultat | Evidens |
+| --- | --- | --- | --- |
+| BLD-01 | AC1, anker x=44 | **PASS** — dagen foldede ud. Punktet laa 129,6dp inde i den doede zone | `program-builder-dag-tryk-x44-efter-fase1.png` |
+| BLD-01 | AC1, anker x=200 | **PASS** — samme raekke kollapsede igen ved et tryk i zonen | `program-builder-dag-tryk-x200-efter-fase1.png` |
+| BLD-01 | AC2 | **PASS** — raekken loeftes under langt tryk. Maalt: #E3E5E8 mod naboraekkernes #F3F4F6. Sluppet samme sted, saa dagsraekkefoelgen er uaendret | `program-builder-dag-drag-efter-fase1.png` |
+| BLD-02 | AC3, menu | **PASS** — menuen bar "Pull" som overskrift | `program-builder-dagmenu-efter-fase1.png` |
+| BLD-02 | AC3, dialog | **PASS** — "This will permanently remove \"Pull\" and all its exercises." Annulleret; alle tre dage staar tilbage | `program-builder-slet-dialog-efter-fase1.png` |
+| BLD-03 | AC4 | **IKKE MAALT** — builderens FAB er skjult naar programmet er rent. Kraever et ugemt program, hvilket ville skrive i ejerens data. Komponentrettelsen er verificeret paa de to andre skaerme | — |
+| BLD-04 | AC5 | **PASS med forbehold** — alle kontroller er entydige: "Add exercise to Upper 1 - Strength", "More options for Bench Press", "Collapse Upper 1 - Strength". Kriteriet var skrevet som "ingen content-desc to gange", og det er strengt taget FALSK: celleværdierne gentager sig ("2, editable" fire gange). De var aldrig BLD-04's maalgruppe. Skal kriteriet daekke dem, kraever det oevelsesnavnet i hver celle — en ny spec-beslutning, ikke en rettelse | `window_dump-dag-udfoldet-efter-fase1.xml` |
+| BLD-08 | — | **PASS** — kortets titel er "Program Name" uden stjerne | `program-builder-dag-drag-efter-fase1.png` |
+
+Testkoersel efter det sidste fix mangler: en anden agent skriver i ni filer paa log-skaermen, og
+`compileDebugKotlin` fejler i deres `CustomNumpad.kt` og `WorkoutCalendarScreen.kt`. Skal koeres
+naar traeet er frit.
