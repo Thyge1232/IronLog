@@ -23,10 +23,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SlateGray
 
@@ -61,11 +63,38 @@ enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
 private val NumpadKeyGap = 8.dp
 val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 3 + NumpadKeyGap * 2
 
+/**
+ * LX25: the height of the echo strip, exported for the same reason [NumpadHeight] is.
+ *
+ * A caller that shows [NumpadConfig.echoLabel] has to reserve this much room ON TOP of
+ * [NumpadHeight], or the strip eats into the list it was supposed to sit below.
+ */
+val NumpadEchoHeight: Dp = 36.dp
+
 @Immutable
 data class NumpadConfig(
     val decimalSeparatorEnabled: Boolean = true,
     val contextStepAdd: String? = null,
     val contextStepSub: String? = null,
+    /**
+     * What is being edited, echoed beside the keys — "KG", "REPS", "RPE".
+     *
+     * The pad covers 371dp of an 873dp screen, and on the log screen the cell it writes into sits
+     * 232dp above its top edge. The value was readable, but only by looking to the other end of
+     * the phone and back between keystrokes. null hides the strip; a caller that passes it must
+     * add [NumpadEchoHeight] to whatever room it reserves.
+     */
+    val echoLabel: String? = null,
+    /** The value as typed so far. Shown at the pad's own scale, not the cell's. */
+    val echoValue: String? = null,
+    /**
+     * WHICH cell the keys are writing into — "Bench Press (Speed) · Set 2".
+     *
+     * Without it the strip answers "what number" but not "whose". On a screen where six
+     * exercises can be expanded at once and the row being edited is off past the pad's top edge,
+     * that is the half that stops a set going into the wrong exercise.
+     */
+    val echoContext: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
     val onKeyPress: (String) -> Unit,
@@ -88,6 +117,44 @@ fun CustomNumpad(
         color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
         shadowElevation = 12.dp
     ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+        if (config.echoLabel != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(NumpadEchoHeight)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = config.echoLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    // An empty string means the first keystroke has not landed yet. An em dash
+                    // says "nothing typed" without the strip changing height under the thumb.
+                    text = config.echoValue?.ifEmpty { "—" } ?: "—",
+                    style = IronLogCellValue,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                if (config.echoContext != null) {
+                    Text(
+                        text = config.echoContext,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -160,6 +227,7 @@ fun CustomNumpad(
                     ) { config.onDone?.invoke() }
                 }
             }
+        }
         }
     }
 }

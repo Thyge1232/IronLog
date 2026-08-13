@@ -391,6 +391,32 @@ const val HighlightAlpha = 0.15f
  */
 const val PlaceholderAlpha = 0.60f
 
+/**
+ * The date strip's "no session this day" dash.
+ *
+ * It was `onSurfaceVariant` at 0.45, measured **2.30:1** light and **2.33:1** dark against the
+ * strip's own `surfaceVariant`. That is under the 4.5:1 floor and under even the 3:1 non-text
+ * one — and no large-text exemption applies, because [IronLogLabelMicro] is 8sp and bold buys
+ * nothing at that size.
+ *
+ * The fix is alpha and not size on purpose. The cell stacks day name, date and label inside 48dp
+ * and measures 123px of content in a 132px box — 3.3dp of slack in the whole thing — so growing
+ * the type is the one lever that is not available here. The owner made that a standing rule for
+ * this screen.
+ *
+ * 0.75 composites to #666E7A on `#F3F4F6` (**4.68:1**) and 0.85 to #8A909A on `#262626`
+ * (**4.71:1**). Two values rather than one because a single alpha cannot clear the bar in both
+ * schemes: `onSurfaceVariant` is a dark grey in light and a light grey in dark, so the same
+ * fraction moves it in opposite directions relative to its own surface.
+ *
+ * It stays deliberately weaker than the day-type label beside it (9.37:1 light) — the dash means
+ * "nothing here" and should not read as loudly as a day that has a session. In dark that ranking
+ * narrows (4.71 against 5.96) and is close to flat; that is the cost of clearing 4.5:1 there, and
+ * it was taken knowingly.
+ */
+val RestDayMarkerAlpha: Float
+    @Composable get() = if (isDark) 0.85f else 0.75f
+
 
 val ScreenPadding = 16.dp
 val SheetPadding = 20.dp

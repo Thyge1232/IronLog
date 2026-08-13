@@ -45,7 +45,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
-import com.example.mymenuapp.ui.screens.training.program.create.scrollAwareFadeEdges
+// LX20: var `...ui.screens.training.program.create.scrollAwareFadeEdges`. Der findes TO
+// implementationer af denne modifier — en screen-lokal i ProgramBuilderScreen.kt (default 0.08)
+// og den i ui/components/FadeEdges.kt (default 0.14), hvis egen kommentar siger at den blev
+// "promoveret hertil ... så builder + library deler én implementation". Den promovering blev
+// aldrig gjort færdig: den gamle kopi blev ikke slettet, og fire kaldsteder peger stadig på den.
+// Denne skærm flyttes til den delte. Adfærden er uændret, fordi kaldet nedenfor sætter en
+// absolut bredde og dermed ikke rører nogen af de to fraktioner.
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetRowHeight
@@ -144,8 +151,17 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
         // eller fade → hårdt klippet "QU|". Ved at koble fade til canScrollForward/Backward
         // får vi både scrollbarhed og en synlig fade-kant ved overflow, og INGEN falsk fade
         // over et fuldt synligt item når der ikke er overflow (canScroll*=false slukker den).
-        // Fade-kanten (0.08·bredde ≈ 29dp @360dp, >24dp-kravet) ligger kun yderst, så den
-        // sidste FULDT læselige muskel (≥ én item-bredde fra kanten) bevarer kontrast ≥7:1.
+        //
+        // LX20: kant-bredden angives nu ABSOLUT. Regnestykket ovenfor var rigtigt om fraktionen
+        // (0.08·393dp ≈ 31dp) og forkert om konklusionen. "≥ én item-bredde fra kanten" gælder
+        // ikke det YDERSTE item, og det er også data: labelen er "CODE done/target", den står
+        // venstrestillet i sine 72dp, og de sidste 31dp af den er netop tallene. Målt på enheden
+        // faldt "4/7" fra 3,00:1 til 1,47:1 i lyst tema og 4,28:1 til 1,71:1 i mørkt.
+        //
+        // 12dp er den bredeste kant der ikke kan nå ind i en label: "BCK 11/14" måler ca. 55dp
+        // i et item på mindst 72dp, så der er ~17dp tom plads i højre side selv når itemet
+        // ligger flush mod kanten. Det er stadig en synlig blødgøring — den eneste markering af
+        // at striben kan scrolles — men den dækker ikke længere tal.
         val canScrollLeft = scrollState.canScrollBackward
         val canScrollRight = scrollState.canScrollForward
         Row(
@@ -154,7 +170,8 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
                 .scrollAwareFadeEdges(
                     MaterialTheme.colorScheme.surface,
                     canScrollLeft,
-                    canScrollRight
+                    canScrollRight,
+                    fadeWidth = 12.dp
                 )
                 .horizontalScroll(scrollState)
                 .padding(horizontal = innerPadding),

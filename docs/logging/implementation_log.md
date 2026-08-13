@@ -1,0 +1,182 @@
+# Implementation log — logging
+
+Skrevet af `ui-builder`. Reviewer-ejede filer (handoff, review-evidence, screenshots, dumps) er
+ikke rørt.
+
+Handoff-fil for alle poster herunder: `docs/logging/handoffs/logging-handoff.md` (v1).
+Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, hver gang.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L1)
+
+- **Status:** `IMPLEMENTED` (visuelt uverificeret — se Opfølgning)
+- **Severity:** High
+- **Problem:** `Finish Workout` fandtes kun som `DropdownMenuItem` i top-bar-overflowet, målt med centrum i (389dp, 58dp) på en 393x873dp skærm, og delte menu med et rødt `Delete Workout` to rækker under.
+- **Tilvalgt løsning:** Ny `FinishWorkoutBar` i `bottomBar`-kolonnen, mellem `RestTimerBar` og `NavigationBar`, vist på `logViewModel != null && scaffoldState.hasActiveWorkout`. `OutlinedButton` i fuld bredde, 48dp høj (`SecondaryActionHeight`), på `surfaceVariant` — samme flade `RestTimerBar` allerede bruger. Menupunktet i overflowet er bevaret.
+- **Fravalgte alternativer:**
+  - Knap nederst i øvelseslisten: skal scrolles frem, så "uden at åbne en menu" bliver "efter en swipe" på en session med seks øvelser. Ejeren fravalgte den.
+  - Extended FAB: bedste tommelfinger-position, men en FAB er per konvention en fremhævet flade, og analytics-runden målte allerede én gang at en FAB blev skærmens tungeste element. Ejeren fravalgte den.
+  - Fjerne menupunktet samtidig: en anden ændring der rider med på denne. Den kan tages, men skal tages for sig.
+- **Ejerbeslutning:** placeringen blev valgt af ejeren, se `owner_decisions.md` (#L1-a). Farvevalget er teknisk, se (#L1-b).
+- **Acceptkriterier adresseret:** AC-L1a, AC-L1b, AC-L1c.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. Kontrast målt på tokens: label `TextBlue` 7,93:1 lys / 8,39:1 mørk; kant `primary` 4,70:1 / 4,11:1 mod et 3:1-gulv for en ikke-tekst-grænse.
+- **Evidens:** `docs/logging/screenshots/logging-list-top-foer.png` og `-topbar-menu-foer.png` som før-tilstand. Ingen efter-evidens.
+- **Resterende risiko:** Baren koster ~48dp permanent højde under en aktiv session. `hasActiveWorkout` er sand for enhver planlagt, ikke-afsluttet dag — også en fremtidig — så baren vises også dér. Det er uændret adfærd fra menupunktet, men den er nu synlig frem for skjult, og det kan opleves som en ændring.
+- **Opfølgning:** AC-L1a til AC-L1c kan kun lukkes på et screenshot af en session med mindst ét logget sæt. Det skal ejeren tage. `CANNOT VERIFY` indtil da.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L2)
+
+- **Status:** `IMPLEMENTED` (visuelt uverificeret)
+- **Severity:** High
+- **Problem:** Rulle-gradienten på muskelstriben faldt hen over den sidste chips tal. Målt 3,00:1 → 1,47:1 (lys) og 4,28:1 → 1,71:1 (mørk) hen over de yderste 30px.
+- **Tilvalgt løsning:** `scrollAwareFadeEdges` har fået `fadeWidth: Dp? = null`, som vinder over `fadeFraction` når den er sat. `RotationVolumeBar` sætter 12dp. `null` bevarer den hidtidige adfærd for alle andre kaldsteder.
+- **Rodårsag, som ikke stod i handoffen:** komponenten findes **to gange** — `ui/components/FadeEdges.kt` (default 0.14) og en screen-lokal kopi i `ProgramBuilderScreen.kt:200` (default 0.08). FadeEdges' egen kommentar siger den blev "promoveret hertil ... så builder + library deler én implementation"; den promovering blev aldrig gjort færdig. Log-skærmen importerede 0,08-kopien. Min første rettelse gik i den døde kopi og blev fanget af compileren, ikke af læsning.
+- **Fravalgte alternativer:**
+  - Snap-scroll, så en chip aldrig står halvt afklippet: det er den eneste løsning der opfylder AC-L2a bogstaveligt. Ejeren fravalgte den til denne runde, se `owner_decisions.md` (#L2-a).
+  - Sænke `fadeFraction` på den delte komponent: ville flytte builderens og bibliotekets fade uden at nogen havde bedt om det.
+  - Slette den screen-lokale kopi og flytte alle fire kaldsteder: den rigtige varige rettelse, men det er en anden skærms fil med tre andre kaldsteder, og filen var i brug af en anden agent samme dag. Se `owner_decisions.md` (#L2-b).
+- **Acceptkriterier adresseret:** AC-L2b fuldt. **AC-L2a delvist** — en chip der er halvt scrollet ud vil stadig have svage glyffer i sine yderste 12dp.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/FadeEdges.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarComponents.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. Geometrien er regnet, ikke fotograferet: "BCK 11/14" måler ca. 55dp i et item på mindst 72dp, så 12dp fade lander i de ~17dp tomme i højre side.
+- **Evidens:** `docs/logging/screenshots/logging-list-top-foer.png` og `-moerk-foer.png`; kolonneprofilen i handoffens afsnit 6.
+- **Resterende risiko:** 12dp er en beregning på ét items bredde ved fontScale 1.0. `minItemWidth` skalerer med `fontScale`, labelen også — forholdet burde holde, men det er ikke målt ved forstørret tekst.
+- **Opfølgning:** kræver fire screenshots (to scroll-yderpositioner × to temaer), jf. `review-evidence.md`.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L3)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** De fire targets i en sætrække stødte op med 3px = 1,1dp. Det fjerde skriver sættet til databasen.
+- **Tilvalgt løsning:** Nyt `CheckColumnGutter = 8.dp` erstatter `ColumnDividerWidth` i mellemrummet før check-kolonnen — **begge steder**, både i headeren og i værdirækken, fordi headeren spejler rækkens struktur og ellers ville stå forskudt.
+- **Fravalgte alternativer:** Tage pladsen fra KG-kolonnen alene (som PLANen sagde). Det ville brække header/række-spejlingen, som `COL_WEIGHT_SET`-kommentaren udtrykkeligt beskriver som en del af specen. **Afvigelse fra den godkendte PLAN**, se `owner_decisions.md` (#L3-a).
+- **Acceptkriterier adresseret:** AC-L3a, AC-L3b.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. Beregnet efter ændringen: KG 102,9dp, REPS 76,4dp, RPE 73,5dp, check 56dp — alle over 48dp. `SET` falder til 41,2dp og er en label, ikke et target.
+- **Evidens:** bounds i `docs/logging/dumps/dump-oevelse-udvidet.xml` som før-tilstand.
+- **Resterende risiko:** tallene er regnet ud fra vægtene, ikke aflæst på et nyt dump.
+- **Opfølgning:** AC-L3a og AC-L3b lukkes på `dumps/dump-oevelse-udvidet-efter.xml`.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L4)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** Hviledags-markøren "—" var `onSurfaceVariant` @0,45 = 2,30:1 lys / 2,33:1 mørk ved 8sp.
+- **Tilvalgt løsning:** Nyt tema-aware token `RestDayMarkerAlpha` i `Theme.kt` — 0,75 lys, 0,85 mørk.
+- **Fravalgte alternativer:**
+  - Hæve `IronLogLabelMicro` fra 8sp: forbudt af ejerens stående regel, og cellen har 3,3dp luft i alt.
+  - Én alpha til begge temaer: `onSurfaceVariant` er mørkegrå i lyst og lysegrå i mørkt, så samme brøk flytter den modsat vej i forhold til sin egen flade. Ingen enkelt værdi klarer 4,5:1 begge steder.
+- **Acceptkriterier adresseret:** AC-L4a, AC-L4b.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/DateStrip.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. Målt efter ændringen: `#666E7A` på `#F3F4F6` = **4,68:1**; `#8A909A` på `#262626` = **4,71:1**.
+- **Resterende risiko:** i mørkt tema er markøren nu næsten lige så stærk som dagtype-labelen ved siden af (4,71 mod 5,96). Rangordningen "ingenting her" under "der er en session her" er dermed næsten flad i mørkt. Det er handoffens Q3 og ejerens valg.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L5)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** `dayTypeLabel.take(5)` afkortede hårdt, og `overflow = Ellipsis` kunne aldrig udløses fordi strengen allerede var klippet til fem tegn — og fem tegn passer altid.
+- **Tilvalgt løsning:** `take(5)` fjernet. `maxLines = 1` + `Ellipsis` gør nu arbejdet.
+- **Fravalgte alternativer:** Beholde en grænse og gøre ellipsen synlig: to mekanismer hvor én er nok, og grænsen ville stadig være et gæt på cellebredden frem for en måling af den.
+- **Acceptkriterier adresseret:** AC-L5a.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/DateStrip.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
+- **Resterende risiko:** Ingen dagtype i ejerens nuværende program er længere end fem tegn (UPPER, LOWER), så ændringen er inert i deres data. Den kan ikke ses uden et program med et længere dagnavn.
+- **Opfølgning:** AC-L5a kan ikke lukkes på ejerens data. Kræver et fremkaldt tilfælde, ellers står ID'et `CANNOT VERIFY`.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L7)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** Delvist synlige datoceller målte 9,8dp brede og var fuldt klikbare. Et fejltryk skifter hele skærmens dato.
+- **Tilvalgt løsning:** `DateStrip` beregner via `derivedStateOf` hvilke celler der viser mindre end 48dp inde i viewportet, og sender `enabled = false` til deres `Surface`. Cellen bliver stående visuelt — den er stadig hintet om at striben fortsætter — men har ingen clickable node.
+- **Fravalgte alternativer:**
+  - `rememberSnapFlingBehavior`: løser venstre kant og ikke højre, fordi viewportet ikke er et helt multiplum af cellebredden. Ville desuden slås med den `animateScrollToItem(index, -targetOffset)` der centrerer den valgte dag.
+  - Læse `layoutInfo` direkte i `items { }`: rekomponerer hver synlig celle hver scroll-frame. `derivedStateOf` skifter kun når en celle krydser grænsen.
+- **Acceptkriterier adresseret:** AC-L7a.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/DateStrip.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
+- **Resterende risiko:** grænsen er 48dp af en 72dp celle, altså to tredjedele. En celle der er 60% synlig kan ikke længere trykkes, hvilket er strengere end før. Det er hvad AC-L7a beder om, men det er en adfærdsændring en bruger kan mærke.
+- **Opfølgning:** lukkes på `dumps/dump-list-top-efter.xml`.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L8)
+
+- **Status:** `IMPLEMENTED` (visuelt uverificeret)
+- **Severity:** Low-Medium
+- **Problem:** Numpadden fylder 371dp af 873dp, og cellen den skriver i står 232dp over dens overkant, uden gentagelse tæt på tasterne.
+- **Tilvalgt løsning:** En 36dp echo-stribe øverst i `CustomNumpad`, vist når `echoLabel` er sat: feltets navn (`KG` / `REPS` / `RPE`) med samme ord som gitterets header, værdien som den tastes i `IronLogCellValue`, og højrestillet konteksten "Bench Press (Speed) · Set 2". `NumpadEchoHeight` er eksporteret, og `WorkoutSessionScreen` lægger den til sin reservation — samme kontrakt som `NumpadHeight` allerede havde.
+- **Fravalgte alternativer:**
+  - Kun felt og værdi, uden øvelse og sætnummer: ville opfylde AC-L8a men ikke handoffens specifikation, som udtrykkeligt siger "med øvelse og sætnummer".
+  - Lægge striben i `NumpadOverlay` uden om `CustomNumpad`: ville efterlade `NumpadHeight`-kontrakten usand, som er præcis den fælde LX6-kommentaren beskriver.
+- **Acceptkriterier adresseret:** AC-L8a.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/CustomNumpad.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt`, `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionScreen.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
+- **Resterende risiko:** Striben tager 36dp fra listen mens numpadden er oppe. Sætnummeret er rækkens position i øvelsen, ikke dens database-id — hvis siden skifter mens numpadden er åben, falder konteksten tilbage til `null` frem for at vise et forkert tal.
+- **Opfølgning:** kræver `logging-numpad-vaegt-efter-1.png` fra en rigtig session.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L9)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low
+- **Problem:** `Backup & Restore` var eneste app-handling i en menu der ellers kun handler om dagens session.
+- **Tilvalgt løsning:** Punktet og dets divider fjernet fra top-bar-overflowet. Handlingen findes uændret i Settings under "Data", hvor den også bærer linjen om hvornår der sidst blev taget backup — som genvejen ikke gjorde.
+- **Fravalgte alternativer:** Flytte punktet ned under en tydeligere adskillelse i samme menu: ville beholde blandingen af app- og session-handlinger, bare pænere.
+- **Acceptkriterier adresseret:** AC-L9a.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. Destinationen er stadig nåelig: `SettingsScreen.kt:132`.
+- **Resterende risiko:** En bruger der havde lært genvejen, skal nu to skærme længere væk. Backup er det eneste sted i appen hvor en ekstra klik-afstand har en reel pris — historikken gik tabt én gang og blev reddet af en manuel backup ni minutter før.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L10)
+
+- **Status:** `SKIPPED`
+- **Severity:** Low
+- **Problem:** Den valgte `LOG`-fane har ingen clickable node i semantik-træet; de fire andre har.
+- **Hvorfor ikke implementeret:** Det er framework-adfærd, ikke appens. Verificeret ved at læse M3's egen kilde ud af Gradle-cachen: `NavigationBar.kt:246-253` sætter `Modifier.selectable(selected = selected, onClick = onClick, enabled = enabled, role = Role.Tab)` **ubetinget**, med `enabled` fra kaldstedet, og appen sætter aldrig `enabled`. Både appen og M3 leverer altså en click-handler for det valgte punkt; det er Compose' oversættelse af `Role.Tab` + `selected = true` til `AccessibilityNodeInfo` der udelader click-handlingen, fordi det at genvælge den fane man står på ikke gør noget.
+- **Målt i `dumps/dump-list-top.xml`:** noden `[221,2050][420,2270]` er `focusable=true selected=true clickable=false`; de fire andre er `clickable=true selected=false`. En skærmlæser når altså noden og får at vide at den er valgt.
+- **Fravalgte alternativer:** Håndrulle `semantics { onClick(...) }` oven på `selectable`: ville give TalkBack en handling der ikke gør noget, for at få et flag i et dump til at se rigtigt ud.
+- **Acceptkriterier adresseret:** ingen. AC-L10a bør trækkes tilbage af revieweren.
+- **Filer ændret:** ingen.
+
+---
+
+## [2026-08-12] - Implementering: `logging` (#L11)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low
+- **Problem:** Vægt-, reps- og RPE-cellerne var `long-clickable=true` (9 noder målt), men `onLongPress` blev aldrig sendt fra noget kaldsted. Et langt tryk gav haptisk kvittering og gjorde intet.
+- **Tilvalgt løsning:** Parameteren `onLongPress` og dens `rememberUpdatedState` er fjernet, og `combinedClickable` er erstattet af `clickable`. Det lange tryk når nu ned til den `pointerInput` under, der ejer træk-for-at-steppe-gestussen.
+- **Fravalgte alternativer:**
+  - `combinedClickable(onLongClick = null)`: ville virke, men efterlader en parameter der stadig kan sendes ved en fejl.
+  - Give gestussen en handling: ville være en ny funktion, ikke en rettelse, og handoffen specificerer ingen.
+- **Acceptkriterier adresseret:** AC-L11a.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK.
+- **Resterende risiko:** Hvis nogen havde opdaget det lange tryk og brugt det til at aktivere træk-gestussen hurtigere, ændrer timingen sig nu. Ingen kode afhang af det.
+
+---
+
+## [2026-08-12] - Ikke behandlet: `logging` (#L6)
+
+- **Status:** `BLOCKED`
+- **Severity:** Low
+- **Problem:** Handoffen rapporterer at et tryk midt i øvelsesrækken ikke foldede den ud, men at chevronen gjorde.
+- **Hvorfor blokeret:** Kræver enheden, og den var i brug af ejeren. Kilden siger entydigt at hele headeren skal folde ud — `IronLogRows.kt:265-279` lægger `combinedClickable` på en `Row` med `.fillMaxWidth()`, og `WorkoutSessionComponents.kt:363` sender `onClick = { onToggleExpand(!isExpanded) }`. Handoffen har selv nedgraderet ID'et til en verifikation og siger "ret ikke noget før dette er reproduceret". Der er ikke rettet noget.
+- **Filer ændret:** ingen.
+- **Opfølgning:** to dumps før og efter ét tryk midt i rækken, jf. `review-evidence.md`.

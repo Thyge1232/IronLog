@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.IronLogLabelMicro
+import com.example.mymenuapp.ui.theme.RestDayMarkerAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import java.time.LocalDate
@@ -121,6 +123,31 @@ fun DateStrip(
             }
         }
 
+        // LX24: a cell clipped by the screen edge stayed fully tappable. Measured on the device,
+        // the two outermost cells reported bounds of [0,324][27,456] and [1053,324][1080,456] —
+        // **9.8dp wide**, against a 48dp minimum, and a tap on one of them changes the date the
+        // whole screen is showing. That is a lot of consequence for a sliver a thumb can hit by
+        // brushing the edge of the phone.
+        //
+        // The cell is not hidden, only made non-interactive: it is still the visual hint that the
+        // strip continues. `derivedStateOf` keeps this off the per-frame path — the set only
+        // changes when a cell crosses the threshold, not on every scroll pixel.
+        val minTapWidthPx = with(density) { SecondaryActionHeight.toPx() }
+        val clippedDays by remember(listState, minTapWidthPx) {
+            derivedStateOf {
+                val info = listState.layoutInfo
+                val viewportEnd = info.viewportSize.width
+                info.visibleItemsInfo.asSequence()
+                    .filter { item ->
+                        val shown = minOf(item.offset + item.size, viewportEnd) -
+                                maxOf(item.offset, 0)
+                        shown < minTapWidthPx
+                    }
+                    .mapNotNull { it.key as? Long }
+                    .toSet()
+            }
+        }
+
         LazyRow(
             state = listState,
             modifier = Modifier
@@ -137,6 +164,7 @@ fun DateStrip(
                     dayTypeLabel = completedDayTypes[date],
                     width = cellWidth,
                     height = cellHeight,
+                    enabled = date.toEpochDay() !in clippedDays,
                     onClick = {
                         if (date == selectedDate && onSelectedDateTapped != null) {
                             onSelectedDateTapped()
@@ -158,6 +186,7 @@ private fun DateStripItem(
     dayTypeLabel: String?,
     width: Dp,
     height: Dp,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
@@ -174,6 +203,7 @@ private fun DateStripItem(
     // selected-or-today; TODAY keeps it because it IS a today marker, in the text channel.
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = RoundedCornerShape(2.dp),
         color = Color.Transparent,
         modifier = Modifier
@@ -226,8 +256,13 @@ private fun DateStripItem(
                 )
             }
             if (dayTypeLabel != null) {
+                // LX18: `take(5)` used to cut here, which made the `Ellipsis` below dead code —
+                // the string was already 5 characters by the time overflow could fire, and 5
+                // characters always fit. "FULLBODY" arrived as "FULLB" with nothing to say it had
+                // been cut, and the owner's own UPPER/LOWER hid it because both are exactly 5.
+                // maxLines + Ellipsis were always the right pair; they just never got the chance.
                 Text(
-                    text = dayTypeLabel.take(5).uppercase(Locale.ENGLISH),
+                    text = dayTypeLabel.uppercase(Locale.ENGLISH),
                     style = IronLogLabelMicro,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -246,7 +281,9 @@ private fun DateStripItem(
                 Text(
                     text = "—",
                     style = IronLogLabelMicro,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = RestDayMarkerAlpha
+                    ),
                     maxLines = 1
                 )
             }

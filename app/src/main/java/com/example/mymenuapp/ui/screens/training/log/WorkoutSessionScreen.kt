@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import kotlinx.coroutines.flow.StateFlow
@@ -125,7 +126,10 @@ fun WorkoutSessionScreen(
     // silently. NumpadHeight is now derived where the pad is built; the clearance is the
     // only number left here, and it is explicitly a clearance.
     val numpadClearance = 16.dp
-    val numpadReserve = NumpadHeight + numpadClearance
+    // LX25: the pad now carries an echo strip naming the field and showing the value as typed,
+    // so the room reserved for it grows by exactly that strip. Same contract as NumpadHeight —
+    // derived where the pad is built, never re-guessed here.
+    val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance
 
     val density = LocalDensity.current
     val focusScrollOffsetPx = remember(numpadReserve, density) {

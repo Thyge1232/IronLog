@@ -24,13 +24,13 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -157,6 +157,16 @@ fun IronLogScaffold(navController: NavHostController) {
     val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
         .collectAsStateWithLifecycle(initialValue = TimerState())
     val timerBarVisible = logViewModel != null && timerState.isRunning
+
+    // LX22: "Finish Workout" existed ONLY as an item in the top bar's overflow menu — measured
+    // at (389dp, 58dp) on a 393x873dp screen, which is the far corner from a thumb, reached at
+    // the end of a session when the lifter is most tired and most likely holding the phone in
+    // one hand. It also shared that menu with "Delete Workout" in red, two rows below it.
+    //
+    // Same gate as the menu item it duplicates (hasActiveWorkout), so WHEN the app offers to
+    // finish is unchanged; only WHERE. The menu item stays: it is the discoverable location for
+    // anyone who has learned it, and removing it would be a second change riding on this one.
+    val finishBarVisible = logViewModel != null && scaffoldState.hasActiveWorkout
     // P23, the rule for the whole app: a flag that holds a QUESTION or an editor survives
     // (rememberSaveable), a transient popup MENU does not (remember). The manifest sets no
     // screenOrientation and no configChanges, so a rotation recreates the activity — and a
@@ -345,22 +355,13 @@ fun IronLogScaffold(navController: NavHostController) {
                                         }
                                     )
                                 }
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                DropdownMenuItem(
-                                    text = { Text("Backup & Restore") },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.SaveAlt,
-                                            null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showTopBarMenu = false
-                                        navController.navigate(Screen.Backup)
-                                    }
-                                )
+                                // LX21: "Backup & Restore" stod her, under en divider, som eneste
+                                // app-handling i en menu der ellers udelukkende handler om dagens
+                                // session — Finish, Edit Targets, Edit Sets, Delete Workout. Den
+                                // findes uændret i Settings under "Data", hvor den også bærer
+                                // linjen om hvornår der sidst blev taget backup, som denne
+                                // genvej ikke gjorde. Divideren forsvinder med den; uden et punkt
+                                // under sig adskilte den ingenting.
                             }
                         }
                     }
@@ -380,6 +381,14 @@ fun IronLogScaffold(navController: NavHostController) {
                         onSub30 = { logViewModel?.timerManager?.addTime(-30) ?: Unit },
                         onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
+                        // The navigation-bar inset belongs to whichever of these bars is LAST,
+                        // and the finish bar now sits below this one.
+                        applyNavigationPadding = !showBottomBar && !finishBarVisible
+                    )
+                }
+                AnimatedVisibility(visible = finishBarVisible) {
+                    FinishWorkoutBar(
+                        onFinish = onFinishClick,
                         applyNavigationPadding = !showBottomBar
                     )
                 }
@@ -483,6 +492,55 @@ fun IronLogScaffold(navController: NavHostController) {
 }
 
 
+
+/**
+ * The session's own way out, in the thumb's half of the screen.
+ *
+ * Deliberately NOT a solid primary surface. `Log set` in every set row already is one, and the
+ * screen's rule is one solid primary at a time — a second would compete with the control the
+ * lifter uses forty times a session for the one they use once. An outlined button on the same
+ * `surfaceVariant` the rest timer sits on reads as a bar-level action without out-shouting it.
+ *
+ * It sits BELOW the rest timer on purpose. The timer is transient and demands attention while it
+ * runs; the finish action is permanent for the length of the session and should not move when the
+ * timer appears and disappears.
+ */
+@Composable
+private fun FinishWorkoutBar(
+    onFinish: () -> Unit,
+    applyNavigationPadding: Boolean = false
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
+    ) {
+        // The border and the label take DIFFERENT blues, and the reason is the threshold each
+        // one has to clear. `primary` on `surfaceVariant` measures 4.70:1 light and 4.11:1 dark:
+        // fine for the border, which is a non-text boundary at 3:1, and short of the 4.5:1 text
+        // floor in dark. It would scrape past on WCAG's large-text exemption — 14sp bold is
+        // exactly the 14pt-bold boundary — and that is the exemption this repo has been wrong
+        // about before, so it is not being leaned on for the one word that names the action.
+        // `TextBlue` is the app's existing blue-text token and measures 7.93:1 / 8.39:1 here.
+        OutlinedButton(
+            onClick = onFinish,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = TextBlue
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding, vertical = 6.dp)
+                .height(SecondaryActionHeight)
+        ) {
+            Icon(Icons.Default.Done, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Finish Workout", fontWeight = FontWeight.Bold)
+        }
+    }
+}
 
 @Composable
 private fun RestTimerBar(

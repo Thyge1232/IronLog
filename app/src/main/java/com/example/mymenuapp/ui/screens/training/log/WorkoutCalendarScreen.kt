@@ -690,6 +690,7 @@ fun WorkoutCalendarScreen(
         NumpadOverlay(
             viewModel = viewModel,
             currentPageDateState = currentPageDateState,
+            exercises = pageCache[currentPageDateState.value]?.exercises ?: emptyList(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(10f)
@@ -707,6 +708,7 @@ fun WorkoutCalendarScreen(
 private fun NumpadOverlay(
     viewModel: WorkoutSessionViewModel,
     currentPageDateState: State<LocalDate>,
+    exercises: List<ExerciseWithSets>,
     modifier: Modifier = Modifier
 ) {
     val activeInput by viewModel.activeInput.collectAsStateWithLifecycle()
@@ -732,11 +734,33 @@ private fun NumpadOverlay(
                     viewModel.commitActiveInput(currentPageDateState.value)
                 }
             }
+            // LX25: the set NUMBER is the row's position in its exercise, not its database id —
+            // the same "Set 2" the grid shows in its first column. Nulls out rather than guessing
+            // if the page has moved on since the input opened.
+            val echoContext = remember(input.exerciseId, input.setId, exercises) {
+                val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
+                val name = owner?.template?.name
+                val setNumber = owner?.sets?.indexOfFirst { it.id == input.setId }?.plus(1) ?: 0
+                when {
+                    name == null -> null
+                    setNumber > 0 -> "$name · Set $setNumber"
+                    else -> name
+                }
+            }
             CustomNumpad(
                 config = NumpadConfig(
                     decimalSeparatorEnabled = input.type != AdjustType.REPS,
                     contextStepAdd = "+$contextStep",
                     contextStepSub = "-$contextStep",
+                    // LX25: the same three words the grid header uses, so the strip names the
+                    // column the keys are writing into rather than inventing a second vocabulary.
+                    echoLabel = when (input.type) {
+                        AdjustType.WEIGHT -> "KG"
+                        AdjustType.REPS -> "REPS"
+                        AdjustType.RPE -> "RPE"
+                    },
+                    echoValue = input.currentValue,
+                    echoContext = echoContext,
                     showNextButton = true,
                     showDoneButton = true,
                     onKeyPress = viewModel::onNumpadKey,

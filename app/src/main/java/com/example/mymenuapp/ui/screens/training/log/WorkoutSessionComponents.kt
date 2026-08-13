@@ -10,7 +10,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -196,6 +195,23 @@ private const val COL_WEIGHT_RPE = 0.25f
  * its background, would move the header off its values.
  */
 private val ColumnDividerWidth = 1.dp
+
+/**
+ * LX23: the gutter between the RPE cell and `Log set` — the only one of the four that is not 1dp.
+ *
+ * Measured on the device, all four targets in a set row abutted at 3px = **1.1dp**: weight
+ * `[162,546][451,678]`, reps `[454,…]`, RPE `[672,…]`, log `[882,…]`. Three of those gaps separate
+ * one editable number from another, and a mis-tap costs a glance. The fourth separates editing a
+ * number from **writing the set to the database**, and 1.1dp of margin for that is the wrong
+ * trade under sweat, chalk and fatigue — the exact conditions this screen is used in.
+ *
+ * 8dp is the standard minimum spacing between adjacent touch targets. It is paid proportionally
+ * by all four weighted columns rather than by one of them, because the header mirrors the row's
+ * structure weight for weight (see [COL_WEIGHT_SET]) and taking it from a single column would put
+ * the two out of alignment. After the change the narrowest touch target is RPE at 73.5dp wide and
+ * 48dp tall; `SET` drops to 41.2dp and is a label, not a target.
+ */
+private val CheckColumnGutter = 8.dp
 private val CheckColumnWidth = 56.dp
 
 /**
@@ -505,7 +521,7 @@ fun ExerciseGridCard(
                         Spacer(Modifier.width(ColumnDividerWidth))
                         SetGridHeaderLabel("RPE", Modifier.weight(COL_WEIGHT_RPE))
                     }
-                    Spacer(Modifier.width(ColumnDividerWidth))
+                    Spacer(Modifier.width(CheckColumnGutter))
                     // LX14: kolonnen bærer slet-handlingen i delete-mode, og headeren siger det.
                     SetGridHeaderLabel(if (isDeleteMode) "⊖" else "✓", Modifier.width(CheckColumnWidth))
                 }
@@ -847,7 +863,7 @@ fun UnifiedSetRow(
                         onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
                     )
                 }
-                Spacer(Modifier.width(ColumnDividerWidth))
+                Spacer(Modifier.width(CheckColumnGutter))
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -1340,7 +1356,6 @@ fun SwipeAdjustCell(
     maxValue: Double = Double.MAX_VALUE,
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
-    onLongPress: (() -> Unit)? = null,
     isReadOnly: Boolean = false
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
@@ -1349,7 +1364,6 @@ fun SwipeAdjustCell(
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
     val currentOnTap by rememberUpdatedState(onTap)
-    val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnCommit by rememberUpdatedState(onCommit)
     var rememberedValue by remember { mutableDoubleStateOf(currentValue) }
     var dragStartValue by remember { mutableDoubleStateOf(currentValue) }
@@ -1378,14 +1392,21 @@ fun SwipeAdjustCell(
         modifier = modifier
             .fillMaxHeight()
             .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha) else Color.Transparent)
-            .combinedClickable(
+            // LX19: was combinedClickable with onLongClick = { currentOnLongPress?.invoke() }.
+            // `onLongPress` was declared, remembered and never passed by a single call site in the
+            // app, so the lambda was non-null, Compose registered the gesture, and a long press on
+            // a weight, reps or RPE cell fired haptic feedback and did nothing. Nine such nodes
+            // reported long-clickable=true in the UI dump.
+            //
+            // Plain clickable rather than combinedClickable with a null onLongClick: the long
+            // press has to reach the pointerInput below it, which owns the drag-to-step gesture.
+            .clickable(
                 enabled = !isReadOnly,
                 interactionSource = remember { MutableInteractionSource() },
                 // UI2-#4: tegnes efter .background ovenfor, så ripplen lægger sig
                 // OVEN PÅ isActive-tinten i stedet for at konkurrere med den.
                 indication = ripple(bounded = true),
-                onClick = { currentOnTap() },
-                onLongClick = { currentOnLongPress?.invoke() }
+                onClick = { currentOnTap() }
             )
             .semantics {
                 role = Role.Button
