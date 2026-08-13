@@ -279,7 +279,13 @@ fun TemplatePickerBottomSheet(
             LazyColumn(modifier = Modifier.padding(bottom = 32.dp)) {
                 programsWithDays.forEach { (program, days) ->
                     if (days.isEmpty()) return@forEach
-                    stickyHeader(key = program.name) {
+                    // Keyed on the id, not the name. `ProgramTemplate.name` is a bare column with no
+                    // unique index and nothing in the builder validating it, so two programmes may
+                    // share one — and two sticky headers with the same key crash the list with
+                    // `Key "…" was already used`. The prefix keeps it from ever colliding with a
+                    // day's id if the rows below are given keys later; both are Longs from
+                    // different tables.
+                    stickyHeader(key = "program-${program.id}") {
                         // Opaque, or the rows scroll through the pinned kicker. The sheet's own
                         // colour, so it looks unchanged while standing still.
                         Surface(

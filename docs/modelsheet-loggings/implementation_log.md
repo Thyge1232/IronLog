@@ -134,6 +134,11 @@ Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/CopyHis
 Tre direkte ønsker fra ejeren, ikke fund fra en audit. Skrevet her fordi de ændrer skærmen lige så
 meget som et ID gør, og fordi den næste agent ellers vil læse dem som uforklarede afvigelser.
 
+**Acceptkriterierne står i `owner_decisions.md`, ikke her.** `ux-qa` læser denne log sidst og med
+vilje — som builderens ræsonnement, ikke som spec. En O-dom der hviler på afsnittene herunder, ville
+kontrollere om jeg var konsekvent, ikke om jeg havde ret. Evidensfilerne er registreret i
+`review-evidence.md` under "Fase 3".
+
 ### O1 — udstyr skal ikke stå med caps
 
 `QuickExercisePickerSheet` skrev `equip.name.replace("_", " ")` i øvelsesrækken, altså enum-konstanten
@@ -196,10 +201,64 @@ Gemt i: `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/DayType
 
 ---
 
+## [2026-08-13] - FIX efter QA runde 1: `modelsheet-loggings` (#S1-fix, #O3-fix)
+
+QA fandt fem forskelle. Tre var builderens. De to sidste er reviewer-arbejde og står i handoff v3
+(AC5) og som en åben anmodning om ét lyst billede.
+
+### S1-fix — `stickyHeader` var nøglet på et navn der ikke er unikt
+
+**QA's fund, efterprøvet fra disk før det blev rettet.** `ProgramTemplate` (`ProgramDomain.kt:13-28`)
+har `id` som primærnøgle og `name` som en bar `val name: String`. Der er intet unikt indeks på navnet
+— hverken i entiteten eller andetsteds i `data/local` — og intet i program-builderen validerer det.
+To programmer med samme navn ville derfor give to sticky headers med samme nøgle, og Compose kaster
+`Key "…" was already used` når den ene scroller ind under den anden.
+
+**Nøglen kom med denne runde.** Før S1 fandtes der ingen `LazyColumn` her, kun en `Column` med
+`verticalScroll` — så det er en fejl jeg har indført, ikke en jeg har arvet.
+
+Nu `key = "program-${program.id}"`. Præfikset er ikke pynt: `items(days)` og divideren står uden
+nøgler i dag, men får de nøgler senere, ville en dags `id` og et programs `id` være to `Long`s fra
+hver sin tabel, der kolliderer på samme værdi.
+
+**Ejerens seks programmer har forskellige navne i dag**, så tilstanden kunne først opstå ved en
+duplikering. Det gør fundet lettere at overse, ikke mindre rigtigt.
+
+### O3-fix — den døde import
+
+`IronLogScaffold.kt:80` importerede stadig `java.time.format.DateTimeFormatter` efter at
+`TOP_BAR_DATE` — dens sidste bruger — blev slettet i O3. Fjernet. Kotlin advarer ikke om ubrugte
+imports som fejl, så den ville være blevet stående.
+
+### Tredje forskel: docs var utracket
+
+`owner_decisions.md` og de fire dumps lå utracket i arbejdstræet, mens koden for O1–O3 var
+committet. Den næste der klonede grenen, ville have fundet tre uforklarede ændringer uden
+acceptkriterier og uden bevis. Committet i samme ombæring som denne log.
+
+### Ikke rettet, med vilje
+
+QA's note om den højre fade — brøkbaseret 0,08 × 1080 ≈ 86 px, som vasker den yderste chips etiket
+fra 5,96:1 til 2,67:1 i mørkt og 9,37:1 til 2,73:1 i lyst — er **ikke** en regression fra denne
+runde: før gjaldt samme fade plus den forkerte blandingsfarve, så tilstanden er bedre end den var.
+LX20 tilføjede netop en `fadeWidth`-parameter for at kunne rette den slags, og den bruges ikke her.
+Det er et ID til næste handoff, ikke en rettelse smuglet ind under en QA-fix.
+
+Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarComponents.kt`
+Gemt i: `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
+
+---
+
 ## Verifikation for hele runden
 
-- **Build:** `testDebugUnitTest installDebug` SUCCESS. **673 tests, 0 failures, 0 errors**, talt i
-  `app/build/test-results/`. `docs/baseline.md` opdateret i samme ombæring.
+- **Build:** `testDebugUnitTest installDebug` SUCCESS. **678 tests, 0 failures, 0 errors**, talt i
+  `app/build/test-results/` (44 XML-filer, `tests`-attributterne lagt sammen). `docs/baseline.md`
+  opdateret i samme ombæring.
+
+  Tallet stod på **673** her indtil 14:12 — det var korrekt efter S5 og forkert efter O2, som lagde
+  `DayTypeLabelTest`'s fem til. Rettet ved at tælle på disk frem for at huske. Baseline havde 678
+  hele tiden; det var denne linje der var bagud, og det er præcis den drift `docs/baseline.md` blev
+  oprettet for at fange.
 - **Enheden:** bygget og installeret fra `C:\IronLog\modelsheet-loggings` på
   `agents/modelsheet-loggings`. Ingen skrivninger til ejerens data: arkene blev åbnet og scrollet,
   aldrig bekræftet. En dato-vælger blev åbnet ved et fejltryk og lukket med Cancel.

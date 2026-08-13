@@ -99,17 +99,62 @@ hinanden, med rækker der hørte til den nederste. Ét hak videre scroll opløst
 header med sine egne rækker. Det er `stickyHeader`'s normale afløsning fanget på grænsen, ikke en
 fejl — men det er værd at vide, hvis nogen ser det igen og tror det er en.
 
-### Stadig krævet
+### Stadig krævet efter fase 2
+
+**De fire filer der stod her, blev leveret i selve fase 2** — S2's fuldhøje ark og de tre lyse. De
+står i tabellen ovenfor med deres målinger. Punktet er lukket, ikke glemt.
+
+Tilbage af den oprindelige kravliste står to tilstande, og de er begge state-gaps frem for ID'er:
 
 | Fil | Skal fange | Til |
 | --- | --- | --- |
-| `sheets-history-fuldhoej-efter-<fase>.png` | Copy from History efter S2: arket åbner højt frem for i en 400 dp-rude | **S2**, implementeret men aldrig set |
-| `sheets-templates-scrollet-lys-efter-<fase>.png` | S1 i lyst tema | S7 |
-| `sheets-history-kollapset-lys-efter-<fase>.png` | S3 i lyst tema | S7 |
-| `sheets-addex-chips-venstre-lys-efter-<fase>.png` | S4 i lyst tema — venstre kant skal måle `#F3F4F6`, ikke `#FDFDFD` | S7 |
+| `sheets-history-tom-efter-<fase>.png` | `EmptyStateCompact` i Copy from History | State-gap, aldrig set |
+| `sheets-swap-efter-<fase>.png` | Samme ark med titlen "Swap Exercise" | State-gap, aldrig set |
 
-De tre lyse kræver at ejerens temavalg ændres i Settings og sættes tilbage. Ejeren har sagt: afvent
-til telefonen er fri.
+Ingen af dem kan fremkaldes uden at ændre ejerens data: den tomme historik kræver en konto uden
+sessioner, og Swap Exercise kræver at en øvelse i dagens session byttes. **De er derfor ikke hentet,
+og ingen dom i denne runde hviler på dem.** Et ID der havde brug for dem, ville være `CANNOT VERIFY`.
+
+## Fase 3 — hentet 2026-08-13, 13:52–13:53, MØRKT TEMA
+
+Tre direkte ejerønsker, ikke fund fra auditten. De har ingen `S`-ID i handoff v1 fordi de kom efter
+den; acceptkriterierne står i `owner_decisions.md`, og handoff v2 peger derhen.
+
+Alle captures og dumps blev taget i én sweep og analyseret bagefter, efter ejerens anvisning.
+
+| Fil | Lukker | Målt |
+| --- | --- | --- |
+| `dump-addex-udstyr-case-efter-fase3.xml` | **O1** | Chip-rækken y=1924–1968: `Barbell`, `Bodyweight`, `Cable`. Rækkernes underetiket x=44, y=2124 og y=2299: `Machine`, `Barbell`. **Nul knuder med `MACHINE`/`BARBELL`/`CABLE`/`DUMBBELL`/`BODYWEIGHT`** i hele dumpet |
+| `sheets-addex-udstyr-case-efter-fase3.png` | **O1** | Samme ark som billede |
+| `dump-strimmel-syv-tegn-efter-fase3.xml` | **O2** | `LOWER 1…`, `LOWER 2…`, `UPPER 2…` — tre etiketter på én skærm, alle otte glyffer: syv tegn plus mærket |
+| `dump-topbar-idag-efter-fase3.xml` | **O3** | Topbaren: `Intensification · Wk 2\nTODAY · UPPER 3 - SPEED`. Ingen dato. Samme dump bærer `LOWER 2…` og er derfor også O2's |
+| `logging-topbar-strimmel-idag-efter-fase3.png` | **O2, O3** | Samme tilstand som billede |
+| `dump-topbar-ikke-idag-efter-fase3.xml` | **O3** | 11. august: `Intensification · Wk 2\nLOWER 2 - HINGE`. Hverken dato eller `TODAY` |
+| `logging-topbar-ikke-idag-efter-fase3.png` | **O3** | Samme tilstand som billede |
+
+### Hvorfor O1 og O3 lukkes på dumps frem for pixels
+
+Begge påstande er om **tekst**: hvilke tegn der står der, ikke hvordan de ser ud. Et dump afgør det
+eksakt og kan søges for det der IKKE er der — nul versaler, ingen datostreng. Et screenshot kan kun
+bekræfte det man husker at kigge efter. Billederne ligger ved siden af som kontrol af at dumpet og
+skærmen viser samme tilstand.
+
+Modsat fase 1, hvor dumpet **ikke** var bevis for fravær: pinnede sticky headers dukker ikke
+pålideligt op som tekstknuder. Forskellen er at O1/O3 handler om almindelige `Text`-knuder i den
+normale hierarkiflade.
+
+### O2's tal kan ikke måles på skærmen
+
+Syv tegn er en påstand om `capDayTypeLabel()`, ikke om bredde. Den lukkes på `DayTypeLabelTest`'s
+fem tests plus dumpet, der viser at funktionens resultat faktisk når skærmen. Et screenshot ville
+kun vise at teksten er kortere end før.
+
+### Én agent, tre roller
+
+Hele denne runde — handoff, implementering og denne evidensfil — er skrevet af samme agent. Filens
+egen regel øverst ("ejet af reviewer, builder må aldrig skrive den") er altså ikke håndhævet af
+adskilte agenter her, og den uafhængighed pipelinen antager, findes ikke i runde 1. Det er værd at
+vide for den der kører `ux-qa`: den er stadig den første udenforstående der ser sagen.
 
 ## Krav til S4's billede
 

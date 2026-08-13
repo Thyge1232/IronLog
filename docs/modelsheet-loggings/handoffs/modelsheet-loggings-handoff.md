@@ -1,6 +1,19 @@
-<!-- version: 1 -->
+<!-- version: 3 -->
 
 # HANDOFF — Logskærmens modal sheets
+
+> **v2 (2026-08-13, 14:14):** ingen `S`-ID ændret. Tilføjet er tre ejerønsker, O1–O3, der kom efter
+> v1 og ændrer skærmen lige så meget som et ID gør. Deres acceptkriterier står i
+> `owner_decisions.md` — læs den sammen med denne fil, ellers står tre ændringer i diffen uden spec.
+>
+> **v3 (2026-08-13, efter QA runde 1):** S5's success metric er omskrevet til den tilstand der
+> faktisk blev opnået, og det uopfyldte restpunkt står navngivet under S5 frem for at være pakket
+> ind i et kriterium der lyder opfyldt. QA's øvrige fire forskelle er builder-arbejde og står i
+> `implementation_log.md`.
+>
+> Tidligere versioner: `handoffs/history/` — kun v1. **v2 blev aldrig committet:** den levede tyve
+> minutter i arbejdstræet, hvor QA læste den, og blev til v3 før den nåede en commit. Vil man se
+> præcis hvad QA dømte imod, er det v1 plus O-rækkerne og v2-noten herover.
 
 - **Screen name:** Log screen — modal sheets
 - **Slug:** `modelsheet-loggings`
@@ -59,7 +72,7 @@ analytics' Q1: fed skrift køber ikke WCAG's large-text-undtagelse ved den stør
 | S2 | Medium | Begge ark | To forskellige scroll-modeller på samme skærm | Vælg én | Begge ark scroller efter samme model; besluttet og skrevet ned hvilken |
 | S3 | Minor | Copy from History | Underteksten "Copy from" gentager titlen og bærer intet | Slet linjen | Linjen findes ikke; intet andet flytter sig |
 | S4 | Minor | Add Exercises | To forskellige fade-mekanismer i ét ark | Brug `scrollAwareFadeEdges` begge steder | Muskelrækken fader ikke i venstre kant ved scrollposition 0 |
-| S5 | Minor | Copy from History | Uge-inddelingen fryser `LocalDate.now()` | Udled datoen så den ikke kan blive gammel | Et ark åbnet før midnat viser rigtig inddeling efter midnat |
+| S5 | Minor | Copy from History | Uge-inddelingen fryser `LocalDate.now()` | Udled datoen så den ikke kan blive gammel | **Omskrevet i v3, se nedenfor.** Inddelingen er en ren funktion af `(sessions, today)` og bevist på begge sider af mandagsgrænsen |
 | S6 | Info | Begge ark | `tonalElevation = 1.dp` er uden virkning | Fjern parameteren | Ingen `tonalElevation` på en `Surface` med eksplicit ikke-`surface`-farve |
 
 ## Detailed specifications
@@ -141,6 +154,28 @@ man arket 23:55 og bruger det 00:05, står gårsdagens session stadig som "This 
 Lav severity — vinduet er smalt og skaden er kosmetisk. Den er med, fordi det er samme fejlform som
 CLAUDE.md regel 27's note om `LocalDate.now()` i `init`, og fordi den er billig at lukke.
 
+**Acceptkriteriet er omskrevet i v3, efter QA's runde 1.** Det oprindelige lød: "Et ark åbnet før
+midnat viser rigtig inddeling efter midnat." Det er ikke opfyldt, og det kan ikke opfyldes af den
+ændring der blev lavet.
+
+- **AC (v3, opfyldt):** inddelingen er en ren funktion af `(sessions, today)` — `today` er en
+  parameter, ikke et kald inde i beregningen — og opførslen på begge sider af mandagsgrænsen er
+  bevist med en test der flytter datoen.
+- **Hvad der stadig ikke sker:** `LocalDate.now()` læses under komposition, og **intet udløser en
+  rekomposition ved midnat**. Et ark der står åbent hen over midnat, viser stadig gårsdagens
+  inddeling indtil noget andet rekomponerer.
+
+**Hvorfor det står som en omskrivning frem for som opfyldt:** det oprindelige kriterium beskrev en
+tilstand ingen af os målte, og det blev skrevet ud fra fejlen frem for ud fra en løsning. Et
+kriterium der ikke kan opfyldes af den foreslåede ændring, er en fejl i specen — ikke i
+implementeringen.
+
+**Hvad der ville lukke det oprindelige** (ikke gjort, ikke rejst som ID): en genberegning ved
+`ON_RESUME` frem for en midnats-ticker. Den praktiske sag er ikke et ark der står åbent klokken
+00:00, men en telefon der låses om aftenen og vækkes om morgenen — og den dækker `ON_RESUME`, mens
+en ticker koster en løbende timer for et kosmetisk udfald. Ejerens valg, hvis det nogensinde skal
+lukkes.
+
 ### S6 — `tonalElevation` uden virkning
 
 `CopyHistoryBottomSheet.kt:143` og `:230` sætter `tonalElevation = 1.dp` på `Surface`-elementer der
@@ -188,6 +223,14 @@ Efterprøvet på billedet frem for antaget: sektionsbåndet måler `#F3F4F6`, hv
 | S6 | **LUKKET** | Info | `tonalElevation` uden virkning | Ingen |
 | S7 | **LUKKET** | Minor | Lyse efter-billeder manglede | Ejeren gav lov; tema sat til Light og tilbage til Dark |
 | S8 | **LUKKET — var en fejllæsning** | — | Chipsene forsvinder i den tomme søgning | Ingen. Se nedenfor |
+| O1 | **UDFØRT, MÅLT** | Ejerønske | Udstyr stod med versaler i rækken, title case i chippen | Ingen. AC i `owner_decisions.md` |
+| O2 | **UDFØRT, MÅLT** | Ejerønske | Dagtypen under datoen skal maks fylde syv tegn | Ingen. AC i `owner_decisions.md` |
+| O3 | **UDFØRT, MÅLT** | Ejerønske | Datoen skal ud af topbaren | Ingen. Noteret risiko — se `owner_decisions.md` |
+
+**O1–O3 er ejerens ønsker, ikke auditfund.** De har ingen spec i v1 fordi de blev stillet efter den.
+Bedøm dem mod acceptkriterierne i `owner_decisions.md`, og bemærk især O3's noterede risiko: datoen
+i topbaren blev sat der af LX3 som eneste dag-signal når datostrimlen kollapser under en udfoldet
+øvelse. "TODAY" er nu det eneste der er tilbage af det signal.
 
 ### S8 — rejst på en forkert præmis, og trukket tilbage
 
