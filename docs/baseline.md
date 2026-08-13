@@ -55,7 +55,7 @@ kilden; det er den adfærd der forventes.
 | 2026-08-13 | 669 | `./gradlew testDebugUnitTest` | R7 — PR-linjen er et MÅLT single eller ingenting: fire tests på `getMeasuredSingle`, og R5's tre tests skrevet om til fem fordi R7 vender deres forventning — linjen bliver stående under kurven, og aksen skal holde uden den. Talt mod `agents/analytics` |
 | 2026-08-13 | 673 | `./gradlew testDebugUnitTest` | S5 — Copy from History's uge-inddeling udtrukket til `groupSessionsByRecency(sessions, today)`: fem tests på mandagsgrænsen fra begge sider, på at samme session flytter sektion når `today` gør, og på at rækkefølgen This Week → Last Week holder. Logikken kunne ikke testes før, fordi den læste `LocalDate.now()` inde i et `remember`. Talt mod `agents/modelsheet-loggings` |
 | 2026-08-13 | 678 | `./gradlew testDebugUnitTest` | O2 — dagtype-etiketten under datoen cappes til syv tegn med et synligt afkortningstegn. Fem tests på `capDayTypeLabel`, inkl. LX18's "FULLBODY", som er præcis ét tegn over og derfor den sag der ville slippe igennem igen. Talt mod `agents/modelsheet-loggings` |
-| 2026-08-13 | **684** | `./gradlew cleanTestDebugUnitTest testDebugUnitTest` | **Sammenfletningen.** `agents/analytics` og `agents/modelsheet-loggings` merget ind i `ux/fase-1`. Talt i `app/build/test-results/` EFTER merget på en tvungen kørsel |
+| 2026-08-13 | **684** | `./gradlew cleanTestDebugUnitTest testDebugUnitTest` | **Sammenfletningen.** `agents/modelsheet-loggings`, `agents/analytics`, `agents/program-builder`, `agents/settings` og `agents/modelsheet-program-builder` merget ind i `ux/fase-1`. Talt i `app/build/test-results/` EFTER hver merge på en tvungen kørsel |
 
 De tre rækker ovenfor med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
 rigtige på `ux/fase-1`. **Efter merget gælder kun 684.**
@@ -65,6 +65,11 @@ er den denne fil findes for: `agents/analytics` var elleve commits bagud og havd
 ai-studios A2 (+5). Dens 669 voksede fra **663**, ikke fra 668, altså +6 og ikke +1. De to grene
 voksede fra hver sit udgangspunkt, så "det største tal plus forskellen" rammer ved siden af. Kun
 en kørsel efter merget ved hvad tallet er.
+
+De tre sidste grene — `program-builder`, `settings` og `modelsheet-program-builder` — flyttede
+**ikke** tallet. Tre fulde UX-runder med QA og nul nye unit-tests er ikke i sig selv forkert, når
+fundene er visuelle, men det er værd at se: de er alle lukket på screenshots og målinger, ikke på
+noget der kører i CI.
 
 Bemærk hvordan 2026-08-08 gik: tallet blev opdateret syv gange i CLAUDE.md's
 overskrift i løbet af dagen og nul gange her, så denne fil stod på 316 mens
