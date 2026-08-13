@@ -185,6 +185,69 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 
 ---
 
+## 2026-08-13 — Implementering: `ai-studio` (#A15)
+
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v2)
+- **Status:** `IMPLEMENTED`
+- **Severity:** LOW
+- **Problem:** Krydset blev stående på en chip der ikke kan trykkes.
+- **Tilvalgt løsning:** `trailingIcon` sendes kun når `enabled` er sand.
+- **Fravalgte alternativer:** Lade krydset stå og i stedet hæve dets kontrast — det gør et ikon der ikke burde være der, mere synligt. A10 traf allerede det modsatte valg for "Add exercise" i samme ombæring; her er argumentet ført til ende.
+- **Acceptkriterier adresseret:** A15
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
+- **Rækkefølge:** Udført FØR A14, fordi den fjerner den ikonrække A14 ellers skulle have farvelagt.
+- **Resterende risiko:** Ingen. `IronLogRemovableChip` er eneste kaldssted med et `trailingIcon`.
+- **Opfølgning:** REVIEW bekræfter på `ai-studio-metrics-fravalgt-efter-lys.png`.
+
+---
+
+## 2026-08-13 — Implementering: `ai-studio` (#A16)
+
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v2)
+- **Status:** `IMPLEMENTED`
+- **Severity:** LOW
+- **Problem:** subLabel'ens farve var låst til `onPrimaryContainer` på kaldsstedet og fulgte derfor ikke med chippen ned i deaktiveret tilstand: 5,22:1 for "no data" mod 2,31:1 for navnet den kvalificerer.
+- **Tilvalgt løsning:** `color`-argumentet slettet, så teksten arver `LocalContentColor`. Verificeret i M3's egen kilde at `ChipContent` sætter `LocalContentColor provides labelColor` omkring label-slotten (`Chip.kt:2054`), altså `selectedLabelColor` når chippen er aktiv og `disabledLabelColor` når den ikke er.
+- **Fravalgte alternativer:** Sætte farven betinget af `enabled` på kaldsstedet — samme resultat, men med en tilstand mere at holde synkroniseret, og præcis den slags dobbelte sandhed der skabte fejlen.
+- **Bemærk:** Det aktive udseende er uændret. `selectedLabelColor` ER `onPrimaryContainer`, så den arvede farve er den samme som den der stod hardkodet.
+- **Acceptkriterier adresseret:** A16
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
+- **Resterende risiko:** Tilstanden kræver både en orphan-øvelse og en fravalgt Strength Trend. Ejeren har ingen orphans, så den kan ikke fotograferes — lukkes på token-læsning som A7.
+- **Opfølgning:** Ingen.
+
+---
+
+## 2026-08-13 — Implementering: `ai-studio` (#A14)
+
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-handoff.md` (v2)
+- **Status:** `IMPLEMENTED`
+- **Severity:** MEDIUM
+- **Problem:** Den deaktiverede chips label arvede M3's `onSurface@0,38` og målte 2,31:1 lyst / 3,03:1 mørkt. Kortet blev bevaret deaktiveret netop for at valgene kunne læses.
+- **Tilvalgt løsning:** `disabledSelectedContainerColor = surfaceVariant` og `disabledLabelColor = onSurfaceVariant` i `ironLogChipColors()`, plus kanten udvidet til også at gælde den deaktiverede chip (`selected && enabled`).
+- **Målt efter ændringen:** label 9,37:1 lyst / 5,96:1 mørkt; kant 4,39:1 mod fyldet og 4,83:1 mod kortet i lyst, 3,13:1 og 3,60:1 i mørkt. Alle over deres krav i begge temaer.
+- **Hvorfor kanten var nødvendig:** `surfaceVariant`-fyldet står kun 1,10:1 mod kortet i lyst tema, så fladen alene kan ikke bære 1.4.11's 3:1. Et mørkere fyld ville klare grænsen og holde op med at se inaktivt ud. `SlateGray` er samme svar som chip-kanten og øvelseskortets kant allerede fik — tredje forbruger af samme måling.
+- **Fravalgte alternativer:** (a) Hæve alfaen på M3's defaults — flytter tallet uden at gøre farven til appens, og næste M3-opdatering kan flytte det tilbage. (b) Lade den være, med henvisning til at WCAG undtager inaktive kontroller — undtagelsen er skrevet til kontroller hvis indhold er ligegyldigt når de er slået fra, og her er indholdet hele formålet.
+- **Acceptkriterier adresseret:** A14
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
+- **Resterende risiko:** De deaktiverede farver gælder også Period, Language, Granularity og Include Metrics. Ingen af dem er deaktiverede i dag, så intet flytter sig visuelt nu — men det er et valg der er truffet for dem alle, ikke kun for denne chip. Bemærk desuden at en deaktiveret chip nu ligner en fravalgt chip med fyld; det er uproblematisk på dette kort, hvor hver chip per definition er valgt, men det ville ikke være det på Period.
+- **Opfølgning:** REVIEW måler på `ai-studio-metrics-fravalgt-efter-lys.png` og `-moerk.png`.
+
+---
+
+## 2026-08-13 — Tests: ejerbeslutningerne bag A2
+
+- **Status:** `IMPLEMENTED`
+- **Problem:** Begge halvdele af A2 var ejerbeslutninger om brugerens gemte data, og ingen af dem var pinnet. `selectActiveExercises()` kunne skrives tilbage til `= activeIds` — den adfærd der slettede et manuelt valg uden varsel — uden at nogen af de 663 tests blev røde.
+- **Tilvalgt løsning:** Fem tests i `AiExportViewModelTest`: at "Select Logged" udvider, at "Clear All" udsender `ShowUndoAll` med hele den tidligere mængde, at fortrydelsen lægger mængden tilbage, at en tom mængde hverken skriver eller tilbyder undo, og at `restoreExercises` ikke selv udsender en undo.
+- **Hvordan events opsamles:** `events` er en `SharedFlow` uden replay, så en test der kalder først og kigger bagefter ser intet. Et `CoroutineScope(testDispatcher)` abonnerer færdigt inde i `launch`'et, fordi dispatcheren er Unconfined. Scopet annulleres i `@After`.
+- **Ærlig afgrænsning:** Merge-testen kører med tom `workouts`, altså med en tom mængde der lægges til. Det er tilfældet der afslører forskellen — den gamle adfærd havde tømt markeringen — men den beviser ikke at loggede øvelser også tilføjes. Det kræver et workout-fixture gennem `loadData()`, og at stubbe det ville trække flere Flows ind i `init{}` (CLAUDE.md regel 10), hvor en overset stub fejler i en anden testfil.
+- **Filer ændret:** `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/AiExportViewModelTest.kt`, `docs/baseline.md`
+- **Verifikation for A14, A15, A16 og disse tests samlet:** `testDebugUnitTest` **668 tests, 0 failures** (fra 663; `AiExportViewModelTest` gik fra 18 til 23), og `assembleDebug` grøn. Tallet er talt i `app/build/test-results/testDebugUnitTest/*.xml`, ikke læst i konsollen. `docs/baseline.md` er opdateret i samme ombæring.
+- **Bemærk en advarsel der IKKE er ny:** compileren beder om `@OptIn(ExperimentalCoroutinesApi::class)` for `UnconfinedTestDispatcher` på linje 31. Den linje er uændret fra før — mine imports flyttede den blot fra 27 til 31. Filen har aldrig haft annotationen. Ikke rettet, fordi det er uden for dette ID's scope; noteret her så den næste ikke tror den kom med testene.
+- **Opfølgning:** Ingen.
+
+---
+
 ## Noter til revieweren om denne runde
 
 - **Ingen efter-screenshots findes.** Builderen henter ikke evidens. A3 og A6 er begge lukket på beregning frem for måling, og de er de to hvor beregning lettest er forkert: A3 afhænger af at `heightIn` faktisk slår igennem på `FilterChip`, A6 af hvor meget arkets øvrige indhold fylder. Behandl dem som uverificerede.
@@ -223,3 +286,51 @@ næste agent leder.
 Konsekvensen at kende: `git log` for denne skærm er ikke søgbar på
 skærmnavnet. Leder man efter hvornår AI Coach Studio blev ændret, skal man
 søge på filstien, ikke på beskeden.
+
+---
+
+## 2026-08-13 — Implementering: `ai-studio` (#A18)
+
+- **Handoff-fil:** v3 → v4
+- **Status:** `IMPLEMENTED`
+- **Severity:** HIGH
+- **Problem:** "Clear All"s undo-snackbar blev udsendt, men aldrig set. `SnackbarHost` sidder i `Scaffold`; pickeren er en `ModalBottomSheet`, som tegner i sit eget vindue ovenpå.
+- **Tilvalgt løsning:** Arket har fået sin egen `SnackbarHostState`. `ShowUndoAll` routes dertil uden forgrening, fordi `clearAllExercises()` har præcis ét kaldssted og det ligger i arket. Enkelt-fjern beholder `Scaffold`'ens host — den sker på hovedskærmen, hvor intet ark er åbent.
+- **Placering:** som **overlay** i en `Box`, ikke som child i kolonnen. Første forsøg lagde den i kolonnen, og det kostede 12dp af griddets højde: `Arrangement.spacedBy` sætter mellemrum omkring hver child, også en tom. En snackbar skal dække, ikke skubbe. Afstanden op fra bunden er `PrimaryActionHeight + 16.dp`, altså Done-knappens egen højde plus kolonnens bundpadding — udledt, ikke valgt.
+- **Fravalgte alternativer:** (a) Bekræftelsesdialog i arket i stedet for undo — ejeren valgte udtrykkeligt undo frem for advarsel da A2 blev afgjort. (b) To hosts der begge kollektor — `_events` har `extraBufferCapacity = 1` og ingen replay, så de ville dele ét event mellem sig.
+- **Acceptkriterier adresseret:** A18, og dermed A2's anden halvdel
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- **Verifikation på enheden:** "Clear All" → `uiautomator`-dump viser `text="Cleared 4 exercises"` og `text="Undo"` ved `[840,1950][937,1996]` → tryk → alle fire valg tilbage, `4 selected`, `DONE · 4`.
+- **Resterende risiko:** Lukkes arket inden snackbaren udløber, forsvinder fortrydelsen med det. Det er bevidst — undoen hører til den kontekst handlingen skete i.
+
+---
+
+## 2026-08-13 — Implementering: `ai-studio` (#A6, anden runde)
+
+- **Handoff-fil:** v3 → v4
+- **Status:** `IMPLEMENTED`
+- **Severity:** MEDIUM
+- **Problem:** 6 hele rækker + en syvende på 67 %, mod kriteriets 7.
+- **Tilvalgt løsning:** faktoren i `heightIn(max = screenHeightDp * f)` hævet fra 0,6 til 0,65.
+- **Hvad der først blev prøvet, og hvorfor det ikke virkede:** 8dp redundant padding blev fjernet fra quick-action-rækken (den lå oven på kolonnens `spacedBy(12.dp)`). Griddet voksede **ikke en pixel** — rækkerne lå på nøjagtig samme y-værdier — og arket blev blot 8dp lavere. Ændringen er beholdt, fordi dobbelt-afstanden var reel, men den bidrog ikke til A6.
+- **Roden, som både builder og reviewer tog fejl af:** `LocalConfiguration.screenHeightDp` er **vinduets** højde, ikke enhedens. Skærmen er 873dp, vinduet 787dp — status- og navigationslinjen tager 86dp. Builderen regnede 873 × 0,6 = 524dp og fik 472. Revieweren så afvigelsen og konkluderede at loftet ikke bandt. Begge byggede på samme fejlantagelse.
+- **Målt efter:** 7 hele rækker à 170px, rækkeafstand 198px, ingen afskåret række.
+- **Acceptkriterier adresseret:** A6
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- **Resterende risiko:** 0,65 er nu målt på ÉN enhed. På en telefon med markant anderledes systembjælker flytter vinduets andel sig, og rækketallet med den.
+
+---
+
+## 2026-08-13 — Implementering: `ai-studio` (#A17)
+
+- **Handoff-fil:** v3 → v4
+- **Status:** `IMPLEMENTED`
+- **Severity:** MEDIUM
+- **Problem:** TalkBack annoncerede den removable chip som "selected", mens et tryk sletter.
+- **Fravalgt efter efterprøvning — og det var den anbefalede vej:** skifte til M3's `InputChip`. Både `FilterChip` og `InputChip` går gennem den samme private `SelectableChip`, som sætter `role = Role.Checkbox` og videregiver `selected`. Læst i `Chip.kt:2010` i frameworkets kilde. Et komponentskifte ville have flyttet border- og farvelogik for nul gevinst. Anbefalingen var min egen, og den overlevede ikke sin egen verifikation.
+- **Tilvalgt løsning:** `clearAndSetSemantics` yderst i modifier-kæden: `contentDescription = "Remove <navn>"`, `role = Role.Button`, og en eksplicit `onClick(label = "Remove")`. Deaktiveret bærer chippen kun sin tekst — ingen rolle, intet at trykke på.
+- **Hvorfor `onClick` skal erklæres:** første forsøg udelod den. Dumpet viste da `clickable=false`, mens de øvrige chips havde en klikbar forfader — altså en knap TalkBack kunne annoncere men ikke aktivere. `clearAndSetSemantics` fjerner også `selectable`s klik-handling.
+- **Verifikation:** `dump-trend-aktiv.xml` — alle fire chips: `class=android.widget.Button`, `selected=false`, `clickable=true`, `content-desc="Remove <øvelse>"`.
+- **Acceptkriterier adresseret:** A17. Lukker desuden A12 — dumpet er skærmens første.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
+- **Resterende risiko:** Verificeret i tilgængeligheds-træet, ikke ved at høre TalkBack læse op. Træet er det TalkBack læser fra, men oplæsningens ordlyd er ikke bekræftet med øret.

@@ -138,6 +138,13 @@ fun AiExportScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // A18: en ModalBottomSheet tegner i sit EGET vindue oven på Scaffold'en, så
+    // Scaffold'ens SnackbarHost er dækket mens arket er åbent. "Clear All" bor kun
+    // i arket, og dens fortrydelse blev derfor aldrig set — vist, men usynlig.
+    // Arket har sin egen host; enkelt-fjern beholder Scaffold'ens, fordi den sker
+    // på hovedskærmen hvor intet ark er åbent.
+    val pickerSnackbarHostState = remember { SnackbarHostState() }
+
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
     // UI2-#16: løftet hertil fra AdvancedOptionsContent, som ikke findes længere.
@@ -169,7 +176,10 @@ fun AiExportScreen(
                     }
                 }
                 is ExportEvent.ShowUndoAll -> {
-                    val result = snackbarHostState.showSnackbar(
+                    // Uden forgrening på om arket er åbent: `clearAllExercises()` har
+                    // præcis ét kaldssted, og det ligger i arket. To hosts der begge
+                    // kunne vise den, ville dele ét event uden replay mellem sig.
+                    val result = pickerSnackbarHostState.showSnackbar(
                         message = event.message,
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Long
@@ -416,7 +426,8 @@ fun AiExportScreen(
             onToggle = { id, selected -> viewModel.onExerciseToggled(id, selected) },
             onSelectActive = { viewModel.selectActiveExercises() },
             onClearAll = { viewModel.clearAllExercises() },
-            onDismiss = { viewModel.toggleExercisePicker(false) }
+            onDismiss = { viewModel.toggleExercisePicker(false) },
+            snackbarHostState = pickerSnackbarHostState
         )
     }
 
@@ -685,7 +696,8 @@ private fun AiExportExercisePickerSheet(
     onToggle: (Long, Boolean) -> Unit,
     onSelectActive: () -> Unit,
     onClearAll: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    snackbarHostState: SnackbarHostState
 ) {
     // 1. Udregn unikt antal gennemførte øvelser fra indlæste træningspas
     val activeLoggedCount = remember(uiState.workouts) {
@@ -702,6 +714,12 @@ private fun AiExportExercisePickerSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+      // A18: arkets egen SnackbarHost ligger OVENPÅ indholdet, ikke i kolonnen.
+      // Som child ville den koste 12dp af griddets højde, fordi spacedBy sætter
+      // mellemrum omkring hver child — også en tom en. En snackbar skal dække,
+      // ikke skubbe. Afstanden op fra bunden er Done-knappens egen højde plus
+      // kolonnens bundpadding, så den lander lige over knappen frem for på den.
+      Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -761,10 +779,11 @@ private fun AiExportExercisePickerSheet(
             )
 
             // Quick‑actions med dynamisk tilstand og antals-label
+            // A6: `padding(vertical = 4.dp)` lå oven på kolonnens spacedBy(12.dp) og
+            // gav 8dp dobbelt-afstand omkring netop denne række. De 8dp går nu til
+            // griddet, som er det eneste her der kan bruge dem.
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -815,9 +834,17 @@ private fun AiExportExercisePickerSheet(
                 //
                 // fillMaxHeight kan ikke bruges (det var BUG-008: cirkulær constraint
                 // inde i et ark der wrapper indhold), så loftet bliver, men udtrykkes
-                // som en andel af den faktiske skærm. 0,6 giver 524dp på denne enhed
-                // = 7 hele rækker à 64dp + 8dp mellemrum.
-                val maxGridHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+                // som en andel af den faktiske skærm.
+                //
+                // 0,65 og ikke 0,6: `screenHeightDp` er VINDUETS højde, ikke enhedens.
+                // Her er skærmen 873dp, men vinduet 787dp — status- og navigationslinje
+                // tager resten. 0,6 gav derfor 472dp og 6 hele rækker, ikke de 524dp og
+                // 7 rækker det blev regnet til. 0,65 giver 512dp = 7 hele rækker à 64dp.
+                //
+                // Målt frem for regnet denne gang: rækkeafstanden er 197px = 71,6dp,
+                // ikke 72dp glat, og griddets loft er det eneste der binder — at fjerne
+                // 8dp padding fra søskende gjorde kun arket lavere.
+                val maxGridHeight = (LocalConfiguration.current.screenHeightDp * 0.65f).dp
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -926,6 +953,15 @@ private fun AiExportExercisePickerSheet(
                 )
             }
         }
+
+        SnackbarHost(
+            snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = PrimaryActionHeight + 16.dp)
+        )
+      }
     }
 }
 

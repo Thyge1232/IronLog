@@ -12,8 +12,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,6 +71,23 @@ class AiExportViewModelTest {
     @Before
     fun setUp() {
         buildViewModel()
+    }
+
+    // `events` er en SharedFlow uden replay, så en test der kalder først og kigger
+    // bagefter ser ingenting. Scopet er Unconfined og abonnerer derfor færdigt inde i
+    // launch'et, før kaldet under test når at emitte.
+    private val emitted = mutableListOf<ExportEvent>()
+    private var eventScope: CoroutineScope? = null
+
+    private fun collectEvents() {
+        eventScope = CoroutineScope(testDispatcher).also { scope ->
+            scope.launch { viewModel.events.collect { emitted += it } }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        eventScope?.cancel()
     }
 
     // ── privacy gate ────────────────────────────────────────────────
@@ -170,6 +191,77 @@ class AiExportViewModelTest {
 
         assertTrue(viewModel.uiState.value.config.strengthTrendExerciseIds.isEmpty())
         coVerify { userPrefsRepository.saveAiSelectedExercises(emptySet()) }
+    }
+
+    // ── ejerbeslutninger 2026-08-13 ─────────────────────────────────
+    // De to nedenfor ændrer hvad skærmen gør ved brugerens GEMTE valg, ikke hvordan
+    // den ser ud, og blev derfor afgjort af ejeren (docs/ai-studio/owner_decisions.md).
+    // De stod uden test indtil 2026-08-13: begge kunne rulles tilbage uden at nogen
+    // af de 663 øvrige tests blev røde, og "Select Logged" havde da igen kunnet slette
+    // et manuelt valg uden varsel.
+
+    @Test
+    fun `Select Logged adds to the selection instead of replacing it`() {
+        viewModel.onExerciseToggled(99L, selected = true)
+
+        viewModel.selectActiveExercises()
+
+        // Der er ingen loggede pas i denne opsætning, så mængden der lægges TIL er tom.
+        // Netop derfor afslører tilfældet forskellen: den gamle adfærd satte markeringen
+        // LIG med de loggede og havde altså tømt den her. At loggede øvelser omvendt
+        // også bliver tilføjet, dækkes ikke — det kræver et workout-fixture gennem
+        // loadData(), og det var ikke den halvdel ejerbeslutningen ændrede.
+        assertEquals(setOf(99L), viewModel.uiState.value.config.strengthTrendExerciseIds)
+        coVerify { userPrefsRepository.saveAiSelectedExercises(setOf(99L)) }
+    }
+
+    @Test
+    fun `clearing all emits an undo carrying the whole previous selection`() {
+        collectEvents()
+        viewModel.onExerciseToggled(1L, selected = true)
+        viewModel.onExerciseToggled(2L, selected = true)
+
+        viewModel.clearAllExercises()
+
+        val undo = emitted.filterIsInstance<ExportEvent.ShowUndoAll>().single()
+        assertEquals(setOf(1L, 2L), undo.exerciseIds)
+    }
+
+    @Test
+    fun `undoing a clear puts the whole selection back`() {
+        collectEvents()
+        viewModel.onExerciseToggled(1L, selected = true)
+        viewModel.onExerciseToggled(2L, selected = true)
+        viewModel.clearAllExercises()
+
+        viewModel.restoreExercises(
+            emitted.filterIsInstance<ExportEvent.ShowUndoAll>().single().exerciseIds
+        )
+
+        assertEquals(setOf(1L, 2L), viewModel.uiState.value.config.strengthTrendExerciseIds)
+        coVerify { userPrefsRepository.saveAiSelectedExercises(setOf(1L, 2L)) }
+    }
+
+    @Test
+    fun `clearing an already empty selection neither writes nor offers an undo`() {
+        collectEvents()
+
+        viewModel.clearAllExercises()
+
+        assertTrue(emitted.isEmpty())
+        coVerify(exactly = 0) { userPrefsRepository.saveAiSelectedExercises(emptySet()) }
+    }
+
+    @Test
+    fun `restoring does not itself offer an undo`() {
+        collectEvents()
+        viewModel.onExerciseToggled(1L, selected = true)
+        viewModel.clearAllExercises()
+        emitted.clear()
+
+        viewModel.restoreExercises(setOf(1L))
+
+        assertTrue(emitted.isEmpty())
     }
 
     // ── config toggles ──────────────────────────────────────────────
