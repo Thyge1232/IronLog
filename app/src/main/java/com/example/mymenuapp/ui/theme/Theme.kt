@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.theme
 
 import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -447,6 +448,15 @@ val ControlBorderDark = MediumGray     // #9CA3AF ≈ 6:1 mod dark surfaceVarian
 val ControlBorder: Color
     @Composable
     get() = if (isDark) ControlBorderDark else ControlBorderLight
+
+
+// BLD-10: menufladen er 1,18:1 mod den scrimmede række i mørkt tema, og INGEN flade i paletten
+// lukker det — der skal ~#5E5E5E til for 3:1, mod surfaceContainerHighest #2E2E2E = 1,43:1.
+// Kanten måler 4,02:1 mod grunden og 3,41:1 mod menuens egen flade. `outline` (#374151) blev
+// målt og fravalgt: 1,89:1 / 1,60:1. Lys får ingen kant — den er 3,60:1 efter BLD-07.
+val MenuBorder: BorderStroke?
+    @Composable
+    get() = if (isDark) BorderStroke(1.dp, SlateGray) else null
 
 
 /**
