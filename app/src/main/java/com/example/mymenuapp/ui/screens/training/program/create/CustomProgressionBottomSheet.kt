@@ -389,12 +389,13 @@ fun CustomProgressionBottomSheet(
                 ) {
                     IronLogTertiaryButton(
                         // Through the same guard as the scrim, so the two ways out agree.
+                        // MS-03: through the text overload, so this footer cannot spell its
+                        // own label differently from APPLY STRATEGY beside it.
+                        text = "Cancel",
                         onClick = requestDismiss,
                         modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.large
-                    ) {
-                        Text("CANCEL", fontWeight = FontWeight.Bold)
-                    }
+                    )
                     IronLogPrimaryButton(
                         text = "Apply Strategy",
                         onClick = {

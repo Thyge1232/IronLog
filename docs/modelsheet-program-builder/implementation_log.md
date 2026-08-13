@@ -163,3 +163,79 @@ på optagelsen** — ét punkt på arkfladen, `#FFFFFF` mod `#1A1A1A`, afgør de
 
 Systemets night mode var i øvrigt slået til igen af sig selv mellem de to pas, formentlig af
 MIUI's egen plan. Enheden blev afleveret på `yes`, som den var da passet begyndte.
+
+---
+
+## [2026-08-13] - FIX efter QA runde 1 (PARTIAL)
+
+QA's dom: `docs/modelsheet-program-builder/qa-report.md`. To af de fire forskelle er kode og
+er rettet her. De øvrige to er ikke builderens — se nederst.
+
+### FIX [MS-03] — AC3 var ikke opfyldt
+
+`CustomProgressionBottomSheet.kt:390-397` stavede stadig selv gennem slot-varianten:
+`Text("CANCEL", fontWeight = FontWeight.Bold)`, ved siden af `APPLY STRATEGY` fra
+`text`-overloaden. Uden `autoSize` og på 0sp sporing i stedet for 0,5sp — altså netop det
+forsvar `IronLogButtons.kt`'s egen dokumentation begrunder overloaden med.
+
+Rettet til `text = "Cancel"`. Alle tre fodrækker i rundens seks ark går nu gennem
+konventionen; `shape = shapes.large` er uændret.
+
+**Handoffen havde hul, og det skal stå.** MS-03's tabel listede to kaldsteder —
+`MuscleTargetEditorSheet.kt:336` og `ProgramBuilderScreen.kt:2258`. Der var tre. AC3's
+ordlyd ("**enhver** fodrække") dækkede det tredje, tabellen gjorde ikke, og jeg
+implementerede efter tabellen. At jeg redigerede netop den fil for MS-01 i samme runde og
+gik forbi dens fodrække, er min fejl og ikke reviewerens.
+
+Kontrolleret bredt frem for at rette det ene sted QA pegede: `grep` på alle kaldsteder af
+`IronLogTertiaryButton` i `ui/`. De øvrige seks ligger i `AiExportScreen.kt` og
+`WorkoutSessionComponents.kt` — andre skærme, uden for rundens scope, urørte.
+
+### FIX [MS-01] — "afgør det bevidst" havde intet spor
+
+Specen tillod Planned Volume og Auto-Update Weights at beholde den delvise åbning, "men
+afgør det bevidst, ikke ved at lade defaulten stå". Auto-Update-arket blev slettet i samme
+runde (MS-06); Planned Volume stod tilbage uden `sheetState` overhovedet, altså afgjort af
+defaulten — præcis det AC'et forbød.
+
+`ProgramBuilderScreen.kt:2604` sætter nu `skipPartiallyExpanded = false` udtrykkeligt, med
+begrundelsen i to linjer. Adfærden er uændret; det er valget der er blevet læsbart.
+
+### Ikke rettet — og hvorfor
+
+- **AC2's andet led** (markeringen forsvinder ved bunden) kræver ét screenshot. Enheden er
+  ikke i hånden. Ingen kodeændring udestår; fadet er korrekt ved konstruktion, men
+  ufotograferet.
+- **Planned Volumes nederste række under navigationslinjen** (QA: 1,22:1 lyst mod hele
+  rækkers 17,74:1). Reelt, og årsagen er synlig i koden: `PlannedVolumeSheet`s `Column` har
+  `.padding(bottom = 24.dp)` og ingen `navigationBarsPadding()`, modsat
+  `CustomProgressionBottomSheet.kt:386`. Men det er uden for alle seks ID'er, det er ikke en
+  regression, og QA kalder det reviewerens at åbne. Jeg retter det ikke som builder.
+- **`review-evidence.md`** er reviewerens fil. Builder må ikke skrive den.
+
+### Build
+
+`testDebugUnitTest` + `assembleDebug`, begge grønne. 668 tests, 0 failures, 0 errors — talt
+i `app/build/test-results/testDebugUnitTest/*.xml`, uændret fra `docs/baseline.md`. Ingen
+test rørte de to kaldsteder.
+
+### FIX [MS-06] — undo manglede på den nye kontakt
+
+QA rejste den som RISK, ikke som forskel, og med rette: `onToggleAutoSync` har aldrig kaldt
+`pushUndo()`. Men runden hævede eksponeringen. Før lå kontakten inde i et ark, bag to
+bevidste skridt; nu er rækken selv kontakten, og et fejltryk skifter indstillingen og
+autosaver den uden vej tilbage. Arket var den eneste friktion, og MS-06 fjernede det.
+
+`ProgramBuilderViewModel.kt:477` kalder nu `pushUndo()` først — samme form som
+`setRestDaysPerRotation` 200 linjer over, som er den samme slags redigering (ét persisteret
+felt, autosavet) og allerede gør det.
+
+Kontrolleret at snapshottet rent faktisk bærer feltet før linjen blev skrevet, siden en
+`pushUndo()` der ikke kan gendanne noget er værre end ingen: `ProgramSnapshot` har
+`autoSyncTargets` (linje 72), `snapshotOf` sætter det (264) og `undo()` genskaber det (297).
+
+`testDebugUnitTest` + `assembleDebug` grønne igen. 668 tests, 0 failures.
+`ProgramBuilderViewModelTest` kørte og er grøn.
+
+Det er en adfærdsændring på undo-stakken og dermed ejerens at afvise. Den står i
+`owner_decisions.md`.

@@ -2603,6 +2603,10 @@ private fun PlannedVolumeSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // MS-01: the only sheet that keeps the partial opening, and it keeps it on purpose —
+        // read-only, no footer to strand below the fold. Stated rather than left to default,
+        // because the default standing unread is what put SAVE ALL off-screen in three others.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

@@ -475,6 +475,10 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun onToggleAutoSync(enabled: Boolean) {
+        // MS-06 removed the sheet this used to be reached through, so the row is now a
+        // one-tap autosaved write with nothing in front of it. Same shape of edit as
+        // setRestDaysPerRotation above, and it takes the same snapshot.
+        pushUndo()
         _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
         triggerAutoSave()
     }
