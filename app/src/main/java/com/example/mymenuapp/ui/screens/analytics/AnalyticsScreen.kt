@@ -638,7 +638,6 @@ private fun StrengthCard(
 
 
     val labelColor = MaterialTheme.colorScheme.onSurface
-    val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
     val today = remember { LocalDate.now() }
@@ -647,6 +646,12 @@ private fun StrengthCard(
         if (isYearly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
+    // R1: the axis' right edge is the window's real length, matching the series exactly. It was
+    // `periodWeeks * 7`, which is short whenever `startDate` snaps back to a Monday — and rule 12
+    // is precisely that a card's getMaxX and the series it plots must agree, or points fall
+    // outside the range and never render. Fixing the calculators alone would have moved the
+    // silently-dropped days from the data into the axis.
+    val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
     if (!uiState.hasOneRMData) {
         EmptyChartPlaceholder("No strength data for selected exercise & period", modifier)
         return
@@ -684,7 +689,7 @@ private fun StrengthCard(
                         LocalDate.now().withDayOfMonth(1)
                     ).toDouble()
                 } else {
-                    (periodDays - 1).toDouble()
+                    periodDays.toDouble()
                 }
             }
 
@@ -762,7 +767,20 @@ private fun StrengthCard(
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (atPr) signalPalette(SignalRole.SUCCESS).base else MaterialTheme.colorScheme.onSurface,
+                    // Q1: `onTint`, not `base`. This is text on the plain card surface, and
+                    // `labelMedium` is 12sp — SemiBold does not reach WCAG's large-text
+                    // exemption, which needs 18sp or 14sp bold, so the floor here is 4.5:1 and
+                    // not 3:1. SignalGreen measures 3.30:1 on the light card and 5.28:1 on the
+                    // dark one: a light-theme-only failure, at a stricter threshold than the
+                    // KPI tiles A5 fixed, because this text is smaller. The on-tint tier gives
+                    // 7.13:1 and 9.99:1.
+                    //
+                    // A5 was written as one place when it was a pattern. The rule is that a
+                    // role's `base` is not a text colour on the card surface, whichever card
+                    // the text sits in; legend swatches and chart lines keep it, which is what
+                    // it is for.
+                    color = if (atPr) signalPalette(SignalRole.SUCCESS).onTint
+                    else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
@@ -924,19 +942,25 @@ private fun FatigueCard(
         return
     }
     val labelColor = MaterialTheme.colorScheme.onSurface
-    val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
-    val startDate = remember(uiState.selectedPeriod) {
-        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+    val today = remember { LocalDate.now() }
+    val startDate = remember(uiState.selectedPeriod, today) {
+        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isYearly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
+    // R1: the axis' right edge is the window's real length, matching the series exactly. It was
+    // `periodWeeks * 7`, which is short whenever `startDate` snaps back to a Monday — and rule 12
+    // is precisely that a card's getMaxX and the series it plots must agree, or points fall
+    // outside the range and never render. Fixing the calculators alone would have moved the
+    // silently-dropped days from the data into the axis.
+    val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
     val rangeProvider = remember(isYearly, periodDays, startDate) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
                 if (isYearly) ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
-                else (periodDays - 1).toDouble()
+                else periodDays.toDouble()
             // Form Gap is clamped at 0 by FormGapCalculator — a session at or above trend
             // scores zero, never a negative. The old 15% bottom headroom therefore reserved
             // plot area for values that cannot occur, at the cost of resolution where the
@@ -1209,13 +1233,19 @@ private fun ReadinessCard(
         return
     }
     val labelColor = MaterialTheme.colorScheme.onSurface
-    val periodDays = uiState.selectedPeriod.weeks * 7
     val isYearly = uiState.selectedPeriod.weeks >= 52
-    val startDate = remember(uiState.selectedPeriod) {
-        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+    val today = remember { LocalDate.now() }
+    val startDate = remember(uiState.selectedPeriod, today) {
+        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isYearly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
+    // R1: the axis' right edge is the window's real length, matching the series exactly. It was
+    // `periodWeeks * 7`, which is short whenever `startDate` snaps back to a Monday — and rule 12
+    // is precisely that a card's getMaxX and the series it plots must agree, or points fall
+    // outside the range and never render. Fixing the calculators alone would have moved the
+    // silently-dropped days from the data into the axis.
+    val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
 
     // Fixed 0..10. The scale is bounded by definition, so pinning it keeps the line's height
     // meaningful when switching periods instead of silently rescaling to whatever was logged.
@@ -1225,7 +1255,7 @@ private fun ReadinessCard(
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
                 if (isYearly)
                     ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
-                else (periodDays - 1).toDouble()
+                else periodDays.toDouble()
 
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =

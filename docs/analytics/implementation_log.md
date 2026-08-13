@@ -2,6 +2,102 @@
 
 ---
 
+## [2026-08-13] - Runde 3: `analytics` (#R1, #Q1, #Q2)
+
+### R1 — vinduets længde blev udledt to steder, og de var uenige
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v2)
+- **Status:** `IMPLEMENTED` — ikke verificeret på enheden endnu
+- **Severity:** Critical
+
+**Diagnosen, med data.** Ejeren gav lov til en read-only kopi af databasen; den blev læst med
+Pythons sqlite3 og slettet igen. Den 11. august har Hip Abduction tre completed sæt: 82,5 × 13,
+× 10 og × 11. Appens egen `getDailyTopSets`-forespørgsel, kørt uændret mod kopien, returnerer
+**fire** rækker for det 4-ugers vindue — inklusive 11. august. SQL'en og dataene var i orden.
+
+Fejlen lå i `StrengthTrend.compute`. `startDate` kommer snappet tilbage til foregående mandag, så
+"4 uger" er 28 dage kun når i dag er en mandag — den 13. august, en torsdag, er vinduet 31 dage.
+Beregneren udledte sin egen grænse som `periodWeeks * 7` = 28, og guarden
+`dayIndex !in 0f..periodDays` smed derfor alt efter dag 28 væk. 11. august er dag 29.
+
+**Det var ikke ét løft.** Det var de sidste 0–6 dage af ethvert ikke-årligt vindue, for hver
+eneste øvelse, med hullets bredde bestemt af ugedagen. På en mandag stemmer de to udtryk, og alt
+ser rigtigt ud — derfor overlevede den.
+
+Den forklarer også hele talgåden på skærmen: kurvens seneste punkt blev 3. august (115,2), mens
+`getActualPR` — som hverken har vindue eller rep-loft, og faldt igennem til `getMaxEstimated1RM` —
+hentede 135,07 fra 13-reps-sættet den 11. august. "19.8 kg from PR" var differencen mellem en
+session skærmen udelukkede og en den beholdt.
+
+- **Tilvalgt løsning:** grænsen udledes af vinduet: `ChronoUnit.DAYS.between(startDate, today)`.
+  Rettet seks steder, fordi udtrykket var kopieret seks gange:
+  `StrengthTrend`, `FormGapCalculator`, `ReadinessTrend`, og aksens `getMaxX` i Strength-,
+  Fatigue- og Readiness-kortet.
+- **Hvorfor også kortene:** rule 12. Havde jeg kun rettet beregnerne, ville de nye punkter ligge
+  uden for aksens `(periodDays - 1)` og aldrig blive tegnet — fejlen ville være flyttet fra
+  dataene til aksen uden at nogen kunne se det. `- 1` er også væk: serien og aksen bruger nu
+  samme tal.
+- **Fravalgte alternativer:** at rette `StrengthTrend` alene (havde efterladt Form Gap og
+  Readiness med samme hul); at sende en `endDate` ind (beregnerne har allerede `today` som
+  parameter, netop for at kunne testes uden kalenderen).
+- **Volume-kortet er IKKE rørt.** Dets serie aggregeres pr. uge i SQL og har ingen dag-guard, så
+  den fejler ikke. Dets akse beholder `periodWeeks * 7`, fordi de fire ugentlige søjler netop
+  udfylder 28 dage; at udvide den ville efterlade en tom plads til den indeværende uge, som
+  kortet bevidst ikke plotter.
+- **Testændring:** tre tests fastholdt fejlen. `sessions past the end of the window are dropped`,
+  `the session list covers the same window as the scatter` og readiness-pendanten kaldte alle
+  `compute` uden `today` og antog i deres kommentarer at "4 weeks = 28 days" — altså præcis den
+  antagelse der var forkert. De giver nu `today` eksplicit, hvilket også tager dem af kalenderen.
+  Ny regressionstest: `a session in the window's Monday-snapped tail is plotted`.
+  **Baseline 660 → 661.**
+- **Acceptkriterier adresseret:** kurven og striben viser sessionen; udvælgelse og visning bruger
+  samme vindue; regressionstest findes.
+- **Filer ændret:** `StrengthTrend.kt`, `FormGapCalculator.kt`, `ReadinessTrend.kt`,
+  `AnalyticsScreen.kt`, `OneRmTrendCalculatorTest.kt`, `ReadinessTrendCalculatorTest.kt`,
+  `docs/baseline.md`
+- **Verifikation:** `cleanTestDebugUnitTest` + `testDebugUnitTest` + `assembleDebug` — 661/661.
+- **Resterende risiko:** kurven viser nu flere punkter end før i højre side. Det er hensigten, men
+  det er en synlig ændring, og den skal ses på enheden før ID'et lukkes. Form Gap og Readiness
+  får samme udvidelse uden at nogen har bedt om det for dem — det er samme defekt, men det er
+  værd at kigge på begge kort i REVIEW.
+- **Bemærkning til revieweren:** dette er A12's underliggende forhold. Runde 1 fandt at "4 weeks"
+  dækker 31 dage, kaldte det en label-uoverensstemmelse, rettede topbjælken og skrev eksplicit i
+  loggen at det underliggende ikke var rettet. Det var ikke kosmetik.
+
+### Q1 — "At PR"-teksten
+
+- **Status:** `IMPLEMENTED` — tilstanden er ikke fremkaldelig i ejerens data, se v2
+- **Severity:** Major
+- **Tilvalgt løsning:** `signalPalette(SUCCESS).onTint` i stedet for `.base` på
+  `AnalyticsScreen.kt:765`. Målt: 3,30:1 → 7,13:1 i lyst tema, 5,28:1 → 9,99:1 i mørkt. Kravet er
+  4,5:1, fordi `labelMedium` er 12sp og SemiBold ikke når WCAG's undtagelse for stor tekst.
+- **Fravalgte alternativer:** at hæve tekststørrelsen til 14sp fed for at ramme undtagelsen —
+  ville ændre kortets hierarki for at undgå en farverettelse på én linje.
+- **Kontrolleret og bevidst urørt:** `:782` og `:830` bruger stadig `.base`. De farver et
+  legende-mærke og en graflinje — mærker, ikke tekst — hvilket er hvad `base` er dokumenteret til.
+  `LegendItem` farver ikke sin tekst og arver `onSurface`.
+- **Filer ændret:** `AnalyticsScreen.kt`
+
+### Q2 — A16 og A17 markeret som afløst
+
+- **Status:** `IMPLEMENTED` (kun dokumentation)
+- Begge poster har nu `SUPERSEDED BY #A18` med en linje om hvad der forsvandt. Posterne er
+  bevaret: begrundelsen for den oprindelige beslutning er stadig den bedste forklaring på hvorfor
+  problemet fandtes.
+
+### Ikke rørt i denne runde
+
+- **R2** (fire rep-populationer): holdt tilbage. Rep-loftet skal ind i `getDailyTopSets`, som også
+  fodrer periodesammenligningen bag stagnations-detektionen i `AnalyticsRepository:475`. Det
+  ændrer hvad appen fortæller løfteren og skal ikke ride med på en bugfix. En del af det R2 skulle
+  rydde op i, viste sig desuden at være R1.
+- **R4** (kant-fadet): den anden agent lægger `scrollAwareFadeEdges` om fra brøkdel til dp lige nu,
+  med målinger fra log-skærmen. Samme funktion, samme defekt. Verificér mod deres ændring frem for
+  at bygge en anden rettelse i samme fil.
+- **R3**: afventer ejerens svar på om e1RM tæller som kritisk tal.
+
+---
+
 ## [2026-08-12 22:43] - Fase 4: `analytics` (#A18) — Sessions bliver en vandret stribe
 
 Dette **erstatter A16 og A17** fra fase 2. Læs denne post først; de to nedenfor beskriver et layout
@@ -64,7 +160,8 @@ Exercise-fanen, Crunches, toppen.
 
 ### A16 — e1RM-kolonnen har et navn
 
-- **Status:** `IMPLEMENTED` + `VERIFIED`
+- **Status:** `SUPERSEDED BY #A18` (var `IMPLEMENTED` + `VERIFIED`)
+- **Q2:** kolonneoverskrifterne findes ikke længere. Fase 4 lagde kortet om til en vandret stribe, hvor en kolonneoverskrift ikke har noget at stå over; enheden ligger nu i flisens egen tekst. Posten bliver stående, fordi begrundelsen for at navngive e1RM stadig er den bedste forklaring på hvorfor problemet fandtes.
 - **Problem:** "69.6" er `session.raw1RM` — den estimerede 1RM for sessionens topsæt, præcis det tal prikken i grafen ovenover er tegnet ud fra. Blå, uden label, og det eneste tal i rækken en læser ikke kunne udlede.
 - **Tilvalgt løsning:** Én header-række for hele kortet med "RPE" og "e1RM" højrejusteret over deres kolonner. Dato og topsæt får ingen label.
 - **Fravalgte alternativer:** Header over alle fire kolonner (tre labels der forklarer en dato, en vægt og et rep-tal for en styrkeløfter — rule 26); undertitel i stedet for header (læseren skal selv koble tekst til kolonne).
@@ -73,7 +170,8 @@ Exercise-fanen, Crunches, toppen.
 
 ### A17 — rækkehøjde 48 → 36 dp
 
-- **Status:** `IMPLEMENTED` + `VERIFIED`
+- **Status:** `SUPERSEDED BY #A18` (var `IMPLEMENTED` + `VERIFIED`)
+- **Q2:** der er ingen rækker mere. `SessionRowHeight` blev til `SessionTileWidth` da kortet blev en stribe.
 - **Problem:** Rækkerne brugte `SecondaryActionHeight` (48 dp) — et touch target-token — på rækker der ikke kan trykkes på. Otte sessioner fyldte 384 dp af et indholdsområde på 565 dp.
 - **Tilvalgt løsning:** Ny `SessionRowHeight = 36.dp` med en note om at den skal tilbage til `SecondaryActionHeight`, hvis rækkerne nogensinde gøres klikbare.
 - **Verifikation:** Målt rækkeafstand på enheden: 753 → 852 → 951 → 1050 = **99 px = 36,0 dp**. Otte rækker gik fra 1056 til 792 px, altså 96 dp sparet — en fjerdedel, som forudsagt. Hele kortet er nu synligt på én skærm sammen med Form Gap-kortet under det.

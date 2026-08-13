@@ -88,7 +88,12 @@ object FormGapCalculator {
         today: LocalDate = LocalDate.now()
     ): FormGap {
         val isYearly = periodWeeks >= 52
-        val periodDays = (periodWeeks * 7).toFloat()
+
+        // R1: same window-length bug as StrengthTrend, same fix. `startDate` is snapped back to
+        // the previous Monday, so `periodWeeks * 7` is short by however far the snap reached —
+        // 0 to 6 days — and the day-index guard below then dropped the tail of the window. Derive
+        // the span from the window itself.
+        val periodDays = ChronoUnit.DAYS.between(startDate, today).toFloat()
 
         // ── light-day RPE disambiguation ─────────────────────────────────────────────────
         // A low-weight day is hidden ONLY when it was not a hard effort:

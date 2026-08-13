@@ -79,7 +79,21 @@ object OneRmTrendCalculator {
         today: LocalDate = LocalDate.now()
     ): OneRmTrend {
         val isYearly = periodWeeks >= 52
-        val periodDays = (periodWeeks * 7).toFloat()
+
+        // R1: the span of the window we were GIVEN, not the span its name implies.
+        //
+        // `startDate` arrives snapped back to the previous Monday, so a "4 weeks" period is 28
+        // days only when today is a Monday — on a Thursday it is 31. Recomputing the bound as
+        // `periodWeeks * 7` therefore clipped the tail of the window, and the guard below dropped
+        // every session in it. On 2026-08-13 that silently removed 11, 12 and 13 August from the
+        // curve and from the session list, for every exercise: a real session with three logged
+        // sets simply did not exist on screen, while `getActualPR` — which has no window at all —
+        // still reported that same session's set as the PR to compare against. "19.8 kg from PR"
+        // was the difference between a session the screen excluded and one it kept.
+        //
+        // The hole is 0 to 6 days wide depending on the weekday, which is why it survived: on a
+        // Monday the two expressions agree and everything looks right.
+        val periodDays = ChronoUnit.DAYS.between(startDate, today).toFloat()
 
         // Adaptive warm-up: seed the EMA from history BEFORE the visible window, so the first
         // plotted point is already on a settled trend instead of being its own baseline.

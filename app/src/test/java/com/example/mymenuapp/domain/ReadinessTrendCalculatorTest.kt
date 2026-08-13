@@ -91,10 +91,12 @@ class ReadinessTrendCalculatorTest {
             sessions = listOf(
                 session(start.minusDays(1), fatigue = 9f),
                 session(start, fatigue = 5f),
-                session(start.plusDays(29), fatigue = 9f) // 4 weeks = 28 days
+                session(start.plusDays(29), fatigue = 9f) // after `today`
             ),
             startDate = start,
-            periodWeeks = 4
+            periodWeeks = 4,
+            // R1: the window ends at today, so the test has to say when today is.
+            today = start.plusDays(28)
         )
 
         assertEquals(listOf(0f), result.sessionFatigue.xs)

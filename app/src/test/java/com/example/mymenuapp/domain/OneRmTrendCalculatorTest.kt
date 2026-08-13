@@ -64,10 +64,14 @@ class OneRmTrendCalculatorTest {
         val result = OneRmTrendCalculator.compute(
             points = listOf(
                 point(start, 100f),
-                point(start.plusDays(29), 120f) // 4 weeks = 28 days
+                point(start.plusDays(29), 120f) // after `today`
             ),
             startDate = start,
-            periodWeeks = 4
+            periodWeeks = 4,
+            // R1: the window ends at TODAY, not at startDate + periodWeeks * 7. Passing it
+            // explicitly is what keeps this test off the calendar — without it the window is
+            // however long it happens to be when the suite runs.
+            today = start.plusDays(28)
         )
 
         assertEquals(listOf(0f), result.scatterX)
@@ -184,14 +188,39 @@ class OneRmTrendCalculatorTest {
                 point(start.minusDays(5), 90f),
                 point(start, 100f),
                 point(start.plusDays(10), 110f),
-                point(start.plusDays(40), 120f)   // past the 4-week window
+                point(start.plusDays(40), 120f)   // past today
             ),
             startDate = start,
-            periodWeeks = 4
+            periodWeeks = 4,
+            today = start.plusDays(28)
         )
 
         assertEquals(result.scatterY.size, result.sessions.size)
         assertEquals(listOf(110f, 100f), result.sessions.map { it.raw1RM })
+    }
+
+    @Test
+    fun `a session in the window's Monday-snapped tail is plotted`() {
+        // R1. The screen hands this calculator a startDate snapped back to the previous Monday,
+        // so a "4 weeks" window is 28 days only when today is a Monday — on a Thursday it is 31.
+        // Deriving the end from `periodWeeks * 7` clipped those extra days, and on 2026-08-13 that
+        // removed three real training days from the curve and the session list for every exercise.
+        // The bound has to come from the window, not from its name.
+        val today = start.plusDays(31)
+
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(
+                point(start, 100f),
+                point(start.plusDays(29), 120f)  // inside the window, past periodWeeks * 7
+            ),
+            startDate = start,
+            periodWeeks = 4,
+            today = today
+        )
+
+        assertEquals(listOf(0f, 29f), result.scatterX)
+        assertEquals(listOf(100f, 120f), result.scatterY)
+        assertEquals(2, result.sessions.size)
     }
 
     @Test

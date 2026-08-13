@@ -55,7 +55,13 @@ object ReadinessTrendCalculator {
         today: LocalDate = LocalDate.now()
     ): ReadinessTrend {
         val isYearly = periodWeeks >= 52
-        val periodDays = (periodWeeks * 7).toFloat()
+
+        // R1: derived from the window, not from its name. `startDate` is snapped back to the
+        // previous Monday, so `periodWeeks * 7` is short by up to six days and the day filter
+        // below then dropped the newest readings — the ones a lifter is most likely to be
+        // looking for. Same bug and same fix as StrengthTrend and FormGapCalculator; the three
+        // charts share an x-space and have to share its length too.
+        val periodDays = ChronoUnit.DAYS.between(startDate, today).toFloat()
         val monthCount = ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toInt()
 
         // Same x-space as the Form Gap chart directly above: day offsets, or month indices on
