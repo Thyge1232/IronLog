@@ -282,3 +282,87 @@ telefonen, redigeres paa PC'en og skrives tilbage. Ejeren godkendte indgrebet ek
 Det underliggende produktfund staar uaendret: kladder ryddes aldrig op, og
 `BackupDao.getAllPrograms()` er et bart `SELECT *` uden `isDraft`-filter, saa de foelger med i en
 eksport. Det hoerer til paa den skaerm der ejer backup.
+
+## [2026-08-13 10:15] - Implementering: `program-builder` (#BLD-10)
+
+- **Handoff-fil:** `docs/program-builder/program-builder-handoff.md`
+- **Status:** `IMPLEMENTED` — ikke `VERIFIED`, se Opfølgning
+- **Severity:** Low
+- **Problem:** Dagmenuens flade måler 1,18:1 mod den dæmpede grund i mørkt tema. Grænsen mellem
+  menu og indhold bæres alene af skyggen.
+- **Ejerens valg (2026-08-13):** 1dp `SlateGray`-kant, kun i mørkt tema. Truffet på en målt
+  sammenligning af alle tre muligheder, ikke på fornemmelse.
+- **Tilvalgt løsning:** ny `MenuBorder`-accessor i `Theme.kt` ved siden af `ControlBorder`, som
+  returnerer `BorderStroke(1.dp, SlateGray)` i mørkt tema og `null` i lyst. Sendt til dagmenuens
+  `DropdownMenu` via M3's egen `border`-parameter — den findes med default `null` på den
+  ikke-eksperimentelle overload i material3 1.4.0, verificeret i `Menu.kt` fra sources-jar'en, så
+  der skal ingen wrapper eller egen `Surface` til.
+- **Målt (`ui-measure`, mod tokens, `dynamicColor = false`):**
+
+  | Kandidat | Mod grund #0D0D0D | Mod menuflade #1F1F1F |
+  | --- | --- | --- |
+  | Som før: ingen kant | 1,18:1 | — |
+  | `surfaceContainerHigh` #262626 som flade | 1,28:1 | — |
+  | `surfaceContainerHighest` #2E2E2E som flade | 1,43:1 | — |
+  | 1dp `outline` #374151 | 1,89:1 | 1,60:1 |
+  | **1dp `SlateGray` #6B7280** | **4,02:1** | **3,41:1** |
+
+- **Fravalgte alternativer:**
+  - **Lysere flade i mørkt tema — målt umulig, ikke bare uønsket.** 3:1 mod #0D0D0D kræver
+    ~#5E5E5E, og toppen af appens mørke rampe er #2E2E2E (1,43:1). Det ville altså kræve en ny
+    gråtone uden for paletten — præcis den slags ny token ejeren fravalgte i BLD-09.
+  - **`outline`-tokenet som kantfarve.** Det M3 selv peger på til formålet, men det måler 1,89:1
+    og lukker ikke kriteriet. Fravalgt af ejeren til fordel for de 3:1.
+  - **Kant i begge temaer.** Lys er allerede 3,60:1 efter BLD-07; en kant dér ville kun tilføje
+    vægt til noget der virker.
+- **Hvorfor `SlateGray` og ikke en ny farve:** tokenet findes i forvejen (`DividerHairline` er
+  `SlateGray @0,65`), så mørkt tema får ingen ny farve at vedligeholde.
+- **Acceptkriterier adresseret:** AC6 mørk (den halvdel BLD-07 efterlod som PARTIAL)
+- **Filer ændret:** `ui/theme/Theme.kt`, `ui/screens/training/program/create/ProgramBuilderScreen.kt`,
+  `ui/components/IronLogRows.kt` (kun en henvisning i scrim-blokken til den anden halvdel af fundet)
+- **Resterende risiko:** Tallene er målt mod tokens, ikke mod en ny capture. En kant tegnes 1dp =
+  2,75px på denne enhed og antialieres, så den RENDEREDE kant kan måle lavere end tokenet —
+  samme fælde som `DividerHairline`s egen kommentar advarer om ved 0,5dp. Det er grunden til at
+  dette ikke er `VERIFIED`.
+- **Ikke rørt, med vilje:** øvelsesrækkernes egen menu (`ProgramBuilderScreen.kt:1517`) og
+  programlistens rækkemenu har samme flade i mørkt tema. Ingen af dem er i BLD-10's afgrænsning,
+  og programlisten er en anden skærms handoff. `MenuBorder` kan kaldes fra begge den dag det
+  åbnes som sit eget ID — det er reviewerens og ejerens valg, ikke et jeg tager undervejs.
+- **Opfølgning:** REVIEW. AC6 mørk kan kun lukkes på enheden: dagmenu åben i mørkt tema, kanten
+  målt mod grunden på et friskt screenshot.
+
+## [2026-08-13 10:35] - REVIEW på enhed: BLD-10 / AC9 — `VERIFIED`
+
+Bygget og installeret 10:29 (`installDebug` grøn). Målt mod netop den APK på 22101316G,
+density 440, **mørkt tema** (enhedens night mode stod allerede på `yes` — ingen indstilling
+er rørt). Verificeret på **5×5 Strength**, et inaktivt program, ikke på "Upper/Lower Bench".
+
+| AC | Anker | Resultat |
+| --- | --- | --- |
+| AC9 | Kant mod dæmpet ØVELSESRÆKKE `#0D0D0D` | **PASS — 4,02:1** |
+| AC9 | Kant mod menufladen `#1F1F1F` indenfor | **PASS — 3,41:1** |
+| AC6 mørk | Menuen kendes nu på sin kant, ikke kun på sin skygge | **PASS**, BLD-07's sidste halvdel lukket |
+| — | Samme sted før BLD-10 (menuflade mod grund) | 1,18:1 — præcis fundets oprindelige tal |
+
+Evidens: `program-builder-dagmenu-moerk-efter-fase3.png` (dag udfoldet, menu over dæmpede
+øvelsesrækker — værste grund) og `program-builder-dagmenu-moerk-kollapset-efter-fase3.png`
+(menu over dagsbjælken, grund `#131313`, kant 3,84:1).
+
+**Antialiasing-risikoen materialiserede sig ikke, og grunden er værd at kende.** Loggen
+forudsagde at 1dp = 2,75px kunne rendere svagere end tokenet. Scanlinjen viser det modsatte:
+kanten er **tre pixels rent `#6B7280`** med nul blanding — `569 #0C0C0C | 570 #6B7280 |
+571 #6B7280 | 572 #6B7280 | 573 #1F1F1F`. Kanten landede på pixelgrænser, så der var intet
+at antialiere. Det er held med denne bredde på denne density, ikke en generel egenskab: samme
+kant på en anden density kan lande midt i en pixel og måle lavere. Kriteriet blev målt på
+billedet, ikke på `Theme.kt`, netop derfor.
+
+**Målingen skete uden Pillow.** Python 3.14 på denne maskine mangler `Lib/tempfile.py`, som
+`PIL.Image` importerer, så `ui-measure`s `probe`/`scan` ikke kan køre — kun dens `contrast`,
+der er ren aritmetik. En minimal PNG-læser i scratchpad løste det. Interpreteren er ikke
+repareret; det er ejerens maskine og ikke denne opgaves ærinde. **Næste agent der skal måle
+pixels, rammer den samme mur.**
+
+**Enheden efterladt som fundet:** menuen lukket med BACK uden at vælge noget, dagen kollapset
+igen, tilbage på programlisten. Kontrolleret på capture bagefter — samme aktive program, samme
+syv programmer, 5×5 Strength stadig inaktiv med "2 days · 6 exercises", top-baren på "Editing"
+uden ugemt tilstand. Intet er skrevet.

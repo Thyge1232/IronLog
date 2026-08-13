@@ -140,6 +140,10 @@ internal val MenuScrimColor = Color.Black
 // Restorff-brud.
 internal const val MenuScrimAlpha = 0.50f
 
+// BLD-10: dæmpningen løser fragmenterne, ikke menuens EGEN kant mod grunden — i mørkt tema
+// har en sort scrim på næsten sorte rækker ikke luminans nok at tage af. Den halvdel er
+// `MenuBorder` i Theme.kt.
+
 /**
  * FIX-P02-A: dæmpningen er en REN draw-modifier, aldrig en wrapper-composable
  * eller en padding. `drawWithContent` tilføjer ingen layout-node og kan derfor

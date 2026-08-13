@@ -175,6 +175,7 @@ import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.MenuBorder
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.NeutralActionContent
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
@@ -1207,7 +1208,14 @@ fun DayHeader(
                         // BLD-04: five of these on one screen, previously all "More options".
                         contentDescription = "More options for ${day.name}"
                     )
-                    DropdownMenu(expanded = isMenuOpen, onDismissRequest = onMenuDismiss) {
+                    DropdownMenu(
+                        expanded = isMenuOpen,
+                        onDismissRequest = onMenuDismiss,
+                        // BLD-10: in dark the menu's own edge against the scrimmed ground was
+                        // 1.18:1 — the scrim has no luminance left to take on near-black rows.
+                        // Null in light, where BLD-07 already got it to 3.60:1.
+                        border = MenuBorder
+                    ) {
                         // BLD-02: the menu names the day it belongs to. It holds Delete Day, and
                         // the menu opens BELOW its row and over the next one — so at the moment of
                         // choosing, the row that owns it is not necessarily what the eye is on.

@@ -1,4 +1,8 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
+<!-- v2: BLD-10's afgørelse + AC9; AC5 rettet fordi den var uopfyldelig som skrevet; BLD-11
+     foreslået. Ingen v1-snapshot i handoffs/history/: denne skærmmappe er flad og har ingen
+     handoffs/-struktur at lægge den i (se rapporten). -->
+
 
 # HANDOFF — Program Builder
 
@@ -278,14 +282,29 @@ autosavende skærm, og den afvisning er stadig rigtig. Det her er status, ikke h
   **den node der bærer `clickable="true"` skal selv have et ikke-tomt `content-desc`.**
   Bemærk desuden at builderens FAB kun er synlig når dagene er kollapsede OG der er noget
   ugemt — et dump uden begge dele viser ingen FAB og beviser derfor ingenting.
-- **AC5 (BLD-04):** i `window_dump-dag-udfoldet.xml` efter fix optræder ingen `content-desc`
-  mere end én gang.
+- **AC5 (BLD-04) — RETTET 2026-08-13.** Stod som "ingen `content-desc` optræder mere end én
+  gang". Det kriterium kan ikke opfyldes af BLD-04 og kunne det aldrig: BLD-04 handlede om
+  skærmens KONTROLLER, og de gentagne værdier er gridcellernes tal. Målt i
+  `window_dump-dag-udfoldet-efter-fase1.xml`: 23 unikke `content-desc`, hvoraf fire er dubletter
+  (`"2, editable"` ×4, `"8.0, editable"` ×4, `"8, editable"` ×3, `"115, editable"` ×2) — alle
+  celler, ingen kontroller. Gyldigt kriterium: **ingen `content-desc` på en KONTROL optræder mere
+  end én gang.** Sådan læst er AC5 en ren PASS — alle ti kontroller er entydige
+  (`"More options for Bench Press"`, `"Add exercise to Upper 1 - Strength"`,
+  `"Collapse Upper 1 - Strength"`, …).
+
+  Cellernes navngivning er ikke hermed afvist, den er flyttet: se BLD-11. Et kriterium der er
+  falsk uanset hvad builderen gør, skjuler det fund det ved et uheld pegede på.
 - **AC6 (BLD-07):** screenshot af åben dagmenu i **begge** temaer. Fejl der kun findes i ét
   tema er set flere gange i dette repo.
 - **AC7:** kontrasttallene i 2.5 er uændrede efter alle ovenstående ændringer.
 - **AC8 (gælder ALLE ID'er, jf. 1b):** kolonnernes tegnede bredder og alle punktstørrelser i
   gridet er uændrede fra afsnit 2.2. Verificeres på tekstnodernes `bounds` i dumpet, ikke på
   hitboksene — det er dem der viser hvad der faktisk er tegnet.
+- **AC9 (BLD-10) — tilføjet 2026-08-13.** Dagmenu åben i MØRKT tema på et friskt screenshot fra
+  enheden. Kantens **rendererede** pixels måler ≥3:1 mod den dæmpede grund lige uden for menuen.
+  Tokenet giver 4,02:1, men det tal må ikke bruges til at lukke kriteriet: kanten er 1dp = 2,75px
+  her og antialieres, og `DividerHairline`s egen kommentar dokumenterer allerede at en tegnet
+  linje måler svagere end sin token. Mål på billedet, ikke i `Theme.kt`.
 
 ---
 
@@ -320,8 +339,10 @@ autosavende skærm, og den afvisning er stadig rigtig. Det her er status, ikke h
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-Opdateret 2026-08-13 efter implementering og to review-runder paa enheden. **Kun BLD-10 er
-aabent.** Detaljerne staar i `implementation_log.md`; denne tabel er kun status.
+Opdateret 2026-08-13. **Alle ti ID'er er lukket og maalt paa enheden.** BLD-04 blev lukket mod et
+kriterium der kan opfyldes (se AC5), og BLD-10 mod AC9 i moerkt tema. Kun BLD-11 staar tilbage,
+og det er FORESLAAET og ikke en aaben fejl — ejeren har udsat det til TalkBack er koert.
+Detaljerne staar i `implementation_log.md`; denne tabel er kun status.
 
 | BLD-01 | LUKKET | HIGH | Venstre 129,6dp af dagsrækken slugte tryk | Verificeret: tryk ved x=44 folder ud, x=200 kollapser, langt tryk løfter stadig rækken |
 | BLD-02 | LUKKET | HIGH | Delete Day nævnte ikke dagen | Verificeret: menuoverskrift og dialogtekst bærer navnet |
@@ -329,10 +350,11 @@ aabent.** Detaljerne staar i `implementation_log.md`; denne tabel er kun status.
 | BLD-04 | LUKKET | MEDIUM | 34 identiske kontrolnavne | Verificeret: alle bærer dag eller øvelse |
 | BLD-05 | LUKKET | MEDIUM | Celler 34–47dp med 0dp imellem | Hitboksene indsat 4dp pr. side. Maalt paa ADFAERD, ikke paa dumpet — se loggen |
 | BLD-06 | LUKKET | MEDIUM | "Saving…" kunne aldrig naa skaermen | Verificeret: "New program · Saving…" fanget i debounce-vinduet. Fundet var overdrevet — statussen fandtes, raekkefoelgen var forkert |
-| BLD-07 | DELVIST | LOW | Dagmenu uden flade- og dæmpningsadskillelse | Lys: 1,00:1 → 3,60:1, PASS. Moerk: 1,06:1 → 1,18:1. Rest udskilt som BLD-10 |
+| BLD-07 | LUKKET | LOW | Dagmenu uden flade- og dæmpningsadskillelse | Lys: 1,00:1 → 3,60:1. Moerk: resten laa i BLD-10, som er maalt og lukket 2026-08-13 |
 | BLD-08 | LUKKET | LOW | "*" havde to betydninger | Stjernen fjernet fra "Program Name"; cellen beholder sin |
 | BLD-09 | LUKKET | LOW | Bånd/række 1,10:1 | Ejeren valgte ikke at hæve tonen |
-| BLD-10 | BLOCKED | LOW | Dagmenuens flade måler 1,18:1 mod den dæmpede grund i MØRKT tema (3,60:1 i lys). En sort scrim på i forvejen sorte flader har ikke luminans at tage af | Ejeren vælger: lysere flade i mørkt tema, 1dp `outline`-kant, eller accept af at skyggen bærer den alene |
+| BLD-10 | LUKKET | LOW | Dagmenuens flade måler 1,18:1 mod den dæmpede grund i MØRKT tema (3,60:1 i lys). En sort scrim på i forvejen sorte flader har ikke luminans at tage af | Verificeret paa enheden 2026-08-13: 1dp `SlateGray`-kant maaler **4,02:1** mod den daempede oevelsesraekke og **3,41:1** mod menufladen. AC9 PASS |
+| BLD-11 | FORESLÅET | — | Gridcellerne annoncerer bart tal: `"2, editable"`, `"8, editable"`. Hverken øvelse eller kolonne. En udfoldet 6-øvelsers dag har 24 af dem | Ejeren udsatte det 2026-08-13: TalkBack skal køres på skærmen først, så valget træffes på annonceringen og ikke på træet. Ikke et fravalg — de tre veje står nedenfor |
 
 ### BLD-10 [NY, fundet under review runde 2, 2026-08-13]
 
@@ -355,3 +377,67 @@ hvor grunden allerede er.
 
 Derfor er dette ikke en justering af BLD-07's tal, men et selvstændigt valg om den mørke menus
 flade. Det er ejerens.
+
+**Afgjort 2026-08-13: 1dp `SlateGray`-kant i mørkt tema alene.** De tre muligheder blev målt op
+mod hinanden før valget, og målingen lukkede den ene af dem helt:
+
+| Mulighed | Mod grund #0D0D0D | Mod menuflade #1F1F1F |
+| --- | --- | --- |
+| Som før: ingen kant | 1,18:1 | — |
+| Lysere flade, `surfaceContainerHigh` #262626 | 1,28:1 | — |
+| Lysere flade, `surfaceContainerHighest` #2E2E2E | 1,43:1 | — |
+| 1dp `outline` #374151 | 1,89:1 | 1,60:1 |
+| **1dp `SlateGray` #6B7280** | **4,02:1** | **3,41:1** |
+
+**Den lysere flade er ikke fravalgt, den er umulig inden for paletten.** 3:1 mod #0D0D0D kræver
+~#5E5E5E, og toppen af appens mørke rampe er #2E2E2E. Vejen dertil ville være en ny gråtone uden
+for rampen — samme pris som BLD-09 blev fravalgt for. `outline` er det token M3 selv peger på til
+formålet og måler alligevel kun 1,89:1; det er værd at vide for næste kant på en mørk flade.
+
+Lyst tema får ingen kant: det er 3,60:1 efter BLD-07, og en kant dér tilføjer kun vægt.
+
+Implementeringen står i `implementation_log.md` #BLD-10. **Kriteriet er AC9, ikke tallene her** —
+tokenmålingen er lavet i `Theme.kt` og siger intet om hvad 2,75px antialieret kant faktisk bliver
+til på skærmen.
+
+**Målt på enheden 2026-08-13, AC9 PASS.** Den rendererede kant måler **4,02:1** mod den dæmpede
+øvelsesrække og **3,41:1** mod menufladen — identisk med tokenmålingen, fordi kanten landede på
+pixelgrænser og blev tre pixels rent `#6B7280` uden blanding. Bemærk at det er held med denne
+bredde på denne density og ikke en generel egenskab; kriteriet blev målt på billedet af netop
+den grund. Evidens: `program-builder-dagmenu-moerk-efter-fase3.png`.
+
+Grunden har i øvrigt to værdier alt efter hvad menuen dækker, og begge er nu målt: en dæmpet
+**øvelsesrække** er `#0D0D0D` (kant 4,02:1) og en dæmpet **dagsbjælke** er `#131313`
+(kant 3,84:1). Den første er den værste og den der står i tabellen ovenfor.
+
+### BLD-11 [FORESLÅET, 2026-08-13] — gridcellerne siger kun deres tal
+
+Kom frem under efterprøvningen af AC5, ikke af en ny capture.
+
+En celle bærer `content-desc="2, editable"`. Ikke hvilken øvelse, ikke hvilken kolonne. En
+udfoldet dag med seks øvelser har 24 af dem, og alle fire dubletsæt i dumpet er netop det —
+`"2, editable"` ×4, `"8.0, editable"` ×4, `"8, editable"` ×3, `"115, editable"` ×2.
+Skærmens ti kontroller er derimod alle entydige efter BLD-04.
+
+**Hvorfor det ikke bare er AC5's ordlyd:** en seende bruger læser kolonneoverskriften og
+øvelsesnavnet i samme blik som tallet. Den kontekst er hele grunden til at cellen kan nøjes med
+"2". Tages rækken sekventielt i stedet, findes den kontekst ikke, og et program redigeres på
+felter der ikke siger hvad de er.
+
+**Hvorfor det ikke er lukket her:** det er ikke gratis. Hver celle ville skulle bære øvelse og
+kolonne, altså `"Bench Press, Sets, 2, editable"` ×24 på en udfoldet dag — mere præcist og
+markant mere langtrukkent at bevæge sig igennem. Det er en afvejning om hvordan skærmen betjenes,
+ikke en fejl med ét rigtigt svar, og handoffet specificerer den ikke. CLAUDE.md regel 16.
+
+`[UMÅLT]` på ét punkt: TalkBack er ikke kørt på denne skærm, så det er
+`AccessibilityNodeInfo`-træet der er læst, ikke annonceringen. BLD-01 og BLD-05 viste begge at
+træet og adfærden kan sige forskellige ting.
+
+**Ejerens afgørelse 2026-08-13: udsat, ikke fravalgt.** Netop `[UMÅLT]`-punktet er grunden — kør
+TalkBack på skærmen først, og træf så valget mellem de tre veje på hvad der faktisk annonceres:
+
+1. **Fuld navngivning** — `"Bench Press, Sets, 2, editable"`. Entydig, 24 lange annonceringer pr.
+   udfoldet dag.
+2. **Kun kolonnen** — `"Sets, 2, editable"`. Øvelsesnavnet står allerede først i rækken og læses
+   lige inden cellerne, så det gentages ikke fire gange.
+3. **Luk det** — cellerne beholder deres bare tal.
