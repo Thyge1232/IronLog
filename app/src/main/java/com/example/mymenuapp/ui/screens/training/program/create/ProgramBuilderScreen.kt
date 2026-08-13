@@ -833,8 +833,14 @@ fun ProgramBuilderScreen(
                         // "Exercise Sets Reps Kg RPE" alone at the top of the screen with nothing
                         // saying which day it belonged to. Across five days of six exercises that
                         // is the one thing on the screen that cannot be inferred from what is
-                        // still visible. The Surface carries the band colour for both, so the
-                        // rows scrolling underneath do not show through the labels.
+                        // still visible.
+                        //
+                        // They SHARE the item but not the colour. This Surface is the day head's
+                        // band; `TableHeader` paints its own `background` over it, because the
+                        // labels describe the rows below rather than the day above, and giving
+                        // them the day's colour attached them to the wrong thing. Owner's call,
+                        // 2026-08-13. Both fills stay opaque — that is what stops the rows
+                        // scrolling underneath from showing through a pinned header.
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             // Only the expanded day gets the lift, because only it has rows of
@@ -1363,12 +1369,26 @@ private fun gridColumnWidths(): GridColumnWidths {
     )
 }
 
+/**
+ * The grid's column labels.
+ *
+ * Painted on `background` — the colour the exercise rows below already stand on, since
+ * `IronLogRow` at `RowEmphasis.Normal` is transparent. The labels belong to the table, not to the
+ * day head above them, and until 2026-08-13 they shared the day head's `surfaceVariant` band and
+ * read as part of it.
+ *
+ * The fill is not decoration and must not become `Color.Transparent` to "match the rows"
+ * literally: this row is pinned, and the exercise rows scroll underneath it. See the note at the
+ * `stickyHeader` call site. Background before padding, so the fill spans the full width rather
+ * than stopping at the text.
+ */
 @Composable
 fun TableHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(32.dp)
+            .background(MaterialTheme.colorScheme.background)
             .padding(start = ScreenPadding, end = RowPaddingCompact),
         verticalAlignment = Alignment.CenterVertically
     ) {
