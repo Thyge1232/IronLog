@@ -1,4 +1,4 @@
-<!-- version: 2 -->
+<!-- version: 3 -->
 
 # HANDOFF — Modal sheets, Program Builder
 
@@ -34,22 +34,38 @@ JPG kan ikke pixelmåles her: Pillow kan ikke indlæses på maskinen (Python 3.1
 `Lib/tempfile.py`), og den håndskrevne PNG-læser dekoder ikke JPEG. Derfor blev der hentet
 PNG'er.
 
-**Mangler stadig:** ét sæt af de tre fodræk-ark i udfoldet tilstand. MS-04, MS-05 og MS-06
-kan ikke lukkes uden dem.
+Efter-optagelser fra runde 1 ligger som
+`screenshots/modelsheet-program-builder-<ark>-moerk-efter-runde1.png`, fem ark. De er alle i
+mørkt tema — se "Evidenshul" nedenfor.
 
 ## Status
 
 | ID | Severity | Status | Ark |
 | --- | --- | --- | --- |
-| **MS-01** | **High** | **IMPLEMENTERET — mangler enhedsverifikation** | Configure Volume, Custom Progression, Edit Training Block |
-| MS-02 | Medium | ÅBEN — AC omskrevet i v2 | Configure Volume |
-| MS-03 | Low-Med | **IMPLEMENTERET — verificeret i build** | Configure Volume, Edit Training Block |
-| MS-04 | Medium | ÅBEN — `[UMÅLT]` | Custom Progression |
-| MS-05 | Low | ÅBEN — `[UMÅLT]` | Planned Volume |
-| MS-06 | Medium | **EJERBESLUTNING** | Auto-Update Weights |
+| **MS-01** | **High** | **LUKKET — AC1 verificeret på enheden** | Configure Volume, Custom Progression, Edit Training Block |
+| MS-02 | Medium | ÅBEN — bekræftet på enheden, AC omskrevet i v2 | Configure Volume |
+| MS-03 | Low-Med | **LUKKET — verificeret på enheden** | Configure Volume, Edit Training Block |
+| MS-04 | Low | **LUKKET — målt, intet fund i mørkt** | Custom Progression |
+| MS-05 | Low | DELVIST — mørkt målt, lyst mangler | Planned Volume |
+| MS-06 | Medium | IMPLEMENTERET — mangler enhedsverifikation | Auto-Update Weights |
 
-**Ændret i v2:** AC2 var uopfyldeligt som skrevet og er omskrevet — se MS-02. MS-01 og MS-03
-er implementeret 2026-08-13; detaljerne står i `implementation_log.md`.
+**Ændret i v3:** MS-01, MS-03 og MS-04 lukket mod målinger fra enheden. MS-06 besluttet af
+ejeren (fjern arket) og implementeret. AC2 blev omskrevet i v2 fordi det var uopfyldeligt.
+
+## Evidenshul: lyst tema
+
+**Der findes ingen efter-optagelse i lyst tema.** `cmd uimode night no` rapporterede
+"Night mode: no", men appen rendrede stadig mørkt — `Theme.kt` læser
+`LocalIsDarkTheme.current ?: isSystemInDarkTheme()`, så en eksplicit tema-indstilling i appen
+slår systemet. Årsagen er sandsynlig, ikke bekræftet.
+
+Fem optagelser blev først navngivet `-lys-` efter hvad systemet var sat til, uden at det blev
+kontrolleret at appen fulgte med. De er slettet frem for rettet, fordi de var dubletter af det
+mørke sæt. **Lær af det: verificér temaet i pixels på selve optagelsen, ikke i `cmd uimode`s
+svar.** En arkflade på `#FFFFFF` mod `#1A1A1A` afgør det på ét punkt.
+
+Konsekvens pr. ID: AC1 og MS-03 er tema-uafhængige og er ikke ramt. MS-05 mangler sin lyse
+halvdel helt. MS-04 er målt i mørkt; lyst er stadig `[UMÅLT]`, men se dens note.
 
 ---
 
@@ -92,6 +108,22 @@ Auto-Update Weights er læse-/etkontrol-ark uden fodrække og må gerne beholde 
 alle deres fodrække-knapper i åbningstilstanden, uden at brugeren trækker. Ét screenshot pr.
 ark pr. tema, taget umiddelbart efter åbning.
 
+**AC1 — PASS, målt på enheden 2026-08-13 efter installation.** Bounds læst fra
+`uiautomator dump`, ikke fra øjemål:
+
+| Ark | Fodrækkens knapper | y | Skærmhøjde |
+| --- | --- | --- | --- |
+| Configure Volume | `CANCEL` + `SAVE ALL` | 2137-2183 | 2400 |
+| Custom Progression | `CANCEL` + `APPLY STRATEGY` | 2133-2188 | 2400 |
+
+Før rettelsen åbnede Configure Volume med overkant ved y≈1212 og havde ingen fodrække på
+skærmen overhovedet. Edit Training Block er fotograferet, men dens bounds blev ikke læst —
+den deler ændring og fodrække-mønster med de to andre.
+
+Kriteriet siger "pr. tema". Det er opfyldt i mørkt. `skipPartiallyExpanded` er en
+sheet-state-parameter uden farveafhængighed, så lyst tema kan ikke afvige — men det er en
+slutning, ikke en måling.
+
 ---
 
 ## MS-02 — Configure Volume klipper en rækkes glyffer midt over, uden at vise at der er mere
@@ -119,10 +151,21 @@ er rullet til bunds.
 > ud fra symptomet i stedet for ud fra hvad der skal være sandt. Fundet står, kriteriet er
 > rettet.
 
-**Ikke implementeret endnu, og det er bevidst.** Retningen afhænger af hvordan listen ser ud
-når MS-01 har gjort arket fuldt udfoldet — `weight(1f, fill = false)` + `heightIn(max = 450.dp)`
-kan vise sig at være rigtigt, forkert eller overflødigt, og det kan ikke afgøres uden at se
-det. Kræver enheden.
+**Bekræftet på enheden efter MS-01, målt i `uiautomator dump`:**
+
+| Række | y | Højde | Undertekst |
+| --- | --- | --- | --- |
+| CHEST | 810-864 | 54 | `Baseline 8 sets/week` |
+| TRICEPS | 1710-1764 | 54 | `Baseline 6 sets/week` |
+| **QUADS** | **1935-1984** | **49** | **mangler helt** |
+| QUADS' stepper-tal | 1978-1984 | **6** | — |
+
+Fodrækken begynder ved y=2137. Listen stopper altså ved ~1984, midt i QUADS: underteksten
+findes ikke i træet, og stepper-tallet er seks pixels højt. Snittet er stadig der efter
+MS-01 — `heightIn(max = 450.dp)` er årsagen, ikke arkets højde.
+
+**Ikke implementeret.** Retningen — fjerne cap'en, eller lade den stå og tilføje en lodret
+fade — er ikke afgjort. `scrollAwareFadeEdges` er vandret; en lodret variant findes ikke.
 
 ---
 
@@ -151,46 +194,64 @@ kaldsted kan ikke vælge anderledes uden at gå uden om komponenten.
 
 ---
 
-## MS-04 — `[UMÅLT]` Fade-kanten på Backoff Intensity ligger hen over et tal
+## MS-04 — LUKKET: fade-kanten rammer ikke tallet
 
-Ses i ejerens JPG: den højre fade dækker dele af `-10%`. Samme klasse som loggens L2, der
-allerede er lukket dér.
+Påstanden kom fra ejerens JPG, hvor den højre fade så ud til at dække dele af `-10%`.
+**Målt på enheden efter MS-01, i mørkt tema, falder den ikke:**
+
+| Chip | Glyf | Flade | Ratio |
+| --- | --- | --- | --- |
+| `-20%` (midt i rækken, ingen fade) | `#1A1A1A` | `#9CA3AF` | 6,86:1 |
+| `-10%` (yderst, under fadens kant) | `#1A1A1A` | `#9CA3AF` | 6,86:1 |
+
+Identisk. Fadens gradient blev fundet ved x=920-985 — chippen slutter ved x=937, så den
+overlapper kun chippens højre kant, ikke dens glyffer. AC4's krav om 4,5:1 er opfyldt med
+god margin.
+
+Grunden til at det så anderledes ud hos ejeren er MS-01: i det delvist udfoldede ark lå
+rækken tættere på skærmkanten. Fundet var reelt observeret, men årsagen var arkets højde,
+ikke gradienten.
 
 Bemærk at den venstre chip er klippet **med vilje**: `LaunchedEffect` i
-`CustomProgressionBottomSheet.kt:132-145` ruller rækken så den valgte chip centreres. Det er
-ikke fundet, og skal ikke "rettes".
-
-**Kan ikke afgøres endnu** — mine PNG'er viser arket delvist udfoldet, hvor rækken er
-klippet af skærmkanten. Kræver et udfoldet screenshot i begge temaer.
+`CustomProgressionBottomSheet.kt:132-145` ruller rækken så den valgte chip centreres. Ikke
+et fund.
 
 **Acceptkriterium AC4:** ingen glyf i chip-rækken måler under 4,5:1 mod sin flade, i nogen
-scroll-position, i begge temaer.
+scroll-position, i begge temaer. **PASS i mørkt. Lyst er ikke målt** — se "Evidenshul".
 
 ---
 
-## MS-05 — `[UMÅLT]` Advarselsfarven i Planned Volume skifter mellem temaerne
+## MS-05 — DELVIST: mørkt tema målt, lyst mangler
 
-`Under -29%` og dens ikon er mørk orange i lyst tema og gul i mørkt. Det kan være
-`signalPalette(SignalRole.WARNING)` der arbejder som tilsigtet, og det kan være drift.
-Afgøres mod tokens og mod rendrede pixels i begge temaer.
+`Under -29%` og dens ikon er gul i mørkt tema og mørk orange i ejerens lyse JPG.
+
+**Målt i mørkt:** `#FBBF24` mod arkfladen `#1A1A1A` = **10,43:1**. Langt over 4,5:1.
+Ikonets kantfarver måler 4,90:1 og 8,51:1, også over.
+
+**Lyst tema er ikke målt.** Den halvdel er hele fundet — hvis farven er den samme `#FBBF24`
+i lyst, måler den 1,67:1 mod hvid og fejler grovt. Det er præcis den slags fejl der kun
+findes i ét tema, som pipelinen har set flere gange.
 
 **Acceptkriterium AC5:** advarselsteksten måler ≥4,5:1 mod arkfladen i begge temaer, og
 farveskiftet er enten bevidst og skrevet ned, eller væk.
 
 ---
 
-## MS-06 — EJERBESLUTNING: Auto-Update Weights er et ark om én kontakt, der dublerer rækken bag det
+## MS-06 — LUKKET af ejeren: fjern arket
 
-Arket indeholder en overskrift, én sætning og én `Switch`
-(`ProgramBuilderScreen.kt:2388-2410`). Rækken det åbnes fra bærer allerede en `ON`/`OFF`-pille
-der viser samme tilstand, og kontaktens label — `"Update weights after each workout"` —
-gentager både arkets titel `"Auto-Update Weights"` og dets beskrivelse `"Writes progressed
-weights back into the plan after each session."` Tre formuleringer af samme sætning, over
-hinanden.
+Arket indeholdt en overskrift, én sætning og én `Switch`. Rækken det åbnedes fra bar allerede
+en `ON`/`OFF`-pille med samme tilstand, og kontaktens label gentog både titlen og
+beskrivelsen — tre formuleringer af samme sætning over hinanden.
 
-Regel 26 rammer teksten. Men om arket overhovedet skal findes, frem for at rækken selv
-skifter tilstand, er en designbeslutning der ændrer hvordan indstillingen betjenes — regel 16.
-**Ikke lukket af en agent.**
+**Ejerens afgørelse 2026-08-13: "Nej fjern arket."** Rækken skifter nu tilstand direkte.
+
+**Acceptkriterium AC6:** et tryk på `Auto-update weights` skifter pillen mellem ON og OFF
+uden at åbne noget ark, og skærmlæseren annoncerer rækken som en kontakt med sin tilstand.
+
+**Ikke verificeret på enheden.** Rækken *er* kontakten nu, så ethvert tryk skriver til
+programmet og udløser `triggerAutoSave()`. Det kræver enten ejerens ord eller et inaktivt
+program at afprøve — regel 20. Semantikken (`Role.Switch` + `toggleableState`) er sat på
+kaldstedet og er heller ikke afprøvet med TalkBack.
 
 ---
 

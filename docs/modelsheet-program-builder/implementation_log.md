@@ -65,10 +65,48 @@
 
 ---
 
-## [2026-08-13] - Ikke behandlet: `#MS-04`, `#MS-05`, `#MS-06`
+## [2026-08-13] - Implementering: `modelsheet-program-builder` (#MS-06)
 
-- **MS-04, MS-05:** `[UMÅLT]`. Begge er pixelpåstande, og de tolv PNG'er fra denne runde
-  viser arkene i åbningstilstanden — som er delvist udfoldet, netop fordi det er MS-01. De
-  tilstande kriterierne handler om er derfor ikke fotograferet endnu.
-- **MS-06:** ejerbeslutning, regel 16. Om Auto-Update Weights-arket skal findes frem for at
-  rækken selv skifter tilstand, ændrer hvordan indstillingen betjenes. Lukkes ikke af en agent.
+- **Status:** `IMPLEMENTED — ikke verificeret på enheden`
+- **Ejerbeslutning:** "Nej fjern arket." Regel 16 — spurgt, og besvaret.
+- **Tilvalgt løsning:** `AutoSyncSettingsSheet` slettet. Rækken kalder nu
+  `onToggleAutoSync(!autoSyncTargets)` direkte, og `AutoSyncStatusPill` bliver stående som
+  tilstandsvisning. `showAutoSyncSheet`, `onAutoSyncEditClick` og `onAutoSyncDismiss` er
+  fjernet fra ViewModel'en; ingen test refererede dem.
+- **Tilføjet:** `Role.Switch` + `toggleableState` på kaldstedets `modifier`. Uden det ville
+  en skærmlæser annoncere rækken som en knap. Semantikken sidder på kaldstedet, ikke i
+  `IronLogSettingRow` — den deles med fire rækker der navigerer, og de skal ikke være
+  kontakter.
+- **Filer ændret:** `ProgramBuilderScreen.kt`, `ProgramBuilderViewModel.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK, 668 tests. `import Switch`
+  blev ubrugt og er fjernet.
+- **Resterende risiko, og den er reel:** rækken *er* kontakten nu, så et fejltryk skifter
+  indstillingen og udløser `triggerAutoSave()` med det samme. Før krævede det to skridt.
+  Den er ikke afprøvet på enheden af netop den grund — regel 20 siger at en UI-drevet
+  ændring af ejerens data skal prissættes højt, og her koster afprøvningen en skrivning.
+
+---
+
+## [2026-08-13] - Enhedsverifikation efter installation
+
+Kørt efter `installDebug` på `22101316G`. Bounds læst fra `uiautomator dump`, farver fra
+PNG-pixels.
+
+| ID | Dom | Måling |
+| --- | --- | --- |
+| MS-01 / AC1 | **PASS** | `CANCEL`+`SAVE ALL` y=2137-2183; `CANCEL`+`APPLY STRATEGY` y=2133-2188, af 2400 |
+| MS-03 | **PASS** | Configure Volumes venstre knap rendrer nu `CANCEL`, ikke `Cancel` |
+| MS-02 | **BEKRÆFTET ÅBEN** | QUADS 49px mod CHEST 54px, undertekst mangler, stepper-tal 6px højt |
+| MS-04 | **PASS — intet fund** | `-10%` 6,86:1, `-20%` 6,86:1. Identisk; fadens gradient ligger x=920-985, chippen slutter 937 |
+| MS-05 | Delvist | `#FBBF24` mod `#1A1A1A` = 10,43:1 i mørkt. Lyst ikke målt |
+| MS-06 | Ikke afprøvet | Kræver en skrivning |
+
+**Fejl jeg lavede undervejs, skrevet ned fordi den er nem at gentage:** fem optagelser blev
+navngivet `-lys-` efter hvad `cmd uimode night no` svarede, uden at det blev kontrolleret at
+appen fulgte med. Det gjorde den ikke — `Theme.kt` læser
+`LocalIsDarkTheme.current ?: isSystemInDarkTheme()`, så en tema-indstilling i appen slår
+systemet. Filerne var dubletter af det mørke sæt og er slettet. **Verificér temaet i pixels
+på optagelsen** — ét punkt på arkfladen, `#FFFFFF` mod `#1A1A1A`, afgør det.
+
+Systemets night mode var i øvrigt slået til igen af sig selv mellem de to pas, formentlig af
+MIUI's egen plan. Enheden blev afleveret på `yes`, som den var da passet begyndte.
