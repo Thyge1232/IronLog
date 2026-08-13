@@ -124,21 +124,30 @@ rent.
 
 | Fil | Skal fange | Lukker |
 | --- | --- | --- |
-| `analytics-r5-lys-efter-<fase>.png` | Strength-kortet for **Hip Abduction**: scatterens sidste prik OVER den stiplede PR-linje, med kortets tekst i samme billede | R5 |
-| `analytics-pr-over-fem-reps-efter-<fase>.png` | "x kg from PR" for et løft der køres over 5 reps — tallet skal have ændret sig, fordi PR'en nu må komme fra 6–12-reps-sæt | R6 |
-| `analytics-ingen-paalidelig-pr-efter-<fase>.png` | Et løft uden ét eneste sæt på 12 reps eller derunder: `getActualPR` returnerer `null`, og PR-linjen falder tilbage på kurvens maksimum. Tilstanden er aldrig set | R6 |
-| `analytics-stribe-lang-efter-<fase>.png` | Striben på 1-års-perioden for et løft med mange sessioner | Q5's rest |
+| `analytics-r5-lys-efter-<fase>.png` | Strength-kortet for **Hip Abduction**: scatterens sidste prik PÅ den stiplede PR-linje, med kortets tekst i samme billede. Teksten skal læse "At PR · 135.1 kg" | R6, punkt 1 |
+| `analytics-pr-over-fem-reps-efter-<fase>.png` | "x kg from PR" for et løft der køres over 5 reps — tallet skal have ændret sig, fordi PR'en nu må komme fra 6–12-reps-sæt | R6, punkt 2 |
+| `analytics-ingen-paalidelig-pr-efter-<fase>.png` | Et løft uden ét eneste sæt på 12 reps eller derunder: `getActualPR` returnerer `null`, og PR-linjen falder tilbage på kurvens maksimum. Tilstanden er aldrig set. Crunches (17–20 reps) er bedste bud | R6, punkt 3 |
+| `analytics-stribe-lang-efter-<fase>.png` | Striben på 1-års-perioden for et løft med mange sessioner | R6, punkt 4 / Q5 |
 
-### R5 er en ejerbeslutning før den er et billede
+### R5's billede kræver ÉT billede, ikke to
 
-Billedet skal tages, fordi modsigelsen skal ses — men ID'et lukkes ikke på et screenshot. Ejeren
-skal først vælge mellem de tre veje i handoffens R5-spec. Fotografér tilstanden som den er nu, og
-lad den ligge som "sådan ser problemet ud".
+Prikken og teksten skal være i samme frame. Hele ID'et handler om at de to modsagde hinanden, så
+et billede af grafen uden teksten — eller omvendt — lukker ingenting. Det er den fejl
+"et acceptkriterium med flere ankre kræver ét screenshot per anker" er skrevet for at forhindre,
+i sin omvendte form: her er de to ankre i ét kort og skal blive i ét billede.
 
-### R3 lukkes ikke på et billede overhovedet
+### R5 og R3 er ikke længere ejerspørgsmål
 
-Det er et spørgsmål om domænet, ikke om måling: tæller den estimerede 1RM som et kritisk tal, der
-læses under et pas? Tallene er allerede målt — 5,17:1 lyst, 4,73:1 mørkt, ved 11sp.
+Begge blev afgjort 2026-08-13. R5 gik til vej 1 og er implementeret i `2450cf0`; R3 blev lukket
+uden ændring. Begge beslutninger med begrundelse står i `docs/analytics/owner_decisions.md`.
+R3 lukkes ikke på et billede overhovedet — tallene var allerede målt, og svaret var domænemæssigt.
+
+### Forventet bivirkning, så den ikke rapporteres som et fund
+
+Efter R5 kan Strength-kortet og Recent PRs vise to forskellige tal for "PR" på samme løft, hvis
+løftet trænes over tolv reps. Det er den accepterede pris ved vej 1. Bemærk det, men rapportér
+det kun hvis forskellen optræder for et løft der trænes UNDER tolv reps — så er der noget andet
+galt.
 
 ## Hvad et efter-billede ikke kan lukke
 
