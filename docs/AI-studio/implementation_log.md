@@ -182,3 +182,36 @@ Builderens fil. Én post pr. behandlet ID, også de fravalgte.
 - **Ingen efter-screenshots findes.** Builderen henter ikke evidens. A3 og A6 er begge lukket på beregning frem for måling, og de er de to hvor beregning lettest er forkert: A3 afhænger af at `heightIn` faktisk slår igennem på `FilterChip`, A6 af hvor meget arkets øvrige indhold fylder. Behandl dem som uverificerede.
 - **`assembleDebug` rapporterede UP-TO-DATE.** APK'en på disk (08:39:15) er nyere end alle kildeændringer (08:35:58–08:38:04), og compileren navngav de redigerede filer i sine advarsler under `testDebugUnitTest`, så ændringerne ER kompileret. Noteret her frem for at lade en "UP-TO-DATE" stå som om den var et bevis.
 - **Intet er læst af screenshots som ikke stod i handoffen.** Handoffen var skrevet i samme session som denne implementering, og var komplet nok til at arbejde ud fra uden billeder.
+
+---
+
+## Hvor denne runde faktisk ligger i historikken
+
+**Hele denne rundes kode og dokumenter blev committet af den ANDEN agent, i
+`6699788` "Audit Create Exercise off six screenshots, and find the grid moving
+under the finger".** Den commit-besked nævner intet om AI Coach Studio, men
+indeholder `ChipColors.kt`, `AiExportScreen.kt`, `AiExportViewModel.kt` og hele
+`docs/AI-studio/`.
+
+Sådan skete det: filerne blev staged med eksplicitte stier efter regel 18, og
+`git diff --cached --name-status` blev læst inden commit — netop den kontrol
+reglen foreskriver. Kontrollen virkede og fangede at `docs/create-exercise/`
+var dukket op i mit index uden at jeg havde tilføjet den. Men i vinduet mellem
+den læsning og selve commit'en kørte den anden agent sin egen commit, og den
+tog alt hvad der lå i det fælles index med — inklusive mit.
+
+Det er regel 18's hændelse spejlvendt. Reglen er skrevet som "pas på ikke at
+feje den andens filer med"; her blev MINE filer fejet med af den anden. Den
+eksplicitte staging beskytter ikke mod det, fordi index'et er fælles for begge
+agenter i samme arbejdstræ. Kun et separat worktree gør det.
+
+`6699788` var pushet til `origin/ux/fase-1` før det blev opdaget, og der er
+committet ovenpå (`43bab4f`). Historikken kan altså ikke skrives om, og skal
+ikke: en delt gren hvor to agenter arbejder er præcis det sted hvor en rebase
+koster mest. Noten her er rettelsen — den ligger i den fil hvis eneste formål
+er at forklare hvorfor koden ser ud som den gør, og den er derfor det sted den
+næste agent leder.
+
+Konsekvensen at kende: `git log` for denne skærm er ikke søgbar på
+skærmnavnet. Leder man efter hvornår AI Coach Studio blev ændret, skal man
+søge på filstien, ikke på beskeden.
