@@ -9,16 +9,24 @@ fejl**, talt i `app/build/test-results/testDebugUnitTest/*.xml`. Det er præcis
 `docs/baseline.md`'s seneste linje (684, sammenfletningen 2026-08-13). Ingen tests tilføjet,
 ingen brudt.
 
-### Hvad der ikke er verificeret, og hvorfor
+### Verificeret på enheden 21:29-21:30 — se `review-evidence.md`
 
-**Intet af dette er set på en skærm.** Arket kræver at en rigtig træning afsluttes, og
-rapporten kræver en afsluttet session — derfor leverede ejeren billeder i stedet for at give
-adgang til enheden. Verifikationen er derfor: tokens målt med `ui-measure`, build og tests
-grønne. `review-evidence.md`'s liste over efter-billeder står uændret åben.
+Ejeren startede en session, afsluttede den og fotograferede alle otte tilstande. Syv af ti
+ID'er er nu målt i pixels på den kørende app, ikke kun på tokens:
 
-Det gælder især **PSM-02**, som er en adfærdsændring. Den kan ikke enhedstestes: logikken er
-én linje inde i en composable, og en Compose-UI-test ville kræve `connectedAndroidTest`, som
-ikke må køres mod ejerens telefon (CLAUDE.md regel 3b). Den skal ses.
+**PSM-01 lys 4,24 → 7,18:1. PSM-01 mørk 3,13 → 8,15:1.** PSM-04 2,53 → 7,54:1 og 2,26 →
+6,80:1. PSM-08 5,17 → 8,98:1 og 4,73 → 9,56:1. PSM-07's øverste række 17,1dp → **0dp**.
+PSM-09 og PSM-10 bekræftet ved øjet. Rapporten i mørkt tema er set for første gang og har
+ingen tekst under 4,5:1.
+
+**PSM-02, PSM-03 og PSM-05 er stadig ubeviste.** PSM-02 kan ikke enhedstestes — logikken er én
+linje inde i en composable, og en Compose-UI-test ville kræve `connectedAndroidTest`, som ikke
+må køres mod ejerens telefon (CLAUDE.md regel 3b) — og det tomme ark der findes, er
+åbningstilstanden, ikke en ryddet tilstand. Den koster ét billede at lukke.
+
+**Første forsøg blev afbrudt fordi den kørende app ikke var denne build.** Noget skrev oven i
+installationen to minutter efter den; se `review-evidence.md` for beviset. Linjen
+`All optional — a blank scale is saved as no reading.` fungerer som build-signatur på arket.
 
 ---
 
@@ -162,9 +170,9 @@ flise (Volume) sit ekstra indhold *under* tallet, i nederste har den høje flise
 statusrække *over* det. Samme regel flytter derfor det korte tals position op i begge rækker —
 hvilket lukker den øverste og åbner den nederste.
 
-Afledt, ikke målt (kan ikke måles uden enheden): nederste række går fra 12,7dp til omtrent
-statusrækken plus dens 4dp-mellemrum, altså ~20dp. Prisen for at lukke 13,8dp over folden er
-~7dp under den.
+Afledt dengang, **målt nu**: nederste række gik fra 12,0dp til **24,4dp** (`±0.0` y 1211-1252
+mod `3` y 1144-1184 på `…-rapport-lys-top-efter-runde1.jpg`). Mit skøn på ~20dp var for
+optimistisk — prisen er en fordobling, ikke halvanden gang. Øverste række gik til 0dp.
 
 At lukke den nederste kræver at "On plan" flytter ned under tallet, og det vender en bevidst
 læserækkefølge — dom først, så evidens. **Ikke min at vende. Det er et nyt spørgsmål til dig,
