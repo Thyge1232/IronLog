@@ -364,6 +364,34 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     This is not the same hazard as rule 18. That one is about sweeping up the other
     agent's files; this one is about your own files leaving before you meant them to.
 
+19b. **The other agent's branch operations can remove YOUR commit. Read the reflog before
+    you retry a rejected push.** On 2026-08-13 a commit was made, the push was rejected as
+    non-fast-forward, and by the time it was inspected the commit was gone from the branch
+    entirely. The reflog showed why, and it was not ambiguous:
+
+    ```
+    HEAD@{2}  reset: moving to HEAD~1     <- branch rolled back
+    HEAD@{1}  commit: <my commit>         <- mine landed on top of that
+    HEAD@{0}  reset: moving to 43bab4f    <- branch moved again, mine dropped
+    ```
+
+    Two resets by the other agent, seconds apart, presumably to clean up their own history.
+    Mine happened to be sitting between them.
+
+    Nothing was lost, and the two reasons are worth knowing: the reset was `--mixed`, so the
+    content stayed in the working tree as unstaged changes, and the commit object itself was
+    still reachable through the reflog. Recovery was to verify the working tree was still
+    bit-identical to the lost commit (`git diff <sha> -- <paths>`, empty) and commit the same
+    paths again.
+
+    The dangerous part is how ordinary it looks. A rejected push normally means "someone
+    pushed first, rebase and retry" — and a retry would have silently produced a commit
+    missing nothing, because the content was still in the tree. But if the content had been
+    staged rather than modified, or if someone had run a `--hard` reset, the retry would have
+    committed nothing at all and the loss would have gone unnoticed. **When a push is
+    rejected on this branch, run `git reflog` before anything else**, and check your own
+    commit is still where you left it.
+
 20. **Editing the user's own data through the app's UI is a last resort — price it out
     loud before starting.** On 2026-08-08 lowering ten muscle baselines meant 34 stepper
     presses driven over adb, on a live training database, and it had to be done twice

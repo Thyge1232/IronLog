@@ -112,6 +112,34 @@ kravet er 4,5:1.
 | `analytics-hipabduction-11aug-<fase>.png` | Hip Abduction over en periode der indeholder 11. august, med Sessions-striben synlig | R1 |
 | `analytics-atpr-lys-<fase>.png` | Et løft hvis seneste session ER dets PR — findes måske kun for et 1–5-reps-løft | Q1 |
 
+## Runde 4 — hvad der kræves
+
+Runde 3 blev bygget og testet i et **isoleret worktree**, fordi arbejdstræet ikke kunne kompilere:
+den anden agent havde `AiExportScreen`, `AiExportViewModel` og `ChipColors` i gang. Koden er
+verificeret (662 tests, `assembleDebug`), men R2 er aldrig set på en skærm.
+
+**En `installDebug` fra arbejdstræet lægger den anden agents halvfærdige ændringer på ejerens
+telefon.** Byg fra et rent worktree på den commit der skal verificeres, eller vent til træet er
+rent.
+
+| Fil | Skal fange | Lukker |
+| --- | --- | --- |
+| `analytics-r5-lys-efter-<fase>.png` | Strength-kortet for **Hip Abduction**: scatterens sidste prik OVER den stiplede PR-linje, med kortets tekst i samme billede | R5 |
+| `analytics-pr-over-fem-reps-efter-<fase>.png` | "x kg from PR" for et løft der køres over 5 reps — tallet skal have ændret sig, fordi PR'en nu må komme fra 6–12-reps-sæt | R6 |
+| `analytics-ingen-paalidelig-pr-efter-<fase>.png` | Et løft uden ét eneste sæt på 12 reps eller derunder: `getActualPR` returnerer `null`, og PR-linjen falder tilbage på kurvens maksimum. Tilstanden er aldrig set | R6 |
+| `analytics-stribe-lang-efter-<fase>.png` | Striben på 1-års-perioden for et løft med mange sessioner | Q5's rest |
+
+### R5 er en ejerbeslutning før den er et billede
+
+Billedet skal tages, fordi modsigelsen skal ses — men ID'et lukkes ikke på et screenshot. Ejeren
+skal først vælge mellem de tre veje i handoffens R5-spec. Fotografér tilstanden som den er nu, og
+lad den ligge som "sådan ser problemet ud".
+
+### R3 lukkes ikke på et billede overhovedet
+
+Det er et spørgsmål om domænet, ikke om måling: tæller den estimerede 1RM som et kritisk tal, der
+læses under et pas? Tallene er allerede målt — 5,17:1 lyst, 4,73:1 mørkt, ved 11sp.
+
 ## Hvad et efter-billede ikke kan lukke
 
 - Kontrast-ID'er (A1, A5) kræver et **tal**, ikke et billede der ser fint ud.
