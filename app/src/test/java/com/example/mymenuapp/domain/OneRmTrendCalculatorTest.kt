@@ -110,45 +110,76 @@ class OneRmTrendCalculatorTest {
     }
 
     @Test
-    fun `an actual PR wins over the plotted maximum`() {
+    fun `the measured single is the PR line, above the plotted maximum`() {
         val result = OneRmTrendCalculator.compute(
             points = listOf(point(start, 100f), point(start.plusDays(7), 110f)),
             startDate = start,
             periodWeeks = 4,
-            actualPR = 150.0
+            measuredSingle = 150.0
         )
 
         assertEquals(150.0, result.historicalPR!!, 0.001)
     }
 
     @Test
-    fun `the plotted maximum wins when the curve climbs above the rep-capped PR`() {
-        // R5. `getActualPR` is capped at twelve reps and the scatter is not, so for a lift trained
-        // above that the curve can pass a PR that cannot follow it. Before this, `historicalPR`
-        // took `actualPR` unconditionally, the dashed line sat below the newest dot, and the card
-        // still said "At PR" because `pr - latest` had gone negative.
+    fun `the measured single stays the PR line even when the curve climbs above it`() {
+        // R7 inverts R5. R5 made the line `max(single, plotted max)` so the newest dot could never
+        // sit above it; the owner then ruled that the line must always state a measured 1RM, and a
+        // line that follows the curve is an estimate. So the line stays at 123.8 and the 135.1 dot
+        // is allowed to sit above it — the card says "Est. above PR" rather than "At PR".
         val result = OneRmTrendCalculator.compute(
             points = listOf(point(start, 100f), point(start.plusDays(7), 135.1f)),
             startDate = start,
             periodWeeks = 4,
-            actualPR = 123.8
+            measuredSingle = 123.8
         )
 
-        assertEquals(135.1, result.historicalPR!!, 0.001)
-        // The dot and the line meet rather than crossing: nothing plotted is above the PR line.
-        assertTrue(result.scatterY.all { it <= result.historicalPR!! + 0.001 })
+        assertEquals(123.8, result.historicalPR!!, 0.001)
+        assertTrue(result.scatterY.any { it > result.historicalPR!! })
     }
 
     @Test
-    fun `without an actual PR the plotted maximum stands in`() {
+    fun `without a measured single there is no PR line at all`() {
+        // R7 AC2. The plotted maximum used to stand in, which drew a `Lifted PR` line from an
+        // estimate. Null here is what removes the line, the legend swatch and the card's subtitle
+        // downstream — all three already key off it.
         val result = OneRmTrendCalculator.compute(
             points = listOf(point(start, 100f), point(start.plusDays(7), 110f)),
             startDate = start,
             periodWeeks = 4,
-            actualPR = null
+            measuredSingle = null
         )
 
-        assertEquals(110.0, result.historicalPR!!, 0.001)
+        assertTrue(result.hasData)
+        assertNull(result.historicalPR)
+    }
+
+    @Test
+    fun `a zero-weight single is not a PR line`() {
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(point(start, 100f)),
+            startDate = start,
+            periodWeeks = 4,
+            measuredSingle = 0.0
+        )
+
+        assertNull(result.historicalPR)
+    }
+
+    @Test
+    fun `the y-range still spans the curve when no PR line is drawn`() {
+        // R7 AC5. The PR line had been the chart's upper anchor for lifts whose line came from the
+        // plotted maximum; removing it must not collapse the axis onto a subset of the curve.
+        val result = OneRmTrendCalculator.compute(
+            points = listOf(point(start, 100f), point(start.plusDays(7), 110f)),
+            startDate = start,
+            periodWeeks = 4,
+            measuredSingle = null
+        )
+
+        assertNull(result.historicalPR)
+        assertEquals(100f, result.scatterY.min(), 0.001f)
+        assertEquals(110f, result.scatterY.max(), 0.001f)
     }
 
     @Test

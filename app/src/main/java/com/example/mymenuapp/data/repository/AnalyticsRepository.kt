@@ -807,6 +807,28 @@ class AnalyticsRepository @Inject constructor(
             }.getOrNull()?.also { strategyCache[raw] = it }
         }
 
+    /**
+     * The heaviest set actually performed at ONE rep — a measured 1RM, never an estimate.
+     *
+     * R7: the Strength card's dashed line is drawn from this alone, and a lift without a single
+     * gets no line at all. Two questions — "what is a measured 1RM" and "what is this lift's best,
+     * however it was reached" — were one function, and the line answered the wrong one.
+     *
+     * Splitting them left [getActualPR] with no production caller. It is kept deliberately: its
+     * tests are the only guard that R2's unbounded fallback does not come back, and deleting a
+     * function is the wrong way to retire a decision. Flagged for the owner in handoff v5.
+     */
+    suspend fun getMeasuredSingle(exerciseId: Long): Double? = withContext(ioDispatcher) {
+        heaviestSingle(analyticsDao.getRepMaxCandidates(exerciseId))
+    }
+
+    // Shared so the two callers cannot drift on what "a single" means. The `> 0.0` guard is the
+    // one-rep row logged without a weight, which must fall through rather than become a 0 kg PR.
+    private fun heaviestSingle(candidates: List<AnalyticsDao.RepMaxCandidate>): Double? =
+        candidates.filter { it.reps == 1 }
+            .maxOfOrNull { it.maxWeight }
+            ?.takeIf { it > 0.0 }
+
     suspend fun getActualPR(exerciseId: Long): Double? = withContext(ioDispatcher) {
         val candidates = analyticsDao.getRepMaxCandidates(exerciseId)
         if (candidates.isEmpty()) return@withContext null
@@ -819,10 +841,7 @@ class AnalyticsRepository @Inject constructor(
         //
         // R2: this branch is untouched by the ceiling on purpose. A single is a MEASURED PR, not
         // an estimate, so no reliability bound applies to it.
-        candidates.filter { it.reps == 1 }
-            .maxOfOrNull { it.maxWeight }
-            ?.takeIf { it > 0.0 }
-            ?.let { return@withContext it }
+        heaviestSingle(candidates)?.let { return@withContext it }
 
         // 2. Best estimated PR, over the SAME rep range every other card uses.
         //

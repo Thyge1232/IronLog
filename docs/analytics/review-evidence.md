@@ -149,6 +149,76 @@ løftet trænes over tolv reps. Det er den accepterede pris ved vej 1. Bemærk d
 det kun hvis forskellen optræder for et løft der trænes UNDER tolv reps — så er der noget andet
 galt.
 
+## Runde 4 / fase 6 — hentet 2026-08-13, 10:13–10:20
+
+Bygget fra det rene worktree `C:\IronLog\analytics` på `247b3a1` og installeret 10:06 — altså
+netop den commit R6 skulle verificere, og uden den anden agents `AiExportScreen`/`ChipColors`.
+663 tests grønne. Lyst tema fremkaldt med `cmd uimode night no` og sat tilbage til `yes`
+bagefter; appens egen tema-præference blev ikke rørt. Skærmen ført tilbage til Exercise-fanen,
+4 weeks, Lat Pulldown, toppen.
+
+| Fil | Lukker | Målt |
+| --- | --- | --- |
+| `analytics-r5-lys-efter-fase6.png` | **R6 pkt 1** | Hip Abduction læser "At PR · 135.1 kg". Stiplet linje centrum **y=1535,0** (probet x=500, grøn `#95D6AD`, y=1533–1537); sidste prik centrum **y=1535,0** (probet x=939, blå `#7CA1F3`, y=1529–1541). **Afstand 0 px.** Akse-kontrol: 140 kg y≈1507, 130 kg y≈1567 → 6 px/kg → y=1535 = 135,3 kg mod kortets 135,1 |
+| `analytics-pr-over-fem-reps-efter-fase6.png` | **R6 pkt 2** | Lat Pulldown læser "11.7 kg from PR · 158.5 kg" |
+| `analytics-ingen-paalidelig-pr-efter-fase6.png` | **Intet — se nedenfor** | Crunches læser "1.7 kg from PR · 80.0 kg". Filen er beholdt som dokumentation af at tilstanden IKKE blev fremkaldt |
+| `analytics-stribe-lang-efter-fase6.png` | **R6 pkt 4 / Q5, delvist** | Bench Press, 1 år, **99 sessioner**. Flise: dato / `125 x 5` / `@8.5` / `e1RM 147.6`, uden overlap. Scroll ikke testet |
+
+### Punkt 3 blev ikke fremkaldt, og buddet var forkert
+
+v4 pegede på Crunches (17–20 reps) som løftet uden ét eneste sæt inden for rep-loftet. Striben
+viser `50 x 12` og `47.5 x 14`. Tolv reps ligger inden i loftet på 2..12, så `getActualPR`
+returnerer ikke `null` for Crunches, og kortets tal er et almindeligt PR-opslag.
+
+Tilstanden er ikke jagtet videre, fordi ejeren samme dag besluttede R7, som fjerner selve den
+fallback punktet skulle fotografere. Punktet er `SUPERSEDED BY #R7` i handoff v5.
+
+### R5's billede dokumenterer adfærd der nu er besluttet om
+
+`analytics-r5-lys-efter-fase6.png` viser R5's vej 1 virke efter hensigten. Ejerens R7-instruks,
+givet efter billedet blev taget, ophæver vej 1 for linjens vedkommende. Billedet slettes ikke —
+det er beviset for at R5 blev implementeret korrekt, og for hvad skærmen så ud som før R7. Et
+efter-billede der bliver forældet af en senere beslutning, er stadig evidens for den runde det
+tilhørte.
+
+### Krav til runden efter R7
+
+| Fil | Skal fange | Til |
+| --- | --- | --- |
+| `analytics-r7-ingen-linje-lys-efter-<fase>.png` | Et løft uden sæt på én rep: hverken stiplet linje, `Lifted PR`-mærke i legenden eller undertekst. Y-aksen skal stadig rumme kurven | R7 AC1, AC2, AC3, AC5 |
+| `analytics-r7-maalt-single-lys-efter-<fase>.png` | Et løft MED et registreret single: linjen står på singlens vægt, underteksten regner mod samme tal | R7 AC4 |
+| `analytics-stribe-scrollet-efter-<fase>.png` | Striben ved 99 fliser efter én vandret swipe, stadig på Analytics | Q5's rest |
+
+Findes der intet løft med et registreret single i ejerens data, kan AC4 ikke fotograferes.
+Det skal da skrives som `CANNOT VERIFY` — ikke lukkes på kildelæsning alene, og ikke lukkes
+ved at kalde AC2's billede for bevis på begge dele.
+
+## Runde 5 / fase 7 — hentet 2026-08-13, 10:56–11:06
+
+R7 implementeret og installeret fra `C:\IronLog\analytics`. Lyst tema via `cmd uimode night no`,
+sat tilbage til `yes`; skærmen ført tilbage til Exercise-fanen, 4 weeks, Lat Pulldown.
+
+| Fil | Lukker | Målt |
+| --- | --- | --- |
+| `analytics-r7-maalt-single-lys-efter-fase7.png` | **R7 AC4** | Bench Press: "2.4 kg from PR · 150.0 kg". Stiplet grøn linje y=1714–1718, centrum **1716,0**. Gridlines 155 kg y≈1646, 150 kg y≈1717,5, 145 kg y≈1789,5 → 14,35 px/kg → linjen står på **150,1 kg** mod kortets 150,0. Før R7 stod samme kort på estimatet 163,7 |
+| `analytics-r7-ingen-linje-lys-efter-fase7.png` | **R7 AC1, AC2, AC3, AC5** | Hip Abduction: **0 grønne pixels** i hele graf-området (y 1330–1800, x 190–1000) — ingen stiplet linje. Legenden har kun `Est. 1RM` og `EMA Trend`. Ingen undertekst; legenden er rykket fra y=1427 til y=1317, præcis undertekstens højde. Y-aksen 90–150 kg rummer kurven |
+| `analytics-stribe-scrollet-efter-fase7.png` | **Q5's rest** | Bench Press, 1 år, 99 fliser. Swipe 820 → 320 px ved y=1310: fliserne gik fra "10 Aug / 7 Aug / 2 Aug" til "2 Aug / 30 Jul / 25 Jul", periodeoverskriften uændret — sidegesten ikke fanget |
+
+### AC4 kunne fotograferes alligevel
+
+`review-evidence.md` skrev at AC4 måske ikke kunne lukkes, fordi ejeren ingen singler havde. Den
+antagelse kom fra de tre synlige fliser i Bench Press' stribe. `getMeasuredSingle` har intet vindue,
+og der ligger et målt single på 150 kg længere tilbage i historikken. AC4 er derfor lukket på et
+billede, ikke som `CANNOT VERIFY`.
+
+### Det første fase 7-billede blev kasseret
+
+`analytics-r7-ingen-linje-lys-efter-fase7.png` blev taget om. Den første version viste R7 virke, men
+afslørede samtidig at x-aksen var faldet fra fem ugelabels til én — se R8 i handoff v5. Filen er
+overskrevet med et billede fra den rettede build, fordi et efter-billede skal vise den kode der
+faktisk skal leve videre. Fejlen selv er dokumenteret i handoffen og i `implementation_log.md`, så
+den ikke går tabt med billedet.
+
 ## Hvad et efter-billede ikke kan lukke
 
 - Kontrast-ID'er (A1, A5) kræver et **tal**, ikke et billede der ser fint ud.
