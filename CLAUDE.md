@@ -392,6 +392,43 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     rejected on this branch, run `git reflog` before anything else**, and check your own
     commit is still where you left it.
 
+19c. **One worktree per agent. Rules 18, 19 and 19b are all the same root cause, and this is
+    the only thing that actually removes it.** Explicit pathspecs, reading
+    `git diff --cached --name-status`, guarding the index — all of it is timing discipline
+    against a race, and on 2026-08-13 every one of those was followed correctly and the
+    collision happened anyway, in both directions within the same hour. One working tree has
+    **one index and one branch**; nothing an agent does inside it can change that.
+
+    The layout, decided with the owner on 2026-08-13:
+
+    - Worktrees live at `C:\ilwt\<task-slug>\`, **outside** the repo folder. Short path
+      (Windows `MAX_PATH` bites on Gradle's deep build trees) and outside any sync client's
+      reach. A worktree previously sat inside the OneDrive-named folder and was syncing
+      **306 MB of `build/` output** to the cloud; `.gitignore` means nothing to a sync client,
+      which copies what is on disk.
+    - One branch per worktree, named `agents/<task-slug>`. This is not a convention you can
+      forget: git refuses to check the same branch out twice. It also happens to close
+      rule 19 — an agent on its own branch publishes only its own commits when it pushes.
+    - The main tree at `docs/`'s repo root stays the integration tree. It is where branches
+      are merged and where the owner works.
+
+    **How a new agent learns this: it does not have to be told.** `CLAUDE.md` is a tracked
+    file, so it is present in every worktree the moment the worktree is created. Write the
+    convention here once and it arrives everywhere. That is also why it must be written
+    *here* rather than announced in a session — see "Disk er den eneste hukommelse".
+
+    Two costs to know before creating one:
+
+    - A fresh worktree is ~22 MB of source, but its first `./gradlew assembleDebug` builds a
+      **~350 MB `build/`** from cold. Three worktrees is roughly 1.2 GB. Check `df -h /c`
+      first; the disk has been at 92-95 % full.
+    - Rule 9 still applies *per machine*, not per worktree. Separate build directories remove
+      the Kotlin incremental-cache collision, but three concurrent Gradle builds on twelve
+      cores still thrash. Three agents is the measured ceiling here, not six.
+
+    Do not move an agent that has uncommitted work into a worktree mid-task. Let it commit
+    first — a worktree is for the next task, not a rescue for the current one.
+
 20. **Editing the user's own data through the app's UI is a last resort — price it out
     loud before starting.** On 2026-08-08 lowering ten muscle baselines meant 34 stepper
     presses driven over adb, on a live training database, and it had to be done twice
