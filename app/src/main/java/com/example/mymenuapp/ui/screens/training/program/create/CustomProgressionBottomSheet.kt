@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,6 +57,8 @@ import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -399,7 +400,7 @@ fun CustomProgressionBottomSheet(
                     IronLogPrimaryButton(
                         text = "Apply Strategy",
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptic.perform(TouchRole.COMMIT)
                             val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
                             val rpeStr = "%.1f".format(Locale.US, strategy.targetRpe)
                             val repsStr = strategy.targetReps.toString()

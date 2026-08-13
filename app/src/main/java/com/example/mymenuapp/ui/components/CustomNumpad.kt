@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SlateGray
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 
 /**
  * UI2-#13: tastens rolle, ikke dens farve.
@@ -294,6 +297,30 @@ private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     }
 }
 
+/**
+ * What pressing this key MEANS, in the vocabulary of [TouchRole].
+ *
+ * The pad is the surface a lifter touches most during a session — every weight, every rep count,
+ * every RPE goes through it — and it had no haptic at all. `Surface(onClick)` gave it M3's
+ * ripple, so the pad was never as silent as [RepeatablePressBox] was, but a ripple under a thumb
+ * is exactly the feedback a thumb covers up.
+ *
+ * The split follows the same logic as [numpadKeyColors] one function up: DIGIT and BACKSPACE are
+ * characters, STEP moves a value, NEXT and DONE commit one.
+ */
+private val NumpadKeyRole.touchRole: TouchRole
+    get() = when (this) {
+        // `KeyboardTap` is the constant the platform ships for exactly this and the app had
+        // never used it — the pad's keys were being written as if the pad were not a keyboard.
+        NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE -> TouchRole.KEY
+        // +2.5 / -2.5 do what the stepper does, so they feel like the stepper does.
+        NumpadKeyRole.STEP -> TouchRole.TICK
+        // NEXT and DONE both commit the typed value; DONE additionally closes the pad. They
+        // share a role deliberately — the difference between them is visible (the pad either
+        // stays or goes) and does not need a second waveform to carry it.
+        NumpadKeyRole.NEXT, NumpadKeyRole.DONE -> TouchRole.COMMIT
+    }
+
 @Composable
 private fun NumpadButton(
     text: String,
@@ -310,9 +337,13 @@ private fun NumpadButton(
     onClick: () -> Unit
 ) {
     val colors = numpadKeyColors(role)
+    val haptic = LocalHapticFeedback.current
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.perform(role.touchRole)
+            onClick()
+        },
         modifier = modifier
             .height(PrimaryActionHeight)
             .then(

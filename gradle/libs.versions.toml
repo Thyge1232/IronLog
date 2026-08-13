@@ -5,6 +5,21 @@ agp = "8.7.3"
 kotlin = "2.2.20"
 ksp = "2.2.20-2.0.2"        # KSP SKAL matche Kotlin-major; tjek præcist suffix i KSP-releases
 
+# Screenshot regression testing.
+#
+# NOT Google's `com.android.compose.screenshot`. That was tried first and is blocked by this
+# project's own version pair: AGP 8.7.3 creates `compileDebugScreenshotTestKotlin` through a call
+# to `KotlinJvmOptions.getUseK2()`, which Kotlin 2.2.20's Gradle plugin has removed, so the task
+# cannot be created at all — NoSuchMethodError at configuration time. Verified against plugin
+# alpha06 (the release matching AGP 8.7) and alpha16 (latest): identical failure, which is what
+# shows the fault is in AGP and not in the plugin. Unblocking it means moving AGP, and that is a
+# cross-cutting change to seven live worktrees, not a side effect of adding tests.
+#
+# Roborazzi renders through Robolectric as ordinary unit tests, so it touches no AGP source-set
+# machinery and rides on `testDebugUnitTest`, which CLAUDE.md already requires after every change.
+roborazzi = "1.72.0"
+robolectric = "4.16.1"
+
 # AndroidX & UI
 coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.9.4"
@@ -72,6 +87,10 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3",
 androidx-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-rule = { group = "io.github.takahirom.roborazzi", name = "roborazzi-junit-rule", version.ref = "roborazzi" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -80,3 +99,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

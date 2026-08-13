@@ -373,6 +373,40 @@ val ChipMinHeight = 38.dp
 const val HighlightAlpha = 0.15f
 
 /**
+ * The state layer under a finger — currently [RepeatablePressBox], the app's only control built
+ * on a raw `pointerInput` and therefore the only one with no `indication` of its own.
+ *
+ * Its own token rather than [HighlightAlpha], which was the first thing tried. That constant is
+ * 0.15 and its five other call sites all lay it over `primary` — a saturated blue, where 15% is
+ * plenty to read as a focus tint. Over `onSurfaceVariant`, which is a grey, the same 15%
+ * measured **1.31:1** in dark and **1.29:1** in light against the card it sits on. That is barely
+ * above the 1.21:1 this file calls "not a faint line, it is no line" three notes further up, and
+ * it would have shipped a press highlight that is technically present and practically absent —
+ * the exact failure this control already had, re-created one layer down.
+ *
+ * 0.50 composites to #61646A on the dark card (#262626) and #959AA4 on the light one (#F3F4F6):
+ *
+ *   dark   2.55:1
+ *   light  2.57:1
+ *
+ * One value for both themes, which is worth noting because [RestDayMarkerAlpha] needed two — a
+ * grey overlay moves the surface in the SAME direction in both schemes (toward the mid-grey it
+ * is), so unlike a fixed foreground colour it does not have to be split.
+ *
+ * Deliberately under 3:1, on the same reasoning [DividerHairline] records: WCAG 1.4.11 governs
+ * boundaries you need in order to IDENTIFY a control, and this control is identified by its icon
+ * and its 48dp target, both of which are there before the finger arrives. The bar here is
+ * "perceivable as a change of state", and ~2.5:1 is where this app has already settled that
+ * question once.
+ *
+ * The honest caveat: a thumb covers most of a 48dp target, so this is the SECOND channel. The
+ * haptic is the one that actually answers "did my tap land" while the finger is down; the
+ * highlight answers it for the eye that arrives a moment later, and for anyone who has haptics
+ * turned off at the system level.
+ */
+const val PressedStateAlpha = 0.50f
+
+/**
  * A value the app is SUGGESTING rather than one the lifter has entered.
  *
  * Two screens show this and neither could read it. The log screen's set cell dimmed the

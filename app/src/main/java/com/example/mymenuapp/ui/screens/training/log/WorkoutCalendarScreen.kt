@@ -55,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,6 +71,8 @@ import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.analytics.ExportEvent
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -113,12 +114,12 @@ fun WorkoutCalendarScreen(
     val timerState by viewModel.timerManager.timerState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         viewModel.timerManager.onTimerFinished.collect {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptic.perform(TouchRole.ALERT)
         }
     }
     LaunchedEffect(timerState.secondsRemaining, timerState.isRunning) {
         if (timerState.isRunning && timerState.secondsRemaining == 10) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.perform(TouchRole.TICK)
         }
     }
 
@@ -518,7 +519,7 @@ fun WorkoutCalendarScreen(
                         { setId: Long, isCompleted: Boolean ->
                             viewModel.toggleSetCompleted(setId, isCompleted, pageDate)
                             if (isCompleted) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.perform(TouchRole.TOGGLE_ON)
                             }
                         }
                     }

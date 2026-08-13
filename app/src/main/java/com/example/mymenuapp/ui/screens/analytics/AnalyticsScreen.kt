@@ -1189,7 +1189,11 @@ private fun rememberAnalyticsMarker(
             fill = fill(MaterialTheme.colorScheme.surfaceVariant)
         ),
         padding = insets(horizontal = 8.dp, vertical = 4.dp),
-        textSize = 12.sp,
+        // The marker was the one Vico site in this file still on a literal — the other eight
+        // pass the token through `.fontSize`, which is how a TextStyle reaches an API that wants
+        // a TextUnit. Same 12sp as before, so nothing moves on screen; the difference is that
+        // the axis tier now has one owner instead of one owner and an exception.
+        textSize = IronLogAxisLabel.fontSize,
         // [analyticsMarkerFormatter] puts every series after the first on its OWN line, and Vico's
         // TextComponent defaults to `lineCount = 1` (Defaults.TEXT_COMPONENT_LINE_COUNT). So the
         // formatter wrote three lines and the component rendered one, ellipsising it: holding a

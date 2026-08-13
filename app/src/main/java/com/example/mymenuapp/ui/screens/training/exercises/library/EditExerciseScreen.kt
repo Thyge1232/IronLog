@@ -58,7 +58,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -88,6 +87,8 @@ import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -125,7 +126,7 @@ fun EditExerciseScreen(
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptic.perform(TouchRole.COMMIT)
             onSaved(uiState.name.trim().ifBlank { "Exercise" })
         }
     }
@@ -170,7 +171,7 @@ fun EditExerciseScreen(
                         onClick = {
                             val success = viewModel.saveExercise()
                             if (!success) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.perform(TouchRole.REJECT)
                                 coroutineScope.launch { listState.animateScrollToItem(0) }
                             }
                         },

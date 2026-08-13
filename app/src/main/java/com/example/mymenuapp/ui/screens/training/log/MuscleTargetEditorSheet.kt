@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -46,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +61,8 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -222,7 +224,7 @@ fun MuscleTargetEditorSheet(
                     ) {
 
                         IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.perform(TouchRole.TICK)
                             onToggleVisibility(muscle)
                         }, modifier = Modifier.padding(end = 8.dp)) {
                             Icon(
@@ -263,12 +265,12 @@ fun MuscleTargetEditorSheet(
                         }
                         // #1: live mutation‑lambdas (læser SnapshotStateMap ved kald‑tid → repeat rammer ikke stale værdi)
                         val onDecrease: () -> Unit = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.perform(TouchRole.TICK)
                             targetsState[muscle] =
                                 ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
                         }
                         val onIncrease: () -> Unit = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.perform(TouchRole.TICK)
                             targetsState[muscle] =
                                 ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
                         }
@@ -294,6 +296,8 @@ fun MuscleTargetEditorSheet(
                                 RepeatablePressBox(
                                     onStep = onDecrease,
                                     enabled = decreaseEnabled,
+                                    // The row this sits in is a RoundedCornerShape(50) pill.
+                                    pressedShape = CircleShape,
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(Icons.Default.Remove, "Decrease",
@@ -313,6 +317,7 @@ fun MuscleTargetEditorSheet(
                                 RepeatablePressBox(
                                     onStep = onIncrease,
                                     enabled = increaseEnabled,
+                                    pressedShape = CircleShape,
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(Icons.Default.Add, "Increase",
@@ -352,7 +357,7 @@ fun MuscleTargetEditorSheet(
                     text = "Save All",
                     onClick = {
                         onSaveTargets(targetsState.toMap())
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.perform(TouchRole.COMMIT)
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
