@@ -330,6 +330,20 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
     bar, one for an estimate — or use a formatter that specifies its own. `formatWeight` was left
     alone on purpose: its contract is right for its other callers.
 
+30. **Tænd aldrig TalkBack på ejerens telefon.** Forbudt af ejeren 2026-08-14, efter ét forsøg.
+
+    Det blev tændt over adb for at måle om `contentDescription` på Analytics-graferne faktisk blev
+    læst op. Det virkede ikke og var dyrt: TalkBack overtager alle gestus, åbnede sin egen
+    introduktion oven i appen, opslugte swipene, og navigationen endte på launcheren i stedet for
+    på grafen. Enheden blev koblet fra USB midt i oprydningen, så det kunne ikke engang bekræftes
+    at den var slået fra igen — ejeren måtte tjekke sin egen telefon.
+
+    Det målbare kan måles uden den: `contentDescription` står i UI-dumpet, og at den er der er hele
+    det verificerbare krav. Om skærmlæseren når frem er en påstand man skriver `[UMÅLT]` på.
+
+    Gælder også `touch_exploration_enabled` og alt andet der ændrer hvordan telefonen reagerer på
+    berøring. Ejeren bruger ikke skærmlæser, og deres telefon er ikke et testmiljø.
+
 ## Working practices
 
 Each of these cost real rework in the 2026-08-07 analytics session (see

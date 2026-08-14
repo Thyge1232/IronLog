@@ -393,3 +393,56 @@ din benpres-historik**, og at øvelsesvælgeren viser samme navn to gange.
 Det er biblioteket der skal ryddes, ikke Analytics. Skal de to slås sammen, er det en
 datamigrering på ejerens egen træningshistorik — CLAUDE.md regel 20 gælder: sig hvilken af de tre
 veje der bruges, før noget røres.
+
+---
+
+## [2026-08-14 14:20] - Tre ejerbeslutninger: maskinvarianter, hvilende løft, TalkBack
+
+### Maskinvarianter — **lad det stå**
+
+Rettelse til det der først blev rapporteret som en "dublet": det er det ikke. Tre forskellige
+maskiner, oprettet med vilje:
+
+| id | Brand | Custom | Gennemførte sæt | Sessionsdage |
+| --- | --- | --- | --- | --- |
+| 12 | Precor | nej | 12 | 1 |
+| 119 | Matrix | nej | **228** | **107** |
+| 132 | Gym80 | **ja** | 21 | 10 |
+
+Og det er systematisk: **18 øvelsesnavne går igen på tværs af brands** — Lateral Raise ×5,
+Seated Leg Curl ×4, Leg Extension ×4, Incline Chest Press ×4. `exercises.parentId` findes i
+skemaet til at gruppere varianter og er **ubrugt i alle 152 rækker**.
+
+**Ejerens svar: lad det stå.** En anden maskine ER et andet løft — det er derfor de blev oprettet
+hver for sig. At 1RM-kurven, Form Gap og relativ styrke starter forfra ved maskinskift er så det
+rigtige svar, ikke et problem. 400 kg på Gym80 er ikke 400 kg på Matrix, og en samlet kurve ville
+vise spring der ikke er styrke.
+
+**Konsekvens, skrevet ned så den ikke skal genopdages:** ingen graf viser mere end ét brands
+historik. Det er tilsigtet. Rejses spørgsmålet igen, er `parentId` stedet at kigge.
+
+### Hvilende løft — **lad det stå**
+
+Når et løft holder op, stopper ratio-kurven dér mens kropsvægten kører videre, fordi vægten er
+helkrop og løftet ikke er. Sessions-kortet lige ovenfor viser datoerne, så en erfaren løfter kan
+selv se hvornår løftet stoppede. **Fravalgt:** en "Last lifted"-linje, og at klippe kropsvægten
+ved løftets sidste session (det sidste ville skjule målte data for at få grafen til at se pæn ud).
+
+### TalkBack — målt, delvist
+
+Ejeren godkendte at TalkBack blev tændt for at måle A10. Resultatet er blandet og skal stå som
+det er:
+
+- **Bekræftet:** `contentDescription` findes i accessibility-træet på enheden. Readiness-grafens
+  streng blev læst direkte ud af et UI-dump med TalkBack aktiv.
+- **Ikke bekræftet:** om TalkBacks swipe-navigation faktisk lander på graferne.
+  Gestus-navigation over adb er upålidelig — swipene forlod appen og endte på launcheren, og
+  TalkBack åbnede sin egen introduktion oveni. Graf-noden rapporterer `focusable="false"`, hvilket
+  ikke er afgørende, men heller ikke lovende.
+- **Ejeren bruger ikke TalkBack.** Videre måling er ikke besværet værd på deres telefon, og A10
+  står som `IMPLEMENTED, delvist verificeret`.
+
+**Enheden blev koblet fra USB midt i oprydningen.** TalkBack blev slået fra og
+`enabled_accessibility_services` slettet, men det kunne ikke verificeres bagefter. Skal tjekkes
+ved næste tilslutning — det samme gælder systemets nattilstand, som blev slået til under auditten
+og sat tilbage to gange.
