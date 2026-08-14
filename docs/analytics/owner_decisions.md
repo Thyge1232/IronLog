@@ -4,6 +4,112 @@ Valg truffet af `ui-builder` som ikke entydigt fulgte af handoffen. Alle kræver
 
 ---
 
+## [2026-08-14] STÅENDE REGEL — Coach's Corner er ren information
+
+**Ejerens ord:** *"Coach corner er kun til info... Der skal ikke være noget trykbart."*
+
+Kortet viser en dom og tre KPI-fliser. **Det må ikke få trykmål af nogen art** — ikke på
+overskriften, ikke på fliserne, ikke som en skjult klikflade på kortet.
+
+**Hvorfor dette står her og ikke kun i produktreviewet:** fundet PR-05 foreslog at gøre
+"REGRESSING — deload recommended" til et trykmål der åbnede periodiseringsarket, med argumentet
+at en dom uden en handling er halv støtte. Argumentet er ikke forkert — men det svarer ikke på om
+DENNE flade skal bære handlingen, og det gør ejeren. Regel 16.
+
+**Konsekvensen, accepteret:** vejen fra dommen til en deload er fortsat manuel — Programs → det
+aktive program → periodiseringsarket → DELOAD → gem. Seks trin, tre skærme. Indtræffer det at en
+deload bliver anbefalet og ikke taget, er det denne beslutning der skal genbesøges, ikke en fejl.
+
+**Ikke omfattet:** post-session-arkets `Advance`-dialog
+(`WorkoutSessionComponents.kt`), som allerede skifter blok og allerede bekræfter. Den er en anden
+skærm og er ikke dækket af denne regel — se `docs/product-review/`s PR-05 for status.
+
+---
+
+## [2026-08-14] STÅENDE REGEL — ét løfts regression må ikke udløse en programbred deload
+
+**Spurgt:** må `REGRESSING — deload recommended`, som er en dom om ÉN øvelse
+(`AnalyticsViewModel` kalder `detectStagnation(exerciseId = …)`), åbne en handling der ændrer
+blokken for hele programmet?
+
+**Ejerens svar: NEJ.**
+
+<!-- PR-07-planen står under denne post. Ryk den ikke op over PR-05, rækkefølgen er kronologisk. -->
+
+**Hvad det afgør:** PR-05 er lukket som formuleret. Ingen flade — hverken Coach's Corner,
+post-session-arket eller noget tredje — må tage springet fra én øvelses dom til en programbred
+blokændring. Skalaerne passer ikke, og `volumeMultiplier` sidder på program-templaten, så der
+findes ingen øvelses-scoped deload at tilbyde i stedet.
+
+**Hvad det ikke afgør:** en dom på PROGRAM-niveau ville være et andet signal. Skulle PR-04's
+aggregat ("N løft er REGRESSING i vinduet") nogensinde blive bygget, er deload-genvejen et
+legitimt spørgsmål igen — men først da, og som et nyt spørgsmål.
+
+### Følgen for ordlyden, som IKKE er besluttet
+
+`ReadinessAdvisor.kt:164` siger "deload recommended" ud fra ét løft. Med denne beslutning
+anbefaler den sætning en handling på en skala ejeren netop har sagt at signalet ikke rækker til.
+Enten er ordlyden for bred — en øvelses-scoped formulering ville være "back this lift off" — eller
+også er den fin, fordi en erfaren løfter selv oversætter. **Ikke stillet, ikke ændret.** Det ændrer
+hvad appen fortæller brugeren, og det er ejerens.
+
+---
+
+## [2026-08-14] PR-07 — GODKENDT PLAN: kropsvægt + relativ styrke, med interpolation
+
+Skrevet FØR implementeringen, fordi planen ellers kun findes i en samtale. Status: godkendt af
+ejeren, ikke bygget endnu.
+
+**Ejerens valg:**
+
+| Spørgsmål | Svar |
+| --- | --- |
+| Er kropsvægtsdataene ægte? | **Ja** |
+| Grafform | **Dobbelt akse** — kg til venstre, × til højre |
+| Må huller udfyldes? | **Ja, interpolation.** Ejeren indtaster ikke vægt ved hver træning |
+
+**Tre grænser for interpolationen, som er det der gør den forenelig med appens doktrin.** Appen
+nægter ellers konsekvent at opfinde datapunkter: `PrEvent.bodyweightMultiple` returnerer `null`
+frem for 1,0 fordi et kort der printede 1,0× ville opfinde to års data, `FormGapCalculator`
+undlader at plotte uden baseline fordi "an absent point is honest", og hele R7 handlede om at den
+stiplede linje skal være et MÅLT single. Interpolation er ikke det samme som en default — den er
+et afgrænset estimat mellem to målinger — men kun hvis:
+
+1. **Kun mellem to vejninger. Aldrig ekstrapolation efter den sidste.** Efter sidste vejning er
+   der ingen øvre grænse for drift, og kurven stopper.
+2. **Loft på hullet: 21 dage.** Ejerens tal at ændre. Længere spring tegnes ikke.
+3. **Målt og udfyldt skal kunne skelnes** — vejninger som prikker, interpolation som linje. Uden
+   det påstår grafen 355 vejninger hvor der måske var tolv. Samme skel som Strength-kortet
+   allerede bruger mellem scatter og trend.
+
+**Grænsen interpolationen IKKE må krydse:** `bodyweightMultiple` på PR-rækken
+(`AnalyticsScreen.kt:2406`) bruger fortsat kun samme dags MÅLTE vægt. Et enkeltstående tal som
+"0,71× BW" må ikke hvile på et udfyldt punkt. Kun trenden interpolerer.
+
+**Plan, fem trin:**
+
+1. `getBodyweightInRange(start, end)` i `AnalyticsDao` + mapper i `AnalyticsRepository`.
+   **Ikke** ved at udvide `getSessionReadinessInRange` — dens WHERE kræver at mindst ét
+   wellness-felt er udfyldt, så at folde kropsvægt ind ville ændre hvilke sessioner
+   readiness-grafen plotter.
+2. `RelativeStrengthCalculator.compute(points, weighIns, startDate, periodWeeks, today,
+   maxGapDays = 21)` → målte vejninger, interpoleret kropsvægt, og e1RM/BW. Samme x-rum som de
+   tre andre grafer. Ren funktion med `today` som parameter, samme grund som
+   `OneRmTrendCalculator` (regel 12).
+3. Nyt kort på **Exercise**-fanen under Strength — relativ styrke kræver et løft og hører ikke
+   på Body.
+4. Tests: interpolation mellem to punkter, ingen ekstrapolation, hul over loftet, session uden
+   vægt inden for gyldigt spænd, årsaggregering, x-akse-paritet med Strength. Goldens i begge
+   temaer. Kontrast målt.
+5. Urørt: `PrCalculator`, `bodyweightMultiple`, readiness-grafen.
+
+**Kendt forbehold, skrevet ned før nogen ser grafen:** kropsvægtsserien opfører sig ikke som
+vejninger — 116 skift i træk samme vej, middelændring 0,19 kg, 60 uændrede. Ejeren bekræfter at
+dataene er ægte. 1-årsvisningen tegner den glatte kurve og ser derfor mere autoritativ ud end
+sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08-14-product-review.md`.
+
+---
+
 ## [2026-08-12] - Ejerbeslutning for skærm: `analytics` (#A1)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md`

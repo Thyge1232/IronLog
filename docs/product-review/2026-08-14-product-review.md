@@ -51,11 +51,40 @@ kildekoden alene, skrevet op som en defekt og rettet før nogen havde set det p�
 ikke. Læs den fejl i revisionsnoten før du stoler på et tal i denne rapport der ikke har et
 screenshot bag sig.
 
-**Fase 3 kunne ikke køres.** Der findes ingen backup-JSON på disk — søgt i hele `C:\IronLog\`
-(alle `*.json` uden `build/`, `.gradle/`, `.git/`) og i `Downloads`, `Desktop`, `OneDrive`,
-`Documents` efter `*ironlog*`. Nul træffere. **Hver påstand om udfyldningsgrad for RPE, kropsvægt,
-søvn og noter i denne rapport er derfor `[UVERIFICERET]`**, og de to tilbageværende anbefalinger
-der hviler på et felts udfyldning (PR-03, PR-07) er skrevet med det forbehold. Se spørgsmål 2.
+**Fase 3 er kørt 2026-08-14 — men ikke ad skillens foreskrevne vej.** Der fandtes ingen
+backup-JSON på disk (søgt i hele `C:\IronLog\` og i `Downloads`, `Desktop`, `OneDrive`,
+`Documents`). Med ejerens tilladelse blev databasen i stedet kopieret read-only fra enheden via
+`run-as` — `.db`, `-wal` og `-shm`, alle tre, da de nyeste skrivninger ellers mangler. Skillen
+siger "rør ikke enheden og hent ikke databasen"; **den afvigelse er ejerens valg og er noteret her
+frem for skjult.** En backup-eksport er stadig den billigere vej næste gang.
+
+**Målt på 453 gennemførte sessioner, 2024-07-30 til 2026-08-13, 7.633 gennemførte sæt:**
+
+| Felt | Hele historikken | Seneste 8 uger |
+| --- | --- | --- |
+| `bodyweightKg` | 355/453 (78,4 %) | 35/36 (97,2 %) |
+| `sleepQuality` | 72/453 (15,9 %) | 36/36 (100 %) |
+| `lifeStress` | 72/453 (15,9 %) | 36/36 (100 %) |
+| `sessionFatigueRating` | 72/453 (15,9 %) | 36/36 (100 %) |
+| Sæt med RPE | 895/7.633 (11,7 %) | — |
+
+**Tre konsekvenser, og den første er en rettelse af denne rapport:**
+
+1. **PR-07 var ikke blokeret.** Rapporten gættede at `bodyweightKg` kom med
+   `MIGRATION_38_39` og derfor dækkede få uger. Der er 355 aflæsninger over 18 måneder. Gættet
+   var forkert, og det er anden gang i denne rapport at et tal udledt af kildekoden er blevet
+   skrevet op som en kendsgerning — se PR-08.
+2. **PR-03 er ikke blokeret for nylige vinduer.** Wellness er 100 % udfyldt i de seneste otte
+   uger. Kun 1-årsvinduet er tyndt nok til at gøre en dom utroværdig.
+3. **RPE-dækningen er 11,7 %.** Det er langt under AI-eksportens egen advarselsgrænse på 70 %
+   (`AiReportEngine.kt:842`), og det er tal nok til at være sit eget fund i næste kørsel:
+   `FormGapCalculator`s `RPE_RELIABLE_THRESHOLD` på 50 % måler dog kun de otte seneste sessioner,
+   så in-app-visningen kan sagtens være grøn mens helheden er tynd.
+
+**Forbehold om kropsvægtsserien, uafklaret.** Den opfører sig ikke som vejninger: 116 skift i
+træk i samme retning, middelændring 0,19 kg, største ændring 0,70 kg, 60 uændrede. Ejeren har
+bekræftet at dataene er ægte, men signaturen er værd at kende, fordi 1-årsvisningen tegner netop
+den glatte kurve og dermed ser mere autoritativ ud end sparsomme manuelle indtastninger ville.
 
 ---
 
@@ -77,7 +106,9 @@ Tre brud, hver med `fil:linje`:
    rykker ét trin frem i den faste rækkefølge (`BlockType.kt:94`) og kan ikke springe til DELOAD,
    og blokken kan ellers kun vælges i builderens periodiseringsark
    (`ProgramBuilderViewModel.kt:707`). Dommen og handlingen ligger på to skærme uden en linje
-   imellem sig. Se PR-05 for hvad det koster i trin.
+   imellem sig. **Dette brud er lukket som accepteret 2026-08-14** — ejeren har afvist at bygge
+   broen, fordi dommen er per-øvelse og handlingen er programbred. Det er stadig et brud i loopet;
+   det er bare et der er valgt bevidst. Se PR-05.
 2. **MEASURE → UNDERSTAND, på det forkerte tidspunkt.** Søvn, stress og session-RPE spørges
    *efter* sessionen (`WorkoutCalendarScreen.kt:423`, `PostWorkoutSurveyDialog`) og gemmes på
    `PlannedWorkout.kt:24-26`. Der findes ingen aflæsning før eller under træning, så et
@@ -101,7 +132,7 @@ Tre brud, hver med `fil:linje`:
 | Byt en øvelse ud? | I dag | `DELVIST` | Mekanikken findes (`LoggingRepository.kt:89` `swapExerciseInWorkout`), men intet foreslår hvad der byttes TIL |
 | Er jeg på pace i rotationen? | Denne uge | `STØTTET` | Muskelstrimlen `WorkoutCalendarComponents.kt:190`; heatmappets "Day 3 of 8" `AnalyticsScreen.kt:1622` |
 | Skal vægten op eller ned på dette løft? | 4-8 uger | `STØTTET` | `ProgressionEngine.kt:207` → `WorkoutSessionViewModel.kt:3198` → `targetDisplay` |
-| Skal jeg deloade nu? | 4-8 uger | `DELVIST` | Dommen: `ReadinessAdvisor.kt:164`. Handlingen: ingen vej, se brud 1 |
+| Skal jeg deloade nu? | 4-8 uger | `DELVIST` **og sådan bliver det** | Dommen: `ReadinessAdvisor.kt:164`. Handlingen er manuel, og det er besluttet 2026-08-14: ét løfts regression må ikke udløse en programbred deload. Ikke et hul — en accepteret pris. Se PR-05 |
 | **Leverer mit program nok volumen pr. rotation?** | Flere måneder | `STØTTET` | `PlannedVolumeSummary` (`ProgramBuilderScreen.kt:2562`): summen af planlagte sæt over én rotation mod målet skaleret til samme rotation (`:2593`), med `OVER`/`UNDER`/`ON_TARGET` og en teaser. Ejerens definition, sektion 6 |
 | Virker blokken? | Flere måneder | `DELVIST` | Volumensiden dækket af rækken ovenfor. Udfaldssiden findes kun pr. øvelse: `AnalyticsViewModel.kt:925` |
 | Skal en øvelse ud af programmet? | Flere måneder | `USTØTTET` | Ingen sammenligning på tværs af løft. Søgt efter `effectiveness`, `ranking`, `repPR`, `acwr`, `monotony`, `strain`, `autoRegulat` i `main/` — nul træffere |
@@ -118,7 +149,7 @@ Rækkefølgen er den reviderede eksekveringsorden. ID'erne er uændrede.
 | ~~**PR-08**~~ | ~~Volumenmålet udledes tre steder~~ | `ProgramBuilderViewModel.kt:222-224`, `MuscleGroupTarget.kt:58`, `AnalyticsViewModel.kt:366` | **TRUKKET TILBAGE 2026-08-14.** Fundet hvilede på at Planned Volume-kortet sammenligner "denne uges plan mod denne uges blok-skalerede mål". Det gør det ikke: kortet er **summen af planlagte sæt over én rotation mod målet skaleret til samme rotation** (sektion 6). Med den definition var der ingen defekt at rette, og rettelsen ville have ændret kortets betydning | Ingen. Rullet tilbage. **Gentag ikke fundet uden først at læse ejerens definition i sektion 6** — tre udledninger af ét tal er stadig sandt som observation, men det er ikke i sig selv en fejl, og hvad blok-multiplieren har at gøre på nogen af siderne er ejerens spørgsmål, ikke en oprydning | — |
 | **PR-06** | Historikken har ingen anden beskyttelse end at ejeren husker det | Manuel eksport fra `BackupScreen.kt:49`; ingen `WorkManager`, `AlarmManager`, `PeriodicWork` eller påmindelse nogen steder i `main/` (søgt). Settings viser sidste backup i error-farve når den mangler (`SettingsScreen.kt:167-175`) — det er hele værnet | 2026-08-12 overlevede 7.799 sæt tilbage til 2024 kun fordi ejeren tilfældigt havde eksporteret ni minutter før (CLAUDE.md regel 3b). Uden DATA falder hele kæden, ikke ét led. Det er listens eneste uigenkaldelige fejl | Ejerens placering: post-session-skærmen — det ene øjeblik hvor løfteren er færdig og ikke midt i et sæt. **Forbehold:** skærmen bærer allerede `onExport` (`WorkoutCalendarScreen.kt:413`), som deler ÉN sessions CSV (`WorkoutSessionViewModel.kt:3353`) og ikke beskytter noget. To eksport-agtige flader hvor kun den ene er en backup er værre end ingen påmindelse — navngiv dem fra hinanden, eller saml dem | Medium |
 | **PR-01** | Fatigue er implementeret to gange, vises nul gange — og bør slettes frem for vises | `WorkoutPageLoader.kt:242` sætter `fatigueStatus` pr. øvelse (dagens bedste e1RM mod all-time bedste); båret på `WorkoutSessionViewModel.kt:126`, genberegnet `:2070`, `:2414`, læst af ingen composable. `Calculatefatiguewarningusecase.kt:7` er en tredje formel med samme 3 %/7 %-tærskler, uden kalder uden for sin test | **Revideret efter ejerens indvending.** Første udgave foreslog at vise `fatigueStatus`. Det ville give appen to definitioner af fatigue én skærm fra hinanden — `FormGapCalculator.kt:46` måler 10-dages akut mod 42-dages kronisk middel, `fatigueStatus` måler i dag mod all-time. Det er regel 14's fejlform, som denne kodebase allerede er brændt af tre gange, og risikoen vejer tungere end den beslutning visningen ville lukke | Slet begge implementationer. Vil du have et in-session-signal, skal det afledes af Form Gap frem for af en tredje formel — og det er en egen runde med et eget spørgsmål om hvad tallet må hedde | Medium |
-| **PR-05** | "Deload recommended" har ingen vej til en deload | `ReadinessAdvisor.kt:164`. Vejen i dag: forlad analytics → PROGRAMS → åbn aktivt program → periodiseringsark (`ProgramBuilderViewModel.kt:707`) → vælg DELOAD → sæt uge 1 → gem. Seks trin, tre skærme, ingen af dem nævner dommen. `advanceToNextWeek()` (`WorkoutSessionViewModel.kt:1556`) kan ikke bruges: den går ét trin frem i `BlockType.nextBlock()`-rækkefølgen, så en deload anbefalet i Accumulation uge 2 er syv uger væk | En dom uden en handling er halv støtte. Det er den dyreste beslutning appen udtaler sig om, og den eneste hvor den taler i bydeform | Gør headline'en til et trykmål der åbner periodiseringsarket med DELOAD og uge 1 forvalgt. Ikke en automatisk ændring (regel 16). **To ting skal afklares først:** ruten mellem de to navigationsgrafer findes ikke i dag og er den reelle omkostning — og dommen gælder ÉT løft mens en deload gælder hele programmet. Se spørgsmål 4 | Medium |
+| ~~**PR-05**~~ | ~~"Deload recommended" har ingen vej til en deload~~ | `ReadinessAdvisor.kt:164`. Vejen i dag: forlad analytics → PROGRAMS → åbn aktivt program → periodiseringsark (`ProgramBuilderViewModel.kt:707`) → vælg DELOAD → sæt uge 1 → gem. Seks trin, tre skærme, ingen af dem nævner dommen. `advanceToNextWeek()` (`WorkoutSessionViewModel.kt:1556`) kan ikke bruges: den går ét trin frem i `BlockType.nextBlock()`-rækkefølgen, så en deload anbefalet i Accumulation uge 2 er syv uger væk | En dom uden en handling er halv støtte. Det er den dyreste beslutning appen udtaler sig om, og den eneste hvor den taler i bydeform | **LUKKET 2026-08-14.** To ejerbeslutninger, begge stående regler i `docs/analytics/owner_decisions.md`: (1) Coach's Corner er ren information og må ikke have trykmål af nogen art; (2) **ét løfts regression må ikke udløse en programbred deload.** Den anden lukker fundet på enhver flade, ikke bare på analytics — skalaerne passer ikke, og der findes ingen øvelses-scoped deload i datamodellen. **Genåbnes kun hvis PR-04's aggregat bygges**, fordi en programdom er et andet signal. Én afledt ting er hverken stillet eller ændret: `ReadinessAdvisor.kt:164` anbefaler stadig en programbred handling ud fra ét løft | — |
 | **PR-04** | Der findes en programdom om volumen, men ingen om udfald | `PlannedVolumeSummary` (`ProgramBuilderScreen.kt:2562`) svarer program-bredt på om planen leverer den volumen der er sat som mål. Ingen flade svarer på om planen producerer fremgang: `detectStagnation` er pr. øvelse (`AnalyticsViewModel.kt:925-930`), standardvalget er det mest trænede løft (`:767`), og Body-fanen har ingen verdict-flade | **Halveret efter ejerens indvending** — første udgave overså `PlannedVolume` og foreslog en ny aggregeret flade. Det der mangler er kun udfaldshalvdelen: løfteren skal stadig bladre gennem hvert løft og integrere domme i hovedet | Ikke en ny flade på Body-fanen. Den rigtige diskussion er om udfaldsdommen hører hjemme ved siden af plandommen. **Mål før design:** `detectStagnation` rammer databasen pr. øvelse, og `availableExercises` er hele biblioteket (`AnalyticsViewModel.kt:771`), ikke kun de loggede | Medium |
 | **PR-07** | Kropsvægt registreres pr. session og bliver aldrig til en trend | `PlannedWorkout.kt:36`. To forbrugere i alt: `bodyweightMultiple` på PR-rækken (`AnalyticsScreen.kt:2406`) og én linje i eksporten (`AiReportEngine.kt:425`) | Rammer *"er jeg blevet stærkere"* (`DELVIST`). Feltets egen KDoc kalder det "a trend input, not a measurement" — indsamlet til en trend der ikke findes | **Ejerens form, som er den bedre:** én graf med to serier — kropsvægt i kg og e1RM/kropsvægt. Den besvarer "blev jeg stærkere, eller blev jeg bare tungere", hvilket ingen af serierne kan alene. `[UVERIFICERET]`: feltet kom i `MIGRATION_38_39`, så dækningen er formentlig få uger. Mål før du tegner | Medium |
 | **PR-03** | Målt recovery bruges aldrig som dom, kun som graf | `PlannedWorkout.kt:24-26` gemmer søvn/stress/session-RPE; `ReadinessTrend.kt:51` plotter dem; `AnalyticsScreen.kt:499` viser dem. Men `ReadinessAdvisor.verdictFor` (`ReadinessAdvisor.kt:56`, kaldt `AnalyticsViewModel.kt:1007`) får kun `fatiguePercent` fra Form Gap | `ReadinessTrend.kt:33-41` argumenterer selv for at de tre kanaler er **målte** hvor Form Gap er **udledt**, og at deres svaghed er en anden. To uafhængige signaler der aldrig bekræfter eller modsiger hinanden er halvdelen af værdien smidt væk. Overlever PR-02's fravalg, fordi dette er en dom mellem sessioner og ikke en foreskrivning før én | Lad de målte kanaler korroborere `fatigueCorroborated`/`fatigueContradicted` (`ReadinessAdvisor.kt:70-73`) som `fatigueReliable` allerede gør. Ingen nye felter, ingen ny skærm. **Blokeret på Fase 3:** kobles en dom til en kanal der er udfyldt 20 % af tiden, bliver `fatigueReliable`-forsigtigheden teater | High, blokeret |
@@ -182,6 +213,8 @@ fjernet.
 | — | **Hvad sammenligner Planned Volume-kortet?** | **"Summen af de sæt som er planlagt kontra targetsæt — begge skaleret efter rotationstiden for programmet."** Kortet er en konsekvens af det der er planlagt i builderen. Formålet er et klart billede af planlagt volumen **pr. rotation** | **PR-08 trukket tilbage og rettelsen rullet tilbage.** Definitionen stod ingen steder på disk før nu, hvilket er hele grunden til at den kunne gættes forkert |
 | — | Hvor hører backup-påmindelsen hjemme? | **Post-session-skærmen** | PR-06's forslag opdateret, med forbeholdet om `onExport`-knappen |
 | — | Hvilken form skal kropsvægtsgrafen have? | **Kombineret relativ styrke + kropsvægt** | PR-07's forslag er nu ejerens |
+| — | Må Coach's Corner bære PR-05's trykmål? | **Nej. Kortet er ren information og må ikke have trykmål af nogen art.** Stående regel | PR-05's foreslåede løsning afvist. Reglen står i `docs/analytics/owner_decisions.md`, ikke kun her — en stående regel om en skærm hører i skærmens mappe |
+| 4 | Må ét løfts regression åbne en programbred deload? | **NEJ.** Stående regel | **PR-05 lukket på enhver flade**, ikke kun på analytics. Genåbnes kun hvis PR-04's aggregat bygges, da en programdom er et andet signal |
 
 ### Stadig åbne
 
@@ -191,9 +224,12 @@ fjernet.
 2. **Kan du eksportere en backup-JSON og lægge den et sted jeg må læse?** Uden den kan Fase 3 ikke
    køres, og PR-03 og PR-07 forbliver `[UVERIFICERET]`. Et felt under ~50 % er ikke et fundament,
    og så *er* anbefalingen at få det udfyldt frem for at bygge oven på det.
-4. **PR-05: må ét løfts regression åbne en programbred deload?** Dommen gælder én øvelse, en
-   deload gælder hele programmet. Det er dit valg, og det er grunden til at trykmålet ikke er
-   bygget.
+4. **Er "deload recommended" for bred en formulering nu?** Rejst af PR-05's lukning, ikke af
+   PR-05 selv. `ReadinessAdvisor.kt:164` anbefaler en programbred handling ud fra ét løfts data,
+   og du har netop sagt at signalet ikke rækker til den skala. Enten er ordlyden for bred — en
+   øvelses-scoped variant ville være "back this lift off" — eller også er den fin, fordi en
+   erfaren løfter selv oversætter. **Det ændrer hvad appen fortæller dig, så det er dit valg,
+   ikke en oprydning** (regel 16). Ikke rørt.
 5. **Er én global hviletid bevidst?** Samme 180 s efter et tungt single og efter et back-off. Det
    kan være et valg; det kan også bare være hvad der blev bygget først.
 6. **Har blok-multiplieren noget at gøre på Planned Volume-kortet — på nogen af siderne?**
