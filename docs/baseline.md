@@ -59,6 +59,7 @@ kilden; det er den adfærd der forventes.
 
 | 2026-08-14 | **702** | `./gradlew testDebugUnitTest` | PR-06 — `BackupAgeTest` (8) på backup-alderens fire trin, deres grænser og et tidsstempel i fremtiden, plus `BackupAgeLineScreenshotTest` (2) med goldens i begge temaer. Talt i `app/build/test-results/` på `ux/fase-1` |
 | 2026-08-14 | **687** | `./gradlew testDebugUnitTest` | PR-01 — **tallet FALDT.** `CalculateFatigueWarningUseCaseTest` og `SuggestLoadUseCaseTest` slettet sammen med de to use-cases, som ingen af appens skærme kaldte. 15 tests der kun beviste at død kode virkede |
+| 2026-08-14 | **688** | `./gradlew testDebugUnitTest` | Flow-gennemgang — `onTimerFinished` fra `Channel` til `SharedFlow`: ny test på at BEGGE collectors ser signalet (fan-out gav det til én), og "exactly once" skrevet om fordi `first()` aldrig kunne se en anden emission. Talt mod `agents/flow-events` |
 
 De tre rækker med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
 rigtige på `ux/fase-1`.

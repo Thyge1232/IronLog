@@ -33,17 +33,17 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -150,8 +150,10 @@ class AiExportViewModel @Inject constructor(
     private var latestExtendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
     private var fetchJob: Job? = null
     private var generateJob: Job? = null
-    private val _events = MutableSharedFlow<ExportEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<ExportEvent> = _events.asSharedFlow()
+    // Channel, not SharedFlow: the collector suspends inside showSnackbar, so a one-slot buffer
+    // dropped whatever was raised meanwhile — including Open in Gemini, which then did nothing.
+    private val _events = Channel<ExportEvent>(Channel.BUFFERED)
+    val events: Flow<ExportEvent> = _events.receiveAsFlow()
 
 
     init {
@@ -185,7 +187,7 @@ class AiExportViewModel @Inject constructor(
 
     fun onOpenInGeminiClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
-        _events.tryEmit(ExportEvent.CopyAndOpenGemini(prompt))
+        _events.trySend(ExportEvent.CopyAndOpenGemini(prompt))
     }
 
 
@@ -229,7 +231,7 @@ class AiExportViewModel @Inject constructor(
             val name = _uiState.value.availableExercises.firstOrNull { it.id == id }?.name
                 ?: _uiState.value.orphanExerciseNames[id]
                 ?: "Exercise"
-            _events.tryEmit(ExportEvent.ShowUndo("Removed $name", id))
+            _events.trySend(ExportEvent.ShowUndo("Removed $name", id))
         }
     }
 
@@ -274,7 +276,7 @@ class AiExportViewModel @Inject constructor(
         if (previous.isEmpty()) return
         updateConfig { it.copy(strengthTrendExerciseIds = emptySet()) }
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(emptySet()) }
-        _events.tryEmit(
+        _events.trySend(
             ExportEvent.ShowUndoAll("Cleared ${previous.size} exercises", previous)
         )
     }
@@ -657,7 +659,7 @@ class AiExportViewModel @Inject constructor(
                     isLoading = false
                 )}
                 if (isUserInitiated && droppedTrendCount > 0) {
-                    _events.tryEmit(
+                    _events.trySend(
                         ExportEvent.ShowInfo("$droppedTrendCount trend exercise(s) have no data in this period — still selected, remove via ×")   // A: ærlig tekst (valgene BEVARES)
                     )
                 }
@@ -790,12 +792,12 @@ class AiExportViewModel @Inject constructor(
 
     fun onSharePromptClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
-        _events.tryEmit(ExportEvent.SharePrompt(prompt))
+        _events.trySend(ExportEvent.SharePrompt(prompt))
     }
 
     fun onOpenInChatGptClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
-        _events.tryEmit(ExportEvent.CopyAndOpenChatGpt(prompt))
+        _events.trySend(ExportEvent.CopyAndOpenChatGpt(prompt))
     }
 
 

@@ -44,12 +44,6 @@ fun TrainingProgramNavHost(
             val savedStateHandle = backStackEntry.savedStateHandle
 
             LaunchedEffect(Unit) {
-                savedStateHandle.getStateFlow("scroll_to_top_trigger", 0L)
-                    .collectLatest { timestamp ->
-                        if (timestamp > 0L) viewModel.requestScrollToTop()
-                    }
-            }
-            LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow<List<Long>?>("selected_exercises", null)
                     .collectLatest { ids ->
                         if (ids.isNullOrEmpty()) return@collectLatest

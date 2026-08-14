@@ -15,9 +15,12 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.models.MuscleGroup
 import dagger.hilt.android.qualifiers.ApplicationContext
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -79,9 +82,19 @@ class UserPreferencesRepository @Inject constructor(
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
 
+    /**
+     * Every read goes through here. A DataStore read IOException otherwise reaches whoever
+     * collects: a crash in composition for the theme, a permanently dead `stateIn` for Settings.
+     * Falling back to defaults is right for reads — [exportSnapshot] deliberately does NOT use
+     * this, because a backup written from empty preferences is worse than one that fails.
+     */
+    private val prefsData: Flow<Preferences> = dataStore.data.catch { e ->
+        if (e is IOException) emit(emptyPreferences()) else throw e
+    }
+
     private val lastExportDestinationKey = stringPreferencesKey("last_export_destination")
 
-    val lastExportDestination: Flow<String?> = dataStore.data.map { prefs ->
+    val lastExportDestination: Flow<String?> = prefsData.map { prefs ->
         prefs[lastExportDestinationKey]
     }
 
@@ -110,14 +123,14 @@ class UserPreferencesRepository @Inject constructor(
      * to survive a reboot and be rendered as a date. Being wrong by however much the user moves
      * their clock is acceptable for "roughly when"; counting from boot is not.
      */
-    val lastBackupAt: Flow<Long?> = dataStore.data.map { prefs -> prefs[lastBackupAtKey] }
+    val lastBackupAt: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupAtKey] }
 
     suspend fun setLastBackupAt(epochMillis: Long) {
         dataStore.edit { prefs -> prefs[lastBackupAtKey] = epochMillis }
     }
 
 
-    val userPreferencesFlow: Flow<UserPreferences> = dataStore.data.map { preferences ->
+    val userPreferencesFlow: Flow<UserPreferences> = prefsData.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
         val hiddenSet = preferences[HIDDEN_MUSCLE_GROUPS_KEY] ?: emptySet()
         val hiddenMuscles = hiddenSet.mapNotNull {
@@ -170,7 +183,7 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = dataStore.data.map { prefs ->
+    fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = prefsData.map { prefs ->
         val time = prefs[SESSION_START_TIME_KEY]
         val dateString = prefs[SESSION_START_DATE_KEY]
         if (time != null && dateString != null) {
@@ -189,7 +202,7 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    fun getTimerDeadline(): Flow<Long?> = dataStore.data.map { prefs ->
+    fun getTimerDeadline(): Flow<Long?> = prefsData.map { prefs ->
         prefs[TIMER_DEADLINE_KEY]
     }
 
@@ -198,7 +211,7 @@ class UserPreferencesRepository @Inject constructor(
             prefs.remove(TIMER_DEADLINE_KEY)
         }
     }
-    fun getAiSelectedExercises(): Flow<Set<Long>> = dataStore.data.map { prefs ->
+    fun getAiSelectedExercises(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
 
@@ -262,7 +275,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setTimerSoundEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[TIMER_SOUND_ENABLED_KEY] = enabled }
     }
-    fun getFavoriteExerciseIds(): Flow<Set<Long>> = dataStore.data.map { prefs ->
+    fun getFavoriteExerciseIds(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
     suspend fun toggleFavoriteExercise(id: Long) {
