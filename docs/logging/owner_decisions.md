@@ -131,3 +131,29 @@ grebet duplikatet, og det er værd at vide til næste runde.
 - **Begrundelse:** `ProgramBuilderScreen.kt` kaldte aldrig selv sine egne funktioner, så filen mistede intet. Adfærden er uændret til pixelen for alle fem kaldsteder.
 - **Konsekvens:** Én implementation tilbage. `fadeFraction` findes nu som eksplicit tal på tre kaldsteder frem for som en skjult default — mere støj, men støj der kan læses.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-14] - Ejerbeslutning for skærm: `logging` (#L-SWP-01)
+
+- **Handoff-fil:** `docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md` (SWP-01,
+  Del B)
+- **Konflikt/Tvetydighed:** PR-12's "Last: 100×5 · 12d ago" blev bygget i biblioteket bag en
+  swap-mode der ikke kunne nås. Ejeren har begravet den tilstand (`docs/exercise-library/owner_decisions.md`
+  #E4) og bedt linjen flytte til det sted byttet faktisk sker.
+- **Beslutning:** linjen rendres i `QuickExercisePickerSheet`, **kun når `isSwapMode`**
+  (`QuickExercisePickerSheet.kt:355`, sat af `WorkoutCalendarScreen.kt:279`). E1's indhold er
+  uændret: man vælger mellem to øvelser i swap, man tilføjer i add-mode.
+  `buildSessionFromScratch`-vejen får ingen linje.
+- **Fravalgte alternativer:**
+  - *Linjen altid i pickeren.* Add-mode er en anden beslutning; det ville lægge en fjerde tekstlinje
+    på hver række i det ark man bruger til at fylde en dag.
+  - *En ny rækketype til swap.* Sheeten har allerede tre `labelSmall`-metalinjer (udstyr, brand);
+    linjen er den fjerde med samme style og samme farverolle. Ingen ny komponent.
+  - *At skrive teksten om.* Funktionen er genbrugt ordret fra PR-12, så loggens
+    `"Last: …"` (`WorkoutSessionComponents.kt:496`) og pickerens er samme konvention.
+- **Konsekvens:** `exercisePickerResults` bærer nu `ExerciseDao.ExerciseWithMeta` frem for
+  `Exercise`. Begge indlæsningsveje (`loadExercisesForPicker`, `filterExercisePicker`) er skiftet;
+  skifter kun den ene, viser en søgning andre data end en tom søgning.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — placeringen af `lastPerformanceLabel` i
+  `ui/components/Formatters.kt` er mit valg, ikke ejerens. Se implementeringsloggen.

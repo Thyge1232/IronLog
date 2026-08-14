@@ -93,3 +93,86 @@
   `RecencyBucketTest` pinner de fire buckets `formatRecency` nu bygger på; `"Trained today"`- og
   `"Last trained "`-præfikserne er utestede og efterprøvet ved læsning.
 - **Resterende risiko:** en fremtidig ændring af præfikset i programlisten fanges ikke af en test.
+
+---
+
+## [2026-08-14] - Implementering: `exercise-library` (#SWP-01, Del A — begravelsen)
+
+- **Handoff-fil:** `docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High (PR-12 var uopnåelig kode)
+- **Problem:** `ExerciseLibraryScreen`s `isSwapMode` blev udledt af `swapping_planned_id`, en nøgle
+  ingen skriver. Hele bibliotekets swap-tilstand — og PR-12's linje med den — var uopnåelig.
+- **Søgninger der ligger bag hver sletning** (kørt i dette træ, ikke overtaget fra handoffen):
+  1. `grep -rn "swapping_planned_id\|swapping_date" app/src/ docs/` → 3 hits i `app/src/`:
+     `TrainingProgramNavHost.kt:143` (`contains`), `:162`, `:163` (`remove`). **Ingen skriver.**
+     Efter runden: 0 hits i `app/src/`.
+  2. `grep -rn "isSwapMode" app/src/` før: 22 hits, heraf 19 i biblioteket + nav-hosten. Efter:
+     kun log-vejen (`QuickExercisePickerSheet`, `WorkoutCalendarScreen:279`) og testene.
+  3. `grep -rn "toggleExerciseSelection" app/src/` → de eneste kald med `isSwapMode = true` lå på
+     `ExerciseLibraryScreen.kt:472` og `:624`, begge i grene AC2 fjerner. Derfor kunne parameteren
+     og `setOf(id)`-grenen fjernes. Efter: fire kald, alle uden parameter.
+  4. `grep -rn "ExerciseLibraryScreen(\|ExerciseLibraryRow(" app/src/` → ét kaldsted hver
+     (`TrainingProgramNavHost.kt:156`, `ExerciseLibraryScreen.kt:452`). Det er grundlaget for at
+     fjerne parametre fra begge signaturer uden at bryde en anden skærm.
+  5. `grep -rn "isSelectionMode" app/src/main/` → to indgange til ruten: `BottomNavDestination.kt:68`
+     (`false`) og `ProgramBuilderScreen.kt:892` (`true`). AC7-2 efterprøvet: `isBatchAddMode =
+     route.isSelectionMode && !isSwapMode` med `isSwapMode` konstant falsk er ordret det samme som
+     `route.isSelectionMode`.
+- **Tilvalgt løsning:** `isSwapMode` fjernet fra nav-hosten, skærmen og ViewModel'en; hver gren
+  kollapset til sin falske side. De to `remove`-kald i `onBack` er væk.
+- **Ud over AC2's tabel:** `ExerciseLibraryRow`s `lastPerformanceLabel`-parameter (`:849`) og dens
+  `RowMeta`-render (`:975`) er fjernet med. AC4 siger linjen "forlader biblioteket", og parameteren
+  er PR-12's egen — en `String?` hvis eneste leverandør slettes, kan aldrig blive andet end null.
+  Det er en fortolkning af AC4, ikke en post i AC2's tabel; nævnes her så en QA kan afvise den.
+- **Fravalgte alternativer:** *genoplive swap-mode i biblioteket* — se `owner_decisions.md` #E4.
+  *Lade `ExerciseLibraryRow.isSingleSelect` (`:846`) gå med* — AC3 siger udtrykkeligt lad den ligge.
+  Efterprøvet: `SelectionIndicator(isSingleSelect = true)` kaldes stadig på `:549` og `:583`
+  (muskelfilter-arket) og fra `QuickExercisePickerSheet.kt:352`, så parameteren er levende.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4 (afsendersiden), AC7-2.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/nav/TrainingProgramNavHost.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryViewmodel.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryViewModelTest.kt`
+- **Verifikation:** `./gradlew testDebugUnitTest` og `./gradlew assembleDebug` kørt hver for sig,
+  begge grønne. 51 XML-filer, 738 tests, `failures=0 errors=0 skipped=0`.
+- **Evidens:** ingen nye screenshots. Runden er en kodesti-rettelse; den tilstand der begraves kunne
+  pr. definition ikke fotograferes, hvilket er hele fundet.
+- **Resterende risiko:** ingen adfærdsændring er tilsigtet for de to levende indgange (browse og
+  batch-add fra program-builderen), men ingen af dem er set på enheden i denne runde.
+- **Opfølgning:** REVIEW på batch-add-vejen fra program-builderen, hvis ejeren vil have den
+  bekræftet visuelt.
+
+---
+
+## [2026-08-14] - Test slettet: `swap mode always replaces the selection with a single id`
+
+- **Status:** `IMPLEMENTED` (bevidst sletning, én test)
+- **Hvorfor:** testen bevogtede `toggleExerciseSelection(id, isSwapMode = true)`s `setOf(id)`-gren.
+  Den gren kunne kun nås fra bibliotekets swap-mode, og søgning 1 ovenfor viser at den mode aldrig
+  kunne blive sand. Der er ikke noget tilbage at asserte på: parameteren er væk, og et forsøg på at
+  bevare testen ville kræve at grenen blev bevaret, hvilket er præcis det ejeren har begravet.
+- **Fundet i sig selv:** en grøn test kan bevise at en gren virker, uden at nogen har spurgt om
+  grenen kan nås. Det er den samme fejl som PR-12's seks grønne tests på `lastPerformanceLabel`.
+  Erstatningen (`QuickExercisePickerSheetTest`) rendrer den rigtige sheet i begge tilstande frem for
+  at kalde en funktion.
+- **De to nabotests er urørt:** `toggling selection adds and removes ids normally` dækker begge
+  tilbageværende grene.
+- **En kommentar står på testens plads i filen**, så den næste læser ikke skal grave i historikken.
+
+---
+
+## [2026-08-14] - Fund, ikke bygget (SWP-01)
+
+- **Status:** `DEFERRED` — logget efter handoffens "Runden bliver ikke bredere".
+- `ExerciseLibraryScreen.kt:822` — `ExerciseLibraryRow.isSingleSelect` er `false` fra sit ene
+  kaldsted, og var det også før denne runde. AC3 siger lad den ligge; det er gjort.
+- `ExerciseLibraryScreen.kt:640` (`BrandPickerBottomSheet`) og `:1062` (`FlatVariantGroupRow`) —
+  begges `isSingleSelect` er nu `false` fra deres ene kaldsted (`:603`, `:472`). De videresender til
+  `SelectionIndicator`, som stadig bruges med `true` andre steder. Samme fravalg som ovenfor.
+- `ExerciseLibraryScreen.kt` over `FlatVariantGroupRow` — kommentaren "Pre-existing død kode
+  (K5/K6): ingen call-site i filen" er **forkert**: funktionen kaldes på `:466`. En kommentar der
+  påstår at levende kode er død, er farligere end den døde kode den skulle beskrive. Ikke rettet —
+  det er en anden runde.
+- `variantOf` (`:823` m.fl.) — stadig udskudt, jf. AC7-3 og den tidligere post ovenfor.

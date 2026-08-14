@@ -84,13 +84,10 @@ import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowCountBadge
-import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
-import com.example.mymenuapp.ui.components.formatRecencyBucket
-import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
@@ -102,10 +99,6 @@ import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -116,7 +109,6 @@ fun ExerciseLibraryScreen(
     onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
     onEditExerciseClick: ((Long) -> Unit)? = null,
-    isSwapMode: Boolean = false,
     isBatchAddMode: Boolean = false,
     savedExerciseName: String? = null,
     onConsumeSavedExercise: () -> Unit = {},
@@ -130,9 +122,6 @@ fun ExerciseLibraryScreen(
     val deleteConfirmId by viewModel.deleteConfirmId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-    // Én aflæsning pr. composition frem for én pr. række pr. recomposition. Beregningen
-    // selv ligger i lastPerformanceLabel, som tager datoen som parameter og derfor kan testes.
-    val today = remember { LocalDate.now() }
 
     val chipScrollState = rememberLazyListState()
     val canScrollLeft by remember { derivedStateOf { chipScrollState.canScrollBackward } }
@@ -150,8 +139,8 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    LaunchedEffect(isBatchAddMode, isSwapMode) {
-        if (isBatchAddMode || isSwapMode) {
+    LaunchedEffect(isBatchAddMode) {
+        if (isBatchAddMode) {
             viewModel.toggleSelectionMode(true)
         }
     }
@@ -170,9 +159,9 @@ fun ExerciseLibraryScreen(
             Column {
                 if (selectionMode) {
                     CompactIndustrialTopBar(
-                        title = if (isSwapMode) "SELECT TO SWAP" else "${selectedIds.size} SELECTED",
+                        title = "${selectedIds.size} SELECTED",
                         onBack = {
-                            if (isSwapMode || isBatchAddMode) onBack()
+                            if (isBatchAddMode) onBack()
                             else viewModel.toggleSelectionMode(false)
                         },
                         actions = {
@@ -184,7 +173,7 @@ fun ExerciseLibraryScreen(
                                 enabled = selectedIds.isNotEmpty()
                             ) {
                                 Text(
-                                    if (isSwapMode) "SWAP" else "ADD (${selectedIds.size})",
+                                    "ADD (${selectedIds.size})",
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
@@ -451,11 +440,6 @@ fun ExerciseLibraryScreen(
                                     val meta = item.meta
                                     ExerciseLibraryRow(
                                         meta = meta,
-                                        // E1: kun i swap-mode. Batch-add er en anden tilstand og
-                                        // får ikke linjen; browselisten holdes ren.
-                                        lastPerformanceLabel = if (isSwapMode) {
-                                            lastPerformanceLabel(meta, today)
-                                        } else null,
                                         selectionMode = selectionMode,
                                         isSelected = selectedIds.contains(meta.exercise.id),
                                         isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
@@ -463,15 +447,15 @@ fun ExerciseLibraryScreen(
                                         onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
                                         onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                         onLongClick = {
-                                            if (!selectionMode && !isSwapMode && !isBatchAddMode) {
+                                            if (!selectionMode && !isBatchAddMode) {
                                                 viewModel.startSelectionWithItem(meta.exercise.id)
                                             }
                                         },
                                         onClick = {
-                                            when {
-                                                isSwapMode -> viewModel.toggleExerciseSelection(meta.exercise.id, isSwapMode = true)
-                                                isBatchAddMode || selectionMode -> viewModel.toggleExerciseSelection(meta.exercise.id, isSwapMode = false)
-                                                else -> onExerciseClick(meta.exercise.id)
+                                            if (isBatchAddMode || selectionMode) {
+                                                viewModel.toggleExerciseSelection(meta.exercise.id)
+                                            } else {
+                                                onExerciseClick(meta.exercise.id)
                                             }
                                         }
                                     )
@@ -484,8 +468,8 @@ fun ExerciseLibraryScreen(
                                         selectedCount = item.variants.count {
                                             selectedIds.contains(it.exercise.id)
                                         },
-                                        isSelecting = isSwapMode || isBatchAddMode || selectionMode,
-                                        isSingleSelect = isSwapMode,
+                                        isSelecting = isBatchAddMode || selectionMode,
+                                        isSingleSelect = false,
                                         onClick = { viewModel.openBrandPicker(item) }
                                     )
                                 }
@@ -615,25 +599,17 @@ fun ExerciseLibraryScreen(
             // as a no-op while picking — so every exercise that had brand variants was impossible
             // to add to a program: the sheet opened, a brand was tapped, the sheet closed, nothing
             // happened. Only exercises without variants could be selected at all.
-            isSelecting = isSwapMode || isBatchAddMode || selectionMode,
-            isSingleSelect = isSwapMode,
+            isSelecting = isBatchAddMode || selectionMode,
+            isSingleSelect = false,
             selectedIds = selectedIds,
             onSelectVariant = { exerciseId ->
-                when {
-                    isSwapMode -> {
-                        viewModel.toggleExerciseSelection(exerciseId, isSwapMode = true)
-                        // Swap replaces exactly one exercise, so the choice is complete here.
-                        viewModel.closeBrandPicker()
-                    }
-                    // Stays open: picking two brands of the same movement is a normal thing to
-                    // want, and reopening the sheet for each one is the tax for closing it.
-                    isBatchAddMode || selectionMode ->
-                        viewModel.toggleExerciseSelection(exerciseId, isSwapMode = false)
-
-                    else -> {
-                        viewModel.closeBrandPicker()
-                        onExerciseClick(exerciseId)
-                    }
+                // Stays open: picking two brands of the same movement is a normal thing to
+                // want, and reopening the sheet for each one is the tax for closing it.
+                if (isBatchAddMode || selectionMode) {
+                    viewModel.toggleExerciseSelection(exerciseId)
+                } else {
+                    viewModel.closeBrandPicker()
+                    onExerciseClick(exerciseId)
                 }
             },
             onToggleFavorite = { exerciseId ->
@@ -844,9 +820,7 @@ fun ExerciseLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
-    variantOf: String? = null,
-    // Færdig tekst, ikke en mode: rækken skal ikke vide hvornår den vises, kun hvad der står.
-    lastPerformanceLabel: String? = null
+    variantOf: String? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -972,26 +946,7 @@ fun ExerciseLibraryRow(
             )
         }
         if (metaLabel != null) RowSubtitle(metaLabel)
-        if (lastPerformanceLabel != null) RowMeta(lastPerformanceLabel)
     }
-}
-
-/**
- * "Last: 100×5 · 12d ago" — ét sæt, ikke en session. Queryen giver det seneste gennemførte
- * `set_input`, så teksten må ikke love hvad logskærmens "Last: 3 × 100×5" kan levere.
- * Ingen sidste præstation giver null og dermed ingen linje; en pladsholder bar kun fraværet
- * af data (samme grund som P-07 i programlisten). [today] er en parameter, så tærsklerne
- * kan testes uden at hænge på kalenderen.
- */
-internal fun lastPerformanceLabel(
-    meta: ExerciseDao.ExerciseWithMeta,
-    today: LocalDate
-): String? {
-    if (!meta.hasLastPerformance) return null
-    val set = "${formatWeight(meta.lastWeight!!)}×${meta.lastReps!!}"
-    val performedAt = meta.lastPerformedAt ?: return "Last: $set"
-    val performedOn = Instant.ofEpochMilli(performedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-    return "Last: $set · ${formatRecencyBucket(ChronoUnit.DAYS.between(performedOn, today))}"
 }
 
 @Composable

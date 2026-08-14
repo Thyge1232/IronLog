@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -232,7 +233,7 @@ data class UiMetaSnapshot(
     val muscleGroupTargetBaselines: ImmutableMap<MuscleGroup, Int>,
     val muscleGroupTargets: ImmutableMap<MuscleGroup, Int>,
     val exercisePickerQuery: String,
-    val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<Exercise>>,
+    val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>>,
     val exercisePickerSelected: ImmutableSet<Long>,
     val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
     val showCopyOverwriteDialog: Boolean,
@@ -263,7 +264,7 @@ data class WorkoutSessionState(
     val showUndoSnackbar: Boolean = false,
     val deletedExerciseInfo: DeletedExerciseInfo? = null,
     val exercisePickerQuery: String = "",
-    val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<Exercise>> = persistentMapOf(),
+    val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>> = persistentMapOf(),
     val exercisePickerSelected: ImmutableSet<Long> = persistentSetOf(),
     val restTimerDuration: Int = 180,
     val availableTemplateDays: ImmutableList<WorkoutDayTemplate> = persistentListOf(),
@@ -2089,10 +2090,13 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    // Præstationsdata frem for bare Exercise: swap-arket viser "Last: …" på hver række.
+    // `getAllExercisesWithPerformance()` er suspend og ét-shot, men begge indlæsningsveje
+    // tog i forvejen `.first()` på `allExercises`, så ingen reaktivitet mistes.
     fun loadExercisesForPicker() {
         viewModelScope.launch {
-            val all = exerciseRepository.allExercises.first()
-            val grouped = all.groupBy { it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+            val all = exerciseRepository.getAllExercisesWithPerformance()
+            val grouped = all.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
                 .mapValues { it.value.toImmutableList() }.toImmutableMap()
             _state.update { it.copy(exercisePickerResults = grouped) }
         }
@@ -2292,18 +2296,21 @@ class WorkoutSessionViewModel @Inject constructor(
         if (updates.isNotEmpty()) _reorderChannel.trySend(date to updates)
     }
 
+    // Samme kilde som loadExercisesForPicker: skifter kun den ene, viser en søgning andre
+    // data end en tom søgning.
     fun filterExercisePicker(query: String) {
         viewModelScope.launch {
-            exerciseRepository.allExercises.first().let { all ->
+            exerciseRepository.getAllExercisesWithPerformance().let { all ->
                 val q = query.trim()
-                val filtered = if (q.isBlank()) all else all.filter { ex ->
+                val filtered = if (q.isBlank()) all else all.filter { meta ->
+                    val ex = meta.exercise
                     ex.name.contains(q, ignoreCase = true) ||
                             ex.brand?.contains(q, ignoreCase = true) == true ||
                             ex.equipment?.name?.contains(q, ignoreCase = true) == true ||
                             ex.primaryMuscles.any { it.name.contains(q, ignoreCase = true) }
                 }
                 val grouped =
-                    filtered.groupBy { it.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+                    filtered.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
                         .mapValues { it.value.toImmutableList() }.toImmutableMap()
                 _state.update {
                     it.copy(
