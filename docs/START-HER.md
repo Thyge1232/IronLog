@@ -15,17 +15,24 @@ frem for at genskabe mappen.
 ```
 C:\IronLog\
     repo\                         <- hovedtræet. Gren: ux/fase-1. Integration + ejeren.
-    analytics\                    <- gren: agents/analytics
-    program-builder\              <- gren: agents/program-builder
-    ai-studio\                    <- gren: agents/ai-studio
-    modelsheet-loggings\          <- gren: agents/modelsheet-loggings
-    modelsheet-program-builder\   <- gren: agents/modelsheet-program-builder
-    settings\                     <- gren: agents/settings
+    training-product-review\      <- gren: agents/training-product-review
+    readiness-tone\               <- gren: agents/readiness-tone
 ```
 
-Alle syv er rigtige git-worktrees af samme repo. **`git worktree list` er facit, ikke denne
-liste** — den er blevet forældet én gang allerede, og en agent der stoler på den frem for på
+Alle tre er rigtige git-worktrees af samme repo. **`git worktree list` er facit, ikke denne
+liste** — den er nu blevet forældet to gange, og en agent der stoler på den frem for på
 kommandoen, leder efter en mappe der ikke findes.
+
+**Opdateret 2026-08-14.** De seks agenttræer der stod her — `analytics`, `program-builder`,
+`ai-studio`, `modelsheet-loggings`, `modelsheet-program-builder` og `settings` — er slettet fra
+disk. **Deres grene lever stadig**, både lokalt og på origin, så intet arbejde er tabt: et slettet
+worktree er en fjernet arbejdsmappe, ikke en fjernet gren. Skal du tilbage i en af dem, er det
+`git worktree add C:\IronLog\<navn> agents/<navn>` og derefter `local.properties` kopieret ind fra
+`repo\`, som er gitignoreret og maskinspecifik.
+
+Et nyt træ **cuttes fra `ux/fase-1`**, ikke fra `origin/main` eller fra en søstergren. Det er
+integrationsgrenen, og en forældet base er præcis det der efterlod `projekt-visibility-check` 193
+commits bagud — se afsnittet nedenfor.
 
 `projekt-visibility-check\` stod her indtil 2026-08-13 og findes ikke mere. Dens brugbare
 halvdel — fire skærme der lukker åbne paneler ved scroll — blev skrevet af på toppen som
@@ -85,6 +92,22 @@ værktøjsmappe uden at nogen opdagede det før længe efter.
 
 **Alle skærmmapper hedder nu det samme:** `docs/<skærmnavn>/` i lowercase kebab-case.
 `docs/screens/` findes ikke mere. Peger noget på den, er det forældet.
+
+### Produktreviewet, 2026-08-14
+
+Ved siden af skærmrunderne kører en analyse af appen som ét system:
+`docs/product-review/`. Den er ikke en UX-runde og skriver aldrig kode — den spørger om
+featurene hænger sammen, og hvor feedback-loopet knækker.
+
+Nyeste er `2026-08-14-product-review-delta.md`. **Læs den før du kalder noget manglende:**
+fem af otte fund er lukket, og fire nye står åbne — `PR-03` (målt recovery bruges aldrig som
+dom, `High`), `PR-04`, `PR-10`, `PR-11`, `PR-12`. `2026-08-14-ejersvar.md` bærer ejerens svar
+på de spørgsmål rapporten stillede; en beslutning der kun er sagt, findes ikke for dig.
+
+`reach_sweep.py` i repoets rod finder logik der beregnes og aldrig når UI. Den er en
+**kandidatliste, ikke evidens** — efterprøv hvert hit i kilden. Rapporten forklarer hvorfor
+den regel står der: et fund blev engang skrevet, testet og committet på en udledning ingen
+havde efterprøvet, og måtte rulles helt tilbage.
 
 ## 6. Én ting der ikke er løst
 
