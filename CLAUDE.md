@@ -229,7 +229,14 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
   substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
   `FormGapCalculator`, all covered there).
 
-26. **No unnecessary prose — in the app's copy, and in what you write back.** The settings
+26. **No unnecessary prose — in the app's copy, in the code, and in what you write back.**
+
+    **Restated by the owner 2026-08-14, in capitals, because it was still being broken — in
+    replies AND in code.** Shortest version that carries the fact. Three sentences, not five.
+    A hard constraint, not a preference. If you are explaining your reasoning rather than
+    stating the result, delete it.
+
+    The settings
     screen shipped its first draft with a subtitle under every row: "What the timer starts at
     after a logged set" under **Default rest**, "Briefly lowers other audio instead of playing
     an alarm" under **Duck music when rest ends**, "System follows the phone's own light and
@@ -450,6 +457,16 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
       Windows that includes the agent's own shell — `mv` fails with "Device or resource busy"
       or "Permission denied" and names no culprit. Move the *contents* instead; the empty
       shell can be removed later from outside.
+    - **Deleting one needs two workarounds, neither obvious** (measured 2026-08-14).
+      `git worktree remove` fails with `Filename too long` — git cannot delete Gradle's
+      275-character paths under `build/`, the same `MAX_PATH` limit that moved the project here.
+      Use an extended-length path instead:
+      `Remove-Item -LiteralPath "\\?\C:\IronLog\<name>" -Recurse -Force`, then
+      `git worktree prune` and `git branch -D`. That still fails on `classes.jar` while a daemon
+      holds it, and **`./gradlew --stop` does not release it** — the holder is the *Kotlin compile
+      daemon*, a separate process `--stop` knows nothing about. Find it with
+      `Get-CimInstance Win32_Process -Filter "Name='java.exe'"` and kill it. Both daemons respawn
+      on the next build, so this costs a cold compile and nothing else.
 
     **How a new agent learns this: it does not have to be told.** `CLAUDE.md` is a tracked
     file, so it is present in every worktree the moment the worktree is created. Write the

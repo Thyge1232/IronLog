@@ -13,3 +13,30 @@ gentages ikke her, så de to ikke kan komme til at sige noget forskelligt.
 | 2026-08-12 | BLD-09: dagsbåndets tone hæves IKKE. `surfaceVariant` bruges på hver skærm i appen, så en ny gråtone for builderen alene er en ny token at vedligeholde for et LOW-fund. Adskillelsen bæres af hairlinen (2,53:1 / 2,26:1) plus 3dp skygge på det udfoldede hoved | Denne fil |
 | 2026-08-13 | BLD-11 forbliver `FORESLÅET` — ingen kode nu. Ikke et fravalg: fundet står med sin måling, og de tre veje (fuld navngivning, kun kolonne, luk det) er beskrevet. Grunden til at vente er at TalkBack aldrig er kørt på denne skærm, så påstanden hviler på `AccessibilityNodeInfo`-træet — og BLD-01 og BLD-05 viste begge at træet og adfærden kan sige forskellige ting | `program-builder-handoff.md` BLD-11 |
 | 2026-08-13 | BLD-10: dagmenuen får en 1dp `SlateGray`-kant i MØRKT tema alene (4,02:1 mod grunden, 3,41:1 mod sin egen flade). Fravalgt: en lysere menuflade — den kan ikke nå 3:1 inden for paletten, der skal ~#5E5E5E til mod #2E2E2E som toppen af rampen, altså samme nye-token-pris som BLD-09 blev fravalgt for. Også fravalgt: `outline`-tokenet, som kun måler 1,89:1. Lyst tema får ingen kant, det er allerede 3,60:1 | `implementation_log.md` #BLD-10 |
+
+---
+
+## [2026-08-14] Planned Volume-kortets formål — ejerens ord, skrevet ned fordi de manglede
+
+**Ejerens definition:** *"Det viser summen af de sæt som er planlagt kontra targetsæt — begge
+skaleret efter rotationstiden for programmet."* Kortet er **en konsekvens af det der er planlagt i
+program builderen**, ikke en dom om hvad målet burde være. Formålet er ét klart billede af
+**planlagt volumen pr. rotation**.
+
+**Hvorfor det står her nu.** Det stod ingen steder. `docs/product-review/2026-08-14-product-review.md`
+åbnede fundet PR-08 på en gættet definition — "denne uges plan mod denne uges blok-skalerede mål" —
+og rettelsen blev skrevet, unit-testet og committet før spørgsmålet blev stillet. Ejeren afviste
+præmissen; alt er rullet tilbage (`agents/volume-target-ssot` → `7d00abf`), intet nåede enheden.
+CLAUDE.md regel 16.
+
+**Til den næste agent, før du rører `buildPlannedVolumeSummary` eller `computeEffectiveTarget`:**
+
+- Rotationslængden er skaleringen kortet handler om (`ProgramBuilderScreen.kt:2593`,
+  `RotationCalculator.scaleWeeklyTarget`). Begge sider skal stå i rotationsenheder.
+- At `computeEffectiveTarget` har tre kaldere der udleder samme tal er en **observation**, ikke en
+  fejl. Behandl det ikke som oprydning.
+- Blok-multiplieren optræder på begge sider i koden i dag — på målet for muskler med en gemt
+  baseline (`ProgramBuilderViewModel.kt:222`) og på accessory-planen
+  (`ProgramBuilderScreen.kt:2553`). Ejeren har **ikke** bedt om at det ændres. Alle 20+ tests i
+  `PlannedVolumeSummaryTest` kører med `volumeMultiplier = 1.0f`, så adfærden er udokumenteret,
+  ikke afgjort. **Spørg. Ret ikke.**
