@@ -525,6 +525,44 @@ dæmpet. Det er ejerens valg og en accepteret uoverensstemmelse, ikke et overset
 igen i en senere audit, er B og C allerede formuleret her.
 
 **Status:** `[EJER-BESLUTTET]` for reglen og for valget af A · B og C `[FRAVALGT FOR NU]`.
-Intet er endnu ændret i koden. Produktreviewet skriver aldrig kode, og dette ændrer hvad appen
-fortæller brugeren — CLAUDE.md regel 16. Implementering af A hører i en runde
-`ux-review` → `ui-builder` → `ux-qa`, i sin egen worktree.
+
+**A er siden bygget.** Denne sektion blev skrevet af produktreviewet, før implementeringen fandtes,
+og sætningen "intet er endnu ændret i koden" gjaldt da den blev skrevet. Implementeringen kom i
+`agents/readiness-tone` og er merget her — se builderens post umiddelbart nedenfor for hvad den
+faktisk ændrede, og for den ene afvigelse fra handoffen. B og C er fortsat fravalgte.
+
+---
+
+## [2026-08-14 21:40] - Ejerbeslutning for skærm: `analytics` (#PR-09)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr09.md`
+- **Konflikt/Tvetydighed:** Handoffen navngav ÉN test der skulle omdøbes og flyttes til `WARN`.
+  Fire tests asserterede i praksis `ReadinessTone.ERROR`, alle fire på den samme `else`-gren:
+  den navngivne, plus `a corroborated gap keeps the deload recommendation and quotes the number`,
+  `an unreliable gap neither claims fatigue nor rules it out` og
+  `a strength-driven regression is still a regression`. AC4 kræver grøn testkørsel, så de tre
+  kunne ikke blive stående.
+- **Autonom Beslutning:** De tre er rettet `ERROR` → `WARN` og intet andet — navne, kommentarer og
+  alle øvrige assertions (herunder "high fatigue", "Deload recommended", overskriftstjek) er
+  urørte. Kun den ene navngivne test er omdøbt.
+- **Fravalgte alternativer:** at slette de tre (de dækker fatigue-kanalen og trigger-ordlyden, ikke
+  tonen); at omdøbe dem også (kun én af dem bar en påstand beslutningen ophæver — de tre andres
+  navne handler ikke om ERROR).
+- **Begrundelse:** Teknisk følgeændring af AC1, ikke et selvstændigt valg. Kan skrives som "jeg
+  valgte A frem for B, begge opfylder acceptkriteriet".
+- **Konsekvens:** Ingen på UX. `ReadinessTone.ERROR` har nu nul producenter og nul assertions i
+  hele repoet; det er den nye test `no branch returns ERROR, whatever the inputs` der holder den
+  tilstand fast.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+### Den stående regel er kun halvt indfriet — med vilje
+
+**Skrevet ned så en senere audit ikke rapporterer det som et overset punkt.** Reglen fra
+2026-08-14 er at dommen skal konstatere stagnation på øvelsesniveau og **ikke** anbefale deload.
+Med forslag A alene er kun farven dæmpet: overskriften "REGRESSING — deload recommended" og
+prosaen "Deload recommended." står uændret, og det samme gør "Consider a deload" i PLATEAU-grenen
+og "a deload should restore it" i volumenblok-grenen. Forslag B (fjern de tre deload-sætninger) og
+C (omskriv overskriften) er **fravalgt for nu af ejeren**, ikke glemt og ikke overset af builderen.
+Testen `regressing outside a volume block warns rather than alarms` asserterer stadig
+`detail.contains("Deload recommended")` netop for at gøre B synlig hvis nogen implementerer den
+uden en beslutning.

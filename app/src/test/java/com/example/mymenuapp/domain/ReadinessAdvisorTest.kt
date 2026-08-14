@@ -89,12 +89,44 @@ class ReadinessAdvisorTest {
     }
 
     @Test
-    fun `regressing outside a volume block is the only ERROR verdict`() {
+    fun `regressing outside a volume block warns rather than alarms`() {
+        // Owner, 2026-08-14: one lift's regression must not fire the app's only red state. The
+        // wording was deliberately left alone, so the deload assertion below now guards against
+        // anyone quietly removing it as well.
         val result = verdict(StagnationStatus.REGRESSING, inHighVolumeBlock = false, oneRMChangeKg = -7f)
 
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
         assertEquals(ReadinessIcon.TREND_DOWN, result.icon)
         assertTrue(result.detail.contains("Deload recommended"))
+    }
+
+    @Test
+    fun `no branch returns ERROR, whatever the inputs`() {
+        // Pins the rule rather than the one branch: ERROR has no producer at all now (see the
+        // KDoc on ReadinessTone). Asserting it only on the else branch would let a red state
+        // reintroduced anywhere else reach a screenshot before it reached a test.
+        val gaps = listOf(
+            FormGapCalculator.NOTABLE_GAP_PERCENT - 1f,  // fatigueContradicted
+            FormGapCalculator.NOTABLE_GAP_PERCENT + 1f   // fatigueCorroborated
+        )
+        StagnationStatus.entries.forEach { status ->
+            StagnationTrigger.entries.forEach { trigger ->
+                listOf(false, true).forEach { inBlock ->
+                    gaps.forEach { gap ->
+                        val result = verdict(
+                            status,
+                            inHighVolumeBlock = inBlock,
+                            fatiguePercent = gap,
+                            trigger = trigger
+                        )
+                        assertFalse(
+                            "ERROR for $status / $trigger / inBlock=$inBlock / gap=$gap",
+                            result.tone == ReadinessTone.ERROR
+                        )
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -133,7 +165,7 @@ class ReadinessAdvisorTest {
             fatiguePercent = 7.4f
         )
 
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
         assertTrue(result.detail.contains("high fatigue"))
         assertTrue("the claim should carry its evidence", result.detail.contains("7.4%"))
     }
@@ -149,7 +181,7 @@ class ReadinessAdvisorTest {
             fatigueReliable = false
         )
 
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
         assertFalse(result.detail.contains("high fatigue"))
         assertFalse(result.headline.contains("form ok"))
         assertTrue(result.detail.contains("Deload recommended"))
@@ -235,7 +267,7 @@ class ReadinessAdvisorTest {
         )
 
         assertTrue(result.headline.startsWith("REGRESSING"))
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
     }
 
     @Test
