@@ -52,9 +52,14 @@ class WorkoutTimerService : Service() {
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
         private const val MUTE_DURATION_MS = 2500L
-        private const val BEEP_VOLUME = 80          // af 100
-        private const val BEEP_DURATION_MS = 250
-        private const val BEEP_RELEASE_MARGIN_MS = 100L
+        // Volumen er en PROCENTDEL af alarm-stream'ens volumen, ikke en absolut størrelse, så
+        // 100 er blot "alt hvad alarm-skyderen tillader". Tre korte bip frem for ét langt:
+        // loftet er telefonens, og gentagelse er det eneste der er tilbage at skrue på.
+        // Hele sekvensen er ~960 ms og ligger dermed inde i duckingens 2500 ms.
+        private const val BEEP_VOLUME = 100
+        private const val BEEP_COUNT = 3
+        private const val BEEP_DURATION_MS = 200
+        private const val BEEP_GAP_MS = 120L
     }
 
     override fun onCreate() {
@@ -114,10 +119,15 @@ class WorkoutTimerService : Service() {
     private fun playBeep() {
         runCatching {
             val tone = ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
             serviceScope.launch {
-                delay(BEEP_DURATION_MS + BEEP_RELEASE_MARGIN_MS)
-                tone.release()
+                try {
+                    repeat(BEEP_COUNT) {
+                        tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
+                        delay(BEEP_DURATION_MS + BEEP_GAP_MS)
+                    }
+                } finally {
+                    tone.release()   // delay() kaster ved cancel og springer ellers release over
+                }
             }
         }.onFailure { Log.w(TAG, "Beep failed", it) }
     }
