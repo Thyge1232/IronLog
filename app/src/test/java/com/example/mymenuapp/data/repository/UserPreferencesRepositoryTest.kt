@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(false, prefs.hasSeenAiDisclaimer)
         assertEquals(180, prefs.restTimerSeconds)    // three minutes
         assertTrue(prefs.isTimerSoundEnabled)        // sound on unless turned off
+        assertFalse(prefs.isTimerBeepEnabled)        // the beep is opt-in, unlike the ducking
         assertTrue(prefs.hiddenMuscleGroups.isEmpty())
     }
 
@@ -79,6 +81,17 @@ class UserPreferencesRepositoryTest {
         repository.setTimerSoundEnabled(false)
 
         assertEquals(false, repository.userPreferencesFlow.first().isTimerSoundEnabled)
+    }
+
+    @Test
+    fun `the beep flag round-trips and leaves the ducking flag alone`() = runTest {
+        // Two adjacent switches on one card, and the names are close enough to swap by
+        // accident: isTimerSoundEnabled is the DUCKING, isTimerBeepEnabled is the sound.
+        repository.setTimerBeepEnabled(true)
+
+        val prefs = repository.userPreferencesFlow.first()
+        assertTrue(prefs.isTimerBeepEnabled)
+        assertTrue(prefs.isTimerSoundEnabled)
     }
 
     @Test

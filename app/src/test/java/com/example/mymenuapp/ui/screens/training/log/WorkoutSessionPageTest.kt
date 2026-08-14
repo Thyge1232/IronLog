@@ -425,9 +425,17 @@ class WorkoutSessionPageTest {
             assertEquals(1, sets().size)
         }
 
+    /** Stands in for the snackbar: each delete hands its own undo payload to the screen. */
+    private fun collectSetDeletes(): List<SetUndoPayload> {
+        val received = mutableListOf<SetUndoPayload>()
+        collectors.launch { viewModel.setDeletedEvent.collect { received += it } }
+        return received
+    }
+
     @Test
     fun `a set can be deleted and put back`() {
         observePages()
+        val deletes = collectSetDeletes()
         givenPageWithOneOpenSet()
         viewModel.preloadDates(setOf(day))
         settle()
@@ -436,7 +444,7 @@ class WorkoutSessionPageTest {
         settle()
         assertTrue("the row must leave the screen at once", sets().isEmpty())
 
-        viewModel.undoSetDelete()
+        viewModel.undoSetDelete(deletes.single())
         settle()
 
         coVerify { loggingRepository.restoreSet(match { it.id == 1000L }) }
@@ -444,16 +452,39 @@ class WorkoutSessionPageTest {
     }
 
     @Test
-    fun `undo with nothing deleted is a no-op`() {
+    fun `each snackbar undoes its own set, not whichever was deleted last`() {
+        // The payload used to be one field on the ViewModel, so deleting a second set while the
+        // first snackbar was still up made that snackbar's Undo restore the SECOND set — and left
+        // the second snackbar's Undo doing nothing at all.
         observePages()
-        givenPageWithOneOpenSet()
+        val deletes = collectSetDeletes()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1),
+                            testSet(id = 1001L, setNumber = 2)
+                        )
+                    )
+                )
+            )
+        )
         viewModel.preloadDates(setOf(day))
         settle()
 
-        viewModel.undoSetDelete()
+        viewModel.deleteSetWithUndo(setId = 1000L, date = day)
+        settle()
+        viewModel.deleteSetWithUndo(setId = 1001L, date = day)
+        settle()
+        assertEquals("both deletes must reach the screen", 2, deletes.size)
+
+        viewModel.undoSetDelete(deletes.first())
         settle()
 
-        coVerify(exactly = 0) { loggingRepository.restoreSet(any()) }
+        coVerify { loggingRepository.restoreSet(match { it.id == 1000L }) }
+        coVerify(exactly = 0) { loggingRepository.restoreSet(match { it.id == 1001L }) }
     }
 
     // ═══════════════════════════════════════════════════════════════════════

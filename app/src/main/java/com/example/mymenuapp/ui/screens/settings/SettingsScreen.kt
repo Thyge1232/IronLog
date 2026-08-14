@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeUp
@@ -148,6 +149,19 @@ fun SettingsScreen(
                         // navn. De to pickere løses af rækkeklikket; det kan denne ikke.
                         modifier = Modifier.semantics {
                             contentDescription = "Duck music when rest ends"
+                        }
+                    )
+                }
+                // Ikke klikbar i hele bredden, af samme grund som rækken ovenfor (S3).
+                IronLogSettingRow(
+                    icon = Icons.Default.NotificationsActive,
+                    label = "Beep when rest ends"
+                ) {
+                    Switch(
+                        checked = state.isTimerBeepEnabled,
+                        onCheckedChange = viewModel::setTimerBeepEnabled,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Beep when rest ends"
                         }
                     )
                 }

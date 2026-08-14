@@ -4,14 +4,16 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
@@ -34,8 +36,14 @@ class TimerManager @Inject constructor(
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
     val deadline: Long get() = deadlineElapsedMs.get()
-    private val _onTimerFinished = Channel<Unit>(Channel.BUFFERED)
-    val onTimerFinished = _onTimerFinished.receiveAsFlow()
+    // SharedFlow, not a Channel: receiveAsFlow() is fan-out, so with both the service (audio
+    // ducking) and the log screen (haptic) collecting, each finished timer reached only one of
+    // them. replay stays 0 — a replayed event would re-buzz on every recomposition.
+    private val _onTimerFinished = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val onTimerFinished: SharedFlow<Unit> = _onTimerFinished.asSharedFlow()
 
     private val _screenMounted = MutableStateFlow(false)
     private val _activityVisible = MutableStateFlow(false)
@@ -83,7 +91,7 @@ class TimerManager @Inject constructor(
             _timerState.value = _timerState.value.copy(secondsRemaining = remaining)
         } else {
             stopTimer()
-            _onTimerFinished.trySend(Unit)
+            _onTimerFinished.tryEmit(Unit)
         }
     }
 

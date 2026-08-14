@@ -8,8 +8,9 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -136,13 +137,43 @@ class TimerManagerTest {
     fun `finishing the timer emits the finished signal exactly once`() = runTest {
         val time = FakeTimeSource()
         val manager = timerManager(time)
+        // onTimerFinished has no replay, so the collector has to be subscribed before the tick
+        // that fires it. Counting also pins "exactly once", which first() could never see.
+        val received = mutableListOf<Unit>()
+        val collector = CoroutineScope(testDispatcher).launch {
+            manager.onTimerFinished.collect { received += it }
+        }
         manager.startTimer(5)
 
         time.elapsed = 5_000L
         manager.tick()
         manager.tick() // a second tick after finishing must not re-fire
 
-        assertEquals(Unit, manager.onTimerFinished.first())
+        assertEquals(1, received.size)
+        collector.cancel()
+    }
+
+    @Test
+    fun `every collector sees the finished signal, not just the first to subscribe`() = runTest {
+        // The service ducks the music and the log screen buzzes; a Channel delivered to one of
+        // them and picked which at random.
+        val time = FakeTimeSource()
+        val manager = timerManager(time)
+        val scope = CoroutineScope(testDispatcher)
+        val service = mutableListOf<Unit>()
+        val screen = mutableListOf<Unit>()
+        val jobs = listOf(
+            scope.launch { manager.onTimerFinished.collect { service += it } },
+            scope.launch { manager.onTimerFinished.collect { screen += it } }
+        )
+        manager.startTimer(5)
+
+        time.elapsed = 5_000L
+        manager.tick()
+
+        assertEquals(1, service.size)
+        assertEquals(1, screen.size)
+        jobs.forEach { it.cancel() }
     }
 
     @Test

@@ -27,6 +27,7 @@ import javax.inject.Named
 data class SettingsUiState(
     val restTimerSeconds: Int = 180,
     val isTimerSoundEnabled: Boolean = true,
+    val isTimerBeepEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /**
      * When the last JSON backup succeeded, or null for never.
@@ -50,6 +51,7 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             restTimerSeconds = prefs.restTimerSeconds,
             isTimerSoundEnabled = prefs.isTimerSoundEnabled,
+            isTimerBeepEnabled = prefs.isTimerBeepEnabled,
             themeMode = prefs.themeMode,
             lastBackupAt = lastBackup
         )
@@ -70,5 +72,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setTimerSoundEnabled(enabled: Boolean) = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setTimerSoundEnabled(enabled) }
+    }
+
+    fun setTimerBeepEnabled(enabled: Boolean) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setTimerBeepEnabled(enabled) }
     }
 }

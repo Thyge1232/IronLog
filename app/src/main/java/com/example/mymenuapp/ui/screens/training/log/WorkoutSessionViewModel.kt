@@ -63,6 +63,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -79,6 +80,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -125,7 +127,8 @@ data class ExerciseWithSets(
     val targetDisplay: String? = null
 )
 
-private data class SetUndoPayload(
+/** Travels with the snackbar that offers to undo it, so two quick deletes cannot cross wires. */
+data class SetUndoPayload(
     val date: LocalDate,
     val deletedSet: SetInput,
     val originalOrder: List<Long>
@@ -381,20 +384,20 @@ class WorkoutSessionViewModel @Inject constructor(
      */
     private val caches: PageSupportCaches get() = pageLoader.caches
 
-    private val _scrollToTop = MutableSharedFlow<Unit>()
+    // These three are one-shot, single-consumer snackbar events, so they are Channels rather
+    // than SharedFlows: their collector suspends for the length of the snackbar, and a
+    // SharedFlow(extraBufferCapacity = 1) silently dropped every event raised in that window —
+    // including "work was NOT saved", the one that must never be lost.
+    private val _notesSaved = Channel<String>(Channel.BUFFERED)
+    val notesSaved: Flow<String> = _notesSaved.receiveAsFlow()
 
-    private val _notesSaved = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _dbSyncError = Channel<String>(Channel.BUFFERED)
+    val dbSyncError: Flow<String> = _dbSyncError.receiveAsFlow()
 
-    private val _dbSyncError = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val dbSyncError: SharedFlow<String> = _dbSyncError.asSharedFlow()
+    private val _setDeletedEvent = Channel<SetUndoPayload>(Channel.BUFFERED)
+    val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
-    private var pendingSetUndo: SetUndoPayload? = null
-    private val _setDeletedEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val setDeletedEvent: SharedFlow<Unit> = _setDeletedEvent.asSharedFlow()
-
-    val notesSaved: SharedFlow<String> = _notesSaved.asSharedFlow()
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
-    private val _muscleVolumeTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _isBottomNavVisible = MutableStateFlow(true)
     val isBottomNavVisible: StateFlow<Boolean> = _isBottomNavVisible.asStateFlow()
     private val loadGenerations = ConcurrentHashMap<LocalDate, AtomicLong>()
@@ -406,7 +409,6 @@ class WorkoutSessionViewModel @Inject constructor(
     val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
     private val _reactiveToday = MutableStateFlow(LocalDate.now())
     val reactiveToday: StateFlow<LocalDate> = _reactiveToday.asStateFlow()
-    private val _weekSessionsRefresh = MutableStateFlow(0)
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> {
         return withContext(ioDispatcher) {
@@ -444,13 +446,13 @@ class WorkoutSessionViewModel @Inject constructor(
                 } else {
                     "Note saved${name?.let { " to $it" } ?: ""}"
                 }
-                _notesSaved.tryEmit(msg)
+                _notesSaved.trySend(msg)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to persist exercise notes", e)
                 // B4. Success emits "Note saved"; failure used to emit nothing at all, so a lost
                 // note was indistinguishable from a note the lifter forgot to confirm. They had
                 // typed it, closed the sheet, and it was gone.
-                _dbSyncError.tryEmit("Note not saved — try again")
+                _dbSyncError.trySend("Note not saved — try again")
                 invalidateCache(date)
             }
         }
@@ -632,10 +634,6 @@ class WorkoutSessionViewModel @Inject constructor(
         _state.update { it.copy(isEditingCompletedSession = enabled) }
     }
 
-    fun requestScrollToTop() {
-        viewModelScope.launch { _scrollToTop.emit(Unit) }
-    }
-
     fun startRestTimer(seconds: Int) {
         _state.update { it.copy(restTimerDuration = seconds) }
         // Picking a preset in the timer bar sets the default too — that is what the bar has
@@ -669,7 +667,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         Log.e(TAG, "DB action failed, triggering rollback", e)
-                        _dbSyncError.tryEmit("Failed to save changes")
+                        _dbSyncError.trySend("Failed to save changes")
                         withContext(mainDispatcher) {
                             _state.value.pageCache.keys.toList().forEach { date ->
                                 invalidateCache(date)
@@ -1034,6 +1032,9 @@ class WorkoutSessionViewModel @Inject constructor(
         super.onCleared()
         toggleDbChannel.close()
         _reorderChannel.close()
+        _notesSaved.close()
+        _dbSyncError.close()
+        _setDeletedEvent.close()
     }
 
     fun toggleMuscleVisibility(muscle: MuscleGroup) {
@@ -1079,7 +1080,6 @@ class WorkoutSessionViewModel @Inject constructor(
             viewModelScope.launch {
                 val weekDays = (0..6).map { newWeek.plusDays(it.toLong()) }
                 preloadDates(weekDays.toSet())
-                _muscleVolumeTrigger.tryEmit(Unit)
             }
         }
     }
@@ -1101,9 +1101,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 // B4, and this one has already happened. CLAUDE.md rule 21: "Save All appeared to
                 // work and did not — the values were still the old ones when the sheet was
                 // reopened much later." A silent catch is exactly how that presents.
-                _dbSyncError.tryEmit("Targets not saved — reopen and try again")
+                _dbSyncError.trySend("Targets not saved — reopen and try again")
             }
-            _muscleVolumeTrigger.tryEmit(Unit)
         }
     }
 
@@ -1440,7 +1439,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 val liveId = deferred?.await() ?: setId
                 if (liveId > 0) {
                     loggingRepository.updateSetAtomically(liveId, weight, reps, rpe)
-                    _muscleVolumeTrigger.tryEmit(Unit)
                 } else {
                     val newDeferred = CompletableDeferred<Long>()
                     if (resolvedBackoffIds.putIfAbsent(
@@ -1451,7 +1449,6 @@ class WorkoutSessionViewModel @Inject constructor(
                         val resolvedId = existing?.await() ?: setId
                         if (resolvedId > 0) {
                             loggingRepository.updateSetAtomically(resolvedId, weight, reps, rpe)
-                            _muscleVolumeTrigger.tryEmit(Unit)
                         }
                     } else {
                         try {
@@ -1498,7 +1495,6 @@ class WorkoutSessionViewModel @Inject constructor(
                                     )
                                 )
                             }
-                            _muscleVolumeTrigger.tryEmit(Unit)
                         } catch (e: Exception) {
                             newDeferred.completeExceptionally(e)
                             resolvedBackoffIds.remove(BackoffKey(date, setId))
@@ -1670,7 +1666,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     if (_state.value.pageCache.size > 25 || caches.parsedStrategyCount() > 100) {
                         viewModelScope.launch(defaultDispatcher) { pruneSupportCaches() }
                     }
-                    _muscleVolumeTrigger.tryEmit(Unit)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1864,7 +1859,6 @@ class WorkoutSessionViewModel @Inject constructor(
                         }
                     }
                 }
-                _muscleVolumeTrigger.tryEmit(Unit)
             } catch (e: Exception) {
                 Log.e(TAG, "addExercisesToWorkout batch persistence failed", e)
                 _state.update { current ->
@@ -2009,8 +2003,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 if (!survivedInState) {
                     loggingRepository.deleteSet(realId)
                     Log.w(TAG, "Zombie Guard: Deleted orphaned realId $realId")
-                } else {
-                    _muscleVolumeTrigger.tryEmit(Unit)
                 }
             } catch (e: CancellationException) {
                 insertDeferred.completeExceptionally(e); resolvedBackoffIds.remove(
@@ -2120,18 +2112,19 @@ class WorkoutSessionViewModel @Inject constructor(
         val page = _state.value.pageCache[date] ?: return
         val ex = page.exercises.find { it.sets.any { s -> s.id == setId } } ?: return
         val deleted = ex.sets.find { it.id == setId } ?: return
-        pendingSetUndo = SetUndoPayload(
+        val payload = SetUndoPayload(
             date,
             deleted,
             ex.sets.sortedBy { it.setNumber }.map { it.id }
         )
         onDeleteSet(setId, date)
-        _setDeletedEvent.tryEmit(Unit)
+        _setDeletedEvent.trySend(payload)
     }
 
-    fun undoSetDelete() {
-        val payload = pendingSetUndo ?: return
-        pendingSetUndo = null
+    // Takes the payload from its own snackbar rather than reading one shared field: with the
+    // field, deleting a second set while the first snackbar was still up made that snackbar's
+    // Undo restore the SECOND set, and left the second snackbar's Undo doing nothing.
+    fun undoSetDelete(payload: SetUndoPayload) {
         viewModelScope.launch {
             try {
                 withContext(ioDispatcher) {
@@ -2147,10 +2140,10 @@ class WorkoutSessionViewModel @Inject constructor(
                 Log.e(TAG, "Set undo failed", e)
                 // The worst of the five delete paths to leave silent. The lifter pressed UNDO,
                 // which is a promise; the reload that follows shows the set still gone, which
-                // looks exactly like the button not registering. There is no second undo — the
-                // payload was consumed at the top of this function — so without this line the set
-                // is gone for good and nothing ever said so.
-                _dbSyncError.tryEmit("Undo failed — the set is still deleted")
+                // looks exactly like the button not registering. The snackbar is gone by now, so
+                // there is no second undo — without this line the set is gone for good and
+                // nothing ever said so.
+                _dbSyncError.trySend("Undo failed — the set is still deleted")
                 invalidateCache(payload.date)
             }
         }
@@ -2261,14 +2254,13 @@ class WorkoutSessionViewModel @Inject constructor(
                         pendingBackoffDeletes.add(key)
                     }
 
-                    _muscleVolumeTrigger.tryEmit(Unit)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error deleting set from DB, rolling back", e)
                     // invalidateCache alone does put the row back on screen, which is why this was
                     // filed as "weaker feedback, not silence". But a row reappearing on its own is
                     // indistinguishable from a mis-tap, and the lifter's next move is to delete it
                     // again — into the same failure. Say which of the two happened.
-                    _dbSyncError.tryEmit("Set not deleted — try again")
+                    _dbSyncError.trySend("Set not deleted — try again")
                     invalidateCache(date)
                 }
             }
@@ -2658,7 +2650,6 @@ class WorkoutSessionViewModel @Inject constructor(
                         if (!mutation.exercises.flatMap { it.sets }
                                 .any { it.isCompleted }) shouldStopTimer = true
                     }
-                    _muscleVolumeTrigger.tryEmit(Unit)
                     backoffsToPersist = mutation.backoffsToPersist
                     backoffsToRemove = mutation.backoffsToRemove
                     exerciseId = backoffsToPersist.firstOrNull()?.plannedExerciseId ?: 0L
@@ -2846,7 +2837,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 )
             }
 
-            _muscleVolumeTrigger.tryEmit(Unit)
             try {
                 loggingRepository.deleteWorkoutCascade(workoutId)
             } catch (e: Exception) {
@@ -2855,11 +2845,10 @@ class WorkoutSessionViewModel @Inject constructor(
                 // session back on screen with nothing to explain it. That reads as the app having
                 // resurrected a workout by itself, which is a far more alarming thing to see than
                 // "it did not delete".
-                _dbSyncError.tryEmit("Session not deleted — try again")
+                _dbSyncError.trySend("Session not deleted — try again")
                 invalidateCache(date)
             } finally {
                 _state.update { it.copy(isDeletingWorkout = false) }
-                _weekSessionsRefresh.update { it + 1 }   // #9 undo-paritet
             }
         }
     }
@@ -2929,7 +2918,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     )
                 }
                 caches.putTemplate(newTemplateId, newTemplate)
-                _muscleVolumeTrigger.tryEmit(Unit)
             } catch (e: Exception) {
                 Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
                 invalidateCache(date); _state.update { it.copy(errorMessage = "Swap failed: ${e.localizedMessage}") }
@@ -2950,7 +2938,6 @@ class WorkoutSessionViewModel @Inject constructor(
             try {
                 loggingRepository.deleteExercise(plannedExerciseId)
                 invalidateCache(date)
-                _muscleVolumeTrigger.tryEmit(Unit)
             } catch (e: CancellationException) {
                 throw e  // ✅ Undo annullerede — stop uden fejl
             } catch (e: Exception) {
@@ -2959,7 +2946,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 // on failure the screen kept the row hidden and the undo snackbar up while the
                 // exercise was still in the database. The state and the data disagreed until the
                 // next page load happened to correct it.
-                _dbSyncError.tryEmit("Exercise not deleted — try again")
+                _dbSyncError.trySend("Exercise not deleted — try again")
                 _state.update {
                     it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
                 }
@@ -2979,14 +2966,13 @@ class WorkoutSessionViewModel @Inject constructor(
                     it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
                 }
                 invalidateCache(date)
-                _muscleVolumeTrigger.tryEmit(Unit)
             } catch (e: Exception) {
                 Log.e("IronLog", "Error restoring exercise", e)
                 // Same shape as undoSetDelete, and the same promise broken. The state clear also
                 // sits inside the try, so a failed restore left the undo snackbar on screen
                 // offering a second press that would do nothing — the exercise is soft-deleted and
                 // stays that way. Clear the offer, say what happened, reload from the truth.
-                _dbSyncError.tryEmit("Undo failed — the exercise is still deleted")
+                _dbSyncError.trySend("Undo failed — the exercise is still deleted")
                 _state.update {
                     it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
                 }
@@ -3287,10 +3273,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     sessionStartedAt = summary.sessionStartedAt
                 )
 
-                // ✅ FIX: Erstattet udefineret '_weekSessionsRefresh' med ViewModel'ens etablerede trigger
-                _muscleVolumeTrigger.tryEmit(Unit)
-
-                // ✅ FIX: Rettede syntaxfejlen ">w(0)"
                 context.startService(
                     Intent(context, WorkoutTimerService::class.java).apply {
                         action = "ACTION_SKIP"
