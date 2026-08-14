@@ -29,6 +29,8 @@ import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
+import com.example.mymenuapp.domain.WellnessReading
+import com.example.mymenuapp.domain.WellnessSignal
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
@@ -308,6 +310,12 @@ class AnalyticsViewModel @Inject constructor(
     private val _muscleTargets = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _activeBlockType = MutableStateFlow<BlockType?>(null)
 
+    /**
+     * The verdict's copy of what the readiness card plots. Not in `_kpiData`: nothing on screen
+     * shows it, and the two flags exist only to reach [ReadinessAdvisor].
+     */
+    private val _wellness = MutableStateFlow(WellnessReading())
+
     /** Enough history to see the current rotation and the one before it, with room to spare. */
     private val rotationLookbackDays = 90L
 
@@ -543,20 +551,25 @@ class AnalyticsViewModel @Inject constructor(
      * how hard a session felt are properties of the day, not of whichever lift is picked at the
      * top — which is why this card belongs under the whole-body heading and not with the
      * per-lift charts.
+     *
+     * Feeds the verdict as well as the chart, from the SAME fetch. A second query would let the
+     * graph and the verdict disagree about the sessions they are both describing.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupReadinessFlow() {
         _selectedPeriod.flatMapLatest { period ->
             val start = windowStart(period)
-            analyticsRepository.getSessionReadiness(start, LocalDate.now())
+            val today = LocalDate.now()
+            analyticsRepository.getSessionReadiness(start, today)
                 .map { sessions ->
                     ReadinessTrendCalculator.compute(
                         sessions = sessions,
                         startDate = start,
                         periodWeeks = period.weeks
-                    )
+                    ) to WellnessSignal.compute(sessions, today)
                 }
-        }.flowOn(defaultDispatcher).onEach { trend ->
+        }.flowOn(defaultDispatcher).onEach { (trend, wellness) ->
+            _wellness.value = wellness
             if (trend.hasData) {
                 // Emitted in a fixed order, and the screen builds its line list from the same
                 // channel flags — so a lifter who logs stress but skips sleep cannot end up
@@ -908,22 +921,30 @@ class AnalyticsViewModel @Inject constructor(
             .map { it.fatiguePercent to it.formGapReliable }
             .distinctUntilChanged()
 
-        combine(_selectedPeriod, _selectedExercise, fatigueSignal) { period, exId, fatigue ->
-            Triple(period, exId, fatigue)
-        }.flatMapLatest { (period, exId, fatigue) ->
+        // Wellness lands the same way and for the same reason: the readiness flow finishes
+        // independently, so the first pass would otherwise judge before the answers arrived.
+        combine(
+            _selectedPeriod, _selectedExercise, fatigueSignal, _wellness
+        ) { period, exId, fatigue, wellness ->
+            InsightInputs(period, exId, fatigue.first, fatigue.second, wellness)
+        }.flatMapLatest { inputs ->
             flow {
-                loadInsights(period, exId, fatigue.first, fatigue.second)
+                loadInsights(inputs)
                 emit(Unit)
             }
         }.launchIn(viewModelScope)
     }
 
-    private suspend fun loadInsights(
-        period: ChartPeriod,
-        exerciseId: Long?,
-        fatiguePercent: Float,
-        fatigueReliable: Boolean
-    ) {
+    private data class InsightInputs(
+        val period: ChartPeriod,
+        val exerciseId: Long?,
+        val fatiguePercent: Float,
+        val fatigueReliable: Boolean,
+        val wellness: WellnessReading
+    )
+
+    private suspend fun loadInsights(inputs: InsightInputs) {
+        val (period, exerciseId, fatiguePercent, fatigueReliable, wellness) = inputs
         try {
             withContext(ioDispatcher) {
                 // A deload block is a planned volume drop. Without telling the repository, the
@@ -991,7 +1012,9 @@ class AnalyticsViewModel @Inject constructor(
                     weeks = period.weeks,
                     fatiguePercent = fatiguePercent,
                     fatigueReliable = fatigueReliable,
-                    trigger = reading?.trigger ?: StagnationTrigger.NONE
+                    trigger = reading?.trigger ?: StagnationTrigger.NONE,
+                    wellnessElevated = wellness.elevated,
+                    wellnessReliable = wellness.reliable
                 )
                 _kpiData.update { current ->
                     current.copy(
@@ -1037,7 +1060,9 @@ class AnalyticsViewModel @Inject constructor(
         weeks: Int,
         fatiguePercent: Float,
         fatigueReliable: Boolean,
-        trigger: StagnationTrigger
+        trigger: StagnationTrigger,
+        wellnessElevated: Boolean,
+        wellnessReliable: Boolean
     ): ReadinessVerdict = ReadinessAdvisor.verdictFor(
         stagnation = stagnation,
         volumeChange = volumeChange,
@@ -1047,7 +1072,9 @@ class AnalyticsViewModel @Inject constructor(
         weeks = weeks,
         fatiguePercent = fatiguePercent,
         fatigueReliable = fatigueReliable,
-        trigger = trigger
+        trigger = trigger,
+        wellnessElevated = wellnessElevated,
+        wellnessReliable = wellnessReliable
     )
 
     fun onEvent(event: AnalyticsEvent) {

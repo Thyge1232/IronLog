@@ -616,3 +616,51 @@ uden en beslutning.
   acceptkriteriet". Ingen af dem ændrer hvad appen fortæller brugeren.
 - **Konsekvens:** Ingen på UX.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## [2026-08-14] - Ejerbeslutning for skærm: `analytics` (#PR-03, tekniske valg)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr03.md`
+- **Konflikt/Tvetydighed:** Handoffen afgør D1-D4 (hvad signalet siger, tærskel, virkning, gate),
+  men ikke fem tekniske detaljer: hvordan normaliseringen deles, hvor wellness-tilstanden bor i
+  ViewModel'en, hvad `today`-parameteren laver, hvor de nye parametre placeres i signaturen, og
+  hvad nævneren i pålidelighedsgaten er.
+- **Autonom Beslutning:**
+  - **Normaliseringen delt som to funktioner, ikke som en `internal` konstant.**
+    `ReadinessTrendCalculator.stressOnScale()` og `.sleepDebtOnScale()` er `internal`;
+    `FIVE_POINT_TO_TEN` forbliver `private`. `WellnessSignal` kalder dem, og
+    `ReadinessTrendCalculator.compute` er skrevet om til at kalde sine egne.
+  - **`_wellness` er en privat `MutableStateFlow<WellnessReading>` på ViewModel'en**, ikke et felt
+    på `_kpiData`. Intet på skærmen viser de to flag; de findes kun for at nå `verdictFor`.
+  - **`today` filtrerer sessioner der ligger efter dagen i dag fra**, før de seneste 8 tages. Uden
+    en anvendelse ville parameteren fra AC1's signatur være død.
+  - **De to nye parametre står EFTER `trigger`**, ikke ved siden af `fatigueReliable` som
+    handoffens uddrag antyder. `ReadinessAdvisorTest`s hjælper kalder `verdictFor` POSITIONELT;
+    en indsættelse i midten ville have byttet om på `trigger` og en boolean uden en compilerfejl.
+  - **Gatens nævner er de sessioner der faktisk blev givet, ikke et fast 8** — samme form som
+    `FormGapCalculator`s compliance.
+- **Fravalgte alternativer:**
+  - **Gøre `FIVE_POINT_TO_TEN` `internal` og gentage `× 2` / `(6 − v) × 2` i `WellnessSignal`.**
+    Fravalgt: det deler tallet, ikke omregningen, og `(6 − v)`-flippet ville stadig stå to steder.
+    Det er præcis regel 14's fejlform.
+  - **Wellness i `AnalyticsKpiData`.** Fravalgt: et nyt felt på en tilstand skærmen læser, for data
+    ingen komponent viser.
+  - **Tælle mod alle gennemførte sessioner i vinduet** frem for mod dem der bærer et svar.
+    Fravalgt: det kræver en ny forespørgsel, og `getSessionReadinessInRange`s WHERE-klausul afgør
+    hvad readiness-GRAFEN plotter — den må ikke udvides (jf. PR-07's plan).
+- **Begrundelse:** Alle fem kan skrives som "jeg valgte A frem for B, begge opfylder
+  acceptkriteriet". Ingen af dem ændrer hvad appen fortæller brugeren.
+- **Rettet af ejeren før merge:** den første version af gaten var **inert**.
+  `AnalyticsDao.getSessionReadinessInRange` (`:642-644`) filtrerer allerede rækker uden ét eneste
+  svar fra, så de sessioner `WellnessSignal` ser, bærer per definition et svar — andelen er altid
+  100 %, og gaten bestod dermed på én besvaret session. Én dårlig aften i en tom periode kunne
+  alene blokere `fatigueContradicted` og skifte dommen. **Gaten kræver nu BEGGE dele:** mindst
+  50 % af de trailende sessioner (D4's ordlyd, uændret) OG mindst
+  `MIN_ANSWERED_SESSIONS = 4` besvarede sessioner i vinduet. Fire er 50 % af de otte trailende, så
+  de to betingelser falder sammen ved den nuværende vinduesstørrelse; procenten bliver stående
+  fordi den er det D4 faktisk siger, og den begynder at bide igen hvis vinduet ændres. Begrundelsen
+  står i KDoc'en på konstanten, ikke kun her — ellers ser procentgaten overflødig ud for den næste
+  læser og bliver ryddet væk.
+- **Konsekvens:** Dommen kan ikke længere skifte på ét enkelt besvaret spørgeskema. Prisen er at
+  wellness intet siger i en periode med under fire besvarede sessioner — hvilket er den rigtige
+  retning: fravær af bevis er ikke bevis på friskhed, og det er heller ikke bevis på fatigue.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
