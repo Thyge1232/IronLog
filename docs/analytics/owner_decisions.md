@@ -446,3 +446,39 @@ det er:
 `enabled_accessibility_services` slettet, men det kunne ikke verificeres bagefter. Skal tjekkes
 ved næste tilslutning — det samme gælder systemets nattilstand, som blev slået til under auditten
 og sat tilbage to gange.
+
+---
+
+## [2026-08-14 21:40] - Ejerbeslutning for skærm: `analytics` (#PR-09)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr09.md`
+- **Konflikt/Tvetydighed:** Handoffen navngav ÉN test der skulle omdøbes og flyttes til `WARN`.
+  Fire tests asserterede i praksis `ReadinessTone.ERROR`, alle fire på den samme `else`-gren:
+  den navngivne, plus `a corroborated gap keeps the deload recommendation and quotes the number`,
+  `an unreliable gap neither claims fatigue nor rules it out` og
+  `a strength-driven regression is still a regression`. AC4 kræver grøn testkørsel, så de tre
+  kunne ikke blive stående.
+- **Autonom Beslutning:** De tre er rettet `ERROR` → `WARN` og intet andet — navne, kommentarer og
+  alle øvrige assertions (herunder "high fatigue", "Deload recommended", overskriftstjek) er
+  urørte. Kun den ene navngivne test er omdøbt.
+- **Fravalgte alternativer:** at slette de tre (de dækker fatigue-kanalen og trigger-ordlyden, ikke
+  tonen); at omdøbe dem også (kun én af dem bar en påstand beslutningen ophæver — de tre andres
+  navne handler ikke om ERROR).
+- **Begrundelse:** Teknisk følgeændring af AC1, ikke et selvstændigt valg. Kan skrives som "jeg
+  valgte A frem for B, begge opfylder acceptkriteriet".
+- **Konsekvens:** Ingen på UX. `ReadinessTone.ERROR` har nu nul producenter og nul assertions i
+  hele repoet; det er den nye test `no branch returns ERROR, whatever the inputs` der holder den
+  tilstand fast.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+### Den stående regel er kun halvt indfriet — med vilje
+
+**Skrevet ned så en senere audit ikke rapporterer det som et overset punkt.** Reglen fra
+2026-08-14 er at dommen skal konstatere stagnation på øvelsesniveau og **ikke** anbefale deload.
+Med forslag A alene er kun farven dæmpet: overskriften "REGRESSING — deload recommended" og
+prosaen "Deload recommended." står uændret, og det samme gør "Consider a deload" i PLATEAU-grenen
+og "a deload should restore it" i volumenblok-grenen. Forslag B (fjern de tre deload-sætninger) og
+C (omskriv overskriften) er **fravalgt for nu af ejeren**, ikke glemt og ikke overset af builderen.
+Testen `regressing outside a volume block warns rather than alarms` asserterer stadig
+`detail.contains("Deload recommended")` netop for at gøre B synlig hvis nogen implementerer den
+uden en beslutning.

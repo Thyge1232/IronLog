@@ -974,3 +974,51 @@ forklaret nogen steder på skærmen. Kandidat til næste runde.
   0 FATAL.
 - **Evidens:** `docs/analytics/screenshots/analytics-body-4w-01-top-efter.png` (genoptaget)
 - **Resterende risiko:** ingen ny. Regel 17 i praksis — kortet blev rettet da det stod på skærmen.
+
+---
+
+## [2026-08-14 21:40] - Implementering: `analytics` (#PR-09)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr09.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** REGRESSING uden for en volumenblok fyrede appens eneste røde tilstand på ét løfts
+  trend. Ejerbeslutning 2026-08-14: forslag A alene — tonen dæmpes, ordlyden bliver stående.
+- **Tilvalgt løsning:**
+  - `ReadinessAdvisor.kt` REGRESSING-`else`: `ReadinessTone.ERROR` → `WARN`, med en to-linjers
+    kommentar over grenen om hvorfor, og at B og C er fravalgt.
+  - KDoc på `enum class ReadinessTone`: `ERROR` har ingen producent, beholdes fordi skalaen den var
+    reserveret til (dom på tværs af løft) ikke findes endnu — `detectStagnation` er per-øvelse,
+    intet aggregerer (PR-04) — dokumenteret undtagelse på samme fod som `getActualPR`.
+  - Testen `regressing outside a volume block is the only ERROR verdict` omdøbt til
+    `regressing outside a volume block warns rather than alarms` og asserterer `WARN`.
+    `TREND_DOWN` og `detail.contains("Deload recommended")` beholdt — den sidste er nu vagten mod
+    at nogen implementerer B i smug.
+  - Ny test `no branch returns ERROR, whatever the inputs`: alle `StagnationStatus.entries` ×
+    `StagnationTrigger.entries` × `inHighVolumeBlock` × `NOTABLE_GAP_PERCENT ∓ 1f`, så både
+    `fatigueCorroborated` og `fatigueContradicted` rammes.
+- **Fravalgte alternativer:** forslag B (fjern deload-sætningerne) og C (omskriv overskriften) —
+  udtrykkeligt fravalgt af ejeren. Ingen streng er rørt. At slette `ERROR` fra enummet: fravalgt,
+  AC2 kræver det modsatte.
+- **Ikke i handoffen, men nødvendigt:** tre yderligere tests asserterede `ERROR` på samme gren
+  (`a corroborated gap keeps the deload recommendation and quotes the number`, `an unreliable gap
+  neither claims fatigue nor rules it out`, `a strength-driven regression is still a regression`).
+  Handoffen navngav kun én. De tre er rettet til `WARN` og intet andet — se `owner_decisions.md`.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/ReadinessAdvisor.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/ReadinessAdvisorTest.kt`
+  - `docs/baseline.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  3m 28s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 41s`. Kørt én ad gangen.
+  **708 tests, 0 failures, 0 errors, 0 skipped**, talt i `app/build/test-results/testDebugUnitTest/`
+  (47 filer). Baseline 707 på `ux/fase-1` + den ene nye test. Tegnbudgetterne (35/115) er stadig
+  grønne, som forventet når ingen streng er rørt.
+- **Evidens:** ingen. Ingen enhed rørt, intet screenshot taget. Tonen er en farve på skærmen og er
+  **ikke** verificeret visuelt — `WARN` → `SignalRole.WARNING` er læst i `Theme.kt:781-785`, ikke
+  set.
+- **Resterende risiko:** den stående regel er kun halvt indfriet. "REGRESSING — deload recommended"
+  og "Deload recommended." står stadig på skærmen; kun farven er dæmpet. Det er ejerens valg, ikke
+  et overset punkt — se `owner_decisions.md`.
+- **Opfølgning:** REVIEW på et efter-screenshot af Coach's Corner i REGRESSING-tilstand, når nogen
+  alligevel har enheden fremme. Ikke blokerende.

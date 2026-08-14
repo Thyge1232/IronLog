@@ -4,6 +4,16 @@ import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import java.util.Locale
 
+/**
+ * ERROR has no producer. The REGRESSING `else` branch below was the only one, and the owner
+ * dropped it to WARN on 2026-08-14: one lift's regression must not fire the app's only red state.
+ *
+ * **It is kept anyway**, against this repo's habit of deleting dead code with the thing it
+ * belonged to, because the scale it was reserved for does not exist yet — a verdict across lifts.
+ * `detectStagnation` is per-exercise and nothing aggregates (open finding PR-04). Documented
+ * exception on the same footing as [com.example.mymenuapp.data.repository.AnalyticsRepository]'s
+ * `getActualPR`; if you are here to remove an unused constant, that is the reason not to.
+ */
 enum class ReadinessTone { ERROR, WARN, GOOD, NEUTRAL }
 enum class ReadinessIcon { TREND_UP, TREND_DOWN, TREND_FLAT, SPEED }
 
@@ -159,8 +169,10 @@ object ReadinessAdvisor {
                     "REGRESSING — transient dip",
                     "1RM trend $kg over ${weeks}w${fatiguePhrase}. Transient dip — a deload should restore it."
                 )
+                // WARN, not ERROR: one lift's trend must not fire the app's only red state
+                // (owner, 2026-08-14). The deload wording stays — proposals B and C were rejected.
                 else -> ReadinessVerdict(
-                    ReadinessTone.ERROR, ReadinessIcon.TREND_DOWN,
+                    ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
                     "REGRESSING — deload recommended",
                     "1RM trend $kg over ${weeks}w${fatiguePhrase}. Deload recommended."
                 )
