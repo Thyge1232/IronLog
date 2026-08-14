@@ -1,192 +1,263 @@
-<!-- version: 5 -->
+<!-- version: 6 -->
 
 # HANDOFF — Analytics (begge faner)
 
-- **Screen name:** Analytics
+- **Screen:** Analytics
 - **Slug:** `analytics`
-- **Dato/tid:** v5 skrevet 2026-08-13 efter runde 4's captures og ejerens R7-instruks
-- **Forrige versioner:** `handoffs/history/analytics-handoff-v1.md` (A1–A19), `-v2.md` (R1–R4,
-  Q1–Q5), `-v3.md` (R5, R3, R6), `-v4.md` (R6, Q5). Denne fil er kun det der er ÅBENT.
+- **Dato:** 2026-08-14, 12:37–13:02
+- **Build:** `agents/relative-strength`, PR-07 installeret på enheden
+- **Enhed:** 1080×2400, density 440 (2,75 px/dp), lyst tema
 
-## Runde 4 — hvad der blev set på enheden
+Forrige version arkiveret som `docs/analytics/handoffs/history/analytics-handoff-v5.md`.
 
-Bygget fra det rene worktree `C:\IronLog\analytics` på `247b3a1`, installeret 2026-08-13 10:06.
-663 unit-tests grønne, 0 fejl, talt i `app/build/test-results/`. Telefonens skemaversion (39) er
-den samme som buildets, så Room åbnede databasen. Systemets night mode blev midlertidigt sat til
-`no` for at fotografere i lyst tema og sat tilbage til `yes` bagefter; appens egen tema-præference
-blev ikke rørt.
+---
 
-| ID | Resultat |
+## 0. Input-status
+
+| | |
 | --- | --- |
-| R6 pkt 1 | **LUKKET PÅ SKÆRM.** Hip Abduction læser nu "At PR · 135.1 kg", og sidste prik ligger på den stiplede linje — målt, ikke vurderet: linjen har centrum y=1535,0 (x=500, uden prik), prikken centrum y=1535,0 (x=939). **Afstand 0 px.** Kontrol mod akserne: 140 kg-gridline y≈1507, 130 kg y≈1567 → 6 px/kg → y=1535 = 135,3 kg mod kortets 135,1. `analytics-r5-lys-efter-fase6.png` |
-| R6 pkt 2 | **LUKKET PÅ SKÆRM.** Lat Pulldown læser "11.7 kg from PR · 158.5 kg". `analytics-pr-over-fem-reps-efter-fase6.png` |
-| R6 pkt 3 | **SUPERSEDED BY #R7.** Se nedenfor — tilstanden er ikke længere værd at fotografere |
-| R6 pkt 4 / Q5 | **DELVIST.** Striben er set ved **99 fliser** (Bench Press, 1 år) og er læsbar. Scroll-halvdelen af kriteriet er IKKE testet |
+| Enheds-konfidens | **Høj** for Exercise-fanen, **middel** for Whole Body |
+| ADB | OK. `wm size` 1080×2400, `wm density` 440 |
+| Screenshots | 32 filer, alle navngivet efter tilstand |
+| UI-dumps | Ét pr. tilstand, samme navngivning |
+| Offline-test | **Nej.** Ikke relevant — skærmen er ren læsning af lokal Room-data |
+| Mørkt tema | **Ikke fotograferet på enheden.** Målt på tokens, se afsnit 2 |
 
-### Rettelse til v4's egen spec: Crunches er ikke null-tilfældet
+**Fire huller, skrevet som huller og ikke som noget der var i orden:**
 
-v4 udpegede Crunches (17–20 reps) som bedste bud på et løft uden ét eneste sæt inden for
-rep-loftet. Det holder ikke. Sessions-striben viser `50 x 12` og `47.5 x 14`, og 12 reps ligger
-**inden i** `getActualPR`'s loft på 2..12. Kortets "1.7 kg from PR · 80.0 kg" er derfor et helt
-almindeligt PR-opslag, ikke fallback-tilstanden.
+1. **Første serie (12:37–12:50) blev taget på en build der crashede.** Se #A1. Billederne er
+   gyldige — fejlen ligger i en Vico-transaktion, ikke i hvad der tegnes — men `ex-1y-*`,
+   `ex-4w-*` og `body-4w-*` er fra før rettelsen. `ex-rich-*` og `ex-sparse-*` er efter.
+2. **Whole Body er kun set på 4 uger.** Kortene dér følger perioden, så 3 måneder og 1 år er
+   uset. Readiness-grafen og RPE Adherence kan se anderledes ud på et længere vindue.
+3. **Skærmen blev ikke stillet tilbage.** Enheden blev koblet fra USB midt i gendannelsen
+   (`adb: no devices/emulators found`). Telefonen står på launcheren med appen lukket normalt —
+   ikke crashet. Den var fundet på Analytics → Exercise → 1 år → 45° Leg Press.
+4. **Mange navigationsforsøg ramte forbi.** Et tryk på periodemenuen landede på launcheren, og
+   `KEYCODE_BACK` forlader appen fra Analytics uden bekræftelse. Derfor er hver navigation i
+   anden halvdel verificeret mod et UI-dump før capture. Serier taget uden den verifikation er
+   slettet frem for at blive brugt.
 
-Det er anden gang i træk at en "bedste bud"-tilstand i denne handoff ikke fandtes i dataene
-(v3's vej 3, nu v4's punkt 3). Et bud på hvor en tilstand findes, er ikke evidens for at den
-findes — skriv det som et bud, og lad runden have lov til at komme tilbage med "findes ikke".
+---
 
-## Prioriteret action-tabel
+## 1. Executive summary
+
+**Score: 3 af 5.**
+
+Skærmen er informationstæt, konsekvent i sit kortsprog og ergonomisk i orden — hvert eneste
+touch target måler 48dp eller mere, og de tre linjegrafer deler x-rum og tick-kadence, hvilket er
+sjældent og værd at bevare. Den falder på tre ting: **den crashede**, den viser akser og
+legender for serier der ikke er tegnet, og den oplyser den samme størrelse — RPE-dækning — med
+tre forskellige tal på én skærm uden at sige at de tæller noget forskelligt.
+
+**Værste blocker: #A1, crashet.** Rettet under auditten og verificeret, men den skal med i
+handoff'en, fordi tre af de fire fejlsteder er præeksisterende og har ligget latent i den
+kode andre agenter arbejder videre i.
+
+---
+
+## 2. Målte fund
+
+### Ergonomi — ingen fund
+
+Målt på `dump-ex-rich-01-top.xml`, omregnet ved 2,75 px/dp:
+
+| Element | Størrelse | Krav | Dom |
+| --- | --- | --- | --- |
+| Fane (Exercise / Whole Body) | 196,4 × 48,0 dp | ≥48dp | PASS |
+| Periode-chip | 101,1 × 48,0 dp | ≥48dp | PASS |
+| Øvelses-chip | 263,6 × 48,0 dp | ≥48dp | PASS |
+| Tilbage + AI-export | 48,0 × 48,0 dp | ≥48dp | PASS |
+| Bundnavigation | 72,0 × 80,0 dp | ≥48dp | PASS |
+
+Fitts' lov og Hoobers tommelfingerzoner giver ingen anmærkninger: de to kontroller der styrer
+hvad man ser, sidder pinnet øverst, og alt andet på skærmen er læsning.
+
+### Kontrast — målt på tokens, bekræftet med pixel-probe
+
+Målt med `ui-measure` mod `Theme.kt`, og prøvet på det renderede golden-billede for at bevise at
+de læste tokens også nåede skærmen (`#0F766E`, `#2563EB` samplet direkte).
+
+| Serie | Lys | Mørk | Krav (ikke-tekst) |
+| --- | --- | --- | --- |
+| Teal (kropsvægt) mod kortflade | 5,47:1 | 9,35:1 | ≥3:1 PASS |
+| Blå (ratio) mod kortflade | 5,17:1 | 3,37:1 | ≥3:1 PASS |
+| **Teal mod blå — serie mod serie** | **1,06:1** | 2,78:1 | — se #A5 |
+
+Domænets skarpere mål (≥7:1 for kritiske tal ved genskin) er ikke opfyldt af den blå ratio-linje
+i mørkt tema (3,37:1). Det er samme `ChartLine` som Strength-kortet allerede bruger, så det er
+ikke en regression — men det er umålt før nu og hører i issue-loggen.
+
+### Serie-udstrækning på 1-årsvisningen — målt i pixels
+
+Målt på `analytics-ex-1y-02-foer.png`, plotboks x 190–1010:
+
+| Serie | x-udstrækning | |
+| --- | --- | --- |
+| Kropsvægt (teal) | 207 → **889** | hele vinduet |
+| Ratio (blå) | 211 → **717** | **172 px kortere** |
+
+Plotbredden er 682 px for 12 måneder = 56,8 px/måned. **Ratio-kurven stopper 3,0 måneder før
+kropsvægten**, selv om Sessions-kortet umiddelbart ovenfor viser sessioner 26. juli, 3. og
+11. august. Se #A3.
+
+---
+
+## 3. Prioriteret action-tabel
 
 | ID | Severity | Screen/Component | Problem | Specification | Success metric |
 | --- | --- | --- | --- | --- | --- |
-| R7 | Major | Strength-kortet | Den stiplede linje tegnes af et estimat, mens legenden lover et løftet tal | Linjen er tungeste MÅLTE single, ellers ingen linje og ingen undertekst | Et løft uden single har hverken stiplet linje eller undertekst; et løft med single har begge, og linjen står på singlens vægt |
-| Q5 | Minor | Sessions-striben | Scroll-adfærden ved 99 fliser er set stå stille, ikke scrolle | Scroll striben vandret ved 99 fliser og bekræft at sidegesten ikke fanges | Striben scroller, og appen forbliver på Analytics |
+| **A1** | **Critical** | `AnalyticsViewModel`, fire flows | En tom `lineSeries {}` sendt til Vico kaster `IllegalArgumentException: At least one series should be added` fra producerens egen coroutine. Uhåndteret → appen dør. To FATAL på enheden 12:38:46 og 12:48:50 | Ingen transaktion må publiceres når et lag ikke har mindst én serie. Ét flag pr. graf afgør både om kortet tegner en host og om transaktionen køres | 0 FATAL i `logcat -b crash` efter: skift periode ×3, skift til løft uden data, skift til løft med én session. **Verificeret RETTET 2026-08-14** |
+| **A2** | **High** | Relative Strength | Ét datapunkt tegner ingen linje, men kortet beholder højreakse (1,25×–1,40×), legende-post og overskriftstal. Brugeren ser en akse for en serie der ikke findes | Under to ratio-punkter: tegn ikke ratio-laget, skjul højreaksen og dens legende-post, og lad kortet være et rent kropsvægtskort. Overskriften må gerne blive | `analytics-ex-sparse-02-efter.png` viser ingen højreakse og ingen "e1RM / BW" i legenden |
+| **A3** | **High** | Relative Strength, 1 år | Ratio-serien slutter 3,0 måneder før kropsvægtsserien, målt 172 px af 682 | Begge serier skal slutte i samme måned. Sessioner i vinduets sidste måneder har en målt vægt samme dag, så de har et ratio-punkt | Målt x-udstrækning for de to serier er ens ±1 måned på `analytics-ex-1y-02-efter.png` |
+| **A4** | **High** | Body/RPE Adherence + Exercise/Form Gap | Tre RPE-dækningstal på én skærm: **86%** ("238 of 276 rated"), **37%** ("of recent sessions have RPE"), og databasens egne **11,7% af sæt**. Intet siger at de tæller forskellige populationer | Hvert tal skal bære sin population i sin egen sub-label: sæt, sessioner eller vurderede sæt. Tallene skal ikke forenes — de måler forskellige ting — men de skal kunne skelnes uden at læse koden | En læser kan sige hvad hvert af de to viste tal tæller, uden at åbne en anden skærm |
+| **A5** | **Medium** | Relative Strength | Dobbeltaksen har ingen aksetilknytning. Legenden siger "Bodyweight" og "e1RM / BW", men aldrig hvilken akse hver serie læses på. Serie mod serie måler 1,06:1 i lyst tema — kun adskilt af kulør | Legendens to poster skal bære deres enhed: "Bodyweight (kg, venstre)" og "e1RM / BW (×, højre)", eller aksernes labels skal farves efter deres serie | Et screenshot alene rækker til at sige hvilken akse en kurve hører til |
+| **A6** | **Medium** | Relative Strength, 1 år | Kropsvægtslinjen er stiplet, hvilket kortets undertekst definerer som "udfyldt". På årsvisningen forbinder stiplingen månedsmiddelværdier af MÅLTE tal, og et månedsspring (~30 dage) overskrider kortets eget 21-dages loft | Enten: årsvisningen tegner ubrudt linje, fordi intet er udfyldt. Eller: underteksten skal sige noget andet på årsvisningen. Ordlyden er ejerens | Undertekst og stipling siger det samme på alle tre perioder |
+| **A7** | **Medium** | Body/Reported Readiness | "Higher = worse" gælder søvn og livsstress, men **ikke** session-RPE: RPE 8 er på plan, ikke "værre". Grafen viser en næsten flad blå linje på 8 under en overskrift der kalder det dårligt | Session-RPE skal enten ud af den akse, eller underteksten skal skelne: to kanaler hvor lavere er bedre, én hvor afstanden til målet er pointen. **Ejerbeslutning — det ændrer hvad appen fortæller brugeren** | Underteksten kan læses uden at modsige den blå kurve |
+| **A8** | **Medium** | Volume vs. de tre linjegrafer | Volume-kortets x-akse slutter W31; Strength, Relative Strength og Form Gap slutter W33 — samme periode, samme skærm, to højrekanter (`ex-sparse-03` mod `ex-sparse-02`) | Alle fire grafer skal have samme højre kant i samme vindue. CLAUDE.md regel 12 er skrevet om præcis denne fejl | De fire kort viser samme sidste uge-label på alle tre perioder |
+| **A9** | **Low** | Form Gap, tom tilstand | Det tomme kort fylder ~214dp for en tekstblok på 329 × 37 dp. Et halvt skærmbillede for to linjer | Tomt kort skal have højde efter sit indhold, ikke efter grafen det erstatter | Målt korthøjde ≤96dp i tom tilstand |
+| **A10** | **Low** | Alle grafer | Ingen graf findes i accessibility-træet. Kun 9 klikbare noder på hele Exercise-fanen, og ingen af dem er et kort. Markør-boblen er den eneste vej til en eksakt værdi, og den er ren touch | Hver graf skal bære en `content-desc` der siger hvad den viser og dens seneste værdi | TalkBack kan læse hver grafs overskrift og nyeste tal |
 
-## Detailed specifications
+---
 
-### R7 — den stiplede linje skal være et målt 1RM, ellers ingen linje
+## 4. Detaljerede specifikationer
 
-Ejerens instruks, givet 2026-08-13 midt i runde 4, i to led:
+### #A1 — crashet (RETTET, dokumenteret for eftertiden)
 
-1. Linjen skal ALTID angive et **1RM-max**, aldrig et estimat.
-2. Er der ikke taget et 1RM på løftet, skal der **ingen stiplet linje være**.
+Fire steder i `AnalyticsViewModel` publicerede en tom partial:
 
-Og på opfølgningen om underteksten: **ingen undertekst** når der ingen linje er.
+| Flow | Tilstand der udløste den |
+| --- | --- |
+| `setupOneRMChartFlow` | løft uden data i perioden |
+| `setupFatigueChartFlow` | samme |
+| `setupReadinessFlow` | periode uden besvaret post-session-survey |
+| `setupRelativeStrengthFlow` (PR-07) | ubetinget, også ved app-start uden valgt øvelse |
 
-**Hvad koden gør i dag.** `AnalyticsRepository.getActualPR` har tre grene: (1) tungeste sæt med
-`reps == 1` — det eneste ægte 1RM, og allerede undtaget rep-loftet med begrundelsen "a single is a
-MEASURED PR, not an estimate"; (2) bedste estimerede 1RM over 2..12 reps; (3) `null`. Oven på det
-lægger `StrengthTrend` R5's `effectivePR = max(actualPR, scatterY.max)`, hvor kurvens maksimum selv
-er et e1RM. Linjen kan altså tegnes af to forskellige estimater, og skærmen har ingen måde at sige
-hvilket.
+Tre af dem er præeksisterende. Fejlen er usynlig indtil en graf-host allerede er tilknyttet
+produceren og data så skifter til tom — altså præcis når man skifter fra et løft med data til et
+uden. Undtagelsen kastes i Vicos egen coroutine og har ingen handler.
 
-**Acceptkriterier:**
+**Hvorfor en tom transaktion aldrig var nødvendig:** kortet tegner `EmptyChartPlaceholder` i den
+gren og komponerer derfor ingen host. Der er intet tilmeldt som en transaktion kunne betjene.
 
-- **AC1.** Linjen tegnes udelukkende fra gren 1 — tungeste sæt med `reps == 1`. Gren 2 og R5's
-  `max(...)` må ikke kunne nå linjen.
-- **AC2.** Findes intet sæt med `reps == 1`, tegnes ingen stiplet linje, og legendens `Lifted PR`-
-  mærke vises ikke. Et mærke til en linje der ikke findes, er den samme løgn i mindre skrift.
-- **AC3.** I samme tilfælde vises ingen undertekst — hverken "At PR · x kg" eller "x kg from PR · y kg".
-- **AC4.** Findes et single, står linjen på **singlens vægt**, ikke på et e1RM af det. Underteksten
-  regner mod samme tal.
-- **AC5.** Y-aksen må ikke kollapse når linjen forsvinder. Linjen har hidtil kunnet være kurvens
-  øvre anker; uden den skal aksen stadig rumme kurven med den margin den har i dag.
-- **AC6.** `Recent PRs` og Coach's Corner er **uden for scope**. R7 handler om den stiplede linje.
-  At de to kort kan vise forskellige tal for "PR" er en accepteret pris fra R5 og bliver ikke
-  genåbnet her.
+Verifikation kørt på enheden efter rettelsen: periodeskift ×3, valg af løft med 1 session, valg
+af andet løft, åbning/lukning af øvelsesvælgeren. `logcat -b crash` viser **0 FATAL**.
 
-**Konsekvens — forudsagt forkert før implementeringen, rettet efter måling på enheden.** Denne
-handoff påstod at linjen ville forsvinde fra HVERT eneste løft, ud fra at de tre nyeste fliser i
-Bench Press' stribe var `125 x 5`, `135 x 3`, `125 x 5`. Det var en slutning fra tre synlige fliser
-til hele historikken, og `getMeasuredSingle` har **intet vindue**. Bench Press har et målt single på
-**150 kg** længere tilbage, og beholder derfor sin linje.
+### #A2 — ét punkt er ikke en kurve
 
-Målt på enheden 2026-08-13 efter implementering:
+`analytics-ex-sparse-02-foer.png`, Back Squat, 1 session, 3 måneder.
 
-| Løft | Før R7 | Efter R7 |
+Kortet viser: overskrift "1.30× bodyweight · 123.9 kg", legende med "e1RM / BW" som blå linje,
+højreakse fra 1,25× til 1,40× i seks trin — og **intet blåt i plottet**. Et enkelt punkt tegnet
+som streg uden punktmarkør har ingen udstrækning.
+
+Aksen er endda udledt af det usynlige punkt: 1,30× ± padding. Skærmen har altså bygget en hel
+akseskala for ét tal ingen kan se.
+
+Måltilstand: under to ratio-punkter er dette et kropsvægtskort. Ingen højreakse, ingen
+ratio-legende. Overskriftstallet er stadig sandt og må blive.
+
+### #A4 — tre tal for RPE
+
+- Whole Body → RPE Adherence: **"86% On target · 238 of 276 rated"**
+- Exercise → Form Gap: **"⚠ Form Gap unreliable — 37% of recent sessions have RPE"**
+- Databasen: **11,7% af gennemførte sæt bærer RPE** (målt 2026-08-14, se
+  `docs/product-review/2026-08-14-product-review.md`)
+
+Alle tre er formodentlig rigtige om hver sin population. En løfter der ser 86% på den ene fane og
+37% på den anden har ingen måde at vide det på, og 86% læses som "jeg logger RPE næsten altid",
+hvilket er det stik modsatte af hvad Form Gap-kortet advarer om fire cm længere nede.
+
+Dette er CLAUDE.md regel 14: to definitioner af samme størrelse skal enumereres på hver akse de
+er forskellige på — ikke forenes i blinde.
+
+### #A7 — "Higher = worse" er kun sandt for to af tre kanaler
+
+`analytics-body-4w-01-top-foer.png`. Session-RPE ligger stabilt på 8 hele vinduet; søvn og stress
+svinger 2–6. Under overskriften "Higher = worse" læses den flade 8'er som den værste kurve på
+grafen. Den er den bedste: RPE 8 er programmets mål.
+
+**Ejerbeslutning.** At omdefinere hvad readiness-grafen påstår er ikke et teknisk valg.
+
+---
+
+## 5. Acceptkriterier
+
+Skrevet så de kan afgøres på et screenshot eller et UI-dump.
+
+| ID | Kriterie | Verificeres med |
 | --- | --- | --- |
-| Bench Press | "13.7 kg from PR · 163.7 kg" (estimat) | "2.4 kg from PR · **150.0 kg**" — linjen står på det målte single |
-| Hip Abduction | "At PR · 135.1 kg" | ingen linje, intet legende-mærke, ingen undertekst |
-| Lat Pulldown | "11.7 kg from PR · 158.5 kg" | ingen linje, ingen undertekst |
+| A1 | 0 FATAL i `logcat -b crash` efter sekvensen i #A1 | logcat |
+| A2 | Ingen højreakse og ingen "e1RM / BW"-legende ved <2 ratio-punkter | `analytics-ex-sparse-02-efter.png` |
+| A3 | De to seriers x-udstrækning ens ±1 måned | pixelmåling på `analytics-ex-1y-02-efter.png` |
+| A4 | Begge viste RPE-tal bærer sin population i sub-label | `analytics-body-4w-01-top-efter.png` + `analytics-ex-rich-03-efter.png` |
+| A5 | Legenden navngiver enhed og side for begge serier | `analytics-ex-rich-02-efter.png` |
+| A6 | Undertekst og stipling er enige på 4 uger, 3 måneder og 1 år | tre efter-billeder |
+| A7 | Underteksten modsiger ikke den blå kurve | `analytics-body-4w-01-top-efter.png` |
+| A8 | Samme sidste uge-label på alle fire grafer | `analytics-ex-sparse-02/03-efter.png` |
+| A9 | Tomt Form Gap-kort ≤96dp højt | dump-måling |
+| A10 | Hver graf har en `content-desc` med overskrift og nyeste værdi | UI-dump |
 
-Lærdommen er den samme som v4's Crunches-bud: **en tre-flisers stribe er ikke historikken.** To gange
-i træk er en påstand om ejerens data bygget på det synlige udsnit frem for på det funktionen faktisk
-læser.
+---
 
-**Hvad R7 gør ved R5.** R5's vej 1 ophæves for linjens vedkommende. Vej 1 var et rigtigt svar på
-"hvad gør vi når prikken står over linjen"; R7 besvarer et mere grundlæggende spørgsmål — hvad
-linjen overhovedet må være. En linje der følger kurven kan ikke samtidig være et målt 1RM. R5's
-billede fra runde 4 dokumenterer derfor adfærd der nu er besluttet om, og det er noteret i
-`review-evidence.md` frem for at blive slettet.
+## 6. State-gaps
 
-**Bivirkning fundet under implementeringen: `getActualPR` står nu uden produktionskalder.** Strength-
-kortet var dens sidste; Recent PRs bruger `PrCalculator.recent`, ikke den. Funktionen er bevidst
-IKKE slettet, og det er en beslutning ejeren skal kende frem for at opdage:
-
-- Dens ni tests er den eneste vagt mod at R2's ubundne fallback kommer tilbage. Én af dem er skrevet
-  netop som en fælde — "if anyone reinstates the fallback, this test fails".
-- Repoets egen norm er at død kode ryger ud med det den tilhørte (`SESSION_LIST_LIMIT`,
-  `SessionRowHeight`). Den norm trækker mod at slette; vagten trækker mod at beholde.
-- **Afgjort af ejeren 2026-08-13: BEHOLDES.** Vagten vejer tungere end normen mod død kode. Prisen
-  er kendt og accepteret: en funktion uden kalder, som en fremtidig oprydning kan finde og fjerne i
-  god tro. Derfor står begrundelsen i KotlinDoc'en på funktionen selv — det er der en oprydning
-  kigger, ikke i en handoff.
-
-**Hvad R7 gør ved R6 punkt 3.** Punktet skulle fotografere `getActualPR == null` og dens fallback
-til kurvens maksimum. Den fallback er præcis det AC2 fjerner. Punktet lukkes som
-`SUPERSEDED BY #R7` frem for at stå åbent i endnu en runde.
-
-### Q5 — striben ved 99 fliser
-
-Set og læsbar: dato, `vægt × reps`, `@RPE` og `e1RM` står i hver flise uden overlap ved 99 fliser
-(Bench Press, 1-års-perioden). `e1RM 147.6` bekræfter samtidig at CLAUDE.md regel 29's afrunding
-holder på skærmen — ikke float-udfoldningen.
-
-Scroll-halvdelen stod som `[UTESTET]` indtil runde 5 og er nu **bestået**: én vandret swipe inde i
-striben (820 → 320 px, y=1310, altså startet væk fra skærmkanten) flyttede fliserne fra
-"10 Aug / 7 Aug / 2 Aug" til "2 Aug / 30 Jul / 25 Jul", og periodeoverskriften
-"Aug 1, '25–Aug 13, '26" stod uændret bagefter — sidegesten blev ikke fanget.
-`analytics-stribe-scrollet-efter-fase7.png`.
-
-## State-gaps
-
-| Tilstand | Fanget | Note |
+| Tilstand | Set? | Note |
 | --- | --- | --- |
-| R5's virkning | Ja | `analytics-r5-lys-efter-fase6.png`, målt til 0 px |
-| R2's virkning | Ja | `analytics-pr-over-fem-reps-efter-fase6.png` |
-| Striben ved 99 fliser | Ja | `analytics-stribe-lang-efter-fase6.png` |
-| Striben scrollet ved 99 fliser | **Nej** | Q5's rest |
-| R7 uden linje og uden undertekst | **Nej** | Findes ikke før R7 er implementeret |
-| PR-linje uden rep-max-kandidat | Bortfaldet | R6 pkt 3, superseded af R7 |
-| Form Gap 3–7 % og >7 % | Nyt spor | Se nedenfor |
-| Loading, error, offline, first-run, font scale 1,3 | Nej | Uændret siden v1 |
+| Loading | **Nej** | `LinearProgressIndicator` under filterbaren. Data er lokal Room, så vinduet er for kort til at fange |
+| Error | **Nej** | Snackbar fra `uiState.errorMessage`. Ingen kendt vej til at udløse den |
+| Empty (løft uden data) | **Delvist** | Set med 1 session (`ex-sparse-*`). Løft med NUL sessioner er ikke set — og det er den gren #A1 crashede i |
+| Empty (Balance-heatmap) | **Nej** | "No completed sets recorded yet this rotation" |
+| Offline | N/A | Skærmen rører ikke netværket |
+| Dark mode | **Ikke på enheden** | Målt på tokens. Blå ratio-linje 3,37:1 er den svageste |
+| Large text | **Nej** | `KpiTile` har allerede en kendt kollision ved font scale 1,3 — se kommentaren i koden |
+| TalkBack | **Nej** | Se #A10. Målt indirekte: 9 klikbare noder, ingen grafer |
+| First-run | **Nej** | Ingen valgt øvelse. Dette er PR-07's ubetingede crash-gren |
+| Whole Body på 3 mdr / 1 år | **Nej** | Hul, se Input-status |
 
-### Nyt spor til A1: 3 %-tilstanden findes måske alligevel
+---
 
-A1's WARNING-gren blev i fase 1 lukket som `[UMÅLT PÅ SKÆRM]`, fordi fire løft alle lå på
-0,0–1,1 % Form Gap i 4-ugers-vinduet. På **1-års-perioden** for Bench Press rører Form Gap-kurven
-3 %-linjen omkring februar–marts. Tilen viser stadig kun `latest`, så det lukker ikke A1 i sig
-selv — men en periode hvor tallet faktisk er ≥3 % er første gang tilstanden er set overhovedet, og
-den er værd at gå efter frem for en Compose-preview. Ikke et åbent ID endnu; noteret så det ikke
-går tabt.
+## 7. Data-observation, ikke et UX-fund
 
-## Verification plan
+Kropsvægtsserien ser ikke ud som vejninger. På `ex-rich-02` og `ex-sparse-02` står den
+**præcis 124,0 kg fladt fra W21 til ca. W28** og falder derefter fuldstændig glat og monotont til
+116 kg uden en eneste opadgående dag.
 
-1. R7 er en kodeændring, ikke en capture-runde. Den kræver builder-PLAN og ejerens godkendelse før
-   der skrives kode, jf. CLAUDE.md's UX-pipeline.
-2. Efter implementering kræves to billeder, og de kan tages i samme runde: ét løft **uden** single
-   (hvilket som helst af ejerens — alle kendte kvalificerer) og ét **med**. Har ejeren ingen løft
-   med et registreret single, kan AC4 ikke fotograferes på hans data; sig det som `CANNOT VERIFY`
-   frem for at lukke det på kildelæsning alene.
-3. Q5's rest kræver ingen build — kun telefonen og én swipe.
+Målt i databasen: 116 skift i træk samme vej, middelændring 0,19 kg, største enkeltændring
+0,70 kg, 60 uændrede aflæsninger. Ejeren har bekræftet at dataene er ægte, og dette er **ikke**
+et fund mod skærmen — men kortet gengiver nu serien som en selvsikker kurve, og den flade
+124,0-strækning læses som "vægten holdt perfekt stabil i syv uger". Hvis feltet i virkeligheden
+bærer sin forrige værdi videre når det ikke røres, er det logskærmens sag, ikke denne.
 
-### R8 — x-aksen hang på hvilke serier der tilfældigvis fandtes (fundet og rettet i samme runde)
+Beslægtet måling, som ændrer forudsætningen for PR-07: **interpolationen fyrer ikke på ét eneste
+nuværende datapunkt.** Største hul mellem to vejninger er 5 dage, og der er nul huller over 21
+dage. Detaljer i `docs/analytics/owner_decisions.md`.
 
-Da R7 fjernede PR-serien for Hip Abduction, faldt x-aksens ugelabels fra **fem til én**. Samme løft,
-samme periode, samme tema — `analytics-r5-lys-efter-fase6.png` viser W29–W33, det første forsøg på
-`analytics-r7-ingen-linje-lys-efter-fase7.png` viste kun W29.
+---
 
-Årsagen lå ikke i R7. Vico's `rememberCartesianChart` defaulter `getXStep` til `getXDeltaGcd()`, og
-`HorizontalAxis.ItemPlacer.aligned` placerer en label hver `spacing * xStep`. Hip Abductions fire
-sessioner ligger præcis syv dage fra hinanden → GCD = 7 → label hver 7×7 = 49. dag, altså én i et
-28-dages vindue. PR-serien havde et punkt ved x=0, som trak GCD'en ned til 1 og skjulte fejlen.
+## 8. Verifikationsplan
 
-**Fejlen er dermed ældre end R7** — ethvert løft med regelmæssig kadence og uden PR-linje ville have
-ramt den. Rettet ved at pinne `getXStep = { 1.0 }` på Strength-kortet, så aksen ikke længere afhænger
-af hvilke serier der findes eller af hvordan brugerens sessioner tilfældigvis falder. Kilden er læst
-i `core-2.1.3-sources.jar` fra Gradle-cachen, ikke gættet.
+1. Builder retter A2, A3, A5, A6, A8, A9 — de seks der ikke kræver en ejerbeslutning.
+2. A4 og A7 forelægges ejeren først: begge ændrer hvad appen fortæller brugeren.
+3. A10 kræver en beslutning om hvor meget en `content-desc` skal sige. Foreslå ordlyd, spørg.
+4. Reviewer henter efter-billederne i `review-evidence.md` i ÉN runde og afgør hvert
+   acceptkriterie som PASS/FAIL/PARTIAL.
+5. Whole Body på 3 måneder og 1 år hentes i samme runde — hullet lukkes der, ikke senere.
 
-Verificeret på enheden: W29–W33 tilbage for Hip Abduction uden PR-linje, og Bench Press' akse
-uændret med linje.
+---
 
-## Åbne issues
+## 9. Åbne issues
 
 | ID | Status | Severity | Kort problem | Næste handling |
-| --- | --- | --- | --- | --- |
-| R7 | **LUKKET PÅ SKÆRM** | Major | Linjen er nu et målt single eller intet | Ingen. AC1–AC5 set på enheden |
-| R8 | **LUKKET PÅ SKÆRM** | Major | x-aksens labels afhang af seriernes GCD | Ingen |
-| R7's "Est. above PR" | **LUKKET** | Minor | Ny tredje undertekst-tilstand | Ejeren godkendte ordlyden 2026-08-13. Aldrig fotograferet — kræver at estimatet passerer et målt single |
-| `getActualPR` | **LUKKET** | Minor | Uden produktionskalder efter R7 | Ejeren valgte: behold som vagt mod R2's fallback |
-| Q5 | **LUKKET** | Minor | Striben ved 99 fliser scroller, sidegesten fanges ikke | Ingen |
-| A1 | LUKKET, nyt spor | — | 3–7 %-tilstanden set på 1-års-perioden | Reviewer, hvis A1 nogensinde genåbnes |
-| R6 | LUKKET | — | Pkt 1, 2 og 4 set; pkt 3 superseded af R7 | Ingen |
-| R1–R5, Q1–Q4, A1–A19 | LUKKET | — | Se v3, v4 og tabellerne øverst | Ingen |
+| --- | ------ | -------- | ------------ | -------------- |
+| A1 | RETTET | Critical | Tom Vico-serie dræbte appen, fire steder | Regressionstest findes; ingen |
+| A2 | ÅBEN | High | Akse og legende for en usynlig serie | Builder: FIX A2 |
+| A3 | ÅBEN | High | Ratio-serie 3 mdr. kortere end kropsvægt på 1 år | Builder: FIX A3 |
+| A4 | ÅBEN | High | Tre RPE-dækningstal på én skærm | **Ejer** afgør ordlyd |
+| A5 | ÅBEN | Medium | Dobbeltakse uden aksetilknytning | Builder: FIX A5 |
+| A6 | ÅBEN | Medium | Stiplet linje modsiger sin egen undertekst på årsvisningen | **Ejer** afgør ordlyd |
+| A7 | ÅBEN | Medium | "Higher = worse" gælder ikke session-RPE | **Ejer** afgør |
+| A8 | ÅBEN | Medium | Volume har anden højrekant end de tre linjegrafer | Builder: FIX A8 |
+| A9 | ÅBEN | Low | Tomt Form Gap-kort 214dp højt | Builder: FIX A9 |
+| A10 | ÅBEN | Low | Ingen graf i accessibility-træet | **Ejer** afgør omfang |
+| A11 | ÅBEN | Info | Whole Body kun set på 4 uger; mørkt tema ikke fotograferet | Reviewer: næste runde |

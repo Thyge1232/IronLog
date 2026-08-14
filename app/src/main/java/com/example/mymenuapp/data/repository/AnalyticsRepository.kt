@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
@@ -453,6 +454,13 @@ class AnalyticsRepository @Inject constructor(
                         sessionFatigue = row.sessionFatigueRating
                     )
                 }
+            }.flowOn(ioDispatcher)
+
+    /** PR-07: the weigh-ins behind the relative-strength chart. Whole-body, like readiness. */
+    fun getBodyweightInRange(start: LocalDate, end: LocalDate): Flow<List<BodyweightReading>> =
+        analyticsDao.getBodyweightInRange(start, end)
+            .map { rows ->
+                rows.map { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
             }.flowOn(ioDispatcher)
 
 
