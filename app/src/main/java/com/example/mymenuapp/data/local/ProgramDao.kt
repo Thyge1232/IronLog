@@ -47,8 +47,6 @@ interface ProgramDao {
         @Embedded val program: ProgramTemplate,
         val dayNames: String?,
         val daysCount: Int,                // COUNT(DISTINCT workout_day_templates.id) — SSOT dag-antal
-        val weeklySets: Int = 0,
-        val estimatedTonnage: Double = 0.0,
         val exerciseCount: Int,            // COUNT exercise_slots pr. program (via day)
         val lastTrainedDate: LocalDate?    // MAX(planned_workouts.scheduledDate) WHERE isCompleted=1; null = aldrig kørt
     )
@@ -57,20 +55,6 @@ interface ProgramDao {
         pt.*,
         GROUP_CONCAT(wdt.name, ', ') as dayNames,
         COUNT(DISTINCT wdt.id) as daysCount,
-        COALESCE((
-            SELECT SUM(es.targetSets)
-            FROM exercise_slots es
-            WHERE es.workoutDayId IN (
-                SELECT id FROM workout_day_templates WHERE programId = pt.id
-            )
-        ), 0) as weeklySets,
-        COALESCE((
-            SELECT SUM(es.targetSets * es.targetReps * COALESCE(es.targetWeight, 0))
-            FROM exercise_slots es
-            WHERE es.workoutDayId IN (
-                SELECT id FROM workout_day_templates WHERE programId = pt.id
-            )
-), 0.0) as estimatedTonnage,
         COALESCE((
             SELECT COUNT(*)
             FROM exercise_slots es

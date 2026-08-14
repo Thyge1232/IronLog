@@ -84,10 +84,13 @@ import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowCountBadge
+import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.formatRecencyBucket
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
@@ -99,6 +102,10 @@ import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -123,6 +130,9 @@ fun ExerciseLibraryScreen(
     val deleteConfirmId by viewModel.deleteConfirmId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    // Én aflæsning pr. composition frem for én pr. række pr. recomposition. Beregningen
+    // selv ligger i lastPerformanceLabel, som tager datoen som parameter og derfor kan testes.
+    val today = remember { LocalDate.now() }
 
     val chipScrollState = rememberLazyListState()
     val canScrollLeft by remember { derivedStateOf { chipScrollState.canScrollBackward } }
@@ -441,6 +451,11 @@ fun ExerciseLibraryScreen(
                                     val meta = item.meta
                                     ExerciseLibraryRow(
                                         meta = meta,
+                                        // E1: kun i swap-mode. Batch-add er en anden tilstand og
+                                        // får ikke linjen; browselisten holdes ren.
+                                        lastPerformanceLabel = if (isSwapMode) {
+                                            lastPerformanceLabel(meta, today)
+                                        } else null,
                                         selectionMode = selectionMode,
                                         isSelected = selectedIds.contains(meta.exercise.id),
                                         isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
@@ -829,7 +844,9 @@ fun ExerciseLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
-    variantOf: String? = null
+    variantOf: String? = null,
+    // Færdig tekst, ikke en mode: rækken skal ikke vide hvornår den vises, kun hvad der står.
+    lastPerformanceLabel: String? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -955,7 +972,26 @@ fun ExerciseLibraryRow(
             )
         }
         if (metaLabel != null) RowSubtitle(metaLabel)
+        if (lastPerformanceLabel != null) RowMeta(lastPerformanceLabel)
     }
+}
+
+/**
+ * "Last: 100×5 · 12d ago" — ét sæt, ikke en session. Queryen giver det seneste gennemførte
+ * `set_input`, så teksten må ikke love hvad logskærmens "Last: 3 × 100×5" kan levere.
+ * Ingen sidste præstation giver null og dermed ingen linje; en pladsholder bar kun fraværet
+ * af data (samme grund som P-07 i programlisten). [today] er en parameter, så tærsklerne
+ * kan testes uden at hænge på kalenderen.
+ */
+internal fun lastPerformanceLabel(
+    meta: ExerciseDao.ExerciseWithMeta,
+    today: LocalDate
+): String? {
+    if (!meta.hasLastPerformance) return null
+    val set = "${formatWeight(meta.lastWeight!!)}×${meta.lastReps!!}"
+    val performedAt = meta.lastPerformedAt ?: return "Last: $set"
+    val performedOn = Instant.ofEpochMilli(performedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+    return "Last: $set · ${formatRecencyBucket(ChronoUnit.DAYS.between(performedOn, today))}"
 }
 
 @Composable
