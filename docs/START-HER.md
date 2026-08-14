@@ -99,10 +99,25 @@ Ved siden af skærmrunderne kører en analyse af appen som ét system:
 `docs/product-review/`. Den er ikke en UX-runde og skriver aldrig kode — den spørger om
 featurene hænger sammen, og hvor feedback-loopet knækker.
 
-Nyeste er `2026-08-14-product-review-delta.md`. **Læs den før du kalder noget manglende:**
-fem af otte fund er lukket, og fire nye står åbne — `PR-03` (målt recovery bruges aldrig som
-dom, `High`), `PR-04`, `PR-10`, `PR-11`, `PR-12`. `2026-08-14-ejersvar.md` bærer ejerens svar
-på de spørgsmål rapporten stillede; en beslutning der kun er sagt, findes ikke for dig.
+Nyeste er `2026-08-14-product-review-delta.md`. **Læs den før du kalder noget manglende** —
+men læs den som den dagbog den er: rapporten er en dateret opgørelse og opdateres ikke
+bagud, så dens statusfelter er allerede overhalet. Sådan står det ved dagens slutning:
+
+| Lukket siden deltaet blev skrevet | Hvordan |
+| --- | --- |
+| `PR-09` | `ReadinessTone.ERROR` → `WARN`, ingen ordlyd rørt |
+| `FGC-01` | Form Gap-**grafen** fjernet, tallet beholdt. A10 markeret SUPERSEDED |
+| `PR-03` | `WellnessSignal` bygget; wellness kan nu blokere `fatigueContradicted` |
+| `PR-12` | Sidste præstation når swap-mode i biblioteket |
+| `PR-11` | `weeklySets` og `estimatedTonnage` slettet fra `ProgramDao` |
+
+**Stadig åbne: `PR-04`** (programbred udfaldsdom ved siden af plandommen — klart den største
+build, og den kræver en designrunde før kode) **og `PR-10`** (`ProgramBuilderViewModel.kt:222-224`,
+elvis-operatoren springer blok-multiplieren over ved manglende baseline; `Low`, og ejeren tror ikke
+den bider i praksis — afgør det mod data før du rører den).
+
+`2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
+der kun er sagt, findes ikke for dig.
 
 `reach_sweep.py` i repoets rod finder logik der beregnes og aldrig når UI. Den er en
 **kandidatliste, ikke evidens** — efterprøv hvert hit i kilden. Rapporten forklarer hvorfor
