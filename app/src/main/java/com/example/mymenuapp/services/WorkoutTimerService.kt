@@ -11,9 +11,11 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +40,7 @@ class WorkoutTimerService : Service() {
     private var timerJob: Job? = null
 
     private var isSoundEnabled = true
+    private var isBeepEnabled = false
 
     // ✅ AUDIO FOCUS: Muter musik kortvarigt ved timer-udløb (ingen alarm-lyd)
     private var audioManager: AudioManager? = null
@@ -45,9 +48,13 @@ class WorkoutTimerService : Service() {
     private var hasAudioFocus = false
 
     companion object {
+        private const val TAG = "WorkoutTimerService"
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
         private const val MUTE_DURATION_MS = 2500L
+        private const val BEEP_VOLUME = 80          // af 100
+        private const val BEEP_DURATION_MS = 250
+        private const val BEEP_RELEASE_MARGIN_MS = 100L
     }
 
     override fun onCreate() {
@@ -58,6 +65,7 @@ class WorkoutTimerService : Service() {
         serviceScope.launch {
             userPrefsRepository.userPreferencesFlow.collect { prefs ->
                 isSoundEnabled = prefs.isTimerSoundEnabled
+                isBeepEnabled = prefs.isTimerBeepEnabled
             }
         }
 
@@ -76,6 +84,10 @@ class WorkoutTimerService : Service() {
                     }
                 }
 
+                // Efter fokus-anmodningen, så bippet lander i det hul duckingen laver.
+                // De to indstillinger er uafhængige: bip uden ducking spiller oven i musikken.
+                if (isBeepEnabled) playBeep()
+
                 updateNotification(0, appInForeground = timerManager.appInForeground.value)
                 delay(3000)
                 if (!timerManager.timerState.value.isRunning) stopSelf()
@@ -91,6 +103,23 @@ class WorkoutTimerService : Service() {
                 }
             }
         }
+    }
+
+    /**
+     * ToneGenerator frem for MediaPlayer/Ringtone: ingen lydfil at pakke, og ingen afhængighed
+     * af hvilken notifikationslyd telefonen tilfældigvis har valgt. Den bygges og frigives per
+     * bip — konstruktøren kaster hvis lydhardwaren er optaget, og en instans holdt i servicens
+     * levetid ville reservere en audio-session for et bip hvert par minutter.
+     */
+    private fun playBeep() {
+        runCatching {
+            val tone = ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
+            serviceScope.launch {
+                delay(BEEP_DURATION_MS + BEEP_RELEASE_MARGIN_MS)
+                tone.release()
+            }
+        }.onFailure { Log.w(TAG, "Beep failed", it) }
     }
 
     // ✅ AUDIO FOCUS: Request transient kontrol (pauser/ducker musik)

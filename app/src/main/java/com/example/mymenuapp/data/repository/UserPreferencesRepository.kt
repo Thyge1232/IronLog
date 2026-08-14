@@ -50,6 +50,12 @@ data class UserPreferences(
      * forgotten the moment the process died. It is a setting, so it belongs here.
      */
     val restTimerSeconds: Int = 180,
+    /**
+     * Whether the rest timer beeps when it ends. Off by default, unlike the ducking beside it:
+     * a gym phone that starts making noise on its own after an update is a change nobody asked
+     * for, and the lifter may well be on a bench with headphones in.
+     */
+    val isTimerBeepEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(), // 👈 Tilføjet
     /**
@@ -69,6 +75,7 @@ class UserPreferencesRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
 ) {
     private val TIMER_SOUND_ENABLED_KEY = booleanPreferencesKey("timer_sound_enabled")
+    private val TIMER_BEEP_ENABLED_KEY = booleanPreferencesKey("timer_beep_enabled")
     private val TIMER_DEADLINE_KEY = longPreferencesKey("timer_deadline_ms")
     private val SESSION_START_TIME_KEY = longPreferencesKey("session_start_time_ms")
     private val SESSION_START_DATE_KEY = stringPreferencesKey("session_start_date")
@@ -142,6 +149,7 @@ class UserPreferencesRepository @Inject constructor(
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
+            isTimerBeepEnabled = preferences[TIMER_BEEP_ENABLED_KEY] ?: false,
             restTimerSeconds = preferences[REST_TIMER_SECONDS_KEY] ?: 180,
             // An unparseable value means a downgrade or a hand-edited store, not a crash.
             themeMode = preferences[THEME_MODE_KEY]
@@ -274,6 +282,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setTimerSoundEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[TIMER_SOUND_ENABLED_KEY] = enabled }
+    }
+
+    suspend fun setTimerBeepEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[TIMER_BEEP_ENABLED_KEY] = enabled }
     }
     fun getFavoriteExerciseIds(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
