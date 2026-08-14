@@ -173,7 +173,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 | ID | Ejerens valg | Fravalgt |
 | --- | --- | --- |
 | A3 | Kun PR-rækker, drill-down uden at forlade skærmen | Sessionsrækker til loggen; helt at lukke A3 |
-| A10 | Form Gap-kortet folder sammen ved flad nul, graf på tryk | Lade kortet stå i fuld højde; skjule det helt |
+| A10 | Form Gap-kortet folder sammen ved flad nul, graf på tryk — **SUPERSEDED 2026-08-14 af FGC-01, se posten nederst** | Lade kortet stå i fuld højde; skjule det helt |
 | A11 | Recent PRs viser gældende rekord pr. løft | Alle PR-hændelser i perioden |
 | A12 | Ugenumrene ud af topbjælken, datoerne bliver | Snære vinduet til hele ISO-uger; lade det stå |
 
@@ -566,3 +566,47 @@ C (omskriv overskriften) er **fravalgt for nu af ejeren**, ikke glemt og ikke ov
 Testen `regressing outside a volume block warns rather than alarms` asserterer stadig
 `detail.contains("Deload recommended")` netop for at gøre B synlig hvis nogen implementerer den
 uden en beslutning.
+
+---
+
+## [2026-08-14] - Ejerbeslutning truffet AF ejeren: `analytics` (#FGC-01) — A10 er SUPERSEDED
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-formgap-card.md`
+- **Ikke auto-besluttet.** Ejeren fjerner Form Gap-**grafen**, ikke beregningen. Ejerens ord:
+  *"Jeg har aldrig set kurven over 3 %… jeg synes ikke jeg bruger den til så meget."*
+- **A10 (2026-08-12) er hermed SUPERSEDED.** A10 besluttede at kortet folder sammen ved flad nul
+  med graf på tryk, og fravalgte udtrykkeligt *"skjule det helt"*. Sammenfoldningen var det rigtige
+  svar på spørgsmålet dengang — hvor meget plads må et fladt kort tage. Ejeren har nu besvaret et
+  mere grundlæggende spørgsmål: om kortet skal findes. Det gør det ikke. A10-implementeringen
+  (`formGapAllZero` og "Show chart"-toggle) er fjernet sammen med kortet; posten bliver stående,
+  fordi begrundelsen for den er den bedste forklaring på hvorfor problemet fandtes.
+- **Konsekvens:** Intet tal og ingen dom ændrer sig. `FormGapCalculator` regner videre, og
+  `_kpiData.fatiguePercent`/`formGapReliable` går uændret til `verdictFor`. Kun grafen er væk.
+
+## [2026-08-14] - Ejerbeslutning for skærm: `analytics` (#FGC-01, tekniske valg)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-formgap-card.md`
+- **Konflikt/Tvetydighed:** Handoffen navngiver seks ting der skal væk, men ikke hvad der sker med
+  de symboler der kun fandtes for kortet, og ikke hvad `setupFatigueChartFlow` skal hedde når den
+  ikke længere fodrer en graf.
+- **Autonom Beslutning:**
+  - `private const val FORM_GAP_SERIES_LABEL` og de to `FatigueThreshold3/7`-imports i
+    `AnalyticsScreen.kt` er fjernet — begge havde nul brugere efter kortet. KPI-flisens etiket i
+    Coach's Corner er sin egen literal `"Form Gap"` og er urørt.
+  - `setupFatigueChartFlow` → `setupFormGapFlow`, med to linjers KDoc om hvorfor flowet bliver
+    stående uden graf.
+  - KDoc'en på `rpeAdherence` er skåret ned: halvdelen var en afgrænsning mod
+    `formGapRpeCompliance`, som ikke findes mere.
+- **Fravalgte alternativer:**
+  - **Slette `FatigueThreshold3/7` i `Theme.kt`.** Fravalgt: uden for handoffens liste, og tokens
+    er delt overflade. De har nu nul brugere i produktionskoden — noteret som resterende risiko
+    frem for ryddet op i smug.
+  - **Rette kommentaren i `FormGapCalculator.kt:170`**, der stadig refererer til *"the screen's
+    FatigueCard axis"*. Fravalgt: handoffen kræver filen URØRT, og det krav vejer tungere end en
+    forældet kommentar.
+  - **Beholde navnet `setupFatigueChartFlow`.** Fravalgt: samme fejl som kommentaren i fælde 4 —
+    et navn der lyver om hvad koden gør.
+- **Begrundelse:** Alle tre kan skrives som "jeg valgte A frem for B, begge opfylder
+  acceptkriteriet". Ingen af dem ændrer hvad appen fortæller brugeren.
+- **Konsekvens:** Ingen på UX.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`

@@ -464,7 +464,9 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
 ## [2026-08-12] - Implementering: `analytics` (#A10)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
-- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: fold sammen ved flad nul.
+- **Status:** `SUPERSEDED BY #FGC-01` (2026-08-14) — var `IMPLEMENTED` på ejerbeslutningen "fold
+  sammen ved flad nul". Kortet er siden fjernet helt, så `formGapAllZero` og "Show chart" findes
+  ikke længere i koden. Begrundelsen nedenfor står, fordi den forklarer hvorfor problemet fandtes.
 - **Severity:** Low
 - **Problem:** Form Gap-kortet brugte ~600 px på en linje der lå konstant på 0 % gennem hele vinduet.
 - **Tilvalgt løsning:** Nyt flag `formGapAllZero` i `AnalyticsUiState`, sat i ViewModel'en fra **samme `ys` som grafen plotter**, så den sammenfoldede tilstand og grafen ikke kan blive uenige. Er den sat, viser kortet én linje — "No gap in this window — at or above your 2–8 week baseline" — plus "Show chart", der folder grafen ud. Toggle'en er `rememberSaveable` nøglet på `selectedExerciseId`, så den lukker igen når man skifter løft.
@@ -1022,3 +1024,84 @@ forklaret nogen steder på skærmen. Kandidat til næste runde.
   et overset punkt — se `owner_decisions.md`.
 - **Opfølgning:** REVIEW på et efter-screenshot af Coach's Corner i REGRESSING-tilstand, når nogen
   alligevel har enheden fremme. Ikke blokerende.
+
+---
+
+## [2026-08-14] - Implementering: `analytics` (#FGC-01)
+
+**Erstatter #A10.** A10 gav det flade Form Gap-kort en sammenfoldet tilstand med "Show chart".
+Ejeren har nu fjernet kortet, så A10's implementering findes ikke mere — se `owner_decisions.md`.
+A10's egen post nedenfor er markeret `SUPERSEDED BY #FGC-01` frem for slettet.
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-formgap-card.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** Form Gap-grafen bruger et fuldt kort på at vise fravær af et problem. Signalets
+  opløsning (én rep ≈ 3 % af e1RM) er lig tærsklen, så de 2,8 % ejeren ser er opløsning, ikke
+  fatigue. Grafen fjernes; beregningen bliver, fordi den forhindrer et forkert deload-råd.
+- **Tilvalgt løsning:** `FatigueCard` (kald + composable, 222 linjer) fjernet fra
+  `AnalyticsScreen.kt`, og `fatigueModelProducer` plus de tre state-felter der kun fandtes for
+  kortet fjernet fra `AnalyticsViewModel.kt`. Flowet bliver stående: `FormGapCalculator.compute`
+  kører uændret, og `_kpiData.update` med `fatiguePercent` og `formGapReliable` står uændret i
+  **begge** grene. Kun `runTransaction`-delen, `maxX` og `comp` er væk.
+- **Søgningen der beviser at felterne var uden andre brugere** (handoffen kræver den skrevet ned):
+
+  ```
+  grep -rn "fatigueModelProducer\|formGapAllZero\|hasFatigueData\|formGapRpeCompliance\|FatigueCard" \
+    --include=*.kt --include=*.xml --include=*.md .
+  ```
+
+  Kørt fra `C:\IronLog\formgap-card` FØR sletningen, over hele træet — ikke kun `app/src/main`, og
+  ikke kun Kotlin. Alle produktions-hits lå i `AnalyticsScreen.kt` (`:468`, `:470`, `:1250`,
+  `:1252`, `:1258`, `:1276`, `:1406`, `:1456`) og `AnalyticsViewModel.kt` (`:126`, `:131`, `:141`,
+  `:291`, `:543`, `:563`, `:564`, `:567`, `:576`, `:577`, `:578`). Nul hits i `app/src/test` —
+  ingen test rørte nogen af de fire. Resten var dokumenter. Efter sletningen giver samme søgning
+  kun to hits, begge kommentarer: `FormGapCalculator.kt:170` (må ikke røres) og `Theme.kt`'s
+  `FatigueThreshold*`-tokens.
+- **Fravalgte alternativer:**
+  - **Slette hele fatigue-flowet.** Fælde 1, og handoffens vigtigste afsnit. Flowet ser ud til kun
+    at fodre grafen; det fodrer også `_kpiData` → `verdictFor`. Uden det falder REGRESSING gennem
+    til `else`, og rådet skifter fra *"Missing peaking, not fatigue — try a heavier single"* til
+    *"Deload recommended"*. Modsat råd.
+  - **Rette `FormGapCalculator.kt:170`'s kommentar om *"the screen's FatigueCard axis"*.**
+    Fravalgt: filen skal være urørt. Kommentaren er nu forældet — se resterende risiko.
+  - **Rydde `FatigueThreshold3/7` ud af `Theme.kt`.** Uden for scope, se `owner_decisions.md`.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6, AC7.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+  - `docs/baseline.md`
+  - `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Fælde 4, kommentaren:** `AnalyticsScreen.kt`'s ReadinessCard sagde *"the same tick cadence as
+  FatigueCard directly above"* og målte W21 *"her, 175 på Form Gap og 218 på Strength"*. Hele
+  kommentarblokken er rettet til at nævne de kort der findes; kun kommentaren, ikke koden.
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  1m 37s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 21s`. Kørt én ad gangen, aldrig to
+  samtidig. **708 tests, 0 failures, 0 errors, 0 skipped**, talt ved at parse `tests`/`failures`/
+  `errors`/`skipped` i de 47 XML-filer i `app/build/test-results/testDebugUnitTest/`, ikke i
+  Gradles output. Uændret fra baseline 708 — ingen test rørte de fjernede felter.
+- **Fælde 3, screenshot-goldens: de ændrede sig IKKE, og det er værd at vide hvorfor.** Handoffen
+  forudsatte at de ville. Der findes syv goldens i `app/src/test/screenshots/`, og ingen af dem
+  renderer analytics-skærmens kortliste: de tre screenshot-tests tegner token-ark, numpad, stepper,
+  backup-alderslinjen og `RelativeStrengthCard` — hver for sig, aldrig `AnalyticsScreen`.
+  Efterprøvet med en reel kørsel frem for ved læsning: `./gradlew verifyRoborazziDebug` →
+  `BUILD SUCCESSFUL in 27s` mod de **uændrede** golden-filer, og `git status` viser nul ændrede
+  `.png`. Ingen golden er fornyet, fordi ingen skulle det. At forny dem blindt ville have
+  overskrevet syv billeder der ikke har noget med kortet at gøre.
+- **Én flaky kørsel, noteret fordi den ligner en regression:** første `verifyRoborazziDebug`
+  fejlede på `relative-strength-card-light` — `actual` var et **helt tomt** plotområde (49.771
+  afvigende pixels, bbox x99-989 y331-752), mens `-dark` og `-one-point` fra samme klasse passede.
+  Et race i Vicos asynkrone model-collection under Robolectric, ikke et indholdsskift; anden
+  kørsel var grøn på alle tre uden nogen kodeændring imellem. `RelativeStrengthCard` er ikke rørt
+  af denne runde.
+- **Evidens:** ingen enhed rørt, intet screenshot taget, ingen adb. Kortet er fjernet i koden og
+  **ikke** set forsvinde på en skærm — det er `[UMÅLT]` indtil nogen tager et efter-billede.
+- **Resterende risiko:**
+  - `FormGapCalculator.kt:170` refererer stadig til *"the screen's FatigueCard axis"*. Bevidst
+    stående: filen skal være urørt. Rettes af den næste runde der har lov at røre filen.
+  - `FatigueThreshold3`/`FatigueThreshold7` i `Theme.kt` har nul brugere i produktionskoden nu.
+  - Ingen unit-test dækker `AnalyticsViewModel`, så at `_kpiData` stadig fodres korrekt er
+    verificeret ved læsning af diffen, ikke af en kørsel. `ReadinessAdvisorTest` beviser at
+    `verdictFor` opfører sig rigtigt PÅ de tal den får, ikke at ViewModel'en giver den dem.
+- **Opfølgning:** REVIEW på et efter-screenshot af Exercise-fanen, så det kan ses at kortlisten
+  lukker sig pænt omkring hullet mellem Relative Strength og Volume.

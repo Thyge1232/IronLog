@@ -123,31 +123,12 @@ data class AnalyticsUiState(
     ),
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
     val errorMessage: String? = null,
-    val hasFatigueData: Boolean = false,
     val historicalPR: Double? = null,
     // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
     // historicalPR it gives the screen "x kg from PR" without a second query.
     val latestOneRM: Float? = null,
-    val formGapRpeCompliance: Int? = null,
-    /**
-     * A10: true when the plotted form gap is zero at every point in the window.
-     *
-     * The gap is clamped at zero by `FormGapCalculator` — a session at or above baseline scores
-     * zero, never a negative — so an all-zero series is the card's most common shape, and it is
-     * good news. It was drawn as a full-height chart: a y-axis to 8%, two threshold lines, a
-     * three-item legend and a flat line lying on the axis floor, all to report that there is
-     * nothing to report. The flag lets the card say it in one line instead.
-     */
-    val formGapAllZero: Boolean = false,
     val readinessChannels: ReadinessChannels = ReadinessChannels(),
-    /**
-     * Whole-body RPE adherence over the period, against the equally long period before it.
-     *
-     * Distinct from [formGapRpeCompliance] above, and the distinction is worth stating because
-     * two percentages both called "RPE compliance" is precisely rule 12's trap: that one is
-     * FormGapCalculator's, scoped to the SELECTED EXERCISE, and it exists to decide whether the
-     * form-gap line can be trusted. This one is every lift, and it is the figure itself.
-     */
+    /** Whole-body RPE adherence over the period, against the equally long period before it. */
     val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
     val frequency: TrainingFrequency? = null,
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
@@ -288,7 +269,6 @@ class AnalyticsViewModel @Inject constructor(
 
     val volumeModelProducer = CartesianChartModelProducer()
     val oneRMModelProducer = CartesianChartModelProducer()
-    val fatigueModelProducer = CartesianChartModelProducer()
     val readinessModelProducer = CartesianChartModelProducer()
     val relativeStrengthModelProducer = CartesianChartModelProducer()
 
@@ -379,7 +359,7 @@ class AnalyticsViewModel @Inject constructor(
         setupVolumeChartFlow()
         setupOneRMChartFlow()
         setupRelativeStrengthFlow()
-        setupFatigueChartFlow()
+        setupFormGapFlow()
         setupReadinessFlow()
         setupRpeAdherenceFlow()
         setupFrequencyFlow()
@@ -520,8 +500,12 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
+    /**
+     * Feeds the Form Gap KPI tile and the verdict. No chart since the card was removed
+     * 2026-08-14 — the flow stayed because `_kpiData` is what `verdictFor` reads.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun setupFatigueChartFlow() {
+    private fun setupFormGapFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
             SelectionInfo(period, exId, windowStart(period))
         }.distinctUntilChanged()
@@ -539,45 +523,17 @@ class AnalyticsViewModel @Inject constructor(
             )
         }.flowOn(defaultDispatcher).onEach { plotData ->
             if (plotData.hasData) {
-                val maxX = plotData.xs.maxOrNull() ?: 0f
-                fatigueModelProducer.runTransaction {
-                    lineSeries {
-                        series(x = plotData.xs, y = plotData.ys)
-                        val notable = FormGapCalculator.NOTABLE_GAP_PERCENT
-                        val high = FormGapCalculator.HIGH_GAP_PERCENT
-                        series(listOf(0f, maxX), listOf(notable, notable))
-                        series(listOf(0f, maxX), listOf(high, high))
-                    }
-                }
-                val comp = plotData.rpeCompliancePercent
-                // ONE flag drives note + KPI tint + badge — no more note/tint disagreement.
-                // The calculator decides reliability; the ViewModel only forwards it.
+                // The calculator decides reliability; the ViewModel only forwards it. Both fields
+                // feed `verdictFor` — `formGapReliable` plus the gap is what keeps a REGRESSING
+                // lift with intact form off the deload branch.
                 _kpiData.update {
                     it.copy(
                         fatiguePercent = plotData.ys.last(),
                         formGapReliable = plotData.reliable
                     )
                 }
-                _uiState.update {
-                    it.copy(
-                        hasFatigueData = true,
-                        formGapRpeCompliance = comp,
-                        // A10. Read off the same `ys` the chart plots, so the collapsed state and
-                        // the graph can never disagree about whether there is a gap.
-                        formGapAllZero = plotData.ys.all { y -> y == 0f }
-                    )
-                }
             } else {
-                // No transaction. See setupOneRMChartFlow — an empty partial throws inside
-                // Vico's producer and takes the app down.
                 _kpiData.update { it.copy(fatiguePercent = 0f, formGapReliable = true) }
-                _uiState.update {
-                    it.copy(
-                        hasFatigueData = false,
-                        formGapRpeCompliance = null,
-                        formGapAllZero = false
-                    )
-                }
             }
         }.launchIn(viewModelScope)
     }
