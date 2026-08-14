@@ -13,6 +13,19 @@ internal fun formatRpe(v: Float): String =
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"
 
+/**
+ * Recency uden præfiks: "today" / "12d ago" / "2w ago" / "3mo ago". Tærsklerne 7 og 30 bor
+ * her alene, så programlistens "Last trained …" og bibliotekets "Last: …" ikke kan skride
+ * fra hinanden. Kaldstedet ejer sin egen indledning; `days <= 0` er "today", fordi
+ * programlistens hele sætning "Trained today" er dens egen og ikke et bucket.
+ */
+internal fun formatRecencyBucket(days: Long): String = when {
+    days <= 0L -> "today"
+    days < 7L -> "${days}d ago"
+    days < 30L -> "${days / 7}w ago"
+    else -> "${days / 30}mo ago"
+}
+
 internal fun formatSignedRpeDev(v: Float): String = when {
     kotlin.math.abs(v) < 0.001f -> "0.0"
     v > 0f -> "+${"%.1f".format(Locale.US, v)}"

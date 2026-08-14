@@ -84,6 +84,7 @@ import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.theme.NeutralActionContainer
 import com.example.mymenuapp.ui.theme.NeutralActionContent
@@ -99,16 +100,12 @@ import java.time.temporal.ChronoUnit
 // blev gentaget på fem rækker i træk; returnerer nu null, så kaldstedet kan
 // udelade linjen helt frem for at rendere en pladsholder. Returtypen er
 // String? netop for at "Not started yet" ikke overlever som død streng.
+// PR-12: bucketingen ligger nu i formatRecencyBucket, delt med biblioteket. Teksterne er
+// ordret de samme; "Trained today" er en hel sætning og bliver derfor her.
 private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     if (lastTrainedDate == null) return null
     val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
-    return when {
-        days <= 0L -> "Trained today"
-        days == 1L -> "Last trained 1d ago"
-        days < 7L -> "Last trained ${days}d ago"
-        days < 30L -> "Last trained ${days / 7}w ago"
-        else -> "Last trained ${days / 30}mo ago"
-    }
+    return if (days <= 0L) "Trained today" else "Last trained ${formatRecencyBucket(days)}"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

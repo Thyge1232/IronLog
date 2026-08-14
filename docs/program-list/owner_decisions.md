@@ -39,3 +39,31 @@ Log, ikke spec. Beslutningerne er truffet af ejeren 2026-08-12 efter fase 1.
   rækkefølge der er stabil, og den følger ejerens intention om at det brugte kommer først.
   Noteres her frem for at blive besluttet i stilhed.
 - **Konsekvens:** rækkefølgen kan nu ændre sig mellem to besøg. Det er prisen ejeren har valgt.
+
+## PR-11 — `weeklySets` og `estimatedTonnage`: SLETTET, OG DEN OPRINDELIGE FJERNELSE VAR ULOGGET
+
+- **Konflikt:** `ProgramDao.ProgramSummary` bar `weeklySets` og `estimatedTonnage`, hver beregnet af
+  sin egen korrelerede subquery ved hver indlæsning af programlisten. Ingen læste dem.
+- **Bevis, ikke antagelse.** `grep -rn "weeklySets\|estimatedTonnage" app/src/ --include=*.kt` kørt
+  i `agents/library-recency` 2026-08-14: **fire hits, alle fire i `ProgramDao.kt` selv** (`:50`,
+  `:51`, `:66`, `:73`). Samme resultat som handoffens søgning på `ux/fase-1` @ `648834e`.
+  `ProgramSummary(` har to konstruktørkald i træet — dataklassen selv og testfixturet i
+  `TrainingProgramListViewModelTest.kt:48`, som **ikke** sætter nogen af de to ved navn.
+- **Ejerens valg (2026-08-14, E3):** slet begge felter og begge subqueries.
+- **Fravalgt:** *at vise felterne igen.* De to tal er et levn fra uge-æraen. Appen regner nu i
+  rotationsenheder (`RotationVolumeBar`, `scaleWeeklyTarget`), så et "sets/uge"-tal ville være
+  forkert, ikke bare uvist. Da `weeklySets` blev fjernet fra UI, stod labelen allerede som `"…s"` —
+  `"/wk"`-suffikset var droppet forinden, altså blev enheden fjernet frem for at tallet blev rettet.
+- **Fravalgt:** *at lade dem ligge.* De koster to korrelerede subqueries pr. programrække ved hver
+  indlæsning uden at nogen ser resultatet.
+- **Ingen migration.** Det er en `@Query`-projektion, ikke en tabel. Skemaet og
+  `data/local/migrations/` er urørte.
+- **Pointen med denne post:** **fjernelsen fra UI i juli står ikke i denne fil.**
+  `estimatedTonnage` forsvandt fra skærmen i `3542106` (2026-07-23), `weeklySets` i `95b114c`
+  (07-24), begge i store "Overhaul"-commits fra før beslutningsloggen begyndte 2026-08-12. Der
+  findes altså ingen ejerbeslutning at slå op om hvorfor tallene forlod skærmen — den var
+  udokumenteret, ikke besluttet. Det er nu logget, så næste læser ikke leder efter en beslutning
+  der aldrig blev skrevet.
+- **Konsekvens:** `lastTrainedDate`, `daysCount`, `exerciseCount` og `dayNames` bliver; de har
+  læsere. Skal volumen nogensinde tilbage på programlisten, skal den regnes i rotationsenheder og
+  besluttes forfra.
