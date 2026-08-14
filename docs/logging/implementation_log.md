@@ -277,3 +277,74 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
 - **Verifikation:** `testDebugUnitTest` + `assembleDebug` OK. `ProgramBuilderScreen.kt` kaldte aldrig selv sine egne funktioner, så filen mistede ingen adfærd. To imports (`Brush`, `drawWithContent`) blev ubrugte og er fjernet.
 - **Resterende risiko:** Ingen pixelændring er tilsigtet, men den er ikke fotograferet. Tre skærme berøres visuelt hvis en af de tre `0.08f` er skrevet forkert: øvelsesvælgeren i loggen, og progressions-arket i builderen.
 - **Opfølgning:** hører til `program-builder`-skærmens evidens, ikke loggens. Nævnt her fordi ændringen udgik herfra.
+
+---
+
+## [2026-08-14] - Implementering: `logging` (#SWP-01, Del B — flytningen)
+
+- **Handoff-fil:** `docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High (PR-12 leverede intet før denne halvdel)
+- **Problem:** swap-arket i loggen viser to øvelser man skal vælge imellem, uden at sige hvad man
+  sidst løftede på nogen af dem. Tallet lå i databasen og blev hentet af en query ingen læste.
+- **Tilvalgt løsning:**
+  - `WorkoutSessionViewModel.loadExercisesForPicker` (`:2096`) og `filterExercisePicker` (`:2299`)
+    henter nu `exerciseRepository.getAllExercisesWithPerformance()`.
+    `exercisePickerResults` skifter type til
+    `ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>>` begge steder den
+    deklareres (`:236` i `UiMetaSnapshot`, `:267` i `WorkoutSessionState`).
+  - **Hvorfor skiftet er sikkert (AC5):** `getAllExercisesWithPerformance()` er `suspend` og ét-shot,
+    hvor `allExercises` er en `Flow`. Begge kaldsteder tog i forvejen `.first()` på den flow, så de
+    har aldrig observeret mere end første emission. Der mistes ingen reaktivitet.
+  - `QuickExercisePickerSheet.exercises` skifter elementtype tilsvarende; udstyrsfilter og
+    gruppering læser `it.exercise.…`. `ExercisePickerRow` får en `lastPerformanceLabel: String?` —
+    færdig tekst, ikke en mode — rendret som en fjerde `labelSmall`-linje med sheetens egne farver.
+- **Placeringen af `lastPerformanceLabel` (AC4), og begrundelsen handoffen bad om:** flyttet fra
+  `ExerciseLibraryScreen.kt:986` til `ui/components/Formatters.kt:46`.
+  - *Hører en DAO-type hjemme dér?* Filen importerer i forvejen `data.models.MuscleGroup`, så den
+    krydser allerede laggrænsen. `ExerciseWithMeta` er en `@Embedded`-projektion — en read-model, ikke
+    et Room-internt — og funktionen kalder to naboer i samme fil, `formatWeight` og
+    `formatRecencyBucket`. At lade de tre bo hver sit sted er den drift regel 14 handler om.
+  - *Fravalgt: lade den blive i biblioteket.* Det ville give log-skærmen en import fra en skærm den
+    ikke har noget med at gøre — netop den afhængighed AC4 forbyder.
+  - *Fravalgt: kopiere den ind i pickeren.* To definitioner af én tekst; handoffens fælde 3.
+  - *Fravalgt: ændre signaturen til fire skalarer* for at undgå DAO-typen. Bredere ændring, og de
+    seks eksisterende tests ville skulle skrives om — AC8 siger ret dem, svæk dem ikke.
+  - `LastPerformanceLabelTest` er flyttet med til `ui/components/` (kun `package`-linjen ændret, alle
+    seks assertions ordret uændrede) og ligger nu ved siden af `RecencyBucketTest`. Begge kører.
+- **Ny dækning (AC8):** `QuickExercisePickerSheetTest` — to tests der rendrer den rigtige sheet
+  gennem Robolectric: linjen findes i `isSwapMode = true`, findes ikke i `false`, og øvelsesnavnet
+  findes i begge så den negative test ikke kan bestå tomt. `lastPerformedAt = null` med vilje, så
+  teksten er `"Last: 100×5"` uden recency og assertionen ikke afhænger af kalenderen.
+  `assertExists` frem for `assertIsDisplayed`: sheeten rendrer i sit eget dialog-vindue, som
+  Robolectric ikke giver layout-bounds — også øvelsesnavnet læses som "ikke vist" dér. Målt, ikke
+  antaget: første kørsel fejlede på præcis den assertion.
+- **Rettede tests, ingen slettet:** `WorkoutSessionViewModelTest` — `stubPickerLibrary` stubber nu
+  `coEvery { getAllExercisesWithPerformance() }` frem for `every { allExercises }`, og otte
+  assertions er fulgt med typeskiftet (`it.name` → `it.exercise.name`) på `:333`, `:345`, `:348`,
+  `:351`. Kravet er ikke sænket: samme øvelser, samme forventede navne, samme grupperinger.
+  `exercises with no primary muscle are grouped under CORE` bruger nu samme helper som de øvrige i
+  stedet for sin egen `every`-stub.
+- **Acceptkriterier adresseret:** AC4 (modtagersiden), AC5, AC6, AC8, AC9.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/components/Formatters.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/components/LastPerformanceLabelTest.kt` (flyttet)
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModelTest.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheetTest.kt` (ny)
+- **Verifikation:** `./gradlew testDebugUnitTest` og `./gradlew assembleDebug` hver for sig, begge
+  grønne. 51 XML-filer, **738** tests, `failures=0 errors=0 skipped=0`, talt ved at parse
+  `testsuite`-attributterne i `app/build/test-results/testDebugUnitTest/`. `docs/baseline.md`
+  opdateret. Telefonen er ikke rørt: ingen adb, ingen `installDebug`, ingen `connectedAndroidTest`.
+- **Evidens:** ingen nye screenshots. Linjen er verificeret i en rendret sheet i unit-testen, ikke
+  på enheden — den visuelle placering i rækken (fjerde linje, under brand) er ikke fotograferet.
+- **Resterende risiko:**
+  1. En række med udstyr + brand + linje er nu fire tekstlinjer høj i et ark med begrænset højde.
+     Rækkens `heightIn(min = 56.dp)` er et minimum, ikke et loft, så den vokser — ikke målt på
+     pixels. **Kandidat til REVIEW.**
+  2. `getAllExercisesWithPerformance()` er et JOIN over hele øvelsestabellen frem for et simpelt
+     `SELECT`. Kaldes hver gang arket åbnes og ved hver søgning. Ikke målt.
+  3. `AC7` er efterprøvet, ikke rørt: `confirmSwapFromLibrary`, program-builderens batch-add,
+     `variantOf`, logskærmens `"Last: …"` og programlistens fem recency-tekster er alle uændrede.
+- **Opfølgning:** REVIEW på swap-arket med en øvelse der har både brand og historik.

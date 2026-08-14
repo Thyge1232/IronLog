@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.exercises.library
+package com.example.mymenuapp.ui.components
 
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.Exercise

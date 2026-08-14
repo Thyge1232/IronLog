@@ -53,12 +53,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -68,6 +70,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Locale
 
 /**
@@ -82,7 +85,7 @@ private fun EquipmentType.displayLabel(): String =
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun QuickExercisePickerSheet(
-    exercises: ImmutableMap<MuscleGroup, ImmutableList<Exercise>>,
+    exercises: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>>,
     selectedIds: ImmutableSet<Long>,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
@@ -93,6 +96,9 @@ fun QuickExercisePickerSheet(
     isSwapMode: Boolean = false
 ) {
     var localQuery by rememberSaveable { mutableStateOf(searchQuery) }
+    // Én aflæsning pr. composition frem for én pr. række pr. recomposition. Beregningen
+    // selv ligger i lastPerformanceLabel, som tager datoen som parameter og derfor kan testes.
+    val today = remember { LocalDate.now() }
 
     LaunchedEffect(searchQuery) {
         if (searchQuery != localQuery) {
@@ -232,7 +238,7 @@ fun QuickExercisePickerSheet(
                 val currentMuscleGroup = tabs.getOrNull(pagerState.currentPage)
                 val availableEquipment = remember(currentMuscleGroup, exercises) {
                     currentMuscleGroup?.let { mg ->
-                        exercises[mg]?.mapNotNull { it.equipment }?.distinct()?.sortedBy { it.name }
+                        exercises[mg]?.mapNotNull { it.exercise.equipment }?.distinct()?.sortedBy { it.name }
                             ?: emptyList()
                     } ?: emptyList()
                 }
@@ -298,10 +304,11 @@ fun QuickExercisePickerSheet(
                 ) { page ->
                     val muscleGroup =
                         tabs.getOrNull(page) ?: return@HorizontalPager // ✅ Safe bounds-access
-                    val allExercises = exercises[muscleGroup] ?: emptyList<Exercise>()
+                    val allExercises = exercises[muscleGroup] ?: emptyList<ExerciseDao.ExerciseWithMeta>()
                     val filteredExercises = remember(allExercises, selectedEquipment) {
                         val equipFilter = selectedEquipment
-                        if (equipFilter == null) allExercises else allExercises.filter { it.equipment == equipFilter }
+                        if (equipFilter == null) allExercises
+                        else allExercises.filter { it.exercise.equipment == equipFilter }
                     }
                     if (filteredExercises.isEmpty()) {
                         Box(
@@ -335,13 +342,21 @@ fun QuickExercisePickerSheet(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            items(filteredExercises, key = { it.id }) { exercise ->
-                                val edge = (exercise.id !in selectedIds && selectedIds.isEmpty()) ||
-                                        (exercise.id in selectedIds && selectedIds.size == 1)
-                                ExercisePickerRow(exercise = exercise, isSelected = exercise.id in selectedIds,
+                            items(filteredExercises, key = { it.exercise.id }) { meta ->
+                                val id = meta.exercise.id
+                                val edge = (id !in selectedIds && selectedIds.isEmpty()) ||
+                                        (id in selectedIds && selectedIds.size == 1)
+                                ExercisePickerRow(
+                                    exercise = meta.exercise,
+                                    isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
+                                    // E1 uændret, nyt sted: man vælger mellem to øvelser i swap,
+                                    // man tilføjer i add-mode. Add-vejen får ingen linje.
+                                    lastPerformanceLabel = if (isSwapMode) {
+                                        lastPerformanceLabel(meta, today)
+                                    } else null,
                                     onClick = {
-                                        onToggle(exercise.id)
+                                        onToggle(id)
                                         if (edge) haptic.perform(TouchRole.TICK)
                                     })
                             }
@@ -368,6 +383,8 @@ private fun ExercisePickerRow(
     exercise: Exercise,
     isSelected: Boolean,
     isSingleSelect: Boolean = false,
+    // Færdig tekst, ikke en mode: rækken skal ikke vide hvornår den vises, kun hvad der står.
+    lastPerformanceLabel: String? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -418,6 +435,14 @@ private fun ExercisePickerRow(
                 exercise.brand?.takeIf { it.isNotBlank() }?.let { brand ->
                     Text(
                         text = brand,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (lastPerformanceLabel != null) {
+                    Text(
+                        text = lastPerformanceLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant
