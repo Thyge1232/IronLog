@@ -126,6 +126,12 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Begrundelse:** De to niveauer er allerede skelnet tre steder: af selve tallet, af Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder, og af verdict-stripen der først slår om til "HIGH FATIGUE (>7%) — recover" ved den øvre grænse. Et fjerde skel udelukkende i kulør var det der var ulæseligt.
 - **Konsekvens:** En løfter der kigger på tilen ALENE, uden grafen og uden stripen, kan ikke længere se på farven om gappet er 4 % eller 9 %. Tallet står der.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **BEGRUNDELSEN ER DELVIST OVERHALET 2026-08-14 af #FGC-01.** Den hviler på tre skel, og
+  det midterste — Form Gap-grafens 3 %- og 7 %-linjer — findes ikke mere. Grafen er fjernet.
+  Tilbage står to: selve tallet og verdict-stripen. **Beslutningen står ved magt** (begge
+  niveauer deler stadig `onTint`, og ingen af de tre fravalgte alternativer er blevet mere
+  attraktive), men argumentet er svagere end da det blev skrevet. Rejses tile-farven igen i en
+  senere audit, er det denne linje der skal læses først — ikke Begrundelse ovenfor.
 
 ---
 
