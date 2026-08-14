@@ -45,13 +45,17 @@ findes ingen øvelses-scoped deload at tilbyde i stedet.
 aggregat ("N løft er REGRESSING i vinduet") nogensinde blive bygget, er deload-genvejen et
 legitimt spørgsmål igen — men først da, og som et nyt spørgsmål.
 
-### Følgen for ordlyden, som IKKE er besluttet
+### Følgen for ordlyden — **BESVARET 2026-08-14, se posten nederst i filen**
 
 `ReadinessAdvisor.kt:164` siger "deload recommended" ud fra ét løft. Med denne beslutning
 anbefaler den sætning en handling på en skala ejeren netop har sagt at signalet ikke rækker til.
 Enten er ordlyden for bred — en øvelses-scoped formulering ville være "back this lift off" — eller
-også er den fin, fordi en erfaren løfter selv oversætter. **Ikke stillet, ikke ændret.** Det ændrer
-hvad appen fortæller brugeren, og det er ejerens.
+også er den fin, fordi en erfaren løfter selv oversætter. Det ændrer hvad appen fortæller brugeren,
+og det er ejerens.
+
+**Stillet og besvaret 2026-08-14:** ordlyden ER for bred. Ejeren har fastsat en stående regel —
+konstatér stagnation på øvelsesniveau, anbefal ikke deload. Se `STÅENDE REGEL — dommen konstaterer,
+den foreskriver ikke` nederst i denne fil. Denne sektions "ikke stillet" gælder ikke længere.
 
 ---
 
@@ -446,3 +450,81 @@ det er:
 `enabled_accessibility_services` slettet, men det kunne ikke verificeres bagefter. Skal tjekkes
 ved næste tilslutning — det samme gælder systemets nattilstand, som blev slået til under auditten
 og sat tilbage to gange.
+
+---
+
+## [2026-08-14] STÅENDE REGEL — dommen konstaterer, den foreskriver ikke
+
+**Ejerens ord:** *"Man skal bare på øvelsesniveau konstatere at man stagnerer og ikke direkte
+anbefale deload."* Og om den nuværende adfærd: *"det er jo aggressivt at vurdere på baggrund af en
+enkelt øvelse."*
+
+**Reglen:** `ReadinessAdvisor` konstaterer stagnation på det løft dommen handler om. Den anbefaler
+ikke deload. Den følger af — og strammer — reglen ovenfor om at ét løfts regression ikke må udløse
+en programbred deload: når signalet ikke rækker til programskalaen, må ordlyden heller ikke gøre det.
+
+**Dette er stillet og besvaret af ejeren.** Selve ordlyden nedenfor er derimod et *forslag* fra
+produktreviewet og er hverken godkendt eller bygget.
+
+### Tre steder nævner deload, ikke ét
+
+| Sted | Ordlyd i dag |
+| --- | --- |
+| `ReadinessAdvisor.kt:111` | PLATEAU + høj volumen: "…despite $vol volume. **Consider a deload.**" |
+| `ReadinessAdvisor.kt:160` | REGRESSING i volumenblok: "Transient dip — **a deload should restore it.**" |
+| `ReadinessAdvisor.kt:164-165` | REGRESSING ellers: overskrift "**deload recommended**" + "**Deload recommended.**" |
+
+### Hvad der gør den aggressiv — og hvad der ikke gør
+
+**Ikke uklarhed om hvilket løft.** Øvelsesvælgeren er pinned i `AnalyticsFilterBar`
+(`AnalyticsScreen.kt:420-423`) netop på ejerens eget ønske, så navnet står på skærmen. En
+"this lift:"-præfiks i prosaen ville være redundant med en kontrol ejeren bevidst har placeret.
+
+**To ting gør den aggressiv:**
+
+1. **Tonen.** Linje 163 er den eneste `ReadinessTone.ERROR` i hele filen. De tretten andre grene er
+   `WARN`, `GOOD` eller `NEUTRAL`. Ét løfts trend udløser appens eneste røde tilstand.
+2. **Ordlyden.** En per-løft-dom navngiver en programbred handling.
+
+### Foreslået ordlyd — IKKE godkendt, IKKE bygget
+
+| # | Ændring |
+| --- | --- |
+| A | `ReadinessTone.ERROR` → `WARN` på `:163`. Én linje, rører ingen copy, og bringer grenen på linje med de tolv andre |
+| B | `:111` slutter ved `"…despite $vol volume."` · `:160` → `"…${fatiguePhrase}. Transient dip in a volume block."` · `:165` → `"1RM trend $kg over ${weeks}w${fatiguePhrase}."` |
+| C | Overskrift `:164` → `"REGRESSING — trend down"` (23 tegn). Den nuværende navngiver handlingen |
+
+### To fælder enhver ny streng skal igennem
+
+- **Overskriften må ikke påstå fatigue.** Gren 3 nås når fatigue er høj **eller upålidelig** —
+  `fatigueContradicted` kræver `fatigueReliable`. Derfor er `fatiguePhrase` betinget. KDoc'en på
+  `:26-34` beskriver præcis den fejl fra dengang appen påstod høj fatigue tre linjer over sin egen
+  aflæsning på 1 %. En overskrift som "trend down, fatigue up" ville genindføre den.
+- **Budgetterne er testhåndhævede:** 35 tegn overskrift, 115 tegn detalje, målt på rigtige
+  captures (`:43-54`). To strenge har allerede truncated usete. Mål mod testene, ikke mod hvordan
+  strengen læser i en samtale — det gælder også de tre forslag ovenfor, som er talt i hånden.
+
+### Den ændring der IKKE er foreslået
+
+Det egentlige svar på "ét løft er for tyndt" er at hæve beviskravet — kræve at flere løft er enige,
+før den kraftigste dom falder. Det kræver den programbrede udfaldsdom PR-04 konstaterer ikke findes
+(`detectStagnation` er per-øvelse, ingen flade aggregerer). Det er en bygning, ikke en
+omformulering, og A-C står på egne ben uden den.
+
+### Ejerens valg 2026-08-14: **A alene**
+
+| # | Valg | Begrundelse |
+| --- | --- | --- |
+| **A** | **VALGT** — `ReadinessTone.ERROR` → `WARN` på `:163` | Rammer indvendingen ("aggressivt at vurdere på baggrund af en enkelt øvelse") uden at røre et eneste ord copy. Det er den røde tone, ikke ordlyden, der får en per-løft-dom til at læse som en dom om løfteren |
+| **B** | Ikke valgt nu | De tre deload-sætninger (`:111`, `:160`, `:165`) står uændret |
+| **C** | Ikke valgt nu | Overskriften `:164` siger fortsat "deload recommended" |
+
+**Konsekvens, som skal være set:** den stående regel ovenfor siger at dommen ikke må anbefale
+deload. **Med A alene er reglen ikke fuldt indfriet** — ordene står der stadig, kun farven er
+dæmpet. Det er ejerens valg og en accepteret uoverensstemmelse, ikke et overset punkt. Rejses den
+igen i en senere audit, er B og C allerede formuleret her.
+
+**Status:** `[EJER-BESLUTTET]` for reglen og for valget af A · B og C `[FRAVALGT FOR NU]`.
+Intet er endnu ændret i koden. Produktreviewet skriver aldrig kode, og dette ændrer hvad appen
+fortæller brugeren — CLAUDE.md regel 16. Implementering af A hører i en runde
+`ux-review` → `ui-builder` → `ux-qa`, i sin egen worktree.
