@@ -1105,3 +1105,106 @@ A10's egen post nedenfor er markeret `SUPERSEDED BY #FGC-01` frem for slettet.
     `verdictFor` opfører sig rigtigt PÅ de tal den får, ikke at ViewModel'en giver den dem.
 - **Opfølgning:** REVIEW på et efter-screenshot af Exercise-fanen, så det kan ses at kortlisten
   lukker sig pænt omkring hullet mellem Relative Strength og Volume.
+
+## [2026-08-14] - Implementering: `analytics` (#PR-03)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr03.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** De tre målte wellness-kanaler gemmes, beregnes og tegnes, men når aldrig dommen.
+  `verdictFor` afgjorde alt om fatigue ud fra Form Gap alene — og efter FGC-01 er Form Gap et
+  internt sikkerhedsnet, ikke appens fatigue-signal.
+- **Tilvalgt løsning:**
+  - Ny ren funktion `domain/WellnessSignal.kt`: `compute(sessions, today) -> WellnessReading`
+    (`elevated`, `reliable`). Seneste 8 sessioner, middel af de BESVAREDE kanaler pr. session,
+    derefter middel over sessionerne, `elevated = mean >= 6.5f`. Tærsklen står som et gæt i
+    KDoc'en, ikke som et fund (D2).
+  - Normaliseringen er GENBRUGT: `ReadinessTrendCalculator.stressOnScale()` og
+    `.sleepDebtOnScale()` er nu `internal`, og `ReadinessTrendCalculator.compute` kalder sine egne.
+    Ingen omregning er skrevet af.
+  - Ledningen: `setupReadinessFlow` regner nu BÅDE grafens trend og wellness ud af det SAMME
+    `getSessionReadiness`-kald og skriver signalet til en privat `_wellness`-StateFlow, som er
+    fjerde ben i `setupInsightsFlow`s combine. Ingen ny forespørgsel.
+  - `verdictFor` har to nye parametre med default (`wellnessElevated`, `wellnessReliable`).
+    `fatigueContradicted` er nu `formGapLow && !wellnessBlocks`; `fatigueCorroborated` er urørt.
+  - Ny gren FØR `inHighVolumeBlock`: `wellnessBlocks && formGapLow` →
+    `"REGRESSING — recovery reported low"` / `"1RM trend $kg over ${weeks}w, Form Gap only $gap.
+    Your own sleep and stress disagree."` Den konstaterer, foreskriver ikke, og bruger ikke
+    `fatiguePhrase`.
+  - Fælde 1: vinduernes uenighed (10/42 dage mod de seneste 8 sessioner) står i `verdictFor`s
+    KDoc, dér hvor sammenligningen sker.
+- **Fravalgte alternativer:** se `owner_decisions.md`, samme dato — fem tekniske valg med
+  begrundelse. Kort: delte funktioner frem for en `internal` konstant, privat StateFlow frem for
+  et felt på `_kpiData`, nye parametre EFTER `trigger` (testens kald er positionelt).
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6, AC7 — alle syv.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/WellnessSignal.kt` (ny)
+  - `app/src/main/java/com/example/mymenuapp/domain/ReadinessTrend.kt`
+  - `app/src/main/java/com/example/mymenuapp/domain/ReadinessAdvisor.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/WellnessSignalTest.kt` (ny)
+  - `app/src/test/java/com/example/mymenuapp/domain/ReadinessAdvisorTest.kt`
+  - `docs/baseline.md`, `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  1m 14s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 16s`. Én ad gangen; daemonernes
+  CPU-tid blev tjekket flad først, så ingen anden build kørte (regel 9). **723 tests, 0 failures,
+  0 errors, 0 skipped**, talt ved at parse XML-attributterne i de 48 filer i
+  `app/build/test-results/testDebugUnitTest/`. Baseline 708 + 15: `WellnessSignalTest` 9,
+  `ReadinessAdvisorTest` 25 → 31.
+- **Ordlyden er MÅLT, ikke skønnet:** headline 34 tegn mod budgettets 35, detail 82 mod 115
+  (længste render: `weeks = 12`, `kg = -8.1kg`). Den nye gren er tilføjet til alle tre
+  budget-tests — headline, detail og spredning — så tallene håndhæves frem for at stå her.
+- **Evidens:** ingen. Telefonen er ikke rørt, ingen adb, intet screenshot. Ændringen er kun synlig
+  i én datatilstand (REGRESSING + lav Form Gap + rapporteret dårlig restitution), som ikke kan
+  fremkaldes på enheden uden at skrive i ejerens data. `[UMÅLT]` på skærmen.
+- **Resterende risiko:**
+  - **Gaten bider næsten aldrig som ViewModel'en kalder den.** DAO'ens WHERE filtrerer allerede
+    sessioner uden svar fra, så andelen er 100 % og D4 betyder i praksis "mindst én besvaret
+    session i perioden". Én dårlig aften i en tom periode kan alene blokere `fatigueContradicted`.
+    Skrevet ud i `owner_decisions.md` — det er ejerens tal, ikke mit at ændre.
+  - Wellness-vinduet følger den valgte PERIODE: på 4 uger kan der være færre end 8 sessioner at
+    tage de seneste 8 af, så dommen kan skifte når periode-chippen skifter. Konsekvens af AC2's
+    krav om at dele sessionerne frem for at hente igen.
+  - Ingen unit-test dækker `AnalyticsViewModel`, så at `_wellness` faktisk når `verdictFor` er
+    verificeret ved læsning af diffen og af at det hele kompilerer, ikke af en kørsel.
+- **Opfølgning:** REVIEW kan ikke lukke dette på et screenshot. Vil ejeren se grenen virke, skal
+  det være på en konstrueret database, ikke på deres egen.
+
+## [2026-08-14] - Implementering: `analytics` (#PR-03, rettelse af gaten)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr03.md` (ejer-rettelse efter posten
+  ovenfor, ikke et nyt ID)
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** Pålidelighedsgaten var inert. `AnalyticsDao.getSessionReadinessInRange` (`:642-644`)
+  filtrerer allerede rækker uden svar fra, så procentandelen `WellnessSignal` ser altid er 100 % —
+  én besvaret session med en dårlig score kunne alene blokere `fatigueContradicted`.
+- **Tilvalgt løsning:** `WellnessSignal.MIN_ANSWERED_SESSIONS = 4` som en ANDEN betingelse oven i
+  procentgaten; `reliable` kræver nu begge. Hele begrundelsen — DAO'ens WHERE, hvorfor procenten
+  alene er inert, og at 4 = 50 % af de 8 trailende så de to falder sammen i dag — står i KDoc'en på
+  konstanten, så procentgaten ikke ser overflødig ud for den næste læser.
+- **Fravalgte alternativer:** at tælle mod alle gennemførte sessioner i vinduet. Kræver en ny
+  forespørgsel, og `getSessionReadinessInRange`s WHERE afgør hvad readiness-grafen plotter.
+- **Fire eksisterende tests skiftede forventning, og minimumskravet blev IKKE sænket for at få dem
+  igennem:** `each channel is read on the same scale the chart plots it`,
+  `the elevated threshold includes its own value`, `an unanswered channel is silence, not a good
+  score` og `all three channels are averaged together within a session` dømte alle på ÉN session og
+  ville nu være upålidelige. De er skrevet om til at bruge en `minimumWindow`-hjælper, der gentager
+  samme svar over fire dage — identiske sessioner, så middelværdien er uændret og testen bliver ved
+  med at handle om SKALAEN frem for om gaten. `the mean is taken across the sessions` fik en
+  eksplicit `reliable`-assertion, så den ikke kan bestå af den forkerte grund.
+- **Acceptkriterier adresseret:** AC1 (pålidelighed), AC5, AC6, AC7.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/WellnessSignal.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/WellnessSignalTest.kt`
+  - `docs/baseline.md`, `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  34s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 2s`. Én ad gangen. **725 tests, 0
+  failures, 0 errors, 0 skipped**, talt i de 48 XML-filer. 723 + 2 nye:
+  `three answered sessions are too few even when they are all there is` og
+  `four answered sessions clear the minimum`. `WellnessSignalTest` 9 → 11.
+- **Evidens:** ingen enhed rørt.
+- **Resterende risiko:** procentgaten kan i dag ikke fejle alene — 4 ER 50 % af 8. De to
+  betingelser er ikke uafhængige før `TRAILING_SESSIONS` ændres. Det er skrevet i KDoc'en frem for
+  skjult, netop så nogen ikke fjerner den ene som død kode.
+- **Opfølgning:** ingen. Ejerens rettelse er implementeret som beskrevet.
