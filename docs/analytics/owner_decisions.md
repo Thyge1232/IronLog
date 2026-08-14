@@ -277,3 +277,119 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Hvordan den risiko er dækket:** begrundelsen er skrevet i KotlinDoc'en på `getMeasuredSingle`,
   som peger direkte på `getActualPR` og på testene. En oprydning læser koden, ikke handoffen — så
   noten skal stå der hvor sletningen ville blive foretaget. Handoffen alene ville ikke have holdt.
+
+---
+
+## [2026-08-14] - Ejerbeslutning for skærm: `analytics` (#PR-07) — kropsvægtslinjen er stiplet
+
+- **Handoff-fil:** ingen; den godkendte PR-07-plan står ovenfor under samme dato.
+- **Konflikt/Tvetydighed:** Planen sagde "vejninger som prikker, interpolation som linje", men
+  ikke hvilken linje. Teal og blå målte **1,06:1 mod hinanden i lyst tema** — de to serier er
+  altså kun adskilt af kulør, hvilket er præcis det K12 advarer imod, og som falder fra hinanden
+  ved deuteranopi. Prikkerne bærer skellet så længe vejningerne er tætte; en udfyldt strækning
+  har ingen prikker og er så en teal linje ved siden af en blå med samme luminans.
+- **Autonom Beslutning:** Kropsvægtslinjen er stiplet (2dp, 5/3). Ratio-linjen er fortsat
+  ubrudt 3dp.
+- **Fravalgte alternativer:**
+  - **En tredje kulør til kropsvægten.** Præcis den palet-drift `SignalRole` blev indført for at
+    standse, og teal er allerede appens anden dataserie-kulør.
+  - **Mørkere teal i lyst tema.** Flytter kun luminansen i det ene tema og efterlader mørkt tema
+    på 2,78:1.
+  - **Lade det stå.** Prikkerne dækker i dag, fordi ejeren vejer sig ved hver session — men det
+    er netop den antagelse kortet skal overleve at få brudt.
+- **Begrundelse:** Appen har allerede svaret på blå-mod-teal ét sted: Readiness-kortets
+  sleep-linje er stiplet, med kommentaren "dash bevares som kanal 2". Her falder den tekniske
+  løsning oveni betydningen — det stiplede ER hvad strækningen mellem to vejninger er: en
+  antagelse, ikke en måling. Prikker = målt, stiplet = udfyldt.
+- **Konsekvens:** Kortet har to stiplede konventioner i appen nu (sleep-debt og denne), begge
+  betydende "kanal 2", ikke "estimat". Skal stipling nogensinde reserveres til én betydning, er
+  dette stedet at kigge.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-14] - Måling der ændrer forudsætningen for PR-07 (til ejeren)
+
+Kørt mod enhedens database FØR koden blev skrevet, fordi planen hviler på en antagelse om
+ejerens egne vaner:
+
+- 355 vejningsdage, 2025-02-01 .. 2026-08-11.
+- Største hul mellem to vejninger: **5 dage**. Ingen huller over 21 dage overhovedet.
+- **Nul** sessioner uden vægt inde i vejningsspændet. De 98 sessioner uden vægt ligger alle før
+  2025-02-01, hvor der ikke findes en tidligere vejning at interpolere fra.
+
+Ejeren sagde "jeg kommer ikke til at indtaste vægt til hver træning". Historikken siger at de
+gør — vægten hænger på sessionen, og den er udfyldt hver gang siden februar 2025.
+
+**Interpolationen er derfor bygget og fyrer ikke på nogen nuværende datapunkt.** Grafen ser
+identisk ud med og uden den. Den er beholdt fordi reglen er den rigtige den dag en periode ikke
+bliver logget — uden den ville kurven stille tegne en ret linje hen over hullet — men den er
+ikke det, der får kortet til at virke. Skulle ejeren hellere have et kort uden udfyldning
+overhovedet, er det ~40 linjer at fjerne og ingen anden konsekvens.
+
+---
+
+## [2026-08-14] - Ejerbeslutninger for skærm: `analytics` (handoff v6)
+
+Fire spørgsmål stillet før implementeringen, fordi alle fire ændrer hvad appen FORTÆLLER brugeren.
+Ejerens svar, ordret i konsekvens:
+
+### #A4 — RPE Adherence: **kun omformulér labelen**
+
+- **Spørgsmålet:** 86% er ikke et dækningstal. Det er hvor ofte ejeren rammer sit RPE-mål *blandt
+  de sæt der er vurderet* (`onTarget / rated`). At kun ~12% af sæt overhovedet bærer RPE står ikke
+  nogen steder, og fire cm længere nede advarer Form Gap om 37%.
+- **Valgt:** sub-labelen bliver "238 of 276 **rated sets**". Ét ord.
+- **Fravalgt:** at vise dækningen som en tredje figur (min anbefaling), og at lade det stå.
+- **Konsekvens, som ejeren har accepteret:** dækningen er stadig ikke på skærmen. En læser kan nu
+  se at nævneren er *vurderede* sæt, men ikke hvor stor en del af træningen det er.
+
+### #A6 — kropsvægtslinjen på årsvisningen: **ubrudt**
+
+- **Spørgsmålet:** stiplet betyder "udfyldt" ifølge kortets egen undertekst. På årsvisningen
+  forbinder stiplingen månedsmiddelværdier af MÅLTE tal, og et månedsspring (~30 dage) bryder
+  kortets eget 21-dages loft.
+- **Valgt:** ubrudt linje på årsvisningen. Stiplet optræder kun hvor noget faktisk er interpoleret.
+- **Fravalgt:** behold stiplingen og omformulér underteksten — det ville give én streg to
+  betydninger.
+- **Følge:** underteksten skifter til "Monthly averages of your weigh-ins" på årsvisningen.
+
+### #A7 — Readiness: **skeln i underteksten**
+
+- **Spørgsmålet:** "Higher = worse" er sandt for søvn og livsstress og falsk for session-RPE, hvor
+  8 er programmets mål og ikke det værste punkt på grafen.
+- **Valgt:** "Sleep + stress 1–5 doubled, lower = better · RPE target 8".
+- **Fravalgt:** at fjerne session-RPE fra grafen. Det er hele grunden til at kortet findes — at se
+  RPE mod søvn og stress i samme vindue.
+
+### #A10 — TalkBack: **overskrift + nyeste værdi**
+
+- **Valgt:** fx "Relative strength, latest 4.06 times bodyweight". Fem korte strenge.
+- **Fravalgt:** den lange form med retning og vindue, og at springe det over.
+- **Note:** `FatigueCard` fik `kpiData` som ny parameter for at kunne sige sit eget tal. Samme
+  mønster som `VolumeCard` allerede bruger. Ingen anden adfærd ændret.
+
+---
+
+## [2026-08-14] - Fund uden for Analytics: **din benpres-historik er delt i to**
+
+Ikke en ejerbeslutning, men det hører her, fordi det forklarer et fund der ellers ser ud som en
+fejl i grafen.
+
+Databasen har **fire** øvelser hvis navn indeholder "Leg Press", og to af dem hedder præcis
+"45° Leg Press":
+
+| exerciseId | Sessioner | Periode |
+| --- | --- | --- |
+| 12 | 0 | — |
+| 74 | 0 | — |
+| **119** | **44** | 2025-08-03 → **2026-05-17** |
+| **132** | **10** | **2026-05-25** → 2026-08-11 |
+
+Løftet blev tilsyneladende oprettet på ny 25. maj 2026. Analytics behandler dem som to forskellige
+løft, hvilket er korrekt — men det betyder at **ingen graf nogensinde viser mere end halvdelen af
+din benpres-historik**, og at øvelsesvælgeren viser samme navn to gange.
+
+Det er biblioteket der skal ryddes, ikke Analytics. Skal de to slås sammen, er det en
+datamigrering på ejerens egen træningshistorik — CLAUDE.md regel 20 gælder: sig hvilken af de tre
+veje der bruges, før noget røres.

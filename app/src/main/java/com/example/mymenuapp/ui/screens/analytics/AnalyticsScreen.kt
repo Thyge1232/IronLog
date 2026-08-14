@@ -99,6 +99,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.AxisScale
+import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
@@ -135,6 +136,7 @@ import com.example.mymenuapp.ui.theme.toSignalRole
 import com.example.mymenuapp.ui.theme.SignalOrange
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberEnd
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
 import com.patrykandpatrick.vico.compose.cartesian.layer.continuous
 import com.patrykandpatrick.vico.compose.cartesian.layer.dashed
@@ -151,6 +153,7 @@ import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.common.fill
 import com.patrykandpatrick.vico.compose.common.insets
 import com.patrykandpatrick.vico.core.cartesian.Zoom
+import com.patrykandpatrick.vico.core.cartesian.axis.Axis
 import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
@@ -448,9 +451,24 @@ fun AnalyticsScreen(
                                 )
                             }
                             item {
+                                // Below the session list, not between the curve and its own
+                                // sets: those two are one thought (B6). This card answers the
+                                // next question — whether the kilos moved because the lifter
+                                // got stronger or because they got heavier.
+                                RelativeStrengthCard(
+                                    uiState = uiState,
+                                    relativeStrengthModelProducer =
+                                        viewModel.relativeStrengthModelProducer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ScreenPadding)
+                                )
+                            }
+                            item {
                                 FatigueCard(
                                     uiState = uiState,
                                     fatigueModelProducer = viewModel.fatigueModelProducer,
+                                    kpiData = kpiData,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -897,11 +915,333 @@ private fun StrengthCard(
                 ),
                 modelProducer = strengthModelProducer,
                 zoomState = zoomState,
+                // A10: charts are invisible to TalkBack — Vico handles touch itself, so the
+                // marker bubble is the only route to an exact value and it is touch-only.
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(160.dp)
+                    .semantics {
+                        contentDescription = uiState.latestOneRM?.let {
+                            String.format(Locale.US, "Estimated 1RM, latest %.1f kilos", it)
+                        } ?: "Estimated 1RM chart"
+                    }
             )
             }
+        }
+    }
+}
+
+/**
+ * PR-07. Bodyweight in kg against e1RM/bodyweight, on two y-axes and one x-space.
+ *
+ * The dots are weigh-ins, the kg line between them is interpolation, and it breaks over a gap
+ * wider than [RelativeStrengthCalculator.MAX_GAP_DAYS] — see the calculator for why that
+ * distinction is what makes filling gaps compatible with a codebase that otherwise refuses to.
+ */
+@Composable
+internal fun RelativeStrengthCard(
+    uiState: AnalyticsUiState,
+    relativeStrengthModelProducer: CartesianChartModelProducer,
+    modifier: Modifier = Modifier,
+    // A parameter so a screenshot golden can pin it. Without that the week labels and the
+    // window's right edge move every day and the image never matches twice.
+    clockToday: LocalDate = LocalDate.now()
+) {
+    val trend = uiState.relativeStrength
+    // `hasData` already means "both layers have a series" — the same flag the ViewModel gates its
+    // Vico transaction on, so the host is never composed against a producer that was skipped.
+    if (!trend.hasData) {
+        EmptyChartPlaceholder("No bodyweight logged with this lift in the period", modifier)
+        return
+    }
+
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val isYearly = uiState.selectedPeriod.weeks >= 52
+    val today = clockToday
+    val startDate = remember(uiState.selectedPeriod, today) {
+        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
+        if (isYearly) base.withDayOfMonth(1)
+        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+    // R1 again: the window we were given, not the one its name implies. Must match the
+    // calculator's own maxX or the last point falls outside the plot.
+    val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
+    val tickSpacing = if (isYearly) 1 else weeksPerTick(uiState.selectedPeriod.weeks) * 7
+
+    val kgStep = remember(trend.kgRange) {
+        AxisScale.niceKgStep(trend.kgRange?.let { (it.second - it.first).toDouble() } ?: 0.0)
+    }
+    val ratioStep = remember(trend.ratioRange) {
+        AxisScale.niceRatioStep(trend.ratioRange?.let { (it.second - it.first).toDouble() } ?: 0.0)
+    }
+
+    // Two providers, one per layer. Both x-bounds are identical on purpose — the two layers share
+    // the bottom axis, and a difference there would slide one curve against the other.
+    val kgRangeProvider = remember(isYearly, periodDays, startDate, today, kgStep) {
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+                if (isYearly)
+                    ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toDouble()
+                else periodDays.toDouble()
+
+            // No floorAtZero: an axis from 0 kg would flatten a lifter's whole weight history
+            // into the top eighth of the plot.
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                AxisScale.snapRange(minY, maxY, kgStep).start
+
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                AxisScale.snapRange(minY, maxY, kgStep).endInclusive
+        }
+    }
+    val ratioRangeProvider = remember(isYearly, periodDays, startDate, today, ratioStep) {
+        object : CartesianLayerRangeProvider {
+            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
+            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+                if (isYearly)
+                    ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toDouble()
+                else periodDays.toDouble()
+
+            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                AxisScale.snapRange(minY, maxY, ratioStep).start
+
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) =
+                AxisScale.snapRange(minY, maxY, ratioStep).endInclusive
+        }
+    }
+
+    val bottomAxis = HorizontalAxis.rememberBottom(
+        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        valueFormatter = { _, value, _ ->
+            val date = if (isYearly) startDate.plusMonths(value.toLong())
+            else startDate.plusDays(value.toLong())
+            if (isYearly) {
+                when (date.month) {
+                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
+                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
+                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
+                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
+                    else -> "·"
+                }
+            } else {
+                val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                if (date.year != startDate.year) "${date.year}-W$weekNum" else "W$weekNum"
+            }
+        },
+        itemPlacer = remember(tickSpacing) {
+            HorizontalAxis.ItemPlacer.aligned(
+                spacing = { tickSpacing },
+                addExtremeLabelPadding = true
+            )
+        }
+    )
+
+    // Teal is already the app's second data hue (sleep debt, on the other tab); the ratio takes
+    // the primary blue because it is what this card is for. A third hue would be the palette
+    // drift SignalRole was introduced to stop.
+    val bodyweightColor = ChartSleep
+    val ratioColor = ChartLine
+
+    val weighInDots = LineCartesianLayer.rememberLine(
+        fill = LineCartesianLayer.LineFill.single(fill(Color.Transparent)),
+        pointProvider = LineCartesianLayer.PointProvider.single(
+            LineCartesianLayer.point(
+                component = rememberShapeComponent(
+                    shape = CorneredShape.Pill,
+                    fill = fill(bodyweightColor)
+                ),
+                size = 5.dp
+            )
+        )
+    )
+    // Dashed = filled in. Measured: teal against this card's blue is 1.06:1 in the light theme,
+    // separated by hue alone, so the dash is also the second channel K12 asks for.
+    //
+    // A6: unbroken on the yearly view. There the points are monthly averages of MEASURED
+    // weigh-ins — nothing is interpolated — so a dash would claim something untrue.
+    val bodyweightLine = LineCartesianLayer.rememberLine(
+        fill = LineCartesianLayer.LineFill.single(fill(bodyweightColor)),
+        stroke = if (isYearly) {
+            LineCartesianLayer.LineStroke.continuous(thickness = 2.dp)
+        } else {
+            LineCartesianLayer.LineStroke.dashed(
+                thickness = 2.dp, dashLength = 5.dp, gapLength = 3.dp
+            )
+        }
+    )
+    val ratioLine = LineCartesianLayer.rememberLine(
+        fill = LineCartesianLayer.LineFill.single(fill(ratioColor)),
+        stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
+    )
+    // Built from the same `trend` the ViewModel emitted its series from, in the same order.
+    val kgLines = buildList {
+        if (trend.weighInX.isNotEmpty()) add(weighInDots)
+        repeat(trend.bodyweightSegments.size) { add(bodyweightLine) }
+    }
+    val showRatio = trend.hasRatioLine
+    val ratioLines = List(trend.ratioSegments.size) { ratioLine }
+
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
+    val markerFormatter = remember(startDate, isYearly) {
+        relativeStrengthMarkerFormatter(startDate, isYearly)
+    }
+
+    AnalyticsCard(modifier = modifier, title = "Relative Strength (× bodyweight)") {
+        Column {
+            Text(
+                // A6: the yearly view aggregates measured weigh-ins to monthly averages and
+                // fills nothing, so it must not promise a fill.
+                text = if (isYearly) "Monthly averages of your weigh-ins"
+                else "Weigh-ins as dots · gaps up to " +
+                        "${RelativeStrengthCalculator.MAX_GAP_DAYS} days filled",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            val ratio = trend.latestRatio
+            val bodyweight = trend.latestBodyweight
+            // Only on a MEASURED weight. A standalone figure must not rest on a filled point —
+            // the same rule `PrEvent.bodyweightMultiple` follows on the PR row.
+            if (ratio != null && bodyweight != null && trend.latestRatioMeasured) {
+                Text(
+                    text = String.format(
+                        Locale.US, "%.2f× bodyweight · %.1f kg", ratio, bodyweight
+                    ),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // A5: the unit IS the axis attribution — the left axis prints kg, the right ×.
+                LegendItem(
+                    color = bodyweightColor,
+                    text = "Bodyweight (kg)",
+                    style = LegendStyle.Dot
+                )
+                if (showRatio) {
+                    LegendItem(
+                        color = ratioColor,
+                        text = "e1RM / BW (×)",
+                        style = LegendStyle.SolidLine
+                    )
+                }
+            }
+            // Same reason as StrengthCard: a step change must rebuild the host, or the range
+            // stays snapped to the old step while the axis already uses the new one.
+            key(kgStep, ratioStep, showRatio) {
+                // A2: the ratio layer, its axis and its legend appear together or not at all.
+                // One point cannot be drawn as a line, and an axis for an invisible curve is
+                // worse than no axis.
+                //
+                // Two branches rather than one spread call. `rememberCartesianChart(*layers)`
+                // compiles, runs, throws nothing — and renders an empty plot. Caught only by the
+                // golden; the unit tests and assembleDebug were both green over a blank chart.
+                val kgLayer = rememberLineCartesianLayer(
+                    lineProvider = series(kgLines),
+                    rangeProvider = kgRangeProvider,
+                    verticalAxisPosition = Axis.Position.Vertical.Start
+                )
+                val startAxis = VerticalAxis.rememberStart(
+                    label = rememberTextComponent(
+                        color = labelColor,
+                        textSize = IronLogAxisLabel.fontSize,
+                        minWidth = AxisLabelMinWidth
+                    ),
+                    valueFormatter = { _, value, _ -> "${Math.round(value)} kg" },
+                    itemPlacer = remember(kgStep) {
+                        VerticalAxis.ItemPlacer.step({ kgStep }, true)
+                    }
+                )
+                val marker = rememberAnalyticsMarker(markerFormatter)
+                val chart = if (showRatio) {
+                    rememberCartesianChart(
+                        kgLayer,
+                        rememberLineCartesianLayer(
+                            lineProvider = series(ratioLines),
+                            rangeProvider = ratioRangeProvider,
+                            verticalAxisPosition = Axis.Position.Vertical.End
+                        ),
+                        startAxis = startAxis,
+                        endAxis = VerticalAxis.rememberEnd(
+                            label = rememberTextComponent(
+                                color = labelColor,
+                                textSize = IronLogAxisLabel.fontSize
+                            ),
+                            valueFormatter = { _, value, _ ->
+                                String.format(Locale.US, "%.2f×", value)
+                            },
+                            itemPlacer = remember(ratioStep) {
+                                VerticalAxis.ItemPlacer.step({ ratioStep }, true)
+                            }
+                        ),
+                        bottomAxis = bottomAxis,
+                        marker = marker,
+                        getXStep = { 1.0 }
+                    )
+                } else {
+                    rememberCartesianChart(
+                        kgLayer,
+                        startAxis = startAxis,
+                        bottomAxis = bottomAxis,
+                        marker = marker,
+                        getXStep = { 1.0 }
+                    )
+                }
+                CartesianChartHost(
+                    chart = chart,
+                    modelProducer = relativeStrengthModelProducer,
+                    zoomState = zoomState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                        .semantics {
+                            contentDescription = trend.latestRatio?.let {
+                                String.format(
+                                    Locale.US, "Relative strength, latest %.2f times bodyweight", it
+                                )
+                            } ?: "Relative strength chart"
+                        }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * PR-07's bubble.
+ *
+ * [analyticsMarkerFormatter] cannot serve this card: it formats every series with one unit and
+ * indexes its names within a single layer. Here there are two layers and two units. Targets
+ * arrive in layer order, kg first — verify that on device if the bubble ever reads "78.4×".
+ * Coincident points inside one layer are the same value twice (the weigh-in dot and the line
+ * through it), so one reading per layer is enough.
+ */
+private fun relativeStrengthMarkerFormatter(
+    startDate: LocalDate,
+    isYearly: Boolean
+): DefaultCartesianMarker.ValueFormatter = DefaultCartesianMarker.ValueFormatter { _, targets ->
+    val lineTargets = targets.filterIsInstance<LineCartesianLayerMarkerTarget>()
+    if (lineTargets.isEmpty()) return@ValueFormatter ""
+    val x = lineTargets.first().points.firstOrNull()?.entry?.x
+    val kg = lineTargets.getOrNull(0)?.points?.firstOrNull()?.entry?.y
+    val ratio = lineTargets.getOrNull(1)?.points?.firstOrNull()?.entry?.y
+    buildString {
+        if (x != null) append(markerXLabel(startDate, isYearly, x.toFloat()))
+        if (kg != null) {
+            if (isNotEmpty()) append(" · ")
+            append(String.format(Locale.US, "%.1f kg", kg))
+        }
+        if (ratio != null) {
+            if (isNotEmpty()) append(" · ")
+            append(String.format(Locale.US, "%.2f×", ratio))
         }
     }
 }
@@ -910,6 +1250,9 @@ private fun StrengthCard(
 private fun FatigueCard(
     uiState: AnalyticsUiState,
     fatigueModelProducer: CartesianChartModelProducer,
+    // A10 only: the plotted values live in the model producer, not in uiState, and the KPI tile
+    // above already carries the same number. Same pattern as VolumeCard.
+    kpiData: AnalyticsKpiData,
     modifier: Modifier = Modifier
 ) {
     if (!uiState.hasFatigueData) {
@@ -1113,6 +1456,12 @@ private fun FatigueCard(
                 modelProducer = fatigueModelProducer,
                 zoomState = zoomState,
                 modifier = Modifier.fillMaxWidth().height(160.dp)
+                    .semantics {
+                        contentDescription = String.format(
+                            Locale.US, "Form gap, latest %.1f percent",
+                            kpiData.fatiguePercent
+                        )
+                    }
             )
         }
     }
@@ -1366,7 +1715,9 @@ private fun ReadinessCard(
     AnalyticsCard(modifier = modifier, title = "Reported Readiness") {
         Column {
             Text(
-                text = "Higher = worse · sleep and stress are 1–5, shown doubled",
+                // A7: "Higher = worse" was false for one of the three channels. Session RPE is
+                // target-seeking — 8 is the plan, not the worst point on the chart.
+                text = "Sleep + stress 1–5 doubled, lower = better · RPE target 8",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -1411,6 +1762,9 @@ private fun ReadinessCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(160.dp)
+                    .semantics {
+                        contentDescription = "Reported readiness: sleep, life stress and session RPE"
+                    }
             )
         }
     }
@@ -1586,6 +1940,11 @@ private fun VolumeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
+                    .semantics {
+                        contentDescription = uiState.latestVolumeTonnage?.let {
+                            String.format(Locale.US, "Weekly tonnage, latest %.1f tonnes", it / 1000f)
+                        } ?: "Weekly tonnage chart"
+                    }
             )
             Text(
                 text = "Bars = completed weeks only · current week appears after it closes",
@@ -2480,7 +2839,10 @@ private fun RpeAdherenceCard(
                 // instead, because a direction is a fact about this lifter rather than a standard
                 // imposed on them.
                 color = MaterialTheme.colorScheme.onSurface,
-                sublabel = "${current.onTarget} of ${current.rated} rated",
+                // A4b: no sublabel. The counts were removed at the owner's request after seeing
+                // them on the device. `RpeAdherence.onTarget` and `.rated` are still computed and
+                // still feed the percentage — nothing about the number changed, only what is
+                // printed under it.
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
@@ -2796,10 +3158,12 @@ private val SessionTileWidth = 104.dp
 
 @Composable
 private fun EmptyChartPlaceholder(message: String, modifier: Modifier = Modifier) {
+    // A9: 220dp was the height of the chart it replaces, so two lines of text got half a screen.
+    // Wraps its own content now, with a floor that keeps it reading as a card.
     AnalyticsCard(
         modifier = modifier
             .fillMaxWidth()
-            .height(220.dp)
+            .heightIn(min = 88.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(

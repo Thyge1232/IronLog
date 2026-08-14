@@ -56,6 +56,17 @@ object AxisScale {
         return ladderStep(span / TARGET_GAPS, INTEGER_LADDER).coerceAtLeast(1.0)
     }
 
+    /**
+     * Label step for the relative-strength axis, which is a multiple of bodyweight.
+     *
+     * Floored at 0.05 because the axis prints two decimals: a finer step would put two labels on
+     * the same rendered number, the same failure [niceKgStep] is floored at a whole kilo to avoid.
+     */
+    fun niceRatioStep(span: Double): Double {
+        if (!span.isFinite() || span <= 0.0) return 0.05
+        return ladderStep(span / TARGET_GAPS, INTEGER_LADDER).coerceAtLeast(0.05)
+    }
+
     /** Label step in kilos for the weekly-tonnage axis, which is displayed in tonnes. */
     fun niceVolumeStep(max: Double): Double {
         if (!max.isFinite() || max <= 0.0) return 1000.0

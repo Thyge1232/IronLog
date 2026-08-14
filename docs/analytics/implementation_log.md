@@ -663,3 +663,314 @@ Gemt i: `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsS
 Gemt i: `app/src/test/java/com/example/mymenuapp/domain/OneRmTrendCalculatorTest.kt`
 Gemt i: `app/src/test/java/com/example/mymenuapp/data/repository/AnalyticsRepositoryTest.kt`
 Gemt i: `docs/baseline.md`
+
+---
+
+## [2026-08-14] - Implementering: `analytics` (#PR-07) — kropsvægt bliver til en trend
+
+- **Handoff-fil:** ingen. Fundet kommer fra `docs/product-review/2026-08-14-product-review.md`;
+  den godkendte plan står i `docs/analytics/owner_decisions.md` under samme dato.
+- **Status:** `IMPLEMENTED` — verificeret med build, tests og goldens. **Ikke set på enheden.**
+- **Severity:** Medium
+- **Problem:** `bodyweightKg` blev skrevet ved hver session og læst af præcis ét sted —
+  `PrEvent.bodyweightMultiple`, ét tal på én PR-række. 355 målinger over 18 måneder uden en kurve.
+
+### Tilvalgt løsning
+
+Nyt kort på Exercise-fanen: kropsvægt i kg mod e1RM/kropsvægt, to y-akser, samme x-rum som de tre
+andre grafer. Vejninger som prikker, den udfyldte strækning som stiplet linje.
+
+Interpolationen følger ejerens tre grænser: kun mellem to vejninger, aldrig efter den sidste,
+og aldrig over 21 dage. Et hul over loftet brækker BEGGE serier — ratio-punkterne grupperes efter
+hvilket kg-segment de ligger i, så de to kurver ikke kan være uenige om hvor data holder op.
+
+### Målingen der ændrer hvad interpolationen er værd
+
+Kørt mod enhedens database før koden blev skrevet:
+
+| | |
+| --- | --- |
+| Vejningsdage | 355, 2025-02-01 .. 2026-08-11 |
+| Største hul mellem to vejninger | **5 dage** (171 huller på 1 dag, 167 på 2, 14 på 3) |
+| Huller over 21 dage | **0** |
+| Sessioner uden vægt inde i vejningsspændet | **0** |
+| Sessioner uden vægt i alt | 98, alle FØR 2025-02-01 |
+
+**Interpolationen fyrer ikke på de nuværende data.** Hver eneste gennemførte session siden
+2025-02-01 bærer en målt kropsvægt, og de 98 uden ligger alle før den første vejning, hvor
+regel 1 (ingen ekstrapolation) alligevel siger nej. Ejerens præmis — "jeg indtaster ikke vægt
+til hver træning" — passer ikke på deres egen historik; vægten hænger på sessionen, og de
+udfylder den hver gang.
+
+Koden er bygget alligevel, fordi reglen er den rigtige den dag en periode ikke bliver logget, og
+fordi den er billig. Men den er ikke det, der får kortet til at virke i dag. Det er skrevet her
+frem for at lade næste læser tro at kurven hviler på udfyldte punkter.
+
+### Fravalgte alternativer
+
+- **Ingen interpolation, kun målte punkter.** Ville give præcis samme graf i dag. Fravalgt fordi
+  ejeren har godkendt reglen, og fordi den dag et hul opstår, er det uden den kode at grafen
+  stille tegner en ret linje hen over det.
+- **EMA på ratio-kurven**, som Strength-kortet har. Fravalgt: planen sagde e1RM/BW, og en
+  udglatning oveni er et nyt valg om hvad tallet betyder. Rå ratio pr. session.
+- **Kortet direkte under Strength.** Fravalgt: `SessionHistoryCard` ligger dér, fordi kurven og
+  dens egne sæt er én tanke (B6). Kortet ligger under listen i stedet.
+- **Kropsvægt foldet ind i `getSessionReadinessInRange`.** Fravalgt af den grund planen allerede
+  gav: den forespørgsels WHERE kræver et udfyldt wellness-felt, så det ville ændre hvilke
+  sessioner readiness-grafen plotter.
+- **En tredje kulør til kropsvægten.** Fravalgt — teal er allerede appens anden dataserie-kulør.
+  Se ejerbeslutningen om stiplingen nedenfor.
+
+### Acceptkriterier adresseret
+
+- Kropsvægt vises som en trend, ikke som ét tal. ✔
+- Relativ styrke (e1RM/BW) findes som kurve. ✔
+- Målt og udfyldt kan skelnes. ✔ Prikker mod stiplet linje.
+- `bodyweightMultiple` på PR-rækken er urørt og bruger fortsat kun samme dags MÅLTE vægt. ✔
+- Overskriftstallet vises kun når den seneste ratio hviler på en målt vægt
+  (`latestRatioMeasured`). ✔
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/RelativeStrength.kt` (ny)
+- `app/src/main/java/com/example/mymenuapp/domain/AxisScale.kt` (`niceRatioStep`)
+- `app/src/main/java/com/example/mymenuapp/data/local/AnalyticsDao.kt`
+- `app/src/main/java/com/example/mymenuapp/data/repository/AnalyticsRepository.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/test/java/com/example/mymenuapp/domain/RelativeStrengthCalculatorTest.kt` (ny, 15)
+- `app/src/test/java/com/example/mymenuapp/screenshots/RelativeStrengthCardScreenshotTest.kt` (ny, 2)
+- `app/src/test/screenshots/relative-strength-card-{light,dark}.png` (nye goldens)
+- `docs/baseline.md` (687 → 704)
+
+### Verifikation
+
+- `./gradlew testDebugUnitTest` og `./gradlew assembleDebug`: begge grønne. 704 tests.
+- Goldens optaget med `recordRoborazziDebug` i begge temaer, på en pinnet dato.
+- Kontrast målt med `ui-measure`, ikke skønnet:
+
+| | lys | mørk |
+| --- | --- | --- |
+| Teal (kropsvægt) mod kortfladen | 5,47:1 | 9,35:1 |
+| Blå (ratio) mod kortfladen | 5,17:1 | 3,37:1 |
+| Teal mod blå — de to serier mod hinanden | **1,06:1** | 2,78:1 |
+
+  Begge serier klarer 3:1 mod fladen i begge temaer. Den tredje række er den, der ændrede
+  designet — se ejerbeslutningen.
+- Prikkerne i den optagne golden er samplet og er de faktiske tokens (`#0F766E`, `#2563EB`), så
+  farverne er målt på det renderede billede og ikke kun på deres definition.
+
+### Evidens
+
+De to nye goldens. **Ingen enheds-screenshot** — kortet er ikke set på telefonen endnu.
+
+### Resterende risiko
+
+- **Markørens rækkefølge er en antagelse.** Boblen læser kg fra layer 0 og ratio fra layer 1,
+  og Vicos rækkefølge på `targets` er ikke dokumenteret. Kommer den omvendt, står der "78,4×".
+  Synligt ved første tryk på kurven på enheden.
+- **Golden'en viser en form ejerens data ikke har.** Testdataene indeholder et hul på fire uger,
+  netop fordi den rigtige historik ikke gør. Kortet er derfor bevist på det brud, ingen har set,
+  og endnu ikke på den tætte daglige serie, alle kommer til at se.
+- **1-årsvisningen er ikke set.** Månedsaggregeringen er testet, ikke fotograferet.
+
+### Opfølgning
+
+`kør indstallation`, så kortet kan ses på Exercise-fanen med rigtige data — herunder om
+kg-aksen med ~4 kg spænd får et læsbart step, og om markøren siger det rigtige.
+
+---
+
+## [2026-08-14] - Implementering: `analytics` (handoff v6, #A1–#A10)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v6)
+- **Status:** 7 × `IMPLEMENTED`, 1 × `VERIFIED` (A1), 2 × `SKIPPED — ikke en fejl` (A3, A8)
+- **Evidens:** enhedsserien fra 2026-08-14 12:37–13:02 samt tre nye goldens
+
+### Status pr. ID
+
+| ID | Severity | Status | Hvad der blev gjort |
+| --- | --- | --- | --- |
+| A1 | Critical | `VERIFIED` | Tom Vico-partial fjernet fire steder. 0 FATAL efter repro |
+| A2 | High | `IMPLEMENTED` | <2 ratio-punkter: intet ratio-lag, ingen højreakse, ingen ratio-legende |
+| A3 | High | **`SKIPPED`** | Ikke en fejl. Se måling nedenfor |
+| A4 | High | `SUPERSEDED BY #A4b` | Sub-label "rated" → "rated sets". Fjernet igen samme dag |
+| A5 | Medium | `IMPLEMENTED` | Legenden bærer enhed: "Bodyweight (kg)", "e1RM / BW (×)" |
+| A6 | Medium | `IMPLEMENTED` | Ubrudt linje + egen undertekst på årsvisningen |
+| A7 | Medium | `IMPLEMENTED` | Readiness-underteksten skelner de tre kanaler |
+| A8 | Medium | **`SKIPPED`** | Ikke en fejl. Kortet dokumenterer selv adfærden |
+| A9 | Low | `IMPLEMENTED` | `EmptyChartPlaceholder` 220dp → `heightIn(min = 88.dp)` |
+| A10 | Low | `IMPLEMENTED` | `contentDescription` på alle fem grafer |
+
+### To fund fra handoff'en overlevede ikke kildekoden
+
+**A3 — "ratio-serien slutter 3 måneder før kropsvægten".** Målingen var rigtig, diagnosen forkert.
+Der findes **to øvelsesrækker med samme navn, "45° Leg Press"**:
+
+| exerciseId | Sessioner | Periode |
+| --- | --- | --- |
+| 119 | 44 | 2025-08-03 → **2026-05-17** |
+| 132 | 10 | **2026-05-25** → 2026-08-11 |
+
+1-årsvisningen viste id 119, hvis sidste session er 17. maj — nøjagtig de tre måneder. Ratio-serien
+stopper korrekt, når løftet holder op. Kropsvægten fortsætter, fordi den er HELKROP og ikke
+øvelsesbundet. Begge serier har ret; de har bare forskellig scope, og kortet er det eneste sted i
+appen hvor en helkropsserie og en øvelsesserie deler plot.
+
+Dubletten er et selvstændigt fund mod øvelsesbiblioteket, ikke mod Analytics. Ejeren er
+underrettet. **Ingen kode ændret.**
+
+**A8 — "Volume slutter W31, linjegraferne W33".** Målingen var rigtig, og adfærden er tilsigtet:
+Volume-kortets egen undertekst siger *"Bars = completed weeks only · current week appears after it
+closes"*. Søjlerne er hele uger; linjerne løber til i dag. At rette aksen ville bryde en
+dokumenteret regel for at opnå en kosmetisk justering. **Ingen kode ændret.**
+
+### Regression fanget af en golden, ikke af testene
+
+A2 blev først bygget som ét `rememberCartesianChart(*listOfNotNull(kgLayer, ratioLayer).toTypedArray(), …)`.
+Det **kompilerer, kører, kaster ingenting — og renderer et tomt plot.** `testDebugUnitTest` og
+`assembleDebug` var begge grønne over en blank graf; kun goldenen viste det.
+
+Rettet til to eksplicitte grene med positionelle lag-argumenter. Kommentaren står i koden, fordi
+det er en fælde man går i igen.
+
+**Det er anden gang på én dag at Vicos API fejler tavst** — første gang var A1's tomme serie, der
+kastede i en coroutine uden handler. Begge gange var det enheden eller et billede der afslørede
+det, aldrig en test.
+
+### Ordlyd
+
+Ejeren skærpede midtvejs: **kort tekst i appen, ingen unødvendig prosa.** Det styrede A4, A5 og A7.
+
+| Sted | Før | Efter |
+| --- | --- | --- |
+| RPE Adherence | "238 of 276 rated" | "238 of 276 rated **sets**" |
+| Relative Strength, legende | "Bodyweight" / "e1RM / BW" | "Bodyweight **(kg)**" / "e1RM / BW **(×)**" |
+| Relative Strength, undertekst (år) | "gaps up to 21 days filled" | "Monthly averages of your weigh-ins" |
+| Readiness | "Higher = worse · sleep and stress are 1–5, shown doubled" | "Sleep + stress 1–5 doubled, lower = better · RPE target 8" |
+
+A5 løser aksetilknytningen uden en eneste ekstra sætning: enheden i legenden er den samme enhed
+aksen printer, så de to peger på hinanden.
+
+### Fravalgte alternativer
+
+- **A4, vis dækningstallet ved siden af 86%.** Var min anbefaling; ejeren valgte kun at omformulere.
+  Konsekvensen står: at ~12% af sæt bærer RPE er stadig ikke oplyst på skærmen.
+- **A6, behold stiplingen og ret kun underteksten.** Fravalgt af ejeren: én streg med to
+  betydninger.
+- **A7, tag session-RPE af grafen.** Fravalgt: det er hele pointen med et readiness-kort at se
+  RPE mod søvn og stress i samme vindue.
+- **A10, lang oplæsning med retning og vindue.** Fravalgt af ejeren til fordel for overskrift +
+  nyeste værdi.
+- **A2, tegn ratio-punktet som en prik i stedet for at fjerne laget.** Fravalgt: kortets skel er
+  allerede at prikker betyder kropsvægt. En blå prik ville indføre en tredje betydning.
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/RelativeStrength.kt` (`hasRatioLine`)
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/test/java/com/example/mymenuapp/screenshots/RelativeStrengthCardScreenshotTest.kt`
+- `app/src/test/screenshots/relative-strength-card-{light,dark,one-point}.png`
+- `docs/baseline.md` (705 → 706)
+
+### Verifikation
+
+- `./gradlew testDebugUnitTest` og `assembleDebug`: grønne. **706 tests.**
+- Tre goldens optaget; `relative-strength-card-one-point.png` er A2's acceptbevis og viser
+  hverken højreakse eller ratio-legende.
+- **`installDebug` fejlede: "No connected devices!"** Telefonen blev koblet fra USB under
+  auditten. Ændringerne er IKKE set på enheden.
+
+### Resterende risiko
+
+- **Intet af dette er set på telefonen.** A6's ubrudte årslinje, A7's nye undertekst og A9's
+  lavere tomme kort er kun verificeret i kode og på goldens.
+- **A10 er uafprøvet med rigtig TalkBack.** `contentDescription` på en `CartesianChartHost` gør
+  noden fokuserbar i teorien; om Vicos interne touch-håndtering spænder ben er ikke målt.
+- **A9 ændrer alle tomme kort på skærmen**, ikke kun Form Gap. Ét sted rettet, fem steder
+  påvirket — det er `EmptyChartPlaceholder`s natur og var hensigten, men det er ikke fotograferet.
+
+### Opfølgning
+
+`REVIEW` når telefonen er tilsluttet igen. Filnavnene står i `docs/analytics/review-evidence.md`.
+Kør `./gradlew installDebug` først.
+
+---
+
+## [2026-08-14 13:50] - Verifikation på enheden: `analytics` (handoff v6)
+
+Build installeret og hele evidensserien hentet. Telefonen stillet tilbage til Exercise → 1 år →
+45° Leg Press og sluppet. **0 FATAL i `logcat -b crash` gennem hele sweepet.**
+
+| ID | Kriterie | Resultat | Evidens |
+| --- | --- | --- | --- |
+| A1 | 0 FATAL efter periodeskift, løftskift, vælger | **PASS** | `logcat -b crash`, 0 |
+| A2 | Ingen højreakse, ingen ratio-legende ved <2 punkter | **PASS** | `dump-ex-sparse-02-efter.xml`: hverken "e1RM / BW" eller ×-labels |
+| A4 | "rated sets" i sub-labelen | **PASS** | `dump-body-4w-01-top-efter.xml` |
+| A5 | Legenden bærer enhed | **PASS** | "Bodyweight (kg)", "e1RM / BW (×)" |
+| A6 | Årsvisning: ny undertekst, ubrudt linje | **PASS** | `dump-ex-1y-02-efter.xml` + `analytics-ex-moerk-foer.png` |
+| A6 | 4 uger: gaps-teksten bevaret | **PASS** | `dump-ex-4w-02-efter.xml` |
+| A7 | Ny undertekst, gammel ordlyd borte | **PASS** | "RPE target 8" til stede, "Higher = worse" væk |
+| A9 | Tomt kort ≤96dp | **PASS** | Målt **84dp** på `analytics-ex-sparse-03-efter.png` (var 220dp) |
+| A10 | `content-desc` med overskrift og nyeste værdi | **PASS** | Fem strenge, se nedenfor |
+
+### A10, som den faktisk lyder på enheden
+
+- "Estimated 1RM, latest 471.1 kilos"
+- "Relative strength, latest 4.06 times bodyweight"
+- "Form gap, latest 4.0 percent"
+- "Weekly tonnage, latest 3.1 tonnes"
+- "Reported readiness: sleep, life stress and session RPE"
+
+### Huller fra `review-evidence.md` lukket i samme runde
+
+- Whole Body på 3 måneder og 1 år: `analytics-body-3m-01-top-foer.png`,
+  `analytics-body-1y-01-top-foer.png`. RPE-adherence falder 86% → 80% → 78% med vinduet.
+- **Mørkt tema, begge faner:** `analytics-ex-moerk-foer.png`, `analytics-body-moerk-foer.png`.
+  Systemets nattilstand blev slået til og **stillet tilbage til `no`** bagefter.
+- Løft uden data i vinduet: `analytics-ex-tom-01-foer.png`, `-02`. Ab Wheel Rollout har 18
+  sessioner på et år men ingen i de sidste måneder.
+
+### Observation fra ex-tom, ikke et handoff-ID
+
+Ab Wheel Rollout viser samme form som A3: ratio-kurven stopper i januar hvor løftet stopper,
+mens kropsvægten fortsætter til august. Det gælder **hvert løft ejeren er holdt op med** — det er
+ikke en fejl, men det er kortets mest almindelige udseende for et hvilende løft, og det er ikke
+forklaret nogen steder på skærmen. Kandidat til næste runde.
+
+### Resterende risiko efter verifikation
+
+- **A10 er ikke afprøvet med TalkBack tændt.** `content-desc` findes i træet; om oplæsningen
+  faktisk når frem gennem Vicos touch-håndtering er umålt.
+- **A9 ramte alle tomme kort**, som tilsigtet. Kun Form Gap er fotograferet i tom tilstand.
+- **Markørboblens rækkefølge er stadig uprøvet** — der er ikke trykket på en kurve.
+
+---
+
+## [2026-08-14 13:57] - Implementering: `analytics` (#A4b)
+
+**Erstatter #A4.**
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v6), ID A4
+- **Status:** `VERIFIED`
+- **Severity:** High
+- **Problem:** A4 tilføjede ordet "sets" til sub-labelen "238 of 276 rated". Ejeren så det på
+  enheden og bad om at få hele linjen væk.
+- **Tilvalgt løsning:** `sublabel` fjernet fra "On target"-tilen. Tilen viser nu kun 86% og sin
+  label.
+- **Fravalgte alternativer:** at beholde tællingen i kortere form ("276 rated"). Ejeren bad om at
+  fjerne teksten om hvor mange sæt der har RPE, ikke at forkorte den.
+- **Hvad der IKKE ændrede sig:** `RpeAdherence.onTarget` og `.rated` beregnes stadig og er stadig
+  procentens tæller og nævner. Kun det trykte forsvandt.
+- **Konsekvens:** A4's oprindelige problem — at 86% læses som dækning — er nu løst ved at fjerne
+  nævneren i stedet for at forklare den. Fire cm længere nede advarer Form Gap fortsat om 37%, og
+  de to tal har stadig intet der forbinder dem. **Det er ejerens valg, truffet på et billede af
+  skærmen.**
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` grønne, 706 tests. Installeret og
+  bekræftet på enheden: `dump-body-4w-01-top-efter.xml` indeholder ikke længere "rated sets", og
+  kortets tekster er nu 86% / On target / 0.0 / Avg vs plan / RPE points / +4 pp / vs prev 4w.
+  0 FATAL.
+- **Evidens:** `docs/analytics/screenshots/analytics-body-4w-01-top-efter.png` (genoptaget)
+- **Resterende risiko:** ingen ny. Regel 17 i praksis — kortet blev rettet da det stod på skærmen.

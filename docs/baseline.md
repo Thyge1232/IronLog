@@ -59,6 +59,9 @@ kilden; det er den adfærd der forventes.
 
 | 2026-08-14 | **702** | `./gradlew testDebugUnitTest` | PR-06 — `BackupAgeTest` (8) på backup-alderens fire trin, deres grænser og et tidsstempel i fremtiden, plus `BackupAgeLineScreenshotTest` (2) med goldens i begge temaer. Talt i `app/build/test-results/` på `ux/fase-1` |
 | 2026-08-14 | **687** | `./gradlew testDebugUnitTest` | PR-01 — **tallet FALDT.** `CalculateFatigueWarningUseCaseTest` og `SuggestLoadUseCaseTest` slettet sammen med de to use-cases, som ingen af appens skærme kaldte. 15 tests der kun beviste at død kode virkede |
+| 2026-08-14 | **706** | `./gradlew testDebugUnitTest` | Handoff v6 — `relative strength card with a single session` (golden). Beviser A2: ét ratio-punkt tegner ingen linje, så højreaksen og ratio-legenden forsvinder i stedet for at ramme en tom kurve ind |
+| 2026-08-14 | **705** | `./gradlew testDebugUnitTest` | **Crash-rettelsen.** `hasData is false when only one of the two layers has a series` pinner den kontrakt de fire Vico-flows nu gater deres transaktion på. Appen døde to gange på enheden på `IllegalArgumentException: At least one series should be added` — se `docs/analytics/handoffs/analytics-handoff.md` #A1 |
+| 2026-08-14 | **704** | `./gradlew testDebugUnitTest` | PR-07 — `RelativeStrengthCalculatorTest` (15) på interpolationens tre grænser (kun mellem to vejninger, intet efter den sidste, intet over 21 dage), på at kg-linjen brækker over et for stort hul, på x-akse-paritet med `OneRmTrendCalculator` og på årsaggregeringen, plus `RelativeStrengthCardScreenshotTest` (2) med goldens i begge temaer. Talt i `app/build/test-results/` på `agents/relative-strength` |
 
 De tre rækker med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
 rigtige på `ux/fase-1`.

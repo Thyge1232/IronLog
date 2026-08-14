@@ -649,7 +649,38 @@ ORDER BY pw.scheduledDate ASC
         startDate: LocalDate,
         endDate: LocalDate
     ): Flow<List<SessionReadinessRow>>
+
+    /**
+     * Bodyweight over a date range, one row per day.
+     *
+     * Deliberately NOT folded into [getSessionReadinessInRange]: that query's WHERE requires one
+     * of the three survey answers to be non-null, so adding bodyweight to it would change which
+     * sessions the readiness chart plots.
+     *
+     * AVG collapses two sessions on the same day. They are two weigh-ins of the same body.
+     */
+    @Query(
+        """
+    SELECT scheduledDate, AVG(bodyweightKg) AS bodyweightKg
+    FROM planned_workouts
+    WHERE scheduledDate >= :startDate
+      AND scheduledDate <= :endDate
+      AND isCompleted = 1
+      AND bodyweightKg IS NOT NULL
+    GROUP BY scheduledDate
+    ORDER BY scheduledDate ASC
+    """
+    )
+    fun getBodyweightInRange(
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<BodyweightRow>>
 }
+
+data class BodyweightRow(
+    val scheduledDate: LocalDate,
+    val bodyweightKg: Double
+)
 
 data class SessionReadinessRow(
     val scheduledDate: LocalDate,

@@ -20,6 +20,8 @@ import com.example.mymenuapp.domain.OneRmTrend
 import com.example.mymenuapp.domain.OneRmTrendCalculator
 import com.example.mymenuapp.domain.ReadinessAdvisor
 import com.example.mymenuapp.domain.ReadinessTrendCalculator
+import com.example.mymenuapp.domain.RelativeStrengthCalculator
+import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationWindow
 import com.example.mymenuapp.domain.RpeAdherenceCalculator
@@ -149,7 +151,12 @@ data class AnalyticsUiState(
     val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
     val frequency: TrainingFrequency? = null,
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
-    val exerciseSessions: List<Session1RMPoint> = emptyList()
+    val exerciseSessions: List<Session1RMPoint> = emptyList(),
+    /**
+     * PR-07. The whole result, not extracted counts: the card has to build one Vico line per
+     * segment, and a count kept beside the series it describes is rule 12's trap.
+     */
+    val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend()
 )
 
 /**
@@ -242,6 +249,27 @@ private data class SelectionInfo(
     val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate
 )
 
+/**
+ * The relative-strength chart's two models, in layer order: kilos first, then the ratio.
+ *
+ * Written once because the screenshot golden emits the same series. Two copies would let the
+ * golden go on passing while production drew something else — rule 12.
+ */
+internal fun CartesianChartModelProducer.Transaction.relativeStrengthSeries(
+    trend: RelativeStrengthTrend
+) {
+    lineSeries {
+        if (trend.weighInX.isNotEmpty()) series(trend.weighInX, trend.weighInY)
+        trend.bodyweightSegments.forEach { series(it.x, it.y) }
+    }
+    // A2: only when the card draws the ratio layer. Model count and layer count must match.
+    if (trend.hasRatioLine) {
+        lineSeries {
+            trend.ratioSegments.forEach { series(it.x, it.y) }
+        }
+    }
+}
+
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
@@ -262,6 +290,7 @@ class AnalyticsViewModel @Inject constructor(
     val oneRMModelProducer = CartesianChartModelProducer()
     val fatigueModelProducer = CartesianChartModelProducer()
     val readinessModelProducer = CartesianChartModelProducer()
+    val relativeStrengthModelProducer = CartesianChartModelProducer()
 
     /**
      * Left edge of the plotted window: Monday-aligned for week-based periods, first-of-month
@@ -349,6 +378,7 @@ class AnalyticsViewModel @Inject constructor(
         setupMuscleHeatmapFlow()
         setupVolumeChartFlow()
         setupOneRMChartFlow()
+        setupRelativeStrengthFlow()
         setupFatigueChartFlow()
         setupReadinessFlow()
         setupRpeAdherenceFlow()
@@ -418,9 +448,14 @@ class AnalyticsViewModel @Inject constructor(
                                 }
                             }
                         }
-                    } else {
-                        oneRMModelProducer.runTransaction { lineSeries { } }
                     }
+                    // No else. An empty `lineSeries { }` is not "clear the chart" — Vico's
+                    // LineCartesianLayerModel requires at least one series and throws
+                    // IllegalArgumentException from the producer's own coroutine, which is
+                    // unhandled and kills the app. Measured on device 2026-08-14: switching to a
+                    // lift with no data crashed IronLog from the Analytics screen. The card
+                    // renders EmptyChartPlaceholder in this branch and never composes a host, so
+                    // there is nothing subscribed that a transaction could serve.
                 _uiState.update {
                     it.copy(
                         hasOneRMData = plotData.hasData,
@@ -440,6 +475,48 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
             }
+        }.launchIn(viewModelScope)
+    }
+
+    /**
+     * PR-07: bodyweight in kg and e1RM/bodyweight for the selected lift, in one x-space.
+     *
+     * Reads the same `getSession1RMProgression` the Strength card does, so the two curves cannot
+     * disagree about which sessions exist. The weigh-in query reaches [MAX_GAP_DAYS] back before
+     * the window, so a session at the left edge can still sit between two measurements.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupRelativeStrengthFlow() {
+        val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
+            SelectionInfo(period, exId, windowStart(period))
+        }.distinctUntilChanged()
+
+        selectionFlow.flatMapLatest { sel ->
+            if (sel.exerciseId == null) flowOf(RelativeStrengthTrend())
+            else combine(
+                // +1 week because windowStart snaps back to a Monday, up to six days earlier
+                // than `period.weeks` alone implies.
+                analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1),
+                analyticsRepository.getBodyweightInRange(
+                    sel.startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
+                    LocalDate.now()
+                )
+            ) { points, weighIns ->
+                RelativeStrengthCalculator.compute(
+                    points = points,
+                    weighIns = weighIns,
+                    startDate = sel.startDate,
+                    periodWeeks = sel.period.weeks
+                )
+            }.flowOn(defaultDispatcher)
+        }.onEach { trend ->
+            // Only when both layers have a series. `hasData` is that condition, defined once on
+            // the trend so this and the card cannot disagree — see the three flows above for what
+            // an empty partial does to the process.
+            if (trend.hasData) {
+                relativeStrengthModelProducer.runTransaction { relativeStrengthSeries(trend) }
+            }
+            _uiState.update { it.copy(relativeStrength = trend) }
         }.launchIn(viewModelScope)
     }
 
@@ -491,7 +568,8 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
             } else {
-                fatigueModelProducer.runTransaction { lineSeries { } }
+                // No transaction. See setupOneRMChartFlow — an empty partial throws inside
+                // Vico's producer and takes the app down.
                 _kpiData.update { it.copy(fatiguePercent = 0f, formGapReliable = true) }
                 _uiState.update {
                     it.copy(
@@ -537,9 +615,9 @@ class AnalyticsViewModel @Inject constructor(
                             series(trend.sleepDebt.xs, trend.sleepDebt.ys)
                     }
                 }
-            } else {
-                readinessModelProducer.runTransaction { lineSeries { } }
             }
+            // No else, same reason as the other two: `trend.hasData` false means the card draws
+            // a placeholder instead of a host, so an empty transaction serves nothing and throws.
             _uiState.update {
                 it.copy(
                     readinessChannels = ReadinessChannels(
