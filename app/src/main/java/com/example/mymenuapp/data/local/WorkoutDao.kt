@@ -158,18 +158,6 @@ AND pw.scheduledDate = (
         }
     }
 
-    // WorkoutDao
-    @Query("""
-    SELECT COUNT(DISTINCT pw.id)
-    FROM planned_workouts pw
-    JOIN planned_exercises pe ON pw.id = pe.workoutId
-    WHERE pe.exerciseId = :exerciseId
-      AND pw.scheduledDate >= :since
-      AND pw.isCompleted = 1
-      AND pe.isDeleted = 0
-""")
-    suspend fun getSessionCountForExerciseSince(exerciseId: Long, since: LocalDate): Int
-
     @Query("UPDATE planned_exercises SET isDeleted = 0 WHERE id = :plannedExerciseId")
     suspend fun restoreDeletedExercise(plannedExerciseId: Long)
 
@@ -542,21 +530,13 @@ ORDER BY s.setNumber ASC
         val exerciseTemplateId: Long
     )
 
-    // getSessionCountForExercise lived here, unused and without an isDeleted filter, one screen
-    // away from getSessionCountForExerciseSince which has both a caller and the filter. Two
-    // near-identical names where only one is correct is how the wrong one gets picked.
-
-    @Query(
-        """
-        SELECT MAX(s.estimated1RM)
-        FROM set_inputs s
-        WHERE s.plannedExerciseId IN (
-            SELECT id FROM planned_exercises
-            WHERE workoutId = :workoutId AND exerciseId = :exerciseId AND isDeleted = 0
-        ) AND s.isCompleted = 1
-    """
-    )
-    suspend fun getSessionMaxE1RM(workoutId: Long, exerciseId: Long): Double?
+    // Three queries were removed from this file 2026-08-14 (PR-01): `getSessionMaxE1RM`,
+    // `getSessionCountForExerciseSince` and the singular `getPersonalRecordForExercise`. Their
+    // only callers were `CalculateFatigueWarningUseCase` and `SuggestLoadUseCase`, neither of
+    // which was ever called from the app. `getSessionCountForExercise` went the same way earlier,
+    // and the note it carried is worth keeping in one line: two near-identical names where only
+    // one is correct is how the wrong one gets picked. The plural
+    // `getPersonalRecordsForExercises` below is the live one.
 
     @Query(
         """
@@ -699,22 +679,6 @@ ORDER BY s.setNumber ASC
         exerciseId: Long,
         blockType: String
     ): Double?
-
-
-    // `pe.isDeleted = 0` added 2026-08-12 (B8). A deleted exercise was still setting personal
-    // records, and this record is what Suggestloadusecase puts on the bar — so a set the lifter
-    // removed from their log could raise the weight the app told them to lift next time.
-    @Query("""
-    SELECT MAX(s.estimated1RM)
-    FROM set_inputs s
-    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-    WHERE pe.exerciseId = :exerciseId 
-    AND s.isCompleted = 1
-    AND pe.isDeleted = 0
-    AND s.estimated1RM > 0
-    AND s.rpe IS NOT NULL
-""")
-    suspend fun getPersonalRecordForExercise(exerciseId: Long): Double?
 
 
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")

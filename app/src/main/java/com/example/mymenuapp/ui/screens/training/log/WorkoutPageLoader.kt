@@ -7,7 +7,6 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
-import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -239,7 +238,6 @@ class DefaultWorkoutPageLoader @Inject constructor(
                 ),
                 isPrInSession = currentBest > historicalBest && historicalBest > 0.0,
                 historicalBest1RM = historicalBest,
-                fatigueStatus = AnalyticsCalculator.checkFatigue(currentBest, historicalBest),
                 progressionStrategy = activeStrategy,
                 progressionPreset = parsedPreset,
                 targetDisplay = targetDisplay

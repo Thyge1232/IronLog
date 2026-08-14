@@ -1,6 +1,5 @@
 package com.example.mymenuapp.data.repository
 
-import androidx.room.Query
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedWorkout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,14 +23,6 @@ class WorkoutRepository @Inject constructor(
         withContext(ioDispatcher) {
             if (dayId <= 0L) null
             else workoutDao.getPreviousCompletedVolumeForDay(dayId, beforeDate.toString())
-        }
-
-    suspend fun getPersonalRecordForExercise(exerciseId: Long): Double? =
-        withContext(ioDispatcher) {
-            workoutDao.getPersonalRecordsForExercises(
-                listOf(exerciseId),
-                excludeWorkoutId = WorkoutDao.NO_WORKOUT
-            ).firstOrNull()?.personalRecord
         }
 
     /** Minutes the previous completed session on the same program day took, or null if unknown. */
@@ -70,15 +61,6 @@ class WorkoutRepository @Inject constructor(
 
 
 
-
-
-    suspend fun getSessionCountForExerciseSince(exerciseId: Long, since: LocalDate): Int =
-        workoutDao.getSessionCountForExerciseSince(exerciseId, since)
-
-    suspend fun getSessionMaxE1RM(workoutId: Long, exerciseId: Long): Double? =
-        withContext(ioDispatcher) {
-            workoutDao.getSessionMaxE1RM(workoutId, exerciseId)
-        }
 
 
 }

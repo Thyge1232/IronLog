@@ -8,6 +8,54 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
 
 ---
 
+## [2026-08-14] - Implementering: `logging` (#PR-01) — to fatigue-definitioner slettet
+
+- **Handoff-fil:** INGEN. Fra `docs/product-review/2026-08-14-product-review.md`. Ejerens ord:
+  *"slet hvis de ikke anvendes i appen."*
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** Appen havde **tre** implementeringer af de samme to tærskler, 3 % og 7 %. Kun én
+  når frem til en skærm. `FormGapCalculator`s egen kommentar påstod at være SSOT — *"these were
+  previously three separate literals... three chances for the screen to disagree with itself"* —
+  mens to kopier stadig lå i død kode.
+- **Tilvalgt løsning: slettet, ikke vist.** Fjernet i tre lag:
+  - `AnalyticsCalculator.checkFatigue` + `FatigueStatus`, plus `ExerciseWithSets.fatigueStatus`
+    og dens fem tildelingssteder.
+  - `CalculateFatigueWarningUseCase` og `SuggestLoadUseCase` med deres tests (15 tests).
+  - `WorkoutRepository.getPersonalRecordForExercise` / `getSessionCountForExerciseSince` /
+    `getSessionMaxE1RM`, og i `WorkoutDao` de tre queries der dermed mistede deres sidste kalder —
+    inkl. den **singulære** `getPersonalRecordForExercise`, hvis egen kommentar pegede på
+    `Suggestloadusecase` som sin grund til at findes. Den **plurale**
+    `getPersonalRecordsForExercises` er den levende og er urørt.
+- **Hvorfor sletning frem for at koble den til UI'et:** `checkFatigue` målte dagens bedste sæt mod
+  **all-time** bedste. Det er en PR-afstand, ikke fatigue. I en Accumulation-uge ligger topsættet
+  naturligt mere end 7 % under rekorden, så feltet ville stå på `CRITICAL` permanent for ethvert
+  løft der ikke testes den dag. At vise det ville sætte to modstridende fatigue-domme én skærm fra
+  hinanden — regel 14, som dette repo allerede er brændt af tre gange.
+- **Fravalgte alternativer:**
+  - **Vise `fatigueStatus` på øvelsesrækken.** Det var rapportens FØRSTE anbefaling, og ejeren
+    væltede den ved at spørge om Form Gap ikke allerede dækkede det. Den var ikke identisk, men
+    indvendingen holdt: to definitioner er værre end ingen visning.
+  - **Beholde use-casene med en KotlinDoc der forklarer hvorfor.** Det er undtagelsen `getActualPR`
+    fik, og den blev givet fordi dens tests vogter mod en konkret regression. Her vogter testene
+    intet — de tester kun at død kode virker.
+  - **Kun slette use-casene og lade repository/DAO stå.** De koster ingenting at beholde, men to
+    næsten enslydende PR-queries hvor kun den ene er rigtig er nøjagtig den fælde `WorkoutDao`s
+    egen kommentar allerede beskriver.
+- **Filer ændret:** `domain/AnalyticsCalculator.kt`, `data/repository/WorkoutRepository.kt`,
+  `data/local/WorkoutDao.kt`, `ui/screens/training/log/WorkoutPageLoader.kt`,
+  `ui/screens/training/log/WorkoutSessionViewModel.kt`, `docs/baseline.md`.
+  **Slettet:** `domain/Calculatefatiguewarningusecase.kt`, `domain/Suggestloadusecase.kt`,
+  `test/domain/CalculateFatigueWarningUseCaseTest.kt`, `test/domain/SuggestLoadUseCaseTest.kt`.
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` PASS. **687 tests, 0 fejl** — tallet
+  faldt fra 702 med vilje, og det er skrevet i `docs/baseline.md` som et fald, ikke som en fejl.
+- **Resterende risiko:** vil du senere have et in-session-fatigue-signal, skal det bygges forfra —
+  men det skulle det alligevel, for det skal afledes af `FormGapCalculator` frem for af en tredje
+  formel. SQL'en for de tre queries ligger i git-historikken.
+- **Opfølgning:** `FormGapCalculator`s SSOT-kommentar er nu sand for første gang. Ingen.
+
+---
+
 ## [2026-08-12] - Implementering: `logging` (#L1)
 
 - **Status:** `IMPLEMENTED` (visuelt uverificeret — se Opfølgning)

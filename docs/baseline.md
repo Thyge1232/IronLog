@@ -58,6 +58,7 @@ kilden; det er den adfærd der forventes.
 | 2026-08-13 | **684** | `./gradlew cleanTestDebugUnitTest testDebugUnitTest` | **Sammenfletningen.** `agents/modelsheet-loggings`, `agents/analytics`, `agents/program-builder`, `agents/settings` og `agents/modelsheet-program-builder` merget ind i `ux/fase-1`. Talt i `app/build/test-results/` EFTER hver merge på en tvungen kørsel |
 
 | 2026-08-14 | **702** | `./gradlew testDebugUnitTest` | PR-06 — `BackupAgeTest` (8) på backup-alderens fire trin, deres grænser og et tidsstempel i fremtiden, plus `BackupAgeLineScreenshotTest` (2) med goldens i begge temaer. Talt i `app/build/test-results/` på `ux/fase-1` |
+| 2026-08-14 | **687** | `./gradlew testDebugUnitTest` | PR-01 — **tallet FALDT.** `CalculateFatigueWarningUseCaseTest` og `SuggestLoadUseCaseTest` slettet sammen med de to use-cases, som ingen af appens skærme kaldte. 15 tests der kun beviste at død kode virkede |
 
 De tre rækker med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
 rigtige på `ux/fase-1`.

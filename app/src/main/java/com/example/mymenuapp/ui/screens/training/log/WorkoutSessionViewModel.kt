@@ -122,8 +122,7 @@ data class ExerciseWithSets(
     val nextSessionTargetReps: Int? = null,
     val nextSessionTargetRpe: Float? = null,
     val progressionStrategy: ProgressionStrategy? = null,
-    val targetDisplay: String? = null,
-    val fatigueStatus: AnalyticsCalculator.FatigueStatus = AnalyticsCalculator.FatigueStatus.NEUTRAL
+    val targetDisplay: String? = null
 )
 
 private data class SetUndoPayload(
@@ -2076,10 +2075,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     // 🔥 RENSNING: Preset forbliver uændret. Logning er ikke et strategisk override.
                     ex.copy(
                         sets = finalSets,
-                        isPrInSession = currentBest > historicalBest && historicalBest > 0.0,
-                        fatigueStatus = AnalyticsCalculator.checkFatigue(
-                            currentBest, historicalBest
-                        )
+                        isPrInSession = currentBest > historicalBest && historicalBest > 0.0
                     )
                 }
             }
@@ -2420,8 +2416,7 @@ class WorkoutSessionViewModel @Inject constructor(
             val sessionBest =
                 ex.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
             return ex.copy(
-                isPrInSession = sessionBest > ex.historicalBest1RM && ex.historicalBest1RM > 0.0,
-                fatigueStatus = AnalyticsCalculator.checkFatigue(sessionBest, ex.historicalBest1RM)
+                isPrInSession = sessionBest > ex.historicalBest1RM && ex.historicalBest1RM > 0.0
             )
         }
 
@@ -2922,8 +2917,7 @@ class WorkoutSessionViewModel @Inject constructor(
                                 targetDisplay = null,
                                 suggestedWeight = null,
                                 isPrInSession = false,
-                                historicalBest1RM = 0.0,
-                                fatigueStatus = AnalyticsCalculator.FatigueStatus.NEUTRAL
+                                historicalBest1RM = 0.0
                             )
                         } else ex
                     }
@@ -3121,7 +3115,6 @@ class WorkoutSessionViewModel @Inject constructor(
                                     rel.exercise.workoutId, rel.exercise.exerciseId
                                 ),
                                 isPrInSession = false,
-                                fatigueStatus = AnalyticsCalculator.FatigueStatus.NEUTRAL,
                                 progressionStrategy = activeStrategy,
                                 progressionPreset = parsedPreset
                             )

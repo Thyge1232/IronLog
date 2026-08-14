@@ -11,17 +11,13 @@ object AnalyticsCalculator {
     // analytics comparisons are held to the same bar — see the note there.
     private const val E1RM_RELIABLE_REP_CEILING = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
 
-    fun checkFatigue(currentE1RM: Double, historicalE1RM: Double): FatigueStatus {
-        if (historicalE1RM <= 0.0 || currentE1RM <= 0.0) return FatigueStatus.NEUTRAL
-        val percentage = currentE1RM / historicalE1RM
-        return when {
-            percentage < 0.93 -> FatigueStatus.CRITICAL
-            percentage < 0.97 -> FatigueStatus.WARNING
-            else -> FatigueStatus.NEUTRAL
-        }
-    }
-
-    enum class FatigueStatus { NEUTRAL, WARNING, CRITICAL }
+    // `checkFatigue` and its `FatigueStatus` were removed 2026-08-14 (PR-06's sibling, PR-01).
+    // They compared the session's best e1RM against the ALL-TIME best and called anything more
+    // than 7% below it CRITICAL — which is every accumulation session of every lift that is not
+    // being tested that day, so the verdict was "critical" as a steady state. Nothing ever read
+    // it: the value rode on `ExerciseWithSets.fatigueStatus` through four assignment sites and
+    // zero composables. Fatigue on a lift is `FormGapCalculator`'s, which measures recent form
+    // against the lifter's own recent baseline rather than against their record.
 
     // domain/AnalyticsCalculator.kt
     data class SessionSummary(
