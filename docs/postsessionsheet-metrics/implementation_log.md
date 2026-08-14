@@ -1,5 +1,97 @@
 # implementation_log — postsessionsheet-metrics
 
+## [2026-08-14] - Implementering: `postsessionsheet-metrics` (#PR-06)
+
+- **Handoff-fil:** **INGEN.** Specen er `docs/product-review/2026-08-14-product-review.md` (PR-06)
+  plus en PLAN godkendt af ejeren i sessionen. Det er en afvigelse fra pipelinen — dette ID kom
+  fra produktreviewet, ikke fra en `ux-review`-runde, så der findes hverken acceptkriterier i en
+  handoff eller en `review-evidence.md`-post for det. **Revieweren bør skrive dem, hvis ID'et skal
+  igennem QA.**
+- **Status:** `IMPLEMENTED` — bygget og unit-testet. **Ikke set på enheden.**
+- **Severity:** Medium
+- **Problem:** Appen har ingen planlagt backup, ingen påmindelse og ingen aldersadvarsel.
+  `SettingsScreen.kt:170` farver kun rødt når `lastBackupAt` er `null`; har man taget én backup
+  for et år siden, står datoen grå. 2026-08-12 overlevede 7.799 sæt kun fordi ejeren tilfældigt
+  havde eksporteret ni minutter før (CLAUDE.md regel 3b).
+- **Tilvalgt løsning:** En linje øverst i post-session-arkets bundbjælke: alderstekst til venstre,
+  `BACK UP` (`TextButton`, `TextBlue`, 8,72:1 lyst / 9,65:1 mørkt) til højre. Fire trin på dage
+  siden sidste backup: skjult under 14, `onSurfaceVariant` 14-29, `SignalRole.WARNING` 30-89,
+  `SignalRole.DANGER` 90+ og "No backup taken" ved `null`. Knappen findes kun når linjen gør.
+
+  **Runde 2 samme dag.** Første version var tekst uden handling — ejerens oprindelige valg. De
+  omgjorde det efter at have set den på telefonen ("burde der ikke være en knap??"). Begrundelsen
+  og de to fravalgte former står i `owner_decisions.md`. Navigationen kostede én parameter på
+  `WorkoutCalendarScreen` og én linje i `TrainingProgramNavHost` — `Screen.Backup` er en
+  søskende-destination, ikke en nested graph.
+- **Fravalgte alternativer:**
+  - **Ved siden af knapperne, som ejeren først bad om.** Der er ikke plads: `EXPORT CSV` og `Done`
+    har hver `weight(1f)` og fylder rækken. Linjen ligger over dem i samme bundbjælke, med samme
+    16dp indrykning. Forelagt ejeren i PLANen og ikke gjort indsigelse.
+  - **Altid synlig, også under 14 dage.** Mit fravalg, ikke ejerens: "Last backup 2 days ago"
+    efter hver session er en linje der ville overleve at blive slettet (regel 26).
+  - **Et trykmål til backup-skærmen.** Fravalgt af ejeren — linjen må ikke kræve noget.
+  - **En ny Flow-collector på `lastBackupAt` i ViewModel'ens `init`.** Regel 10: hver
+    `WorkoutSessionViewModel`-test skulle så stubbe den, og en glemt stub fejler i en ANDEN
+    testfil. Feltet er i stedet føjet til `UserPreferences`, som den eksisterende collector
+    allerede læser. Ingen af de tre testfiler skulle røres.
+  - **String resources.** Filen skriver alle sine strenge inline; at flytte to ud ville efterlade
+    to konventioner i samme fil. Samme fravalg som analytics #A4.
+- **Acceptkriterier adresseret:** PLANens fire trin, ordlyden adskilt fra `EXPORT CSV`, ingen
+  handling, kontrast i begge temaer.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/data/repository/UserPreferencesRepository.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/nav/TrainingProgramNavHost.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/BackupAgeTest.kt` (ny)
+  - `app/src/test/java/com/example/mymenuapp/screenshots/BackupAgeLineScreenshotTest.kt` (ny)
+  - `app/src/test/screenshots/backup-age-line-light.png`, `-dark.png` (nye goldens)
+  - `docs/baseline.md`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` + `verifyRoborazziDebug` PASS.
+  **702 tests, 0 fejl**, talt i `app/build/test-results/`. Kontrast målt med `ui-measure` mod
+  `surface` i begge temaer,
+  laveste 6,29:1 mod kravet på 4,5:1 for 11sp tekst:
+
+  | Trin | Lyst (#FFFFFF) | Mørkt (#1A1A1A) |
+  | --- | --- | --- |
+  | DUE `onSurfaceVariant` | 10,31:1 | 6,86:1 |
+  | OVERDUE amber-800/400 | 7,09:1 | 10,43:1 |
+  | CRITICAL/NEVER red-800/400 | 8,31:1 | 6,29:1 |
+
+- **Evidens:** `src/test/screenshots/backup-age-line-light.png` og `-dark.png` — alle fem trin
+  (inkl. RECENT, som korrekt tegner ingenting) i begge temaer, optaget med
+  `recordRoborazziDebug`. **Ikke enhedsevidens.**
+
+  **Hvorfor der ikke er et device-screenshot, og hvorfor det ikke kan skaffes uden videre:**
+  ejerens `last_backup_at` er `1786651744263` = 2026-08-13 22:09, altså under et døgn gammel. Den
+  eneste tilstand deres telefon kan vise er `RECENT`, som er den der tegner ingenting — så en
+  installation ville se ud præcis som en ødelagt feature. De to alternativer var at sænke
+  tærsklerne i en midlertidig build, eller at skrive et falsk tidsstempel ind i deres DataStore.
+  Det sidste er at redigere rigtige data for at kigge på en etiket; regel 20. Goldens koster
+  ingen af delene og dækker alle trin på én gang.
+
+  Sidegevinst ved at gøre den fotograferbar: `BackupAgeLine` læste uret **to gange** internt (én
+  gang til trinnet, én gang til dagtallet). To aflæsninger der kan lande på hver sin side af
+  midnat. `nowMillis` er nu en parameter med `System.currentTimeMillis()` som default.
+
+  **`verifyDesign` er ikke i den påkrævede loop.** `testDebugUnitTest` alene sammenligner ingen
+  goldens — se noten i `DesignSystemScreenshotTest`. `verifyRoborazziDebug` er kørt manuelt her og
+  er grøn.
+- **Resterende risiko:**
+  - **Bundbjælken bliver ~19dp højere** når linjen vises. Ikke målt på enheden; på et lille
+    display kan det skubbe indhold. Kun synligt fra dag 14.
+  - **Tærsklerne er mine, ikke målte.** 14/30/90 dage er valgt som rimelige, ikke udledt af
+    ejerens træningsfrekvens. Ét tal hvert sted hvis de skal flyttes.
+  - **Linjen bruger `System.currentTimeMillis()` direkte** i composablen frem for den injicerede
+    `TimeSource`. Klassifikationen er ren og testet med et fast `now`; kun aflæsningen af "nu" er
+    utestet, og den kan ikke være forkert på en anden måde end uret selv.
+- **Opfølgning:** Ejer-review af trinnene. REVIEW for screenshots i begge temaer på et af de tre
+  synlige trin. Settings' egen aldersfarve (`SettingsScreen.kt:170`) er samme fund på en anden
+  skærm og er **ikke** rørt.
+
+---
+
 ## Runde 1 — syv af ti ID'er plus tre noter
 
 Bygget mod `handoffs/postsessionsheet-metrics-handoff.md` v1.

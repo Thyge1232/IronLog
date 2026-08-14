@@ -94,7 +94,10 @@ fun WorkoutCalendarScreen(
     initialDate: LocalDate,
     viewModel: WorkoutSessionViewModel,
     modifier: Modifier = Modifier,
-    onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null
+    onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null,
+    /** PR-06: the post-session footer's BACK UP action. Defaulted so previews and the two
+     *  existing call sites that do not route anywhere keep compiling. */
+    onNavigateToBackup: () -> Unit = {}
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
@@ -409,8 +412,10 @@ fun WorkoutCalendarScreen(
                 activePeriodization = uiMeta.activeProgramPeriodization,
                 weekSessionsDone = uiMeta.weekSessionsDone,
                 weekSessionsTotal = uiMeta.weekSessionsTotal,
+                lastBackupAt = uiMeta.lastBackupAt,
                 onAdvanceWeek = { viewModel.advanceToNextWeek() },
                 onExport = { viewModel.exportSessionData() },
+                onNavigateToBackup = onNavigateToBackup,
                 onDone = { viewModel.dismissSessionSummary() })
         } else {
             val incompleteSets = remember(pageCache, currentPageDateState.value) {

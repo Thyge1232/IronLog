@@ -59,7 +59,8 @@ fun TrainingProgramNavHost(
             }
             WorkoutCalendarScreen(
                 initialDate = LocalDate.now(),
-                viewModel = viewModel
+                viewModel = viewModel,
+                onNavigateToBackup = { navController.navigate(Screen.Backup) }
             )
         }
         composable<Screen.ProgramList> {

@@ -1584,6 +1584,96 @@ fun EmptyStateLayout(
 // text stays onSurface so nothing drops below 4.5:1.
 
 
+/**
+ * PR-06: how stale the last full backup is, in the steps the footer line renders.
+ *
+ * [RECENT] draws nothing. A line saying "Last backup 2 days ago" after every session is one that
+ * would survive being deleted, which is the test CLAUDE.md rule 26 applies.
+ */
+internal enum class BackupAge { RECENT, DUE, OVERDUE, CRITICAL, NEVER }
+
+internal const val BACKUP_DUE_DAYS = 14L
+internal const val BACKUP_OVERDUE_DAYS = 30L
+internal const val BACKUP_CRITICAL_DAYS = 90L
+
+/**
+ * Whole days between a backup and now, floored, never negative.
+ *
+ * A stored timestamp in the future means the user or NTP moved the clock — the same hazard the
+ * rest timer documents (rule 11), except this value MUST be wall-clock to survive a reboot. It
+ * reads as "just now" rather than as a negative age; guessing at the true age from a clock that
+ * has already lied is worse than under-reporting.
+ */
+internal fun backupAgeDays(lastBackupAt: Long, nowMillis: Long): Long =
+    (nowMillis - lastBackupAt).coerceAtLeast(0L) / 86_400_000L
+
+internal fun backupAge(lastBackupAt: Long?, nowMillis: Long): BackupAge {
+    if (lastBackupAt == null) return BackupAge.NEVER
+    return when (backupAgeDays(lastBackupAt, nowMillis)) {
+        in 0L until BACKUP_DUE_DAYS -> BackupAge.RECENT
+        in BACKUP_DUE_DAYS until BACKUP_OVERDUE_DAYS -> BackupAge.DUE
+        in BACKUP_OVERDUE_DAYS until BACKUP_CRITICAL_DAYS -> BackupAge.OVERDUE
+        else -> BackupAge.CRITICAL
+    }
+}
+
+/**
+ * How old the last backup is, and the one action that fixes it.
+ *
+ * Shipped first as text alone — the owner's call, "it's just the information". Seeing it on the
+ * phone reversed that, and the reason is the review's own PR-05: a verdict without an action is
+ * half support. It also sits 12dp above `EXPORT CSV`, which looks like a backup and is not one;
+ * a button named `BACK UP` makes that distinction rather than leaving it to the wording.
+ *
+ * The action is a `TextButton`, subordinate to both buttons below it — the footer must not read
+ * as three equal choices, and `DONE` is still what the lifter came for. It exists only while the
+ * line does, so a lifter who backed up last week sees neither.
+ *
+ * Above the button row rather than in it: `EXPORT CSV` and `DONE` each take `weight(1f)`.
+ */
+@Composable
+internal fun BackupAgeLine(
+    lastBackupAt: Long?,
+    onBackup: () -> Unit,
+    modifier: Modifier = Modifier,
+    // A parameter so a golden can pin it. The first version read the clock inside — twice, once
+    // for the step and once for the day count — which is both a drifting screenshot and two
+    // readings that can straddle midnight and disagree.
+    nowMillis: Long = System.currentTimeMillis()
+) {
+    val age = remember(lastBackupAt, nowMillis) { backupAge(lastBackupAt, nowMillis) }
+    if (age == BackupAge.RECENT) return
+    val text = if (lastBackupAt == null) "No backup taken" else {
+        "Last backup ${backupAgeDays(lastBackupAt, nowMillis)} days ago"
+    }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = when (age) {
+                BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
+                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).onTint
+                else -> signalPalette(SignalRole.DANGER).onTint
+            },
+            modifier = Modifier.weight(1f)
+        )
+        // TextBlue, not `primary`: primary measures ~4.4:1 on these grounds and this is 11sp
+        // text, which gets no large-text exemption. Same substitution as H2-#4 above.
+        TextButton(onClick = onBackup) {
+            Text(
+                "BACK UP",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                color = TextBlue
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostSessionFlashScreen(
@@ -1592,8 +1682,10 @@ fun PostSessionFlashScreen(
     activePeriodization: ProgramPeriodization?,
     weekSessionsDone: Int = 0,
     weekSessionsTotal: Int = 0,
+    lastBackupAt: Long? = null,
     onAdvanceWeek: () -> Unit,
     onExport: () -> Unit,
+    onNavigateToBackup: () -> Unit,
     onDone: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -1657,25 +1749,34 @@ fun PostSessionFlashScreen(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    IronLogTertiaryButton(
-                        onClick = onExport,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
-                    // SecondaryActionHeight, not the 56dp default: this sits beside the
-                    // EXPORT CSV outlined button above, which is 48dp.
-                    IronLogPrimaryButton(
-                        text = "Done",
-                        onClick = onDone,
-                        modifier = Modifier.weight(1f),
-                        height = SecondaryActionHeight
+                    BackupAgeLine(
+                        lastBackupAt = lastBackupAt,
+                        onBackup = onNavigateToBackup,
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        IronLogTertiaryButton(
+                            onClick = onExport,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
+                        // SecondaryActionHeight, not the 56dp default: this sits beside the
+                        // EXPORT CSV outlined button above, which is 48dp.
+                        IronLogPrimaryButton(
+                            text = "Done",
+                            onClick = onDone,
+                            modifier = Modifier.weight(1f),
+                            height = SecondaryActionHeight
+                        )
+                    }
                 }
             }
         }

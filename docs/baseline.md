@@ -57,8 +57,16 @@ kilden; det er den adfærd der forventes.
 | 2026-08-13 | 678 | `./gradlew testDebugUnitTest` | O2 — dagtype-etiketten under datoen cappes til syv tegn med et synligt afkortningstegn. Fem tests på `capDayTypeLabel`, inkl. LX18's "FULLBODY", som er præcis ét tegn over og derfor den sag der ville slippe igennem igen. Talt mod `agents/modelsheet-loggings` |
 | 2026-08-13 | **684** | `./gradlew cleanTestDebugUnitTest testDebugUnitTest` | **Sammenfletningen.** `agents/modelsheet-loggings`, `agents/analytics`, `agents/program-builder`, `agents/settings` og `agents/modelsheet-program-builder` merget ind i `ux/fase-1`. Talt i `app/build/test-results/` EFTER hver merge på en tvungen kørsel |
 
-De tre rækker ovenfor med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
-rigtige på `ux/fase-1`. **Efter merget gælder kun 684.**
+| 2026-08-14 | **702** | `./gradlew testDebugUnitTest` | PR-06 — `BackupAgeTest` (8) på backup-alderens fire trin, deres grænser og et tidsstempel i fremtiden, plus `BackupAgeLineScreenshotTest` (2) med goldens i begge temaer. Talt i `app/build/test-results/` på `ux/fase-1` |
+
+De tre rækker med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
+rigtige på `ux/fase-1`.
+
+**Rækken 684 var forældet, og det er værd at se hvordan.** Den blev skrevet efter fem merges, og
+`agents/feedback-guardrails` blev merget ind BAGEFTER (`7d00abf`) uden at nogen rørte denne fil. En
+kørsel 2026-08-14 gav 700 med otte nye tests, så tallet stod på 692 hele døgnet mens filen påstod
+684. Splittet 8 + 8 er udledt; kun 700 er en kørsel. Det er anden gang samme fælde: **merger du en
+gren ind, så kør tallet og skriv det her, også når du ikke selv har skrevet en test.**
 
 **Regn det ikke efter på papir — det gav 679 og var forkert.** Fejlen er værd at kende, for det
 er den denne fil findes for: `agents/analytics` var elleve commits bagud og havde derfor aldrig

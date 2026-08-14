@@ -237,7 +237,10 @@ data class UiMetaSnapshot(
     val pendingCopyTargetDate: LocalDate?,
     val isEditingCompletedSession: Boolean,
     val weekSessionsDone: Int,
-    val weekSessionsTotal: Int
+    val weekSessionsTotal: Int,
+    /** PR-06: wall-clock millis of the last full backup, null = never. Defaulted so the
+     *  `initialValue` below does not have to name it. */
+    val lastBackupAt: Long? = null
 )
 
 @Immutable
@@ -287,6 +290,7 @@ data class WorkoutSessionState(
     val isEditingCompletedSession: Boolean = false,
     val weekSessionsDone: Int = 0,
     val weekSessionsTotal: Int = 0,
+    val lastBackupAt: Long? = null,
 )
 
 
@@ -539,7 +543,8 @@ class WorkoutSessionViewModel @Inject constructor(
             pendingCopyTargetDate = s.pendingCopyTargetDate,
             isEditingCompletedSession = s.isEditingCompletedSession,
             weekSessionsDone = s.weekSessionsDone,
-            weekSessionsTotal = s.weekSessionsTotal
+            weekSessionsTotal = s.weekSessionsTotal,
+            lastBackupAt = s.lastBackupAt
         )
     }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
@@ -748,7 +753,12 @@ class WorkoutSessionViewModel @Inject constructor(
             }.collect { prefs ->
                 // AC3/AC4: the rest length is a setting now, so it arrives from DataStore
                 // rather than defaulting to 180 on every process start.
-                _state.update { it.copy(restTimerDuration = prefs.restTimerSeconds) }
+                _state.update {
+                    it.copy(
+                        restTimerDuration = prefs.restTimerSeconds,
+                        lastBackupAt = prefs.lastBackupAt
+                    )
+                }
                 _hiddenMuscleGroups.value = prefs.hiddenMuscleGroups
             }
         }

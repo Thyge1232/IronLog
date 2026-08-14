@@ -1,5 +1,64 @@
 # owner_decisions — postsessionsheet-metrics
 
+## [2026-08-14] PR-06 — backup-alderslinjen: hvad ejeren valgte, og hvad jeg valgte
+
+**Ejerens, besvaret før der blev skrevet kode:**
+
+| Spørgsmål | Svar |
+| --- | --- |
+| Tærskel | Dage siden sidste backup |
+| Trin eller ét niveau | Trin, med farveskala |
+| Placering | På post-session-arket, ved knapperne |
+| Handling | **Kun tekst.** Valgfri, kræver intet, må ignoreres |
+| Navn | Skal tydeligt adskilles fra `EXPORT CSV` |
+
+**Mine, inden for ejerens:**
+
+- **Grænserne 14 / 30 / 90 dage.** Ikke udledt af noget — valgt som rimelige. Ejeren sagde "trin",
+  ikke hvilke. Tre konstanter i `WorkoutSessionComponents.kt` hvis de skal flyttes.
+- **Skjult under 14 dage.** Ejeren bad ikke om at skjule den. Regel 26: "Last backup 2 days ago"
+  efter hver eneste session er en linje der ville overleve at blive slettet. **Vil du hellere se
+  den altid, er det ét `if` der udgår.**
+- **Over knapperne, ikke ved siden af.** Ejeren sagde "beside the button". Der er ikke plads —
+  begge knapper har `weight(1f)`. Forelagt i PLANen og ikke afvist, men det er ikke det der blev
+  bedt om, og det skal stå her frem for at blive antaget.
+- **`SignalRole.WARNING`/`DANGER` frem for nye tokens.** Samme fravalg som BLD-09: en ny farve for
+  én linje er en ny token at vedligeholde.
+
+**Konsekvens:** bundbjælken bliver højere fra dag 14. Ikke målt på enheden.
+
+**Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` for de fire nederste. De fem i tabellen er
+ejerens egne.
+
+### [2026-08-14, senere samme dag] Ejeren omgjorde "kun tekst" — der kom en knap
+
+**Hvad der skete:** linjen blev installeret på telefonen med et sat tidsstempel på 20 dage, og
+ejerens første reaktion på at se den var *"burde der ikke være en knap??"*. Det er CLAUDE.md
+regel 17 i ren form — ejeren fandt symptomet på et skærmbillede, ikke i en spec.
+
+**Ejerens valg: C.** Tekst til venstre, kompakt `BACK UP` til højre, på linjens egen række.
+Fravalgt: (A) at gøre selve tekstlinjen trykbar — et trykmål uden affordance og uden navn, hvilket
+er præcis det `program-list` LST-03 blev åbnet som et *fund*; (B) en tredje knap i knapperækken,
+som ville gøre bundbjælken til tre ligeværdige valg og tage vægt fra `DONE`.
+
+**Hvorfor jeg burde have foreslået den fra start:** produktreviewets eget PR-05 siger at "en dom
+uden en handling er halv støtte". Jeg skrev den sætning og byggede så en linje der siger at noget
+er forældet uden at tilbyde vejen. At ejeren måtte se den på en skærm for at fange det, er
+omkostningen ved at have taget "kun tekst" som en færdig spec frem for som en hypotese.
+
+**Andet argument, som først blev tydeligt på skærmen:** `EXPORT CSV` står 12dp under og ligner en
+backup uden at være det. En navngiven `BACK UP` gør forskellen frem for at overlade den til
+ordvalget.
+
+**Teknisk:** `TextButton`, ikke en af `IronLogButtons`-varianterne — handlingen skal være
+underordnet begge knapper nedenunder. Labelen er `TextBlue`, ikke `primary`: 11sp får ingen
+large-text-undtagelse, og `primary` måler ~4,4:1 på disse grunde. Målt: **8,72:1 lyst / 9,65:1
+mørkt**. Navigationen var billigere end frygtet — `Screen.Backup` er en søskende-destination i
+samme NavHost, så det er én parameter gennem `WorkoutCalendarScreen` og én linje i NavHost'en.
+
+**Konsekvens:** knappen findes kun når linjen gør, altså fra dag 14. Under 14 dage er footeren
+uændret.
+
 Beslutninger truffet af builderen som ejeren ikke har sagt ja til. Alt herunder kan rulles
 tilbage, og prisen står ved hver enkelt.
 

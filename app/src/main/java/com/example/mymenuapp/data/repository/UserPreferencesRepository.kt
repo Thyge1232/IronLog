@@ -48,7 +48,15 @@ data class UserPreferences(
      */
     val restTimerSeconds: Int = 180,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet() // 👈 Tilføjet
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(), // 👈 Tilføjet
+    /**
+     * Mirrors [UserPreferencesRepository.lastBackupAt], which stays as its own Flow for Settings.
+     *
+     * Carried here so the log screen gets it from the collector it already has. A second
+     * `init{}` collector would be a Flow every WorkoutSessionViewModel test has to stub, and an
+     * unstubbed one throws inside `viewModelScope` and fails a DIFFERENT test file — rule 10.
+     */
+    val lastBackupAt: Long? = null
 )
 
 
@@ -126,7 +134,8 @@ class UserPreferencesRepository @Inject constructor(
             themeMode = preferences[THEME_MODE_KEY]
                 ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
-            hiddenMuscleGroups = hiddenMuscles
+            hiddenMuscleGroups = hiddenMuscles,
+            lastBackupAt = preferences[lastBackupAtKey]
         )
     }
 
