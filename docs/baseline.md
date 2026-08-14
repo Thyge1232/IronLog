@@ -69,6 +69,8 @@ kilden; det er den adfærd der forventes.
 | 2026-08-14 | **704** | `./gradlew testDebugUnitTest` | PR-07 — `RelativeStrengthCalculatorTest` (15) på interpolationens tre grænser (kun mellem to vejninger, intet efter den sidste, intet over 21 dage), på at kg-linjen brækker over et for stort hul, på x-akse-paritet med `OneRmTrendCalculator` og på årsaggregeringen, plus `RelativeStrengthCardScreenshotTest` (2) med goldens i begge temaer. Talt i `app/build/test-results/` på `agents/relative-strength` |
 | 2026-08-14 | **708** | `./gradlew testDebugUnitTest` | **Efter merge af `agents/training-product-review` og `agents/readiness-tone` ind i `ux/fase-1`** (`ce13a47`, `4818099`). Målt på integrationsgrenen selv, 47 XML-filer, `failures=0 errors=0 skipped=0`. Review-grenen bar kun dokumenter og `reach_sweep.py`, så hele stigningen fra 707 er PR-09's ene nye test — tallet er identisk med rækken ovenfor målt på `agents/readiness-tone`, hvilket er hvad man skal forvente når kun én af de to grene rører kode |
 
+| 2026-08-14 | **708** | `./gradlew cleanTestDebugUnitTest testDebugUnitTest` | FGC-01 — Form Gap-**grafen** fjernet fra analytics-skærmen. **Tallet står stille, og det er pointen:** `FatigueCard`, `fatigueModelProducer` og tre state-felter er væk, og ingen test rørte nogen af dem — hele beregningen ligger i `FormGapCalculator`, som er urørt. Talt i `app/build/test-results/`, 47 XML-filer, `failures=0 errors=0 skipped=0`, på `agents/formgap-card` cuttet fra `ux/fase-1` @ `d4534dd` (708) |
+
 De tre rækker med "talt mod" er hver især rigtige på deres egen gren og ingen af dem
 rigtige på `ux/fase-1`.
 
