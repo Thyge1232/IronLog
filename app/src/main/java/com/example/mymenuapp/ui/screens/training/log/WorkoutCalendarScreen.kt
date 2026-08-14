@@ -205,7 +205,7 @@ fun WorkoutCalendarScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.setDeletedEvent.collect {
+        viewModel.setDeletedEvent.collect { payload ->
             val result = snackbarHostState.showSnackbar(
                 message = "Set deleted",
                 // P18: "Undo", not "UNDO" — the exercise-deleted snackbar 28 lines up says it
@@ -213,7 +213,7 @@ fun WorkoutCalendarScreen(
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
-            if (result == SnackbarResult.ActionPerformed) viewModel.undoSetDelete()
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoSetDelete(payload)
         }
     }
 

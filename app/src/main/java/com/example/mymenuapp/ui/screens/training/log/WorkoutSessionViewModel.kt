@@ -127,7 +127,8 @@ data class ExerciseWithSets(
     val targetDisplay: String? = null
 )
 
-private data class SetUndoPayload(
+/** Travels with the snackbar that offers to undo it, so two quick deletes cannot cross wires. */
+data class SetUndoPayload(
     val date: LocalDate,
     val deletedSet: SetInput,
     val originalOrder: List<Long>
@@ -393,9 +394,8 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _dbSyncError = Channel<String>(Channel.BUFFERED)
     val dbSyncError: Flow<String> = _dbSyncError.receiveAsFlow()
 
-    private var pendingSetUndo: SetUndoPayload? = null
-    private val _setDeletedEvent = Channel<Unit>(Channel.BUFFERED)
-    val setDeletedEvent: Flow<Unit> = _setDeletedEvent.receiveAsFlow()
+    private val _setDeletedEvent = Channel<SetUndoPayload>(Channel.BUFFERED)
+    val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
     private val _isBottomNavVisible = MutableStateFlow(true)
@@ -2112,18 +2112,19 @@ class WorkoutSessionViewModel @Inject constructor(
         val page = _state.value.pageCache[date] ?: return
         val ex = page.exercises.find { it.sets.any { s -> s.id == setId } } ?: return
         val deleted = ex.sets.find { it.id == setId } ?: return
-        pendingSetUndo = SetUndoPayload(
+        val payload = SetUndoPayload(
             date,
             deleted,
             ex.sets.sortedBy { it.setNumber }.map { it.id }
         )
         onDeleteSet(setId, date)
-        _setDeletedEvent.trySend(Unit)
+        _setDeletedEvent.trySend(payload)
     }
 
-    fun undoSetDelete() {
-        val payload = pendingSetUndo ?: return
-        pendingSetUndo = null
+    // Takes the payload from its own snackbar rather than reading one shared field: with the
+    // field, deleting a second set while the first snackbar was still up made that snackbar's
+    // Undo restore the SECOND set, and left the second snackbar's Undo doing nothing.
+    fun undoSetDelete(payload: SetUndoPayload) {
         viewModelScope.launch {
             try {
                 withContext(ioDispatcher) {
@@ -2139,9 +2140,9 @@ class WorkoutSessionViewModel @Inject constructor(
                 Log.e(TAG, "Set undo failed", e)
                 // The worst of the five delete paths to leave silent. The lifter pressed UNDO,
                 // which is a promise; the reload that follows shows the set still gone, which
-                // looks exactly like the button not registering. There is no second undo — the
-                // payload was consumed at the top of this function — so without this line the set
-                // is gone for good and nothing ever said so.
+                // looks exactly like the button not registering. The snackbar is gone by now, so
+                // there is no second undo — without this line the set is gone for good and
+                // nothing ever said so.
                 _dbSyncError.trySend("Undo failed — the set is still deleted")
                 invalidateCache(payload.date)
             }

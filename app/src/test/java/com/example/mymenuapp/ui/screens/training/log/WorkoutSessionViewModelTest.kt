@@ -464,12 +464,9 @@ class WorkoutSessionViewModelTest {
         assertNull(state.deletedDate)
     }
 
-    @Test
-    fun `undoing a set delete with nothing pending does not restore anything`() {
-        viewModel.undoSetDelete()
-
-        coVerify(exactly = 0) { loggingRepository.restoreSet(any()) }
-    }
+    // `undoing a set delete with nothing pending does not restore anything` lived here until the
+    // undo payload moved onto the event. There is no longer a pending-or-not field to be wrong
+    // about — undoSetDelete takes its payload, so the compiler rules the case out.
 
     @Test
     fun `deleting a set on a page that is not cached is a no-op rather than a crash`() {
