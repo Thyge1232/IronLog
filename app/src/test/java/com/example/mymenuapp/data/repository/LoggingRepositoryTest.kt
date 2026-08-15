@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.PlannedExerciseWithSets
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -296,5 +297,92 @@ class LoggingRepositoryTest {
         val preparedSets = captured.captured.single().sets
         assertEquals(3, preparedSets.size) // no manual sets to copy -> blank-slate default of 3
         assertEquals(8, preparedSets[0].reps)
+    }
+
+    // ── Import: the anchor and the prefilled sets must be the same number ──────────
+    //
+    // targetWeight is what ProgressionEngine judges the session against, and it is never
+    // rendered; the sets are what the lifter sees. When the two disagree, a session lifted
+    // at the displayed weight scores underPrescribed and HOLDs at a number nobody chose —
+    // which reads on screen as the app raising the weight after a failed session.
+
+    private val importDate = LocalDate.of(2026, 3, 2)
+    private val templateDayId = 7L
+
+    private fun templateSlot(cellWeight: Double?) = ExerciseSlot(
+        id = 500L,
+        workoutDayId = templateDayId,
+        exerciseId = 100L, // matches plannedExercise()'s exerciseId, so history resolves
+        orderIndex = 0,
+        targetSets = 1,
+        targetReps = 8,
+        targetWeight = cellWeight,
+        targetRpe = 8.0f
+    )
+
+    private suspend fun importSession(
+        cellWeight: Double?,
+        lastExercise: PlannedExercise? = null,
+        lastSets: List<SetInput> = emptyList()
+    ): Pair<PlannedExercise, List<SetInput>> {
+        coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
+            ProgramDao.WorkoutDayWithSlots(
+                day(templateDayId, 0), listOf(templateSlot(cellWeight))
+            )
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
+            lastExercise?.let { completedWorkout(templateDayId) }
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOfNotNull(lastExercise)
+        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns lastSets
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
+
+        val insertedExercise = slot<PlannedExercise>()
+        coEvery { workoutDao.insertExercise(capture(insertedExercise)) } returns 2000L
+        val insertedSets = slot<List<SetInput>>()
+        coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(3000L)
+
+        repository.createSessionFromTemplate(templateDayId, importDate)
+
+        return insertedExercise.captured to insertedSets.captured
+    }
+
+    @Test
+    fun `the anchor is the carried-forward target, not the cell it disagrees with`() = runTest {
+        val (exercise, sets) = importSession(
+            cellWeight = 105.0,
+            lastExercise = plannedExercise(nextSessionTargetWeight = 110.0)
+        )
+
+        assertEquals(110.0, sets.first().weight, 0.001)
+        assertEquals(110.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `the anchor is the last top set when no next-session target was computed`() = runTest {
+        val (exercise, sets) = importSession(
+            cellWeight = 105.0,
+            lastExercise = plannedExercise(nextSessionTargetWeight = null),
+            lastSets = listOf(manualSet(setNumber = 1, weight = 100.0, reps = 8, rpe = 8.0f))
+        )
+
+        assertEquals(100.0, sets.first().weight, 0.001)
+        assertEquals(100.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `the cell is the anchor for an exercise with no history`() = runTest {
+        val (exercise, sets) = importSession(cellWeight = 105.0)
+
+        assertEquals(105.0, sets.first().weight, 0.001)
+        assertEquals(105.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `no weight anywhere leaves the anchor unknown rather than a prescription of zero`() = runTest {
+        val (exercise, sets) = importSession(cellWeight = null)
+
+        assertEquals(0.0, sets.first().weight, 0.001)
+        // 0.0 would be read as a real prescription by evaluateSession's underPrescribed guard.
+        assertNull(exercise.targetWeight)
     }
 }
