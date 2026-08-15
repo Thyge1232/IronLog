@@ -348,3 +348,91 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
   3. `AC7` er efterprøvet, ikke rørt: `confirmSwapFromLibrary`, program-builderens batch-add,
      `variantOf`, logskærmens `"Last: …"` og programlistens fem recency-tekster er alle uændrede.
 - **Opfølgning:** REVIEW på swap-arket med en øvelse der har både brand og historik.
+
+---
+
+## [2026-08-15] - Implementering: `logging` (#MB-01)
+
+- **Handoff-fil:** ingen. Ejerbeslutning direkte fra ejeren 2026-08-15, logget i
+  `docs/logging/owner_decisions.md` (#MB-01).
+- **Status:** `VERIFIED`
+- **Severity:** Medium (læsbarhed på et ark man bruger midt i en session)
+- **Problem:** `ExercisePickerRow` kunne rende fire tekstlinjer høj — navn, udstyr, brand og
+  SWP-01's `"Last: …"`. Det er den risiko SWP-01's egen post noterede som **Resterende risiko 1**.
+- **Tilvalgt løsning:** `QuickExercisePickerSheet.kt:420-426` — udstyrs-`Text`'en gates på
+  `equipment?.takeUnless { it == MACHINE && !brand.isNullOrBlank() }`. Er begge dele sande, står
+  brandet alene. Alt andet er urørt: brand-`Text`'en, `lastPerformanceLabel`, farveroller,
+  `heightIn(min = 56.dp)`.
+- **Fravalgte alternativer:** se ejerbeslutningen — reglen for alle udstyrstyper, og at fjerne
+  udstyrslinjen helt. Begge fravalgt der, ikke her.
+
+### Hvad jeg rettede i udkastet
+
+1. **De tre nye tests var alle røde, og de fejlede af samme grund.** Udstyrs-filterchippen over
+   listen bygger sin label af samme `displayLabel()`, så ordet "Machine" står to steder i træet når
+   øvelsen er en maskine. `onNodeWithText("Machine")` kræver **præcis én** node: den negative
+   assertion fandt chippen, og de to positive fandt to noder og fejlede — også barbell-testen på
+   "Barbell". Værst var `an unbranded machine still says Machine`: den ville have bestået på
+   chippen alene, altså uden at rækken viste noget som helst.
+   Rettet til at matche rækkens **merged** node på navn + linje:
+   `onNode(hasText("Chest Press") and hasText("Machine"))`. Chippen bærer kun ét af de to ord og
+   kan derfor ikke matche, i nogen af retningerne.
+2. **Ny test: `a machine with a blank brand still says Machine`.** Gaten læser `isNullOrBlank`, ikke
+   `!= null`. Uden testen kunne den ændres til `!= null` og en tom brand-kolonne ville så fjerne
+   ordet uden at sætte noget i stedet — en række helt uden udstyrslinje. Den gren fandtes i koden og
+   ikke i testene.
+3. **Kommentaren skåret fra seks linjer til tre** (regel 26). Begrundelsen og fravalget er der
+   stadig; argumentet er ikke gentaget.
+4. **`equipmentLabel` → `shownEquipment`.** Variablen holder en `EquipmentType?`, ikke en label.
+
+- **Efterprøvet og fundet i orden:** tom streng og whitespace er dækket af `isNullOrBlank`, og
+  brand-`Text`'en bruger `isNotBlank()` — de to kan ikke komme i utakt. `ExercisePickerRow` er
+  `private` og har ét kaldsted (`:349`); sheeten har ét kaldsted
+  (`WorkoutCalendarScreen.kt:275`), så rækken rendres ikke uden for sheeten.
+- **Acceptkriterier adresseret:** brandet erstatter ordet på brandet MACHINE; ubrandet MACHINE siger
+  stadig "Machine"; alle andre udstyrstyper beholder begge linjer.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt` (420-426)
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheetTest.kt` (3, 33, 101-159)
+  - `docs/baseline.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` og `./gradlew assembleDebug`
+  hver for sig, begge grønne. **738 → 742**, talt ved at parse `testsuite`-attributterne i
+  `app/build/test-results/testDebugUnitTest/` — 51 XML-filer, `failures=0 errors=0 skipped=0` — ikke
+  fra Gradles output. Telefonen er ikke rørt: ingen adb, ingen `installDebug`, ingen
+  `connectedAndroidTest`.
+- **Evidens:** ingen nye screenshots. Ændringen er verificeret i en rendret sheet under Robolectric,
+  ikke på enheden; at rækken faktisk står tre linjer høj er **ikke målt i pixels**.
+
+### KANDIDATFUND 1 — tre konventioner for udstyr og brand, ingen af dem forkert alene
+
+Appen har nu tre måder at skrive den samme oplysning på. Ingen af dem er rørt i denne runde:
+
+| Sted | Regel | Kode |
+|---|---|---|
+| Pickeren i loggen | brand **erstatter** udstyr, kun `MACHINE`; ellers begge linjer | `QuickExercisePickerSheet.kt:423-426` |
+| Logskærmens række | brand **erstatter** udstyr, for **alle** typer (`?:`-fallback) | `WorkoutSessionComponents.kt:481-484` |
+| Biblioteksrækken | udstyr **og** brand sammen: `"Machine · Hammer Strength"` | `ExerciseLibraryScreen.kt:832-841` |
+
+Man kan altså se den samme maskine skrevet på tre måder på tre skærme i samme session. Det er ikke
+en fejl i MB-01 — logskærmens regel er ældre, og bibliotekets række har plads fordi den ikke bærer
+en fjerde linje — men det er en beslutning ejeren ikke har truffet i ét stykke. **Skal de samles,
+er logskærmens regel den bredeste og bibliotekets den smalleste; MB-01 ligger imellem.** Ikke bygget
+om, jf. opgavens ordlyd. Til ejerens stillingtagen.
+
+### KANDIDATFUND 2 — brandet vises råt, og efter MB-01 er det den eneste linje
+
+`ExerciseSeedData` seeder 53 øvelser med brand, og de er alle skrevet som konstanter:
+`"MATRIX"` (23), `"TECHNOGYM"` (10), `"HAMMER_STRENGTH"` (10), `"PRECOR"` (8), `"WATSON"`,
+`"CYBEX"`. `EditExerciseScreen.brandPresets` skriver derimod titelkasse: `"Hammer Strength"`,
+`"Technogym"`, `"Matrix"`. Rækken printer strengen som den står (`:443`), så en seedet maskine
+læser **`HAMMER_STRENGTH`** og en brugerredigeret læser **`Hammer Strength`**.
+
+Det er ældre end MB-01 — brand-linjen har altid printet råt — men MB-01 gør linjen til den eneste
+tilbage på netop de rækker, så understregningen og versalerne står nu alene der hvor "Machine" stod.
+`MetaBadges.kt:27` gør det modsatte og versaliserer bevidst, så der er ikke ét husforhold at følge.
+Ikke rettet: at bestemme hvad et brand hedder på skærmen er ejerens, ikke en teknisk oprydning.
+
+- **Resterende risiko:** rækkehøjden er ikke målt på enheden; at fire linjer blev til tre er udledt
+  af koden, ikke fotograferet. **Kandidat til REVIEW** — samme øvelse som SWP-01's opfølgning bad om
+  (en øvelse med både brand og historik), nu med maskine og vægtstang side om side.
+- **Opfølgning:** REVIEW på swap-arket. Kandidatfund 1 og 2 venter på ejeren.

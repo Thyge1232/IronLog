@@ -157,3 +157,33 @@ grebet duplikatet, og det er værd at vide til næste runde.
   skifter kun den ene, viser en søgning andre data end en tom søgning.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — placeringen af `lastPerformanceLabel` i
   `ui/components/Formatters.kt` er mit valg, ikke ejerens. Se implementeringsloggen.
+
+---
+
+## [2026-08-15] - Ejerbeslutning for skærm: `logging` (#MB-01)
+
+- **Kilde:** ejeren direkte, 2026-08-15: *"hvis equipment er machine så skal kun brandnavnet vises
+  og ikke 'Machine'"*. Ingen handoff-fil; beslutningen er ejerens egen, ikke en auto-beslutning.
+- **Baggrund:** SWP-01 lagde en fjerde tekstlinje (`"Last: …"`) på rækken i
+  `QuickExercisePickerSheet`, oven i navn, udstyr og brand. Den risiko står skrevet i
+  implementeringsloggen for SWP-01 som **Resterende risiko 1** og var markeret kandidat til REVIEW.
+- **Beslutning:** er `equipment == MACHINE` og brandet ikke blankt, vises **kun** brandet. Rækken
+  falder fra fire linjer til tre på præcis de rækker der blev højest.
+  `QuickExercisePickerSheet.kt:420-428`.
+- **Reglen gælder kun MACHINE.** På en maskine er mærket den identificerende oplysning — "Hammer
+  Strength" siger hvilken station man skal hen til, "Machine" siger intet navnet ikke allerede
+  siger. En vægtstangs mærke er en præference, ikke en identitet: "Barbell" bærer stadig
+  information, og begge linjer bliver stående.
+- **Fravalgte alternativer:**
+  - *Lade reglen gælde alle udstyrstyper.* Ville fjerne "Barbell", "Dumbbell", "Cable" fra rækker
+    hvor ordet er den eneste oplysning om hvordan øvelsen udføres, for at spare en linje på rækker
+    der ikke er høje. Ejerens formulering er en `if`, ikke en generalisering — den lyder
+    "hvis equipment er machine", og det er den grænse der er implementeret. Fastholdt af en test
+    (`a branded barbell keeps both lines`), så den ikke kan generalisere i stilhed senere.
+  - *Fjerne udstyrslinjen helt.* Sparer samme linje på alle rækker og er en større ændring end den
+    der blev bedt om. Uden brand er ordet det eneste der står om udstyret, og det er netop den sag
+    ejeren undtager ("er der ingen brand, står 'Machine' som før").
+- **Konsekvens:** ordet "Machine" forsvinder fra de brandede maskinrækker, men ikke fra skærmen —
+  udstyrs-filterchippen over listen staver det stadig, så oplysningen er tilgængelig ét tap væk.
+  Det er også grunden til at testene ikke kan matche på det bare ord.
+- **Status:** `[EJERBESLUTNING - implementeret som skrevet]`
