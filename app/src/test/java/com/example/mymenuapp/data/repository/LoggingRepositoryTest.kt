@@ -190,6 +190,69 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns newWorkoutId
     }
 
+    // The copy nulls nextSessionTarget* but carried targetWeight over untouched, so a copied
+    // session was judged against the SOURCE's prescription while its sets showed the source's
+    // progression. Same two-numbers-for-one-thing divergence the import had, one function along.
+
+    private suspend fun copiedExercise(
+        exercise: PlannedExercise,
+        sets: List<SetInput>
+    ): PlannedExerciseWithSets {
+        stubHappyPathCopy(exercise, sets)
+        val captured = slot<List<PlannedExerciseWithSets>>()
+        coEvery { workoutDao.copyWorkoutTransaction(any(), any(), capture(captured)) } just Runs
+
+        repository.copyFullWorkout(sourceDate, targetDate)
+
+        return captured.captured.single()
+    }
+
+    @Test
+    fun `a copied session's anchor is the weight its sets were prefilled with`() = runTest {
+        val strategyJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
+        )
+        val copied = copiedExercise(
+            // 130 is a stale anchor from the source session; the copy must not inherit it.
+            plannedExercise(
+                nextSessionTargetWeight = 105.0, nextSessionTargetReps = 6,
+                nextSessionTargetRpe = 7.5f, progressionStrategyJson = strategyJson
+            ).copy(targetWeight = 130.0),
+            listOf(manualSet(setNumber = 1, weight = 100.0, reps = 5, rpe = 9f))
+        )
+
+        assertEquals(105.0, copied.sets.first().weight, 0.001)
+        assertEquals(105.0, copied.exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `without a strategy the sets are copied verbatim and the anchor follows them`() = runTest {
+        // This branch never touches baseWeight — it repeats what was lifted. Deriving the anchor
+        // from baseWeight instead of from the sets would put 105 against sets showing 110.
+        val copied = copiedExercise(
+            plannedExercise(nextSessionTargetWeight = 105.0, progressionStrategyJson = null)
+                .copy(targetWeight = 130.0),
+            listOf(manualSet(setNumber = 1, weight = 110.0, reps = 5, rpe = 8f))
+        )
+
+        assertEquals(110.0, copied.sets.first().weight, 0.001)
+        assertEquals(110.0, copied.exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `a copy of a session that was never performed carries no prescription at all`() = runTest {
+        // Nothing logged and no next target leaves the sets at 0.0. Writing that through as a real
+        // anchor would make underPrescribed true for every weight the lifter enters.
+        val copied = copiedExercise(
+            plannedExercise(nextSessionTargetWeight = null, progressionStrategyJson = null)
+                .copy(targetWeight = 130.0),
+            emptyList()
+        )
+
+        assertNull(copied.exercise.targetWeight)
+    }
+
     @Test
     fun `copying from a date with no source workout throws`() = runTest {
         coEvery { workoutDao.getWorkoutByDate(sourceDate) } returns null

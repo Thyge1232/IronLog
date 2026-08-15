@@ -269,6 +269,13 @@ class LoggingRepository @Inject constructor(
                             exercise = ex.copy(
                                 id = 0L,
                                 workoutId = targetWorkoutId,
+                                // Same rule as the import: the anchor is the weight the sets were
+                                // prefilled with. Carrying the source's targetWeight over — while
+                                // its progression fed the sets — judged the copy against a number
+                                // that belonged to another session and appeared nowhere on screen.
+                                // Read off preparedSets rather than baseWeight: the no-strategy
+                                // branch copies the logged sets verbatim and never applies it.
+                                targetWeight = preparedSets.firstOrNull()?.weight?.takeIf { it > 0.0 },
                                 nextSessionTargetWeight = null,
                                 nextSessionTargetReps = null,
                                 nextSessionTargetRpe = null,
