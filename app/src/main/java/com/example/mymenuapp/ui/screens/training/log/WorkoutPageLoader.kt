@@ -212,11 +212,12 @@ class DefaultWorkoutPageLoader @Inject constructor(
                 completedSummary(sets)
             } else {
                 buildTargetDisplay(
-                    ex.nextSessionTargetWeight,
-                    ex.nextSessionTargetReps,
-                    ex.nextSessionTargetRpe,
-                    activeStrategy,
-                    periodization
+                    nextWeight = ex.nextSessionTargetWeight,
+                    nextReps = ex.nextSessionTargetReps,
+                    nextRpe = ex.nextSessionTargetRpe,
+                    prescribedWeight = ex.targetWeight,
+                    strategy = activeStrategy,
+                    periodization = periodization
                 )
             }
 

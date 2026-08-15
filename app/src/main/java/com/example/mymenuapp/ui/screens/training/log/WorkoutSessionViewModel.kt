@@ -3303,11 +3303,12 @@ class WorkoutSessionViewModel @Inject constructor(
                                     nextSessionTargetRpe = update.rpe,
                                     consecutiveFailures = update.failures
                                 ), targetDisplay = buildTargetDisplay(
-                                    update.weight,
-                                    update.reps,
-                                    update.rpe,
-                                    exWithSets.progressionStrategy,
-                                    periodization
+                                    nextWeight = update.weight,
+                                    nextReps = update.reps,
+                                    nextRpe = update.rpe,
+                                    prescribedWeight = exWithSets.exercise.targetWeight,
+                                    strategy = exWithSets.progressionStrategy,
+                                    periodization = periodization
                                 )
                             )
                         }.toImmutableList()
