@@ -187,3 +187,48 @@ grebet duplikatet, og det er værd at vide til næste runde.
   udstyrs-filterchippen over listen staver det stadig, så oplysningen er tilgængelig ét tap væk.
   Det er også grunden til at testene ikke kan matche på det bare ord.
 - **Status:** `[EJERBESLUTNING - implementeret som skrevet]`
+
+---
+
+## [2026-08-15] - Ejerbeslutning for skærm: `logging` (BUG-006)
+
+- **Konflikt/Tvetydighed:** `planned_exercises.targetWeight` og `nextSessionTargetWeight` er begge
+  "den planlagte vægt" for samme række, skrevet ad hver sin vej og aldrig afstemt. Motoren dømmer
+  mod den første (`ProgressionEngine.evaluateSession`s `underPrescribed`, og `anchor` på HOLD og
+  REGRESS); skærmen viser kun den anden. Ejeren rettede Kg-cellen til 105 før import, sessionen
+  kom ind med 107.5 som anchor, og en session løftet på de viste 105 blev dømt `underPrescribed`
+  → HOLD → næste mål 107.5. På skærmen ser det ud som om appen hæver vægten efter en session hvor
+  målet ikke blev nået. Den gør det modsatte: den holder fast i en prescription ejeren aldrig så.
+
+- **Beslutning:** **Truffet af ejeren, gentaget tre gange i samme session.** Kg-cellen er ejerens
+  instruktion og bestemmer altid. `slot.targetWeight` kommer først i importens fallback-kæde, foran
+  `nextSessionTargetWeight`. Anchor'en sættes til det samme tal sætterne præudfyldes med, så de to
+  ikke kan divergere ved import. Plan-linjen viser tallet.
+
+- **Én regel, ingen betingelse — og det er pointen.** Auto-sync skriver cellen ved hver finish, så
+  en urørt celle *er* det progressionen beregnede: resultatet er identisk med den gamle adfærd.
+  En celle ejeren har rettet er et andet tal, og vinder. Tom celle er opt-out, så slots der aldrig
+  er rørt progredierer videre af sig selv.
+
+- **Fravalgte alternativer:**
+  - *Gate på `auto_sync_targets`.* Mere korrekt for en bruger med auto-sync slået fra — dér er
+    cellen frossen, og lader man den vinde, stopper progressionen. Fravalgt fordi en skjult kontakt
+    der afgør hvilket tal der styrer er præcis den fejlklasse hele arbejdet fjerner. Med Plan-linjen
+    er en frossen celle nu synlig frem for tavs.
+  - *Propagere celle-redigeringer til allerede importerede sessioner* (`UPDATE planned_exercises`
+    ved program-save, plus cache-invalidering i `WorkoutSessionViewModel`). Det var det oprindelige
+    forslag. Fravalgt: det afbøder divergensen frem for at fjerne den, og kræver en ny skrivevej,
+    en Room-flow-observer der også fyrer på appens egne auto-sync-skrivninger til `exercise_slots`,
+    og et match på `dayId`/`dayType` + `order` som in-session reorder bryder.
+  - *Lade progressionen bestemme og gøre cellen til et rent startpunkt.* Blev bygget først, efter
+    min anbefaling. Ejeren så adfærden på enheden og afviste den: cellen kan da ikke ændre noget
+    for nogen øvelse der har været trænet én gang, hvilket er alle.
+
+- **Konsekvens:** en celle-redigering slår igennem ved **næste import**, ikke på en session der
+  allerede er oprettet — anchor skrives ved import. Vil ejeren rette en session der allerede ligger,
+  skal den importeres igen (overskriv-dialogen gør det). Sessioner oprettet før 2026-08-15 beholder
+  deres gamle, skæve anchor.
+
+- **Status:** `[EJERBESLUTNING - implementeret som skrevet]` — `96a2345`, `205dd02`, `2f8878f`.
+  Plan-linjen er verificeret på enhed; celle-forrangen er dækket af unit tests, ikke af en
+  enheds-kørsel.
