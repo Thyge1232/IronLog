@@ -111,6 +111,8 @@ bagud, så dens statusfelter er allerede overhalet. Sådan står det ved dagens 
 | `PR-12` | Sidste præstation når swap-mode — i **loggens** `QuickExercisePickerSheet`, ikke i biblioteket. Se `SWP-01` nedenfor |
 | `PR-11` | `weeklySets` og `estimatedTonnage` slettet fra `ProgramDao` |
 | `SWP-01` | Bibliotekets swap-mode begravet, PR-12's linje flyttet til loggens picker |
+| `MB-01` | På en maskine erstatter mærket ordet "Machine" i swap-arket |
+| `PR-04` | Blokkens udfald som optælling af løftene, i Coach's Corner |
 
 **`SWP-01` er værd at læse, også hvis du aldrig rører de skærme.** PR-12 blev bygget, testet med
 seks grønne tests og merget — bag en gate der aldrig kunne være sand. `ExerciseLibraryScreen`s
@@ -119,10 +121,15 @@ efterprøvet i kilden og ikke i sin kørselsvej. **Efterprøv derfor ikke bare a
 men at noget når den** — `grep` efter hvem der *sætter* flaget, ikke kun hvem der læser det.
 `docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md` bærer hele forløbet.
 
-**Stadig åbne: `PR-04`** (programbred udfaldsdom ved siden af plandommen — klart den største
-build, og den kræver en designrunde før kode) **og `PR-10`** (`ProgramBuilderViewModel.kt:222-224`,
-elvis-operatoren springer blok-multiplieren over ved manglende baseline; `Low`, og ejeren tror ikke
-den bider i praksis — afgør det mod data før du rører den).
+**Stadig åben: `PR-10`** (`ProgramBuilderViewModel.kt:222-224`, elvis-operatoren springer
+blok-multiplieren over ved manglende baseline; `Low`, og ejeren tror ikke den bider i praksis —
+afgør det mod data før du rører den). Det er det sidste af produktreviewets fund.
+
+**To ting venter på ejeren, ikke på kode:** PR-04's placering i Coach's Corner er
+`[AUTO-BESLUTTET]` og mangler et efter-screenshot, og `comparePeriods.stagnationLevel` er stadig
+et program-bredt felt med ti tests og nul læsere — bevidst urørt, fordi valget mellem at rette
+den, slette den eller lade den ligge er et produktvalg. Begge står i
+`docs/analytics/owner_decisions.md`.
 
 `2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
 der kun er sagt, findes ikke for dig.
