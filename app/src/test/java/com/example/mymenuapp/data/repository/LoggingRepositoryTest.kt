@@ -347,9 +347,25 @@ class LoggingRepositoryTest {
     }
 
     @Test
-    fun `the anchor is the carried-forward target, not the cell it disagrees with`() = runTest {
+    fun `the Kg cell outranks the carried-forward target`() = runTest {
+        // The lifter went into the builder and said 105 for next time. Progression had decided
+        // 107.5. Typing a number in the cell has to mean that number, or the cell means nothing
+        // for any exercise that has ever been trained.
         val (exercise, sets) = importSession(
             cellWeight = 105.0,
+            lastExercise = plannedExercise(nextSessionTargetWeight = 107.5)
+        )
+
+        assertEquals(105.0, sets.first().weight, 0.001)
+        assertEquals(105.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `an empty cell lets the carried-forward target through`() = runTest {
+        // Overriding is opt-in: a blank cell is not an instruction to lift nothing, so
+        // progression keeps running on its own for every slot the lifter has not touched.
+        val (exercise, sets) = importSession(
+            cellWeight = null,
             lastExercise = plannedExercise(nextSessionTargetWeight = 110.0)
         )
 
@@ -358,9 +374,9 @@ class LoggingRepositoryTest {
     }
 
     @Test
-    fun `the anchor is the last top set when no next-session target was computed`() = runTest {
+    fun `the anchor is the last top set when neither cell nor progression says anything`() = runTest {
         val (exercise, sets) = importSession(
-            cellWeight = 105.0,
+            cellWeight = null,
             lastExercise = plannedExercise(nextSessionTargetWeight = null),
             lastSets = listOf(manualSet(setNumber = 1, weight = 100.0, reps = 8, rpe = 8.0f))
         )

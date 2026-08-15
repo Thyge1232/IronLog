@@ -416,9 +416,15 @@ class LoggingRepository @Inject constructor(
                     }
 
                     val topHistorySet = historySets.firstOrNull()
-                    val baseWeight = progressionWeight?.takeIf { it > 0.0 }
+                    // The Kg cell is the lifter's instruction and outranks the carried-forward
+                    // target: typing 105 in the builder must mean 105, not "105 unless the app
+                    // already decided otherwise". Auto-sync rewrites the cell at every finish, so
+                    // a cell that differs from the last computed target is one the lifter edited.
+                    // Gating this on the auto-sync toggle was rejected — a hidden switch deciding
+                    // which number governs is the bug this whole change exists to remove.
+                    val baseWeight = slot.targetWeight?.takeIf { it > 0.0 }
+                        ?: progressionWeight
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }
-                        ?: slot.targetWeight
                         ?: 0.0
 
                     // The anchor is what the sets were prefilled with, never the Kg cell directly:
