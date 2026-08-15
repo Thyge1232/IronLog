@@ -108,8 +108,16 @@ bagud, så dens statusfelter er allerede overhalet. Sådan står det ved dagens 
 | `PR-09` | `ReadinessTone.ERROR` → `WARN`, ingen ordlyd rørt |
 | `FGC-01` | Form Gap-**grafen** fjernet, tallet beholdt. A10 markeret SUPERSEDED |
 | `PR-03` | `WellnessSignal` bygget; wellness kan nu blokere `fatigueContradicted` |
-| `PR-12` | Sidste præstation når swap-mode i biblioteket |
+| `PR-12` | Sidste præstation når swap-mode — i **loggens** `QuickExercisePickerSheet`, ikke i biblioteket. Se `SWP-01` nedenfor |
 | `PR-11` | `weeklySets` og `estimatedTonnage` slettet fra `ProgramDao` |
+| `SWP-01` | Bibliotekets swap-mode begravet, PR-12's linje flyttet til loggens picker |
+
+**`SWP-01` er værd at læse, også hvis du aldrig rører de skærme.** PR-12 blev bygget, testet med
+seks grønne tests og merget — bag en gate der aldrig kunne være sand. `ExerciseLibraryScreen`s
+`isSwapMode` afhang af nøglen `swapping_planned_id`, som ingen skriver. Fejlen var at koden blev
+efterprøvet i kilden og ikke i sin kørselsvej. **Efterprøv derfor ikke bare at en gren findes,
+men at noget når den** — `grep` efter hvem der *sætter* flaget, ikke kun hvem der læser det.
+`docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md` bærer hele forløbet.
 
 **Stadig åbne: `PR-04`** (programbred udfaldsdom ved siden af plandommen — klart den største
 build, og den kræver en designrunde før kode) **og `PR-10`** (`ProgramBuilderViewModel.kt:222-224`,
