@@ -1208,3 +1208,158 @@ A10's egen post nedenfor er markeret `SUPERSEDED BY #FGC-01` frem for slettet.
   betingelser er ikke uafhængige før `TRAILING_SESSIONS` ændres. Det er skrevet i KDoc'en frem for
   skjult, netop så nogen ikke fjerner den ene som død kode.
 - **Opfølgning:** ingen. Ejerens rettelse er implementeret som beskrevet.
+
+## [2026-08-15] - Implementering: `analytics` (#PR-04)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr04.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** Appen dømmer udfaldet pr. øvelse (`detectStagnation`) og planen program-bredt
+  (`PlannedVolumeSummary`), men aldrig udfaldet program-bredt. Løfteren skal bladre gennem hvert
+  løft og integrere dommene i hovedet.
+- **Tilvalgt løsning:** `domain/BlockOutcome.kt` — en ren funktion der tager en liste af
+  `StagnationReading` ind og giver `BlockOutcomeTally` + én linje ud. `AnalyticsViewModel`s
+  `blockOutcomeLine(...)` henter det aktive programs distinkte `exerciseId`'er og kører
+  `detectStagnation` over dem med **skærmens egne to argumenter** (`period.weeks` fra vælgeren,
+  `expectVolumeDrop` fra `_activeBlockType`). `CoachCornerCard` viser resultatet som en selvstændig
+  linje under dommen. Ingen ny definition af stagnation, ingen deload-anbefaling, ingen ny skærm,
+  intet databasefelt.
+
+### Måling 1 — tegnbudgettet (AC3)
+
+Ikke skønnet. `BlockOutcomeLineTest` rendrer linjen i Coach's Corners rigtige bredde — **327dp**
+(393dp skærm − 2×16dp `ScreenPadding` − 2×16dp `IndustrialSectionCard` − 2×1dp ramme), `bodySmall`,
+`w393dp-h873dp-440dpi`, Robolectric i NATIVE-grafiktilstand — og sammenligner højden med en kendt
+enkeltlinje.
+
+| Streng | Tegn | Målt |
+| --- | --- | --- |
+| `Block: 4 of 6 lifts progressing, 1 flat, 1 down` (ejerens form) | 47 | 40px = **1 linje** |
+| `Block: 33 of 99 lifts progressing, 33 flat, 33 down` (formatterens værste) | 51 | 40px = **1 linje** |
+| Første tegnantal der brækker til to linjer | **64** | 40px → 80px |
+
+`BlockOutcome.LINE_BUDGET = 60` er dét tal med tre tegns luft. Budgettet er testhåndhævet som de
+øvrige domme (`BlockOutcomeTest`), men til forskel fra de 35 og 115 er det målt uden en enhed —
+begge dem er målt på captures, og begge blev overskredet usete én gang.
+
+**Kontrasten er også målt** (`ui-measure`, mod de faktiske tokens): `onSurfaceVariant` er
+**10,31:1** i lyst tema (`#374151` på `#FFFFFF`) og **6,86:1** i mørkt (`#9CA3AF` på `#1A1A1A`).
+
+### Måling 2 — prisen ved N × 3 forespørgsler (AC5)
+
+Telefonen er ikke rørt. Målt i to halvdele, begge på realistiske tal:
+
+**Databasehalvdelen** — rigtig SQLite, med de to `@Query`-strenge læst UD AF `AnalyticsDao.kt` og
+skemaet ud af `app/schemas/.../39.json`, så det er de shippede sætninger og de shippede indices der
+kører. Datasæt efter ejerens egen historik (7.799 sæt / 463 sessioner tilbage til 2024; her 9.260
+sæt over 463 sessioner, 20 løft i programmet):
+
+| Vindue | Forespørgsler | Tid | Sætrækker læst |
+| --- | --- | --- | --- |
+| 4 uger | 60 | **7,6 ms** | 752 |
+| 3 måneder | 60 | **9,5 ms** | 2.144 |
+| 1 år | 60 | **18,8 ms** (median af 5) | 7.344 |
+
+Bredde ved 1-årsvinduet: 6 løft 9,2 ms · 10 løft 11,5 ms · 20 løft 19,8 ms · 40 løft 25,5 ms.
+Skaleringen er under lineær, fordi det i vid udstrækning er de samme sider der læses igen.
+
+**Kotlin-halvdelen** — `detectStagnation` × 20 mod en DAO uden omkostning (MockK, 370 rækker pr.
+løft), så kun `toSession1RMPoints` + klassificeringen tælles: **14,6 ms** (median af 5, efter
+JIT-opvarmning). Målingen var en midlertidig test, kørt og slettet igen; tallet står her.
+
+**Sum ≈ 34 ms på det værste vindue, på IO-dispatcheren, ved hvert periodeskift.** Forbeholdene skal
+med: desktop-NVMe er ikke telefonens flash, og hverken Room, JDBC eller coroutine-overhead er med i
+de 19 ms. Selv med en faktor 5-10 på databasehalvdelen lander det under et par hundrede ms uden for
+hovedtråden.
+
+**Konklusion: målt, og ladt stå.** Løkken er sekventiel. `coroutineScope { map { async { … } } }`
+ville hente tiden hjem og er fravalgt — målingen kalder ikke på det, og en anden concurrency-vej
+gennem `detectStagnation` er en pris i sig selv. **Den optimering der ville hjælpe, hvis tallet
+nogensinde bider, er én batch-forespørgsel frem for N × 3** (`getCompletedSetsSince` for en LISTE af
+`exerciseId`, med grupperingen i Kotlin). Den er ikke bygget her: den ville røre præcis den funktion
+`detectStagnation` er omhyggeligt bygget til at holde konsistent med styrkekurven, og hører til i
+sin egen runde.
+
+### Kaldsvejen — beviset for at linjen kan nås
+
+SWP-01 var seks grønne tests over en gren ingen kunne nå. Vejen her, fra skærmen og ned:
+
+1. `AnalyticsScreen.kt:401` `HorizontalPager` → `AnalyticsTab.Exercise` er **entry 0**, altså den
+   fane skærmen åbner på, og `CoachCornerCard` er dens **første** `item`.
+2. `AnalyticsScreen.kt:424` sender `blockOutcome = uiState.blockOutcome` ind.
+3. `AnalyticsScreen.kt:1978` rendrer linjen når den ikke er null. Ingen flag, ingen
+   `BuildConfig`-gate, ingen anden betingelse.
+4. `AnalyticsViewModel.kt:1057` skriver feltet i `loadInsights`, som `setupInsightsFlow`
+   (`:365`, kaldt fra `init`) kører ved hver emission.
+5. `AnalyticsViewModel.kt:1084` `blockOutcomeLine(...)` → `getDaysWithSlotsForProgram(...).first()`
+   → `detectStagnation` pr. løft → `BlockOutcome.line(BlockOutcome.tally(...))`.
+
+**Den ene fælde undervejs, og hvorfor den er lukket:** `_activeProgramId` blev først sat af
+`init`-kollektoren og læst med `.value` inde i `loadInsights`, præcis som `_activeBlockType` gør i
+dag. Det ville have virket i en test og ikke ved koldstart: `setupInsightsFlow` starter FØR den
+kollektor emitterer, så første kørsel havde læst `null` og linjen havde været væk indtil løfteren
+tilfældigvis skiftede en chip. Programmets id er derfor en **INPUT** til `combine`-kæden
+(`:940-946`) og ikke en `.value`-læsning. `_activeBlockType` er urørt.
+
+- **Fravalgte alternativer:**
+  - **At koble `comparePeriods.stagnationLevel` til.** Se den åbne post nedenfor.
+  - **At filtrere på `ProgressionEngine.isMainLift`.** Det prædikat findes for progressionsmekanik —
+    hvem der får back-off-sæt — ikke for hvad der udgør programmet. Et accessory der falder i tre
+    uger er stadig et signal om blokken.
+  - **At lade løft uden grundlag tælle med i nævneren.** De falder ud af BEGGE tal, så nævneren er
+    *"løft der kunne bedømmes"*. Derfor bærer linjen nævneren: "4 af 6" må ikke kunne læses som
+    "4 af programmets 6 løft" når programmet har ni.
+  - **En handlingsanvisning i linjen** ("deload anbefalet", "overvej en pause"). Stående ejerregel
+    2026-08-14: dommen konstaterer, den foreskriver ikke. En optælling adlyder reglen præcist.
+  - **`async` over løftene.** Se måling 2.
+  - **SLOWING som "flat", og et fjerde kategoriord.** Begge i `owner_decisions.md` under samme dato.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6, AC7.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/BlockOutcome.kt` (ny, 80 linjer)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+    (`:16`, `:52`, `:128-134`, `:320-325`, `:400-404`, `:940-946`, `:960-961`, `:1053-1058`,
+    `:1069-1107`)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+    (`:424`, `:1847-1870`, `:1974-1981`)
+  - `app/src/test/java/com/example/mymenuapp/domain/BlockOutcomeTest.kt` (ny, 8 tests)
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/BlockOutcomeLineTest.kt` (ny, 2 tests)
+  - `docs/baseline.md`, `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  1m 6s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 29s`. Hver for sig, aldrig samtidig.
+  **748 tests, `failures=0 errors=0 skipped=0`**, talt ved at parse `tests`/`failures`/`errors`/
+  `skipped`-attributterne i de 53 XML-filer i `app/build/test-results/testDebugUnitTest/`, ikke fra
+  Gradles output. 738 → 748 er +10 og ingen slettede. Dertil `./gradlew designRules` →
+  `3 rules, no violations` (ikke krævet af AC7; kørt fordi ændringen tilføjer en composable med
+  farve).
+- **Evidens:** **Ingen enhed rørt.** Ingen adb, ingen `installDebug`, aldrig `connectedAndroidTest`.
+  Ingen screenshots hentet eller ændret. De to målinger er derfor lavet uden telefon — det er
+  grunden til at tegnbudgettet er en render-test frem for en capture.
+- **Resterende risiko:**
+  1. **Linjen er aldrig set på en rigtig skærm.** Højde og ombrydning er målt i Robolectric ved
+     font_scale 1,0; ved 1,3 kan de 47 tegn brække til to linjer. `[UMÅLT]` indtil en REVIEW tager
+     et efter-screenshot.
+  2. **Kortet har nu tre bånd** (dom, blok-linje, KPI-række) mod to. Ingen anden komponent er
+     flyttet, men vertikal rytme er en visuel dom, ikke en måling — hører til i REVIEW.
+  3. Prisen skal genmåles hvis programmet vokser væsentligt forbi 20 løft, eller hvis linjen
+     flyttes til en flade der genindlæser oftere end periodeskiftet.
+- **Opfølgning:** REVIEW anmodet — der findes intet efter-screenshot, og AC4's placering er
+  ejer-review-markeret ved specifikation.
+
+## [2026-08-15] - ÅBEN POST: `comparePeriods.stagnationLevel` er stadig ubrugt
+
+**Ikke rørt i denne runde, med vilje — handoffen kræver det udtrykkeligt.** Skrevet her så den kan
+afgøres for sig i stedet for at blive glemt igen.
+
+`AnalyticsRepository.comparePeriods` (`:559-599`) beregner et program-bredt `stagnationLevel`.
+**PR-04 bruger det ikke,** og grunden er ikke smag: dens 1RM-halvdel er
+`peak1RMInRange(..., exerciseId = null)` (`:576-577`) — den højeste e1RM på tværs af ALLE løft.
+Sammenlignet mellem to perioder svarer det til at spørge *"flyttede mit tungeste løft sig"*, så er
+dødløft det tungeste, svarer dødløft for hele programmet. Volumenhalvdelen er ærlig;
+udfaldshalvdelen er det ikke. Feltet har fortsat **nul læsere i produktionskoden** og ti assertions
+bag sig i `AnalyticsRepositoryTest`.
+
+Tre veje, ingen af dem taget her: (1) lade det stå som i dag, (2) slette feltet med sine ti tests,
+(3) rette 1RM-halvdelen til noget program-bredt der ikke er et maks. **Vej 3 ville i praksis være
+PR-04's optælling én gang til, et lag længere nede** — hvilket er argumentet for at vej 1 eller 2 er
+det rigtige svar, og for at det er ejerens valg. Samme mønster som `getActualPR`
+(ejerbeslutning 2026-08-13): en funktion uden kalder, beholdt fordi dens tests bevogter en fejl.
