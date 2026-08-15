@@ -421,6 +421,7 @@ fun AnalyticsScreen(
                                 CoachCornerCard(
                                     verdict = uiState.readinessVerdict,
                                     kpiData = kpiData,
+                                    blockOutcome = uiState.blockOutcome,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -1843,10 +1844,28 @@ private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
     return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
     else signalPalette(role).onTint
 }
+/**
+ * PR-04's program-wide line. Own composable so its character budget can be measured against the
+ * real card width in a test instead of on a device — `BlockOutcomeLineTest`.
+ */
+@Composable
+internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        // onSurfaceVariant, measured 10.31:1 light / 6.86:1 dark. Not the verdict's tint: that
+        // colour belongs to the SELECTED lift's verdict, and this line is about the program.
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
 @Composable
 private fun CoachCornerCard(
     verdict: ReadinessVerdict,
     kpiData: AnalyticsKpiData,
+    /** Null when there is no active program or no lift with a baseline — then no line at all. */
+    blockOutcome: String?,
     modifier: Modifier = Modifier
 ) {
     // The verdict's tone is the domain's name for the same idea the theme calls a role. Mapping
@@ -1953,6 +1972,12 @@ private fun CoachCornerCard(
                         )
                     }
                 }
+            }
+            // OUTSIDE the tinted box on purpose. Inside, the block line would wear the selected
+            // lift's verdict colour — the scope confusion AC4 names, in colour instead of words.
+            if (blockOutcome != null) {
+                Spacer(Modifier.height(8.dp))
+                BlockOutcomeLine(blockOutcome)
             }
             // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
             Spacer(Modifier.height(12.dp))

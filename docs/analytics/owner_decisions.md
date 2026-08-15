@@ -664,3 +664,53 @@ uden en beslutning.
   wellness intet siger i en periode med under fire besvarede sessioner — hvilket er den rigtige
   retning: fravær af bevis er ikke bevis på friskhed, og det er heller ikke bevis på fatigue.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-15] - Ejerbeslutning for skærm: `analytics` (#PR-04, kategorierne)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr04.md`
+- **Konflikt/Tvetydighed:** Ejerens form har TRE ord ("progressing, flat, down"). `StagnationStatus`
+  har fire udfaldsværdier — PROGRESSING, PLATEAU, SLOWING, REGRESSING — plus to uden grundlag.
+  Handoffens AC3 lægger sammenlægningen hos builderen: *"Er der flere end tre meningsfulde
+  tilstande, så afgør om de skal slås sammen i teksten, og skriv valget ned."*
+- **Autonom Beslutning:** SLOWING tælles sammen med REGRESSING under **"down"**. PLATEAU alene er
+  "flat".
+- **Fravalgte alternativer:**
+  - **SLOWING som "flat".** SLOWING udløses af et tal der ER gået ned forbi en tærskel
+    (`evaluateStagnationStatus`: volumen under −5 % eller 1RM under −2,5 %). At kalde det fladt ville
+    rapportere et fald som stabilitet — den ene læsning af linjen der ville være direkte falsk.
+  - **Et fjerde ord ("1 slowing").** Fravalgt: det deler en forskel op som løfteren ikke kan handle
+    på ved program-niveau, og det er det niveau linjen taler på. Tegnbudgettet var IKKE grunden,
+    men det er tæt på: linjen brækker ved 64 tegn (målt), og fire kategorier med tocifrede tal er
+    63 — ét tegn under. Tre kategorier er 51.
+- **Begrundelse:** Kan skrives som "jeg valgte A frem for B, begge opfylder acceptkriteriet" — men
+  det er tæt på grænsen, fordi det afgør hvad ordet "down" dækker. Derfor står det her og ikke kun i
+  implementeringsloggen.
+- **Konsekvens:** Et løft der er faldet 3 % og et der er faldet 12 % tælles i samme tal. Vil ejeren
+  se de to adskilt, er det ét ord og én linje i `BlockOutcome.tally` at ændre.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-15] - Ejerbeslutning for skærm: `analytics` (#PR-04, ordlyd og placering)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr04.md`
+- **Konflikt/Tvetydighed:** AC3 giver et forslag til linjen, ikke en endelig streng. AC4's placering
+  i Coach's Corner er markeret `[AUTO-BESLUTTET - Kræver ejer-review]` og skal kunne rulles tilbage.
+- **Autonom Beslutning:**
+  - Ordlyden er `Block: 4 of 6 lifts progressing, 1 flat, 1 down`, præcis som foreslået.
+  - **Nul-kategorier udelades:** seks løft der alle går frem giver `Block: 6 of 6 lifts progressing`,
+    ikke `…, 0 flat, 0 down`. Nævneren står altid, så de udeladte nuller siger intet nyt.
+  - **Ental på nævneren:** `Block: 0 of 1 lift progressing, 1 down`.
+  - Linjen ligger **uden for** verdict-boksen, over skillelinjen, i `bodySmall` /
+    `onSurfaceVariant` (målt 10,31:1 lyst, 6,86:1 mørkt).
+- **Fravalgte alternativer:**
+  - **Inden i den tonede boks.** Boksens kulør er den VALGTE øvelses dom; en program-bred sætning i
+    den kulør er præcis AC4's scope-forveksling, bare i farve i stedet for i ord.
+  - **En overskrift over linjen.** AC4 siger udtrykkeligt at scope skal løses i ordlyden.
+  - **`onSurface` frem for `onSurfaceVariant`.** Ville stille linjen på niveau med selve dommen.
+- **Begrundelse:** Tekniske valg inden for en ordlyd ejeren allerede har fastlagt.
+- **Konsekvens:** Linjen står som en dæmpet konstatering under dommen. Rulles AC4 tilbage, er det
+  én `if`-blok i `CoachCornerCard` og én parameter.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`

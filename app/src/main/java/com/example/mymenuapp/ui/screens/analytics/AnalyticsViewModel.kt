@@ -13,6 +13,7 @@ import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -124,6 +126,12 @@ data class AnalyticsUiState(
         detail = "Not enough data yet — keep logging ~2 weeks on this lift."
     ),
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
+    /**
+     * PR-04. One statement about the whole block, or null — no active program, or no lift with a
+     * baseline, means no line at all. [readinessVerdict] beside it is about the SELECTED lift;
+     * the "Block:" prefix is what keeps the two from reading as one claim.
+     */
+    val blockOutcome: String? = null,
     val errorMessage: String? = null,
     val historicalPR: Double? = null,
     // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
@@ -311,6 +319,12 @@ class AnalyticsViewModel @Inject constructor(
     private val _activeBlockType = MutableStateFlow<BlockType?>(null)
 
     /**
+     * PR-04. Set by the same collector as [_activeBlockType], off the same program flow, so the
+     * block outcome costs no extra lookup of the active program — only its slots.
+     */
+    private val _activeProgramId = MutableStateFlow<Long?>(null)
+
+    /**
      * The verdict's copy of what the readiness card plots. Not in `_kpiData`: nothing on screen
      * shows it, and the two flags exist only to reach [ReadinessAdvisor].
      */
@@ -384,10 +398,11 @@ class AnalyticsViewModel @Inject constructor(
                     val baseline = baselineMap[muscle] ?: getDefaultTarget(muscle)
                     (baseline * multiplier).roundToInt().coerceIn(2, 36)
                 }
-                blockType to targets
-            }.collect { (blockType, effectiveTargets) ->
+                Triple(blockType, targets, program?.id)
+            }.collect { (blockType, effectiveTargets, programId) ->
                 _activeBlockType.value = blockType
                 _muscleTargets.value = effectiveTargets
+                _activeProgramId.value = programId
             }
         }
     }
@@ -923,10 +938,13 @@ class AnalyticsViewModel @Inject constructor(
 
         // Wellness lands the same way and for the same reason: the readiness flow finishes
         // independently, so the first pass would otherwise judge before the answers arrived.
+        // PR-04: the program id is an INPUT, not a `.value` read like `_activeBlockType`. The
+        // collector that sets it starts after this flow does, so reading it would leave the block
+        // line absent on a cold start until the lifter happened to change a chip.
         combine(
-            _selectedPeriod, _selectedExercise, fatigueSignal, _wellness
-        ) { period, exId, fatigue, wellness ->
-            InsightInputs(period, exId, fatigue.first, fatigue.second, wellness)
+            _selectedPeriod, _selectedExercise, fatigueSignal, _wellness, _activeProgramId
+        ) { period, exId, fatigue, wellness, programId ->
+            InsightInputs(period, exId, fatigue.first, fatigue.second, wellness, programId)
         }.flatMapLatest { inputs ->
             flow {
                 loadInsights(inputs)
@@ -940,7 +958,8 @@ class AnalyticsViewModel @Inject constructor(
         val exerciseId: Long?,
         val fatiguePercent: Float,
         val fatigueReliable: Boolean,
-        val wellness: WellnessReading
+        val wellness: WellnessReading,
+        val programId: Long?
     )
 
     private suspend fun loadInsights(inputs: InsightInputs) {
@@ -1032,7 +1051,11 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
                 _uiState.update {
-                    it.copy(stagnationStatus = stagnation, readinessVerdict = verdict)
+                    it.copy(
+                        stagnationStatus = stagnation,
+                        readinessVerdict = verdict,
+                        blockOutcome = blockOutcomeLine(inputs.programId, period, inDeload)
+                    )
                 }
             }
         } catch (e: CancellationException) {
@@ -1042,6 +1065,43 @@ class AnalyticsViewModel @Inject constructor(
                 it.copy(errorMessage = "Failed to calculate insights: ${e.message}")
             }
         }
+    }
+
+    /**
+     * PR-04: the same verdict the card above shows for one lift, run over every lift in the
+     * active program and counted.
+     *
+     * The two arguments are the card's own — the period from the picker, the deload flag from
+     * [_activeBlockType] — because a different window would judge the block against something
+     * other than what the lifter is looking at.
+     *
+     * Sequential, and measured rather than assumed: 20 lifts x 3 queries is 19 ms on the 1-year
+     * window against a 7,800-set history (SQLite, the shipping SQL — see the implementation log).
+     * `async` over the lifts would buy that back and is not worth a second concurrency path here.
+     *
+     * Called on the IO dispatcher by [loadInsights]; nothing else calls it.
+     */
+    private suspend fun blockOutcomeLine(
+        programId: Long?,
+        period: ChartPeriod,
+        inDeload: Boolean
+    ): String? {
+        // No active program, no verdict. Not a placeholder — absent data does not get its own text.
+        if (programId == null) return null
+        val liftIds = trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
+            .flatMap { it.slots }
+            .map { it.exerciseId }
+            .distinct()
+        // Every distinct lift in the program, main or accessory: isMainLift is progression
+        // mechanics, not what the program consists of.
+        val readings = liftIds.map { id ->
+            analyticsRepository.detectStagnation(
+                exerciseId = id,
+                weeks = period.weeks,
+                expectVolumeDrop = inDeload
+            )
+        }
+        return BlockOutcome.line(BlockOutcome.tally(readings))
     }
 
 
