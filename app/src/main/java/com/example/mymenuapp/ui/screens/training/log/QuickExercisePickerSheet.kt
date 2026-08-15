@@ -417,7 +417,13 @@ private fun ExercisePickerRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                exercise.equipment?.let { equip ->
+                // MB-01: on a MACHINE the brand identifies the station and "Machine" adds nothing the
+                // name doesn't, so it replaces the word rather than stacking above it — four text
+                // lines down to three. MACHINE only: a barbell's brand is a preference, not an identity.
+                val shownEquipment = exercise.equipment?.takeUnless { equip ->
+                    equip == EquipmentType.MACHINE && !exercise.brand.isNullOrBlank()
+                }
+                shownEquipment?.let { equip ->
                     Text(
                         // Was `equip.name.replace("_", " ")`, which printed the enum constant as
                         // typed — "MACHINE", "BARBELL" — while the filter chip for the same value
