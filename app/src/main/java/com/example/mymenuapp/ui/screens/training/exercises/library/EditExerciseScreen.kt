@@ -83,6 +83,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.MenuScrimOverlay
 import com.example.mymenuapp.ui.components.RowChevron
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -164,7 +165,8 @@ fun EditExerciseScreen(
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,
-                modifier = Modifier.imePadding() // A#8: SAVE over IME; ingen layout-hop i baren
+                // A#8: SAVE over IME; ingen layout-hop i baren
+                modifier = Modifier.imePadding().footerTopEdge()
             ) {
                 Column {
                     IronLogPrimaryButton(
