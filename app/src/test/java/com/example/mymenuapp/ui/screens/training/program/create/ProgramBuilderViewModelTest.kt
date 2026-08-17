@@ -429,4 +429,49 @@ class ProgramBuilderViewModelTest {
         assertTrue("undo must reach the database", writes.isNotEmpty())
         assertEquals(-1, writes.last().restDaysPerRotation)
     }
+
+    // ── PR-10: the effective target map is built by computeEffectiveTarget ──
+    //
+    // PlannedVolumeSummaryTest takes effectiveTargets as a parameter, so it cannot reach the
+    // builder that makes the map — and the builder was the half that was wrong. These prove the
+    // map is built by the shared function; MuscleGroupTargetTest already proves the function.
+
+    private fun viewModelWithBaselines(baselines: Map<MuscleGroup, Int>): ProgramBuilderViewModel {
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(baselines)
+        return ProgramBuilderViewModel(
+            json, programRepository, exerciseRepository, trainingProgramRepository,
+            loggingRepository, targetRepository, userPrefsRepository, testDispatcher
+        )
+    }
+
+    @Test
+    fun `a muscle with no saved baseline is still scaled by the block multiplier`() {
+        // The elvis caught the whole `baseline?.times(multiplier)` expression, so a missing
+        // baseline dropped out into the raw default and skipped the multiplier entirely.
+        val vm = viewModelWithBaselines(emptyMap())
+
+        vm.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 4) // ×1.50
+
+        assertEquals(15, vm.uiState.value.muscleGroupTargets[MuscleGroup.BACK])
+    }
+
+    @Test
+    fun `the same missing baseline scales down in a Peak week`() {
+        // Both directions, because at exactly 1.0 the bug is invisible — and a Peak week asking
+        // for the same number as an overreach week is what it looked like from the screen.
+        val vm = viewModelWithBaselines(emptyMap())
+
+        vm.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 1) // ×0.55
+
+        assertEquals(6, vm.uiState.value.muscleGroupTargets[MuscleGroup.BACK])
+    }
+
+    @Test
+    fun `a saved baseline keeps the number it had before`() {
+        val vm = viewModelWithBaselines(mapOf(MuscleGroup.BACK to 8))
+
+        vm.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 4) // ×1.50
+
+        assertEquals(12, vm.uiState.value.muscleGroupTargets[MuscleGroup.BACK])
+    }
 }

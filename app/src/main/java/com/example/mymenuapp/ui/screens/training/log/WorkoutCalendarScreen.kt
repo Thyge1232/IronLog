@@ -364,9 +364,9 @@ fun WorkoutCalendarScreen(
     if (uiMeta.showTargetEditor) {
         MuscleTargetEditorSheet(
             currentBaselines = uiMeta.muscleGroupTargetBaselines,
-            effectiveTargets = uiMeta.muscleGroupTargets,
             hiddenMuscles = hiddenMuscleGroups,
             activeBlock = uiMeta.activeProgramPeriodization?.blockType,
+            volumeMultiplier = uiMeta.activeProgramPeriodization?.weekConfig?.volumeMultiplier,
             onDismiss = { viewModel.closeTargetEditor() },
             onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
             onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }
