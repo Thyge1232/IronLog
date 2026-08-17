@@ -16,6 +16,7 @@ import androidx.room.withTransaction
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -463,5 +464,101 @@ class LoggingRepositoryTest {
         assertEquals(0.0, sets.first().weight, 0.001)
         // 0.0 would be read as a real prescription by evaluateSession's underPrescribed guard.
         assertNull(exercise.targetWeight)
+    }
+
+    // ── Importing onto a date that already has a session ────────────────────────
+    //
+    // The only destructive path in the import: it hard-deletes the existing session's exercises
+    // (set_inputs follow by CASCADE) and then the session row. Nothing in the data layer looks at
+    // isCompleted, so it will erase real logged training on request. That was untested in both
+    // directions — including the one where nothing may be deleted.
+
+    private fun sessionOn(id: Long, completed: Boolean) = PlannedWorkout(
+        id = id,
+        scheduledDate = importDate,
+        programId = 1L,
+        dayId = templateDayId,
+        dayType = "Day 0",
+        isCompleted = completed
+    )
+
+    private fun stubImportOnto(existing: PlannedWorkout?, cellWeight: Double? = 100.0) {
+        coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
+            ProgramDao.WorkoutDayWithSlots(day(templateDayId, 0), listOf(templateSlot(cellWeight)))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns null
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns existing
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
+        coEvery { workoutDao.insertExercise(any()) } returns 2000L
+        coEvery { workoutDao.insertSets(any()) } returns listOf(3000L)
+        coEvery { workoutDao.deleteExercisesByWorkoutId(any()) } just Runs
+        coEvery { workoutDao.deleteWorkoutById(any()) } just Runs
+    }
+
+    @Test
+    fun `importing onto an occupied date reports a conflict and destroys nothing`() = runTest {
+        stubImportOnto(sessionOn(id = 42L, completed = false))
+
+        val result = repository.createSessionFromTemplate(templateDayId, importDate)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Conflict(42L), result)
+        coVerify(exactly = 0) { workoutDao.deleteExercisesByWorkoutId(any()) }
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
+        coVerify(exactly = 0) { workoutDao.insertPlannedWorkout(any()) }
+    }
+
+    @Test
+    fun `forceOverwrite removes the existing session before writing the new one`() = runTest {
+        stubImportOnto(sessionOn(id = 42L, completed = false))
+
+        val result =
+            repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Success(1000L), result)
+        // Order matters: inserting first would put the new session on a date that still holds the
+        // old one, and getWorkoutByDate returns a single row.
+        coVerifyOrder {
+            workoutDao.deleteExercisesByWorkoutId(42L)
+            workoutDao.deleteWorkoutById(42L)
+            workoutDao.insertPlannedWorkout(any())
+        }
+    }
+
+    @Test
+    fun `forceOverwrite erases a COMPLETED session and seeds the replacement from it`() = runTest {
+        // Two things pinned deliberately, neither endorsed.
+        //
+        // The session is completed and is deleted anyway: nothing in the data layer looks at
+        // isCompleted, and the lifter's only protection is the REPLACE dialog in
+        // WorkoutCalendarScreen — which says "will delete all logged sets" whether the session
+        // holds months of training or nothing at all.
+        //
+        // And a completed session on this day IS what getLastCompletedWorkoutByDayId returns, so
+        // the replacement's prescription is carried forward from the very rows this call erases.
+        // Redoing a session therefore starts from the progressed weight, not from the one it was
+        // performed at. Stubbing those two consistently is the whole point: an earlier version of
+        // this test had the workout completed while the lookup returned null, which no SQL can
+        // produce, so it passed without reaching any of this.
+        val completed = sessionOn(id = 42L, completed = true)
+        stubImportOnto(completed, cellWeight = null)
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns completed
+        coEvery { workoutDao.getExercisesForWorkoutDirect(42L) } returns
+            listOf(plannedExercise(nextSessionTargetWeight = 120.0))
+        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns emptyList()
+        val inserted = slot<PlannedExercise>()
+        coEvery { workoutDao.insertExercise(capture(inserted)) } returns 2000L
+
+        repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
+
+        coVerify(exactly = 1) { workoutDao.deleteWorkoutById(42L) }
+        assertEquals(120.0, inserted.captured.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `an empty date needs no deletion at all`() = runTest {
+        stubImportOnto(existing = null)
+
+        repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
+
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
     }
 }
