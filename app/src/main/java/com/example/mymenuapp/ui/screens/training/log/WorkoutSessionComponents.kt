@@ -239,6 +239,26 @@ private val SESSION_RPE_HALF = listOf(6.5f, 7.5f, 8.5f, 9.5f)
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
 
 /**
+ * What the Duration and Volume deltas are measured against.
+ *
+ * Was "vs last same workout" — the same words, written out at both call sites. "last same workout"
+ * is not a phrase: it stacks two determiners and leaves the reader to work out that "same" means
+ * the same PROGRAM DAY, not the previous session of any kind. That distinction is the whole point
+ * of the comparison, so it is the part that has to survive.
+ *
+ * The day is not interpolated because the screen already names it: the top bar reads
+ * "TODAY · UPPER 1 - STRENGTH" above this. Repeating it in two captions inside one 2x2 grid would
+ * push both onto a third line for information already on screen.
+ *
+ * Three words, and that is a constraint rather than a preference. "vs same workout last time" was
+ * tried and measured on the render: it wrapped to two lines in BOTH tiles and in Volume it took
+ * "· −1%" onto a third, adding back the height the context note had just been moved out to
+ * reclaim. "last time" is what got cut — "vs" already means "against the previous one", so the
+ * phrase was paying two words for an implication it had anyway.
+ */
+private const val COMPARISON_CAPTION = "vs same workout"
+
+/**
  * How far the average RPE has to sit from plan before the card claims a direction.
  *
  * RPE is logged in halves, so a mean deviation of 0.1 is below the resolution of the input.
@@ -1831,7 +1851,7 @@ fun PostSessionFlashScreen(
                 }
                 val volumeDeltaCaption = remember(summary) {
                     if (summary.volumeDeltaKg == null) null else buildString {
-                        append("vs last same workout")
+                        append(COMPARISON_CAPTION)
                         val prev = summary.previousSessionTonnage
                         val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
                         // Outside the extremes the app cannot know WHY volume moved, so it states
@@ -1875,7 +1895,7 @@ fun PostSessionFlashScreen(
                         // the five-row Volume tile beside it — half a card of nothing.
                         deltaText = durationDeltaText,
                         deltaPositive = false,
-                        deltaCaption = durationDeltaText?.let { "vs last same workout" },
+                        deltaCaption = durationDeltaText?.let { COMPARISON_CAPTION },
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     KpiBlock(
@@ -2004,7 +2024,21 @@ fun PostSessionFlashScreen(
                                 // app assert something untrue about the lifter's own programme.
                                 // The short version states the operative fact and claims nothing
                                 // about why.
-                                text = "Block best is the fair comparison here.",
+                                // UX-09: "Block best, not all-time." replaces "Block best is the
+                                // fair comparison here."
+                                //
+                                // PSM-06's constraint is untouched: it still asserts nothing about
+                                // WHY, which is what made the pre-PSM-06 wording false in
+                                // Accumulation. What goes is the app vouching for its own choice.
+                                // "Fair" is an argument, and "here" is the deictic that makes the
+                                // line read as the app explaining itself rather than labelling the
+                                // number above it.
+                                //
+                                // Naming the rejected basis is also the part the header cannot
+                                // give: it already says "e1RM vs Intensification Best", so the
+                                // information this line adds is which comparison is NOT being used
+                                // for the headline — and the all-time figure follows below.
+                                text = "Block best, not all-time.",
                                 style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2113,7 +2147,22 @@ fun PostSessionFlashScreen(
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Also above ${activePeriodization?.blockType?.displayName ?: "block"} best",
+                                // UX-08: this label now says "PR" and counts, because the KPI tile
+                                // above promises a number and this is where the rest of it lives.
+                                //
+                                // "Also above Intensification best" never used the word the tile
+                                // uses, so a reader seeing "Block PRs 2" had to work out that the
+                                // hedged grey line below was the second one. The hero keeps its
+                                // rank — it is the largest gain and the green NEW BLOCK PR badge
+                                // stays its alone — but the others stop being unnamed.
+                                // "Another", not "Also a": the article would have to agree with a
+                                // block name the caller supplies, and "a Intensification PR" is
+                                // what that produced. Accumulation and Intensification both take
+                                // "an", Deload takes "a" — so the fix is to need no article.
+                                text = otherBlockPRs.size.let { n ->
+                                    val block = activePeriodization?.blockType?.displayName ?: "block"
+                                    if (n == 1) "Another $block PR" else "$n more $block PRs"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2919,11 +2968,30 @@ private fun RpeStatusKpiBlock(
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column(horizontalAlignment = Alignment.Start) {
-                        Text("RPE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        Text("vs plan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
+                    // UX-07: "RPE" alone, where a two-line "RPE / vs plan" column used to stack
+                    // beside the number.
+                    //
+                    // The card said "plan" three times in four lines — "On plan", "vs plan",
+                    // "of sets on plan" — and this was the copy that could go. The other two are
+                    // load-bearing: the status row is the verdict the number is evidence for
+                    // (PSM-07), and the caption counts sets that hit target to the decimal, which
+                    // LX28 records as a DIFFERENT measure from this average deviation. The
+                    // comparison is already named twice; the slot beside the number only has to
+                    // name the unit.
+                    //
+                    // It also puts this tile's value row on the same shape as the other three:
+                    // `KpiBlock` renders value + 4dp + a single labelMedium unit sitting 4dp off
+                    // the baseline. A two-line column next to a headline number had no
+                    // counterpart anywhere else on the screen.
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "RPE",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
