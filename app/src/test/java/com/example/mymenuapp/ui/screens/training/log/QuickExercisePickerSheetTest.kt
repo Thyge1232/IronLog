@@ -18,8 +18,12 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * SWP-01, the whole round in one pair: the last-performance line reaches the sheet where the swap
- * is decided, and only there.
+ * SWP-01 brought the last-performance line to the sheet where exercises are actually chosen.
+ * E5 (2026-08-17) then dropped the mode gate: the line shows in both swap and add.
+ *
+ * The pair below is kept as a pair on purpose. It no longer contrasts "with" against "without" —
+ * it asserts the same thing twice, once per mode, so a gate reintroduced by accident fails a test
+ * instead of passing silently.
  *
  * PR-12 put the same line behind `ExerciseLibraryScreen`'s `isSwapMode`, a gate no writer could
  * ever set — six green unit tests on the string, and nothing that asked whether the branch could
@@ -90,12 +94,19 @@ class QuickExercisePickerSheetTest {
         compose.onNodeWithText("Last: 100×5").assertExists()
     }
 
+    /**
+     * E5 reversed E1: the line now appears in add mode too.
+     *
+     * The assertion is inverted rather than deleted, and that is the point — it used to prove the
+     * gate was there, and it now proves the gate is gone. A deleted test would have left nothing
+     * asserting either way, and the next round would not know the mode had ever mattered.
+     */
     @Test
-    fun `the add sheet shows the same exercise without it`() {
+    fun `the add sheet carries it too`() {
         show(isSwapMode = false)
 
         compose.onNodeWithText("Bench Press").assertExists()
-        compose.onNodeWithText("Last: 100×5").assertDoesNotExist()
+        compose.onNodeWithText("Last: 100×5").assertExists()
     }
 
     /**

@@ -350,11 +350,11 @@ fun QuickExercisePickerSheet(
                                     exercise = meta.exercise,
                                     isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
-                                    // E1 uændret, nyt sted: man vælger mellem to øvelser i swap,
-                                    // man tilføjer i add-mode. Add-vejen får ingen linje.
-                                    lastPerformanceLabel = if (isSwapMode) {
-                                        lastPerformanceLabel(meta, today)
-                                    } else null,
+                                    // E5: begge tilstande. E1 begrænsede linjen til swap, fordi
+                                    // beslutningen dér er "hvilken af to" — men at tilføje en øvelse
+                                    // til dagens session er også et valg, og "Last: 100×5 · 12d ago"
+                                    // er det samme svar på det. Ejeren bad om den her 2026-08-17.
+                                    lastPerformanceLabel = lastPerformanceLabel(meta, today),
                                     onClick = {
                                         onToggle(id)
                                         if (edge) haptic.perform(TouchRole.TICK)
