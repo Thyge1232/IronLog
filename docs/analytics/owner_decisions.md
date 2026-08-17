@@ -314,7 +314,10 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Konsekvens:** Kortet har to stiplede konventioner i appen nu (sleep-debt og denne), begge
   betydende "kanal 2", ikke "estimat". Skal stipling nogensinde reserveres til én betydning, er
   dette stedet at kigge.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — stiplingen står]`. Ejerens svar: godkendt uden forbehold.
+  Ingen kode ændres. Det åbne punkt herover står ved magt og er ikke lukket med denne post:
+  appen har nu to stiplede konventioner (sleep-debt og kropsvægt), begge betydende "kanal 2".
+  Skal stipling nogensinde reserveres til én betydning, er det stadig her, det skal afgøres.
 
 ---
 
@@ -663,9 +666,16 @@ uden en beslutning.
 - **Konsekvens:** Dommen kan ikke længere skifte på ét enkelt besvaret spørgeskema. Prisen er at
   wellness intet siger i en periode med under fire besvarede sessioner — hvilket er den rigtige
   retning: fravær af bevis er ikke bevis på friskhed, og det er heller ikke bevis på fatigue.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`. **Tallet er 3 siden 2026-08-17**, ikke 4, og
-  de to betingelser falder ikke længere sammen — se `#BTB-01, wellness-gaten` nederst i filen.
-  Alt andet i posten er uændret gældende.
+- **Status:** `[LUKKET 2026-08-17 — teknisk, ingen UX-konsekvens]`. **Tallet er 3 siden
+  2026-08-17**, ikke 4, og de to betingelser falder ikke længere sammen — se
+  `#BTB-01, wellness-gaten` nederst i filen. Alt andet i posten er uændret gældende.
+- **Lukkegrunden, præcist:** posten havde to halvdele. Den UX-bærende — selve gaten — afgjorde
+  ejeren selv 2026-08-17 (`MIN_ANSWERED_SESSIONS = 3`, verificeret i `WellnessSignal.kt:50`).
+  Tilbage stod de fem tekniske valg, hvis egen begrundelseslinje siger *"ingen af dem ændrer hvad
+  appen fortæller brugeren"* — ordret oprydningens lukkegrund.
+- **Ét af de fem er en fælde og ikke en smagssag, og det overlever lukningen:** de to nye
+  parametre står **efter** `trigger`. `ReadinessAdvisorTest` kalder `verdictFor` **positionelt**,
+  så en indsættelse i midten ville bytte om på `trigger` og en boolean **uden en compilerfejl**.
 
 ---
 

@@ -77,8 +77,37 @@ dag. Den er nåelig før første gemning, fordi `muscle_group_targets` ikke seed
 **Fravalgt:** at seede tabellen. Det er en anden rettelse på et andet niveau, og handoffen kalder den
 ejerens.
 
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — kun for tilsidesættelsen af 2026-08-14-noten.
-  Selve ændringen er specificeret i handoffen og ikke noget denne runde har valgt.
+- **Status:** `[LUKKET 2026-08-17 — tilsidesættelsen godkendt]`. Ejeren har set posten og
+  godkendt, at den nyere handoff gik forud for 2026-08-14-noten. Selve ændringen står.
+- **Følgen for 2026-08-14-noten:** dens sætning *"Spørg. Ret ikke."* er nu overhalet for
+  `computeEffectiveTarget`s vedkommende. Den skal skrives om eller slettes — en note der forbyder
+  noget, der allerede er sket og godkendt, er værre end ingen note, fordi den næste agent enten
+  adlyder den forgæves eller lærer at ignorere den slags. Se ejerbeslutningen nedenfor.
+
+---
+
+## [2026-08-17] `muscle_group_targets` seedes — ejerbeslutning, ikke en auto-beslutning
+
+- **Kilde:** ejeren direkte, 2026-08-17, som svar på gennemsynet af `#PR-10` ovenfor.
+- **Baggrund:** PR-10's ene adfærdsændring gav en muskel **uden** gemt baseline blok-multiplieren
+  på sit default-target. Posten ovenfor konstaterede, at grenen er **uopnåelig på ejerens data** —
+  backuppen af 2026-08-13 har alle elleve muskelgrupper gemt — men **nåelig før første gemning**,
+  fordi `muscle_group_targets` ikke seedes. PR-10's handoff kaldte udtrykkeligt seedingen ejerens
+  beslutning og fravalgte den for den runde.
+- **Ejerens beslutning:** **seed tabellen.** Grenen skal ikke kunne nås af nogen.
+- **Hvorfor det er det stærkere svar end at godkende grenen og lade den stå:** det fjerner
+  spørgsmålet frem for at besvare det. En gren, der kun er uopnåelig fordi ejerens egne data
+  tilfældigvis er komplette, er ikke lukket — den er udokumenteret, præcis som
+  `PlannedVolumeSummaryTest`s `volumeMultiplier = 1.0f` gjorde den anden halvdel udokumenteret.
+  Efter seeding findes tilstanden "muskel uden gemt baseline" ikke, og både grenen og dens
+  testgæld bortfalder.
+- **Status:** `[EJER-BESLUTTET]` for at det skal ske. **Implementeringen er IKKE udført** — den er
+  en selvstændig opgave med mindst tre åbne spørgsmål, som ikke er ejerens at gætte:
+  hvilke værdier der seedes, om eksisterende installationer får dem via en migration eller kun
+  friske databaser via en Room-callback, og hvad der sker for en bruger med en delvist udfyldt
+  tabel. **Det rører den levende database og skal specificeres i en handoff før det bygges** —
+  jf. `CLAUDE.md` regel 3b og husreglernes afsnit 1 om hvad en uoverlagt migrationsverifikation
+  har kostet her.
 
 ## [2026-08-17] AC3b: arket får multiplieren sendt ind, ikke `activeBlock` + uge
 
