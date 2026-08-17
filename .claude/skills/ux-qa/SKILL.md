@@ -153,8 +153,14 @@ først på enheden.
 - Rapportér byggets **reelle** resultat med uddrag ved fejl. Et FAILED build er altid Critical
   og blokerer PASS på alle berørte ID'er, uanset hvor godt resten ser ud.
 - En UP-TO-DATE kørsel beviser ingenting. Skal tallet bruges som evidens, tving en reel kørsel
-  (`--rerun` eller `cleanTestDebugUnitTest`) og tæl i
-  `app/build/test-results/testDebugUnitTest/*.xml` — ikke i Gradles konsoloutput.
+  (`--rerun` eller `cleanTestDebugUnitTest`) og tæl med `./gradlew printTestCount` — ikke i
+  Gradles konsoloutput og ikke med en parser du selv skriver. Tasken læser XML'en i
+  `app/build/test-results/testDebugUnitTest/` og skriver hvor gamle resultaterne er, netop så en
+  forældet kørsel ikke kan citeres som frisk.
+- **Er skærmens udseende en del af dommen, så kør `./gradlew verifyDesign`.**
+  `testDebugUnitTest` udfører screenshot-testene men sammenligner intet — uden en Roborazzi-task i
+  graffen er `captureRoboImage` en no-op, og de består uanset hvad pixlerne siger. Et PASS på et
+  visuelt ID uden den kørsel er ikke målt.
 - Kør ikke to `./gradlew` samtidig. De kolliderer på den inkrementelle Kotlin-cache med fejl der
   ligner korruption og er en lås.
 - **Kør ALDRIG `connectedAndroidTest` eller `connectedDebugAndroidTest`.** De afinstallerer
