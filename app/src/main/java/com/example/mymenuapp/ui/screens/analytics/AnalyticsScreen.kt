@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1502,21 +1503,13 @@ private fun ReadinessCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
-            Row(
-                modifier = Modifier.padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (channels.fatigue) {
-                    LegendItem(color = fatigueColor, text = "Session RPE", style = LegendStyle.SolidLine)
-                }
-                if (channels.stress) {
-                    LegendItem(color = stressColor, text = "Life stress", style = LegendStyle.SolidLine)
-                }
-                if (channels.sleep) {
-                    LegendItem(color = sleepColor, text = "Sleep debt", style = LegendStyle.DashedLine)
-                }
-            }
+            ReadinessLegend(
+                channels = channels,
+                fatigueColor = fatigueColor,
+                stressColor = stressColor,
+                sleepColor = sleepColor,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
             CartesianChartHost(
                 chart = rememberCartesianChart(
                     rememberLineCartesianLayer(
@@ -2439,6 +2432,68 @@ private fun AnalyticsExercisePickerSheet(
 }
 
 private enum class LegendStyle { Dot, SolidLine, DashedLine }
+
+/**
+ * The readiness chart's three keys, wrapping BY ITEM.
+ *
+ * `FlowRow`, not `Row`, and that is the whole reason this is its own composable. A `Row` gives its
+ * last child whatever width is left over, so at `font_scale` 1.3 the third item was squeezed and
+ * its LABEL broke inside itself — measured, not guessed (`LargeFontWrapScreenshotTest` reads the
+ * rendered `TextLayoutResult` and got `[Sleep , debt]`):
+ *
+ * ```
+ * 1.0   — Session RPE   — Life stress   --- Sleep debt
+ * 1.3   — Session RPE   — Life stress   --- Sleep
+ *                                           debt
+ * ```
+ *
+ * "debt" landed on its own line with no key beside it, which is the one thing a legend cannot
+ * afford to lose: its entire job is to pair a key with a name. `FlowRow` moves an item that does
+ * not fit down as a WHOLE, key included, and gives it the full width there.
+ *
+ * **Not a no-break space in the label**, which is how the same wrap is fixed one card up in
+ * `BlockOutcome.line`. The pair there lives inside one string, so a space is the thing that breaks
+ * it and binding that space is enough. Here the pair is two composables — a `Canvas` and a `Text`
+ * — with no character between them to bind, and making the label itself unbreakable inside a `Row`
+ * that still squeezes it would only trade the wrap for a clipped label. The container is the only
+ * level at which this pair can be held together.
+ *
+ * Own composable also so the wrapping can be measured against the real card width in a test rather
+ * than on a device — the same reason [BlockOutcomeLine] is one. The chart cannot come along: Vico
+ * delivers its model over a real dispatcher, which is what `LocalInspectionMode` exists to work
+ * around in the goldens that do carry a chart. It sits below the legend and constrains nothing
+ * about its width.
+ *
+ * The three colours are passed in rather than looked up here. They are the same values the chart's
+ * three lines are built from, and a second lookup would be a second definition of which channel
+ * owns which colour — the drift `lines` above is ordered to prevent.
+ */
+@Composable
+internal fun ReadinessLegend(
+    channels: ReadinessChannels,
+    fatigueColor: Color,
+    stressColor: Color,
+    sleepColor: Color,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        // Only in play once an item has wrapped. At 1.0 all three still sit on one line and this
+        // adds nothing.
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (channels.fatigue) {
+            LegendItem(color = fatigueColor, text = "Session RPE", style = LegendStyle.SolidLine)
+        }
+        if (channels.stress) {
+            LegendItem(color = stressColor, text = "Life stress", style = LegendStyle.SolidLine)
+        }
+        if (channels.sleep) {
+            LegendItem(color = sleepColor, text = "Sleep debt", style = LegendStyle.DashedLine)
+        }
+    }
+}
 
 @Composable
 private fun LegendItem(
