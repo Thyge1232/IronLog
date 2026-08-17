@@ -1,0 +1,120 @@
+# Agent-preamble
+
+**Til den der skriver prompten:** link hertil frem for at skrive af. Prompten skal så kun bære
+*opgaven*, *træet* og *de målinger der allerede er taget*.
+
+**Til agenten:** du starter uden samtalens kontekst. Alt der kun blev sagt, findes ikke. Læs denne
+fil først, derefter `docs/START-HER.md`, `CLAUDE.md`, `docs/handoff-husregler.md` og
+`docs/arbejdsgang.md`.
+
+---
+
+## 1. Bliv i dit træ
+
+Din opgave navngiver ét worktree. Arbejd kun der. `git worktree list` viser de øvrige — de er
+andres, også dem der ser forladte ud. **Slet aldrig et træ du ikke selv oprettede.**
+
+Du må *læse* i et andet træ, hvis noget kun findes der. Skriv det i rapporten når du gør.
+
+## 2. Telefonen
+
+- **Kør ALDRIG `connectedAndroidTest` / `connectedDebugAndroidTest`.** AGP afinstallerer begge
+  APK'er bagefter. 2026-08-12 slettede det 7.799 sæt og 463 sessioner tilbage til 2024.
+- **Al UI-verifikation sker via Roborazzi, som du kører selv.** Ikke ved at styre enheden — heller
+  ikke når enheden står fri. En golden er deterministisk og bliver stående som regressionsværn; et
+  screenshot forsvinder med sessionen.
+- Fejler noget på enheden, er det beskyttelse — ikke en forhindring at komme uden om.
+
+## 3. Commit ikke
+
+Efterlad ændringerne i arbejdstræet. Koordinatoren committer og merger.
+
+## 4. Rækkevidde: `fil:linje` beviser at kode findes, ikke at nogen når den
+
+Påstår du at noget **virker**, så navngiv hvem der **sætter** betingelsen — ikke kun hvor den læses.
+Påstår du at noget er **dødt**, så er søgningen beviset: skriv søgningen, ikke konklusionen.
+
+> PR-12 blev bygget, dækket af seks grønne tests, merget og pushet. Linjen kunne aldrig vises:
+> gaten hang på en nøgle **ingen skriver**. Det kostede runden SWP-01 at rydde op.
+
+## 5. Byg og test — begge, hver gang
+
+```
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+./gradlew verifyDesign        # KUN hvis runden rører UI — skriv hvorfor hvis du springer den over
+```
+
+`testDebugUnitTest` **kører** screenshot-testene men **sammenligner intet** uden en Roborazzi-task
+i graffen. **Rør aldrig en eksisterende golden for at få noget grønt** — en fornyet golden
+cementerer fejlen.
+
+Kun én agent ad gangen må køre `./gradlew`. Loftet på maskinen er tre samtidige builds.
+
+## 6. Testtallet: skriv **+N**, ikke det absolutte tal
+
+```
+./gradlew printTestCount
+```
+
+**Din grens absolutte testtal er forkert i det øjeblik grenen merges**, hvis en anden runde landede
+imens. Det skete to gange 2026-08-17: en gren målte korrekt 808 og en anden korrekt 805, og
+foreningen var 811 henholdsvis 814.
+
+**Skriv derfor `+N` i din `docs/baseline.md`-række og lad det absolutte tal stå tomt som `—`.**
+En delta er sand i ethvert træ. Koordinatoren måler det absolutte efter merge og udfylder det.
+Mål din egen delta ved at flytte de nye testfiler ud og køre igen — ikke ved at trække fra.
+
+## 7. Runden bliver ikke bredere
+
+Du finder ting undervejs. **Skriv dem i `implementation_log.md` som kandidatfund. Byg dem ikke.**
+
+Får du en skill der beder dig finde og bygge *alle* handoffs i `docs/`: det gælder ikke. Byg den
+ene, din opgave navngiver.
+
+## 8. Skillen læses fra disk
+
+Skills er scoped til `repo/`, så et `Skill`-kald fra dit eget træ kan fejle med `Unknown skill`.
+Læs `.claude/skills/<navn>/SKILL.md` fra dit træ og følg den derfra — **og skriv i rapporten at du
+gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
+
+**Skriv altid hvilken skill du valgte, og hvilke du gik forbi.**
+
+### Hvilken skill til hvad
+
+| Opgaven er… | Skill | Ufravigeligt |
+| --- | --- | --- |
+| **Review af en skærm — UI, UX eller ordlyd** | **`ux-review`** | **Altid. Aldrig frihånds.** |
+| Implementere en navngiven handoff | `ui-builder` | Én handoff, ikke alle du finder |
+| QA på en implementeret runde | `ux-qa` | Kører EFTER builderen, skriver aldrig kode |
+| En påstand om kontrast, px, afstand, størrelse | `ui-measure` | Mål frem for at skønne |
+| Se appen køre, hente et screenshot | `run-ironlog` | Ikke til at afgøre en UI-påstand |
+| Hele appen som ét system | `training-product-review` | Skriver aldrig kode |
+
+**Bliver du bedt om at "reviewe", "kigge efter", "vurdere" eller "kritisere" en skærm, så er det
+`ux-review`. Læs den fra disk og følg dens procedure — også når opgaven lyder lille.**
+
+Grunden er målt: et review skrevet frihånds ud fra screenshots gav på post-session-skærmen ~13
+fund, hvoraf **3 overlevede kontakten med koden.** Skillen findes for at forhindre netop de ti.
+Den tvinger dig til at læse skærmens composable **før** du henter evidens — for tomme tilstande,
+fejltilstande og tærskelgrene findes ikke på skærmen foran dig, og *ingen mængde screenshots
+finder en gren du ikke vidste eksisterede.* Den kræver desuden kontrast målt på tokens frem for på
+et billede, begge temaer hver gang, og at ordlyd og skærmens helhed vurderes — ikke kun de enkelte
+komponenter.
+
+**"Review" betyder her UI **og** UX i én leverance.** Spørg aldrig om du "også" skal tage den
+anden halvdel.
+
+## 9. Efterprøv præmissen, du fik udleveret
+
+En opgaveseddel er ikke evidens. 2026-08-17 listede en seddel seks åbne poster og to ubesvarede
+spørgsmål; **fire af dem var afgjort på disk i forvejen.** Et tal du får udleveret, verificeres mod
+kilden.
+
+Findes der en beslutning imod det du er ved at gøre, så skriv den frem sammen med hvad der har
+ændret sig siden — eller lad være.
+
+## 10. Rapportér ærligt
+
+Hvad du ikke nåede, hvad du sprang over, hvad du er usikker på. En rapport der kun indeholder det
+der lykkedes, kan ikke bruges til at beslutte noget.

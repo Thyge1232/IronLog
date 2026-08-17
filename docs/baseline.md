@@ -9,6 +9,27 @@ levede i beskeder i stedet for i en fil, og hver agent arvede den forrige
 agents forældede version. To agenter opdagede selv afvigelsen ved at tælle i
 kilden; det er den adfærd der forventes.
 
+## Sådan udfyldes rækken, når runder kører parallelt
+
+**En agent skriver `+N`. Kun integrationen skriver det absolutte tal.**
+
+Grunden er ikke stil, men at det absolutte tal er **forkert-per-konstruktion**, når to grene
+arbejder samtidig. Begge måler rigtigt i deres eget træ, og begge tal er forkerte i det sekund
+grenen merges. Det skete to gange 2026-08-17:
+
+| Gren | Målte selv | Var efter merge | Hvorfor |
+|---|---|---|---|
+| `agents/blokkort` | 808 | **811** | cuttet fra 802, +6 — men SEED-01 lagde +3 imens |
+| `agents/wellness` | 805 | **814** | cuttet fra 802, +3 — men +6 og +3 landede imens |
+
+Ingen af agenterne gjorde noget forkert, og filen kan ikke fange det selv: en række der siger 808
+ser rigtig ud ved siden af en der siger 811.
+
+**En delta er sand i ethvert træ.** Skriv derfor `+N` og lad Antal stå som `—`; koordinatoren
+måler det absolutte på den mergede gren efter `clean` og udfylder det. Mål din egen delta ved at
+flytte de nye testfiler ud og køre igen — **ikke ved at trække fra**, for så arver du netop det
+tal, der er forældet.
+
 ## Unit-tests
 
 | Dato | Antal | Kommando | Ændret af |

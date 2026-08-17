@@ -75,9 +75,25 @@ Datalag, migration, Gradle, seeding — ingen af de seks dækker det.
 - **Kun én agent ad gangen må køre `./gradlew`.** Par en byggende agent med en dokumentationsagent.
 - **Slet aldrig et træ, du ikke selv har oprettet.**
 
-**Prompten skal bære det, agenten ikke kan gætte:** hvilket træ og at den bliver i det · forbuddet
-mod `connectedAndroidTest` · om telefonen må røres · at der ikke committes · rækkeviddereglen ·
-hvilken `SKILL.md` der læses fra disk · **og de målinger, der allerede er taget.**
+### Prompten: link til det stående, skriv kun det variable
+
+**Det stående står i `docs/agent-preamble.md`.** Link dertil frem for at skrive det af —
+`connectedAndroidTest`, telefonpolitikken, "commit ikke", rækkeviddereglen, `+N` frem for absolutte
+testtal, og at `SKILL.md` læses fra disk. Fem prompts skrevet i hånden 2026-08-17 gentog de samme
+~35 linjer hver gang, og den ene gang et punkt blev glemt, gik en agent i gang med fremmede
+handoffs, indtil den blev standset midtvejs.
+
+**Prompten skal så kun bære fire ting, og ingen af dem kan skrives på forhånd:**
+
+1. **Hvilket træ**, og at agenten bliver i det.
+2. **Opgaven** — og for `ui-builder`: hvilken ÉN handoff.
+3. **De målinger, der allerede er taget.** Det er den vigtigste og den, der oftest glemmes. Uden
+   dem udleder agenten dem forfra, med nye fejl — og bruger en time på det.
+4. **Hvad der IKKE må røres**, når opgaven grænser op til en truffet beslutning.
+
+Et fast, forudskrevet flow per opgavetype er derimod ikke svaret: opgaverne ligner ikke hinanden
+nok, og en skabelon, der skal udfyldes med fire variable felter, er den samme prompt med flere
+trin.
 
 **Efterprøv præmissen før du uddelegerer.** En opgaveseddel er ikke evidens. 2026-08-17 listede en
 seddel seks åbne poster og to ubesvarede spørgsmål; fire var afgjort på disk i forvejen.

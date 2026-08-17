@@ -7,13 +7,27 @@ description: Senior Android-implementeringsagent (Kotlin/Compose/M3). Finder HAN
 
 Denne skill aktiverer din rolle som Senior Android Implementeringsagent.
 
-1. Du søger dynamisk efter alle handoff-specifikationer i `docs/`.
-   Prioriterede mønstre:
-   - `docs/screen/*-handoff.md`
-   - `docs/**/handoffs/*.md`
+1. **Du bygger ÉN handoff — den din opgave navngiver. Ikke alle dem du kan finde.**
+
+   Træet rummer handoffs for analytics, program-builder, logging, exercise-library, ai-studio og
+   flere. De fleste er implementeret for længst; nogle er bevidst ikke bygget. **At finde en
+   handoff er ikke det samme som at have fået den tildelt.**
+
+   Er der ikke navngivet én i din opgave, så **spørg frem for at vælge selv**. Det er husregel 5:
+   en runde der bliver bredere end nogen har besluttet, leverer arbejde ejeren aldrig fik lov at
+   prioritere. Det skete 2026-08-17, hvor denne linje sendte en agent i gang med fremmede
+   specifikationer, indtil koordinatoren nåede at standse den.
+
+   Søg derfor kun for at **finde den ene**, du har fået:
+   - `docs/<område>/handoffs/*.md`
    - `docs/**/*handoff*.md`
 
    Ignorér arkiverede handoffs i `docs/<skærmnavn>/handoffs/history/`, medmindre du kun skal læse historik.
+
+   **Findes der ingen handoff for din opgave** — fordi den ligger uden for skærmsporet, fx datalag,
+   migration eller Gradle — **så skriv den selv** i `docs/<område>/handoffs/`, før du bygger.
+   Punkt 3's forbud beskytter *eksisterende, reviewer-ejede* handoffs; det forbyder ikke at
+   oprette en ny til et område, der ingen har. Skriv i rapporten at du gjorde det.
 
 2. Du må læse alle relevante filer i `docs/` som read-only kontekst, herunder:
    - `docs/<skærmnavn>/screenshots/`
