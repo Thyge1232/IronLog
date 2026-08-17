@@ -366,3 +366,146 @@ pixels, rammer den samme mur.**
 igen, tilbage på programlisten. Kontrolleret på capture bagefter — samme aktive program, samme
 syv programmer, 5×5 Strength stadig inaktiv med "2 days · 6 exercises", top-baren på "Editing"
 uden ugemt tilstand. Intet er skrevet.
+
+---
+
+## [2026-08-17] - Implementering: `program-builder` (#PR-10 + #AC3b)
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff-pr10.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (PR-10) / Medium (AC3b, ejerens fund)
+- **Problem:** Fire steder regnede "effektivt volumenmål". Tre var enige; `ProgramBuilderViewModel`s
+  elvis fangede hele `baselines[m]?.times(multiplier)`, så en muskel uden gemt baseline faldt ud i
+  defaulten og sprang blok-multiplieren over. AC3b: målredigerings-arket viste `8 → 9`, hvor højre
+  tal først flyttede sig efter `SAVE ALL`.
+- **Tilvalgt løsning:** De tre kopier af aritmetikken slettet; alle tre kalder nu
+  `computeEffectiveTarget(muscle, baseline, volumeMultiplier)` i `data/models/MuscleGroupTarget.kt`.
+  `MuscleTargetEditorSheet` mistede sin `effectiveTargets`-parameter og fik `volumeMultiplier: Float?`
+  i stedet, så den regner sit eget tal af stepperens lokale tilstand.
+- **Fravalgte alternativer:**
+  - Rette elvis'en på stedet (`baselines[m] ?: getDefaultTarget(m)` gange multiplieren). Ville have
+    rettet tallet og efterladt fire definitioner — regel 14's fejlform præcis som den er beskrevet.
+  - Lade arket udlede multiplieren selv af `activeBlock` + uge. Fravalgt: det er den femte
+    definition, og arkets signatur har ikke ugen. Multiplieren sendes ind i stedet.
+  - Fjerne `activeBlock` fra arket. Den bruges stadig til blok-navnet i headeren og i rækkens
+    `→`-linje, så den blev liggende.
+  - Roborazzi-golden af arket. Fravalgt: fundet er et TAL, ikke en flade, og tre
+    `onNodeWithText`-assertioner på de eksakte strenge måler det direkte. Ingen golden findes for
+    arket i forvejen, så en ny ville være ny scope.
+
+### Efterprøvning: er de to korrekte kopier uændrede?
+
+Handoffen bad om det frem for en antagelse. To ting målt:
+
+**1. `Float.roundToInt()` mod `Math.round(Float)`.** Læst i kilden, ikke gættet —
+`kotlin-stdlib-2.2.20-sources.jar`, `jvmMain/kotlin/util/MathJVM.kt:1191`:
+
+```kotlin
+public actual fun Float.roundToInt(): Int =
+    if (isNaN()) throw IllegalArgumentException("Cannot round NaN value.") else nativeMath.round(this)
+```
+
+`nativeMath` er `java.lang.Math`. De to er altså **samme kald**, med én forskel: på `NaN` kaster
+`roundToInt`, mens `Math.round` giver 0. `NaN` kan ikke opstå her — multiplieren er en konstant fra
+`WeekConfig`, baseline er en `Int`. Ingen adfærdsforskel.
+
+**2. Hvor `?: 1.0f` sidder.** Kopierne satte `?: 1.0f` på multiplieren udenfor; den kanoniske tager
+`Float?` og gør `volumeMultiplier ?: 1.0f` som anden linje i sin krop. Samme værdi ind i samme
+gange. I `AiExportViewModel` er `?: 1.0f` fjernet og nullable sendt videre (`volumeMultiplier` havde
+ingen anden læser — `grep -n "volumeMultiplier" AiExportViewModel.kt` gav to hits, erklæringen og
+brugen). I `AnalyticsViewModel` står `?: 1.0f` uændret, fordi ændringen dér skal være så lille som
+mulig; `1.0f` og `null` er samme resultat gennem funktionen.
+
+**Konklusion: ingen forskel.** `AiExportViewModel` og `AnalyticsViewModel` giver samme tal for
+samme input som før.
+
+### AC3b: loggens kaldsted, målt før og efter
+
+Arket deles af builderen og loggen, og handoffen bad om at loggens tal blev målt frem for antaget.
+
+- **Før:** `WorkoutCalendarScreen.kt:367` sendte `uiMeta.muscleGroupTargets`. Det map bygges i
+  `WorkoutSessionViewModel.kt:792-793` som `computeEffectiveTarget(muscle, periodization, baselineMap[muscle])`
+  — en privat wrapper (`:1063-1069`) der delegerer til den kanoniske funktion med
+  `periodization?.weekConfig?.volumeMultiplier`.
+- **Efter:** arket regner `computeEffectiveTarget(muscle, targetsState[muscle] ?: getDefaultTarget(muscle),
+  uiMeta.activeProgramPeriodization?.weekConfig?.volumeMultiplier)`.
+- **Samme multiplier, samme funktion.** Den eneste forskel er baseline-kilden: `baselineMap[m]`
+  (nullable) mod arkets lokale `targetsState[m]`, som ved åbning er seedet til
+  `currentBaselines[m] ?: getDefaultTarget(m)` af det SAMME map. Og funktionens første linje er
+  `baseline ?: getDefaultTarget(muscle)`. De to udtryk er derfor identiske for hver eneste muskel,
+  med og uden gemt baseline. **Loggens tal er uændret ved åbning; det der er nyt er at det flytter
+  sig mens man skruer.**
+- Målt i harnessen frem for på papir: `MuscleTargetEditorSheetTest` rendrer arket med baseline 12 og
+  multiplier 1,50 og læser `Baseline 12 → 18 in Accumulation` af skærmen — 18 er præcis
+  `computeEffectiveTarget(CHEST, 12, 1.5f)`, altså det tal ViewModel'en ville have leveret. Efter ét
+  tryk på `+` står der `Baseline 13 → 20` uden at `onSaveTargets` er kaldt. Tredje test dækker
+  loggens tilstand uden aktivt program (`volumeMultiplier = null`): rækken viser
+  `Baseline 12 sets/week`, altså baseline uskaleret, som før.
+- **Ikke målt på enheden.** Telefonen er forbudt i denne runde (husreglernes punkt 1), så
+  påstanden hviler på et rendret ark i Robolectric og på kaldsvejen ovenfor — ikke på et screenshot.
+
+### Målingen bag fundet: den bider ikke i dag, men den er nåelig
+
+- Ejerens backup `ironlog-backup-2026-08-13.json` (`muscleTargets`) har **alle elleve**
+  muskelgrupper med en gemt baseline: BACK 11, CHEST/QUADS/HAMSTRINGS/SHOULDERS 8,
+  GLUTES/BICEPS/TRICEPS/FOREARMS 6, CALVES/CORE 5. `MuscleGroup.entries` har præcis elleve værdier,
+  så `baselines[m]` er aldrig `null` på de data, og den forkerte gren er **uopnåelig i dag**.
+- **Men tabellen seedes ikke.** Ingen kode skriver standardværdier i `muscle_group_targets` ved
+  installation — rækkerne opstår først når targets gemmes. Grenen er altså nåelig **før første
+  gemning**, og dér er den usynlig: et default-tal ser rimeligt ud uanset hvilken uge man står i.
+  En Peak-uge (×0,45) og en Accumulation-uge (×1,50) ville bede om nøjagtig samme antal sæt.
+- **Konsekvens for Planned Volume-kortet: ingen på ejerens data.** Kortet fodres med
+  `uiState.muscleGroupTargets` (`ProgramBuilderScreen.kt:248`), og for enhver muskel med en gemt
+  baseline er det map bit-identisk med før. Rettelsen rører ikke `buildPlannedVolumeSummary` og
+  ikke rotationsskaleringen.
+
+### Fund, ikke bygget
+
+- **`AnalyticsViewModel.kt:883`** — `val weekly = targets[muscle] ?: getDefaultTarget(muscle)` i
+  rotations-heatmappet. Det er ikke en femte kopi af aritmetikken (ingen multiplier), men elvis'en
+  er **død kode**: `targets` er `_muscleTargets`, som bygges over `MuscleGroup.entries` og derfor
+  har en værdi for hver muskel. Ikke rørt — `AnalyticsViewModel` deles med `agents/block-to-body`.
+- **`WorkoutSessionViewModel.kt:1063-1069`** — en privat `computeEffectiveTarget`-wrapper der
+  delegerer til den kanoniske. Ikke en kopi af reglen, men et signatur-adapter, og dens KDoc
+  begrunder sig med præcis det problem denne runde løste i arket ("the call site here holds a
+  `ProgramPeriodization` rather than a bare multiplier"). Den kan formentlig inlines til −11 linjer.
+  **Ikke gjort:** husreglernes punkt 5, og den står ikke i handoffen.
+- **Arkets `?: baseline`-fallback er væk uden at være savnet.** Søgningen der bærer sletningen af
+  `effectiveTargets`-parameteren: `grep -rn "effectiveTargets" app/src --include=*.kt` gav 35 hits —
+  to i arket (erklæring `:72` og brug `:205`), to kaldsteder, og resten i `AiReportEngine`,
+  `AnalyticsViewModel`, `ProgramBuilderScreen`s egen `buildPlannedVolumeSummary`-parameter og
+  `PlannedVolumeSummaryTest`, alle på deres egne lokale variabler af samme navn. Ingen anden læser af
+  arkets parameter.
+
+### Øvrigt
+
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC3b, AC4, AC5.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderViewModel.kt` (+2/−3)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportViewModel.kt` (+3/−5)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt` (+2/−3)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/MuscleTargetEditorSheet.kt` (+4/−2)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt` (+3/−2)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt` (+1/−1)
+  - `app/src/test/.../ProgramBuilderViewModelTest.kt` (+45), `app/src/test/.../MuscleTargetEditorSheetTest.kt` (ny, 88)
+  - `docs/baseline.md`
+  - **Produktionskode netto: +15/−16 = −1 linje.**
+- **Verifikation:** `./gradlew testDebugUnitTest`, `./gradlew assembleDebug` og
+  `./gradlew verifyDesign` kørt hver for sig, alle BUILD SUCCESSFUL.
+  `./gradlew printTestCount` → `tests=777 failures=0 errors=0 skipped=0 suites=54`, `results just now`.
+  771 → 777 (+6). `docs/baseline.md` opdateret.
+- **Evidens:** ingen nye screenshots (telefonen forbudt). Arket er læst som kode og rendret i
+  Robolectric.
+- **Resterende risiko:**
+  - `AnalyticsViewModel.kt` røres samtidig af `agents/block-to-body`. Min ændring dér er tre linjer
+    i `init`-blokkens `combine` plus to importlinjer (`computeEffectiveTarget` tilføjet,
+    `kotlin.math.roundToInt` fjernet fordi den blev ubrugt). `loadInsights` og blokdommen er ikke
+    rørt. **Fjerner den anden gren importen af `roundToInt` også, eller tilføjer den en ny bruger,
+    er det en importkonflikt der skal løses ved merge — ikke en adfærdsforskel.**
+  - Arkets tre tests driver `mainClock` i hånden (`autoAdvance = false`), fordi `RepeatablePressBox`
+    gentager hvert 90ms mens den holdes. På autoAdvance ville slippet kapløbe med gentagelsen.
+  - `ui-builder`-skillen var **ikke registreret** i denne session (`Unknown skill: ui-builder`).
+    `SKILL.md` er læst fra disk og fulgt derfra. Det er den kendte registrerings-fælde fra CLAUDE.md
+    ("Agents, commands and skills are registered at session start").
+- **Opfølgning:** REVIEW af arket på enheden, når ejeren ønsker det — `8 → 9`-fundet er rettet i
+  koden og målt i harnessen, ikke set på skærmen.

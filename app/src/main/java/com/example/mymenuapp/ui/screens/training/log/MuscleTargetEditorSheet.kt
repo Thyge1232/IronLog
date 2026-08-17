@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -69,9 +70,10 @@ import java.util.Locale
 @Composable
 fun MuscleTargetEditorSheet(
     currentBaselines: Map<MuscleGroup, Int>,
-    effectiveTargets: Map<MuscleGroup, Int>,
     hiddenMuscles: Set<MuscleGroup>,
     activeBlock: BlockType?,
+    /** Null = no active block. Passed in, not derived here: deriving it needs the week too. */
+    volumeMultiplier: Float?,
     onDismiss: () -> Unit,
     onSaveTargets: (Map<MuscleGroup, Int>) -> Unit,
     onToggleVisibility: (MuscleGroup) -> Unit
@@ -202,7 +204,7 @@ fun MuscleTargetEditorSheet(
             ) {
                 items(MuscleGroup.entries) { muscle ->
                     val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
-                    val effective = effectiveTargets[muscle] ?: baseline
+                    val effective = computeEffectiveTarget(muscle, baseline, volumeMultiplier)
                     val isHidden = hiddenMuscles.contains(muscle)
 // HIDDEN-AA (SSOT, R3/K24): 0.4f composited onSurface over the white sheet measured
 // ≈2.5:1 → AA-fail on bodyLarge SemiBold (= normal text). Raise to the same 0.7f
