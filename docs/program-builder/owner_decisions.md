@@ -99,3 +99,32 @@ ejerens.
 - **Status:** teknisk valg, ikke en ændring af hvad appen fortæller brugeren. Loggens viste tal er
   uændret ved åbning — se `implementation_log.md` #PR-10, afsnittet "AC3b: loggens kaldsted, målt
   før og efter".
+
+## [2026-08-17] SEED-01: seeding flytter AI-eksportens baseline-tal for en muskel uden gemt række
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff-seed-targets.md`
+- **Konflikt/Tvetydighed:** Ejerens beslutning ("seed tabellen") blev truffet på præmissen at
+  seeding er numerisk neutral. Det er den overalt undtagen ét sted. `AiReportEngine.kt:320-321` er
+  appens eneste linje der **skelner** mellem "ingen række" og "gemt værdi":
+  `baselineTargets[it] ?: muscleTargets[it] ?: 0`. `baselineTargets` er råmappet fra databasen,
+  `muscleTargets` er det blok-skalerede map over `MuscleGroup.entries`, så en muskel uden gemt række
+  fik hidtil sit **skalerede** tal skrevet under overskriften
+  `> Baseline weekly targets (before block scaling)`.
+- **Autonom beslutning:** seede alligevel, og lade `AiReportEngine` være urørt. Målt på BACK
+  (default 10), på en installation hvor targets aldrig er gemt: Accumulation uge 4 (×1,50) gik fra
+  `BACK: 15 sets` til `BACK: 10 sets`; Peak uge 2 (×0,40) fra `BACK: 4 sets` til `BACK: 10 sets`.
+  Ved ×1,00 er der ingen forskel. Samme tal fodrer hver ugelinjes `/ target N (X%)` og
+  `secondaryOnly`-listen, så procenterne flytter sig med.
+- **Fravalgte alternativer:** (a) at rette `AiReportEngine` i samme runde — husregel 5, og den
+  linjes to felter er en bevidst skelnen der er en beslutning for sig; (b) at seede uden at nævne
+  det, fordi ændringen går mod korrekthed — en ændring i hvad dokumentet siger er ejerens uanset
+  retning.
+- **Begrundelse:** overskriften i dokumentet siger allerede *before block scaling*, og efter seeding
+  passer tallet til den. Kommentaren over `AiReportEngine.kt:312-319` beskriver præcis denne
+  fejlform ("the document said BACK: 12 sets above a table that measured against 11") og lukkede
+  kun den halvdel hvor en baseline var gemt.
+- **Konsekvens:** eksportdokumentet — som læses af en sprogmodel som fakta — får et andet
+  baseline-tal på en frisk installation med aktivt program i en uge ≠ ×1,00. På ejerens egne data
+  ændrer intet sig: alle elleve rækker er gemt, så `baselineTargets` vinder både før og efter.
+  Rulles tilbage ved at fjerne `.addCallback(...)` i `di/DatabaseModule.kt` — én linje.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
