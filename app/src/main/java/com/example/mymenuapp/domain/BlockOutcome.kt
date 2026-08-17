@@ -19,6 +19,34 @@ data class BlockOutcomeTally(
 }
 
 /**
+ * PR-14: one of the lifts the verdict counted as flat or down, by name.
+ *
+ * [status] keeps the distinction the [label] merges — splitting SLOWING from REGRESSING in the
+ * list is a label change here and nothing else, no new data (BL-Q3).
+ */
+data class BlockLift(
+    val exerciseId: Long,
+    val name: String,
+    val status: StagnationStatus
+) {
+    /**
+     * The same word the line uses for this lift, so the row cannot say something the verdict
+     * above it does not — `down` covers SLOWING and REGRESSING exactly as [BlockOutcome.tally]
+     * counts them.
+     */
+    val label: String
+        get() = when (status) {
+            StagnationStatus.PLATEAU -> "flat"
+            StagnationStatus.SLOWING, StagnationStatus.REGRESSING -> "down"
+            // [BlockOutcome.notProgressing] is the only constructor and admits three statuses.
+            // Kept exhaustive so a new StagnationStatus is a compile error here too.
+            StagnationStatus.PROGRESSING,
+            StagnationStatus.NO_DATA,
+            StagnationStatus.INSUFFICIENT_DATA -> ""
+        }
+}
+
+/**
  * One statement about the whole block, from the per-lift verdicts the app already computes.
  *
  * Owner's form, 2026-08-15: **count the lifts.** It states what happened per lift and leaves the
@@ -84,6 +112,41 @@ object BlockOutcome {
             if (tally.flat > 0) append(", ${tally.flat}${NBSP}flat")
             if (tally.down > 0) append(", ${tally.down}${NBSP}down")
         }
+    }
+
+    /**
+     * PR-14: the lifts behind the flat and down counts, worst first.
+     *
+     * [liftIds] and [readings] are the same list in the same order — the pairing the verdict used
+     * to compute and throw away. A lift the tally counts in neither number is named in no row
+     * either, and a lift whose name is missing from [names] is dropped rather than shown as an id.
+     */
+    fun notProgressing(
+        liftIds: List<Long>,
+        readings: List<StagnationReading>,
+        names: Map<Long, String>
+    ): List<BlockLift> = liftIds.zip(readings)
+        .mapNotNull { (id, reading) ->
+            if (fallRank(reading.status) == null) null
+            else names[id]?.let { BlockLift(id, it, reading.status) }
+        }
+        .sortedWith(compareBy({ fallRank(it.status) }, { it.name }))
+
+    /**
+     * How far down, for ordering — or null for a status that gets no row.
+     *
+     * Regressing before slowing even though both print "down": the order is what the lifter reads
+     * first, and it survives the two being told apart later.
+     */
+    private fun fallRank(status: StagnationStatus): Int? = when (status) {
+        StagnationStatus.REGRESSING -> 0
+        StagnationStatus.SLOWING -> 1
+        StagnationStatus.PLATEAU -> 2
+        // No baseline, no verdict — and no row. Same rule as [tally], which counts these in
+        // neither number.
+        StagnationStatus.PROGRESSING,
+        StagnationStatus.NO_DATA,
+        StagnationStatus.INSUFFICIENT_DATA -> null
     }
 
     /**

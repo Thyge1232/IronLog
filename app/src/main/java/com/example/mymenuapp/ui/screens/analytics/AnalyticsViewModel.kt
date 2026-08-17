@@ -14,7 +14,7 @@ import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
-import com.example.mymenuapp.domain.BlockOutcome
+import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
@@ -134,6 +134,12 @@ data class AnalyticsUiState(
      * the two sit on different tabs, which is what keeps them from reading as one claim.
      */
     val blockOutcome: String? = null,
+    /**
+     * PR-14. The lifts [blockOutcome] counted as flat or down, by name and worst first — empty
+     * when every judged lift is progressing. The verdict used to compute this pairing and discard
+     * it, so the lifter was told one lift was down and had to go find which.
+     */
+    val blockLifts: List<BlockLift> = emptyList(),
     val errorMessage: String? = null,
     val historicalPR: Double? = null,
     // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
@@ -276,6 +282,7 @@ class AnalyticsViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val targetRepository: MuscleGroupTargetRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
+    private val blockOutcomeLoader: BlockOutcomeLoader,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -1077,11 +1084,13 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
 
+                val block = blockOutcomeLoader.load(inputs.programId, period.weeks, inDeload)
                 _uiState.update {
                     it.copy(
                         stagnationStatus = stagnation,
                         readinessVerdict = verdict,
-                        blockOutcome = blockOutcomeLine(inputs.programId, period, inDeload)
+                        blockOutcome = block.line,
+                        blockLifts = block.lifts
                     )
                 }
             }
@@ -1092,43 +1101,6 @@ class AnalyticsViewModel @Inject constructor(
                 it.copy(errorMessage = "Failed to calculate insights: ${e.message}")
             }
         }
-    }
-
-    /**
-     * PR-04: the same verdict the card above shows for one lift, run over every lift in the
-     * active program and counted.
-     *
-     * The two arguments are the card's own — the period from the picker, the deload flag from
-     * [_activeBlockType] — because a different window would judge the block against something
-     * other than what the lifter is looking at.
-     *
-     * Sequential, and measured rather than assumed: 20 lifts x 3 queries is 19 ms on the 1-year
-     * window against a 7,800-set history (SQLite, the shipping SQL — see the implementation log).
-     * `async` over the lifts would buy that back and is not worth a second concurrency path here.
-     *
-     * Called on the IO dispatcher by [loadInsights]; nothing else calls it.
-     */
-    private suspend fun blockOutcomeLine(
-        programId: Long?,
-        period: ChartPeriod,
-        inDeload: Boolean
-    ): String? {
-        // No active program, no verdict. Not a placeholder — absent data does not get its own text.
-        if (programId == null) return null
-        val liftIds = trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
-            .flatMap { it.slots }
-            .map { it.exerciseId }
-            .distinct()
-        // Every distinct lift in the program, main or accessory: isMainLift is progression
-        // mechanics, not what the program consists of.
-        val readings = liftIds.map { id ->
-            analyticsRepository.detectStagnation(
-                exerciseId = id,
-                weeks = period.weeks,
-                expectVolumeDrop = inDeload
-            )
-        }
-        return BlockOutcome.line(BlockOutcome.tally(readings))
     }
 
 
