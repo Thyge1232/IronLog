@@ -1363,3 +1363,121 @@ Tre veje, ingen af dem taget her: (1) lade det stå som i dag, (2) slette feltet
 PR-04's optælling én gang til, et lag længere nede** — hvilket er argumentet for at vej 1 eller 2 er
 det rigtige svar, og for at det er ejerens valg. Samme mønster som `getActualPR`
 (ejerbeslutning 2026-08-13): en funktion uden kalder, beholdt fordi dens tests bevogter en fejl.
+
+## [2026-08-17] - Implementering: `analytics` (#GO-01) — de to goldens holder uanset testrækkefølge
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-golden-order.md`
+- **Status:** `DONE`
+- **Ændret:** kun testkode —
+  `app/src/test/java/com/example/mymenuapp/screenshots/RelativeStrengthCardScreenshotTest.kt:122-147`.
+  Dertil den nu forældede "kendt fejl"-note i `docs/handoff-husregler.md` (afsnit 2).
+- **Goldens:** uændrede. `git status --short app/src/test/screenshots/` er tom efter to fulde
+  verify-kørsler, og alle tretten SHA-256-summer er identiske med udgangspunktets.
+
+### Bisektionen (AC1) — delmængderne og hvad de gav
+
+Hver linje er én kørsel af
+`./gradlew cleanTestDebugUnitTest testDebugUnitTest <filtre> -Proborazzi.test.verify=true`.
+`RS` = `--tests "*RelativeStrengthCardScreenshotTest*"`.
+
+| # | Delmængde | Resultat |
+| --- | --- | --- |
+| A | hele suiten | RØD — `relative strength card light`; 771 tests, 1 fejlet |
+| B1 | RS alene | GRØN |
+| B2 | `DesignSystemScreenshotTest` + RS | **RØD** |
+| B3 | `BackupAgeLineScreenshotTest` + RS | GRØN |
+| B4 | alle tre `screenshots.*` | RØD |
+| C1 | `DesignSystemScreenshotTest.tokenSheet_light` + `.tokenSheet_dark` + RS | **RØD** |
+| C2 | `…numpad_light` + `.numpad_dark` + RS | **RØD** |
+| C3 | `…stepper_resting_light` + `.stepper_resting_dark` + RS | GRØN |
+| C4 | `…stepper_pressed_light` + `.stepper_pressed_dark` + RS | GRØN |
+
+Den skyldige er `DesignSystemScreenshotTest`, og kun dens to store optagelser. Det er altid
+klassens **første** test der falder; `dark` "består" udelukkende fordi den er nummer tre i JUnits
+hash-orden (`light` → `with a single session` → `dark`).
+
+**Det er et kapløb, ikke en tilstandslækage.** Tre målinger siger det: handoffens kørsel gav to
+fejl og min gav én på samme tree; `stepper_pressed_light` kørte i 9,2 s uden at udløse noget, så
+"den forrige test var langsom" forklarer det ikke; og rettelsen fjerner kun ventetid, ingen
+tilstand — hvorefter alle otte kombinationer ovenfor er grønne.
+
+### Årsagen (AC2), præcist
+
+`CartesianChartModelProducer.getDispatcher()` — vico-core 2.1.3,
+`com/patrykandpatrick/vico/core/cartesian/data/CartesianChartModelProducer.kt:192-195` — returnerer
+`Dispatchers.Default`, og både `registerForUpdates` (`:110`) og `transform` (`:89`) hopper derover.
+`transform` er den der til sidst kalder `onUpdate` → `CartesianChartDataState.set`. Modellen
+ankommer altså på en **rigtig baggrundstråd**.
+
+Testen gjorde `setContent` og derefter `captureRoboImage` uden noget imellem —
+`RelativeStrengthCardScreenshotTest.kt:126-127` før ændringen. Compose-testens `waitForIdle` venter
+på recomposition, testklokken og Robolectrics looper; den kan ikke se en tråd i
+`Dispatchers.Default`. Vinder capture'en, tegner `CartesianChartHost` sin `placeholder()`
+(vico-compose `CartesianChartHost.kt:90-104`) — kortet med overskrift, tal og legende omkring et
+tomt felt, præcis som diff-billedet viste.
+
+`DesignSystemScreenshotTest` flytter kapløbets startposition: dens to store optagelser
+klasseindlæser Compose- og grafikstakken, så testtråden er varm når RS begynder, mens Vicos egne
+klasser stadig skal indlæses på Default-tråden. Kortet er uskadt hele vejen igennem.
+
+### Rettelsen (AC2) — og hvorfor netop dér
+
+`capture()` renderer nu under `CompositionLocalProvider(LocalInspectionMode provides true)`. Det er
+Vicos egen synkrone vej, den `@Preview` bruger: `collectAsState` skifter til
+`Dispatchers.Unconfined + PreviewContext`, `LaunchRegistration` kører `runBlocking` frem for
+`LaunchedEffect`, og diff-animationen springes over — modellen er sat **under composition**, før
+`captureRoboImage` overhovedet kaldes. Ingen tråd, ingen klokke, intet at vente på.
+
+Rettelsen ligger i testen, fordi det er testen der er forkert: produktionskoden må gerne levere
+asynkront. `RelativeStrengthCard` og `relativeStrengthSeries` er urørte (handoffens fælde 2).
+Pixelbeviset for at inspection mode ikke ændrer billedet er at de tre goldens matcher uændret.
+
+**Fravalgt:**
+
+- **Fornyet golden** — billedet uden diagram ville blive den nye sandhed.
+- **`forkEvery = 1`** — skjuler kapløbet, gør suiten markant langsommere, og lader det ramme det
+  næste kort med en model producer i stedet.
+- **`Thread.sleep` før capture** — stadig et kapløb, bare et langsommere.
+- **`animateIn = false` / `animationSpec = null` på `CartesianChartHost`** — ville virke og er
+  produktionskode ændret for et billedes skyld.
+- **AC5's "vent på modellen"** — der er intet observerbart at vente på: akselabels tegnes på
+  canvas og har ingen semantik, og `isRegistered(key)` kræver `chart.id`, som er internal.
+  Inspection mode gør ventetiden overflødig frem for at gætte den.
+
+### Verifikation (AC3)
+
+- `./gradlew cleanTestDebugUnitTest verifyDesign` → BUILD SUCCESSFUL (58 s)
+- `./gradlew printTestCount` → `tests=771 failures=0 errors=0 skipped=0 suites=53`, `results just now`
+- `./gradlew cleanTestDebugUnitTest verifyDesign` → BUILD SUCCESSFUL (kørsel 2)
+- `./gradlew printTestCount` → `tests=771 failures=0 errors=0 skipped=0 suites=53`
+- `./gradlew assembleDebug` → BUILD SUCCESSFUL
+
+Testtallet er uændret 771 / 53 suites; intet er slettet eller `@Ignore`-markeret, så
+`docs/baseline.md` er ikke rørt.
+
+### Til CLAUDE.md regel 10 (AC4) — forslag, ikke skrevet ind
+
+Regel 10 dækker exceptions der undslipper `viewModelScope` og rapporteres mod den næste test. Det
+her er samme familie — en fejl der lander på den forkerte test — men en anden mekanisme:
+
+> **En Compose-test kan kun vente på det, testklokken styrer.** `waitForIdle` og Roborazzi ser
+> hverken `Dispatchers.Default` eller nogen anden rigtig tråd. Leverer et bibliotek sin model
+> derfra — Vicos `CartesianChartModelProducer` gør — kan `captureRoboImage` nå at fotografere
+> tomheden, og resultatet er ikke en fejl men et *tomt* billede. Rækkefølgeafhængigt, fordi den
+> forrige testklasse afgør hvad der allerede er klasseindlæst. `LocalInspectionMode` er Vicos
+> synkrone vej ud.
+
+`CLAUDE.md` er ejerens fil og er ikke rørt.
+
+### Kandidatfund — ikke bygget (husregel 5)
+
+1. **De to andre Robolectric-klasser er ikke undersøgt.** `BlockOutcomeLineTest` og
+   `QuickExercisePickerSheetTest` kører *efter* screenshot-klasserne i den alfabetiske orden og kan
+   ikke have påvirket dem. De renderer selv Compose og læser semantik umiddelbart efter
+   `setContent`; samme kapløbsform kan findes der uden at nogen har set efter.
+2. **De øvrige tre kort på Analytics har samme konstruktion** — `VolumeCard`, `ReadinessCard` og
+   `StrengthCard` får alle deres model fra en `CartesianChartModelProducer`. Ingen af dem har en
+   golden. Får de én, skal den skrives med inspection mode fra dag ét.
+3. **Husreglerne blev rettet, ikke kun loggen.** Afsnit 2's "kendt fejl — den er IKKE din" pegede
+   på netop de to tests og bad agenter gå videre ved rødt. Efterladt som den var, ville den lære
+   den næste at ignorere en ægte regression. Nu står den som rettet, med et link hertil.
