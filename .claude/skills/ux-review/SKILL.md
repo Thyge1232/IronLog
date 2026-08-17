@@ -155,6 +155,59 @@ En påstand om kontrast, afstand eller størrelse er kun gyldig hvis den er **m�
 
 ---
 
+# SKÆRMEN SOM HELHED — ikke kun komponent for komponent
+
+Tilføjet 2026-08-17, fordi ingen af de seks skills dækkede det. `training-product-review` ser på
+tværs af features; resten af denne fil ser på én komponent ad gangen. **Imellem dem lå det hul,
+hvor ejeren selv måtte finde fundet ved at kigge på skærmen.**
+
+Efter tilstandsanalysen, før action-tabellen: stil de fire spørgsmål til skærmen samlet.
+
+1. **Viser to kort det samme tal?** Ikke "ligner hinanden" — *er udledt af hinanden.* Regn det
+   efter i koden. Frekvenskortet på Whole Body viste `4,3 sessioner/uge · 18 in 29 days ·
+   2,7 hviledage/uge · 11 in 29 days`, hvor `restDays = daysElapsed − trainingDays`: **`29` stod
+   to gange, og `11` var `29 − 18`.** Tre af seks tal var udledt af de andre.
+
+2. **Burde flere kort være ét?** Et kort pr. tal er den generiske dashboard-æstetik. Spørg hvilken
+   *beslutning* hvert kort understøtter; understøtter tre kort samme beslutning, er de ét kort med
+   rækker.
+
+3. **Er der ét kort, der bryder skærmens egen konvention?** Titel, ramme, typografi. Afvigelsen kan
+   være rigtig — men den skal være **besluttet**, ikke arvet. Skriv den frem og find beslutningen,
+   før du kalder den en fejl.
+
+4. **Rækkefølgen: leder det, der kan handles på?** Eller leder det, der var nemmest at bygge?
+
+**Et fund her er et fund om skærmen, ikke om en komponent.** Skriv det som ét ID med alle de
+berørte kort listet, frem for som fire fund der hver især ser små ud.
+
+---
+
+# ORDLYD — den halvdel der ikke kan måles i pixels
+
+Skillen kunne indtil 2026-08-17 måle en kontrast til to decimaler og havde **intet** at sige om,
+hvad der stod. Søg på skærmens egne strenge og bedøm dem:
+
+- **Siger samme ord det samme to gange?** `"RPE / vs plan"` ved siden af en statusrække der
+  allerede navngiver sammenligningen, og en caption der gør det igen — tre gange "plan" på fire
+  linjer.
+- **Forklarende fyld.** Lange forklaringer af hvorfor et tal er beregnet som det er, hører i en
+  KDoc eller i `owner_decisions.md` — ikke på skærmen. På en træt hjerne under et arbejdssæt er
+  hver sætning, der ikke kan handles på, støj.
+- **Kryptiske forkortelser.** `vs prev 4w`, `pp`, `Avg vs plan RPE points`. En **række** kan bære
+  en hel sætning, hvor en KPI-flise kun har plads til en forkortelse — så vælg formen efter
+  indholdet, ikke omvendt.
+- **Går appen i god for sit eget valg?** *"Block best is the fair comparison here"* påstod noget om
+  hvorfor. Konstatér, argumentér ikke.
+- **Modsiger en overskrift sit eget tal?** Målt eksempel: `"Baseline weekly targets (before block
+  scaling)"` printede i én gren det **blok-skalerede** tal.
+
+**Ordlyd er ejerens, ikke din.** Foreslå en streng, marker den som forslag, og lad `owner_decisions`
+afgøre den. En ordlydsændring der ikke er besluttet, er præcis det `[AUTO-BESLUTTET]`-køen findes
+for.
+
+---
+
 # BRUGERPERSONA OG DOMÆNEKONTEKST
 
 - **Målgruppe:** Erfarne styrkeløftere, bodybuildere og avancerede atleter (RPE 0.5-steps, RIR, 1RM, %-programmering, tonnage, plate math, AMRAP, PR-tracking).
@@ -276,6 +329,22 @@ at hver tur tilbage til telefonen koster brugeren adgang til deres egen enhed.
    - Sved/kridt-gestus.
    - Genskin-kontrast.
    - Plate math og tonnage, hvis relevant.
+
+5b. **Skærmen som helhed** — se afsnittet af samme navn. Fire spørgsmål, hver besvaret eller
+   udtrykkeligt afvist:
+   - Viser to kort samme tal, eller er ét udledt af et andet? **Regn det efter i koden**, og skriv
+     regnestykket frem — ikke "de ligner hinanden".
+   - Burde flere kort være ét? Navngiv den beslutning, hvert kort understøtter.
+   - Bryder ét kort skærmens konvention for titel, ramme eller typografi — og er afvigelsen
+     besluttet eller arvet?
+   - Leder det, der kan handles på?
+
+   Findes intet, så skriv **"ingen"**. En tom sektion og en sprunget sektion ser ens ud bagefter.
+
+5c. **Ordlyd** — se afsnittet af samme navn. Gentagelser, forklarende fyld, kryptiske
+   forkortelser, appen der går i god for sit eget valg, og overskrifter der modsiger deres tal.
+   Hvert forslag mærkes **`[FORSLAG — ejerens ordlyd]`**; ordlyd afgøres i `owner_decisions`,
+   ikke her.
 
 6. **Prioriteret Action-tabel**
    - Maks. 10 rækker.
