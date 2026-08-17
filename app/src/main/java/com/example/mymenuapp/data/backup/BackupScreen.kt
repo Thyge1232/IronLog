@@ -34,7 +34,19 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// Rule 28: the pattern is numeric, but ofPattern defaults to the phone's locale for the chronology.
+private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
+
+/**
+ * BK-03: the date alone repeats all day, so a second export lands on the first one's file. Picking
+ * an existing file is still allowed — BK-01 is what makes that safe.
+ */
+internal fun backupFileName(now: LocalDateTime): String =
+    "ironlog-backup-${now.format(BACKUP_FILE_STAMP)}.json"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +110,7 @@ fun BackupScreen(
             )
             IronLogPrimaryButton(
                 text = "Backup Data",
-                onClick = { backupLauncher.launch("ironlog-backup-${LocalDate.now()}.json") },
+                onClick = { backupLauncher.launch(backupFileName(LocalDateTime.now())) },
                 enabled = !uiState.isWorking,
                 modifier = Modifier.fillMaxWidth()
             )

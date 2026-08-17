@@ -14,6 +14,12 @@ import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
+/**
+ * BK-02: the export produced a file that could not be read back. Kept apart from every other
+ * export failure because it is the one the user must not read as "saved".
+ */
+class BackupVerificationException(message: String) : Exception(message)
+
 @Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -28,6 +34,9 @@ class BackupRepository @Inject constructor(
         runCatching {
             val payload = BackupPayload(
                 exportedAtMillis = System.currentTimeMillis(),
+                // BK-04: read from the open database rather than from a literal, which had said
+                // 32 since v32. Nothing reads the field yet; giving it one is the owner's call.
+                dbVersion = db.openHelper.readableDatabase.version,
                 exercises = backupDao.getAllExercises(),
                 programs = backupDao.getAllPrograms(),
                 days = backupDao.getAllDays(),
@@ -39,9 +48,35 @@ class BackupRepository @Inject constructor(
                 preferences = userPrefsRepository.exportSnapshot()
             )
             val text = json.encodeToString(BackupPayload.serializer(), payload)
-            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            // BK-01: "wt" truncates, the implicit "w" does not — it overwrites in place and leaves
+            // the tail of a longer previous export past the new end. That is what made the
+            // 2026-08-13 file unrestorable. Not every DocumentsProvider honours the mode, so the
+            // mode string is not the proof; verifyWritten is.
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                 ?: error("Cannot open output stream")
+            verifyWritten(uri, text)
         }
+    }
+
+    /**
+     * BK-02: a backup counts as taken only once it has been read back and decoded. `write`
+     * returning without throwing proves nothing — the file that could not be restored was written
+     * exactly that way, and the app reported it as complete for four days.
+     */
+    private fun verifyWritten(uri: Uri, written: String) {
+        val readBack = context.contentResolver.openInputStream(uri)
+            ?.use { it.bufferedReader(Charsets.UTF_8).readText() }
+            ?: throw BackupVerificationException("the file could not be reopened after writing")
+        // Independent of the decode below, and the only check that names truncation directly: a
+        // provider that ignored "wt" leaves a file longer than what was written.
+        if (readBack.length != written.length) {
+            throw BackupVerificationException(
+                "the file holds ${readBack.length} characters, ${written.length} were written"
+            )
+        }
+        // Same Json instance and same call as importBackup, so this fails wherever a restore would.
+        runCatching { json.decodeFromString(BackupPayload.serializer(), readBack) }
+            .onFailure { throw BackupVerificationException("the file could not be decoded: ${it.message}") }
     }
 
     suspend fun importBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
