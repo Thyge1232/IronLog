@@ -117,6 +117,10 @@ object BlockOutcome {
      * Written as a CODE POINT rather than as a literal U+00A0 in the source. A no-break space is
      * indistinguishable from an ordinary one on screen, so pasted into the string it would be a
      * decision no reader could see and any reformat could quietly undo.
+     *
+     * `internal` since OC-01, not `private`: the Overall card's rows have the same count-and-
+     * category pairs and the same wrap to defend against, and a second `Char(0x00A0)` one file
+     * away would be two definitions of one decision — husregel 6.
      */
-    private val NBSP: Char = Char(0x00A0)
+    internal val NBSP: Char = Char(0x00A0)
 }

@@ -100,6 +100,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.AxisScale
+import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.ReadinessIcon
@@ -108,8 +109,8 @@ import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
 import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.Session1RMPoint
+import com.example.mymenuapp.domain.SessionDuration
 import com.example.mymenuapp.domain.TrainingFrequency
-import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -477,40 +478,25 @@ fun AnalyticsScreen(
                         // follows only the period (setupReadinessFlow), the heatmap is a rotation
                         // window, and the PR list spans every lift.
                         AnalyticsTab.Body -> {
-                            // BTB-01: the broadest verdict on the screen opens the tab that holds
-                            // everything program-wide. It answers "is the block working" where
-                            // every card under it is a single figure — the same argument that puts
-                            // Coach's Corner at the top of the Exercise tab. It lived in Coach's
-                            // Corner until 2026-08-17, on the tab scoped to ONE lift, with a
-                            // `Block:` prefix doing the work the wrong tab could not.
-                            uiState.blockOutcome?.let { line ->
-                                item {
-                                    BlockOutcomeCard(
-                                        text = line,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = ScreenPadding)
-                                    )
-                                }
-                            }
-                            // How the training RAN leads the figures, because both are ones the
-                            // lifter can act on tomorrow. The group header that used to open this
-                            // tab is gone entirely: it stated the scope the tab already states,
-                            // and the one fact it carried alone — how far into the rotation the
-                            // counts reach — now sits in the heatmap's own subtitle, beside the
-                            // numbers it qualifies rather than four cards above them.
+                            // OC-01: one card where there were three. The verdict, how often the
+                            // lifter trained, how close to plan, and how long — all of it opens
+                            // the tab that holds everything program-wide, and all of it is one
+                            // card because three identical frames in a row told the lifter the
+                            // four facts weighed the same.
+                            //
+                            // BTB-01 put the verdict here (it lived in Coach's Corner until
+                            // 2026-08-17, on the tab scoped to ONE lift, with a `Block:` prefix
+                            // doing the work the wrong tab could not). The group header that used
+                            // to open this tab is gone entirely: it stated the scope the tab
+                            // already states, and the one fact it carried alone — how far into the
+                            // rotation the counts reach — now sits in the heatmap's own subtitle.
                             item {
-                                RpeAdherenceCard(
-                                    trend = uiState.rpeAdherence,
-                                    periodWeeks = uiState.selectedPeriod.weeks,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = ScreenPadding)
-                                )
-                            }
-                            item {
-                                FrequencyCard(
+                                OverallCard(
+                                    blockOutcome = uiState.blockOutcome,
                                     frequency = uiState.frequency,
+                                    rpe = uiState.rpeAdherence,
+                                    duration = uiState.sessionDuration,
+                                    periodWeeks = uiState.selectedPeriod.weeks,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -1879,16 +1865,255 @@ internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The block line as the Whole Body tab's opening card (BTB-01).
+ * A count bound to the word that says what it counts.
  *
- * No title: the tab already says the scope, which is the same reason the `Block:` prefix went. The
- * card carries the line alone, so it is the one statement on the tab that is not a figure.
+ * Same no-break space and same reason as [BlockOutcome.NBSP]'s own doc: at `font_scale` 1.3 these
+ * detail lines wrap, and a break between a figure and its unit leaves a bare numeral ending one
+ * line and a bare noun opening the next. Only the pair is bound — the rest of the line keeps
+ * ordinary spaces so a wrap always has somewhere to go, since `Text`'s default overflow is Clip.
+ */
+private fun count(n: Int, unit: String): String = "$n${BlockOutcome.NBSP}$unit"
+
+private fun plural(n: Int, singular: String): String = if (n == 1) singular else "${singular}s"
+
+/**
+ * One labelled figure inside [OverallCard]: what it is on the left, the number on the right, and
+ * what the number rests on underneath it.
+ *
+ * The tiles this replaces put the label UNDER the value and centred it, which is what made three
+ * cards of them read as one repeated shape (OC-01's AI-slop finding). A row also has width the
+ * tile did not, which is the whole of OC-05: `pp` and `RPE points` existed because a third of a
+ * card is narrow, not because the content is short.
+ *
+ * [details] are right-aligned, under the value rather than under the label, so the number and the
+ * thing it is computed from read as one block. Nothing is `maxLines`-capped: at large font scales
+ * an ellipsis would drop the end of a figure's own explanation, and a wrap that keeps every pair
+ * intact is the better failure — see AC4 and `LargeFontWrapScreenshotTest`.
  */
 @Composable
-internal fun BlockOutcomeCard(text: String, modifier: Modifier = Modifier) {
-    AnalyticsCard(modifier = modifier) {
-        BlockOutcomeLine(text)
+private fun OverallRow(
+    label: String,
+    value: String,
+    details: List<String> = emptyList()
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = value,
+                // The KpiTile treatment one tier down: titleLarge was a tile's headline, and at
+                // 18sp beside a 14sp label in a row it would outweigh the card's own title.
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
+                // A5's exception, unchanged: the figure the lifter reads first keeps full-strength
+                // onSurface. Nothing here is graded good/bad by colour — the tiles' deltas were,
+                // and that judgement moved into the detail line's sign.
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        details.forEach { detail ->
+            Text(
+                text = detail,
+                // bodySmall, not labelSmall. Theme.kt's own note on this tier says why it exists:
+                // short prose had a choice between 14sp Inter and 11sp JetBrains Mono and kept
+                // picking the mono. These lines are sentences with numbers in them, and at 11sp
+                // mono the longest of them needs three lines where Inter needs one.
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
+}
+
+/**
+ * OC-01. The Whole Body tab's opening card: the block verdict, then how the block was run.
+ *
+ * Three cards became one because three identical frames in a row say the four facts weigh the
+ * same, and they do not — the verdict is the only claim that covers the whole block, the rest are
+ * single figures. The order is the argument: verdict first, then the figures it is a summary of.
+ *
+ * **The verdict's form inside a titled card is OC-Q1**, which the owner left open with "ved ikke
+ * lige hvordan dette kan formateres pænt". It is set full-width above a hairline, with no label of
+ * its own: it is a sentence, not a figure, and it already names its own unit ("lifts"), so a label
+ * would repeat the word `#BW-01` deliberately removed. The rule is written up in
+ * `docs/analytics/owner_decisions.md` as `[AUTO-BESLUTTET - Kræver ejer-review]`.
+ *
+ * The verdict's own wording is untouched, and that is not negotiable here: three words, SLOWING
+ * counted as "down", zero categories omitted, no `Block:` prefix. See [BlockOutcome].
+ */
+@Composable
+internal fun OverallCard(
+    blockOutcome: String?,
+    frequency: TrainingFrequency?,
+    rpe: RpeAdherenceTrend,
+    duration: SessionDuration?,
+    periodWeeks: Int,
+    modifier: Modifier = Modifier
+) {
+    AnalyticsCard(modifier = modifier, title = "Overall") {
+        // Null is the ordinary case for a fresh program, not an error: no lift with a baseline
+        // means no verdict. The rows below still show — the state-gap the handoff names, and the
+        // reason the card is not simply hidden with the line it used to carry alone.
+        if (blockOutcome != null) {
+            BlockOutcomeLine(blockOutcome)
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        }
+
+        TrainedRow(frequency)
+        RpeOnTargetRow(rpe, periodWeeks)
+        DurationRow(duration)
+    }
+}
+
+/**
+ * OC-02. Sessions, and nothing that can be worked out from them.
+ *
+ * `Rest days/week` and its `11 in 29 days` are gone from the card. Not because they are "7 minus
+ * the rate" — they are not, and the trap is worth stating: rest days are counted from DISTINCT
+ * training days while the session rate is counted from sessions, so on a week with a two-a-day the
+ * two rates do not sum to 7. They are gone because a day without training carries nothing the
+ * training days do not already say, and stating it a second way put `29` on the card twice.
+ *
+ * `TrainingFrequency.restDays` and `restDaysPerWeek` are left untouched in the domain, but NOT for
+ * the reason the handoff gives. It says the AI export "uses the same numbers"; it does not read
+ * these — `AiReportEngine` has its own `restDaysIn` (`:609`) over ISO weeks, and the only
+ * `restDaysPerRotation` hits elsewhere are a different field on `ProgramTemplate`. Searched:
+ * `grep -rn "restDaysPerWeek|\.restDays" app/src/main --include=*.kt`, and after this round every
+ * hit is inside `TrainingFrequencyCalculator.kt` itself. They are kept because removing a domain
+ * field is a decision the owner has not made, not because something still reads them — logged as a
+ * candidate finding in `implementation_log.md`.
+ */
+@Composable
+private fun TrainedRow(frequency: TrainingFrequency?) {
+    if (frequency == null || !frequency.hasData) {
+        OverallRow("Trained", "—", listOf("No sessions in this period"))
+        return
+    }
+    if (frequency.tooShortToRate) {
+        // A rate needs a week to be a rate. Under seven days the row shows the raw count instead
+        // of multiplying two days of data up to a weekly figure — an extrapolation presented in
+        // the same type as a measurement is the thing this screen keeps having to be talked out
+        // of. AC5.
+        OverallRow(
+            label = "Trained",
+            value = count(frequency.sessions, plural(frequency.sessions, "session")),
+            details = listOf("in ${count(frequency.daysElapsed, "days")}")
+        )
+        return
+    }
+    OverallRow(
+        label = "Trained",
+        value = "${formatOneDecimal(frequency.sessionsPerWeek)}/week",
+        details = buildList {
+            add(
+                "${count(frequency.sessions, plural(frequency.sessions, "session"))} " +
+                    "in ${count(frequency.daysElapsed, "days")}"
+            )
+            // Only when they differ. On a normal week they are the same number, and stating it
+            // twice would be the redundant subtitle rule 26 is about — and OC-02's own fault.
+            if (frequency.sessions > frequency.trainingDays) {
+                add("on ${count(frequency.trainingDays, "training")} ${plural(frequency.trainingDays, "day")}")
+            }
+        }
+    )
+}
+
+/**
+ * How closely the lifter trained at the intensity they programmed — whole body, over the period.
+ *
+ * The one figure that says something about EXECUTION rather than about result. Volume says how
+ * much was done and the strength curve says what came of it; neither can tell a block that was
+ * followed from one that was consistently overshot by a point and a half of RPE.
+ *
+ * All three of its figures survive the move off the tile row (OC-05, not OC-02): the share, the
+ * average deviation and the change against the previous window are three different facts and none
+ * can be derived from the others. What changes is that a row can afford to name them — `Avg vs
+ * plan` / `RPE points` and `vs prev 4w` / `pp` were written that short because a tile is a third
+ * of a card wide.
+ */
+@Composable
+private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
+    val current = rpe.current
+    if (current == null || current.rated == 0) {
+        // Two different empty states, because the fixes are different: nothing logged at all,
+        // versus sets logged without an RPE on them.
+        OverallRow(
+            label = "RPE on target",
+            value = "—",
+            details = listOf(
+                if (current == null) "No sets logged in this period"
+                else "No RPE logged on this period's ${count(current.total, "sets")}"
+            )
+        )
+        return
+    }
+    val delta = rpe.deltaPercentagePoints
+    OverallRow(
+        label = "RPE on target",
+        // Deliberately NOT graded good/bad by the percentage itself. Exact-match adherence of 40%
+        // is normal for a lifter who rounds RPE to whole points, and colouring it red would assert
+        // a judgement the number does not support.
+        value = "${current.percent}%",
+        details = buildList {
+            current.avgDeviation?.let {
+                // Above target is not "bad" and below is not "good": both are the plan not being
+                // followed, and the sign says which way.
+                add("${formatSignedRpe(it)}${BlockOutcome.NBSP}RPE points vs plan")
+            }
+            add(
+                if (delta == null) "no previous ${count(periodWeeks, "weeks")} to compare"
+                else "${(if (delta > 0) "+" else "")}$delta${BlockOutcome.NBSP}percentage points " +
+                    "vs previous ${count(periodWeeks, "weeks")}"
+            )
+            // Coverage, separate from adherence on purpose — the AI export learned the same
+            // lesson. Folded together, a lifter who logs RPE on half their sets and hits target on
+            // every one of them reads as 50% adherent, which reports a logging gap as poor
+            // execution.
+            if (current.rated < current.total) {
+                add("${current.rated} of ${count(current.total, "sets")} carried an RPE")
+            }
+        }
+    )
+}
+
+/**
+ * OC-03 and OC-04. Mean session length, or no row at all.
+ *
+ * The row is absent below `SessionDurationCalculator.COVERAGE_THRESHOLD_PERCENT`, which is the
+ * half of OC-04 the owner has not ruled on — see `owner_decisions.md`. Absent rather than shown
+ * with a caveat: a mean over 10 of 455 sessions is not a period figure with a footnote, it is a
+ * different number, and this screen has already been talked out of printing one of those twice
+ * (`tooShortToRate` above, and FrequencyCard's own rate before it).
+ *
+ * The detail says what the mean rests on and stops there. It does NOT restate the period's session
+ * total — the row above already carries it, and putting `10 of 18` here would be OC-02's exact
+ * fault reintroduced one row down.
+ */
+@Composable
+private fun DurationRow(duration: SessionDuration?) {
+    if (duration == null || !duration.reliable) return
+    OverallRow(
+        label = "Duration",
+        value = "${duration.averageMinutes}${BlockOutcome.NBSP}min",
+        details = listOf(
+            "average of ${count(duration.timedSessions, "timed")} " +
+                plural(duration.timedSessions, "session")
+        )
+    )
 }
 
 @Composable
@@ -2667,101 +2892,6 @@ private fun RecentPrsCard(
 private val PR_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
-/**
- * Whether the lifter trained at the intensity they programmed — whole body, over the period.
- *
- * The one figure that says something about EXECUTION rather than about result. Volume says how
- * much was done and the strength curve says what came of it; neither can tell a block that was
- * followed from one that was consistently overshot by a point and a half of RPE.
- *
- * It existed only inside the AI export until now, which is the argument for the card: a number
- * this central being visible only in a document generated for a language model means the lifter
- * is the last to see it.
- */
-@Composable
-internal fun RpeAdherenceCard(
-    trend: RpeAdherenceTrend,
-    periodWeeks: Int,
-    modifier: Modifier = Modifier
-) {
-    AnalyticsCard(modifier = modifier, title = "RPE Adherence") {
-        val current = trend.current
-        if (current == null || current.rated == 0) {
-            Text(
-                // Two different empty states, because the fixes are different: nothing logged at
-                // all, versus sets logged without an RPE on them.
-                text = if (current == null) "No sets logged in this period"
-                else "No RPE logged on this period's ${current.total} sets",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            return@AnalyticsCard
-        }
-
-        val delta = trend.deltaPercentagePoints
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            KpiTile(
-                label = "On target",
-                value = "${current.percent}%",
-                // Deliberately NOT graded good/bad by the percentage itself. Exact-match adherence
-                // of 40% is normal for a lifter who rounds RPE to whole points, and colouring it
-                // red would assert a judgement the number does not support. The DELTA is coloured
-                // instead, because a direction is a fact about this lifter rather than a standard
-                // imposed on them.
-                color = MaterialTheme.colorScheme.onSurface,
-                // A4b: no sublabel. The counts were removed at the owner's request after seeing
-                // them on the device. `RpeAdherence.onTarget` and `.rated` are still computed and
-                // still feed the percentage — nothing about the number changed, only what is
-                // printed under it.
-                modifier = Modifier.weight(1f)
-            )
-            KpiTile(
-                label = "Avg vs plan",
-                value = current.avgDeviation?.let { formatSignedRpe(it) } ?: "—",
-                // Above target is not "bad" and below is not "good": both are the plan not being
-                // followed, and the sign says which way. Same neutral treatment as the percentage.
-                color = MaterialTheme.colorScheme.onSurface,
-                sublabel = "RPE points",
-                modifier = Modifier.weight(1f)
-            )
-            KpiTile(
-                label = "vs prev ${periodWeeks}w",
-                // A9: the unit rides with the number. "pp" used to be the sublabel, which put it
-                // on the tile's THIRD line — "+4", then "vs prev 4w", then "pp" — so the quantity
-                // and the unit that gives it meaning were separated by the comparison window.
-                // "+4 pp" is one chunk and reads as one.
-                value = delta?.let { (if (it > 0) "+" else "") + "$it pp" } ?: "—",
-                // A5, same reasoning as the Coach's Corner tiles: this is text on the plain card
-                // surface, where SignalGreen base measures 3.30:1 and SignalAmber base 2.15:1.
-                color = when {
-                    delta == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    delta > 0 -> signalPalette(SignalRole.SUCCESS).onTint
-                    delta < 0 -> signalPalette(SignalRole.WARNING).onTint
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-                sublabel = if (delta == null) "no baseline" else null,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        // Coverage, separate from adherence on purpose — the AI export learned the same lesson.
-        // Folded together, a lifter who logs RPE on half their sets and hits target on every one
-        // of them reads as 50% adherent, which reports a logging gap as poor execution.
-        if (current.rated < current.total) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "${current.rated} of ${current.total} sets carried an RPE",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
 // Locale.US: these are decimal numbers in an English UI, and a Danish phone's default would print
 // "+0,4" two lines from the "116.4" formatWeight produces. CLAUDE.md rule 28.
 private fun formatOneDecimal(value: Float): String = String.format(Locale.US, "%.1f", value)
@@ -2800,85 +2930,6 @@ private fun formatSignedRpe(value: Float): String {
         else -> "+$printed"
     }
 }
-
-/**
- * How often training actually happened, and how much of the window was rest.
- *
- * Rates over the days that have elapsed, not averages over calendar weeks — see
- * [TrainingFrequencyCalculator], which exists because the AI export computes the same two numbers
- * and needed a comment explaining that its per-week lines and its average had ended up defining a
- * rest day two different ways.
- */
-@Composable
-private fun FrequencyCard(
-    frequency: TrainingFrequency?,
-    modifier: Modifier = Modifier
-) {
-    AnalyticsCard(modifier = modifier, title = "Frequency") {
-        if (frequency == null || !frequency.hasData) {
-            Text(
-                text = "No sessions in this period",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            return@AnalyticsCard
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // A rate needs a week to be a rate. Under seven days the card shows the raw counts
-            // instead of multiplying two days of data up to a weekly figure — an extrapolation
-            // presented in the same type as a measurement is the thing this screen keeps having
-            // to be talked out of.
-            if (frequency.tooShortToRate) {
-                KpiTile(
-                    label = "Sessions",
-                    value = "${frequency.sessions}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    sublabel = "in ${frequency.daysElapsed} days",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiTile(
-                    label = "Rest days",
-                    value = "${frequency.restDays}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    sublabel = "in ${frequency.daysElapsed} days",
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                KpiTile(
-                    label = "Sessions/week",
-                    value = formatOneDecimal(frequency.sessionsPerWeek),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    sublabel = "${frequency.sessions} in ${frequency.daysElapsed} days",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiTile(
-                    label = "Rest days/week",
-                    value = formatOneDecimal(frequency.restDaysPerWeek),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    sublabel = "${frequency.restDays} in ${frequency.daysElapsed} days",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Only when they differ. On a normal week they are the same number, and stating it twice
-        // would be the redundant subtitle rule 26 is about.
-        if (frequency.sessions > frequency.trainingDays) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "${frequency.sessions} sessions over ${frequency.trainingDays} days",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
 
 /**
  * B6 — the sessions behind the strength curve.

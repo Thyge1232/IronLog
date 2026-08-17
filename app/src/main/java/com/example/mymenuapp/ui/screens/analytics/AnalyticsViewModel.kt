@@ -29,6 +29,8 @@ import com.example.mymenuapp.domain.RotationWindow
 import com.example.mymenuapp.domain.RpeAdherenceCalculator
 import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.Session1RMPoint
+import com.example.mymenuapp.domain.SessionDuration
+import com.example.mymenuapp.domain.SessionDurationCalculator
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.domain.WellnessReading
@@ -141,6 +143,11 @@ data class AnalyticsUiState(
     /** Whole-body RPE adherence over the period, against the equally long period before it. */
     val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
     val frequency: TrainingFrequency? = null,
+    /**
+     * OC-03. Mean session length over the period, with the share of sessions it rests on — null
+     * when the period holds no completed session at all.
+     */
+    val sessionDuration: SessionDuration? = null,
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
     val exerciseSessions: List<Session1RMPoint> = emptyList(),
     /**
@@ -385,6 +392,7 @@ class AnalyticsViewModel @Inject constructor(
         setupReadinessFlow()
         setupRpeAdherenceFlow()
         setupFrequencyFlow()
+        setupSessionDurationFlow()
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow(),
@@ -667,6 +675,26 @@ class AnalyticsViewModel @Inject constructor(
                     }
             }.flowOn(defaultDispatcher).onEach { frequency ->
                 _uiState.update { it.copy(frequency = frequency) }
+            }.launchIn(viewModelScope)
+    }
+
+    /**
+     * OC-03. Mean session length over the same window [setupFrequencyFlow] counts sessions in.
+     *
+     * Same `_selectedPeriod`/`_today` pair and the same `windowStart`, deliberately: the two rows
+     * sit on one card and state counts over the same days, so a second definition of the window
+     * would put two different denominators one line apart. Kept as its own flow rather than folded
+     * into the frequency one — the frequency query groups by day and this one needs a row per
+     * session, and combining them would mean one query serving two shapes.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupSessionDurationFlow() {
+        combine(_selectedPeriod, _today) { period, today -> period to today }
+            .flatMapLatest { (period, today) ->
+                analyticsRepository.getSessionDurations(windowStart(period), today)
+                    .map { durations -> SessionDurationCalculator.compute(durations) }
+            }.flowOn(defaultDispatcher).onEach { duration ->
+                _uiState.update { it.copy(sessionDuration = duration) }
             }.launchIn(viewModelScope)
     }
 

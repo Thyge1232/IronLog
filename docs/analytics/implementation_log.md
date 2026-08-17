@@ -2092,3 +2092,199 @@ ikke en composable.
 3. **Dokumentets prosa har ingen ordlyds-vagt.** To linjer er asserteret, resten ikke. Skal
    AI-dokumentet behandles som et kontraktdokument, hører der en test til pr. bærende påstand — det
    er en beslutning om ambitionsniveau, ikke en fejl.
+
+---
+
+## [2026-08-17] - Implementering: `analytics` (#OC-01 … #OC-05, Overall-kortet)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
+- **Skill:** `ui-builder`, **læst fra disk** (`.claude/skills/ui-builder/SKILL.md`) frem for kaldt,
+  jf. agent-preamblens punkt 8. Fravalgt: `ux-review` (runden diagnosticerer ikke, den bygger en
+  navngiven handoff), `ux-qa` (kører EFTER builderen), `ui-measure` (ingen kontrast- eller
+  px-påstand er nyt i denne runde; ombrydning er målt af Roborazzi på det rendrede layout),
+  `run-ironlog` (enheden er koblet fra, og al UI-verifikation skal ske via Roborazzi),
+  `training-product-review` (produktsporet, ikke en UX-runde).
+- **Rørte ikke:** nogen anden handoff i træet. De øvrige otte i `docs/analytics/handoffs/` er
+  hverken læst som spec eller ændret.
+
+| ID | Severity | Status |
+| --- | --- | --- |
+| OC-01 | High | `IMPLEMENTED` |
+| OC-02 | High | `IMPLEMENTED` |
+| OC-03 | Medium | `IMPLEMENTED` |
+| OC-04 | Medium | `IMPLEMENTED` |
+| OC-05 | Low | `IMPLEMENTED` |
+| OC-Q1, OC-Q2, OC-Q3, OC-Q4 | — | Besvaret som `[AUTO-BESLUTTET - Kræver ejer-review]`, se `owner_decisions.md` |
+| OC-Q5 | Low | `DEFERRED` — ingen ny enheds-capture; enheden er koblet fra og runden er verificeret med Roborazzi som foreskrevet |
+
+### #OC-01 — tre kort bliver ét
+
+**Erstatter #BTB-01 og #BW-01 for så vidt angår kortets ramme og titel.** Begge poster i
+`owner_decisions.md` har fået deres omgørelse skrevet ud under `#OC-Q2`; ordlyden af selve dommen
+er urørt.
+
+- **Tilvalgt løsning:** `OverallCard` i `AnalyticsScreen.kt` — `AnalyticsCard(title = "Overall")`
+  med dommen først, en `HorizontalDivider`, og tre `OverallRow`-elementer (etiket til venstre,
+  værdi til højre, højrestillede detaljelinjer under værdien).
+- **Fravalgte alternativer:**
+  - **At beholde de tre composables og blot pakke dem ind.** Fravalgt: tre `AnalyticsCard`-rammer
+    inde i én giver den samme gentagne form kortet findes for at fjerne (F4).
+  - **Tiles i én række på det nye kort.** Fravalgt: OC-05 kan ikke opfyldes i en tile — hele
+    grunden til `pp` og `RPE points` er at en tile er en tredjedel af et kort bred.
+  - **Detaljelinjer under ETIKETTEN i venstre side.** Fravalgt efter at have set det: tallet og det
+    det hviler på skal læses som ét blok, og venstrestillet havnede forklaringen under et ord den
+    ikke forklarede.
+- **Ændrede filer:** `AnalyticsScreen.kt` (kaldsted på Body-fanen + `OverallCard`, `OverallRow`,
+  `TrainedRow`, `RpeOnTargetRow`, `DurationRow`, `count`, `plural`).
+- **Slettet, med søgningen som bevis frem for konklusionen:** `BlockOutcomeCard`,
+  `RpeAdherenceCard` og `FrequencyCard`. `grep -rn "BlockOutcomeCard\|RpeAdherenceCard\|FrequencyCard"
+  app/src/ --include=*.kt` gav efter ændringen **2 hits, begge i kommentarer** — én historisk
+  reference i `DurationRow`s KDoc og én i `OverallCardScreenshotTest`s. Ingen kaldere. De blev
+  slettet frem for at blive stående, fordi en composable som ingen skærm kalder er SWP-01's
+  fejlform: grønne tests på kode ingen kan nå.
+- **Acceptkriterier adresseret:** AC1 (goldens i begge temaer), AC3 (`BlockOutcomeTest` urørt og
+  grøn), AC7.
+
+### #OC-02 — hviledage udgår
+
+- **Tilvalgt løsning:** `Rest days/week` og `11 in 29 days` er væk fra visningen. Den tilbageværende
+  række viser `4.3/week` med `18 sessions in 29 days`, så `29` optræder én gang.
+- **AC2, kodegennemgangen skrevet ud.** Kortet viser efter ændringen: dommens streng;
+  `4.3/week`; `18`; `29`; `62 %`; `+0.4`; `+4`; `50`; `58`; `59`; `10`. Ingen af dem kan udregnes af
+  de øvrige på kortet:
+  - `4.3` er `18 × 7 / 29` — de to indgange står begge på kortet, men raten er det tal rækken
+    handler om, og optællingen er dens grundlag. Det er ikke to påstande, det er én med sin
+    nævner. Hviledagene var derimod en ANDEN etiket på det samme.
+  - `+0.4`, `62 %` og `+4` er tre forskellige størrelser (afvigelse i RPE-point, andel på måltal,
+    ændring i procentpoint) — F2's konklusion, uændret.
+  - `50 / 58` er dækning, ikke adherence. Foldet sammen ville en løfter der logger RPE på
+    halvdelen af sine sæt og rammer målet hver gang læses som 50 % adherent.
+  - `59` og `10` kan ikke udledes af `18`, og `18` gentages IKKE på varighedsrækken — se fravalget
+    under OC-Q4.
+- **Fælden fra handoffen, som ikke blev brugt som begrundelse:** `restDays` regnes af DISTINKTE
+  træningsdage mens `sessionsPerWeek` regnes af sessioner, så de to rater summer ikke til 7 på en
+  uge med to-om-dagen. Fjernelsen er begrundet med at en dag uden træning intet bærer ud over
+  træningsdagene — ikke med "det er bare 7 minus".
+- **Acceptkriterier adresseret:** AC2, AC5.
+
+### #OC-03 og #OC-04 — varighed
+
+- **Tilvalgt løsning:** ny `SessionDurationCalculator` + `SessionDuration` i `domain/`, en
+  DAO-forespørgsel der giver én række pr. gennemført session i vinduet (nullable varighed), en
+  repository-funktion, et flow på ViewModel'en og `DurationRow` på kortet. Middelværdi over de
+  sessioner der HAR en varighed; rækken vises kun over `COVERAGE_THRESHOLD_PERCENT = 50`.
+- **Rækkevidden, fra skærmen og ned — skrevet ud fordi husregel 4 kræver det og fordi SWP-01
+  handlede om præcis dette:**
+  `AnalyticsScreen.kt:498` (`duration = uiState.sessionDuration`) ←
+  `AnalyticsViewModel.kt:697` (`_uiState.update { it.copy(sessionDuration = …) }`) ←
+  `AnalyticsViewModel.kt:695` (`SessionDurationCalculator.compute`) ←
+  `AnalyticsViewModel.kt:694` (`analyticsRepository.getSessionDurations`) ←
+  `AnalyticsRepository.kt:777` (`analyticsDao.getSessionDurationsInRange`) ←
+  `AnalyticsDao.kt:290`. Flowet startes fra `init` (`setupSessionDurationFlow()`), ved siden af
+  `setupFrequencyFlow()`. Der er ingen gate, intet flag og ingen nøgle nogen skal skrive.
+- **Fravalgte alternativer:**
+  - **At aggregere i SQL** (`AVG(durationMinutes)` + `COUNT`). Fravalgt: så ville dækningstærsklen
+    ligge i en forespørgsel ingen unit-test kan nå, og tærsklen er netop den del ejeren skal kunne
+    flytte.
+  - **At udvide `getSessionsPerDayInRange`.** Fravalgt: den grupperer pr. dag, og varigheden skal
+    bruge én række pr. session.
+  - **`Flow<List<Long?>>` direkte fra Room.** Fravalgt: en enkeltkolonne-projektion til en nullable
+    primitiv er præcis der hvor Rooms element-nullabilitet holder op med at være udtrykt i typen.
+    En række-wrapper i stedet.
+  - **At vise rækken altid, med dækningen i klar tekst.** Fravalgt — se `#OC-Q3`.
+- **Acceptkriterier adresseret:** AC6.
+
+### #OC-05 — etiketterne
+
+Se `#OC-Q4` i `owner_decisions.md` for de valgte strenge og de fire fravalg. `pp` og `vs prev 4w`
+er assertet FRAVÆRENDE i `OverallCardTest`, så en tilbagerulning bliver rød frem for stille.
+
+### Verifikation
+
+| Kommando | Resultat |
+| --- | --- |
+| `./gradlew testDebugUnitTest` | `BUILD SUCCESSFUL` |
+| `./gradlew assembleDebug` | `BUILD SUCCESSFUL` |
+| `./gradlew verifyDesign` | `BUILD SUCCESSFUL` (`designRules` + `verifyRoborazziDebug`) |
+| `./gradlew printTestCount` | `tests=836 failures=0 errors=0 skipped=0 suites=61`, `results just now` |
+
+**Testtallet er +22, MÅLT og ikke trukket fra.** Hele ændringen blev `git stash push -u`'et og
+suiten kørt med `cleanTestDebugUnitTest`, hvilket gav `tests=814 … suites=59` på det rene træ i
+samme session. `docs/baseline.md` bærer `+22` med Antal tomt, jf. filens eget afsnit om parallelle
+runder.
+
+**AC7 er verificeret som en observation, ikke som en hensigt.** `git status app/src/test/screenshots/`
+viser tre `D` og tre `??` og **ingen `M`**. Goldens blev optaget med
+`recordRoborazziDebug --tests …` afgrænset til de to berørte klasser; `readiness-legend-large-font.png`
+ligger i den ene af dem og blev genoptaget **byte-identisk**, hvilket samtidig er beviset for at
+kortets ombygning ikke flyttede legendens layout. De tre slettede goldens
+(`block-outcome-card-{light,dark,large-font}.png`) er ikke fornyet men FJERNET: deres motiv findes
+ikke længere, og en golden der overlever sin composable er et billede ingen kan fejle på.
+
+**De tre nye goldens er læst, ikke kun optaget.** Ved `font_scale` 1,3 brækker dommen efter
+`1 flat,` og `6 down` holdes samlet; ingen detaljelinje ombryder overhovedet ved 1,3, og etiketterne
+til venstre afkortes ikke.
+
+### Evidens
+
+`app/src/test/screenshots/overall-card-light.png`, `-dark.png`, `-large-font.png` (nye, optaget og
+læst i denne runde). Handoffens `docs/analytics/screenshots/analytics-body-4w-overall-foer.png` er
+læst som før-tilstand. Ingen fil under `docs/analytics/screenshots/`, `review-evidence.md` eller
+`handoffs/` er ændret.
+
+### Resterende risiko
+
+- **Kortet er ikke set i den kørende app.** Enheden er koblet fra. Alt er renderet under
+  Robolectric i `w393dp-h873dp-440dpi`; en `LazyColumn`s egen afstand til kortene under er ikke
+  fotograferet, kun kortet selv med listens `ScreenPadding`.
+- **Varighedsrækken er aldrig set med rigtige data.** Den er dækket af unit-tests og af en golden
+  med en fixture, ikke af en kørsel mod ejerens database. Forudsigelsen er at den vises på
+  `4 weeks` og ikke på `3 months` / `1 year`; det er en udledning af de målte 56 % og 2 %, ikke en
+  observation.
+- **Dommens højde ved endnu større fontskala er ikke målt.** AC4 stiller kravet ved 1,3, og det er
+  det der er testet. `LINE_BUDGET = 60` er uændret og stadig kun målt ved 1,0.
+- **Detaljelinjernes ordlyd har ingen vagt ud over de assertions `OverallCardTest` sætter.** De
+  linjer der ikke er assertet, kan omskrives uden at noget bliver rødt.
+
+### Kandidatfund — IKKE bygget (husregel 5)
+
+1. **Handoffens begrundelse for at beholde `TrainingFrequency.restDays` er faktuelt forkert, og
+   fundet er større end formuleringen.** Handoffen skriver: *"`TrainingFrequency.restDays` og
+   `restDaysPerWeek` beholdes i domænet — AI-eksporten bruger de samme tal."* Det gør den ikke.
+   `AiReportEngine` har sin **egen** `restDaysIn` over ISO-uger (`AiReportEngine.kt:609`), og
+   samtlige `restDaysPerRotation`-hits i træet er et andet felt på `ProgramTemplate`. Søgningen,
+   ikke konklusionen: `grep -rn "restDaysPerWeek|\.restDays" app/src/main --include=*.kt` — efter
+   denne runde ligger hvert eneste hit på `TrainingFrequency`s to felter **inde i
+   `TrainingFrequencyCalculator.kt` selv**. De to felter har altså **nul produktionslæsere** nu.
+   **De er bevidst ikke slettet:** at fjerne et domænefelt er en beslutning ejeren ikke har truffet,
+   og runden bliver ikke bredere. Men begrundelsen i koden er rettet, så den næste ikke arver den
+   forkerte præmis — det er `#A1`'s fejlform (en beslutning der hviler på noget der holdt op med at
+   være sandt), fanget denne gang før den blev skrevet ned som sand.
+2. **To definitioner af den samme fortegnsformatering, én fil fra hinanden.**
+   `AnalyticsScreen.formatSignedRpe` (privat, ASCII-minus) og
+   `ui/components/Formatters.formatSignedRpeDev` (`internal`, U+2212 minus) gør det samme med to
+   forskellige minustegn. Kortet bruger fortsat den lokale, fordi det er den der stod der før, og
+   et skift ville ændre et tegn på skærmen uden et ID. Det er CLAUDE.md regel 14's fejlform og hører
+   til en oprydningsrunde med ejerens ord om hvilket minustegn appen bruger.
+3. **`durationMinutes`' udfyldningsgrad er det egentlige problem, ikke tærsklen.** 10 af 455 over
+   hele historikken. Tærsklen gør rækken ærlig; den gør den ikke brugbar på lange perioder. Vejene
+   er hinandens modsætninger og valget er ejerens: bagudfylde fra `sessionStartedAt` hvor det
+   findes, gøre feltet lettere at udfylde, eller acceptere at rækken kun taler på 4 uger.
+   Samme form som wellness-kandidatfund 1 i posten ovenfor.
+4. **Kortets rækker har ingen `contentDescription`.** En værdi og dens etiket er to `Text`-noder,
+   så en skærmlæser vil læse `Trained` og `4.3/week` som to uafhængige udsagn. Det gjaldt også for
+   de tiles kortet erstatter, så det er ikke en regression — men et samlet kort er det sted hvor en
+   `mergeDescendants` ville betyde noget. `[UMÅLT]`: TalkBack er forbudt på ejerens telefon
+   (CLAUDE.md regel 30), så kravet kan kun efterprøves i UI-dumpet.
+
+### Opfølgning
+
+- **Ejer-review af fire poster** i `owner_decisions.md`, alle markeret
+  `[AUTO-BESLUTTET - Kræver ejer-review]`: `#OC-Q1` (dommens form), `#OC-Q2` (titlen, og hvad den
+  omgør), `#OC-Q3` (50 %-tærsklen), `#OC-Q4` (ordlyden). Køen var nede på tre 2026-08-17; den er nu
+  syv. Det er signalet filens egen oprydningspost beskriver — ikke at der er truffet for mange
+  beslutninger, men at gennemsynet skal ske.
+- **REVIEW anmodet:** kortet bør ses på enheden, når den er tilsluttet igen, og et efter-screenshot
+  bør lægges i `docs/analytics/screenshots/` af `ux-review`. OC-Q5 står stadig åben af samme grund.
+- **PR-kortet med til- og fravalg er IKKE bygget.** Handoffens afsnit "Ikke i denne runde" er
+  hverken påbegyndt eller rørt.

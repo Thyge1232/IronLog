@@ -932,3 +932,143 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
   tilstanden helt. **Robusthed, ikke en fejl ejeren ser i dag.**
 - **Konsekvens:** dokumentet der fodres til sprogmodellen kan ikke længere trykke et blok-skaleret
   tal under en overskrift der lover det uskalerede. Dækket af en test.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q2, kortet får titlen `Overall`)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Tvetydighed:** Ingen om selve titlen — ejeren har bedt om ét kort med titlen `Overall`. Posten
+  står her, fordi den **omgør to beslutninger truffet samme dag**, og en omgørelse der ikke er
+  skrevet ned, læses næste gang som en fejl der skal rettes tilbage.
+
+**Hvad der omgøres, præcist — to poster, begge fra 2026-08-17:**
+
+| Post | Hvad den afgjorde | Hvad der sker nu |
+| --- | --- | --- |
+| `#BW-01` | Blokkortet beholder sin ramme og forbliver **uden titel**. En titel ville hedde "Block" og gentage det fanen allerede siger — samme argument som da "Whole-Body Balance" blev til "Balance" | Kortet har nu titlen `Overall`. **BW-01's argument står stadig, og det er derfor titlen ikke hedder "Block":** `Overall` navngiver ikke blokken, den navngiver kortet, som nu også bærer frekvens, RPE og varighed |
+| `#PR-04, ordlyd og placering` (allerede omgjort én gang, af `#BTB-01`) | Dommen flytter til Whole Body **som sit eget kort øverst** | Kortet er ikke længere dommens eget. Dommen er første element **inde i** `Overall`, over en skillelinje |
+
+**Hvad der IKKE omgøres, og som ingen del af denne runde rører:**
+
+- **Ordlyden er tre ord** — `progressing` / `flat` / `down`. `#PR-04, kategorierne` er lukket
+  2026-08-17 med "behold tre ord".
+- **SLOWING tælles som "down"**, ikke som "flat".
+- **Nul-kategorier udelades:** `6 of 6 lifts progressing`, ikke `…, 0 flat, 0 down`.
+- **Nævneren er i ental ved ét løft:** `0 of 1 lift progressing`.
+- **Intet `Block:`-præfiks.**
+- `BlockOutcome.line` og `BlockOutcome.tally` er **urørte** i denne runde, og `BlockOutcomeTest`s
+  assertions ligeså — AC3, verificeret grøn. Det eneste der ændrede sig i filen er at `NBSP` gik
+  fra `private` til `internal`, så kortets rækker kan binde deres egne tal-og-kategori-par til
+  samme tegn frem for at definere et nyt.
+
+- **Konsekvens:** Whole Body åbner nu med ét kort frem for tre. Skal det rulles tilbage, er det
+  `OverallCard` delt i tre igen; de tre gamle composables (`BlockOutcomeCard`, `RpeAdherenceCard`,
+  `FrequencyCard`) er **slettet** og ligger i git-historikken frem for at blive stående som død
+  kode — se implementeringsloggen for søgningen bag sletningen.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q1, dommens form i et kort med titel)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Konflikt/Tvetydighed:** Ejerens egne ord: *"ved ikke lige hvordan dette kan formateres pænt"*.
+  Handoffen lod OC-Q1 stå åben. Ejeren bad om et forslag, ikke om at runden ventede.
+- **Autonom Beslutning:** Dommen står **først inde i kortet, i fuld bredde, uden egen etiket**,
+  adskilt fra rækkerne under den af en `HorizontalDivider` i `outlineVariant`. Typografien er
+  uændret fra BW-01: `bodyLarge` på `onSurface`.
+- **Fravalgte alternativer:**
+  - **Dommen som en mærket række** (`Block  |  4 of 6 lifts progressing …`). Fravalgt af to
+    grunde: dommen er en sætning og ikke et tal, og den navngiver allerede sin egen enhed
+    ("lifts") — en etiket ville genindføre præcis det ord `#BW-01` fjernede og `#PR-04`s
+    omgørelse tog præfikset for.
+  - **Uden skillelinje.** Fravalgt: uden den læses dommen som en underoverskrift til ordet
+    `Overall` — billedteksts-effekten `#BW-01` netop rettede, bare med korttitlen i rollen som
+    det der står over. Linjen er ét kald og er dermed det billigste sted at rulle valget tilbage.
+  - **Nederst, under rækkerne.** Fravalgt: handoffens rækkefølge er udtrykkelig og begrundet —
+    dommen er den eneste påstand der dækker hele blokken, resten er enkelttal.
+  - **Et større teksttrin end rækkernes værdier.** Fravalgt: `#BW-01` afviste allerede et
+    titel-trin, fordi linjen er fanens udsagn og ikke en overskrift for noget andet.
+- **Begrundelse:** Det er ikke et teknisk valg — det ændrer hvordan appens bredeste påstand
+  præsenteres — men det kan rulles tilbage for én linje kode, hvilket er hele grunden til at
+  markeringen findes.
+- **Konsekvens:** Læserækkefølgen på fanen er `Overall` → dommen → tre tal. Fotograferet i begge
+  temaer (`overall-card-light.png`, `overall-card-dark.png`) og ved `font_scale` 1,3
+  (`overall-card-large-font.png`) og **læst**, ikke kun optaget.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q3, dækningstærsklen for varighed)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Konflikt/Tvetydighed:** Handoffen skriver at tærsklens værdi er **ejerens**, ikke builderens,
+  og foreslår 50 %. Den lader desuden valget mellem "skjul rækken" og "vis rækken med sin dækning
+  i klar tekst" stå åbent.
+- **Autonom Beslutning:** **Begge, og de er ikke to svar på samme spørgsmål.**
+  `SessionDurationCalculator.COVERAGE_THRESHOLD_PERCENT = 50`; under den vises rækken **ikke**, og
+  når den vises, bærer den altid `average of N timed sessions`. Det andet er ikke et alternativ til
+  det første — OC-03's egen success metric kræver at rækken siger hvor mange sessioner den hviler
+  på, uanset hvor tærsklen ligger.
+- **Fravalgte alternativer:**
+  - **Kun at vise dækningen, uden tærskel.** Fravalgt: `average of 10 timed sessions` under et
+    1-års-vindue med 455 sessioner er stadig et periodetal sat i samme type som en måling, med en
+    fodnote der ikke ændrer hvad tallet påstår. Det er `tooShortToRate`s fejlform én række nede.
+  - **At genbruge `WellnessSignal.RELIABLE_THRESHOLD_PERCENT`**, som holder samme tal. Fravalgt, og
+    det er den eneste af beslutningerne her der kunne læses som et brud på husregel 6: de to svarer
+    på forskellige spørgsmål over forskellige populationer ("nok sessioner er timet" mod "nok
+    sessioner har et wellness-svar"), og en delt konstant ville binde dem, så en flytning af den
+    ene flyttede den anden usynligt. Begrundelsen står i KDoc'en på konstanten, så den ikke skal
+    genopdages.
+  - **En dækningstærskel udtrykt i ANTAL sessioner** frem for i andel. Fravalgt: et gulv på fx 5
+    ville tillade 5 af 455.
+- **Begrundelse:** 50 er **et skøn og ikke en måling**, og KDoc'en siger det ligeud — samme
+  forbehold `ELEVATED_THRESHOLD` bar indtil ejeren målte den. Det MÅLTE er hvad tallet gør ved
+  ejerens egne data: 10 af 18 de seneste fire uger (56 %) klarer den, 10 af 455 (2 %) gør ikke. Det
+  er samtidig præcis den fordeling der gør en tærskel nødvendig — rækken er ærlig ved 4 uger og
+  ville være en ekstrapolation ved 3 måneder og 1 år, og skærmen har en periodevælger.
+- **Konsekvens:** Varighedsrækken vil i praksis kun ses på `4 weeks` indtil udfyldningsgraden
+  stiger. Det er ikke en fejl at rette; det er feltets alder, og det ændrer sig af sig selv.
+  Tærsklen flyttes ved at ændre ét tal, og `SessionDurationCalculatorTest` pinner grænsen fra
+  begge sider.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q4, etiketternes ordlyd)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Konflikt/Tvetydighed:** OC-05 markerer alle strenge `[FORSLAG — ejerens ordlyd]` og siger de
+  skal godkendes, ikke bygges som givet.
+- **Autonom Beslutning:** Bygget som nedenfor. Alt er engelsk som resten af appen.
+
+| Række | Etiket | Værdi | Detaljelinjer |
+| --- | --- | --- | --- |
+| Frekvens | `Trained` | `4.3/week` | `18 sessions in 29 days`, og kun når de er forskellige: `on 17 training days` |
+| Frekvens, under 7 dage | `Trained` | `2 sessions` | `in 3 days` |
+| RPE | `RPE on target` | `62%` | `+0.4 RPE points vs plan` · `+4 percentage points vs previous 4 weeks` · `50 of 58 sets carried an RPE` |
+| Varighed | `Duration` | `59 min` | `average of 10 timed sessions` |
+
+- **Hvad der konkret blev skrevet ud:** `pp` → `percentage points`; `vs prev 4w` →
+  `vs previous 4 weeks`; `Avg vs plan` med sublabel `RPE points` → `+0.4 RPE points vs plan` i én
+  sætning; `no baseline` → `no previous 4 weeks to compare`.
+- **Bevarede ordret, fordi de er tidligere afgjorte tilstande og ikke ny ordlyd:**
+  `No sessions in this period`, `No sets logged in this period`,
+  `No RPE logged on this period's N sets`, `N of M sets carried an RPE`.
+- **Fravalgte alternativer:**
+  - **`Average session` frem for `Duration`.** Fravalgt: `Duration` er handoffens eget navn på
+    rækken, og `average` står allerede i detaljelinjen — etiketten ville sige det to gange.
+  - **At samle RPE-rækkens tre tal på én detaljelinje.** Fravalgt: den blev 66 tegn og brød ved
+    `font_scale` 1,3. Tre korte linjer, hver en hel kendsgerning, er den form AC4 kan holdes på.
+  - **At skrive `10 of 18 timed sessions` på varighedsrækken.** Fravalgt, og det er den vigtigste
+    af fravalgene: `18` står allerede i rækken ovenfor, så det ville genindføre OC-02's egen fejl —
+    samme tal to steder på ét kort — én række under det sted den lige blev fjernet.
+  - **`vs` skrevet ud til `versus` / `compared with`.** Fravalgt: OC-05's krav er at ingen
+    forkortelse skal kræve **forklaring**, og `vs` gør ikke. `compared with the previous 4 weeks`
+    koster ni tegn og bryder linjen ved forhøjet fontskala.
+- **Begrundelse:** Ændrer hvad appen SIGER, og er derfor ejerens — derfor markeringen. Ingen af
+  strengene ændrer hvad et tal BETYDER; alle fire tal er de samme værdier som før.
+- **Konsekvens:** `OverallCardTest` asserterer at `pp` og `prev 4w` ikke findes på kortet, så en
+  tilbagerulning til de korte former gør en test rød frem for at ske i stilhed.
