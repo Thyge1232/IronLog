@@ -27,8 +27,10 @@
 
 **Konsekvens:** bundbjælken bliver højere fra dag 14. Ikke målt på enheden.
 
-**Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` for de fire nederste. De fem i tabellen er
-ejerens egne.
+**Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` for de fire nederste. De fem i tabellen er
+ejerens egne. PR-06 blev skibet 2026-08-14 og har kørt uimodsagt siden; se oprydningsnoten
+nederst. Det ene forbehold der IKKE er ratificeret, er målingen: *"bundbjælken bliver højere fra
+dag 14. Ikke målt på enheden."* Den står stadig umålt.
 
 ### [2026-08-14, senere samme dag] Ejeren omgjorde "kun tekst" — der kom en knap
 
@@ -141,3 +143,45 @@ fyld bidrager 1,22:1 og kan ikke bære det.
 **Prisen:** kontrollen ser hårdere ud end før, og bodyweight-feltet lige under bruger stadig
 `outlineVariant`. De to har nu synligt forskellig kantvægt på samme ark. Enten skal feltet følge
 med, eller også skal kontrollen dæmpes til noget mellem 3:1 og 7:1 — begge dele er dine.
+
+---
+
+## [2026-08-17] - Oprydning i `[AUTO-BESLUTTET]`-køen
+
+**Konflikt/Tvetydighed:** Konventionen var "byggeren beslutter, ejeren kan omgøre billigt".
+Første halvdel virkede. Anden halvdel skete aldrig: **22 poster** stod som
+`Kræver ejer-review` på tværs af fire filer, den ældste fem dage gammel. En markering der aldrig
+behandles, er reelt en beslutning uden gennemsyn — og køen gjorde det umuligt at se, hvilke af
+dem der stadig betød noget.
+
+**Ejerens valg (2026-08-17):** luk de trivielle samlet, så kun de poster der stadig ændrer
+noget, kommer til gennemsyn. 15 lukket, 6 tilbage.
+
+**De to lukkegrunde, og forskellen mellem dem:**
+
+- **`ratificeret ved brug`** — kosmetiske valg der er skibet og har kørt uimodsagt i tre til fem
+  dage på ejerens egen telefon. Alpha-værdier, labelbredder, `"Vol"` → `"Tonnage"`, at ordet
+  "session" forsvandt fra én overskrift, en ujævn tilerække. Ejeren har set skærmene dagligt.
+  **Det er en ratifikation, ikke en forældelse:** vises et af dem at være forkert, genåbnes
+  posten frem for at der skrives en ny.
+- **`teknisk, ingen UX-konsekvens`** — poster hvis egen konsekvenslinje siger "ingen på UX".
+  De havde aldrig noget at gennemse; markeringen var for forsigtig fra starten.
+
+**Hvad der IKKE blev lukket, og hvorfor det er de rigtige seks:** hver af dem ændrer stadig hvad
+appen fortæller løfteren — `#A1`, `#PR-07`, `#PR-03`s gate, og `#PR-04`s kategorier, ordlyd og
+placering. Dertil `#L-SWP-01` om hvor `lastPerformanceLabel` endte.
+
+**Ét fund kom ud af selve triagen, og det er grunden til at den var værd at lave.**
+`#A1` begrundede 2026-08-12, at Form Gaps to niveauer må dele kulør, med at de allerede er
+skelnet **tre** steder — heraf "Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder".
+**FGC-01 fjernede den graf 2026-08-14.** Benet findes ikke længere, og ingen bemærkede det, heller
+ikke i FGC-01's egen handoff, som ellers gennemgik hvad der falder med grafen. A1's egen
+konsekvenslinje forudså tilfældet præcist — *"en løfter der kigger på tilen ALENE, uden grafen og
+uden stripen"* — og det er nu standardtilfældet frem for undtagelsen.
+
+Det er SWP-01's fejlform flyttet fra kode til begrundelser: **en beslutning truffet på en præmis,
+der siden holdt op med at være sand.** Værd at kigge efter, næste gang noget fjernes: hvilke
+beslutninger hvilede på det?
+
+**Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
+gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.
