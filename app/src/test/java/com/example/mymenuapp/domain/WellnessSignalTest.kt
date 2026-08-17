@@ -91,11 +91,12 @@ class WellnessSignalTest {
     }
 
     @Test
-    fun `three answered sessions are too few even when they are all there is`() {
-        // The gate that actually bites. The screen's query only ever hands over sessions that
-        // carry an answer, so the 50% share is always satisfied — without a floor, three bad
-        // evenings in an otherwise empty period would have been enough to move the verdict.
-        val thin = days(3).map { session(it, fatigue = 10f) }
+    fun `two answered sessions are too few even when they are all there is`() {
+        // The gate that actually bites, measured from below. The screen's query only ever hands
+        // over sessions that carry an answer, so the 50% share is always satisfied — without a
+        // floor, two bad evenings in an otherwise empty period would move the verdict on their own.
+        // The floor was four until the owner lowered it 2026-08-17; this pair is the boundary.
+        val thin = days(2).map { session(it, fatigue = 10f) }
 
         val result = WellnessSignal.compute(thin, today)
 
@@ -104,12 +105,12 @@ class WellnessSignalTest {
     }
 
     @Test
-    fun `four answered sessions clear the minimum`() {
-        val enough = days(4).map { session(it, fatigue = 10f) }
+    fun `three answered sessions clear the minimum`() {
+        val enough = days(3).map { session(it, fatigue = 10f) }
 
         val result = WellnessSignal.compute(enough, today)
 
-        assertEquals(4, WellnessSignal.MIN_ANSWERED_SESSIONS)
+        assertEquals(3, WellnessSignal.MIN_ANSWERED_SESSIONS)
         assertTrue(result.reliable)
         assertTrue(result.elevated)
     }
@@ -120,6 +121,9 @@ class WellnessSignalTest {
         val answered = { date: LocalDate -> session(date, fatigue = 9f) }
         val silent = { date: LocalDate -> session(date) }
 
+        // Since MIN_ANSWERED_SESSIONS dropped to 3 (owner, 2026-08-17) this test measures the
+        // share ALONE: `justUnder`'s three answers clear the floor and fail only on 3/8 < 50%.
+        // At a floor of four the two conditions coincided and this could not tell them apart.
         val half = dates.mapIndexed { i, d -> if (i < 4) answered(d) else silent(d) }
         val justUnder = dates.mapIndexed { i, d -> if (i < 3) answered(d) else silent(d) }
 

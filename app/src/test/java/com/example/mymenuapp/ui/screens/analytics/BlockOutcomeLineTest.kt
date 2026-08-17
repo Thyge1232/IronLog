@@ -1,17 +1,21 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockOutcomeTally
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,11 +28,12 @@ import org.robolectric.annotation.GraphicsMode
  *
  * The other two budgets on this screen (35 and 115) were measured on device captures, and both
  * were exceeded once before anyone looked. This one is measured here instead, because the phone is
- * off-limits: the line is rendered at the real Coach's Corner width and its height is compared to
- * a known single line.
+ * off-limits.
  *
- * **327dp** is that width, derived from the shipping layout: 393dp screen, minus ScreenPadding
- * (16dp x 2), minus IndustrialSectionCard's own 16dp x 2, minus its 1dp border on each side.
+ * BTB-01 moved the line to the Whole Body tab as its own card, so the width had to be taken again.
+ * It is now MEASURED rather than derived: the real [BlockOutcomeCard] is rendered with the list's
+ * own `ScreenPadding` at the qualifier's screen width, and the text's inset is read off the layout.
+ * That is what caught the hand-derived 327dp being 1.7dp short.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -38,60 +43,86 @@ class BlockOutcomeLineTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val cardContentWidth = 327.dp
-
     /** One character — the reference height of a single rendered line. */
     private val oneLine = "M"
 
     /** The longest string [BlockOutcome.line] can build: three two-digit counts. */
     private val worst = BlockOutcome.line(BlockOutcomeTally(progressing = 33, flat = 33, down = 33))!!
 
-    private fun heights(): Pair<Int, Int> {
+    /** The owner's example, and the string the golden shows. */
+    private val example = BlockOutcome.line(BlockOutcomeTally(progressing = 4, flat = 1, down = 1))!!
+
+    /**
+     * Two cards, stacked exactly as the tab stacks them: `fillMaxWidth` under `ScreenPadding`
+     * inside the pager's list. The first holds a single character, so its height is the reference
+     * a wrapped line is compared against.
+     */
+    private fun render(text: String) {
         compose.setContent {
             IronLogTheme {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    Column(Modifier.width(cardContentWidth)) {
-                        BlockOutcomeLine(oneLine)
-                        BlockOutcomeLine(worst)
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
+                        BlockOutcomeCard(
+                            text = oneLine,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                        )
+                        BlockOutcomeCard(
+                            text = text,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                        )
                     }
                 }
             }
         }
-        val single = compose.onNodeWithText(oneLine).fetchSemanticsNode().size.height
-        val longest = compose.onNodeWithText(worst).fetchSemanticsNode().size.height
-        return single to longest
     }
 
     @Test
-    fun `the longest block line wraps to at most two lines at the real card width`() {
-        val (single, longest) = heights()
-        val lines = if (single == 0) 0 else longest / single
+    fun `the line's width is 32dp of inset per side, not 33`() {
+        render(worst)
+
+        // The text starts where the card's content starts, and IndustrialSectionCard's padding is
+        // symmetric (start = end = 16dp), so twice the inset off the screen width is the content
+        // width. Nothing here is assumed about ScreenPadding, the card padding or the border — the
+        // inset they add up to is read back from the rendered layout.
+        val root = compose.onRoot().getBoundsInRoot()
+        val screen = root.right - root.left
+        val inset = compose.onNodeWithText(oneLine).getBoundsInRoot().left
+        val contentWidth = screen - inset * 2f
+
+        // PR-04 derived 327dp by hand and subtracted the card's 1dp border on each side. Measured,
+        // the inset is 32dp: `Surface`'s BorderStroke is drawn INSIDE its own bounds and insets
+        // nothing. The box is 1.7dp wider than the budget was set against, so 60 was conservative
+        // rather than wrong — which is the only reason this correction moves no other number.
+        //
+        // 392.7dp, not 393: the qualifier's width rounds to 1080px at 2.75x, and 1080 - 88 - 88 is
+        // the 904px this reads back.
+        assertEquals("inset measured ${inset.value}dp", 32f, inset.value, 0.2f)
+        assertEquals("content measured ${contentWidth.value}dp", 328.7f, contentWidth.value, 0.5f)
+    }
+
+    @Test
+    fun `the longest block line fits on one line at the real card width`() {
+        // Two lines were allowed while the string carried its `Block:` prefix. Without it the
+        // formatter's worst case is 44 characters and fits, which is the whole gain BTB-01 banked
+        // — so the assertion is tightened rather than left where the old slack put it.
+        render(worst)
+        val single = compose.onNodeWithText(oneLine).fetchSemanticsNode().size.height
+        val longest = compose.onNodeWithText(worst).fetchSemanticsNode().size.height
 
         assertTrue(
             "\"$worst\" (${worst.length} chars) rendered ${longest}px against a ${single}px line",
-            single > 0 && longest <= single * 2
+            single > 0 && longest == single
         )
-        assertTrue("measured $lines lines", lines <= 2)
     }
 
     @Test
     fun `the owner's example line renders on one line`() {
-        // "Block: 4 of 6 lifts progressing, 1 flat, 1 down" — the form the owner chose. If this
-        // ever needs two lines, the wording is what to revisit, not the budget.
-        val example = BlockOutcome.line(BlockOutcomeTally(progressing = 4, flat = 1, down = 1))!!
-        compose.setContent {
-            IronLogTheme {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    Column(Modifier.width(cardContentWidth)) {
-                        BlockOutcomeLine(oneLine)
-                        BlockOutcomeLine(example)
-                    }
-                }
-            }
-        }
-
+        // "4 of 6 lifts progressing, 1 flat, 1 down" — the form the owner chose. If this ever
+        // needs two lines, the wording is what to revisit, not the budget.
+        render(example)
         val single = compose.onNodeWithText(oneLine).fetchSemanticsNode().size.height
         val rendered = compose.onNodeWithText(example).fetchSemanticsNode().size.height
+
         assertTrue(
             "\"$example\" (${example.length} chars) rendered ${rendered}px against a ${single}px line",
             single > 0 && rendered == single

@@ -128,8 +128,8 @@ data class AnalyticsUiState(
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
     /**
      * PR-04. One statement about the whole block, or null — no active program, or no lift with a
-     * baseline, means no line at all. [readinessVerdict] beside it is about the SELECTED lift;
-     * the "Block:" prefix is what keeps the two from reading as one claim.
+     * baseline, means no line at all. [readinessVerdict] is about the SELECTED lift; since BTB-01
+     * the two sit on different tabs, which is what keeps them from reading as one claim.
      */
     val blockOutcome: String? = null,
     val errorMessage: String? = null,

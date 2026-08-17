@@ -1481,3 +1481,189 @@ her er samme familie — en fejl der lander på den forkerte test — men en and
 3. **Husreglerne blev rettet, ikke kun loggen.** Afsnit 2's "kendt fejl — den er IKKE din" pegede
    på netop de to tests og bad agenter gå videre ved rødt. Efterladt som den var, ville den lære
    den næste at ignorere en ægte regression. Nu står den som rettet, med et link hertil.
+
+---
+
+## [2026-08-17] - Implementering: `analytics` (#BTB-01)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-to-body.md`
+- **Status:** `VERIFIED`
+- **Severity:** Medium
+- **Problem:** Blokdommen er programbred og sad på Exercise-fanen, hvor alt er scoped til ét løft.
+  `Block:`-præfikset kompenserede for det. Dertil sænker ejeren `MIN_ANSWERED_SESSIONS` 4 → 3.
+- **Erstatter #PR-04's ordlyd og placering.** Den posts status er sat til
+  `[OMGJORT 2026-08-17 af #BTB-01]`; resten af den — nul-kategorier, ental på nævneren,
+  `bodySmall`/`onSurfaceVariant` — står ved magt og er implementeret uændret.
+
+### Tilvalgt løsning
+
+- `BlockOutcome.line` bygger strengen uden `Block: `. `tally` er ikke rørt (handoffens fælde 1).
+- Ny `internal fun BlockOutcomeCard` i `AnalyticsScreen.kt` — `AnalyticsCard` **uden titel**, med
+  `BlockOutcomeLine` som eneste indhold. Placeret som Whole Body-fanens første `item`, bag
+  `uiState.blockOutcome?.let`, så et fravær ikke efterlader et tomt kort.
+- Fjernet fra `CoachCornerCard`: `blockOutcome`-parameteren, kaldet på Exercise-fanen,
+  render-blokken og kommentaren om den tonede boks. Kortet kender ikke længere blokdommen.
+- `MIN_ANSWERED_SESSIONS = 3`, KDoc'en skrevet om til at sige at det er ejerens tal og ikke en
+  måling.
+
+### Kaldsvejen, skrevet ud (husregel 4)
+
+`AnalyticsViewModel.init` → `setupInsightsFlow()` → `combine(...).flatMapLatest { loadInsights }` →
+`blockOutcomeLine(programId, period, inDeload)` → `_uiState.blockOutcome` → `AnalyticsScreen`
+Body-branchen → `BlockOutcomeCard`. **Fanen gater intet:** `setupInsightsFlow` kører fra `init` på
+`viewModelScope`, og de to faner er sider i én `HorizontalPager` på ét `uiState`. Efterprøvet i
+kilden, ikke antaget — det er AC1's krav.
+
+### Budgettet, målt på ny (AC3)
+
+Handoffen bad om ikke at antage at Coach's Corners 327dp holder. Den gør den heller ikke, og
+**fejlen var ikke det nye kort — den var i selve de 327.**
+
+`BlockOutcomeLineTest` måler nu bredden af det rendrede layout frem for at udlede den: den rendrer
+det rigtige `BlockOutcomeCard` med listens egen `ScreenPadding` og læser tekstens venstre indryk.
+Ved symmetrisk padding er indholdsbredden `skærm − 2 × indryk`.
+
+| | Udledt (PR-04) | Målt (BTB-01) |
+|---|---|---|
+| Indryk pr. side | 33dp (16 + 16 + 1 ramme) | **32dp** |
+| Indholdsbredde | 327dp | **328,7dp** (904px af 1080) |
+
+`Surface`s `BorderStroke` tegnes **inde i** dens egne grænser og rykker ikke indholdet, så de to
+1dp-rammer var trukket fra uden at findes. Skærmen er desuden 392,7dp og ikke 393: kvalifikatoren
+runder til 1080px ved 2,75x.
+
+Kassen er altså 1,7dp **bredere** end budgettet blev sat mod, hvilket er den eneste grund til at
+korrektionen ikke flytter et eneste andet tal. `LINE_BUDGET` bliver stående på **60**.
+
+Gevinsten er målt et andet sted: uden præfikset er formatterens værste tilfælde — tre tocifrede
+tal — **44 tegn mod 51**, og det renderer nu på ÉN linje hvor to var tilladt. Assertionen er
+strammet fra `longest <= single * 2` til `longest == single`. De syv tegn er hovedrum, ikke plads.
+
+### Goldenen, og hvad der står på den (AC4)
+
+`BlockOutcomeCardScreenshotTest` → `block-outcome-card-light.png` / `-dark.png`.
+
+Goldenen viser **kortet OG `RpeAdherenceCard` under det**, på `background` med fanens egen
+`ScreenPadding` og 12dp mellemrum. Ét kort alene kan ikke besvare handoffens eget spørgsmål
+("læses den som noget andet end kortene under?"). Det kostede `RpeAdherenceCard` at gå fra
+`private` til `internal` — ét nøgleord, ingen adfærdsændring.
+
+`LocalInspectionMode` er **ikke** brugt. Den findes for Vicos asynkrone modelleverance (GO-01), og
+ingen af de to kort tegner et diagram. Tjekket, ikke kopieret som vane.
+
+Intet på kortene er en dato eller en klokke, så der er intet at pinne. Efterprøvet ved at køre
+`cleanTestDebugUnitTest verifyDesign` to gange: begge grønne, begge mod samme golden.
+
+**Hvad billedet viser — og det er ikke udelukkende godt:**
+
+- Linjen **skiller sig ud som objekt.** Kortet er ~44dp højt mod RPE-kortets ~125dp, uden titel og
+  uden tal, så det læses tydeligt som en anden slags ting end kortene under. Kortrammen alene gør
+  arbejdet; der er ingen tvivl om hvor det ene ender og det andet begynder.
+- Den læses **hverken som en dom eller som en overskrift — den læses som en billedtekst.** Den står
+  i `bodySmall`/`onSurfaceVariant`, altså i skærmens *mindste* teksttrin, øverst på fanen, over en
+  `titleMedium`-korttitel der er både større og tungere. Squint-testen taber den til "RPE
+  Adherence" under den, og helt til `62%` og `+4 pp`.
+- Det er hierarkiet vendt om: den bredeste påstand på skærmen er sat mindst. I Coach's Corner var
+  det rigtigt — den var med vilje dæmpet UNDER dommen den hørte til. Alene på toppen af en fane har
+  den ikke længere noget at være dæmpet under.
+- Det titelløse kort er den anden halvdel: hvert andet kort på fanen er "titel + indhold", og dette
+  er indhold alene. På et hurtigt blik kan det ligne et kort hvis titel ikke blev rendret.
+- Begge temaer opfører sig ens. I mørkt er afstanden til `62%` (ren hvid) større end i lyst, så
+  effekten er marginalt kraftigere der.
+
+**Ikke rettet, med vilje.** At hæve linjen til `bodyMedium`/`onSurface` eller give kortet en titel
+ændrer hvad appen fremhæver for løfteren — ejerens beslutning, ikke en teknisk. Handoffen siger
+desuden "flyt linjen, byg den ikke om", og de syv frigivne tegn må ikke bruges på ny tekst.
+Typografien er derfor båret uændret over fra PR-04. Se kandidatfund 1.
+
+### Fravalgte alternativer
+
+- **Kort med titel (`"Block"`).** Fravalgt: det er præcis det ord AC2 fjerner, sat tilbage ét trin
+  større. Havde løst hierarkiet og genindført problemet.
+- **`onSurface` frem for `onSurfaceVariant`.** Fravalgt af samme grund — det er ejerens valg.
+- **`BlockOutcomeLine` inlinet i kortet.** Fravalgt: `BlockOutcomeLineTest` bruger den til at måle
+  en kendt enkeltlinjes højde, og den måling er hele budgettets grundlag.
+- **Golden af kortet alene.** Fravalgt: kan ikke besvare AC4's eget spørgsmål.
+- **Stand-in-kort i testen frem for `RpeAdherenceCard`.** `IndustrialSectionCard` er allerede
+  `internal` og kunne have været brugt, men et opdigtet nabokort beviser kun noget om kortrammen.
+- **`LINE_BUDGET` sænket til 50.** Fravalgt: budgettet er bredden, ikke den aktuelle streng. At
+  spænde det om ordlyden ville gøre næste ordlydsændring til en testrettelse frem for en måling.
+
+### Assertions rettet (ikke slettet)
+
+- `BlockOutcomeTest` — fire strenge mistede `Block: `. Kommentaren på budgettesten siger nu 44 tegn.
+- `BlockOutcomeLineTest` — `the longest block line wraps to at most two lines` → `… fits on one
+  line`, med `==` frem for `<= 2×`. Ny test på den målte bredde (+1).
+- `WellnessSignalTest` — `three answered sessions are too few` → `two answered sessions are too
+  few` (`days(3)` → `days(2)`), og `four answered sessions clear the minimum` → `three …`
+  (`assertEquals(4, …)` → `3`). Grænsen måles fra begge sider som før, bare om det nye tal.
+  `minimumWindow` (`:33`) bygger sit fixture ud af konstanten og er **efterprøvet urørt** — den
+  følger automatisk med til tre, og de fem tests der bruger den måler skalaen, ikke gaten.
+- `the share gate passes at exactly half the sessions and fails just below` består uændret, men
+  betyder mere nu: `justUnder` (3 af 8) klarer gulvet og fejler på andelen ALENE. Ved gulv fire
+  fejlede den på begge og kunne ikke skelne dem. Kommentaren siger det.
+
+### Acceptkriterier adresseret
+
+AC1 (flyttet, kaldsvejen efterprøvet), AC2 (præfikset væk, i `line()` og ikke på kaldstedet),
+AC3 (bredden målt, ikke antaget), AC4 (golden i begge temaer, åbnet og beskrevet), AC5 (4 → 3,
+KDoc, tests fra begge sider), AC6 (tre poster lukket + gaten dokumenteret), AC7 (grønt).
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/BlockOutcome.kt`
+- `app/src/main/java/com/example/mymenuapp/domain/WellnessSignal.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt` (KDoc)
+- `app/src/test/java/com/example/mymenuapp/domain/BlockOutcomeTest.kt`
+- `app/src/test/java/com/example/mymenuapp/domain/WellnessSignalTest.kt`
+- `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/BlockOutcomeLineTest.kt`
+- `app/src/test/java/com/example/mymenuapp/screenshots/BlockOutcomeCardScreenshotTest.kt` (ny)
+- `app/src/test/screenshots/block-outcome-card-light.png`, `-dark.png` (nye)
+- `docs/baseline.md`, `docs/analytics/owner_decisions.md`, dette dokument
+
+### Verifikation
+
+- `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → BUILD SUCCESSFUL
+- `./gradlew printTestCount` → `tests=774 failures=0 errors=0 skipped=0 suites=54`, `results just now`
+- `./gradlew assembleDebug` → BUILD SUCCESSFUL
+- `./gradlew verifyDesign` → BUILD SUCCESSFUL
+- `./gradlew cleanTestDebugUnitTest verifyDesign` → BUILD SUCCESSFUL (kørsel 2, samme goldens)
+- `./gradlew designRules --rerun-tasks` → `3 rules, no violations`
+- Telefonen er ikke rørt. Ingen adb, intet `connectedAndroidTest`.
+
+### Evidens
+
+Egne goldens, åbnet og læst: `app/src/test/screenshots/block-outcome-card-light.png` og `-dark.png`.
+Ingen enheds-captures hentet eller brugt.
+
+**Handoffen sagde ikke om kortet skulle have en titel.** Hullet er lukket med AC2's eget argument
+(fanen siger scope) frem for med noget aflæst — men det ER et hul, og hierarkiet i kandidatfund 1
+er det der kommer ud af det.
+
+### Resterende risiko
+
+- **Kortet er ikke set på enheden.** En golden af en composable kaldt fra en test beviser ikke at
+  skærmen kan nås. Kaldsvejen er læst i kilden (ovenfor), ikke kørt.
+- **Hierarkiet.** Se kandidatfund 1. Synlig på goldenen, venter på ejeren.
+
+### Opfølgning
+
+REVIEW anmodes: et efter-screenshot af Whole Body-fanens top fra enheden, og ejerens svar på
+kandidatfund 1.
+
+### Kandidatfund — ikke bygget (husregel 5)
+
+1. **Linjen er sat mindst og står øverst.** `bodySmall`/`onSurfaceVariant` var rigtigt under en
+   dom; alene på toppen af en fane taber den squint-testen til korttitlen under sig. To knapper at
+   dreje på — teksttrin og korttitel — og begge ændrer hvad appen fremhæver. Ejerens.
+2. **`blockOutcome` genberegnes når den valgte øvelse skifter, uden at kunne ændre sig.**
+   `setupInsightsFlow` har `_selectedExercise` i sin `combine`, og `blockOutcomeLine` bruger kun
+   `programId` og `period`. Hvert øvelsesskift koster N × 3 forespørgsler (målt til 19 ms ved 20
+   løft i PR-04) for et resultat der er identisk. Nu hvor linjen ikke engang vises på den fane der
+   ejer øvelsesvalget, er koblingen kun en pris.
+3. **Coach's Corner har stadig ingen golden.** Kortet er skærmens tætteste, det har lige mistet en
+   linje, og intet billede vogter det.
+4. **327dp-fejlformen kan findes flere steder.** At trække en `BorderStroke` fra som var den
+   padding er let at gentage. `ReadinessAdvisor`s budgetter på 35 og 115 er målt på
+   enheds-captures og er derfor ikke ramt af netop denne — men de er heller ikke målt i en test.
