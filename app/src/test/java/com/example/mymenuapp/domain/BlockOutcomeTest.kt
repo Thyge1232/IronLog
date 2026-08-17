@@ -37,7 +37,7 @@ class BlockOutcomeTest {
         )
 
         // No ", 0 flat, 0 down" tail: with the denominator present, the zeros say nothing.
-        assertEquals("Block: 3 of 3 lifts progressing", result)
+        assertEquals("3 of 3 lifts progressing", result)
     }
 
     @Test
@@ -51,7 +51,7 @@ class BlockOutcomeTest {
             StagnationStatus.REGRESSING
         )
 
-        assertEquals("Block: 4 of 6 lifts progressing, 1 flat, 1 down", result)
+        assertEquals("4 of 6 lifts progressing, 1 flat, 1 down", result)
     }
 
     @Test
@@ -77,7 +77,7 @@ class BlockOutcomeTest {
             StagnationStatus.NO_DATA
         )
 
-        assertEquals("Block: 2 of 2 lifts progressing", result)
+        assertEquals("2 of 2 lifts progressing", result)
     }
 
     @Test
@@ -94,16 +94,18 @@ class BlockOutcomeTest {
 
     @Test
     fun `a single judged lift says lift, not lifts`() {
-        assertEquals("Block: 0 of 1 lift progressing, 1 down", line(StagnationStatus.REGRESSING))
+        assertEquals("0 of 1 lift progressing, 1 down", line(StagnationStatus.REGRESSING))
     }
 
     @Test
     fun `the longest line this can build stays inside the measured budget`() {
         // Same guard the two verdict strings carry (ReadinessAdvisorTest), against a budget
-        // measured the same way — see BlockOutcomeLineTest, which renders it.
+        // measured the same way — see BlockOutcomeLineTest, which renders it and measures the
+        // card's width rather than deriving it.
         //
         // Longest form: three two-digit counts. 99 lifts is well past anything a program holds;
-        // it is here because the formatter, not the program, is what this pins.
+        // it is here because the formatter, not the program, is what this pins. 44 characters
+        // since the `Block:` prefix went (BTB-01), against the same budget of 60.
         val worst = BlockOutcome.line(BlockOutcomeTally(progressing = 33, flat = 33, down = 33))!!
 
         assertTrue(
