@@ -80,6 +80,31 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 
 **Skriv altid hvilken skill du valgte, og hvilke du gik forbi.**
 
+### Hvilken skill til hvad
+
+| Opgaven er… | Skill | Ufravigeligt |
+| --- | --- | --- |
+| **Review af en skærm — UI, UX eller ordlyd** | **`ux-review`** | **Altid. Aldrig frihånds.** |
+| Implementere en navngiven handoff | `ui-builder` | Én handoff, ikke alle du finder |
+| QA på en implementeret runde | `ux-qa` | Kører EFTER builderen, skriver aldrig kode |
+| En påstand om kontrast, px, afstand, størrelse | `ui-measure` | Mål frem for at skønne |
+| Se appen køre, hente et screenshot | `run-ironlog` | Ikke til at afgøre en UI-påstand |
+| Hele appen som ét system | `training-product-review` | Skriver aldrig kode |
+
+**Bliver du bedt om at "reviewe", "kigge efter", "vurdere" eller "kritisere" en skærm, så er det
+`ux-review`. Læs den fra disk og følg dens procedure — også når opgaven lyder lille.**
+
+Grunden er målt: et review skrevet frihånds ud fra screenshots gav på post-session-skærmen ~13
+fund, hvoraf **3 overlevede kontakten med koden.** Skillen findes for at forhindre netop de ti.
+Den tvinger dig til at læse skærmens composable **før** du henter evidens — for tomme tilstande,
+fejltilstande og tærskelgrene findes ikke på skærmen foran dig, og *ingen mængde screenshots
+finder en gren du ikke vidste eksisterede.* Den kræver desuden kontrast målt på tokens frem for på
+et billede, begge temaer hver gang, og at ordlyd og skærmens helhed vurderes — ikke kun de enkelte
+komponenter.
+
+**"Review" betyder her UI **og** UX i én leverance.** Spørg aldrig om du "også" skal tage den
+anden halvdel.
+
 ## 9. Efterprøv præmissen, du fik udleveret
 
 En opgaveseddel er ikke evidens. 2026-08-17 listede en seddel seks åbne poster og to ubesvarede
