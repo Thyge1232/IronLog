@@ -60,22 +60,16 @@ SUCCESSFUL, mens `verifyRoborazziDebug` fejlede begge token-ark.
 
 `verifyDesign` = `designRules` + `verifyRoborazziDebug`.
 
-**Kendt fejl, 2026-08-17 — den er IKKE din.** `verifyRoborazziDebug` fejler i dag på
-`relative strength card light` og `relative strength card with a single session`. Kortet er
-uskadt: diff-billedet viser at hele diagrammet mangler, mens teksten står, og **kører man klassen
-alene, består alle tre**:
+**Den kendte rækkefølgefejl er rettet 2026-08-17 (GO-01), og `verifyDesign` er grøn.**
+`relative strength card light` / `... with a single session` fejlede, fordi Vico leverer sin model
+over `Dispatchers.Default` — en rigtig tråd, som hverken `waitForIdle` eller Roborazzi kan vente
+på — så capture'en kunne vinde kapløbet og fotografere kortet uden diagram. Screenshot-testen
+renderer nu under `LocalInspectionMode`, hvor Vico leverer synkront. Forløbet står i
+`docs/analytics/implementation_log.md` [2026-08-17].
 
-```
-./gradlew testDebugUnitTest --tests "*RelativeStrengthCardScreenshotTest*" \
-  -Proborazzi.test.verify=true --rerun-tasks
-```
-
-Det er altså en rækkefølgeafhængighed mellem testklasser — noget globalt (dispatcher, looper eller
-Vicos model producer) overlever fra en anden klasse. `designRules` er grøn.
-
-**Derfor er `verifyDesign` endnu ikke en hård port.** Fejler den på netop de to, så skriv det i
-loggen og gå videre. Fejler den på **noget andet**, er det dit. Rør ikke goldens for at få den
-grøn — en fornyet golden på en flaky test cementerer bare fejlen.
+**Fejler `verifyDesign` nu, er det dit.** Rør ikke goldens for at få den grøn — en fornyet golden
+cementerer bare fejlen. Om tasken skal være en hård port i CLAUDE.md's loop er stadig ejerens
+valg, ikke noget en runde afgør selv.
 
 ---
 
