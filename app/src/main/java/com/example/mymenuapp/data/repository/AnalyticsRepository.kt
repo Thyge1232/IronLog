@@ -767,6 +767,18 @@ class AnalyticsRepository @Inject constructor(
             .flowOn(ioDispatcher)
 
     /**
+     * Every completed session in a window, as its recorded length or null. Feeds
+     * [com.example.mymenuapp.domain.SessionDurationCalculator].
+     *
+     * The nulls are the point and must survive the mapping: they are the window's untimed
+     * sessions, and dropping them here would turn a mean over 10 of 18 into a mean over 10 of 10.
+     */
+    fun getSessionDurations(start: LocalDate, end: LocalDate): Flow<List<Long?>> =
+        analyticsDao.getSessionDurationsInRange(start, end)
+            .map { rows -> rows.map { it.durationMinutes } }
+            .flowOn(ioDispatcher)
+
+    /**
      * Every completed set in a window, paired with the RPE it was programmed at.
      *
      * The target is resolved HERE rather than being handed to the screen raw, because resolving

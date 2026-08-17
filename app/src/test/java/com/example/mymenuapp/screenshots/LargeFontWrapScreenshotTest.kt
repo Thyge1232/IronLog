@@ -10,14 +10,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockOutcomeTally
+import com.example.mymenuapp.domain.RpeAdherence
+import com.example.mymenuapp.domain.RpeAdherenceTrend
+import com.example.mymenuapp.domain.SessionDuration
+import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.screens.analytics.BlockOutcomeCard
+import com.example.mymenuapp.ui.screens.analytics.OverallCard
 import com.example.mymenuapp.ui.screens.analytics.ReadinessChannels
 import com.example.mymenuapp.ui.screens.analytics.ReadinessLegend
 import com.example.mymenuapp.ui.theme.ChartLine
@@ -60,8 +65,8 @@ import org.robolectric.annotation.GraphicsMode
  *
  * **Light theme only.** Where a line breaks is geometry, and geometry does not change with the
  * colour scheme; the paired dark goldens elsewhere in this package exist for contrast and tint
- * questions, which these two are not. The 1.0 baseline for the block card keeps both themes in
- * `BlockOutcomeCardScreenshotTest`.
+ * questions, which these two are not. The 1.0 baseline for the card keeps both themes in
+ * `OverallCardScreenshotTest`.
  *
  * The measurements are read off the real `TextLayoutResult` rather than off the PNG — where a line
  * actually broke, not where it looks like it broke.
@@ -84,14 +89,40 @@ class LargeFontWrapScreenshotTest {
 
     private val channels = ReadinessChannels(fatigue = true, stress = true, sleep = true)
 
-    /** The card as the tab builds it: `fillMaxWidth` inside the list's own `ScreenPadding`. */
-    private fun blockCard() {
+    private val frequency = TrainingFrequency(
+        sessionsPerWeek = 18 * 7f / 29f,
+        restDaysPerWeek = 11 * 7f / 29f,
+        sessions = 18,
+        trainingDays = 18,
+        restDays = 11,
+        daysElapsed = 29
+    )
+
+    private val adherence = RpeAdherenceTrend(
+        current = RpeAdherence(percent = 62, onTarget = 31, rated = 50, total = 58, avgDeviation = 0.4f),
+        previous = RpeAdherence(percent = 58, onTarget = 29, rated = 50, total = 55, avgDeviation = 0.6f)
+    )
+
+    private val duration = SessionDuration(averageMinutes = 59, timedSessions = 10, totalSessions = 18)
+
+    /**
+     * The card as the tab builds it: `fillMaxWidth` inside the list's own `ScreenPadding`.
+     *
+     * OC-01 folded the block card into [OverallCard], so the wrap is measured through the card
+     * that actually ships. The rows come with it rather than being left empty — AC4 is about every
+     * figure on the card, not only the verdict, and the detail lines are the longest strings on it.
+     */
+    private fun overallCard() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = ScreenPadding)) {
-                        BlockOutcomeCard(
-                            text = line,
+                        OverallCard(
+                            blockOutcome = line,
+                            frequency = frequency,
+                            rpe = adherence,
+                            duration = duration,
+                            periodWeeks = 4,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                         )
                     }
@@ -145,7 +176,7 @@ class LargeFontWrapScreenshotTest {
 
     @Test
     fun `no count is left behind by the block line's wrap`() {
-        blockCard()
+        overallCard()
         val lines = compose.onNodeWithText(line).renderedLines()
 
         // The clauses after the first are the count-category pairs: "1 flat", "6 down". Each has
@@ -167,10 +198,54 @@ class LargeFontWrapScreenshotTest {
         }
     }
 
+    /**
+     * AC4 for the rows, which is the half the block line's own test does not cover.
+     *
+     * Same rule and the same non-breaking space, applied to the detail lines: a figure and the word
+     * that says what it is may move to the next line together and may not be split. The pairs are
+     * asserted by looking for the bound string itself — a U+00A0 survives into the rendered text,
+     * so if a break ever fell inside one, the substring would be gone from every line.
+     */
     @Test
-    fun `block outcome card at font scale 1_3`() {
-        blockCard()
-        compose.onRoot().captureRoboImage("src/test/screenshots/block-outcome-card-large-font.png")
+    fun `no figure is left behind by an overall row's wrap`() {
+        overallCard()
+
+        val nbsp = BlockOutcome.NBSP
+        // Every count-and-category pair the card can print with this fixture. Written out rather
+        // than derived from the composable, so a change to the wording has to be made here too
+        // instead of silently redefining what the test guards.
+        val pairs = listOf(
+            "18${nbsp}sessions",
+            "29${nbsp}days",
+            "+0.4${nbsp}RPE",
+            "+4${nbsp}percentage",
+            "4${nbsp}weeks",
+            "58${nbsp}sets",
+            "10${nbsp}timed"
+        )
+
+        pairs.forEach { pair ->
+            val node = compose.onAllNodesWithText(pair, substring = true).fetchSemanticsNodes()
+            assertTrue("no rendered text contains \"$pair\"", node.isNotEmpty())
+        }
+
+        // And the pairs above are only bound if they actually rendered whole. Read the lines back
+        // off the layout of the row that holds the longest detail — the RPE comparison — and check
+        // the split fell between clauses rather than inside one.
+        val comparison = "+4${nbsp}percentage points vs previous 4${nbsp}weeks"
+        val lines = compose.onNodeWithText(comparison).renderedLines()
+        listOf("+4${nbsp}percentage", "4${nbsp}weeks").forEach { pair ->
+            assertTrue(
+                "\"$pair\" was split across the wrap. Rendered lines: $lines",
+                lines.any { it.contains(pair) }
+            )
+        }
+    }
+
+    @Test
+    fun `overall card at font scale 1_3`() {
+        overallCard()
+        compose.onRoot().captureRoboImage("src/test/screenshots/overall-card-large-font.png")
     }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockOutcomeTally
+import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import org.junit.Assert.assertEquals
@@ -31,9 +33,15 @@ import org.robolectric.annotation.GraphicsMode
  * off-limits.
  *
  * BTB-01 moved the line to the Whole Body tab as its own card, so the width had to be taken again.
- * It is now MEASURED rather than derived: the real [BlockOutcomeCard] is rendered with the list's
- * own `ScreenPadding` at the qualifier's screen width, and the text's inset is read off the layout.
+ * It is now MEASURED rather than derived: the real shipping card is rendered with the list's own
+ * `ScreenPadding` at the qualifier's screen width, and the text's inset is read off the layout.
  * That is what caught the hand-derived 327dp being 1.7dp short.
+ *
+ * OC-01 folded that card into [OverallCard], and the measurement is taken through the new one for
+ * the same reason it was retaken then — the budget is a property of the box the line renders in,
+ * not of a composable name. It is expected to come out unchanged: `IndustrialSectionCard`'s
+ * padding does not depend on whether it was given a title. Expected, and therefore asserted rather
+ * than assumed.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,20 +64,28 @@ class BlockOutcomeLineTest {
      * Two cards, stacked exactly as the tab stacks them: `fillMaxWidth` under `ScreenPadding`
      * inside the pager's list. The first holds a single character, so its height is the reference
      * a wrapped line is compared against.
+     *
+     * The rows below the verdict are left in their empty states. They sit under the line, so they
+     * cannot change the width it is measured in, and giving them data would make this test depend
+     * on figures it is not about.
      */
     private fun render(text: String) {
+        @Composable
+        fun card(line: String) = OverallCard(
+            blockOutcome = line,
+            frequency = null,
+            rpe = RpeAdherenceTrend(null, null),
+            duration = null,
+            periodWeeks = 4,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+        )
+
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column {
-                        BlockOutcomeCard(
-                            text = oneLine,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
-                        )
-                        BlockOutcomeCard(
-                            text = text,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
-                        )
+                        card(oneLine)
+                        card(text)
                     }
                 }
             }

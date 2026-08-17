@@ -263,6 +263,32 @@ AND pe.isDeleted = 0
     )
     fun getSessionsPerDayInRange(start: LocalDate, end: LocalDate): Flow<List<SessionsOnDay>>
 
+    /** One completed session's recorded length, null where it has none. */
+    data class SessionDurationRow(
+        val durationMinutes: Long?
+    )
+
+    /**
+     * Every completed session in a window, whether or not it was timed.
+     *
+     * One row per session rather than a `SUM`/`COUNT` pair, because the figure needs BOTH the mean
+     * and the share of sessions it rests on, and `SessionDurationCalculator` decides whether the
+     * second is large enough to print the first. Aggregating in SQL would put that threshold in a
+     * query where no unit test can reach it.
+     *
+     * A row wrapper rather than `Flow<List<Long?>>`: a single-column projection into a nullable
+     * primitive is exactly where Room's element nullability stops being expressed in the type.
+     */
+    @Query(
+        """
+    SELECT durationMinutes
+    FROM planned_workouts
+    WHERE scheduledDate BETWEEN :start AND :end
+      AND isCompleted = 1
+"""
+    )
+    fun getSessionDurationsInRange(start: LocalDate, end: LocalDate): Flow<List<SessionDurationRow>>
+
     /** One completed set, reduced to what an RPE-adherence figure needs. */
     data class RpeAdherenceRow(
         val scheduledDate: LocalDate,
