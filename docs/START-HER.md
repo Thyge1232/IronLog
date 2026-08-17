@@ -58,6 +58,11 @@ så spørg ejeren frem for at arbejde i `repo\`.
 
 ## 3. Regler du ikke kan gætte dig til
 
+**Hvem gør hvad, og med hvilken skill, står i `docs/arbejdsgang.md`.** Læs den før du
+planlægger — den er den eneste fil der ejer rollerne og rækkefølgen, og uden den udleder
+hver session dem forfra. Rækkefølgen er: denne fil → `CLAUDE.md` → `docs/handoff-husregler.md`
+→ `docs/arbejdsgang.md` → din skill.
+
 `CLAUDE.md` i roden af din worktree er autoritativ og skal læses. Den følger med
 checkouten, så den er der allerede. Fire ting derfra er værd at fremhæve, fordi de hver
 især har kostet noget rigtigt:
