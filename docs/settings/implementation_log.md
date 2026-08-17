@@ -107,3 +107,260 @@ gitignoreret og følger derfor ikke med en `git worktree add`. Løst ved at kopi
 Det er anden worktree i træk hvor det sker. Det hører hjemme i CLAUDE.md's regel 19c, som
 lister to omkostninger ved en ny worktree og ikke denne — men den fil er ejerens at ændre,
 og den ændring er ikke lavet her.
+
+---
+
+## Runde 2 — 2026-08-17 — PR-15 backup-integritet
+
+Spec: `handoffs/settings-handoff-backup-integrity.md` v1. **Kun den handoff er rørt; ingen andre
+handoffs i træet er behandlet som opgave.**
+
+Skill: `ui-builder`, **læst fra disk** (`.claude/skills/ui-builder/SKILL.md`) frem for kaldt, jf.
+husreglernes punkt 0. Fravalgt: `ux-review` (runden diagnosticerer ikke en skærm, den bygger en
+færdig spec), `ux-qa` (kører efter builderen, ikke som den), `ui-measure` (rundens måling er tid og
+bytes, ikke kontrast eller px), `run-ironlog` (ingen enhedskørsel — se nedenfor),
+`training-product-review` (skriver aldrig kode).
+
+`docs/settings/owner_decisions.md` er læst. **Ingen af dens poster rører backup:** de handler om
+`Duck music`-kontaktens trykflade (S3), tema-ikonet (S2) og to parkerede spørgsmål om About-kortet
+og `IronLogSettingRow`. Der findes ingen stående beslutning imod denne runde.
+
+### Præmissen efterprøvet før noget blev bygget
+
+Alle fire fund i handoffen er verificeret i kilden, ikke antaget:
+
+| Påstand | Efterprøvet |
+| --- | --- |
+| F1 `openOutputStream` uden mode | `BackupRepository.kt:42` — ja, ét argument |
+| F2 dato alene i filnavnet | `BackupScreen.kt:101` — ja, `LocalDate.now()` |
+| F3 stempling på ikke-kastet write | `BackupViewModel.kt:36`, inde i `onSuccess` — ja |
+| F4 `dbVersion` hardkodet 32, Room på 39 | `grep -rn "dbVersion" app/src --include=*.kt` → **ét hit**, `BackupPayload.kt:17`. `AppDatabase.kt` `version = 39` |
+
+`PR-15` er desuden fundet i sin kilde (`docs/product-review/2026-08-17-product-review.md:126`),
+prioritet Critical, med samme diagnose.
+
+---
+
+## [2026-08-17] - Implementering: `settings` (#BK-01)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Critical
+- **Problem:** Skrivningen afkorter ikke. En kortere eksport oven i en længere fil lader halen stå.
+- **Tilvalgt løsning:** `openOutputStream(uri, "wt")`.
+- **Fravalgte alternativer:** `openAssetFileDescriptor(uri, "wt")` med eksplicit `setLength(0)` —
+  flere trin, samme afhængighed af at provideren adlyder, og den løser stadig ikke det tilfælde
+  BK-02 dækker. Fravalgt.
+- **Acceptkriterier adresseret:** AC1.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt`
+- **Verifikation — AC1 har været RØD.** Testen blev skrevet og kørt **før** rettelsen, mod uændret
+  produktionskode:
+
+  ```
+  BackupExportIntegrityTest > a short export written over a long one leaves a file that parses FAILED
+      java.lang.AssertionError: file did not shrink — the old tail is still there: 65374 -> 65374
+  ```
+
+  Fikstureringen er ejerens fil i lille format: en lang eksport på 65.362 tegn, en kort på 464
+  ovenpå, og filen er stadig 65.374 bytes bagefter — knap 65 kB hale efter det nye dokument.
+  Efter rettelsen: grøn, filen krymper, og `decodeFromString` kommer igennem.
+
+  Fejlen kan kun reproduceres mod en fake med SAF's rigtige mode-semantik. En relaxed mockk-strøm
+  har ingen filtilstand og kan hverken bevare en hale eller fjerne den. `FakeSafFile` (i testfilen)
+  modellerer netop det ene: `"w"` overskriver på stedet og bevarer resten, `"t"` i moden nulstiller
+  først.
+- **Resterende risiko:** ingen kendt. Den ene tilbageværende — at provideren ignorerer `"wt"` — er
+  BK-02's, og er dækket nedenfor.
+
+## [2026-08-17] - Implementering: `settings` (#BK-02)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High — **og rundens vigtigste ID**, jf. handoffens egen formulering: BK-01 fjerner
+  den kendte årsag, BK-02 fanger den næste.
+- **Problem:** `lastBackupAt` blev stemplet fordi `write` ikke kastede. En fil kan skrives uden fejl
+  og alligevel være uigenkaldelig — det er præcis hvad der skete med 2026-08-13-filen.
+- **Tilvalgt løsning:** `BackupRepository.verifyWritten(uri, text)` kaldes efter skrivningen, inde i
+  `exportBackup`s `runCatching`. Den åbner filen igen, læser den, sammenligner længden med det
+  skrevne, og afkoder med **samme `Json`-instans og samme kald** som `importBackup` bruger. Fejler
+  noget af det, kastes `BackupVerificationException`, og `exportBackup` returnerer `failure`.
+  `BackupViewModel` skelner den fra enhver anden fejl og viser `BACKUP_NOT_VERIFIED`.
+  `setLastBackupAt` ligger i `onSuccess` og nås derfor ikke.
+- **Afvigelse fra handoffens bogstav, med begrundelse.** Action-tabellen sætter komponenten til
+  `BackupViewModel`. Verifikationen er lagt i repositoriet, fordi ViewModel'en hverken har
+  `ContentResolver` eller `Json`-instansen — at give den begge ville skabe en **anden** definition
+  af den samme afkodning, én fil fra den der findes. Det er husreglernes punkt 6 og CLAUDE.md's
+  regel 14. Måltilstanden er uændret opfyldt: `lastBackupAt` stemples først når filen er læst
+  tilbage og har parset.
+- **Hvordan jeg sikrer mig, at afkortningen faktisk skete** (handoffens eksplicitte krav):
+  **længden verificeres efter skrivning.** `readBack.length != written.length` kastes som sin egen
+  fejl, uafhængigt af afkodningen. Det er den check der navngiver afkortning direkte — en provider
+  der accepterede `"wt"` og skrev på stedet alligevel, efterlader en fil der er længere end det
+  skrevne. Dækket af testen `an export whose provider ignores the truncate mode is reported as
+  unverified`, som stubber præcis den provider. Afkodningen ville også fange det (den kræver EOF),
+  men den siger "Extra data" hvor længdecheck'et siger hvor mange tegn der er for meget.
+- **Fravalgte alternativer:**
+  1. **Kun længdecheck.** Billigere, men fanger ikke en fil der har den rigtige længde og alligevel
+     er ødelagt (afbrudt sync, tegnsætfejl). Dækket af testen `an export that reads back as
+     something other than the payload is reported as unverified`.
+  2. **`Json.parseToJsonElement` frem for typet afkodning** — handoffens eget forslag til en
+     billigere variant. **Målt og fravalgt: den er ikke billigere.** Se BK-Q2 nedenfor.
+  3. **`decodeFromStream`** (eksperimentel) — sparer en streng, men er ikke det kald `importBackup`
+     laver, og pointen med verifikationen er at den fejler præcis hvor en gendannelse ville fejle.
+- **Acceptkriterier adresseret:** AC2, AC3.
+- **Filer ændret:**
+  `app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt`,
+  `app/src/main/java/com/example/mymenuapp/data/backup/BackupViewModel.kt`
+- **Rækkevidde — hvem NÅR den nye besked.** Ikke bare hvor den står:
+  `BackupRepository.kt:79` kaster → `exportBackup`s `runCatching` → `Result.failure` →
+  `BackupViewModel.kt:49` sætter `BACKUP_NOT_VERIFIED` på `uiState.message` →
+  `BackupScreen.kt` `LaunchedEffect(uiState.message)` → `snackbarHostState.showSnackbar(..., Long)`
+  → `SnackbarHost` i `Scaffold`. Skærmen nås: `TrainingProgramNavHost.kt:123` rendrer `BackupScreen`
+  på `Screen.Backup`, og ruten **sættes** af `onNavigateToBackup` (`:57` og `:128`), som
+  `SettingsScreen.kt:174` binder til rækken `Backup & Restore`. Eksporten startes af
+  `backupLauncher`-callbacket, `BackupScreen.kt:63` → `viewModel.onBackupUri(it)`.
+  `grep -rn "exportBackup" app/src --include=*.kt` viser **én** produktionskalder
+  (`BackupViewModel.kt:39`) — ingen anden vej ind, og ingen automatisk backup der kunne omgå
+  verifikationen.
+- **Resterende risiko:** verifikationen læser gennem den samme `ContentResolver` som skrev. En
+  provider med sit eget skrive-cache kunne i teorien servere det skrevne fra hukommelsen frem for
+  fra disk. Ikke efterprøvet — det ville kræve enheden, og runden er unit-only af sikkerhedshensyn.
+
+## [2026-08-17] - Implementering: `settings` (#BK-03)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** `ironlog-backup-${LocalDate.now()}.json` foreslår samme navn hele dagen.
+- **Tilvalgt løsning:** `backupFileName(LocalDateTime)` i `BackupScreen.kt`, format
+  `ironlog-backup-yyyy-MM-dd-HHmmss.json`.
+- **Fravalgte alternativer:** `HHmm` uden sekunder — to eksporter i samme minut er sjældne, men de
+  er præcis dem der sker når den første fejlede og brugeren prøver igen, altså netop det tilfælde
+  BK-03 findes for. Et løbenummer (`-2`) fravalgt: det kræver at appen kender mappens indhold,
+  hvilket den ikke gør.
+- **Evnen til at vælge en eksisterende fil er urørt** (handoffens krav) — `CreateDocument`-kontrakten
+  er uændret, kun det foreslåede navn er skiftet.
+- **Acceptkriterier adresseret:** AC4.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/data/backup/BackupScreen.kt`
+- **Verifikation:** `BackupFileNameTest` (2). Formatteren tager `Locale.US` eksplicit, jf. CLAUDE.md
+  regel 28. **Det er dog IKKE dækket af en test, og det siges her frem for at blive glattet ud:**
+  `BACKUP_FILE_STAMP` er en top-level `val`, initialiseret ved klasseindlæsning, så en test der
+  sætter `Locale.setDefault("da-DK")` i sin krop ville være grøn uanset om `Locale.US` stod der.
+  En test der ikke kan fejle, beviser intet — den er derfor ikke skrevet.
+- **Resterende risiko:** ingen. Navnet er et forslag i systemets filvælger; brugeren kan stadig
+  skrive hvad som helst.
+
+## [2026-08-17] - Implementering: `settings` (#BK-04)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** `dbVersion` har stået på literalen 32 siden v32. Room står på 39.
+- **Tilvalgt løsning:** `dbVersion = db.openHelper.readableDatabase.version` i `exportBackup`.
+- **Fravalgte alternativer:** en delt `const val DB_VERSION = 39` brugt både i `@Database(version=)`
+  og i payloaden. Ét sted at rette, men den siger hvad koden **mener** databasen er; handoffen beder
+  om den faktiske. `readableDatabase.version` læser `PRAGMA user_version` fra den fil der er åben.
+- **Defaultværdien er IKKE ændret** (handoffens krav): `BackupPayload.dbVersion` står stadig på 32,
+  fordi det er sandt for de filer der mangler feltet.
+- **Feltet har fortsat ingen læser, og runden har ikke givet det en** — det er BK-Q3 og ejerens.
+- **Acceptkriterier adresseret:** AC5, AC6.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt`
+- **Resterende risiko:** `readableDatabase` åbner databasen hvis den ikke allerede er åben. Kaldet
+  ligger på `ioDispatcher` og følger samme mønster som `restore`s eksisterende
+  `writableDatabase`-brug.
+
+## [2026-08-17] - BK-Q2: prisen for verifikationen, MÅLT
+
+Handoffen krævede et tal. Målt på en midlertidig benchmark i `test`-kildesættet, kørt to gange, og
+**slettet igen bagefter** — en timing-assertion i suiten ville være flaky på en delt maskine og
+bevogte ingenting. Metoden: en `BackupPayload` bygget i ejerens proportioner fra handoffens F1-tabel
+(7.801 sæt, 463 workouts, 3.704 planned exercises, 152 øvelser, 11 muskelmål), som koder til
+**6.431.633 bytes** — 3 % fra ejerens rigtige 6.234.998. Tre opvarmningsrunder, derefter fem
+målinger af hver.
+
+| | ms (5 kørsler) |
+| --- | --- |
+| `encodeToString` — betales allerede i dag | 25, 22, 25, 20, 22 |
+| **read-back + `decodeFromString` — det BK-02 lægger til** | **35, 33, 32, 41, 40** |
+| `parseToJsonElement` — handoffens "billigere variant" | 39, 37, 37, 34, 27 |
+
+| | MB |
+| --- | --- |
+| Heap-delta, én `decodeFromString` | 17 |
+| Heap-delta, én `parseToJsonElement` | 33 |
+
+**Valget: den fulde typede afkodning beholdes.** Den foreslåede billigere variant er målt til at
+være **lidt langsommere og dobbelt så dyr i hukommelse** — `JsonObject`/`JsonArray` bygger en
+generisk træstruktur af maps og bokse, hvor serializeren streamer direkte ind i data-klasser. Der
+findes altså ikke en billigere variant her, og den "dyre" er samtidig den eneste der fejler præcis
+hvor en gendannelse ville fejle.
+
+~33 ms lagt til en eksport der i forvejen læser 7.801 rækker ud af SQLite, koder 6,4 MB og skriver
+dem gennem SAF. Brugeren ser en `Working`-indikator imens.
+
+**Forbeholdet, sagt højt:** dette er en desktop-JVM med JIT varmet op, ikke ART på ejerens telefon.
+Faktoren derimellem er `[UMÅLT]` og forbliver det i denne runde — at måle den kræver instrumentering
+på enheden, som er forbudt. **Forholdet mellem tallene er derimod det, valget hviler på**, og det er
+ikke platformafhængigt på nogen måde jeg kan se: `parseToJsonElement` laver strengt mere arbejde.
+
+## [2026-08-17] - Verifikation, hele runden
+
+```
+./gradlew cleanTestDebugUnitTest testDebugUnitTest   BUILD SUCCESSFUL
+./gradlew assembleDebug                              BUILD SUCCESSFUL
+./gradlew verifyDesign                               BUILD SUCCESSFUL
+./gradlew printTestCount   tests=849 failures=0 errors=0 skipped=0 suites=64, results just now
+```
+
+**`verifyDesign` er kørt, selv om runden næppe krævede den.** BK-02's fejlbesked ændrer ingen
+skærmtilstand — den går gennem `uiState.message`, den samme kanal `Backup complete` og
+`Restore failed` allerede bruger, og rendres af den `SnackbarHost` der stod der i forvejen. Den
+eneste UI-fil runden rører (`BackupScreen.kt`) ændrer kun det navn der sendes til systemets
+filvælger. Tasken blev kørt alligevel, fordi den er billig, og fordi påstanden "ingen pixels flyttede
+sig" er værd at have målt frem for hævdet. `verifyRoborazziDebug` er grøn, inkl.
+`BackupAgeLineScreenshotTest`, og `git status app/src/test/screenshots/` er tom — **nul goldens
+rørt**.
+
+**Testtal: +13.** Målt ved at flytte de tre nye testfiler ud af træet og køre suiten tvunget
+(`836 / 61 suites`), derefter med dem inde (`849 / 64 suites`) — ikke ved at trække fra.
+`docs/baseline.md` har fået rækken med `+13` og det absolutte felt som `—`.
+
+**Ingen enhedskørsel.** Runden rører backup og restore, og enhver instrumentering i det område er
+forbudt efter 2026-08-12. `importBackup` er ikke kørt mod nogen database, hverken rigtig eller
+in-memory: **restore-stien er slet ikke ændret** i denne runde, og de eksisterende
+`BackupRepositoryTest`-tests af den kører mod mockede DAO'er som før. Ejerens filer i
+`C:\Users\thyge\Downloads` er ikke læst, flyttet eller rørt.
+
+### Én eksisterende test rettet, ingen slettet
+
+`BackupRepositoryTest.export fails cleanly when the output stream cannot be opened` stubbede
+`openOutputStream(any())`. BK-01 flytter kaldet til to-argument-overloadet, som stubben ikke
+matcher — testen ville derfor være blevet grøn på en relaxed mock i stedet for på den gren den
+hedder efter. **Stubben er rettet til overloadet; assertionen er uændret.**
+
+### Kandidatfund — IKKE bygget, jf. husregel 5
+
+1. **`BackupViewModel`s beskeder er strenge i koden, ikke string resources.** Gælder alle fire
+   (`Backup complete`, `Restore complete — restart recommended`, og de to fejl). Jeg fulgte filens
+   eksisterende mønster frem for at flytte én af fire ud. `BACKUP_NOT_VERIFIED` er dog hejst til en
+   `internal const`, så testen kan referere den frem for at gentage ordlyden.
+2. **`importBackup` verificerer ikke noget før den sletter.** `restore` rydder samtlige tabeller
+   inde i transaktionen; afkodningen sker før, så en ulæselig fil når aldrig dertil. Men en fil der
+   afkoder til en **tom** payload rydder databasen og indsætter ingenting. Ikke i denne rundes
+   scope, og det er en beslutning om adfærd, ikke en fejlrettelse.
+3. **`formatVersion` har samme form som `dbVersion` havde:** literal `1`, ingen læser
+   (`grep -rn "formatVersion" app/src --include=*.kt` → **ét hit**, `BackupPayload.kt:15`). Den er
+   ikke forkert i dag, i modsætning til `dbVersion`, så den er ladt urørt.
+4. **Der findes fortsat ingen `SettingsViewModelTest`.** Hullet stod allerede i runde 1's log.
+
+**Gemt i:**
+- `app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt`
+- `app/src/main/java/com/example/mymenuapp/data/backup/BackupViewModel.kt`
+- `app/src/main/java/com/example/mymenuapp/data/backup/BackupScreen.kt`
+- `app/src/test/java/com/example/mymenuapp/data/repository/BackupExportIntegrityTest.kt`
+- `app/src/test/java/com/example/mymenuapp/data/repository/BackupRepositoryTest.kt`
+- `app/src/test/java/com/example/mymenuapp/ui/screens/backup/BackupViewModelTest.kt`
+- `app/src/test/java/com/example/mymenuapp/ui/screens/backup/BackupFileNameTest.kt`
+- `docs/baseline.md`
+- `docs/settings/implementation_log.md`
+- `docs/settings/owner_decisions.md`
