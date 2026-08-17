@@ -915,8 +915,10 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - AI-eksportens "before block scaling"-overskrift: default frem for skaleret
 
 - **Handoff-fil:** ingen; ejerinstruks via koordinatoren (opgave 2a).
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — valget af **hvilket** tal der er det
-  ærlige uskalerede for en muskel uden gemt række er mit, ikke ejerens.
+- **Status:** `[LUKKET 2026-08-17 — delegeret]` — valget af **hvilket** tal der er det
+  aerlige uskalerede for en muskel uden gemt raekke var mit, ikke ejerens.
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  `getDefaultTarget(muskel)` er det rigtige tal. Overskriften lover *before block scaling*, og `computeEffectiveTarget` starter selv fra netop den vaerdi — dokumentet oplyser dermed praecis det tal, skaleringen blev anvendt paa. Alternativet, nul eller en udeladelse, ville have gjort en manglende raekke til en paastand om at musklen ingen maal har.
 - **Tvetydighed:** `AiReportEngine`s target-map faldt fra `baselineTargets` (kun gemte rækker) til
   `muscleTargets` (blok-skaleret over alle elleve) og trykte resultatet under en overskrift der
   lover *"before block scaling"*. Instruksen sagde "ret gennemfaldet", ikke hvad der skulle stå i
@@ -938,7 +940,8 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q2, kortet får titlen `Overall`)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — omgoerelsen var ejerens egen instruks]`
+  Denne post er ikke et valg builderen traf. Ejeren bad udtrykkeligt om at de tre kort blev slaaet sammen og fik en overskrift — *"Skal vaere en overskrift 'Overall' eller saadan noget"*. At det omgoer `#BW-01`s "ramme, ingen titel" og `#PR-04`s "eget kort oeverst" er en **foelge** af instruksen, ikke en afvigelse fra den. De to omgjorte poster boer laeses med denne ved siden af.
 - **Tvetydighed:** Ingen om selve titlen — ejeren har bedt om ét kort med titlen `Overall`. Posten
   står her, fordi den **omgør to beslutninger truffet samme dag**, og en omgørelse der ikke er
   skrevet ned, læses næste gang som en fejl der skal rettes tilbage.
@@ -973,7 +976,9 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q1, dommens form i et kort med titel)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  Formen staar. Efterproevet paa goldenen `overall-card-light.png`: dommen laeser som en dom og ikke som en undertitel til `Overall`, hvilket var hele risikoen. Skillelinjen baerer det, og den er eet kald — billigste tilbagerulningspunkt, praecis som posten selv skriver.
 - **Konflikt/Tvetydighed:** Ejerens egne ord: *"ved ikke lige hvordan dette kan formateres pænt"*.
   Handoffen lod OC-Q1 stå åben. Ejeren bad om et forslag, ikke om at runden ventede.
 - **Autonom Beslutning:** Dommen står **først inde i kortet, i fuld bredde, uden egen etiket**,
@@ -1003,7 +1008,9 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q3, dækningstærsklen for varighed)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  50 % staar, og som **egen** konstant. At den ikke deles med `WellnessSignal.RELIABLE_THRESHOLD_PERCENT` er det rigtige kald: samme tal, forskellige populationer, og en delt konstant ville flytte begge usynligt. KDoc'en kalder tallet et gaet og maaler i stedet dets virkning — 56 % ved 4 uger klarer den, 2 % over hele historikken goer ikke. Det er den aerlige form.
 - **Konflikt/Tvetydighed:** Handoffen skriver at tærsklens værdi er **ejerens**, ikke builderens,
   og foreslår 50 %. Den lader desuden valget mellem "skjul rækken" og "vis rækken med sin dækning
   i klar tekst" stå åbent.
@@ -1039,7 +1046,9 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q4, etiketternes ordlyd)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  Ordlyden staar. `pp` → `percentage points` og `vs prev 4w` → `vs previous 4 weeks` fjerner forkortelser, der kun fandtes fordi en KPI-flise var smal — en raekke har ikke det problem, og det var hele begrundelsen for formskiftet. At `vs` blev beholdt er rigtigt: kravet var at ingen forkortelse skal kraeve **forklaring**, og `vs` goer ikke.
 - **Konflikt/Tvetydighed:** OC-05 markerer alle strenge `[FORSLAG — ejerens ordlyd]` og siger de
   skal godkendes, ikke bygges som givet.
 - **Autonom Beslutning:** Bygget som nedenfor. Alt er engelsk som resten af appen.
