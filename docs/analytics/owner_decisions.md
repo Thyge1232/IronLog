@@ -876,3 +876,59 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
   kontrast end `onSurfaceVariant`, så de målte 10,31:1 lyst / 6,86:1 mørkt kan kun være forbedret.
 - **Konsekvens:** linjen er nu det første man læser på fanen. Skal den dæmpes igen, er det to
   tokens i `BlockOutcomeLine`.
+
+---
+
+## [2026-08-17] - PR-13: `ELEVATED_THRESHOLD` bliver 6,5 — nu som beslutning, ikke som pladsholder
+
+- **Handoff-fil:** ingen; ejerinstruks via koordinatoren.
+- **Status:** `[LUKKET 2026-08-17 — ejerens tal]`. Dette er **ikke** `[AUTO-BESLUTTET]`: ejeren har
+  truffet valget, og runden skriver det ned.
+- **Tidligere tilstand:** `WellnessSignal.ELEVATED_THRESHOLD = 6.5f` bar siden 2026-08-14 (owner D2)
+  forbeholdet *"A GUESS, not a measurement … Do not read it back later as a finding."*
+- **Ejerens beslutning:** tallet **bliver 6,5**, uændret. Målingen er foretaget og skrevet ind i
+  KDoc'en, så forbeholdet kan udgå og den næste ikke måler forfra.
+- **Målingen (ejerens, ikke genberegnet her):** `ironlog-backup-2026-08-13-REPARERET.json`, 453
+  gennemførte sessioner, beregnet som `WellnessSignal.compute`. **68 pålidelige 8-vinduer.**
+  min 4,77 · median 5,25 · middel 5,32 · max 6,04 · p75 5,70 · p90 5,92 · p95 6,00.
+  Ved 6,5 fyrer **0 af 68**.
+- **Fravalgt: p95 (6,00).** To grunde, begge skrevet ind i koden så de ikke skal genopdages. (1) En
+  tærskel fittet til ejerens egen fordeling måler "værre end du plejer" frem for belastning, og
+  ville per konstruktion fyre ~5 % af tiden for altid. (2) Udsnittet er skævt: kun 72 af 453
+  sessioner bærer et wellness-svar, og man udfylder skemaet når noget føles bemærkelsesværdigt.
+- **Hvorfor nul fyringer ikke er et argument for at sænke:** ved session-RPE nær 8 kræver 6,5 at
+  `stress + (6 − søvn) ≥ 5,75`, altså stress 3 OG søvn 3 samtidig, vedvarende over otte sessioner.
+  Ejerens vindues-maksima er ca. 2,5 og 3,5 og falder ikke sammen; værste vindue nåede 6,04.
+  **Tilstanden er ikke indtruffet — det er ikke det samme som at grænsen er sat for højt.**
+- **Efterprøvet af runden, ikke overtaget:** udledningen er kontrolleret mod `WellnessSignal.kt:70-77`
+  og `ReadinessTrend.kt:53,56` og holder. Forudsætningen viste sig stærkere end formuleret: skemaet
+  tilbyder kun session-RPE 6–10 (`WorkoutSessionComponents.kt:236-237`), så kanalen har et
+  UI-håndhævet gulv på 6. Til gengæld har udledningen ét hul, som nu står i KDoc'en: den forudsætter
+  at alle tre kanaler er besvaret, og et vindue besvaret på RPE alene kunne klare 6,5 uden at sige
+  noget om søvn eller stress.
+- **Konsekvens:** `elevated` kan fortsat blokere `fatigueContradicted` i `ReadinessAdvisor`, og
+  gør det stadig aldrig på ejerens historik. Skal det ændres, er det udfyldningsgraden der skal
+  ændres — se kandidatfund 1 i `implementation_log.md` — ikke tærsklen.
+
+---
+
+## [2026-08-17] - AI-eksportens "before block scaling"-overskrift: default frem for skaleret
+
+- **Handoff-fil:** ingen; ejerinstruks via koordinatoren (opgave 2a).
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — valget af **hvilket** tal der er det
+  ærlige uskalerede for en muskel uden gemt række er mit, ikke ejerens.
+- **Tvetydighed:** `AiReportEngine`s target-map faldt fra `baselineTargets` (kun gemte rækker) til
+  `muscleTargets` (blok-skaleret over alle elleve) og trykte resultatet under en overskrift der
+  lover *"before block scaling"*. Instruksen sagde "ret gennemfaldet", ikke hvad der skulle stå i
+  stedet.
+- **Valgt:** `getDefaultTarget(muskel)` — den samme `base` som `computeEffectiveTarget` selv
+  starter fra. Overskriften oplyser dermed nøjagtig det tal skaleringen blev anvendt på.
+- **Fravalgt: `?: 0` og filtrering.** Ville skjule alle elleve muskler på en frisk installation,
+  mens ugelinjerne stadig målte mod noget.
+- **Fravalgt: en betinget overskrift** ("baseline hvor gemt, ellers default"). Flytter
+  tvetydigheden fra tallet til prosaen, hvilket er den modsatte vej af opgave 2b.
+- **Omfang, med vilje ikke overdrevet:** på ejerens data fyrer grenen aldrig — alle elleve
+  muskelgrupper har en gemt række, talt i eksporten 2026-08-17 — og `agents/seed-targets` fjerner
+  tilstanden helt. **Robusthed, ikke en fejl ejeren ser i dag.**
+- **Konsekvens:** dokumentet der fodres til sprogmodellen kan ikke længere trykke et blok-skaleret
+  tal under en overskrift der lover det uskalerede. Dækket af en test.

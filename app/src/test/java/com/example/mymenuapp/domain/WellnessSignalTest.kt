@@ -75,6 +75,44 @@ class WellnessSignalTest {
         )
     }
 
+    /**
+     * The measurement behind the threshold, pinned so it cannot be lost to a later tweak.
+     * Owner's export, 453 completed sessions, 68 reliable 8-windows: max window mean 6.04,
+     * p95 6.00, and 0 of 68 fire at 6.5 (owner decision 2026-08-17 — the number stays).
+     */
+    @Test
+    fun `6_5 stays, and the worst window this lifter has recorded sits under it`() {
+        assertEquals(6.5f, WellnessSignal.ELEVATED_THRESHOLD, 0f)
+
+        // Identical sessions, so the window mean IS the per-session value — the same trick
+        // `minimumWindow` documents. 6.04 is the measured maximum; 6.00 is the measured p95.
+        assertFalse(WellnessSignal.compute(minimumWindow { session(it, fatigue = 6.04f) }, today).elevated)
+        assertFalse(WellnessSignal.compute(minimumWindow { session(it, fatigue = 6.00f) }, today).elevated)
+        // And the line itself has not moved down to meet them.
+        assertTrue(WellnessSignal.compute(minimumWindow { session(it, fatigue = 6.5f) }, today).elevated)
+    }
+
+    @Test
+    fun `at session RPE 8 the threshold asks stress and sleep debt to reach 5_75 together`() {
+        // Why the threshold has never fired, in the lifter's own units. The survey sheet only
+        // offers session RPE 6..10 (SESSION_RPE_WHOLE in WorkoutSessionComponents.kt) and the
+        // programme holds it near 8, so (8 + stress*2 + (6-sleep)*2)/3 >= 6.5 reduces to
+        // stress + (6 - sleep) >= 5.75 — a state, not a rarity.
+
+        // stress 3, sleep 3 -> 3 + 3 = 6 >= 5.75. Mean (6 + 6 + 8)/3 = 6.67.
+        assertTrue(
+            WellnessSignal.compute(
+                minimumWindow { session(it, sleep = 3, stress = 3, fatigue = 8f) }, today
+            ).elevated
+        )
+        // stress 3, sleep 4 -> 3 + 2 = 5 < 5.75. Mean (4 + 6 + 8)/3 = 6.00 — just under.
+        assertFalse(
+            WellnessSignal.compute(
+                minimumWindow { session(it, sleep = 4, stress = 3, fatigue = 8f) }, today
+            ).elevated
+        )
+    }
+
     @Test
     fun `an unanswered channel is silence, not a good score`() {
         // Fatigue 9 alone is the mean of what was answered.

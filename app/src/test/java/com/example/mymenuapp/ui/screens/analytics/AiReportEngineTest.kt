@@ -654,6 +654,34 @@ class AiReportEngineTest {
     }
 
     @Test
+    fun `a muscle with no saved target is still quoted unscaled under the baseline header`() {
+        // `baselineTargets` only holds muscles with a SAVED row; `muscleTargets` is block-scaled
+        // across all eleven. A muscle with no row fell through to the SCALED figure, printed under
+        // a header that promises "before block scaling". Not reachable on the owner's data — all
+        // eleven rows exist — but it is exactly the state a fresh install is in before the first
+        // save, and the header must be true there too.
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = null,
+            weeklyVolume = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 9.0),
+                    avgRpe = null
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 15),   // 10 × 1.50, an Accumulation Wk4
+            baselineTargets = emptyMap()                     // nothing saved yet
+        ).first
+
+        // getDefaultTarget(BACK) = 10 — the same `base` computeEffectiveTarget scaled to get 15.
+        assertTrue("the header must quote the unscaled default", prompt.contains("BACK: 10 sets"))
+        assertFalse("the scaled figure must not appear as a baseline", prompt.contains("BACK: 15 sets"))
+        // And the week line measures against the very number the header quotes.
+        assertTrue(prompt.contains("BACK: 9.0 sets / target 10 (90%)"))
+    }
+
+    @Test
     fun `a muscle that is only ever secondary says so instead of just reading zero`() {
         val prompt = promptFor(
             weekly = mapOf(
