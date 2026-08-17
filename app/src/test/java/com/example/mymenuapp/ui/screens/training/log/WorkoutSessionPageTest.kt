@@ -554,6 +554,73 @@ class WorkoutSessionPageTest {
         )
     }
 
+    /**
+     * The other half of the same bug, which the single-exercise test above cannot see.
+     *
+     * `finishWorkout` merges progression updates by id and took `?: return@map` for any exercise
+     * without one — so those rows kept whatever string they were loaded with, which was the
+     * open-session form too. Both branches were wrong; only one of them was being refreshed, and a
+     * page with one exercise cannot tell them apart.
+     *
+     * Both rows are given a non-null loaded `targetDisplay` on purpose. Without it the unlogged
+     * row would arrive null, pass `assertNull` for the wrong reason, and go green against the very
+     * code that produced the bug.
+     */
+    @Test
+    fun `finishing rewrites rows that got no progression update too`() {
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L, templateId = 10L, name = "Bench Press",
+                        sets = listOf(
+                            testSet(
+                                id = 1000L, plannedExerciseId = 100L,
+                                weight = 100.0, reps = 5, isCompleted = true
+                            )
+                        ),
+                        historicalBest1RM = 100.0
+                    ).copy(targetDisplay = "→ 100×5 @8"),
+                    // Nothing completed here, so progression has nothing to act on and this row
+                    // takes the fall-through path.
+                    testExercise(
+                        plannedId = 200L, templateId = 20L, name = "Incline Press",
+                        sets = listOf(
+                            testSet(
+                                id = 2000L, plannedExerciseId = 200L,
+                                weight = 60.0, reps = 5, isCompleted = false
+                            )
+                        )
+                    ).copy(targetDisplay = "→ 60×5 @8")
+                )
+            )
+        )
+        observePages()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val rows = page()!!.exercises
+        assertEquals(2, rows.size)
+
+        val logged = rows.single { it.exercise.id == 100L }.targetDisplay
+        assertNotNull(logged)
+        assertTrue(
+            "the logged row should show what was lifted, got \"$logged\"",
+            logged!!.startsWith("✓")
+        )
+
+        // Nothing was completed by hand, so there is no result to show and the line is dropped —
+        // the point being that it is no longer the "→ 60×5 @8" it was loaded with.
+        assertNull(
+            "the unlogged row must not keep its open-session line",
+            rows.single { it.exercise.id == 200L }.targetDisplay
+        )
+    }
+
     @Test
     fun `finishing produces a summary the screen can show`() {
         observePages()
