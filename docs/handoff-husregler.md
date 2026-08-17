@@ -10,6 +10,32 @@ længere én regel.
 
 ---
 
+## 0. Læs før du skriver
+
+**Før en handoff skrives — ikke før den bygges:**
+
+1. **`ls .claude/skills/`.** Skriv hvilken skill runden bruger, og hvilke den fravalgte. Der er
+   seks, og det er nemt at bruge dem man husker frem for dem der passer.
+2. **`docs/<område>/owner_decisions.md`** for hvert område runden rører. **Citér de poster den
+   rører ved.** Findes der en beslutning imod, så skriv den i handoffen sammen med hvorfor runden
+   alligevel er den rigtige — eller lad være med at skrive handoffen.
+
+Begge er sprunget over samme dag, og begge kostede:
+
+> **SWP-01** blev en hel ekstra runde, fordi PR-12's handoff efterprøvede at koden fandtes og ikke
+> at nogen nåede den. **PR-10's handoff** bad om præcis den konsolidering en stående post forbød
+> med ordene *"Spørg. Ret ikke."* — byggeren fandt den, handoffen burde have. **BTB-01** satte en
+> programbred linje på øvelsesfanen, fordi ingen læste hvad fanerne allerede betød.
+
+Det er samme fejlform tre gange: at gå i gang uden at se efter hvad der allerede findes.
+
+**En skill kan være til stede uden at kunne kaldes.** Skills registreres ved sessionsstart, så en
+agent i en session der begyndte før en skill blev ændret, får `Unknown skill: <navn>`. Det skete
+for begge agenter 2026-08-17. Læs `SKILL.md` fra disk og følg den derfra — og **skriv i rapporten
+at du gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
+
+---
+
 ## 1. Telefonen
 
 **Kør ALDRIG `connectedAndroidTest` eller `connectedDebugAndroidTest`.**

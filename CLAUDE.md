@@ -559,6 +559,29 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
     Commit by hand here, with explicit paths.
 
+26. **Before you plan a round, look for a skill and read what has already been decided.**
+    Two lookups, both cheap, both skipped on the same day:
+
+    - `ls .claude/skills/` — and write down which one you chose **and which you passed
+      over**. There are six. On 2026-08-17 four rounds were planned in a row using the two
+      skills that happened to be remembered; `ux-review` was never opened, and it is the one
+      that would have caught BTB-01's finding — a programme-wide line placed on the
+      per-exercise tab — before it was built instead of after.
+    - `docs/<område>/owner_decisions.md` for every area the round touches, and **quote the
+      entries it bears on**. PR-10's handoff asked for exactly the consolidation a standing
+      entry forbade in the words *"Spørg. Ret ikke."* The builder found it; the handoff should
+      have.
+
+    Both failures are the same shape as rule 16's, one level up: starting to write before
+    reading what exists. The reachability rule in `training-product-review` covers code —
+    who *sets* the flag, not only who reads it. This covers decisions.
+
+    **A skill may not be callable even when it is present.** Skills register at session
+    start, so an agent in a session that began before a skill changed gets
+    `Unknown skill: <name>`. Both agents hit that on 2026-08-17. Read the `SKILL.md` from
+    disk and follow it — and say in the report that you did, so a silent fallback is not
+    mistaken for the skill having run.
+
 ## UX pipeline
 
 Screens are iterated by three roles, each a skill. This section is the authoritative
