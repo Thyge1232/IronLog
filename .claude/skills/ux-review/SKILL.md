@@ -163,6 +163,17 @@ hvor ejeren selv måtte finde fundet ved at kigge på skærmen.**
 
 Efter tilstandsanalysen, før action-tabellen: stil de fire spørgsmål til skærmen samlet.
 
+0. **Ligner skærmen enhver anden AI-genereret flade?** Testen er stump med vilje: *hvis nogen
+   sagde "det her er lavet af en AI", ville du så tro på det med det samme?* De to tells, der
+   faktisk rammer et Compose/M3-projekt — resten af den gængse liste er web-mønstre, der ikke kan
+   opstå her:
+   - **Ét stort tal pr. kort med en billedtekst under.** Æstetikken ser færdig ud og siger lidt.
+     Spørg hvilken beslutning tallet understøtter; kan du ikke navngive den, er flisen pynt.
+   - **Ens kort på stribe.** Fire kort med samme ramme, samme rytme og samme vægt fortæller
+     løfteren, at alt er lige vigtigt — hvilket er det modsatte af et hierarki.
+
+   Er svaret ja, er det ét fund om skærmen med alle kortene listet, ikke fire små.
+
 1. **Viser to kort det samme tal?** Ikke "ligner hinanden" — *er udledt af hinanden.* Regn det
    efter i koden. Frekvenskortet på Whole Body viste `4,3 sessioner/uge · 18 in 29 days ·
    2,7 hviledage/uge · 11 in 29 days`, hvor `restDays = daysElapsed − trainingDays`: **`29` stod
@@ -350,13 +361,19 @@ at hver tur tilbage til telefonen koster brugeren adgang til deres egen enhed.
    - Maks. 10 rækker.
    - Kolonner: ID, Severity, Screen/Component, Problem, Specification, Success metric.
 
-7. **State-gaps**
-   - Loading.
-   - Error.
-   - Empty.
+7. **State-gaps** — først dækning, derefter **kvalitet**. At en tilstand findes og er fotograferet,
+   er ikke det samme som at den er god, og det er kvaliteten builderen kan handle på:
+   - Loading. Reducerer den den *oplevede* ventetid, eller markerer den blot at noget sker?
+   - Error. Hjælper den løfteren videre, eller placerer den skyld?
+   - Empty. **Guider den mod en handling, eller konstaterer den at der ikke er noget?** Den tomme
+     udgave er ofte skærmens dårligste, netop fordi ingen ser den under udvikling.
    - Offline.
    - Extreme values.
    - Dark mode.
+
+7b. **Hvad der virker** — 2-3 ting, med **hvorfor** de virker. Ikke høflighed: en builder der kun
+   får en fejlliste, ved ikke hvad der ikke må ødelægges undervejs, og en runde har flere gange
+   rettet noget der var bevidst. Kan du ikke finde tre, så skriv to og sig det.
    - Large text.
    - TalkBack.
    - First-run.
