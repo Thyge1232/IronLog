@@ -1667,3 +1667,197 @@ kandidatfund 1.
 4. **327dp-fejlformen kan findes flere steder.** At trække en `BorderStroke` fra som var den
    padding er let at gentage. `ReadinessAdvisor`s budgetter på 35 og 115 er målt på
    enheds-captures og er derfor ikke ramt af netop denne — men de er heller ikke målt i en test.
+
+---
+
+## [2026-08-17] - Implementering: `analytics` (#FSW-01, #FSW-02)
+
+- **Handoff-fil:** ingen. Runden kom som to målte fund fra ejeren, ikke fra en `ux-review`-handoff.
+  Der er derfor ingen autoritativ måltilstand at holde implementeringen op mod ud over fundene
+  selv, og acceptkriterierne nedenfor er formuleret her frem for arvet. Det er værd at vide når
+  denne post læses som evidens.
+- **Skill:** `ui-builder`, **læst fra disk** (`.claude/skills/ui-builder/SKILL.md`) og fulgt
+  derfra. Ikke kaldt gennem skill-mekanismen — husreglernes punkt 0 beskriver præcis dette
+  fallback, og det skrives her så det ikke forveksles med at skillen kørte af sig selv.
+  Fravalgt: `ux-review` og `ux-qa` (begge kræver enheden, som er forbudt i denne runde),
+  `ui-measure` (dens pixelkommandoer måler på en enheds-capture; her måles der på et rendret
+  layout i stedet), `run-ironlog` (telefonen), `training-product-review` (skriver aldrig kode).
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium — ingen af de to kort trunkerer, så intet er utilgængeligt. Det der tabes er
+  læsbarheden af en parring.
+
+### Problem
+
+Ved `font_scale` 1.3 brækker to steder på Whole Body-fanen, begge med samme fejlform: **en værdi
+bliver skilt fra det ord der siger hvad den er.**
+
+Reproduceret i test, ikke på enheden, og fejlmeddelelserne citeres ordret fordi de ER målingen:
+
+```
+"6 down" was split across the wrap.
+  Rendered lines: [15 of 22 lifts progressing, 1 flat, 6 , down]
+
+"Sleep debt" wrapped inside itself: [Sleep , debt]
+```
+
+Begge er læst af den rendrede `TextLayoutResult` — altså hvor linjen faktisk brækkede — og ikke af
+en PNG eller af en beregnet bredde.
+
+### Tilvalgt løsning
+
+**#FSW-01, blokdommen:** et no-break-mellemrum mellem hvert tal og dets kategori i
+`BlockOutcome.line`, altså i `1 flat` og `6 down`. Ombrydningen falder dermed tilbage på den
+nærmeste tilladte mulighed — efter `1 flat,` — og begge par overlever. Ordlyden er uændret,
+tegn for tegn; længden er uændret, så `LINE_BUDGET = 60` er urørt.
+
+Den ledende sætning `15 of 22 lifts progressing` er **med vilje ikke bundet.** `Text` klipper
+frem for at flyde over, så en streng uden en eneste brudmulighed ville bytte denne rundes
+ombrydning ud med en afkortning — og fundet siger udtrykkeligt at kortet i dag vokser og forbliver
+læsbart. Sætningen er desuden den halvdel hvor et brud er til at læse: `15 of 22 lifts` beholder
+sit navneord.
+
+Konstanten er skrevet som kodepunkt (`Char(0x00A0)`), ikke som et indsat U+00A0. Et no-break-
+mellemrum ser i kilden ud som et almindeligt, og indsat direkte ville beslutningen være usynlig for
+enhver læser og kunne fjernes af en reformatering uden at nogen så det.
+
+**#FSW-02, readiness-legenden:** `Row` til `FlowRow`, udtrukket til `ReadinessLegend`. En `Row`
+giver sit sidste barn den plads der er tilovers, så tredje post blev klemt og dens etiket brækkede
+indeni sig selv; `debt` landede under `Sleep` uden nøgle ved siden af. `FlowRow` flytter den post
+der ikke kan være der ned som en HELHED, nøglen med.
+
+Udtrækket er også det der gør fundet måleligt uden enhed: legenden kan rendres uden Vico-diagrammet
+under den, som leverer sin model over `Dispatchers.Default` og er grunden til at andre goldens
+skal bruge `LocalInspectionMode`. Farverne gives med som parametre frem for at slås op igen — et
+andet opslag ville være en anden definition af hvilken kanal der ejer hvilken farve (husregel 6).
+
+### Fravalgte alternativer
+
+- **Samme mekanisme begge steder.** Var ønsket, og den holder ikke. I blokdommen lever parret
+  inde i EN streng, hvor mellemrummet er det der brækker, så det er nok at binde mellemrummet. I
+  legenden er parret to composables — et `Canvas` og en `Text` — uden noget tegn imellem sig at
+  binde. Et no-break-mellemrum inde i etiketten `Sleep debt` ville gøre den ubrydelig i en `Row`
+  der stadig klemmer den, altså bytte ombrydningen ud med en **afkortet** etiket. Det er en
+  dårligere legende, ikke en repareret. Beholdt er princippet, ikke koden: bind parret på det
+  niveau det lever på.
+- **`FlowRow` også om blokdommen** (linjen som tre `Text`-stykker der ombryder hver for sig).
+  Ville give den samme mekanisme begge steder, men splitter én sætning op i tre semantik-noder,
+  bryder `BlockOutcomeLineTest`s måling af den rendrede bredde og indfører ny struktur omkring et
+  kort der er på vej ind i en sammenlægning. Fravalgt på alle tre.
+- **`LineBreak.Balanced` / `Heading` på `Text`.** Jævner linjerne ud, men **garanterer** ingenting
+  om hvor bruddet lander. Et fund der er tilbage næste gang strengen bliver ét tegn længere.
+- **`maxLines = 1` / `softWrap = false`** på legendens etiket. Samme afkortning som ovenfor.
+- **At forkorte ordlyden**, hverken i dommen eller i legenden. Ejerbesluttet, se citaterne nedenfor.
+- **At sætte typografien ned ved høj fontskala.** Ville modarbejde den indstilling brugeren har
+  slået til.
+
+### Ejerbeslutninger runden rører ved — citeret, ikke omskrevet
+
+- **`#BW-01`** (`owner_decisions.md`, 2026-08-17): blokkortet er `bodyLarge` på `onSurface`, med
+  ramme og **uden titel** — *"Fravalgt: en titel på kortet. Den ville hedde noget i retning af
+  'Block' og dermed gentage det fanen allerede siger."* Urørt. Ombrydningen er rettet i strengen,
+  ikke i kortet, så hverken teksttrin, farverolle, ramme eller den manglende titel flytter sig.
+- **`#PR-04, kategorierne`** (`[LUKKET 2026-08-17 — behold tre ord]`): tre ord, SLOWING under
+  "down". `tally` er urørt.
+- **`#PR-04, ordlyd og placering`** (`[OMGJORT 2026-08-17 af #BTB-01]`): *"nul-kategorier udelades
+  stadig, nævneren er stadig i ental ved ét løft"*, intet `Block:`-præfiks. Alle fire regler står
+  uændret i `line()`; det eneste der er ændret er hvilke af mellemrummene der må brække.
+- **`#PR-07`** (2026-08-14, kropsvægtslinjen): *"dash bevares som kanal 2"*. Legendens stiplede
+  `Sleep debt`-nøgle er urørt — `LegendStyle.DashedLine`, samme `Canvas`, samme 4/3-interval.
+  Kun containeren omkring de tre poster er skiftet.
+
+**Ingen af de to ændringer er markeret `[AUTO-BESLUTTET]`,** og det er en påstand der skal kunne
+efterprøves: `owner_decisions.md` er ikke skrevet i denne runde, fordi ingen af ændringerne ændrer
+hvad appen SIGER. Den rendrede sætning er tegn for tegn den samme, legendens tre etiketter og deres
+rækkefølge er de samme, og det eneste der flytter sig er hvor en linje må brække.
+
+### Acceptkriterier adresseret
+
+1. Intet tal skilles fra sin kategori i blokdommen ved 1.3 — målt på `TextLayoutResult`.
+2. Ingen legende-etiket ombryder inde i sig selv ved 1.3 — målt på `TextLayoutResult`.
+3. Ingen af de to må erstatte ombrydning med afkortning. Blokdommen beholder brudmuligheder i den
+   ledende sætning; legendens poster får fuld bredde på en ny række.
+4. Ordlyd, stipling, teksttrin, farveroller og den manglende korttitel er uændrede.
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/BlockOutcome.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/test/java/com/example/mymenuapp/domain/BlockOutcomeTest.kt`
+- `app/src/test/java/com/example/mymenuapp/screenshots/LargeFontWrapScreenshotTest.kt` (ny)
+- `app/src/test/java/com/example/mymenuapp/screenshots/ReadinessLegendScreenshotTest.kt` (ny)
+- `app/src/test/screenshots/block-outcome-card-large-font.png` (ny golden)
+- `app/src/test/screenshots/readiness-legend-large-font.png` (ny golden)
+- `app/src/test/screenshots/readiness-legend.png` (ny golden)
+- `docs/baseline.md`
+
+**Hvorfor der er en golden ved NORMAL fontskala og ikke kun ved 1.3.** Rettelsen af legenden
+skiftede dens container, og et containerskift der kun fotograferes i sin ombrudte tilstand beviser
+intet om den tilstand løfteren faktisk ser. `ReadinessLegendScreenshotTest` viser at `FlowRow`
+lægger de tre poster ud præcis som `Row` gjorde da intet behøvede at ombryde — alle tre på én
+linje. Den lukker samtidig en påstand der ellers kun var læst i koden: `Row`s
+`verticalAlignment = CenterVertically` fulgte ikke med over i `FlowRow`, og argumentet for at det
+er ligegyldigt (alle tre poster er én linje `labelSmall` og dermed lige høje) er nu målt frem for
+ræsonneret.
+
+### Verifikation
+
+- **Rød først.** Begge tests blev kørt mod uændret produktionskode og fejlede med de meddelelser
+  der er citeret ovenfor. En screenshot-test der aldrig er set fejle beviser ingenting.
+- `./gradlew testDebugUnitTest` — BUILD SUCCESSFUL.
+- `./gradlew assembleDebug` — BUILD SUCCESSFUL.
+- `./gradlew verifyDesign` (= `designRules` + `verifyRoborazziDebug`) — BUILD SUCCESSFUL.
+  **Ingen eksisterende golden er rørt.** `git status` viser to tilføjede PNG-filer og nul ændrede;
+  `git diff --stat -- app/src/test/screenshots/` er tom. De to 1.0-goldens af blokkortet matcher
+  altså stadig, hvilket samtidig er beviset for at no-break-mellemrummet ikke ændrer noget ved
+  normal fontskala.
+- `./gradlew printTestCount` — `tests=808 failures=0 errors=0 skipped=0 suites=58`, `results just
+  now`. 58 suites, altså ikke en `--tests`-filtreret kørsel. `docs/baseline.md` opdateret.
+- **Goldens er åbnet og set på**, ikke kun optaget. Blokkortet brækker nu efter `1 flat,` med
+  `6 down` samlet på anden linje; legenden sætter den stiplede `Sleep debt` som en hel post på
+  anden række med nøglen ved siden af etiketten.
+
+### Evidens
+
+Ingen screenshots eller UI-dumps fra `docs/analytics/` er brugt. Runden rørte ikke telefonen, og
+al UI-evidens er de to nye goldens, optaget her.
+
+### Resterende risiko
+
+- **Ingen af de to kort er set på enheden efter ændringen.** En golden af en composable kaldt
+  direkte fra en test beviser ikke at skærmen kan nås. Kaldsvejene er læst i kilden:
+  `AnalyticsScreen.kt:485-493` rendrer `BlockOutcomeCard` fra `uiState.blockOutcome`, som sættes i
+  `AnalyticsViewModel.kt:1056` via `blockOutcomeLine` til `BlockOutcome.line`; legenden kaldes fra
+  `ReadinessCard` under `AnalyticsTab.Body`. Læst, ikke kørt.
+- **Kun 1.3 er målt.** Fundet var ved 1.3 og rettelsen er efterprøvet ved 1.3. Ved væsentligt
+  højere skalaer er blokdommens ledende sætning stadig den der brækker først — med vilje — og
+  legendens poster kan i princippet blive bredere end kortet, hvorefter en etiket igen ville
+  ombryde inde i sig selv. Ikke målt, og bevidst ikke bygget forbi: husregel 5.
+- **`ReadinessLegend` er nu `internal` frem for indlejret.** Én ny udtrukket composable i en fil
+  der i forvejen har mange; ingen adfærdsændring ved 1.0.
+- **Blokkortet skal efter planen slås sammen** med `RpeAdherenceCard` og `FrequencyCard` i en
+  senere runde. Rettelsen er valgt så den falder billigt: den ligger i formatteren, ikke i
+  layoutet, så strengen tager sin ombrydningsregel med sig ind i hvilket kort den end havner i.
+
+### Opfølgning
+
+REVIEW anmodes: et efter-screenshot af Whole Body-fanens top fra enheden ved `font_scale` 1.3,
+som denne runde ikke måtte tage.
+
+### Kandidatfund — ikke bygget (husregel 5)
+
+1. **`FrequencyCard` viser seks tal hvoraf flere er afledte.** `TrainingFrequencyCalculator.kt:66`
+   regner `restDays = daysElapsed - trainingDays`, og kortet trykker `29` to gange (`18 in 29
+   days` og `11 in 29 days`). **Men "11 er bare 29 minus 18" holder kun i den capture:**
+   `restDays` regnes af `trainingDays` (distinkte dage), mens sublabel'en ved siden af viser
+   `sessions` (`:74-75`). Træner man to gange samme dag, er `sessions > trainingDays`, og de to
+   rater summer ikke til 7. Kortet har allerede den betingede linje `"N sessions over M days"`
+   netop for det tilfælde. Fjernes hviledage, skal `trainingDays` altså kunne aflæses et sted,
+   ellers forsvinder informationen frem for redundansen. **Ejeren har allerede parkeret dette til
+   sin egen runde** sammen med sammenlægningen af de tre øverste kort — noteret her, ikke bygget.
+2. **`KpiTile`s tre-fliser-mønster ombryder generelt ved 1.3.** Kommentaren på `KpiTile` beskriver
+   allerede et tidligere tilfælde (`"vs prev 4wvs prev 4wlatest · vs"`), løst med `weight(1f)`.
+   Samme fejlform som denne runde, samme fane, ikke målt her.
+3. **Readiness-legenden har ingen golden i mørkt tema.** Legendens indhold ER i høj grad farve —
+   tre nøgler — og `ChartSleep` har separate lyse og mørke værdier (`Theme.kt:120-122`). Hullet er
+   ældre end denne runde og er ikke skabt af den, så det er noteret frem for fyldt: geometrien er
+   det denne runde ændrede, og den varierer ikke med farveskemaet.

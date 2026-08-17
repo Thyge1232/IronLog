@@ -28,6 +28,14 @@ class BlockOutcomeTest {
     private fun line(vararg statuses: StagnationStatus) =
         BlockOutcome.line(BlockOutcome.tally(statuses.map(::reading)))
 
+    /**
+     * The no-break space that now joins each count to its category.
+     *
+     * Spelled as a code point here for the same reason it is one in `BlockOutcome`: pasted in, it
+     * would look exactly like the ordinary space these assertions exist to tell it apart from.
+     */
+    private val NBSP = Char(0x00A0)
+
     @Test
     fun `every lift progressing states the whole denominator`() {
         val result = line(
@@ -51,7 +59,10 @@ class BlockOutcomeTest {
             StagnationStatus.REGRESSING
         )
 
-        assertEquals("4 of 6 lifts progressing, 1 flat, 1 down", result)
+        // The separator inside each count-category pair is a NO-BREAK space, so the assertion is
+        // turned around rather than relaxed: it still pins the exact string, and it now also pins
+        // which of the spaces in it may be broken at a wrap. See `BlockOutcome.NBSP`.
+        assertEquals("4 of 6 lifts progressing, 1${NBSP}flat, 1${NBSP}down", result)
     }
 
     @Test
@@ -94,7 +105,30 @@ class BlockOutcomeTest {
 
     @Test
     fun `a single judged lift says lift, not lifts`() {
-        assertEquals("0 of 1 lift progressing, 1 down", line(StagnationStatus.REGRESSING))
+        assertEquals("0 of 1 lift progressing, 1${NBSP}down", line(StagnationStatus.REGRESSING))
+    }
+
+    @Test
+    fun `a count is never separated from the category it counts`() {
+        // The rule the no-break spaces exist for, stated once over the whole formatter instead of
+        // being implied by four exact-string assertions. Whichever categories a tally happens to
+        // print, the ONLY breakable spaces in the result belong to the leading clause.
+        //
+        // That clause keeps its ordinary spaces on purpose: `Text` clips rather than overflows, so
+        // a string with no break opportunity left would swap this round's wrap for a truncation.
+        // Where the wrap then lands is measured in `LargeFontWrapScreenshotTest`; this test pins
+        // the mechanism that decides it.
+        val result = BlockOutcome.line(BlockOutcomeTally(progressing = 15, flat = 1, down = 6))!!
+
+        val leading = result.substringBefore(",")
+        assertEquals("15 of 22 lifts progressing", leading)
+
+        result.substringAfter(",").split(",").forEach { clause ->
+            assertTrue(
+                "\"${clause.trim()}\" can still break between its count and its category",
+                !clause.trim().contains(' ')
+            )
+        }
     }
 
     @Test
