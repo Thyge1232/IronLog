@@ -69,5 +69,79 @@ sker. Se #E4 for beviset.
   (`ProgramBuilderScreen.kt:892` → `Screen.ExerciseLibrary(isSelectionMode = true)`) er efterprøvet
   uændret: de eneste to indgange til ruten sætter `isSelectionMode` til henholdsvis `true` og
   `false`, og `&& !false` var det eneste led der forsvandt.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` for stedet linjen flytter TIL — se
-  `docs/logging/owner_decisions.md` #L-SWP-01.
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]`. Begravelsen selv blev besluttet
+  eksplicit af ejeren ("begraves", 2026-08-15). **Stedet linjen flytter TIL står stadig åbent** og
+  behandles i `docs/logging/owner_decisions.md` #L-SWP-01 — ikke her.
+
+---
+
+## [2026-08-17] - Oprydning i `[AUTO-BESLUTTET]`-køen
+
+**Konflikt/Tvetydighed:** Konventionen var "byggeren beslutter, ejeren kan omgøre billigt".
+Første halvdel virkede. Anden halvdel skete aldrig: **22 poster** stod som
+`Kræver ejer-review` på tværs af fire filer, den ældste fem dage gammel. En markering der aldrig
+behandles, er reelt en beslutning uden gennemsyn — og køen gjorde det umuligt at se, hvilke af
+dem der stadig betød noget.
+
+**Ejerens valg (2026-08-17):** luk de trivielle samlet, så kun de poster der stadig ændrer
+noget, kommer til gennemsyn. 15 lukket, 6 tilbage.
+
+**De to lukkegrunde, og forskellen mellem dem:**
+
+- **`ratificeret ved brug`** — kosmetiske valg der er skibet og har kørt uimodsagt i tre til fem
+  dage på ejerens egen telefon. Alpha-værdier, labelbredder, `"Vol"` → `"Tonnage"`, at ordet
+  "session" forsvandt fra én overskrift, en ujævn tilerække. Ejeren har set skærmene dagligt.
+  **Det er en ratifikation, ikke en forældelse:** vises et af dem at være forkert, genåbnes
+  posten frem for at der skrives en ny.
+- **`teknisk, ingen UX-konsekvens`** — poster hvis egen konsekvenslinje siger "ingen på UX".
+  De havde aldrig noget at gennemse; markeringen var for forsigtig fra starten.
+
+**Hvad der IKKE blev lukket, og hvorfor det er de rigtige seks:** hver af dem ændrer stadig hvad
+appen fortæller løfteren — `#A1`, `#PR-07`, `#PR-03`s gate, og `#PR-04`s kategorier, ordlyd og
+placering. Dertil `#L-SWP-01` om hvor `lastPerformanceLabel` endte.
+
+**Ét fund kom ud af selve triagen, og det er grunden til at den var værd at lave.**
+`#A1` begrundede 2026-08-12, at Form Gaps to niveauer må dele kulør, med at de allerede er
+skelnet **tre** steder — heraf "Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder".
+**FGC-01 fjernede den graf 2026-08-14.** Benet findes ikke længere, og ingen bemærkede det, heller
+ikke i FGC-01's egen handoff, som ellers gennemgik hvad der falder med grafen. A1's egen
+konsekvenslinje forudså tilfældet præcist — *"en løfter der kigger på tilen ALENE, uden grafen og
+uden stripen"* — og det er nu standardtilfældet frem for undtagelsen.
+
+Det er SWP-01's fejlform flyttet fra kode til begrundelser: **en beslutning truffet på en præmis,
+der siden holdt op med at være sand.** Værd at kigge efter, næste gang noget fjernes: hvilke
+beslutninger hvilede på det?
+
+**Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
+gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.
+
+---
+
+## E5 — sidste præstation vises i BEGGE tilstande
+
+**Overhaler #E1's tilstandsbegrænsning.** Stedet fra #E4 står ved magt.
+
+- **Konflikt:** E1 begrænsede linjen til swap-mode, med begrundelsen at man dér *vælger mellem to*
+  øvelser, mens man i add-mode *tilføjer*. Add-vejen fik udtrykkeligt ingen linje.
+- **Ejerens valg (2026-08-17):** *"add og swap exercise skal have ens oplysninger."* Linjen vises
+  i begge.
+- **Hvorfor E1's begrundelse ikke holdt:** at tilføje en øvelse til dagens session er også et
+  valg — hvilken øvelse, og med hvilken belastning man sidst tog den. `"Last: 100×5 · 12d ago"` er
+  det samme svar på begge spørgsmål. Skellet var mit, ikke ejerens, og det gav to forskellige
+  informationsniveauer i det samme ark.
+- **Fravalgt:** *at gøre de to tilstande ens på alle punkter.* `isSingleSelect` bliver ved med at
+  følge `isSwapMode` — et bytte vælger én øvelse, en tilføjelse vælger flere. Det er en
+  funktionsforskel, ikke en informationsforskel, og den blev ikke bedt om.
+- **Konsekvens:** `lastPerformanceLabel` er ikke længere gated. Rækken har op til tre tekstlinjer i
+  begge tilstande — samme højde som swap havde i forvejen.
+- **Testen er vendt, ikke slettet.** `the add sheet shows the same exercise without it` beviste at
+  gaten var der; den hedder nu `the add sheet carries it too` og beviser at den er væk. Parret
+  asserterer det samme to gange, én gang pr. tilstand, så en gate der genindføres ved et uheld
+  fejler en test frem for at bestå i stilhed.
+
+**Afvist i samme omgang, fordi det ikke var det der blev spurgt om:** jeg læste først "de to
+visninger" som biblioteket og pickeren og begyndte at samle deres udstyr/brand-linjer i én delt
+funktion. Ejeren rettede: det var add og swap. Arbejdet blev rullet tilbage urørt. **De tre
+konventioner for udstyr+brand står altså stadig** — biblioteket viser `"Machine · Hammer
+Strength"`, pickeren lader mærket erstatte ordet på maskiner, og logskærmens tag lader mærket
+erstatte udstyret for alle typer. Det er et åbent kandidatfund, ikke en beslutning.

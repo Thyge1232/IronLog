@@ -28,11 +28,15 @@ data class BlockOutcomeTally(
 object BlockOutcome {
 
     /**
-     * Characters, MEASURED: the line wraps at 64 at the real Coach's Corner width (327dp,
-     * bodySmall, 393dp/440dpi), so 63 fit on one. 60 keeps three characters of headroom, and the
-     * formatter's own worst case — three two-digit counts — is 51. `BlockOutcomeLineTest` renders
-     * it; the other two budgets on this screen were measured on device captures and both shipped
-     * over budget once, so this one is measured where the phone is not needed.
+     * Characters, MEASURED — re-measured against the Whole Body card in BTB-01, where the line now
+     * lives. `BlockOutcomeLineTest` reads the width off the shipping layout instead of deriving it,
+     * and gets **328.7dp**, not the 327 PR-04 worked out by hand: a `Surface`'s BorderStroke draws
+     * inside its own bounds and insets nothing, so the two 1dp borders were subtracted twice over.
+     * The box is wider than the budget was set against, which is why the correction moves nothing.
+     *
+     * What did move is the slack. Dropping the `Block:` prefix took the formatter's worst case —
+     * three two-digit counts — from 51 characters to 44, and it now renders on ONE line where two
+     * were allowed. Those seven characters stay headroom rather than becoming room for new text.
      */
     const val LINE_BUDGET = 60
 
@@ -67,12 +71,16 @@ object BlockOutcome {
      *
      * Zero categories are omitted: with the denominator present, "6 of 6 lifts progressing" says
      * everything ", 0 flat, 0 down" would.
+     *
+     * No `Block:` prefix (owner, 2026-08-17). It was compensating for a program-wide line sitting on
+     * the Exercise tab; on Whole Body the tab states the scope, the same argument that retired
+     * "Whole-Body Balance" one card below.
      */
     fun line(tally: BlockOutcomeTally): String? {
         if (tally.judged == 0) return null
         val noun = if (tally.judged == 1) "lift" else "lifts"
         return buildString {
-            append("Block: ${tally.progressing} of ${tally.judged} $noun progressing")
+            append("${tally.progressing} of ${tally.judged} $noun progressing")
             if (tally.flat > 0) append(", ${tally.flat} flat")
             if (tally.down > 0) append(", ${tally.down} down")
         }

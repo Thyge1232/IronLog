@@ -40,3 +40,62 @@ CLAUDE.md regel 16.
   (`ProgramBuilderScreen.kt:2553`). Ejeren har **ikke** bedt om at det ændres. Alle 20+ tests i
   `PlannedVolumeSummaryTest` kører med `volumeMultiplier = 1.0f`, så adfærden er udokumenteret,
   ikke afgjort. **Spørg. Ret ikke.**
+
+---
+
+## [2026-08-17] PR-10 tilsidesætter 2026-08-14-noten om `computeEffectiveTarget` — skrevet ned fordi den gjorde
+
+Noten ovenfor ("Til den næste agent, før du rører `buildPlannedVolumeSummary` eller
+`computeEffectiveTarget`") siger to ting der peger den anden vej end denne runde:
+
+> *"At `computeEffectiveTarget` har tre kaldere der udleder samme tal er en **observation**, ikke en
+> fejl. Behandl det ikke som oprydning."*
+
+> *"Blok-multiplieren optræder på begge sider i koden i dag — på målet for muskler med en gemt
+> baseline (`ProgramBuilderViewModel.kt:222`) ... Ejeren har **ikke** bedt om at det ændres. ...
+> **Spørg. Ret ikke.**"*
+
+**Handoffen `program-builder-handoff-pr10.md` (2026-08-17) beder udtrykkeligt om netop den
+konsolidering, og den er den nyere.** Husreglernes indledning: den nyere handoff vinder, men det
+skal skrives i loggen at den gjorde. Det er denne post.
+
+**Hvad noten beskyttede, og hvorfor det stadig står:**
+
+- Noten handler om **hvor multiplieren lander** — på målet, på planen, eller begge — og om at
+  `PlannedVolumeSummaryTest` kører alle sine tests med `volumeMultiplier = 1.0f`, så den halvdel af
+  adfærden er udokumenteret snarere end afgjort. **Det er ikke rørt.** `buildPlannedVolumeSummary`,
+  `RotationCalculator.scaleWeeklyTarget` og accessory-siden (`ProgramBuilderScreen.kt:2553`) er
+  uændrede. Rotationsskaleringen er uændret.
+- PR-08 blev rullet tilbage fordi den byggede på en gættet definition af kortets formål. Denne runde
+  ændrer ikke kortets formål og ikke hvad de to sider betyder.
+
+**Den ene adfærdsændring, sagt rent ud:** en muskel **uden** gemt baseline får nu blok-multiplieren
+på sit default-target. Før faldt den ud i det uskalerede default. På ejerens egne data ændrer det
+**ingenting** — backup'en af 2026-08-13 har alle elleve muskelgrupper gemt, så grenen er uopnåelig i
+dag. Den er nåelig før første gemning, fordi `muscle_group_targets` ikke seedes.
+
+**Fravalgt:** at seede tabellen. Det er en anden rettelse på et andet niveau, og handoffen kalder den
+ejerens.
+
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — kun for tilsidesættelsen af 2026-08-14-noten.
+  Selve ændringen er specificeret i handoffen og ikke noget denne runde har valgt.
+
+## [2026-08-17] AC3b: arket får multiplieren sendt ind, ikke `activeBlock` + uge
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff-pr10.md`
+- **Konflikt/Tvetydighed:** `MuscleTargetEditorSheet` skulle regne sit eget effektive tal, men dens
+  signatur har `activeBlock: BlockType?` og ingen uge — og `weekConfig(week).volumeMultiplier`
+  kræver begge.
+- **Autonom beslutning:** `volumeMultiplier: Float?` sendes ind som parameter. Builderen sender
+  `uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier` (samme værdi
+  `buildPlannedVolumeSummary` allerede fik på linje 252, nu hejst til én navngiven `val` så udtrykket
+  kun står ét sted i filen). Loggen sender
+  `uiMeta.activeProgramPeriodization?.weekConfig?.volumeMultiplier` — `null` når intet program er
+  aktivt, hvilket `computeEffectiveTarget` allerede håndterer som "baseline uskaleret".
+- **Fravalgte alternativer:** at lade arket udlede multiplieren af `activeBlock` og en ny uge-parameter
+  — det er præcis den udledning der ville blive definition nummer fem.
+- **Konsekvens:** `activeBlock` er stadig i brug (blok-navnet i headeren og i rækkens `→`-linje) og
+  blev liggende. Arket kender nu tallet, ikke reglen bag det.
+- **Status:** teknisk valg, ikke en ændring af hvad appen fortæller brugeren. Loggens viste tal er
+  uændret ved åbning — se `implementation_log.md` #PR-10, afsnittet "AC3b: loggens kaldsted, målt
+  før og efter".

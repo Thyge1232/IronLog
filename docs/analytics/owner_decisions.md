@@ -125,7 +125,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
   - Suffiks på tallet ved HIGH: tilføjer tekst i en tile der har tre linjer i forvejen, imod CLAUDE.md regel 26.
 - **Begrundelse:** De to niveauer er allerede skelnet tre steder: af selve tallet, af Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder, og af verdict-stripen der først slår om til "HIGH FATIGUE (>7%) — recover" ved den øvre grænse. Et fjerde skel udelukkende i kulør var det der var ulæseligt.
 - **Konsekvens:** En løfter der kigger på tilen ALENE, uden grafen og uden stripen, kan ikke længere se på farven om gappet er 4 % eller 9 %. Tallet står der.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — lad det stå]`, se ejer-gennemsynet nederst i filen.
 - **BEGRUNDELSEN ER DELVIST OVERHALET 2026-08-14 af #FGC-01.** Den hviler på tre skel, og
   det midterste — Form Gap-grafens 3 %- og 7 %-linjer — findes ikke mere. Grafen er fjernet.
   Tilbage står to: selve tallet og verdict-stripen. **Beslutningen står ved magt** (begge
@@ -143,7 +143,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Fravalgte alternativer:** "Vol (t)", "Tonnage/uge", enheden i sub-labelen. Den første er kryptisk, den anden for lang til en 104dp tile, den tredje adskiller enheden fra metrikkens navn.
 - **Begrundelse:** "Tonnage" er det ord Volume-kortet allerede bruger om samme størrelse ("Weekly tonnage"), så de to steder på skærmen taler nu samme sprog. Det er også det eneste ord der ikke kan forveksles med "Hard sets".
 - **Konsekvens:** Ordet "Vol" forsvinder fra Coach's Corner. Er "Vol" ejerens foretrukne term, er det ét ord at ændre.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -155,7 +155,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Fravalgte alternativer:** Flytte de fire til `strings.xml`.
 - **Begrundelse:** Hele `AnalyticsScreen.kt` bygger sine strenge inline. At flytte én composables semantik ud ville efterlade to konventioner i samme fil, og handoffen beder om en oversættelse, ikke om en omlægning. Minimal ændring vejer tungere end perfekt refaktorering.
 - **Konsekvens:** Skærmen er stadig ikke lokaliserbar. Det var den heller ikke før.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — teknisk, ingen UX-konsekvens]` (se oprydningsnoten nederst)
 
 ---
 
@@ -167,7 +167,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Fravalgte alternativer:** Forkorte "latest · vs baseline" (taber det faktum der adskiller tilen fra sine naboer), forlænge de to andre (tilføjer tekst for at rette et layout), reservere højde (ændrer intet visuelt).
 - **Begrundelse:** Skævheden koster mindre end nogen af rettelserne. En builder der afviser et ID skal sige det højt frem for at implementere det dårligste af tre valg.
 - **Konsekvens:** Rækken er fortsat ujævn i bunden.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -196,7 +196,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Fravalgte alternativer:** At påstå at grænsen blev overholdt. Den er strukturelt brudt når begge roller kører i én session, og det skal stå skrevet frem for at blive antaget.
 - **Begrundelse:** CLAUDE.md: "A builder report citing visual detail absent from the handoff means the rule was broken." Alternativet — en separat builder-session uden auditten i kontekst — er den rigtige struktur, hvis ejeren vil have grænsen håndhævet reelt.
 - **Konsekvens:** QA bør læse diff'en mod handoffen og ikke tage denne note som garanti.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — procesnote, ikke en produktbeslutning]` (se oprydningsnoten nederst)
 
 ---
 
@@ -559,7 +559,7 @@ faktisk ændrede, og for den ene afvigelse fra handoffen. B og C er fortsat frav
 - **Konsekvens:** Ingen på UX. `ReadinessTone.ERROR` har nu nul producenter og nul assertions i
   hele repoet; det er den nye test `no branch returns ERROR, whatever the inputs` der holder den
   tilstand fast.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — teknisk, ingen UX-konsekvens]` (se oprydningsnoten nederst)
 
 ### Den stående regel er kun halvt indfriet — med vilje
 
@@ -615,7 +615,7 @@ uden en beslutning.
 - **Begrundelse:** Alle tre kan skrives som "jeg valgte A frem for B, begge opfylder
   acceptkriteriet". Ingen af dem ændrer hvad appen fortæller brugeren.
 - **Konsekvens:** Ingen på UX.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — teknisk, ingen UX-konsekvens]` (se oprydningsnoten nederst)
 
 ## [2026-08-14] - Ejerbeslutning for skærm: `analytics` (#PR-03, tekniske valg)
 
@@ -663,7 +663,9 @@ uden en beslutning.
 - **Konsekvens:** Dommen kan ikke længere skifte på ét enkelt besvaret spørgeskema. Prisen er at
   wellness intet siger i en periode med under fire besvarede sessioner — hvilket er den rigtige
   retning: fravær af bevis er ikke bevis på friskhed, og det er heller ikke bevis på fatigue.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`. **Tallet er 3 siden 2026-08-17**, ikke 4, og
+  de to betingelser falder ikke længere sammen — se `#BTB-01, wellness-gaten` nederst i filen.
+  Alt andet i posten er uændret gældende.
 
 ---
 
@@ -689,7 +691,7 @@ uden en beslutning.
   implementeringsloggen.
 - **Konsekvens:** Et løft der er faldet 3 % og et der er faldet 12 % tælles i samme tal. Vil ejeren
   se de to adskilt, er det ét ord og én linje i `BlockOutcome.tally` at ændre.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — behold tre ord]`, se ejer-gennemsynet nederst i filen.
 
 ---
 
@@ -713,4 +715,154 @@ uden en beslutning.
 - **Begrundelse:** Tekniske valg inden for en ordlyd ejeren allerede har fastlagt.
 - **Konsekvens:** Linjen står som en dæmpet konstatering under dommen. Rulles AC4 tilbage, er det
   én `if`-blok i `CoachCornerCard` og én parameter.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[OMGJORT 2026-08-17 af #BTB-01]`. Præfikset og placeringen i Coach's Corner er væk;
+  resten af posten står ved magt. Se ejer-gennemsynet nederst i filen — tilbagerulningen kostede
+  præcis den ene `if`-blok og den ene parameter, linjen ovenfor lovede.
+
+---
+
+## [2026-08-17] - Oprydning i `[AUTO-BESLUTTET]`-køen
+
+**Konflikt/Tvetydighed:** Konventionen var "byggeren beslutter, ejeren kan omgøre billigt".
+Første halvdel virkede. Anden halvdel skete aldrig: **22 poster** stod som
+`Kræver ejer-review` på tværs af fire filer, den ældste fem dage gammel. En markering der aldrig
+behandles, er reelt en beslutning uden gennemsyn — og køen gjorde det umuligt at se, hvilke af
+dem der stadig betød noget.
+
+**Ejerens valg (2026-08-17):** luk de trivielle samlet, så kun de poster der stadig ændrer
+noget, kommer til gennemsyn. 15 lukket, 6 tilbage.
+
+**De to lukkegrunde, og forskellen mellem dem:**
+
+- **`ratificeret ved brug`** — kosmetiske valg der er skibet og har kørt uimodsagt i tre til fem
+  dage på ejerens egen telefon. Alpha-værdier, labelbredder, `"Vol"` → `"Tonnage"`, at ordet
+  "session" forsvandt fra én overskrift, en ujævn tilerække. Ejeren har set skærmene dagligt.
+  **Det er en ratifikation, ikke en forældelse:** vises et af dem at være forkert, genåbnes
+  posten frem for at der skrives en ny.
+- **`teknisk, ingen UX-konsekvens`** — poster hvis egen konsekvenslinje siger "ingen på UX".
+  De havde aldrig noget at gennemse; markeringen var for forsigtig fra starten.
+
+**Hvad der IKKE blev lukket, og hvorfor det er de rigtige seks:** hver af dem ændrer stadig hvad
+appen fortæller løfteren — `#A1`, `#PR-07`, `#PR-03`s gate, og `#PR-04`s kategorier, ordlyd og
+placering. Dertil `#L-SWP-01` om hvor `lastPerformanceLabel` endte.
+
+**Ét fund kom ud af selve triagen, og det er grunden til at den var værd at lave.**
+`#A1` begrundede 2026-08-12, at Form Gaps to niveauer må dele kulør, med at de allerede er
+skelnet **tre** steder — heraf "Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder".
+**FGC-01 fjernede den graf 2026-08-14.** Benet findes ikke længere, og ingen bemærkede det, heller
+ikke i FGC-01's egen handoff, som ellers gennemgik hvad der falder med grafen. A1's egen
+konsekvenslinje forudså tilfældet præcist — *"en løfter der kigger på tilen ALENE, uden grafen og
+uden stripen"* — og det er nu standardtilfældet frem for undtagelsen.
+
+Det er SWP-01's fejlform flyttet fra kode til begrundelser: **en beslutning truffet på en præmis,
+der siden holdt op med at være sand.** Værd at kigge efter, næste gang noget fjernes: hvilke
+beslutninger hvilede på det?
+
+**Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
+gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.
+
+---
+
+## [2026-08-17] Ejer-gennemsyn: tre poster lukket, og køen fangede noget (BTB-01)
+
+**Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-to-body.md`
+
+Oprydningen ovenfor efterlod seks åbne. Ejeren har gennemset tre af dem. Samme to lukkegrunde som
+der, plus en tredje der ikke fandtes før: **omgjort**.
+
+### `#A1` — Form Gaps to niveauer deler kulør: **lad det stå**
+
+- **Ejerens svar 2026-08-17:** tallet er nok. Verdict-stripen fanger stadig 7 %-enden, og
+  NOTABLE-grænsen vises ikke længere nogen steder. Det er accepteret, ikke overset.
+- **Konsekvens:** posten er lukket som `ratificeret ved brug` med et forbehold, der er værd at
+  kende: den blev IKKE ratificeret på sin egen begrundelse. Halvdelen af den — Form Gap-grafens
+  3 %- og 7 %-linjer — forsvandt med FGC-01, hvilket linjen fra 2026-08-14 i posten allerede
+  noterer. Ejeren har set tilen dagligt siden og siger tallet bærer alene.
+- **Status:** `[LUKKET 2026-08-17 — lad det stå]`
+
+### `#PR-04, kategorierne` — SLOWING under "down": **behold tre ord**
+
+- **Ejerens svar 2026-08-17:** tre ord, og SLOWING tælles fortsat som "down".
+- **Konsekvens:** `BlockOutcome.tally` er urørt af BTB-01. Ingen af de to fravalgte alternativer
+  genåbnes — hverken SLOWING som "flat" eller et fjerde ord. Skulle de to faldretninger nogensinde
+  skulle skilles, er det stadig én linje i `tally`.
+- **Status:** `[LUKKET 2026-08-17 — behold tre ord]`
+
+### `#PR-04, ordlyd og placering` — **OMGJORT**
+
+- **Ejerens svar 2026-08-17:** linjen hører til Whole Body-fanen. Den flytter derhen som sit eget
+  kort øverst, og `Block:`-præfikset udgår.
+- **Hvad der blev omgjort, præcist:** placeringen i Coach's Corner (`AnalyticsScreen.kt`, hele
+  `blockOutcome`-parameteren, kaldet og render-blokken) og præfikset i `BlockOutcome.line`.
+  Alt andet i posten står ved magt: nul-kategorier udelades stadig, nævneren er stadig i ental ved
+  ét løft, og linjen er stadig `bodySmall` / `onSurfaceVariant`.
+- **Hvorfor markeringen virkede:** posten var `[AUTO-BESLUTTET - Kræver ejer-review]` netop fordi
+  placeringen ændrer hvad appen siger, og den kunne rulles tilbage billigt — den kostede én
+  `if`-blok og én parameter, præcis som posten forudsagde. **Det er første gang køen fangede
+  noget.** Konventionens anden halvdel — at ejeren gennemser — havde indtil 2026-08-17 aldrig
+  fundet sted; nu har den, og den fandt en fejl på første forsøg. Det er argumentet for at
+  gennemsynet skal blive ved med at ske, ikke for at der blev truffet for mange beslutninger.
+- **Præfikset var symptomet, ikke fejlen.** Scope-forvekslingen var bygget ind — en programbred
+  sætning på den fane der er scoped til ét løft — og lappet med et ord. PR-04's egen builder
+  arbejdede allerede uden om den: linjen lå uden for den tonede boks, så den ikke skulle bære det
+  valgte løfts dom-kulør. Den kommentar er væk med denne runde.
+- **Status:** `[LUKKET 2026-08-17 — omgjort af BTB-01]`
+
+**Tilbage i køen: tre.** `#PR-07`, `#PR-03`s gate (ændret nedenfor) og `#L-SWP-01`.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BTB-01, wellness-gaten)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-to-body.md`
+- **Konflikt/Tvetydighed:** Ingen. `WellnessSignal.MIN_ANSWERED_SESSIONS` går fra 4 til 3 på
+  ejerens ord. Posten står her, fordi den **ændrer #PR-03's gate**, som stadig lå i køen og hvis
+  begrundelse ellers ville modsige koden.
+- **Ejerens beslutning:** `MIN_ANSWERED_SESSIONS = 3`. 50 %-betingelsen er uændret.
+- **Fravalgte alternativer:** ingen overvejet — det er ejerens tal, ikke et valg mellem to
+  tekniske veje.
+- **Begrundelse:** Tærsklen er **ikke målt mod data, hverken før eller nu.** Fire var lige så meget
+  et skøn som tre er. KDoc'en på konstanten siger det nu ligeud, så tallet ikke læses tilbage som
+  et fund — samme forbehold `ELEVATED_THRESHOLD` allerede bærer (D2).
+- **Konsekvens, og den er ikke kun "en lavere tærskel":** fire var 50 % af de otte trailende
+  sessioner, så de to betingelser faldt sammen og procentgaten kunne ikke fejle alene. **Ved tre
+  skilles de.** Tre besvarede sessioner ud af otte klarer nu gulvet og fejler på andelen. Gaten er
+  altså to reelle betingelser for første gang, og `WellnessSignalTest`s andels-test måler den
+  alene frem for begge på én gang.
+- **Følgen for #PR-03:** posten fra 2026-08-14 siger `MIN_ANSWERED_SESSIONS = 4` og at "de to
+  betingelser falder sammen ved den nuværende vinduesstørrelse". Begge sætninger er overhalet af
+  denne. Posten står — begrundelsen for at gaten overhovedet findes er uændret rigtig — men
+  tallet skal læses herfra.
+- **Status:** `[LUKKET 2026-08-17 — ejerens tal]`
+
+---
+
+## [2026-08-17] - BW-01: blokdommens vægt, delegeret til builderen
+
+- **Konflikt:** BTB-01's golden viste at linjen læses som en billedtekst. `bodySmall` på
+  `onSurfaceVariant` er skærmens mindste teksttrin, og den stod øverst over en `titleMedium`
+  korttitel der er både større og tungere — den bredeste påstand på skærmen sat mindst.
+- **Ejerens svar (2026-08-17):** *"Det styrer du."* Beslutningen er altså **delegeret**, ikke
+  auto-truffet. Det er en vigtigere status end `[AUTO-BESLUTTET]`: ejeren blev spurgt og gav den
+  fra sig, frem for ikke at være blevet spurgt.
+- **Valgt:** `bodyLarge` på `onSurface`, to trin op. Kortet beholder sin ramme og forbliver uden
+  titel.
+- **Hvorfor begge tiers kunne flyttes:** de var arvet fra Coach's Corner, og begge havde en
+  grund dér som ikke overlevede flytningen. Den dæmpede kulør fandtes for at linjen ikke skulle
+  bære det VALGTE løfts verdict-tint — på denne fane er der intet tint at undgå. Det lille
+  teksttrin fandtes fordi linjen stod UNDER en dom den var underordnet — alene øverst på en fane
+  har den intet at være underordnet.
+- **Fravalgt: en titel på kortet.** Den ville hedde noget i retning af "Block" og dermed gentage
+  det fanen allerede siger. Kodebasen har afvist netop det én gang før i samme fane, da
+  "Whole-Body Balance" blev til "Balance": *"kortets eget job er balancen mellem muskler; fanen
+  siger hvis krop."* Prisen er at kortet fortsat er det eneste titelløse på fanen.
+- **Fravalgt: et titel-teksttrin** (`titleSmall`/`titleMedium`). Linjen er fanens udsagn, ikke en
+  overskrift for noget andet. På et titeltrin ville den konkurrere med korttitlerne under sig i
+  stedet for at læses før dem.
+- **Efterprøvet, ikke antaget:** budgettesten måler rendret højde mod en enkeltlinje-reference og
+  er dermed typografi-agnostisk — den ville have fanget en ombrydning ved det større trin. Den er
+  grøn, så `LINE_BUDGET = 60` holder også på `bodyLarge`. Goldens fornyet i begge temaer og
+  **læst**: rækkefølgen er nu sammenfatning → sektioner. `onSurface` er per definition højere
+  kontrast end `onSurfaceVariant`, så de målte 10,31:1 lyst / 6,86:1 mørkt kan kun være forbedret.
+- **Konsekvens:** linjen er nu det første man læser på fanen. Skal den dæmpes igen, er det to
+  tokens i `BlockOutcomeLine`.

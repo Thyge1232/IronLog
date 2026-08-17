@@ -42,11 +42,12 @@ object WellnessSignal {
      * otherwise empty period would then have been "reliable" on its own — enough to block
      * `fatigueContradicted` and change the verdict.
      *
-     * Four is 50 % of [TRAILING_SESSIONS], so the two conditions coincide at today's window size
-     * and the share cannot currently fail by itself. It stays because it is what owner decision D4
-     * actually says, and it starts biting again the moment the trailing window changes.
+     * **Three is the owner's number (2026-08-17), not a measurement** — no more checked against
+     * this lifter's data than the four it replaces. Four was 50 % of [TRAILING_SESSIONS], so the
+     * two conditions coincided and the share could not fail alone; at three they come apart, and
+     * three answered sessions out of eight now fail on the share while clearing this floor.
      */
-    const val MIN_ANSWERED_SESSIONS = 4
+    const val MIN_ANSWERED_SESSIONS = 3
 
     /**
      * A GUESS, not a measurement (owner D2, 2026-08-14): chosen to match

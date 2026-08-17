@@ -1760,21 +1760,37 @@ fun PostSessionFlashScreen(
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    Row(
+                    // UX-01: the two were weighted 1:1, giving half the footer to a data-hygiene
+                    // action performed a handful of times a year. Export is demoted, not hidden —
+                    // moving it to the scaffold's overflow would mean plumbing `onExport` through
+                    // ScaffoldUiState for one call site.
+                    //
+                    // Back to PrimaryActionHeight: the 48dp was justified by "this sits beside the
+                    // EXPORT CSV outlined button, which is 48dp", and it no longer does.
+                    IronLogPrimaryButton(
+                        text = "Done",
+                        onClick = onDone,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        height = PrimaryActionHeight
+                    )
+                    // UX-03: neutral, not the default TextButton blue. Demoting Export put two
+                    // link-blues in one footer three rows apart — BACK UP at TextBlue (#1E40AF /
+                    // #93C5FD) and this at `primary` (#2563EB / #3B82F6), neither ranked against
+                    // the other. onSurfaceVariant leaves one blue per emphasis tier: filled
+                    // primary for DONE, TextBlue for the backup link, neutral here.
+                    TextButton(
+                        onClick = onExport,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SecondaryActionHeight),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     ) {
-                        IronLogTertiaryButton(
-                            onClick = onExport,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("EXPORT CSV", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
-                        // SecondaryActionHeight, not the 56dp default: this sits beside the
-                        // EXPORT CSV outlined button above, which is 48dp.
-                        IronLogPrimaryButton(
-                            text = "Done",
-                            onClick = onDone,
-                            modifier = Modifier.weight(1f),
-                            height = SecondaryActionHeight
+                        Text(
+                            "Export CSV",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -1789,14 +1805,9 @@ fun PostSessionFlashScreen(
                 .padding(horizontal = SheetPadding, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                "SESSION REPORT",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextBlue, // H2-#4: primary målte ~4,4:1 på background
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            // UX-06: the "SESSION REPORT" eyebrow is gone. Two stacked headers said one thing —
+            // and the scaffold's top bar already names the session on this same screen, so it was
+            // the third label above the fold before any data appeared.
             Text(
                 "WORKOUT COMPLETE",
                 style = MaterialTheme.typography.headlineMedium,
@@ -1877,14 +1888,42 @@ fun PostSessionFlashScreen(
                         deltaText = volumeDeltaText,
                         deltaPositive = (summary.volumeDeltaKg ?: 0.0) > 0.0,
                         deltaCaption = volumeDeltaCaption,
-                        // Not isNonTestingPhase: that answers "should I expect all-time PRs",
-                        // which is a different question from "should volume be coming down".
-                        contextNote = if (
-                            activePeriodization?.blockType?.expectsLowerVolume == true &&
-                            (summary.volumeDeltaKg ?: 0.0) < 0.0
-                        ) "Lower volume = expected here" else null,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
+                }
+                // UX-04 (owner's option B): the note was two extra lines inside one half of an
+                // IntrinsicSize.Max row, so it set the height of BOTH tiles — and PSM-07 puts all
+                // that slack below the shorter tile, by design, to keep the headline numbers on
+                // one baseline. Measured: 241px of dead tail in Duration, 88dp of nothing, bought
+                // by a note that was never about Duration. Out here it drops to 144px, and both
+                // PSM-07's baseline and LX24's footnote order are untouched. The note explains
+                // the block rather than the tile, so full width under both is where it belonged.
+                //
+                // Not isNonTestingPhase: that answers "should I expect all-time PRs", which is a
+                // different question from "should volume be coming down".
+                if (
+                    activePeriodization?.blockType?.expectsLowerVolume == true &&
+                    (summary.volumeDeltaKg ?: 0.0) < 0.0
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        // H2-#2: decorative icon (no onClick, no contentDescription) -> 24dp
+                        // visual signifier, 8dp of air. Unchanged from the in-tile version.
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 // height(IntrinsicSize.Max) matches the row above: without it the fillMaxHeight()
                 // on both children resolves against an unbounded height inside the scrolling
@@ -1907,7 +1946,11 @@ fun PostSessionFlashScreen(
                         unit = "",
                         highlight = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken) > 0,
                         footnote = when {
-                            showBlockPRs && summary.blockPRsBroken == 0 -> "no new ${activePeriodization?.blockType?.displayName?.lowercase()} records"
+                            // UX-06: parallel to the non-zero caption below it. The tile used to
+                            // read "2 / in Intensification" when it had PRs and "0 / no new
+                            // intensification records" when it did not — same slot, same fact,
+                            // two sentence shapes and two casings of the block name.
+                            showBlockPRs && summary.blockPRsBroken == 0 -> "none in ${activePeriodization?.blockType?.displayName}"
                             showBlockPRs -> "in ${activePeriodization?.blockType?.displayName}"
                             !showBlockPRs && summary.prsBroken == 0 -> prFootnote
                             else -> null
@@ -2084,8 +2127,14 @@ fun PostSessionFlashScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
+                                        // UX-02: bodyMedium, not labelMedium. The theme binds
+                                        // labelMedium/labelSmall to JetBrains Mono "til tal og
+                                        // tags", so an exercise NAME rendered here in a different
+                                        // typeface from the hero name ("Lat Pulldown", Inter) one
+                                        // card above. The row's labels stay mono; only the name
+                                        // moves. Same trap the theme records at `bodySmall`.
                                         text = lift.name,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
                                         modifier = Modifier.weight(1f)
@@ -2291,7 +2340,6 @@ private fun KpiBlock(
     highlight: Boolean = false,
     emphasis: Boolean = false,
     footnote: String? = null,
-    contextNote: String? = null,
     deltaText: String? = null,
     deltaPositive: Boolean = false,
     deltaCaption: String? = null,
@@ -2409,20 +2457,6 @@ if (deltaText != null) {
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = deltaCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-            if (contextNote != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    // H2-#2: dekorativt ikon (state-gap besvaret fra kode: ingen
-                    // onClick/contentDescription) -> 24dp visuel signifier, 8dp luft.
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = contextNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
-                }
             }
             Spacer(modifier = Modifier.weight(1f))
         }
@@ -2869,12 +2903,21 @@ private fun RpeStatusKpiBlock(
             // and letterSpacing as the other three. The one follows the three.
             Text("RPE Match", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
             Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            // UX-05: with no RPE logged this tile rendered "— No RPE", a headline-sized "—", and
+            // a third "—" as its caption. The status row goes, being the redundant one — the tile
+            // is already labelled "RPE Match". The headline dash stays so the tile keeps a value
+            // slot like its neighbour, and the caption below explains in words.
+            //
+            // Only the empty branch changes: when RPE exists the status row is the verdict the
+            // number is evidence for, and that order is deliberate (PSM-07).
+            if (hasRpeData && deviation != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
             }
-            Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
@@ -2892,7 +2935,10 @@ private fun RpeStatusKpiBlock(
             // "of sets on plan" names the population and echoes the status label above.
             // bodySmall: same annotation tier as the KpiBlock captions (LX25).
             Text(
-                if (hasRpeData) "$matchPercent% of sets on plan" else "—",
+                // UX-05: "—" here was the third dash. The tile has no number to qualify in this
+                // state, so the slot says why rather than repeating that there is nothing.
+                // "this session" dropped: the whole screen is one session.
+                if (hasRpeData) "$matchPercent% of sets on plan" else "no RPE logged",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

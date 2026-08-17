@@ -104,6 +104,10 @@ class LoggingRepository @Inject constructor(
                 targetSets = targetSets,
                 targetReps = targetReps,
                 targetRpe = targetRpe,
+                // exerciseId now points at a different lift, so the old prescription is a weight
+                // for another exercise. Left behind, the numpad offered it: baseValue filters the
+                // rebuilt 0.0 sets away and falls through to targetWeight.
+                targetWeight = null,
                 nextSessionTargetWeight = null,
                 nextSessionTargetReps = null,
                 nextSessionTargetRpe = null,

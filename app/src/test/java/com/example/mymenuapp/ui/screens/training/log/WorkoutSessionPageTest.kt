@@ -520,6 +520,40 @@ class WorkoutSessionPageTest {
         assertTrue(page()!!.workout!!.isCompleted)
     }
 
+    /**
+     * Reported from the phone: after finishing, both lines under an exercise said the same thing —
+     * the next session's weight — and a restart fixed it.
+     *
+     * `finishWorkout` set `isCompleted = true` and `targetDisplay = buildTargetDisplay(...)` in the
+     * same update, but those are the two sides of one either/or: `WorkoutPageLoader` branches on
+     * `isCompleted` and produces `completedSummary()`. Only the loader knew, so the state survived
+     * exactly until the page was rebuilt from the database.
+     *
+     * The assertion is on the "✓" rather than the whole string on purpose — the bug is which
+     * BRANCH ran, and pinning the formatting here would duplicate `WorkoutPageBuildersTest`.
+     */
+    @Test
+    fun `finishing swaps the headline line from the next target to what was lifted`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val display = page()!!.exercises.single().targetDisplay
+        assertNotNull("the completed row still needs a headline line", display)
+        assertTrue(
+            "expected the completed form, got \"$display\"",
+            display!!.startsWith("✓")
+        )
+        assertTrue(
+            "it should name the set that was actually lifted, got \"$display\"",
+            display.contains("100×5")
+        )
+    }
+
     @Test
     fun `finishing produces a summary the screen can show`() {
         observePages()

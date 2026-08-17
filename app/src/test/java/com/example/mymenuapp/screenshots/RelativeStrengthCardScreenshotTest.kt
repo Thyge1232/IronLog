@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -123,7 +125,21 @@ class RelativeStrengthCardScreenshotTest {
         state: com.example.mymenuapp.domain.RelativeStrengthTrend = trend,
         modelProducer: CartesianChartModelProducer = producer
     ) {
-        compose.setContent { IronLogTheme(darkTheme = dark) { Card(state, modelProducer) } }
+        // Inspection mode is what makes this test order-independent, and it is not cosmetic.
+        // Vico hands the model to the host over `Dispatchers.Default`
+        // (`CartesianChartModelProducer.getDispatcher`), a real thread pool that neither
+        // `waitForIdle` nor Roborazzi can wait for — so the capture raced the model and could win,
+        // writing a card with its heading, figure and legend around an empty plot. Measured:
+        // `DesignSystemScreenshotTest`'s `tokenSheet_*`/`numpad_*` running first lost the race for
+        // this class's FIRST test, while the class alone passed. `LocalInspectionMode` is Vico's
+        // own synchronous path — registration under `runBlocking` on `Unconfined`, diff animation
+        // skipped — so the model is set during composition. Rejected: `forkEvery = 1` (hides the
+        // race, slows the suite) and a sleep before the capture (still a race, just a longer one).
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                IronLogTheme(darkTheme = dark) { Card(state, modelProducer) }
+            }
+        }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 

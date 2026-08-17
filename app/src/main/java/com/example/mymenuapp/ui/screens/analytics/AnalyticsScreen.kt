@@ -421,7 +421,6 @@ fun AnalyticsScreen(
                                 CoachCornerCard(
                                     verdict = uiState.readinessVerdict,
                                     kpiData = kpiData,
-                                    blockOutcome = uiState.blockOutcome,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -477,7 +476,23 @@ fun AnalyticsScreen(
                         // follows only the period (setupReadinessFlow), the heatmap is a rotation
                         // window, and the PR list spans every lift.
                         AnalyticsTab.Body -> {
-                            // How the training RAN comes first, because both figures are ones the
+                            // BTB-01: the broadest verdict on the screen opens the tab that holds
+                            // everything program-wide. It answers "is the block working" where
+                            // every card under it is a single figure — the same argument that puts
+                            // Coach's Corner at the top of the Exercise tab. It lived in Coach's
+                            // Corner until 2026-08-17, on the tab scoped to ONE lift, with a
+                            // `Block:` prefix doing the work the wrong tab could not.
+                            uiState.blockOutcome?.let { line ->
+                                item {
+                                    BlockOutcomeCard(
+                                        text = line,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = ScreenPadding)
+                                    )
+                                }
+                            }
+                            // How the training RAN leads the figures, because both are ones the
                             // lifter can act on tomorrow. The group header that used to open this
                             // tab is gone entirely: it stated the scope the tab already states,
                             // and the one fact it carried alone — how far into the rotation the
@@ -1852,20 +1867,41 @@ private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
 internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
-        // onSurfaceVariant, measured 10.31:1 light / 6.86:1 dark. Not the verdict's tint: that
-        // colour belongs to the SELECTED lift's verdict, and this line is about the program.
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // BW-01: bodyLarge/onSurface, up two tiers from bodySmall/onSurfaceVariant.
+        //
+        // Both of those were inherited from Coach's Corner and both had a reason there that does
+        // not survive the move. The muted tier existed so the line would not wear the SELECTED
+        // lift's verdict tint; on this tab there is no tint to avoid. The small tier existed
+        // because the line sat UNDER a verdict it was subordinate to; alone at the top of a tab it
+        // has nothing to be subordinate to, and the screenshot showed the result — the broadest
+        // claim on the screen set smaller than every card title and number beneath it.
+        //
+        // bodyLarge, not a title tier: this is the tab's statement, not a heading for something
+        // else. It stays below the titleMedium card titles under it, so the hierarchy reads
+        // summary → sections rather than two competing headings.
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
     )
+}
+
+/**
+ * The block line as the Whole Body tab's opening card (BTB-01).
+ *
+ * No title: the tab already says the scope, which is the same reason the `Block:` prefix went. The
+ * card carries the line alone, so it is the one statement on the tab that is not a figure.
+ */
+@Composable
+internal fun BlockOutcomeCard(text: String, modifier: Modifier = Modifier) {
+    AnalyticsCard(modifier = modifier) {
+        BlockOutcomeLine(text)
+    }
 }
 
 @Composable
 private fun CoachCornerCard(
     verdict: ReadinessVerdict,
     kpiData: AnalyticsKpiData,
-    /** Null when there is no active program or no lift with a baseline — then no line at all. */
-    blockOutcome: String?,
     modifier: Modifier = Modifier
 ) {
     // The verdict's tone is the domain's name for the same idea the theme calls a role. Mapping
@@ -1972,12 +2008,6 @@ private fun CoachCornerCard(
                         )
                     }
                 }
-            }
-            // OUTSIDE the tinted box on purpose. Inside, the block line would wear the selected
-            // lift's verdict colour — the scope confusion AC4 names, in colour instead of words.
-            if (blockOutcome != null) {
-                Spacer(Modifier.height(8.dp))
-                BlockOutcomeLine(blockOutcome)
             }
             // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
             Spacer(Modifier.height(12.dp))
@@ -2594,7 +2624,7 @@ private val PR_DATE_FORMAT: DateTimeFormatter =
  * is the last to see it.
  */
 @Composable
-private fun RpeAdherenceCard(
+internal fun RpeAdherenceCard(
     trend: RpeAdherenceTrend,
     periodWeeks: Int,
     modifier: Modifier = Modifier

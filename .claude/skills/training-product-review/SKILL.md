@@ -192,7 +192,7 @@ Klassificér hver beslutning:
 - `STØTTET` — tallet findes, står det rigtige sted, på det rigtige tidspunkt.
 - `DELVIST` — findes, men står et andet sted, eller kræver at løfteren selv regner.
 - `UNÅELIG` — logikken findes i koden, men når aldrig frem. Fase 4b's dyreste kategori og
-  hovedleverandøren til rapportens sektion 4.
+  hovedleverandøren til rapportens sektion 4. **Kræver rækkeviddebeviset — se Evidensregler.**
 - `USTØTTET` — findes ikke.
 
 To regler, begge dyrekøbte:
@@ -293,6 +293,30 @@ capabilities.
   marker påstanden `[UVERIFICERET]`. Omformulering fjerner ikke markeringen.
 - **"Mangler" er den påstand der lettest fabrikeres.** Skriv hvilke søgninger du faktisk kørte,
   før du skriver at noget mangler.
+
+### Rækkevidde: `fil:linje` beviser at kode findes, ikke at nogen når den
+
+**Påstår du at noget VIRKER — at en skærm viser noget, at en gren fyrer, at en tilstand kan nås —
+skal evidensen navngive hvem der SÆTTER betingelsen, ikke kun hvor den læses.**
+
+Det er ikke en skærpelse for skærpelsens skyld. Den koster en runde, hver gang den springes over:
+
+> 2026-08-14 blev **PR-12** skrevet på evidensen `ExerciseLibraryViewModel.kt:152-159` — ægte kode,
+> der gør præcis hvad rapporten sagde. Fundet blev bygget, dækket af seks grønne tests, merget og
+> pushet. Linjen kunne aldrig vises. Skærmens `isSwapMode` hang på nøglen `swapping_planned_id`,
+> som **ingen skriver**: tre hits i hele træet, én `contains`-læsning og to `remove`-kald. Hele
+> swap-tilstanden var uopnåelig, ikke bare den nye linje. Det kostede runden **SWP-01** at rydde op.
+
+Søgningen der ville have fanget det, tager ét kald: søg på selve nøglen eller flaget, ikke på
+funktionen der læser det, og se om nogen **skriver** den. To læsninger og nul skrivninger er svaret.
+
+Gælder begge veje:
+
+- **`STØTTET` / `DELVIST`** kræver en kaldsvej fra en skærm ned til logikken. Skriv den i rapporten.
+- **`UNÅELIG`** kræver det modsatte bevis — at kaldsvejen *ikke* findes. En funktion uden kaldsteder,
+  et felt uden læsere, et flag uden skrivere. Skriv søgningen og dens resultat, ikke konklusionen.
+
+Et fund hvis kategori afhænger af rækkevidde, og som ikke bærer den søgning, er `[UVERIFICERET]`.
 - Skeln skarpt mellem observation og anbefaling.
 - Foreslå aldrig noget udelukkende fordi konkurrenter har det.
 - Prioritér sammenhæng over feature-count, og beslutningsværdi over vanity metrics.

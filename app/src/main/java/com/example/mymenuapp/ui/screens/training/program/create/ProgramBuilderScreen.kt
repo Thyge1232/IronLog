@@ -233,6 +233,7 @@ fun ProgramBuilderScreen(
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val volumeMultiplier = uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier
 
     val volumeSummary =
         remember(
@@ -249,7 +250,7 @@ fun ProgramBuilderScreen(
                 uiState.hiddenMuscleGroups,
                 uiState.restDaysPerRotation,
                 viewModel.jsonParser,
-                uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier
+                volumeMultiplier
             )
         }
 
@@ -1053,9 +1054,9 @@ fun ProgramBuilderScreen(
                 // nothing program-specific to configure here.
                 MuscleTargetEditorSheet(
                     currentBaselines = uiState.muscleGroupTargetBaselines,
-                    effectiveTargets = uiState.muscleGroupTargets,
                     hiddenMuscles = uiState.hiddenMuscleGroups,
                     activeBlock = uiState.blockType,
+                    volumeMultiplier = volumeMultiplier,
                     onDismiss = { viewModel.closeTargetEditor() },
                     onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
                     onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }

@@ -466,6 +466,39 @@ class LoggingRepositoryTest {
         assertNull(exercise.targetWeight)
     }
 
+    // ── Swapping one exercise for another ───────────────────────────────────────
+
+    @Test
+    fun `swapping an exercise drops the anchor that belonged to the old one`() = runTest {
+        // The row keeps its id and its sets are rebuilt at 0.0, but exerciseId now points at a
+        // different lift. A prescription carried over from the previous one is a weight for
+        // another exercise entirely. It is reachable: the numpad's baseValue filters 0.0 away and
+        // falls through to targetWeight, so tapping Kg on a freshly swapped row offered the
+        // previous exercise's weight. The other three resets here were already deliberate —
+        // nextSessionTarget*, the failure streak and the strategy — so this was an omission.
+        val current = plannedExercise().copy(id = 11L, targetWeight = 137.5)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.deleteSetsByPlannedExercise(11L) } just Runs
+        val updated = slot<PlannedExercise>()
+        coEvery { workoutDao.updatePlannedExercise(capture(updated)) } just Runs
+        coEvery { workoutDao.insertSets(any()) } returns listOf(1L, 2L, 3L)
+
+        repository.swapExerciseInWorkout(plannedExerciseId = 11L, newExerciseId = 999L)
+
+        assertEquals(999L, updated.captured.exerciseId)
+        assertNull(updated.captured.targetWeight)
+    }
+
+    @Test
+    fun `a swap that finds no row changes nothing`() = runTest {
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns null
+
+        assertEquals(emptyList<Long>(), repository.swapExerciseInWorkout(11L, 999L))
+
+        coVerify(exactly = 0) { workoutDao.deleteSetsByPlannedExercise(any()) }
+        coVerify(exactly = 0) { workoutDao.updatePlannedExercise(any()) }
+    }
+
     // ── Importing onto a date that already has a session ────────────────────────
     //
     // The only destructive path in the import: it hard-deletes the existing session's exercises

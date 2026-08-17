@@ -1,0 +1,147 @@
+# Husregler for en byggerunde
+
+Det der gælder **hver** runde, uanset skærm og fund. En handoff linker hertil frem for at skrive
+det af; står der noget i en handoff der modsiger denne fil, er handoffen den nyere og vinder —
+men skriv i loggen at den gjorde.
+
+Filen findes, fordi de samme tre afsnit stod ordret i seks handoffs i træk, skrevet forfra hver
+gang. Det er ikke kun spild: to kopier af samme regel driver fra hinanden, og så er der ikke
+længere én regel.
+
+---
+
+## 1. Telefonen
+
+**Kør ALDRIG `connectedAndroidTest` eller `connectedDebugAndroidTest`.**
+
+AGP installerer app-APK'en og instrumenterings-APK'en, kører testene, og **fjerner begge igen**.
+Intet advarer dig. 2026-08-12 blev `MigrationTest` — de tests der findes for at beskytte
+historikken — kørt for at verificere `MIGRATION_36_37`, og kørslen slettede den database, de
+skulle vogte: 7.799 sæt og 463 sessioner tilbage til 2024-07-30. Det var kun muligt at redde,
+fordi ejeren havde taget en manuel backup ni minutter forinden.
+
+Bemærk hvordan det begyndte: første forsøg **fejlede** med `INSTALL_FAILED_USER_RESTRICTED`, fordi
+MIUI blokerede instrumenterings-APK'en. Den fejl blev behandlet som en forhindring at komme uden
+om. **Fejler noget på enheden, er det beskyttelse — ikke en forhindring.**
+
+Skal en migration verificeres: gør det fra Python mod en rigtig SQLite-fil, eller på en anden
+enhed. Se CLAUDE.md regel 3b.
+
+**Resten af adb er derimod fri** — `screencap`, `uiautomator dump`, `installDebug`, start af appen,
+`input tap`. `installDebug` er sikker: samme signering, en opdatering frem for en geninstallation,
+og appens data overlever. Spørg ikke om lov; gør det og rapportér.
+
+---
+
+## 2. Byg og test — begge, hver gang
+
+```
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+Ikke "den mindste relevante opgave". `compileDebugKotlin` alene er ikke nok, og `testDebugUnitTest`
+alene er heller ikke: unit-tests kompilerer kun `test`-kildesættet og beviser intet om ressourcer,
+manifest eller pakning.
+
+Kør ikke to `./gradlew` samtidig — heller ikke sammen med Android Studios baggrundsbuild. De
+kolliderer på den inkrementelle Kotlin-cache med fejl der ligner korruption og er en lås.
+
+### Rører runden UI, så kør også
+
+```
+./gradlew verifyDesign
+```
+
+**`testDebugUnitTest` kører screenshot-testene, men sammenligner INTET.** Uden en Roborazzi-task i
+graffen er `captureRoboImage` en no-op, så testene består uanset hvad pixlerne siger. Efterprøvet,
+ikke antaget: `DividerHairline` blev flyttet 0,65 → 0,40, og `testDebugUnitTest` svarede BUILD
+SUCCESSFUL, mens `verifyRoborazziDebug` fejlede begge token-ark.
+
+`verifyDesign` = `designRules` + `verifyRoborazziDebug`.
+
+**Den kendte rækkefølgefejl er rettet 2026-08-17 (GO-01), og `verifyDesign` er grøn.**
+`relative strength card light` / `... with a single session` fejlede, fordi Vico leverer sin model
+over `Dispatchers.Default` — en rigtig tråd, som hverken `waitForIdle` eller Roborazzi kan vente
+på — så capture'en kunne vinde kapløbet og fotografere kortet uden diagram. Screenshot-testen
+renderer nu under `LocalInspectionMode`, hvor Vico leverer synkront. Forløbet står i
+`docs/analytics/implementation_log.md` [2026-08-17].
+
+**Fejler `verifyDesign` nu, er det dit.** Rør ikke goldens for at få den grøn — en fornyet golden
+cementerer bare fejlen. Om tasken skal være en hård port i CLAUDE.md's loop er stadig ejerens
+valg, ikke noget en runde afgør selv.
+
+---
+
+## 3. Testtallet
+
+```
+./gradlew printTestCount
+```
+
+Parser JUnit-XML'en i `app/build/test-results/testDebugUnitTest/`. **Skriv ikke din egen parser**,
+og læs ikke tallet af Gradles konsoloutput — det rapporterer per-modul-totaler, der ikke overlever
+en up-to-date-kørsel.
+
+Tasken har med vilje ingen `dependsOn`, så resultaterne kan være forældede. Den skriver derfor
+hvor gamle de er. Står der andet end `just now` eller få minutter, så kør testene igen før du
+citerer tallet.
+
+**Se også på `suites`.** En `--tests`-filtreret kørsel efterlader friske resultater for nogle få
+klasser, så tasken svarer `tests=3 … suites=1` og kalder det `just now`. Projektet har 50+ suites;
+et tal langt under betyder at sidste kørsel var filtreret — ikke at tests er forsvundet.
+
+Ændrer runden antallet, skal `docs/baseline.md` opdateres i **samme commit** — med en linje der
+siger hvad der kom til, ikke bare tallet. Filens egen indledning forklarer hvorfor: tallet blev
+engang givet videre mundtligt som 262, 282, 292 og 302, alle forkerte på det tidspunkt de blev
+brugt.
+
+---
+
+## 4. Bevis før du sletter
+
+Enhver sletning skal have en søgning bag sig, og **søgningen skal citeres i loggen** — ikke dens
+konklusion. "Ingen læsere" er en påstand; `grep -rn "feltnavn" app/src/ --include=*.kt` med fire
+hits, alle fire i erklæringsfilen selv, er et bevis.
+
+Det gælder også den anden vej. **Bygger du noget der skal vises, så find kaldsvejen fra skærmen og
+ned, og skriv den i loggen.** Grønne tests beviser at en funktion regner rigtigt, ikke at nogen
+kalder den — se `SWP-01` for hvad det koster.
+
+---
+
+## 5. Runden bliver ikke bredere
+
+Du finder ting undervejs. **Skriv dem i `implementation_log.md` som kandidatfund. Byg dem ikke.**
+
+Et fund der bliver bygget uden om en beslutning, er et fund ejeren aldrig fik lov at prioritere.
+
+---
+
+## 6. Ingen ny definition af noget der har én
+
+Før du skriver en formateringsfunktion, en tærskel eller en omregning: søg efter den. Er den der,
+så genbrug den — gør den om nødvendigt `internal` frem for at kopiere den.
+
+To definitioner af samme regel, én fil fra hinanden, er CLAUDE.md regel 14's fejlform, og den har
+kostet denne kodebase mindst tre gange.
+
+---
+
+## 7. Log valgene — og fravalgene
+
+`docs/<område>/owner_decisions.md` og `docs/<område>/implementation_log.md`.
+
+**Fravalgene er den halvdel der glemmes, og den der er værd mest.** At noget blev valgt, kan
+læses af koden; at tre alternativer blev overvejet og hvorfor de faldt, kan kun læses her. Uden
+det genforeslår næste runde det ejeren allerede har sagt nej til.
+
+Træffer du selv en beslutning, der ændrer hvad appen **siger** til brugeren, så markér den
+`[AUTO-BESLUTTET - Kræver ejer-review]` og skriv begrundelsen. Du skal træffe den — men den skal
+kunne rulles tilbage billigt.
+
+---
+
+## 8. Commit ikke
+
+Efterlad ændringerne i arbejdstræet, medmindre du udtrykkeligt bliver bedt om andet.

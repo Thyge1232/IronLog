@@ -14,8 +14,8 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.displayName
-import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.RotationSession
@@ -52,7 +52,6 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToInt
 
 data class WorkoutWithExercisesAndSetsManual(
     val workout: PlannedWorkout,
@@ -640,10 +639,9 @@ class AiExportViewModel @Inject constructor(
                 }
 
                 val baselineTargets = baselineTargetsDeferred.await()
-                val volumeMultiplier = programContext?.blockType?.weekConfig(programContext.week)?.volumeMultiplier ?: 1.0f
+                val volumeMultiplier = programContext?.blockType?.weekConfig(programContext.week)?.volumeMultiplier
                 val effectiveTargets = com.example.mymenuapp.data.models.MuscleGroup.entries.associateWith { muscle ->
-                    val baseline = baselineTargets[muscle] ?: getDefaultTarget(muscle)
-                    (baseline * volumeMultiplier).roundToInt().coerceIn(2, 36)
+                    computeEffectiveTarget(muscle, baselineTargets[muscle], volumeMultiplier)
                 }
 
                 val droppedTrendCount = savedIds.size - validSavedIds.size

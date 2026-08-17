@@ -32,7 +32,7 @@ valg jeg tog selv og som kræver ejer-review.
 - **Fravalgte alternativer:** Lade labelen være `primary` og læne sig på WCAG's large-text-undtagelse — 14sp bold rammer præcis 14pt-bold-grænsen. Det er den undtagelse repoet har taget fejl af før (`titleLarge` er 18sp, ikke 22), og den er ikke værd at bruge på det ene ord der navngiver handlingen.
 - **Begrundelse:** To forskellige blå på samme knap ser umiddelbart forkert ud, men de har hver sin tærskel at klare, og `TextBlue` er appens eksisterende blå-tekst-token — ikke en ny farve.
 - **Konsekvens:** Labelen er en anelse lysere end kanten i mørkt tema.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -54,7 +54,7 @@ valg jeg tog selv og som kræver ejer-review.
 - **Fravalgte alternativer:** Følge PLANen bogstaveligt. Det ville brække spejlingen mellem gitterets header og dens værdirækker, som `COL_WEIGHT_SET`-kommentaren udtrykkeligt kalder en del af specen — headeren fordeler de samme fire vægte, så en ændring i én kolonne skal ske begge steder eller ikke nogen af dem.
 - **Begrundelse:** Afvigelsen er teknisk og har samme UX-resultat: 8dp mellem RPE og `Log set`, ingen celle under 48dp.
 - **Konsekvens:** KG går fra 105,4dp til 102,9dp, REPS fra 78,3 til 76,4, RPE fra 75,3 til 73,5. `SET` fra 42,1 til 41,2 — en label, ikke et target.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -65,7 +65,7 @@ valg jeg tog selv og som kræver ejer-review.
 - **Begrundelse:** Verificeret mod M3's egen kilde, læst ud af Gradle-cachen: `NavigationBar.kt:246-253` sætter `selectable(..., role = Role.Tab)` ubetinget. Både appen og M3 leverer en click-handler for det valgte punkt; det er Compose' oversættelse til `AccessibilityNodeInfo` der udelader handlingen for en valgt fane. Noden er `focusable=true selected=true`, så en skærmlæser når den og får at vide at den er valgt.
 - **Fravalgte alternativer:** Håndrulle `semantics { onClick(...) }` oven på `selectable` — det ville give TalkBack en handling der ikke gør noget, udelukkende for at få et flag i et dump til at se rigtigt ud.
 - **Konsekvens:** Kriteriet kan ikke opfyldes uden at slås med M3, og der er intet en bruger mister.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -92,7 +92,7 @@ grebet duplikatet, og det er værd at vide til næste runde.
   - Lade det være. Efter L5 er argumentet stærkere end da spørgsmålet blev stillet: dagtypen fandtes kun ét sted på skærmen, i 8sp, i den strimmel der forsvinder når et kort foldes ud.
 - **Begrundelse:** Koden havde allerede svaret. Kommentaren på `ScaffoldUiState.currentPageDate` (LX3) siger at datoen ligger i top-baren fordi "expanding a card hides BOTH the muscle strip and the date strip, so the state the lifter actually logs in named no date anywhere". Præcis samme argument gælder dagtypen, og den er den eneste af de to der siger hvad man træner.
 - **Konsekvens:** Top-barens anden undertekst-linje bliver længere. På smalle skærme eller ved forstørret tekst kan den afkortes — det er ikke målt ved font_scale > 1.0.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -104,7 +104,7 @@ grebet duplikatet, og det er værd at vide til næste runde.
 - **Autonom Beslutning:** Grenen bliver, ordet ensrettes. Begge tilstande siger nu "No workout planned".
 - **Begrundelse:** "Workout" og "session" betyder det samme i denne app, så forskellen signalerede noget den ikke bar. Den skelnen der ER reel — i dag mod en anden dag — bæres allerede af underteksten og af den primære knap (`Start Next Workout` mod `Plan Workout`). "Workout" er det ord alt andet bruger.
 - **Konsekvens:** Ordet "session" forsvinder fra denne overskrift. Det bruges stadig internt og i analytics.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -116,7 +116,7 @@ grebet duplikatet, og det er værd at vide til næste runde.
 - **Målt på skærmen efter ændringen:** markøren 4,53:1, dagtype-labelen 5,96:1 i mørkt. I lyst er forskellen større: 4,83:1 mod 9,37:1.
 - **Begrundelse:** Rangordningen var aldrig markørens eneste kanal. En "—" og et ord som `LOWER 2 - HINGE` skelnes af deres form længe før deres styrke, og styrkeforskellen er stadig til stede i begge temaer. At give den tilbage ville betyde at gå under 4,5:1 igen på 8sp tekst — altså at bytte et målt tilgængelighedsbrud for en æstetisk gradbøjning.
 - **Konsekvens:** I mørkt tema er hviledage en anelse mere fremtrædende end før. Er det generende i praksis, er det ét tal i `RestDayMarkerAlpha`.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — ratificeret ved brug]` (se oprydningsnoten nederst)
 
 ---
 
@@ -130,7 +130,7 @@ grebet duplikatet, og det er værd at vide til næste runde.
   - Sænke den delte default til 0,08: ville ændre analytics og biblioteket, som bevidst fik 0,14.
 - **Begrundelse:** `ProgramBuilderScreen.kt` kaldte aldrig selv sine egne funktioner, så filen mistede intet. Adfærden er uændret til pixelen for alle fem kaldsteder.
 - **Konsekvens:** Én implementation tilbage. `fadeFraction` findes nu som eksplicit tal på tre kaldsteder frem for som en skjult default — mere støj, men støj der kan læses.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — teknisk, ingen UX-konsekvens]` (se oprydningsnoten nederst)
 
 ---
 
@@ -232,3 +232,45 @@ grebet duplikatet, og det er værd at vide til næste runde.
 - **Status:** `[EJERBESLUTNING - implementeret som skrevet]` — `96a2345`, `205dd02`, `2f8878f`.
   Plan-linjen er verificeret på enhed; celle-forrangen er dækket af unit tests, ikke af en
   enheds-kørsel.
+
+---
+
+## [2026-08-17] - Oprydning i `[AUTO-BESLUTTET]`-køen
+
+**Konflikt/Tvetydighed:** Konventionen var "byggeren beslutter, ejeren kan omgøre billigt".
+Første halvdel virkede. Anden halvdel skete aldrig: **22 poster** stod som
+`Kræver ejer-review` på tværs af fire filer, den ældste fem dage gammel. En markering der aldrig
+behandles, er reelt en beslutning uden gennemsyn — og køen gjorde det umuligt at se, hvilke af
+dem der stadig betød noget.
+
+**Ejerens valg (2026-08-17):** luk de trivielle samlet, så kun de poster der stadig ændrer
+noget, kommer til gennemsyn. 15 lukket, 6 tilbage.
+
+**De to lukkegrunde, og forskellen mellem dem:**
+
+- **`ratificeret ved brug`** — kosmetiske valg der er skibet og har kørt uimodsagt i tre til fem
+  dage på ejerens egen telefon. Alpha-værdier, labelbredder, `"Vol"` → `"Tonnage"`, at ordet
+  "session" forsvandt fra én overskrift, en ujævn tilerække. Ejeren har set skærmene dagligt.
+  **Det er en ratifikation, ikke en forældelse:** vises et af dem at være forkert, genåbnes
+  posten frem for at der skrives en ny.
+- **`teknisk, ingen UX-konsekvens`** — poster hvis egen konsekvenslinje siger "ingen på UX".
+  De havde aldrig noget at gennemse; markeringen var for forsigtig fra starten.
+
+**Hvad der IKKE blev lukket, og hvorfor det er de rigtige seks:** hver af dem ændrer stadig hvad
+appen fortæller løfteren — `#A1`, `#PR-07`, `#PR-03`s gate, og `#PR-04`s kategorier, ordlyd og
+placering. Dertil `#L-SWP-01` om hvor `lastPerformanceLabel` endte.
+
+**Ét fund kom ud af selve triagen, og det er grunden til at den var værd at lave.**
+`#A1` begrundede 2026-08-12, at Form Gaps to niveauer må dele kulør, med at de allerede er
+skelnet **tre** steder — heraf "Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder".
+**FGC-01 fjernede den graf 2026-08-14.** Benet findes ikke længere, og ingen bemærkede det, heller
+ikke i FGC-01's egen handoff, som ellers gennemgik hvad der falder med grafen. A1's egen
+konsekvenslinje forudså tilfældet præcist — *"en løfter der kigger på tilen ALENE, uden grafen og
+uden stripen"* — og det er nu standardtilfældet frem for undtagelsen.
+
+Det er SWP-01's fejlform flyttet fra kode til begrundelser: **en beslutning truffet på en præmis,
+der siden holdt op med at være sand.** Værd at kigge efter, næste gang noget fjernes: hvilke
+beslutninger hvilede på det?
+
+**Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
+gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.

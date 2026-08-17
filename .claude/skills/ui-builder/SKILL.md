@@ -294,15 +294,53 @@ Efter implementering skal du verificere, inden du markerer et ID som `IMPLEMENTE
    kolliderer på den inkrementelle Kotlin-cache med fejl der ligner korruption og er en lås.
 
 2. **Testtallet:**
-   Ændrer du antallet af tests, skal `docs/baseline.md` opdateres i SAMME commit. Tallet lever
-   dér netop for at blive slået op frem for husket; det er gået galt før ved at blive givet
-   videre mundtligt.
+
+   ```
+   ./gradlew printTestCount
+   ```
+
+   Skriv ikke din egen XML-parser, og læs ikke tallet af Gradles konsoloutput. Tasken skriver også
+   hvor gamle resultaterne er — står der andet end `just now`, så kør testene igen før du citerer.
+
+   Ændrer du antallet, skal `docs/baseline.md` opdateres i SAMME commit, med en linje der siger
+   hvad der kom til. Tallet lever dér netop for at blive slået op frem for husket; det er gået galt
+   før ved at blive givet videre mundtligt.
 
 3. **Statisk check:**
    Kontrollér at ændringen ikke åbenlyst bryder navigation, state, previews, accessibility labels eller theme usage.
 
-4. **Visuel check:**
-   Hvis screenshots findes, brug dem som read-only sanity check. Du kan ikke erstatte en rigtig REVIEW af `ux-auditor`.
+4. **Visuel check — rendér det, og KIG på det.**
+
+   Rører runden UI, så kør også:
+
+   ```
+   ./gradlew verifyDesign
+   ```
+
+   **`testDebugUnitTest` kører screenshot-testene, men sammenligner INTET.** Uden en Roborazzi-task
+   i graffen er `captureRoboImage` en no-op, så de består uanset hvad pixlerne siger. Efterprøvet:
+   `DividerHairline` flyttet 0,65 → 0,40 gav BUILD SUCCESSFUL på `testDebugUnitTest` og fejl på
+   `verifyRoborazziDebug`.
+
+   **Bygger du noget nyt der skal ses, så skriv en Roborazzi-test for det og åbn billedet.**
+   Goldens ligger i `app/src/test/screenshots/`; `RelativeStrengthCardScreenshotTest` er
+   mønstret — `@GraphicsMode(NATIVE)`, `@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")`,
+   og datoen pinnet, så ugelabels ikke flytter sig dagligt og billedet aldrig matcher to gange.
+
+   Du kan læse den producerede PNG. Gør det. Tre runder i træk 2026-08-14/15 sluttede med
+   `[UMÅLT]` og "ikke fotograferet" på spørgsmål — rækkehøjde, om en ny linje læses som en
+   selvstændig dom — som et billede ville have besvaret på stedet.
+
+   To ting det ikke kan: font scale og systemindstillinger skal sættes eksplicit i kvalifikatoren,
+   ellers måler du kun 1,0. Og en golden af en composable kaldt direkte fra en test beviser ikke,
+   at skærmen kan **nås** — se husreglernes punkt 4.
+
+   **To goldens fejler i forvejen** (`relative strength card light` og `… with a single session`),
+   og det er en rækkefølgeafhængighed mellem testklasser, ikke et brudt kort — klassen alene er
+   grøn. Se husreglernes punkt 2 for kommandoen der viser det. Fejler noget **andet**, er det dit.
+   Forny aldrig en golden for at få en flaky test grøn.
+
+   Det erstatter ikke en rigtig REVIEW af `ux-auditor`.
 
 Hvis build fejler:
 

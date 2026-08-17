@@ -180,3 +180,73 @@ tasks.register("verifyDesign") {
     description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
     dependsOn("designRules", "verifyRoborazziDebug")
 }
+
+/**
+ * The test count, counted the one way `docs/baseline.md` trusts.
+ *
+ * That file's own preamble records why this task exists: across one working day the number was
+ * passed along verbally as 262, 282, 292 and 302, every one of them wrong when it was used. The
+ * fix was to keep it in a file. This is the other half — keeping the *method* in one place too,
+ * because every agent has been re-deriving the same XML parse by hand, and a hand-rolled one has
+ * already broken twice on a missing `python`.
+ *
+ * Reads the JUnit XML rather than Gradle's console output, which reports per-module totals that
+ * do not survive an up-to-date run.
+ *
+ * DELIBERATELY has no `dependsOn`. Attaching it to `testDebugUnitTest` would rerun the suite on
+ * every count, and the point is to be able to ask cheaply after a run you already did. The price
+ * is that the results can be stale, so the task prints the age of the newest file — an answer that
+ * says "results are 3 h old" is the one case where the number must not be believed.
+ *
+ * The age check has one blind spot, found by using it: a `--tests`-filtered run leaves FRESH
+ * results for a handful of classes, so the task reports a tiny number and calls it "just now".
+ * The suite count is the tell — this project runs 50+ suites, and anything far below that means
+ * the last run was filtered, not that tests disappeared.
+ */
+tasks.register("printTestCount") {
+    group = "verification"
+    description = "Unit-test totals parsed from app/build/test-results — the number baseline.md wants."
+    val resultsDir = layout.buildDirectory.dir("test-results/testDebugUnitTest")
+    doLast {
+        val dir = resultsDir.get().asFile
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".xml") }?.sortedBy { it.name }
+        if (files.isNullOrEmpty()) {
+            throw GradleException(
+                "No test results in ${dir.path}. Run ./gradlew testDebugUnitTest first " +
+                    "(or cleanTestDebugUnitTest testDebugUnitTest to force a full rerun)."
+            )
+        }
+        // The first <testsuite> tag per file. Suites are not nested here, but matching every
+        // occurrence would double-count the moment one is.
+        val suiteTag = Regex("""<testsuite\b[^>]*>""")
+        fun attr(tag: String, name: String): Int =
+            Regex("""\b$name="(\d+)"""").find(tag)?.groupValues?.get(1)?.toInt() ?: 0
+
+        var suites = 0
+        var tests = 0
+        var failures = 0
+        var errors = 0
+        var skipped = 0
+        files.forEach { file ->
+            val tag = suiteTag.find(file.readText()) ?: return@forEach
+            suites++
+            tests += attr(tag.value, "tests")
+            failures += attr(tag.value, "failures")
+            errors += attr(tag.value, "errors")
+            skipped += attr(tag.value, "skipped")
+        }
+
+        val ageMinutes = (System.currentTimeMillis() - files.maxOf { it.lastModified() }) / 60_000
+        val age = when {
+            ageMinutes < 1L -> "just now"
+            ageMinutes < 60L -> "$ageMinutes min old"
+            else -> "${ageMinutes / 60} h ${ageMinutes % 60} min old — RERUN BEFORE QUOTING"
+        }
+
+        println("tests=$tests failures=$failures errors=$errors skipped=$skipped suites=$suites")
+        println("results $age")
+        if (failures + errors > 0) {
+            println("NOT GREEN — $failures failures, $errors errors. The count is not a pass.")
+        }
+    }
+}

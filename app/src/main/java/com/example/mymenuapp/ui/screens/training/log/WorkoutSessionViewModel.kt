@@ -400,7 +400,23 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
     private val _isBottomNavVisible = MutableStateFlow(true)
-    val isBottomNavVisible: StateFlow<Boolean> = _isBottomNavVisible.asStateFlow()
+
+    /**
+     * Hidden while the post-session report is up: DONE is that screen's way out, and with the tab
+     * bar underneath it was one of six — the only one that ran `onDone`.
+     *
+     * Derived rather than pushed through [setBottomNavVisible], which the calendar screen calls on
+     * every settle with the expanded-card state; a report shown while a card was expanded would
+     * have had its visibility overwritten by the next settle. The manual flag still wins when it
+     * says "hide". The `sessionSummary != null` half mirrors `WorkoutCalendarScreen`'s own gate.
+     *
+     * [SharingStarted.Eagerly]: `WorkoutSessionViewModelTest` reads `.value` right after the setter
+     * with no collector, and under `WhileSubscribed` the combine never runs.
+     */
+    val isBottomNavVisible: StateFlow<Boolean> =
+        combine(_isBottomNavVisible, _state) { manuallyVisible, s ->
+            manuallyVisible && !(s.isSessionFinished && s.sessionSummary != null)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     private val loadGenerations = ConcurrentHashMap<LocalDate, AtomicLong>()
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
     private val _activeFocusTarget = MutableStateFlow<FocusTarget?>(null)
@@ -3294,21 +3310,28 @@ class WorkoutSessionViewModel @Inject constructor(
                     p.workout?.let { w ->
                         val updatesById = targetUpdates.associateBy { it.plannedExerciseId }
                         val mergedExercises = p.exercises.map { exWithSets ->
+                            // `workout.isCompleted` flips to true a few lines below, and
+                            // targetDisplay has to move to the other side of the same either/or —
+                            // `WorkoutPageLoader` branches on exactly this and produces
+                            // completedSummary(). Writing buildTargetDisplay() here instead put
+                            // the next prescription on the emphasized line while the grey line
+                            // under it already said "Next: <the same thing>", until a restart let
+                            // the loader rebuild the page correctly.
+                            //
+                            // Applied BEFORE the update lookup on purpose: rows with no
+                            // progression update took the `?: return@map` exit and kept whatever
+                            // string they were loaded with, which was the open-session form too.
+                            // Both branches were wrong; only one of them was refreshed.
+                            val completed =
+                                exWithSets.copy(targetDisplay = completedSummary(exWithSets.sets))
                             val update =
-                                updatesById[exWithSets.exercise.id] ?: return@map exWithSets
-                            exWithSets.copy(
+                                updatesById[exWithSets.exercise.id] ?: return@map completed
+                            completed.copy(
                                 exercise = exWithSets.exercise.copy(
                                     nextSessionTargetWeight = update.weight,
                                     nextSessionTargetReps = update.reps,
                                     nextSessionTargetRpe = update.rpe,
                                     consecutiveFailures = update.failures
-                                ), targetDisplay = buildTargetDisplay(
-                                    nextWeight = update.weight,
-                                    nextReps = update.reps,
-                                    nextRpe = update.rpe,
-                                    prescribedWeight = exWithSets.exercise.targetWeight,
-                                    strategy = exWithSets.progressionStrategy,
-                                    periodization = periodization
                                 )
                             )
                         }.toImmutableList()

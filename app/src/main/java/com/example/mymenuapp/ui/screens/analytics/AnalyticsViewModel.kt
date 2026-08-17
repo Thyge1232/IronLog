@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -68,7 +69,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToInt
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
@@ -128,8 +128,8 @@ data class AnalyticsUiState(
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
     /**
      * PR-04. One statement about the whole block, or null — no active program, or no lift with a
-     * baseline, means no line at all. [readinessVerdict] beside it is about the SELECTED lift;
-     * the "Block:" prefix is what keeps the two from reading as one claim.
+     * baseline, means no line at all. [readinessVerdict] is about the SELECTED lift; since BTB-01
+     * the two sit on different tabs, which is what keeps them from reading as one claim.
      */
     val blockOutcome: String? = null,
     val errorMessage: String? = null,
@@ -395,8 +395,7 @@ class AnalyticsViewModel @Inject constructor(
                     ?.weekConfig(program?.weekInBlock?.coerceAtLeast(1) ?: 1)
                     ?.volumeMultiplier ?: 1.0f
                 val targets = MuscleGroup.entries.associateWith { muscle ->
-                    val baseline = baselineMap[muscle] ?: getDefaultTarget(muscle)
-                    (baseline * multiplier).roundToInt().coerceIn(2, 36)
+                    computeEffectiveTarget(muscle, baselineMap[muscle], multiplier)
                 }
                 Triple(blockType, targets, program?.id)
             }.collect { (blockType, effectiveTargets, programId) ->

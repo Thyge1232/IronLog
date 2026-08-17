@@ -8,7 +8,7 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import com.example.mymenuapp.data.models.getDefaultTarget
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -220,8 +220,7 @@ class ProgramBuilderViewModel @Inject constructor(
             ) { baselines, hidden, (blockType, weekInBlock) ->
                 val multiplier = blockType.weekConfig(weekInBlock).volumeMultiplier
                 val effective = MuscleGroup.entries.associateWith { m ->
-                    (baselines[m]?.times(multiplier) ?: getDefaultTarget(m).toFloat())
-                        .roundToInt().coerceIn(2, 36)
+                    computeEffectiveTarget(m, baselines[m], multiplier)
                 }
                 Triple(baselines, effective, hidden)
             }.collect { (baselines, effective, hidden) ->
