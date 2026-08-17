@@ -509,3 +509,167 @@ Arket deles af builderen og loggen, og handoffen bad om at loggens tal blev mål
     ("Agents, commands and skills are registered at session start").
 - **Opfølgning:** REVIEW af arket på enheden, når ejeren ønsker det — `8 → 9`-fundet er rettet i
   koden og målt i harnessen, ikke set på skærmen.
+
+---
+
+## [2026-08-17] - Implementering: `program-builder` (#SEED-01)
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff-seed-targets.md`
+  (**skrevet af denne runde**, fordi der ikke fandtes en — se afsnittet "Om at handoffen er min egen").
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (ejerbeslutning, ikke et fund)
+- **Problem:** `muscle_group_targets` blev aldrig skrevet til ved installation, så "muskel uden gemt
+  baseline" var en nåelig tilstand indtil brugerens første `SAVE ALL`. PR-10 lod den tilstand få
+  blok-multiplieren på sit default-target; ejeren valgte 2026-08-17 at fjerne tilstanden frem for at
+  godkende grenen.
+- **Tilvalgt løsning:** `RoomDatabase.Callback().onCreate` på den `Room.databaseBuilder`
+  `DatabaseModule` allerede byggede (den havde ingen `addCallback` i forvejen). Callbacken kører
+  `INSERT OR IGNORE` én gang pr. `MuscleGroup.entries` med `weeklyTarget = getDefaultTarget(muscle)`.
+  Room-versionen står stille på 39, og der er ingen ny migration.
+
+### De tre spørgsmål ejeren stillede
+
+**1. Hvilke værdier?** `getDefaultTarget(muscle)`, kaldt — ikke skrevet af. Husregel 6.
+
+Neutralitetsargumentet hviler på `MuscleGroupTarget.kt:58`,
+`val base = baseline ?: getDefaultTarget(muscle)`: sætter man `baseline` til netop
+`getDefaultTarget(muscle)`, er de to grene den samme værdi, og alt efter — `× multiplier`,
+`Math.round`, `coerceIn(2, 36)` — arbejder på et identisk `base`.
+
+Det er en udledning, så den er **målt**: `MuscleGroupTargetSeedTest` kører alle 11 muskelgrupper mod
+hver rigtig multiplier (`BlockType.entries × 1..maxWeeks`, plus hver bloks `else`-gren, plus `null`)
+og asserterer `computeEffectiveTarget(m, seeded, x) == computeEffectiveTarget(m, null, x)`. Værdien
+`seeded` **læses ud af databasen**, ikke af `getDefaultTarget` kaldt en gang til — ellers ville en
+seed der skrev noget andet stadig bestå.
+
+**2. Migration eller callback?** Kun callback. Tre grunde:
+
+- **En migration rammer ingen.** Ejerens backup af 2026-08-13 har alle elleve muskelgrupper gemt
+  (målt i `program-builder-handoff-pr10.md`, afsnittet "Målt, ikke antaget"). `INSERT OR IGNORE` mod
+  den tabel skriver nul rækker.
+- **Prisen er ikke nul:** versionsbump 39 → 40, nyt `40.json`, en post i `ALL_MIGRATIONS` — på en
+  database med 7.799 sæt. `docs/baseline.md` beskriver allerede hvad et versions-mismatch koster.
+  CLAUDE.md regel 20 kalder en datamigration "rarely worth it" på en rigtig træningshistorik.
+- **Hullet ligger præcis hvor `onCreate` dækker.** Tilstanden findes kun mellem installation og
+  første gemning: arket fylder `targetsState` over `MuscleGroup.entries`
+  (`MuscleTargetEditorSheet.kt:87-89`) og gemmer hele mappet (`:361`), så ét `SAVE ALL` fylder
+  tabellen uanset hvad.
+
+**3. Delvist udfyldt tabel?** `INSERT OR IGNORE` pr. række, aldrig DAO'ens `saveTargets`.
+
+`MuscleGroupTargetDao.kt:16-17` er `@Insert(onConflict = OnConflictStrategy.REPLACE)` og ville skrive
+brugerens egne tal væk. Den er rigtig for det den er til og forkert for seeding. Testen
+`a saved target survives the seed and a missing one is filled in` sætter QUADS til 14 (default 8) og
+sletter CALVES, kører seedingen igen, og asserterer at 14 står, at CALVES er fyldt ud, og at der er
+elleve rækker.
+
+### Rækkevidde: hvem når koden
+
+`fil:linje` beviser ikke at callbacken kører. Testen bygger derfor **den database `DatabaseModule`
+selv leverer** (`DatabaseModule.provideAppDatabase(context)` under Robolectric) og læser rækkerne ud
+gennem `openHelper.writableDatabase`.
+
+To mutationer kørt, begge røde som de skal være:
+
+- `INSERT OR IGNORE` → `INSERT OR REPLACE`: `a saved target survives the seed …` FAILED, og kun den —
+  præcis den afgrænsning man vil have.
+- `.addCallback(MuscleGroupTargetSeedCallback)` fjernet fra `DatabaseModule`: **alle tre** FAILED.
+
+Uden dem ville tre grønne tests kun bevise at Robolectric kan bygge en database.
+
+### Det ene sted seeding IKKE er neutralt
+
+`AiReportEngine.kt:320-321` er appens eneste linje der skelner "ingen række" fra "gemt værdi":
+
+```kotlin
+baselineTargets[it] ?: muscleTargets[it] ?: 0
+```
+
+`baselineTargets` er råmappet fra databasen; `muscleTargets` er det **blok-skalerede** map bygget
+over `MuscleGroup.entries` (`AiExportViewModel.kt:643-654`). For en muskel uden gemt række skrev
+dokumentet altså det skalerede tal under overskriften
+`> Baseline weekly targets (before block scaling)`. Målt på BACK (default 10): Accumulation uge 4
+(×1,50) gav `BACK: 15 sets`, Peak uge 2 (×0,40) gav `BACK: 4 sets`. Efter seeding står der
+`BACK: 10 sets` i begge tilfælde, og samme tal fodrer hver ugelinjes `/ target N (X%)` og
+`secondaryOnly`-listen (`:346-352`, `:365-369`).
+
+Retningen er mod korrekthed — det er den fejlform kommentaren over linje 320 selv beskriver — men det
+**er** en ændring i hvad appen fortæller, her en sprogmodel. Den står som
+`[AUTO-BESLUTTET - Kræver ejer-review]` i `owner_decisions.md`. `AiReportEngine` er ikke rørt.
+
+### Fravalgte alternativer
+
+- **Migration 39 → 40 (med eller uden callback).** Se spørgsmål 2. Genåbnes hvis en installation
+  nogensinde observeres med en tom eller delvis tabel — statement'et er skrevet så det kan genbruges
+  direkte.
+- **`onOpen` i stedet for/ud over `onCreate`.** Ville også dække gendannelses-hullet nedenfor, men
+  kører ved hver appstart og ville tilføje rækker en bruger lige har gendannet uden — targets ville
+  "komme igen efter en genstart". Det er en adfærd man skal vælge, ikke få.
+- **Seeding fra `MuscleGroupTargetRepository` ved første læsning.** En læsevej der skriver er en
+  bivirkning der er umulig at finde igen, og den ville køre i hver af de fem ViewModel-flows der
+  abonnerer på `getAllTargetsFlow()`.
+- **En ren JVM-test af en liste-byggende hjælpefunktion.** Den ville koste en ekstra funktion i
+  produktionskoden hvis eneste kalder var testen, og den ville ikke bevise at nogen når callbacken.
+  Robolectric mod den rigtige database gør begge dele.
+- **At rette `AiReportEngine`.** Husregel 5.
+
+### Kandidatfund — ikke bygget
+
+- **En gendannelse kan tømme tabellen igen.** `BackupRepository.kt:66-77` gør `clearMuscleTargets()`
+  + `insertMuscleTargets(p.muscleTargets)`. En backup taget **før** brugeren nogensinde gemte targets
+  har en tom liste, og efter gendannelsen fyrer `onCreate` aldrig mere. Konsekvensen er afgrænset —
+  tom tabel = dagens adfærd, som `computeEffectiveTarget` håndterer korrekt — og for ejeren er den
+  ikke nåelig, fordi deres egen backup har alle elleve. Ikke bygget: anden fil, andet område,
+  husregel 5.
+- **To døde elvis-operatorer.** `AnalyticsViewModel.kt:882` og `WorkoutSessionViewModel.kt:921` gør
+  `targets[muscle] ?: getDefaultTarget(muscle)`, hvor `targets` begge steder er det **effektive** map
+  bygget over `MuscleGroup.entries` — altså aldrig manglende. Fallbacken var uopnåelig allerede før
+  seeding. Ikke rørt.
+
+### Om at handoffen er min egen
+
+`ui-builder`s punkt 3 forbyder at ændre handoff-specifikationer, og punkt 1 beder om at finde og
+implementere dem der findes. Begge dele er sat til side her, efter udtrykkelig instruks:
+
+- **Ingen eksisterende handoff er rørt eller implementeret.** Der ligger åbne handoffs for analytics,
+  logging, ai-studio m.fl. i træet; ingen af dem er åbnet som opgave. Husregel 5.
+- **Handoffen for SEED-01 er skrevet af mig**, fordi der ikke fandtes en, og fordi ejeren skrev at
+  implementeringen skal specificeres i en handoff før den bygges. Forbuddet i punkt 3 beskytter
+  *eksisterende*, reviewer-ejede filer; her er oprettet en ny fil ved siden af dem.
+
+### Øvrigt
+
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/data/local/MuscleGroupTargetSeed.kt` (ny, 32 linjer)
+  - `app/src/main/java/com/example/mymenuapp/di/DatabaseModule.kt` (+8/−1)
+  - `app/src/test/java/com/example/mymenuapp/data/local/MuscleGroupTargetSeedTest.kt` (ny, 3 tests)
+  - `docs/program-builder/handoffs/program-builder-handoff-seed-targets.md` (ny)
+  - `docs/program-builder/owner_decisions.md`, `docs/program-builder/implementation_log.md`,
+    `docs/baseline.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` og `./gradlew assembleDebug`,
+  hver for sig, begge BUILD SUCCESSFUL. `./gradlew printTestCount` →
+  `tests=805 failures=0 errors=0 skipped=0 suites=57`, `results just now`.
+  **`verifyDesign` er ikke kørt, og det er et valg, ikke en forglemmelse:** runden rører ingen
+  composable, intet tema og ingen ressource — `git status` viser præcis to produktionsfiler, i
+  `data/local` og `di`. Husreglernes punkt 2 gør tasken betinget af at runden rører UI.
+- **Evidens:** ingen screenshots. Telefonen er ikke rørt, ingen adb kørt, og
+  `connectedAndroidTest`/`connectedDebugAndroidTest` er ikke kørt.
+- **Resterende risiko:**
+  - **Ikke verificeret på en rigtig førstegangsinstallation.** Beviset er Robolectrics SQLite gennem
+    den rigtige `provideAppDatabase`. Rooms egen skemavalidering ved åbning på enheden er ikke dækket
+    — samme forbehold som CLAUDE.md regel 3b skriver om migrationsverifikation uden enhed.
+  - Callbacken kalder `System.currentTimeMillis()` direkte. `muscle_group_targets.updatedAt` har
+    ingen læsere: `grep -rn "updatedAt" app/src --include=*.kt` giver for denne tabel kun
+    skrivninger (`MuscleGroupTargetRepository.kt:29` og entitetens egen default i
+    `MuscleGroupTarget.kt:12`), så tallet når ingen skærm og intet dokument. En injiceret
+    `TimeSource` ville være CLAUDE.md regel 1's form uden at bevise mere; seed-funktionen tager
+    `nowMillis` som parameter, så testen sætter den selv.
+  - AI-eksportens tal for en muskel uden gemt række flytter sig — se afsnittet ovenfor og
+    `owner_decisions.md`.
+- **Skills:** `.claude/skills/ui-builder/SKILL.md` **læst fra disk** og fulgt derfra, jf. instruksen
+  og husreglernes punkt 0. Fravalgt: `ux-review` og `ux-qa` (ingen skærmændring, ingen evidens at
+  hente), `ui-measure` (intet måleafhængigt krav i runden), `run-ironlog` (telefonen er forbudt her),
+  `training-product-review` (fundet er allerede stillet og besluttet).
+- **Opfølgning:** ejer-review af `AiReportEngine`-konsekvensen. Ingen REVIEW nødvendig af
+  `ux-auditor`: ingen skærm ændrer udseende.

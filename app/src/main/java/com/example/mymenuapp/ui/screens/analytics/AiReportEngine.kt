@@ -298,30 +298,45 @@ class AiReportEngine @Inject constructor(
         // K31 lukket (float ≠ "hard sets") + compliance % per muskel.
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
-            builder.appendLine("> Volume units = hard sets where the muscle is a PRIMARY mover. This is the same count the app's own weekly heatmap shows, and the count the targets are set against, so the percentages here and in the app agree.")
-            builder.appendLine("> Secondary involvement is reported separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage — a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages are vs the baseline weekly targets listed below (before block scaling), scaled to the length of each row's window. Each session's Block line carries the volume multiplier that applied that week.")
+            // Tightened 2026-08-17 on the owner's call, under one rule: shorter wording, same
+            // claims. Each line below still carries every assertion its longer version did —
+            // the unit, the heatmap/target agreement, the secondary exclusion AND its reason,
+            // the pro-rating, and where the multiplier is printed. Nothing here is decoration:
+            // the second line is what stops a model adding secondary work into the percentage.
+            builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
+            builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
+            builder.appendLine("> Percentages use the baseline targets listed below (before block scaling), pro-rated to each row's window. Each session's Block line carries that week's volume multiplier.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
             if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
+                // The dropped half was the bug's own symptom ("bucketing it by week put two
+                // upper-body days in one row and one in the next") — a description of behaviour
+                // this code no longer has. What the reader needs is that the rows are not weeks
+                // and why, and both survive.
                 builder.appendLine(
-                    "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle, and bucketing it by week put two upper-body days in one row and one in the next."
+                    "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle."
                 )
             }
-            // ONE map feeds the header and every week line. They used to be read from two
-            // different sources — the header from muscleTargets (this week's block-scaled figure)
-            // and the lines from baselineTargets — while the note above claimed both were
-            // baseline. Only BACK made it visible: at Intensification Wk2's ×1.05,
-            // round(11 × 1.05) = 12 while every other muscle rounded back to itself, so the
+            // ONE map feeds the header and every week line, and every number in it is UNSCALED —
+            // which is what the header above promises. They used to be read from two different
+            // sources: the header from muscleTargets (this week's block-scaled figure) and the
+            // lines from baselineTargets. Only BACK made it visible: at Intensification Wk2's
+            // ×1.05, round(11 × 1.05) = 12 while every other muscle rounded back to itself, so the
             // document said "BACK: 12 sets" above a table that measured against 11. In an
-            // Accumulation Wk4 export (×1.50) every row would have disagreed.
+            // Accumulation Wk4 export (×1.50) every row would have disagreed. The header could not
+            // be right in any case: one scaled number cannot be the target for a table spanning
+            // four weeks that each had a different multiplier.
             //
-            // The header could not be right in any case: one scaled number cannot be the target
-            // for a table spanning four weeks that each had a different multiplier.
-            val effectiveTargets = (baselineTargets.keys + muscleTargets.keys).associateWith {
-                baselineTargets[it] ?: muscleTargets[it] ?: 0
+            // Merging the two maps left one way back in. `baselineTargets` only holds muscles with
+            // a SAVED row, while `muscleTargets` is block-scaled across all eleven, so a muscle the
+            // lifter never saved fell through to the scaled figure — under a header that says
+            // "before block scaling". `getDefaultTarget` is the honest fallback: it is the same
+            // `base` computeEffectiveTarget starts from, so the header now states exactly the
+            // number the scaling was applied to, seeded table or not.
+            val unscaledTargets = (baselineTargets.keys + muscleTargets.keys).associateWith {
+                baselineTargets[it] ?: com.example.mymenuapp.data.models.getDefaultTarget(it)
             }
-            if (effectiveTargets.isNotEmpty()) {
-                val targetStr = effectiveTargets.entries
+            if (unscaledTargets.isNotEmpty()) {
+                val targetStr = unscaledTargets.entries
                     .filter { it.value > 0 }
                     .sortedByDescending { it.value }
                     .joinToString(", ") { "${it.key}: ${it.value} sets" }
@@ -343,7 +358,7 @@ class AiReportEngine @Inject constructor(
                     val vol = data.muscleVolumes[muscle] ?: 0.0
                     // Scaled to the window this row covers. A weekly target held against an 8-day
                     // rotation is ~14% too low, and every percentage inherits the error.
-                    val baselineTarget = effectiveTargets[muscle]
+                    val baselineTarget = unscaledTargets[muscle]
                         ?.takeIf { it > 0 }
                         ?.let { RotationCalculator.scaleWeeklyTarget(it, data.windowDays) }
                     val targetPart = baselineTarget?.let { " / target $it" } ?: ""
@@ -362,8 +377,8 @@ class AiReportEngine @Inject constructor(
             // in every single week, which reads as neglect and invites a recommendation to add
             // direct work for something that IS being trained — just never as the prime mover.
             // Forearms did exactly this: 0% for three weeks running beside "+1.5 sec".
-            val secondaryOnly = effectiveTargets.keys.filter { m ->
-                (effectiveTargets[m] ?: 0) > 0 &&
+            val secondaryOnly = unscaledTargets.keys.filter { m ->
+                (unscaledTargets[m] ?: 0) > 0 &&
                         weeklyVolume.values.all { (it.muscleVolumes[m] ?: 0.0) == 0.0 } &&
                         weeklyVolume.values.any { (it.secondaryVolumes[m] ?: 0.0) > 0.0 }
             }
@@ -540,7 +555,10 @@ class AiReportEngine @Inject constructor(
                 // in this section were marked that way and every one of them had HELD: the lifter
                 // had come in under the prescription, and a HOLD keeps the prescription. One word
                 // in a document handed to a model as fact.
-                builder.appendLine("> Weights marked (computed) are what the app worked out from the last time the lift was trained — which may be an increase, or an unchanged prescription the lifter did not reach. The rest are the program's stored weight and may be stale.")
+                // Kept whole in substance, only tightened: all three claims — what (computed)
+                // derives from, that it is NOT necessarily an increase, and that unmarked
+                // weights are stored and may be stale — are the reason the line exists.
+                builder.appendLine("> (computed) = worked out from the last time the lift was trained: may be an increase, or an unchanged prescription the lifter did not reach. Unmarked weights are the program's stored value and may be stale.")
             }
             next.slots.forEach { slot ->
                 val note = programmingNote(

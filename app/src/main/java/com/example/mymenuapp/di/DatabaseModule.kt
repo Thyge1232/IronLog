@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.MockDataDao
 import com.example.mymenuapp.data.local.MuscleGroupTargetDao
+import com.example.mymenuapp.data.local.MuscleGroupTargetSeedCallback
 import com.example.mymenuapp.domain.ProgressionStrategy
 import dagger.Module
 import dagger.Provides
@@ -21,6 +22,9 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    /** Also read by `MuscleGroupTargetSeedTest`, which builds the database this function builds. */
+    const val DATABASE_NAME = "ironlog_database.db"
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -29,9 +33,12 @@ object DatabaseModule {
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
-            "ironlog_database.db" // Filnavnet på din database
+            DATABASE_NAME
         )
             .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+            // Fresh installs only. An existing database keeps whatever it has: the one that
+            // exists already holds all eleven rows, so a migration would write nothing.
+            .addCallback(MuscleGroupTargetSeedCallback)
             .build()
     }
     @Provides

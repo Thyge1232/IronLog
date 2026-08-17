@@ -1667,3 +1667,428 @@ kandidatfund 1.
 4. **327dp-fejlformen kan findes flere steder.** At trække en `BorderStroke` fra som var den
    padding er let at gentage. `ReadinessAdvisor`s budgetter på 35 og 115 er målt på
    enheds-captures og er derfor ikke ramt af netop denne — men de er heller ikke målt i en test.
+
+---
+
+## [2026-08-17] - Implementering: `analytics` (#FSW-01, #FSW-02)
+
+- **Handoff-fil:** ingen. Runden kom som to målte fund fra ejeren, ikke fra en `ux-review`-handoff.
+  Der er derfor ingen autoritativ måltilstand at holde implementeringen op mod ud over fundene
+  selv, og acceptkriterierne nedenfor er formuleret her frem for arvet. Det er værd at vide når
+  denne post læses som evidens.
+- **Skill:** `ui-builder`, **læst fra disk** (`.claude/skills/ui-builder/SKILL.md`) og fulgt
+  derfra. Ikke kaldt gennem skill-mekanismen — husreglernes punkt 0 beskriver præcis dette
+  fallback, og det skrives her så det ikke forveksles med at skillen kørte af sig selv.
+  Fravalgt: `ux-review` og `ux-qa` (begge kræver enheden, som er forbudt i denne runde),
+  `ui-measure` (dens pixelkommandoer måler på en enheds-capture; her måles der på et rendret
+  layout i stedet), `run-ironlog` (telefonen), `training-product-review` (skriver aldrig kode).
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium — ingen af de to kort trunkerer, så intet er utilgængeligt. Det der tabes er
+  læsbarheden af en parring.
+
+### Problem
+
+Ved `font_scale` 1.3 brækker to steder på Whole Body-fanen, begge med samme fejlform: **en værdi
+bliver skilt fra det ord der siger hvad den er.**
+
+Reproduceret i test, ikke på enheden, og fejlmeddelelserne citeres ordret fordi de ER målingen:
+
+```
+"6 down" was split across the wrap.
+  Rendered lines: [15 of 22 lifts progressing, 1 flat, 6 , down]
+
+"Sleep debt" wrapped inside itself: [Sleep , debt]
+```
+
+Begge er læst af den rendrede `TextLayoutResult` — altså hvor linjen faktisk brækkede — og ikke af
+en PNG eller af en beregnet bredde.
+
+### Tilvalgt løsning
+
+**#FSW-01, blokdommen:** et no-break-mellemrum mellem hvert tal og dets kategori i
+`BlockOutcome.line`, altså i `1 flat` og `6 down`. Ombrydningen falder dermed tilbage på den
+nærmeste tilladte mulighed — efter `1 flat,` — og begge par overlever. Ordlyden er uændret,
+tegn for tegn; længden er uændret, så `LINE_BUDGET = 60` er urørt.
+
+Den ledende sætning `15 of 22 lifts progressing` er **med vilje ikke bundet.** `Text` klipper
+frem for at flyde over, så en streng uden en eneste brudmulighed ville bytte denne rundes
+ombrydning ud med en afkortning — og fundet siger udtrykkeligt at kortet i dag vokser og forbliver
+læsbart. Sætningen er desuden den halvdel hvor et brud er til at læse: `15 of 22 lifts` beholder
+sit navneord.
+
+Konstanten er skrevet som kodepunkt (`Char(0x00A0)`), ikke som et indsat U+00A0. Et no-break-
+mellemrum ser i kilden ud som et almindeligt, og indsat direkte ville beslutningen være usynlig for
+enhver læser og kunne fjernes af en reformatering uden at nogen så det.
+
+**#FSW-02, readiness-legenden:** `Row` til `FlowRow`, udtrukket til `ReadinessLegend`. En `Row`
+giver sit sidste barn den plads der er tilovers, så tredje post blev klemt og dens etiket brækkede
+indeni sig selv; `debt` landede under `Sleep` uden nøgle ved siden af. `FlowRow` flytter den post
+der ikke kan være der ned som en HELHED, nøglen med.
+
+Udtrækket er også det der gør fundet måleligt uden enhed: legenden kan rendres uden Vico-diagrammet
+under den, som leverer sin model over `Dispatchers.Default` og er grunden til at andre goldens
+skal bruge `LocalInspectionMode`. Farverne gives med som parametre frem for at slås op igen — et
+andet opslag ville være en anden definition af hvilken kanal der ejer hvilken farve (husregel 6).
+
+### Fravalgte alternativer
+
+- **Samme mekanisme begge steder.** Var ønsket, og den holder ikke. I blokdommen lever parret
+  inde i EN streng, hvor mellemrummet er det der brækker, så det er nok at binde mellemrummet. I
+  legenden er parret to composables — et `Canvas` og en `Text` — uden noget tegn imellem sig at
+  binde. Et no-break-mellemrum inde i etiketten `Sleep debt` ville gøre den ubrydelig i en `Row`
+  der stadig klemmer den, altså bytte ombrydningen ud med en **afkortet** etiket. Det er en
+  dårligere legende, ikke en repareret. Beholdt er princippet, ikke koden: bind parret på det
+  niveau det lever på.
+- **`FlowRow` også om blokdommen** (linjen som tre `Text`-stykker der ombryder hver for sig).
+  Ville give den samme mekanisme begge steder, men splitter én sætning op i tre semantik-noder,
+  bryder `BlockOutcomeLineTest`s måling af den rendrede bredde og indfører ny struktur omkring et
+  kort der er på vej ind i en sammenlægning. Fravalgt på alle tre.
+- **`LineBreak.Balanced` / `Heading` på `Text`.** Jævner linjerne ud, men **garanterer** ingenting
+  om hvor bruddet lander. Et fund der er tilbage næste gang strengen bliver ét tegn længere.
+- **`maxLines = 1` / `softWrap = false`** på legendens etiket. Samme afkortning som ovenfor.
+- **At forkorte ordlyden**, hverken i dommen eller i legenden. Ejerbesluttet, se citaterne nedenfor.
+- **At sætte typografien ned ved høj fontskala.** Ville modarbejde den indstilling brugeren har
+  slået til.
+
+### Ejerbeslutninger runden rører ved — citeret, ikke omskrevet
+
+- **`#BW-01`** (`owner_decisions.md`, 2026-08-17): blokkortet er `bodyLarge` på `onSurface`, med
+  ramme og **uden titel** — *"Fravalgt: en titel på kortet. Den ville hedde noget i retning af
+  'Block' og dermed gentage det fanen allerede siger."* Urørt. Ombrydningen er rettet i strengen,
+  ikke i kortet, så hverken teksttrin, farverolle, ramme eller den manglende titel flytter sig.
+- **`#PR-04, kategorierne`** (`[LUKKET 2026-08-17 — behold tre ord]`): tre ord, SLOWING under
+  "down". `tally` er urørt.
+- **`#PR-04, ordlyd og placering`** (`[OMGJORT 2026-08-17 af #BTB-01]`): *"nul-kategorier udelades
+  stadig, nævneren er stadig i ental ved ét løft"*, intet `Block:`-præfiks. Alle fire regler står
+  uændret i `line()`; det eneste der er ændret er hvilke af mellemrummene der må brække.
+- **`#PR-07`** (2026-08-14, kropsvægtslinjen): *"dash bevares som kanal 2"*. Legendens stiplede
+  `Sleep debt`-nøgle er urørt — `LegendStyle.DashedLine`, samme `Canvas`, samme 4/3-interval.
+  Kun containeren omkring de tre poster er skiftet.
+
+**Ingen af de to ændringer er markeret `[AUTO-BESLUTTET]`,** og det er en påstand der skal kunne
+efterprøves: `owner_decisions.md` er ikke skrevet i denne runde, fordi ingen af ændringerne ændrer
+hvad appen SIGER. Den rendrede sætning er tegn for tegn den samme, legendens tre etiketter og deres
+rækkefølge er de samme, og det eneste der flytter sig er hvor en linje må brække.
+
+### Acceptkriterier adresseret
+
+1. Intet tal skilles fra sin kategori i blokdommen ved 1.3 — målt på `TextLayoutResult`.
+2. Ingen legende-etiket ombryder inde i sig selv ved 1.3 — målt på `TextLayoutResult`.
+3. Ingen af de to må erstatte ombrydning med afkortning. Blokdommen beholder brudmuligheder i den
+   ledende sætning; legendens poster får fuld bredde på en ny række.
+4. Ordlyd, stipling, teksttrin, farveroller og den manglende korttitel er uændrede.
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/BlockOutcome.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/test/java/com/example/mymenuapp/domain/BlockOutcomeTest.kt`
+- `app/src/test/java/com/example/mymenuapp/screenshots/LargeFontWrapScreenshotTest.kt` (ny)
+- `app/src/test/java/com/example/mymenuapp/screenshots/ReadinessLegendScreenshotTest.kt` (ny)
+- `app/src/test/screenshots/block-outcome-card-large-font.png` (ny golden)
+- `app/src/test/screenshots/readiness-legend-large-font.png` (ny golden)
+- `app/src/test/screenshots/readiness-legend.png` (ny golden)
+- `docs/baseline.md`
+
+**Hvorfor der er en golden ved NORMAL fontskala og ikke kun ved 1.3.** Rettelsen af legenden
+skiftede dens container, og et containerskift der kun fotograferes i sin ombrudte tilstand beviser
+intet om den tilstand løfteren faktisk ser. `ReadinessLegendScreenshotTest` viser at `FlowRow`
+lægger de tre poster ud præcis som `Row` gjorde da intet behøvede at ombryde — alle tre på én
+linje. Den lukker samtidig en påstand der ellers kun var læst i koden: `Row`s
+`verticalAlignment = CenterVertically` fulgte ikke med over i `FlowRow`, og argumentet for at det
+er ligegyldigt (alle tre poster er én linje `labelSmall` og dermed lige høje) er nu målt frem for
+ræsonneret.
+
+### Verifikation
+
+- **Rød først.** Begge tests blev kørt mod uændret produktionskode og fejlede med de meddelelser
+  der er citeret ovenfor. En screenshot-test der aldrig er set fejle beviser ingenting.
+- `./gradlew testDebugUnitTest` — BUILD SUCCESSFUL.
+- `./gradlew assembleDebug` — BUILD SUCCESSFUL.
+- `./gradlew verifyDesign` (= `designRules` + `verifyRoborazziDebug`) — BUILD SUCCESSFUL.
+  **Ingen eksisterende golden er rørt.** `git status` viser to tilføjede PNG-filer og nul ændrede;
+  `git diff --stat -- app/src/test/screenshots/` er tom. De to 1.0-goldens af blokkortet matcher
+  altså stadig, hvilket samtidig er beviset for at no-break-mellemrummet ikke ændrer noget ved
+  normal fontskala.
+- `./gradlew printTestCount` — `tests=808 failures=0 errors=0 skipped=0 suites=58`, `results just
+  now`. 58 suites, altså ikke en `--tests`-filtreret kørsel. `docs/baseline.md` opdateret.
+- **Goldens er åbnet og set på**, ikke kun optaget. Blokkortet brækker nu efter `1 flat,` med
+  `6 down` samlet på anden linje; legenden sætter den stiplede `Sleep debt` som en hel post på
+  anden række med nøglen ved siden af etiketten.
+
+### Evidens
+
+Ingen screenshots eller UI-dumps fra `docs/analytics/` er brugt. Runden rørte ikke telefonen, og
+al UI-evidens er de to nye goldens, optaget her.
+
+### Resterende risiko
+
+- **Ingen af de to kort er set på enheden efter ændringen.** En golden af en composable kaldt
+  direkte fra en test beviser ikke at skærmen kan nås. Kaldsvejene er læst i kilden:
+  `AnalyticsScreen.kt:485-493` rendrer `BlockOutcomeCard` fra `uiState.blockOutcome`, som sættes i
+  `AnalyticsViewModel.kt:1056` via `blockOutcomeLine` til `BlockOutcome.line`; legenden kaldes fra
+  `ReadinessCard` under `AnalyticsTab.Body`. Læst, ikke kørt.
+- **Kun 1.3 er målt.** Fundet var ved 1.3 og rettelsen er efterprøvet ved 1.3. Ved væsentligt
+  højere skalaer er blokdommens ledende sætning stadig den der brækker først — med vilje — og
+  legendens poster kan i princippet blive bredere end kortet, hvorefter en etiket igen ville
+  ombryde inde i sig selv. Ikke målt, og bevidst ikke bygget forbi: husregel 5.
+- **`ReadinessLegend` er nu `internal` frem for indlejret.** Én ny udtrukket composable i en fil
+  der i forvejen har mange; ingen adfærdsændring ved 1.0.
+- **Blokkortet skal efter planen slås sammen** med `RpeAdherenceCard` og `FrequencyCard` i en
+  senere runde. Rettelsen er valgt så den falder billigt: den ligger i formatteren, ikke i
+  layoutet, så strengen tager sin ombrydningsregel med sig ind i hvilket kort den end havner i.
+
+### Opfølgning
+
+REVIEW anmodes: et efter-screenshot af Whole Body-fanens top fra enheden ved `font_scale` 1.3,
+som denne runde ikke måtte tage.
+
+### Kandidatfund — ikke bygget (husregel 5)
+
+1. **`FrequencyCard` viser seks tal hvoraf flere er afledte.** `TrainingFrequencyCalculator.kt:66`
+   regner `restDays = daysElapsed - trainingDays`, og kortet trykker `29` to gange (`18 in 29
+   days` og `11 in 29 days`). **Men "11 er bare 29 minus 18" holder kun i den capture:**
+   `restDays` regnes af `trainingDays` (distinkte dage), mens sublabel'en ved siden af viser
+   `sessions` (`:74-75`). Træner man to gange samme dag, er `sessions > trainingDays`, og de to
+   rater summer ikke til 7. Kortet har allerede den betingede linje `"N sessions over M days"`
+   netop for det tilfælde. Fjernes hviledage, skal `trainingDays` altså kunne aflæses et sted,
+   ellers forsvinder informationen frem for redundansen. **Ejeren har allerede parkeret dette til
+   sin egen runde** sammen med sammenlægningen af de tre øverste kort — noteret her, ikke bygget.
+2. **`KpiTile`s tre-fliser-mønster ombryder generelt ved 1.3.** Kommentaren på `KpiTile` beskriver
+   allerede et tidligere tilfælde (`"vs prev 4wvs prev 4wlatest · vs"`), løst med `weight(1f)`.
+   Samme fejlform som denne runde, samme fane, ikke målt her.
+3. **Readiness-legenden har ingen golden i mørkt tema.** Legendens indhold ER i høj grad farve —
+   tre nøgler — og `ChartSleep` har separate lyse og mørke værdier (`Theme.kt:120-122`). Hullet er
+   ældre end denne runde og er ikke skabt af den, så det er noteret frem for fyldt: geometrien er
+   det denne runde ændrede, og den varierer ikke med farveskemaet.
+## [2026-08-17] - Implementering: `analytics` (#PR-13) — tærsklen 6,5 holder, og holder op med at være et gæt
+
+- **Handoff-fil:** ingen. Opgaven kom som ejerinstruks via koordinatoren, ikke fra en handoff-fil
+  i `docs/`. Der ligger andre uimplementerede handoffs i træet; de er bevidst ikke rørt
+  (husregel 5).
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (dokumentation af en produktbeslutning; ingen adfærdsændring)
+- **Problem:** `WellnessSignal.ELEVATED_THRESHOLD = 6.5f` bar en KDoc der kaldte sig selv "A
+  GUESS, not a measurement (owner D2, 2026-08-14) … Do not read it back later as a finding."
+  Målingen er nu foretaget, og ejeren har besluttet at tallet bliver 6,5.
+
+### Skill
+
+`ui-builder`. **Læst fra disk** (`.claude/skills/ui-builder/SKILL.md`), ikke kaldt via
+Skill-værktøjet — jf. husreglernes punkt 0 om skills der er til stede men ikke kaldbare i en
+session. Fravalgt: `ux-review` og `ux-qa` (ingen enhed, ingen UX-runde), `ui-measure` (ingen
+kontrast- eller pixelpåstand i denne runde), `run-ironlog` (telefon forbudt),
+`training-product-review` (skriver aldrig kode og er en systemanalyse, ikke en implementering).
+
+### Tilvalgt løsning
+
+`ELEVATED_THRESHOLD`s KDoc er skrevet om. Den siger nu:
+
+1. **Tallet er 6,5 og uændret**, ejerbeslutning 2026-08-17. Forbeholdet er udgået, med en linje om
+   at det der ændrede sig er statussen — beslutning frem for pladsholder — så ingen måler forfra.
+2. **Målingen** ordret fra ejerens eksport `ironlog-backup-2026-08-13-REPARERET.json`, 453
+   gennemførte sessioner, beregnet som `compute`: `n = 68` pålidelige 8-vinduer, min 4,77 · median
+   5,25 · middel 5,32 · max 6,04 · p75 5,70 · p90 5,92 · p95 6,00, og `6,5 -> 0 af 68 fyrer`.
+3. **Hvorfor nul fyringer ikke er et argument for at sænke** — udledningen, se afsnittet nedenfor.
+4. **Hvorfor p95 blev fravalgt** — en tærskel fittet til ejerens egen fordeling måler "værre end du
+   plejer" og ville per konstruktion fyre ~5 % af tiden for altid; og de 72 besvarede sessioner ud
+   af 453 (16 %) er et skævt udsnit, fordi skemaet udfyldes når noget føles bemærkelsesværdigt.
+
+### Udledningen er EFTERPRØVET mod koden, ikke overtaget
+
+Koordinatoren skrev udtrykkeligt at `stress + (6 − søvn) ≥ 5,75` var hans og skulle kontrolleres.
+Kontrollen, med fil:linje:
+
+- `WellnessSignal.kt:70-77` tager middel af de BESVAREDE kanaler pr. session, kanalerne omregnet af
+  `ReadinessTrendCalculator.stressOnScale` (`ReadinessTrend.kt:53`, `lifeStress * 2`) og
+  `sleepDebtOnScale` (`:56`, `(6 - sleepQuality) * 2`). Sessionsmidlen er altså
+  `(rpe + 2*stress + 2*(6-søvn))/3` når alle tre er besvaret.
+- `>= 6,5` er ensbetydende med `rpe + 2*stress + 2*(6-søvn) >= 19,5`. Ved `rpe = 8`:
+  `2*(stress + 6 - søvn) >= 11,5`, altså `stress + (6 - søvn) >= 5,75`. **Udledningen holder.**
+- **Forudsætningen "RPE nær 8" er stærkere end antaget, og det er et selvstændigt fund.** Skemaet
+  tilbyder kun session-RPE 6–10 (`WorkoutSessionComponents.kt:236-237`,
+  `SESSION_RPE_WHOLE = listOf(6f,7f,8f,9f,10f)` plus halve trin). Kanalen har altså et **gulv på 6**,
+  håndhævet af UI'et — ikke kun en programvane.
+- **Ét hul i udledningen, skrevet ind i KDoc'en frem for udeladt:** den forudsætter at alle tre
+  kanaler er besvaret. En session besvaret på RPE ALENE bidrager med sin RPE uændret, så et vindue
+  af RPE-only 7-taller ville klare 6,5 uden at sige noget om søvn eller stress. Det er ikke sket i
+  ejerens data, men det er den eneste vej til `elevated` argumentet ikke dækker.
+- `stress 3 + søvn 3` giver `3 + 3 = 6 >= 5,75` og fyrer; `stress 3 + søvn 4` giver `5` og gør ikke.
+  Begge retninger er nu asserteret.
+
+**Ikke efterprøvet:** selve målingen. `ironlog-backup-2026-08-13-REPARERET.json` ligger ikke i
+noget worktree (`find /c/IronLog -maxdepth 3 -iname "*ironlog-backup*"` gav nul hits), så de 68
+vinduer, 4,77/5,25/5,32/6,04 og de 16 % er **overtaget fra ejeren og ikke genberegnet her**. Det
+står også sådan i KDoc'en: kilden er navngivet, så den kan efterprøves.
+
+### Tests
+
+`WellnessSignalTest` +2:
+
+- `6_5 stays, and the worst window this lifter has recorded sits under it` — pinner konstanten til
+  6,5 og at de målte 6,04 (max) og 6,00 (p95) IKKE er `elevated`, mens 6,5 er. Måletallene lever
+  nu i en test og ikke kun i en kommentar.
+- `at session RPE 8 the threshold asks stress and sleep debt to reach 5_75 together` — udledningen
+  asserteret fra begge sider.
+
+**Ingen eksisterende assertion sænket eller slettet.** `the elevated threshold includes its own
+value` pinnede allerede 6,5 mod 6,4 og er urørt — den opgave koordinatoren stillede ("et vindue
+lige under 6,5 er ikke elevated, et lige på/over er") var altså allerede dækket, og de to nye
+tests lægger måletallene og udledningen oveni frem for at gentage den.
+
+### Fravalgte alternativer
+
+- **Sænke tærsklen til p95 (6,00).** Ejerens fravalg, skrevet ind i KDoc'en med begrundelsen, så
+  næste runde ikke genforeslår det.
+- **Skrive udledningen som ejerens.** Den er koordinatorens; KDoc'en formulerer den derfor som en
+  udledning med sin forudsætning synlig (`rpe` nær 8) frem for som et faktum om dataene.
+- **Udelade RPE-only-hullet fordi det ikke er indtruffet.** Fravalgt: et argument der kun holder
+  under en uskreven forudsætning, bliver læst som om det holder altid.
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/WellnessSignal.kt`
+- `app/src/test/java/com/example/mymenuapp/domain/WellnessSignalTest.kt`
+
+### Verifikation
+
+`./gradlew cleanTestDebugUnitTest testDebugUnitTest` → BUILD SUCCESSFUL. `./gradlew assembleDebug`
+→ BUILD SUCCESSFUL. `./gradlew printTestCount` → `tests=805 failures=0 errors=0 skipped=0
+suites=56`, `results just now`. `verifyDesign` **sprunget over**: runden rører ingen composable,
+intet layout og ingen token — de ændrede filer er `WellnessSignal.kt` (rent domæne),
+`AiReportEngine.kt` (dokumentgenerator, ingen `@Composable`) og to testklasser. Ingen golden kan
+flytte sig af det.
+
+### Resterende risiko
+
+- Måletallene er ejerens og ikke genberegnet her. Er de forkerte, er KDoc'en forkert på en måde der
+  ser efterprøvet ud — derfor står kildefilen og metoden navngivet i teksten.
+- RPE-only-vinduet ovenfor er en reel, umålt vej til `elevated`.
+
+---
+
+## [2026-08-17] - Implementering: `analytics` — AI-eksportens uskalerede overskrift og komprimeret prosa
+
+- **Handoff-fil:** ingen; ejerinstruks via koordinatoren (opgave 2 i samme runde).
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (robusthed, ikke en fejl ejeren ser i dag) + Low (prosa)
+
+### 2a. Gennemfaldet under "before block scaling"
+
+`AiReportEngine.kt:320-322` byggede sit target-map som
+`baselineTargets[it] ?: muscleTargets[it] ?: 0` og trykte det under
+`> Baseline weekly targets (before block scaling)`. `baselineTargets` er den rå DB-map og holder
+KUN muskler med en gemt række; `muscleTargets` er blok-skaleret over alle elleve
+(`AiExportViewModel.kt:643-645` → `computeEffectiveTarget`). En muskel uden gemt række faldt derfor
+gennem til det **skalerede** tal under en overskrift der lover det **uskalerede**.
+
+**Omfang, ikke overdrevet:** på ejerens data sker det aldrig — alle elleve muskelgrupper har en
+gemt række, så `baselineTargets` er komplet og grenen fyrer ikke. Tilstanden findes kun på en frisk
+installation før første gemning, og `agents/seed-targets` seeder netop den tabel. **Det er
+robusthed, ikke et fund der rammer brugeren i dag.**
+
+- **Tilvalgt:** faldet går nu til `getDefaultTarget(it)` (`MuscleGroupTarget.kt:28-34`) — præcis den
+  `base` som `computeEffectiveTarget` selv starter fra (`:58`). Overskriften oplyser dermed nøjagtig
+  det tal skaleringen blev anvendt på, seedet tabel eller ej.
+- **Lokal variabel omdøbt `effectiveTargets` → `unscaledTargets`.** Navnet var direkte i modstrid
+  med `computeEffectiveTarget`, hvor "effective" betyder *skaleret* — altså to betydninger af ét ord
+  i to filer, som er selve fejlformen bag den oprindelige fejl. Tre brugssteder, ren omdøbning.
+- **Kommentaren over stedet er opdateret, ikke slettet** — historikken om BACK 12 mod 11 ved
+  Intensification Wk2 står, og gennemfaldet er skrevet på som den vej der stadig var åben.
+- **Test:** `AiReportEngineTest` +1,
+  `a muscle with no saved target is still quoted unscaled under the baseline header` —
+  `muscleTargets = {BACK: 15}` (10 × 1,50), `baselineTargets` tom: overskriften skal sige
+  `BACK: 10 sets`, må ikke sige `BACK: 15 sets`, og ugelinjen skal måle mod samme 10.
+- **Fravalgt:** at lade `?: 0` stå og i stedet filtrere muskler uden gemt række helt ud af
+  overskriften. Det ville skjule elleve muskler på en frisk installation frem for at oplyse dem, og
+  ugelinjerne ville stadig have et target at måle imod.
+- **Fravalgt:** at gøre overskriften betinget ("baseline hvor gemt, ellers default"). Det flytter
+  tvetydigheden fra tallet til prosaen, og opgave 2b går den anden vej.
+
+### 2b. Prosaen komprimeret — MÅLT, ikke fornemmet
+
+**Reglen jeg arbejdede efter: komprimér formuleringen, bevar hver påstand.** Målingen er taget på
+et rigtigt genereret dokument via en midlertidig probe-testklasse (to rotationsuger, fem muskler,
+sekundært volumen), kørt før og efter og **slettet igen** før den endelige testkørsel — det er
+derfor 805 og ikke 806.
+
+| | Før | Efter |
+|---|---|---|
+| Genereret dokument (executive summary + data quality) | **1734 tegn** (434 est. tokens) | **1560 tegn** (390 est. tokens) |
+
+−174 tegn, −10,0 %. Dertil `NEXT SESSION`-noten, som ikke er med i det fixture: **239 → 207 tegn**
+(−32), målt på strengene selv med `wc -m`.
+
+Linje for linje, med hvad der overlevede:
+
+- **`:301` volumenenheden.** Alle fire påstande beholdt: enheden er hard sets som PRIMARY mover;
+  samme optælling som appens heatmap; samme optælling som targets er sat mod; derfor stemmer
+  procenterne med appen.
+- **`:302` sekundært volumen — den bærende.** Beholdt næsten ordret, kun strammet: rapporteres
+  separat som `+N.N sec`, 0,5 sæt hver, **deliberately NOT folded into the percentage**, og
+  begrundelsen (et primært kalibreret target kan ikke sammenlignes med primært plus sekundært).
+  Testen `the header states that secondary work is excluded from the percentage` asserterer på
+  `"NOT folded into the percentage"` og er stadig grøn på den ordrette streng.
+- **`:303` procenternes grundlag.** Alle fire påstande beholdt: mod baseline-targets nedenfor, før
+  blok-skalering, pro-rateret til rækkens vindue, og multiplieren står på sessionens Block-linje.
+- **`:307` rotationsrækkerne — HER FORSVANDT INFORMATION.** Sætningen *"and bucketing it by week put
+  two upper-body days in one row and one in the next"* er fjernet. **Hvad der forsvandt:** en
+  beskrivelse af hvordan den gamle fejl opførte sig. **Hvorfor den var overflødig:** den beskriver
+  adfærd koden ikke har mere, og det læseren skal bruge — at rækkerne ikke er uger, og hvorfor
+  (programmet kører ikke på en 7-dages cyklus) — står stadig der.
+- **`:549` `(computed)` — den bærende.** Alle tre påstande beholdt: hvad `(computed)` er udledt af,
+  at det **ikke** nødvendigvis er en stigning (kan være en uændret foreskrivning løfteren ikke
+  nåede), og at umærkede vægte er programmets gemte tal og kan være forældede.
+
+**Urørt med vilje:**
+
+- `Recovery: NOT LOGGED (apply caution to volume/intensity recommendations)` — en instruktion til
+  modellen, ikke pynt.
+- Begge `⚠ WARNING`-linjer (lav RPE-dækning, huller i loggen) — allerede korte, og de bærer
+  datakvalitet.
+- `> Trained only as a secondary in this window …` — dens anden halvdel (*"a programming choice,
+  not a gap in the log"*) findes netop for at forhindre en falsk anbefaling. Begge halvdele bærer.
+- `> Deliberately wider than the export window …` — koordinatoren nævnte den som kandidat; den er
+  målt til 98 tegn og er allerede kortere end alt det komprimerede. Rørt ikke.
+- `STRENGTH_TRENDS_HEADING`s andenlinje (134 tegn) — bærer at appens skærm besvarer et ANDET
+  spørgsmål. Kort nok, og at fjerne den ville skabe en tilsyneladende selvmodsigelse.
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiReportEngine.kt`
+- `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/AiReportEngineTest.kt`
+
+### Verifikation
+
+Som ovenfor: `cleanTestDebugUnitTest` + `assembleDebug` begge grønne, `tests=805 … suites=56`.
+`verifyDesign` sprunget over af samme grund — `AiReportEngine` er en `StringBuilder`-generator,
+ikke en composable.
+
+### Resterende risiko
+
+- Prosaændringerne er **ikke** dækket af assertions ud over `"PRIMARY mover"` og `"NOT folded into
+  the percentage"`. De øvrige linjer kan omskrives igen uden at noget bliver rødt. Det er ikke
+  ændret i denne runde: en assertion pr. sætning ville låse ordlyd frem for betydning, og det er
+  ikke det ejeren bad om.
+- Ingen af de to opgaver er set i den kørende app. Dokumentet er læst i sin genererede form fra en
+  test, ikke fra eksportskærmen på enheden.
+
+### Kandidatfund — IKKE bygget (husregel 5)
+
+1. **16 % udfyldningsgrad er svagheden, ikke tærsklen.** Kun **72 af 453 gennemførte sessioner**
+   bærer overhovedet et wellness-svar. En dom bygget på et felt der besvares hver sjette gang, er
+   svag uanset hvor grænsen går — og det er derfor ikke oplagt at næste skridt handler om `6,5`.
+   Retningerne er hinandens modsætninger og valget er ejerens: gøre skemaet lettere at udfylde,
+   gøre `reliable`-gaten strengere så en tynd periode oftere tier, eller acceptere at kanalen kun
+   taler i de perioder hvor den faktisk bliver udfyldt. **Bemærk selvforstærkningen:** de 16 % er
+   sandsynligvis ikke tilfældige — man udfylder skemaet når noget føles bemærkelsesværdigt — så
+   både middelværdien 5,32 og max 6,04 er målt på et udsnit der hælder mod de dårlige dage. En
+   højere udfyldningsgrad ville formentlig trække fordelingen NED, ikke op.
+2. **`SESSION_RPE_WHOLE` starter ved 6.** Session-RPE kan ikke besvares under 6
+   (`WorkoutSessionComponents.kt:236-237`), så kanalen har et gulv på 6 på en skala der hedder
+   0–10. Det er sandsynligvis med vilje — man svarer ikke "3" på hvor hård en træning var — men det
+   betyder at en session besvaret på RPE alene aldrig kan bidrage med mindre end 6 til et middel
+   hvis tærskel er 6,5. Ikke rørt; det ændrer hvad appen spørger brugeren om.
+3. **Dokumentets prosa har ingen ordlyds-vagt.** To linjer er asserteret, resten ikke. Skal
+   AI-dokumentet behandles som et kontraktdokument, hører der en test til pr. bærende påstand — det
+   er en beslutning om ambitionsniveau, ikke en fejl.

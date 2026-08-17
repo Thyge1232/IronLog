@@ -50,9 +50,44 @@ object WellnessSignal {
     const val MIN_ANSWERED_SESSIONS = 3
 
     /**
-     * A GUESS, not a measurement (owner D2, 2026-08-14): chosen to match
-     * [FormGapCalculator.RPE_HARD_THRESHOLD] on the same 0–10 scale, never checked against this
-     * lifter's data. Do not read it back later as a finding.
+     * Measured, and it stays at 6.5 (owner, 2026-08-17).
+     *
+     * It began as a guess (owner D2, 2026-08-14) — picked to match
+     * [FormGapCalculator.RPE_HARD_THRESHOLD] on the same 0–10 scale and never checked against this
+     * lifter's data. The measurement below is what retires that caveat. The number did not move;
+     * what changed is that it is now a decision instead of a placeholder, so nobody has to measure
+     * it a second time.
+     *
+     * Owner's own export (`ironlog-backup-2026-08-13-REPARERET.json`, 453 completed sessions),
+     * replayed exactly as [compute] does it — mean of the ANSWERED channels per session, then the
+     * mean over eight trailing sessions, counting only windows that clear the `reliable` gate:
+     *
+     * ```
+     * reliable 8-windows: n = 68
+     * min 4.77 · median 5.25 · mean 5.32 · max 6.04
+     * p75 5.70 · p90 5.92 · p95 6.00
+     * threshold 6.5 -> 0 of 68 fire
+     * ```
+     *
+     * **Zero firings is not an argument for lowering it.** The survey sheet only offers session
+     * RPE 6–10 (`SESSION_RPE_WHOLE`/`SESSION_RPE_HALF` in `WorkoutSessionComponents.kt:236-237`),
+     * and the programme keeps the answers near 8. With all three channels answered a session means
+     * `(rpe + stress * 2 + (6 - sleep) * 2) / 3`, so at rpe 8 the 6.5 line reduces to
+     * `stress + (6 - sleep) >= 5.75`: life stress 3 AND sleep 3 at the same time, sustained across
+     * eight sessions. This lifter's window maxima are about 2.5 and 3.5 and never coincide — the
+     * worst window reached 6.04. **It has not fired because the state has not occurred**, not
+     * because the line sits too high.
+     *
+     * One gap in that derivation, since it assumes all three channels were answered: a session
+     * answered on RPE alone contributes its RPE unmodified, so a window of RPE-only 7s would clear
+     * 6.5 with nothing said about sleep or stress at all. It has not happened in this data, but it
+     * is the one route to [WellnessReading.elevated] the argument above does not cover.
+     *
+     * **p95 (6.00) was considered and rejected.** A threshold fitted to this lifter's own
+     * distribution measures "worse than you usually are" rather than load, and would by
+     * construction fire ~5 % of the time forever. The sample is skewed on top of that: only 72 of
+     * the 453 completed sessions carry a wellness answer at all — 16 % — and a survey gets filled
+     * in when something already feels worth reporting.
      */
     const val ELEVATED_THRESHOLD = 6.5f
 
