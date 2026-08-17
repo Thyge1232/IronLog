@@ -2194,6 +2194,41 @@ fun PostSessionFlashScreen(
                             }
                         }
                     }
+                } else if (summary.totalCompletedSets > 0) {
+                    // UX-11: say that there is no basis yet, rather than leaving the gap the
+                    // missing comparison card opens.
+                    //
+                    // Recorded on the no-comparison state, the screen ended with roughly 200dp of
+                    // nothing between the periodization card and the footer, because the card
+                    // above is gated off and takes its whole height with it. The lifter is left to
+                    // work out whether the app failed or simply had nothing to say.
+                    //
+                    // Gated on `totalCompletedSets > 0`, which is the half of the condition above
+                    // that this branch must NOT inherit: with no completed sets there is nothing
+                    // to compare AND nothing being recorded, so promising a baseline for next time
+                    // would be false. Here sets were logged; they just have no predecessor.
+                    //
+                    // "sets the baseline" and not "first time you have done this": the hero can
+                    // also be absent because the previous session predates the column (see
+                    // MIGRATION_32_33 on SessionSummary, no backfill). Both cases are true to
+                    // "nothing to compare against yet", only one is a first time.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Nothing to compare against yet — this session sets the baseline",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 // ── 4. STATUS ZONE (#14): always renders, never a dead slab ──
                 Spacer(modifier = Modifier.height(16.dp))
@@ -2407,14 +2442,16 @@ private fun KpiBlock(
         // fixed distance under the label, both tiles put label + 8dp + value, so the numbers
         // share a baseline and the labels keep theirs too (they were already pinned).
         //
-        // The bottom row does NOT come into line, and that is arithmetic, not an oversight:
-        // RpeStatusKpiBlock carries an "On plan" status row ABOVE its value that this tile has
+        // The bottom row used NOT to come into line, and that was arithmetic, not an oversight:
+        // RpeStatusKpiBlock carried an "On plan" status row ABOVE its value that this tile has
         // no counterpart for. Measured there: "4" at y 1127-1166, "-0.1" at y 1160-1201, i.e.
         // 12.7dp apart with the old even split. Anchoring lifts "4" by the half-slack it used
-        // to carry, so that gap widens to roughly the status row plus its 4dp spacer (~20dp,
-        // derived — not measurable without the device). Closing it would mean moving the
-        // status row under the number, which reverses a deliberate verdict-then-evidence
-        // reading order. Left for the owner.
+        // to carry, so that gap widened to roughly the status row plus its 4dp spacer.
+        //
+        // UX-10 closed it: the owner asked for the four tiles to read the same way, and the
+        // status row moved under the value into the slot this tile gives its delta chip. All four
+        // now run label -> value+unit -> marker -> caption, so the bottom row shares a baseline
+        // for the same reason the top row already did.
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -2951,20 +2988,9 @@ private fun RpeStatusKpiBlock(
             Text("RPE Match", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
             Spacer(modifier = Modifier.height(8.dp))
             // UX-05: with no RPE logged this tile rendered "— No RPE", a headline-sized "—", and
-            // a third "—" as its caption. The status row goes, being the redundant one — the tile
-            // is already labelled "RPE Match". The headline dash stays so the tile keeps a value
-            // slot like its neighbour, and the caption below explains in words.
-            //
-            // Only the empty branch changes: when RPE exists the status row is the verdict the
-            // number is evidence for, and that order is deliberate (PSM-07).
-            if (hasRpeData && deviation != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-            }
+            // a third "—" as its caption. The status row goes in that state, being the redundant
+            // one — the tile is already labelled "RPE Match". The headline dash stays so the tile
+            // keeps a value slot like its neighbour, and the caption below explains in words.
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
@@ -2992,6 +3018,27 @@ private fun RpeStatusKpiBlock(
                         maxLines = 1,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
+                }
+            }
+            // UX-10 (owner's call, closing what PSM-07 left open): the status row moved from
+            // ABOVE the value to below it, into the slot `KpiBlock` gives its delta chip.
+            //
+            // PSM-07 measured the consequence of it sitting above and declined to act on it:
+            // "RpeStatusKpiBlock carries an 'On plan' status row ABOVE its value that this tile
+            // has no counterpart for", which pushed this tile's number roughly a status row plus
+            // its spacer below "2" in the tile beside it, and it recorded that closing the gap
+            // would reverse a deliberate verdict-then-evidence order. The owner has now asked for
+            // the four tiles to read the same way, which is that reversal.
+            //
+            // All four now run label -> value+unit -> marker -> caption. The verdict is not lost,
+            // only moved under the evidence — and it lands where the other tiles put their delta,
+            // which is the same kind of thing: a small qualifier on the number above it.
+            if (hasRpeData && deviation != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
