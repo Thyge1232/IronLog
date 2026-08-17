@@ -100,6 +100,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.AxisScale
+import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
@@ -307,6 +308,30 @@ fun AnalyticsScreen(
     // sheet it opens has to live at screen level too.
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
 
+    // A3: a row that names a lift opens it. It selects the exercise and swipes to the tab that
+    // reads that selection, rather than navigating anywhere — every card on the Exercise tab is
+    // already downstream of this one value, so there is nothing else to route to. The period is
+    // untouched, so you land on the same window you were just looking at.
+    //
+    // One definition, two callers: the PR rows and PR-14's block-lift rows are the same gesture on
+    // the same tab, and two copies would be husregel 6's trap one card apart.
+    val openLift: (Long) -> Unit = { exerciseId ->
+        viewModel.onEvent(AnalyticsEvent.SelectExercise(exerciseId))
+        scope.launch {
+            // A15: to the top, not to wherever the Exercise tab was left. Verified on device: a
+            // tap on the Hack Squat row landed halfway down its Form Gap card, because the tab
+            // keeps its scroll position. The tap means "show me this lift" and the answer to that
+            // starts at Coach's Corner.
+            //
+            // Only here. A plain swipe between tabs still keeps its place, which is correct — that
+            // is navigation, not a request for a different subject.
+            exerciseListState.scrollToItem(0)
+            pagerState.animateScrollToPage(
+                AnalyticsTab.entries.indexOf(AnalyticsTab.Exercise)
+            )
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -497,6 +522,10 @@ fun AnalyticsScreen(
                                     rpe = uiState.rpeAdherence,
                                     duration = uiState.sessionDuration,
                                     periodWeeks = uiState.selectedPeriod.weeks,
+                                    // PR-14: the names behind "1 flat, 1 down". Same tap as the
+                                    // PR rows below — the lift's own tab.
+                                    blockLifts = uiState.blockLifts,
+                                    onSelectLift = openLift,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -527,31 +556,7 @@ fun AnalyticsScreen(
                             item {
                                 RecentPrsCard(
                                     prs = uiState.recentPrs,
-                                    // A3: the row opens the lift it names. It selects the
-                                    // exercise and swipes to the tab that reads that selection,
-                                    // rather than navigating anywhere — every card on the
-                                    // Exercise tab is already downstream of this one value, so
-                                    // there is nothing else to route to. The period is untouched,
-                                    // so you land on the same window you were just looking at.
-                                    onSelectPr = { exerciseId ->
-                                        viewModel.onEvent(AnalyticsEvent.SelectExercise(exerciseId))
-                                        scope.launch {
-                                            // A15: to the top, not to wherever the Exercise tab
-                                            // was left. Verified on device: a tap on the Hack
-                                            // Squat row landed halfway down its Form Gap card,
-                                            // because the tab keeps its scroll position. The tap
-                                            // means "show me this lift" and the answer to that
-                                            // starts at Coach's Corner.
-                                            //
-                                            // Only here. A plain swipe between tabs still keeps
-                                            // its place, which is correct — that is navigation,
-                                            // not a request for a different subject.
-                                            exerciseListState.scrollToItem(0)
-                                            pagerState.animateScrollToPage(
-                                                AnalyticsTab.entries.indexOf(AnalyticsTab.Exercise)
-                                            )
-                                        }
-                                    },
+                                    onSelectPr = openLift,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -1865,6 +1870,47 @@ internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
+ * PR-14. One lift the verdict counted as flat or down, by name.
+ *
+ * The name is `onSurface` and the word is `onSurfaceVariant` — the same two roles the rows below
+ * already use for a fact and its qualifier, so no new colour pair enters the card. Nothing is
+ * `maxLines`-capped, for [OverallRow]'s reason: at large font scales an ellipsis would drop the end
+ * of a lift's name, and a wrap that keeps the name beside its word is the better failure (AC6).
+ *
+ * Tappable, like `RecentPrsCard`'s rows on the same tab and by the same argument (A3): the row
+ * names a lift and the answer to "which one is down" is that lift's own tab. The standing rule that
+ * Coach's Corner carries no touch targets is about that card, on the tab scoped to one lift.
+ *
+ * No horizontal padding, unlike that card's rows, which inset theirs by 4dp so the ripple clears
+ * the card's corners. These sit directly under the verdict, and the same 4dp put every name one
+ * step right of the sentence they belong to — visible in the first light capture.
+ */
+@Composable
+private fun BlockLiftRow(lift: BlockLift, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .heightIn(min = SecondaryActionHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = lift.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = lift.label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
  * A count bound to the word that says what it counts.
  *
  * Same no-break space and same reason as [BlockOutcome.NBSP]'s own doc: at `font_scale` 1.3 these
@@ -1959,6 +2005,8 @@ internal fun OverallCard(
     rpe: RpeAdherenceTrend,
     duration: SessionDuration?,
     periodWeeks: Int,
+    blockLifts: List<BlockLift> = emptyList(),
+    onSelectLift: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     AnalyticsCard(modifier = modifier, title = "Overall") {
@@ -1967,6 +2015,18 @@ internal fun OverallCard(
         // reason the card is not simply hidden with the line it used to carry alone.
         if (blockOutcome != null) {
             BlockOutcomeLine(blockOutcome)
+            // PR-14. Empty when every judged lift is progressing, and then nothing renders at all —
+            // no list, no placeholder, and no gap where they would have been (AC4). The verdict
+            // already says "6 of 6".
+            if (blockLifts.isNotEmpty()) {
+                // MEASURED at font_scale 1.3, where the verdict itself wraps: without this the
+                // first name sits 2dp under the verdict's second line and reads as a third line of
+                // it. See `block-lifts-large-font.png`.
+                Spacer(Modifier.height(4.dp))
+                blockLifts.forEach { lift ->
+                    BlockLiftRow(lift = lift, onClick = { onSelectLift(lift.exerciseId) })
+                }
+            }
             HorizontalDivider(
                 modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                 color = MaterialTheme.colorScheme.outlineVariant

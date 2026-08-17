@@ -2288,3 +2288,207 @@ læst som før-tilstand. Ingen fil under `docs/analytics/screenshots/`, `review-
   bør lægges i `docs/analytics/screenshots/` af `ux-review`. OC-Q5 står stadig åben af samme grund.
 - **PR-kortet med til- og fravalg er IKKE bygget.** Handoffens afsnit "Ikke i denne runde" er
   hverken påbegyndt eller rørt.
+
+---
+
+## [2026-08-17] - Implementering: `analytics` (#BL-01, #BL-02, #BL-03, #BL-04) — PR-14
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
+- **Status:** `IMPLEMENTED` + `VERIFIED` (build, tests, `verifyDesign`, goldens læst)
+- **Severity:** High (BL-01, BL-02) / Medium (BL-03, BL-04)
+- **Problem:** `AnalyticsViewModel.blockOutcomeLine` beregnede hvert løfts udfald og kasserede
+  identiteterne. Løfteren fik at vide at 1 løft var fladt og 1 nede — ikke hvilke.
+- **Skill:** `ui-builder`, **læst fra disk** (`.claude/skills/ui-builder/SKILL.md`) frem for kaldt,
+  jf. agent-preamblen pkt. 8. Fravalgt: `ux-review` (runden implementerer en færdig handoff og
+  diagnosticerer ikke), `ux-qa` (kører efter builderen), `ui-measure` (rundens måleafhængige
+  påstande er ombrydning og forespørgselsantal, som begge lukkes af tests på det rendrede layout
+  frem for på et screenshot), `run-ironlog` (enheden er koblet fra), `training-product-review`
+  (produktsporet, skriver aldrig kode).
+
+### Tilvalgt løsning
+
+| ID | Hvad |
+| --- | --- |
+| BL-01 | `BlockOutcome.notProgressing(liftIds, readings, names)` parrer `liftIds.zip(readings)` og returnerer `List<BlockLift>`. `BlockOutcome.line` og `.tally` er **urørte**, signaturer såvel som ordlyd |
+| BL-02 | `OverallCard` fik `blockLifts: List<BlockLift> = emptyList()` og `onSelectLift`, og en `BlockLiftRow` i `RecentPrsCard`s form: navn til venstre, ordet til højre |
+| BL-03 | `exerciseRepository.getExercisesByIds(liftIds.toSet())` — ét kald, og slet ingen når intet løft falder |
+| BL-04 | Ingen liste, ingen pladsholder, og ingen luft hvor rækkerne ville have stået. Fotograferet: `block-lifts-all-progressing.png` |
+
+**Den ene strukturelle ændring:** `blockOutcomeLine` er flyttet ud af ViewModel'en til
+`ui/screens/analytics/BlockOutcomeLoader.kt`. Grunden er AC3 og ikke arkitektursmag — kravet er
+*"test med fake DAO der tæller kald"*, og `AnalyticsViewModel`s eneste offentlige flade er
+`onEvent`. Mønstret og navnet er `WorkoutPageLoader`s, hvis egen test allerede indeholder præcis
+den assertion (`DefaultWorkoutPageLoaderTest.kt:277`). Hilt bygger den uden et modul: alle tre
+repositories er `@Inject constructor`.
+
+### Fravalgte alternativer
+
+- **At udvide `StagnationReading` med `exerciseId`** (handoffens F2, vej 2). Fravalgt: typen
+  returneres af `AnalyticsRepository.detectStagnation`, som også kaldes fra `loadInsights` for det
+  VALGTE løft, hvor id'et allerede er kendt på kaldestedet. En ny type ved siden af rammer én
+  kalder; en udvidelse rammer alle og lægger et felt på en type hvis KDoc udtrykkeligt siger at den
+  bærer *"the verdict together with the two figures it was computed from"*.
+- **At lade `blockOutcomeLine` returnere `Pair<String?, List<BlockLift>>`** og blive i ViewModel'en.
+  Fravalgt: samme kode, ingen sømme, AC3 kunne ikke lukkes.
+- **At erstatte `uiState.blockOutcome: String?` med ét `BlockOutcomeState?`.** Fravalgt: det ville
+  ændre `OverallCard`s eksisterende parameter og dermed fire testfiler, herunder de tre der ejer de
+  goldens AC7 kræver urørte. Et defaultet felt ved siden af er den mindste ændring.
+- **Farvekodede statusord** (rød for down, ravgul for flat). Fravalgt: kortets egen note på
+  `OverallRow` siger *"Nothing here is graded good/bad by colour"*, og en ny farvepåstand ville
+  desuden kræve en kontrastmåling på et tokenpar kortet ikke bruger i forvejen. Navn på `onSurface`,
+  ord på `onSurfaceVariant` — begge roller står allerede på kortet.
+- **Et loft på antal rækker.** Se `owner_decisions.md` #BL-Q2.
+
+### To ting handoffen ikke sagde, og som blev læst af de renderede goldens
+
+Skrevet her frem for lukket i stilhed, jf. skillens punkt om huller i specen:
+
+1. **4dp vandret padding på rækken.** `RecentPrsCard`s rækker har den, så ripplen klarer kortets
+   hjørner, og den blev kopieret med. På den FØRSTE optagelse af `block-lifts-light.png` stod hvert
+   navn ét trin til højre for dommen de hører til — synligt, fordi rækkerne her sidder direkte under
+   en sætning i fuld bredde. Fjernet igen; navnene flugter nu med dommen og med korttitlen.
+2. **4dp luft mellem dommen og første række.** Ved `font_scale` 1,3 brækker dommen selv, og uden
+   luften lå det første navn 2dp under dommens anden linje og læste som en tredje linje af den.
+   Målt på `block-lifts-large-font.png`, ikke skønnet. Luften ligger inde i
+   `if (blockLifts.isNotEmpty())`, så den tomme tilstand er uændret (AC4).
+
+### Kaldevejen — AC5, med søgningerne og ikke konklusionerne
+
+Runden findes fordi noget blev beregnet og aldrig nåede frem. Kæden er derfor sporet med `grep` i
+begge retninger, og især efter hvem der **sætter** betingelsen:
+
+```
+grep -rn "blockLifts" app/src/main --include=*.kt
+  AnalyticsScreen.kt:527     blockLifts = uiState.blockLifts,          <- kaldestedet, Body-fanen
+  AnalyticsScreen.kt:2008    blockLifts: List<BlockLift> = emptyList() <- parameteren
+  AnalyticsScreen.kt:2021    if (blockLifts.isNotEmpty()) {            <- gaten
+  AnalyticsScreen.kt:2026    blockLifts.forEach { lift ->              <- rækkerne
+  AnalyticsViewModel.kt:142  val blockLifts: List<BlockLift> = ...     <- feltet
+  AnalyticsViewModel.kt:1093 blockLifts = block.lifts                  <- HVEM DER SKRIVER DET
+```
+
+Ingen anden skriver. `AnalyticsViewModel.kt:1093` ligger i `loadInsights`:
+
+```
+grep -rn "loadInsights" app/src/main --include=*.kt
+  AnalyticsViewModel.kt:984  loadInsights(inputs)   <- inde i setupInsightsFlow's flatMapLatest
+grep -rn "setupInsightsFlow" app/src/main --include=*.kt
+  AnalyticsViewModel.kt:393  setupInsightsFlow()    <- i init{}, ubetinget
+```
+
+Og gatens egen forudsætning — `programId`, som PR-04's builder allerede havde en note om:
+
+```
+grep -rn "_activeProgramId" app/src/main --include=*.kt
+  :339  private val _activeProgramId = MutableStateFlow<Long?>(null)
+  :419  _activeProgramId.value = programId     <- SÆTTES af collectoren på getActiveProgramFlow()
+  :979  ... _activeProgramId)                  <- og er en INPUT til combine, ikke en .value-læsning
+```
+
+Hele vejen, i den rækkefølge den kører:
+
+`TrainingProgramNavHost.kt:116 composable<Screen.Analytics> { AnalyticsScreen(...) }`
+→ `AnalyticsScreen.kt:263 val uiState by viewModel.uiState.collectAsStateWithLifecycle()`
+→ `AnalyticsViewModel.init` → `setupInsightsFlow()` → `combine(..., _activeProgramId)` (sat af
+`getActiveProgramFlow()`-collectoren, `:419`) → `loadInsights` → `blockOutcomeLoader.load(...)`
+→ `TrainingProgramRepository.getDaysWithSlotsForProgram` + `AnalyticsRepository.detectStagnation`
++ `ExerciseRepository.getExercisesByIds` → `ExerciseDao.kt:66` → `_uiState.copy(blockLifts = …)`
+→ `AnalyticsScreen.kt:527 OverallCard(blockLifts = uiState.blockLifts)` → `BlockLiftRow`.
+
+**Hvad det IKKE beviser:** at rækkerne er set på ejerens telefon. Enheden er koblet fra (BL-Q5).
+Kæden er sporet i kilden og lukket med tests og goldens; den er ikke kørt end-to-end mod ejerens
+database. `SWP-01`s fejl var en nøgle ingen skrev — den findes ikke her, fordi skriveren er
+navngivet ovenfor — men "ingen forkert gate" er ikke det samme som "set virke".
+
+### Acceptkriterier adresseret
+
+| AC | Status | Hvordan |
+| --- | --- | --- |
+| AC1 | Opfyldt | `BlockOutcomeTest` er **ikke rørt** (`git status` viser den ikke som `M`) og er grøn i suiten. `BlockOutcome.line` og `.tally` har uændrede signaturer og kroppe |
+| AC2 | Opfyldt | `BlockLiftsTest`: `a lift without a baseline is named nowhere, in either state` og `the list holds exactly the lifts the tally counted as flat or down`. Plus `BlockOutcomeLoaderTest`: et program hvor intet kan dømmes giver hverken linje eller liste |
+| AC3 | Opfyldt | `BlockOutcomeLoaderTest`: `coVerify(exactly = 1) { exerciseRepository.getExercisesByIds(any()) }` over fem løft, og `exactly = 0` når alle progredierer |
+| AC4 | Opfyldt | `OverallCardTest`: `AC4 - all lifts progressing leaves no list and no placeholder`, plus golden `block-lifts-all-progressing.png` — **læst**, og skillelinjen står præcis hvor den stod uden liste |
+| AC5 | Opfyldt | Afsnittet ovenfor |
+| AC6 | Opfyldt | `BlockLiftsLargeFontScreenshotTest`: ordet ligger inden for navnets egne rækker (bounds målt på det rendrede layout) og brækker aldrig selv. Golden `block-lifts-large-font.png` med et navn der fylder to linjer |
+| AC7 | Opfyldt | `git status --short app/src/test/screenshots/` = fire `??` og nul `M` |
+
+### Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/domain/BlockOutcome.kt` (+`BlockLift`, +`notProgressing`, +`fallRank`)
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/BlockOutcomeLoader.kt` (ny)
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/test/java/com/example/mymenuapp/domain/BlockLiftsTest.kt` (ny)
+- `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/BlockOutcomeLoaderTest.kt` (ny)
+- `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/OverallCardTest.kt`
+- `app/src/test/java/com/example/mymenuapp/screenshots/BlockLiftsScreenshotTest.kt` (ny)
+- `app/src/test/java/com/example/mymenuapp/screenshots/BlockLiftsLargeFontScreenshotTest.kt` (ny)
+- `app/src/test/screenshots/block-lifts-light.png`, `-dark.png`, `-large-font.png`,
+  `-all-progressing.png` (nye)
+- `docs/baseline.md`, `docs/analytics/owner_decisions.md`, denne fil
+
+### Verifikation
+
+- `./gradlew cleanTestDebugUnitTest testDebugUnitTest` — grøn
+- `./gradlew assembleDebug` — grøn
+- `./gradlew verifyDesign` — **grøn**, uden at en eksisterende golden er rørt
+- `./gradlew printTestCount` — `tests=859 failures=0 errors=0 skipped=0 suites=65`, `results just now`.
+  Basen målt i samme session ved at flytte de fire nye testfiler ud og sætte `OverallCardTest`
+  tilbage til `HEAD`: `tests=836 … suites=61`. **Delta +23**, skrevet som `+23` med det absolutte
+  felt som `—` i `docs/baseline.md`
+- **Performance-budgettet er holdt uden en ny måling.** Handoffens 19 ms er 20 løft × 3
+  forespørgsler; runden lægger **én** forespørgsel til pr. indlæsning — og nul når alle løft
+  progredierer. Bulk-opslaget er brugt, så handoffens krav om at måle igen udløses ikke
+
+### Evidens
+
+Goldens optaget og **læst** i denne runde: `block-lifts-light.png`, `block-lifts-dark.png`,
+`block-lifts-large-font.png`, `block-lifts-all-progressing.png`. De tre eksisterende
+`overall-card-*.png` er læst som før-tilstand og er uændrede. Ingen fil under
+`docs/analytics/screenshots/`, `review-evidence.md` eller `handoffs/` er ændret.
+
+### Resterende risiko
+
+- **Listen er ikke set i den kørende app.** BL-Q5 står åben: enheden er koblet fra, så alt er
+  renderet under Robolectric i `w393dp-h873dp-440dpi`. Rækkernes afstand til kortene under er ikke
+  fotograferet i en `LazyColumn`.
+- **Ingen golden med mange rækker.** Det målte værste tilfælde i evidensen (15 af 22, 1 flat, 6
+  down) ville give syv rækker à 48dp; det er regnet, ikke fotograferet, og det er argumentet i
+  #BL-Q2 der hviler på det.
+- **Rækkerne har ingen `contentDescription`,** så en skærmlæser møder navn og ord som to udsagn —
+  samme forhold som kortets øvrige rækker (kandidatfund 4 i posten ovenfor). `[UMÅLT]`: TalkBack er
+  forbudt (CLAUDE.md regel 30).
+- **Ordvalget på rækken er ikke ejerens endnu.** `down`/`flat` er valgt fordi de er dommens egne ord
+  — se #BL-Q3, som er den post der skal læses først ved gennemsyn.
+- **En sorteret liste ser stabil ud og er det kun så længe navnene er unikke.** To øvelser med samme
+  navn (fx samme bevægelse på to maskiner uden `brand` udfyldt) sorterer vilkårligt indbyrdes. Se
+  kandidatfund 1.
+
+### Kandidatfund — IKKE bygget (husregel 5)
+
+1. **Rækken viser `Exercise.name`, ikke `displayName()`.** To maskiner der deler bevægelsesnavn
+   giver derfor to identiske rækker med hver sin status. `displayName()` findes præcis for det
+   (`Exercise.kt:39`) og bruges af AI-eksporten og CSV'en, men **ikke** af PR-rækkerne eller
+   øvelsesvælgeren på denne skærm. Søgningen:
+   `grep -rn "displayName()" app/src/main --include=*.kt`. At skifte ville ændre hvad kortene siger
+   på tværs af skærmen og er én beslutning, ikke fire — den hører i sin egen runde, sammen med
+   `MB-01`s mærke-i-stedet-for-"Machine".
+2. **`AnalyticsViewModel` har nu to veje til det samme løftes udfald.** `loadInsights` kalder
+   `detectStagnation` for det valgte løft (`:1027`), og `BlockOutcomeLoader` kalder den igen for
+   hvert løft i programmet — inklusive det valgte, hvis det er i programmet. Det er én overflødig
+   forespørgselstriade pr. indlæsning. Ikke rørt: at flette dem ville betyde at det valgte løfts dom
+   afhang af om løftet er i det aktive program, hvilket er en adfærdsændring uden et ID.
+3. **`BlockLift.status` har præcis én læser i dag** (`label`) og bærer en distinktion ingen flade
+   viser. Det er med vilje — det er hele rollback-vejen i #BL-Q3 — men det er også nøjagtig den form
+   `reach_sweep.py` flagger. Skrevet her, så den næste ikke rydder det væk som dødt.
+
+### Opfølgning
+
+- **Ejer-review af fire poster** i `owner_decisions.md`, alle `[AUTO-BESLUTTET - Kræver ejer-review]`:
+  `#BL-Q1` (både flat og down), `#BL-Q2` (altid synlig, intet loft), `#BL-Q3` (rækken siger "down"),
+  `#BL-Q4` (rækken kan trykkes på). **`#BL-Q3` først** — den er den eneste der rører en post ejeren
+  allerede har lukket, og posten skriver begge veje frem.
+- **REVIEW anmodet (BL-Q5):** listen bør ses på enheden når den er tilsluttet igen, og et
+  efter-screenshot lægges i `docs/analytics/screenshots/` af `ux-review`.
+- **Ikke i denne runde, og ikke rørt:** PR-kortet med til- og fravalg, og
+  `comparePeriods.stagnationLevel` og de øvrige poster uden læsere.
