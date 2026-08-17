@@ -173,6 +173,7 @@ import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -2313,7 +2314,7 @@ fun ProgramPeriodizationSheet(
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().footerTopEdge()
         ) {
             Row(
                 modifier = Modifier

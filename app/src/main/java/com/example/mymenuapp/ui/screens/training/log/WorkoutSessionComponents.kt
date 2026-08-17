@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -1744,7 +1745,7 @@ fun PostSessionFlashScreen(
                 // #EBF1FD in light and #1D232E in dark — visibly blue beside three plain-white
                 // ones — and cast no shadow at all.
                 shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().footerTopEdge()
             ) {
                 Column(
                     modifier = Modifier

@@ -17,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -491,6 +494,42 @@ val ControlBorder: Color
 val MenuBorder: BorderStroke?
     @Composable
     get() = if (isDark) BorderStroke(1.dp, SlateGray) else null
+
+/**
+ * The top edge of a sticky footer bar, in dark mode only.
+ *
+ * The app has four of these — the post-session report, the exercise editor, the custom-progression
+ * sheet and the program builder — and all four separated from the page by `shadowElevation = 8.dp`
+ * alone. A shadow is a gradient of black, and on `background` #0F0F0F there is nothing left for it
+ * to darken: measured on a recorded render, the footer sits at **1.10:1** against the page and the
+ * shadow is not perceptible. Content scrolling under the bar therefore reads as cut off rather
+ * than as continuing beneath it. Light is unaffected at 1.19:1 plus a shadow that does register.
+ *
+ * Colour is not the lever, for the same reason [MenuBorder] records: no surface in the palette
+ * clears 3:1 against #0F0F0F — `surfaceContainerHigh` #262626 measures 1.27:1 — so the separation
+ * has to be a line. SlateGray measures **3.60:1** against the footer's own #1A1A1A, the same value
+ * and the same token BLD-10 landed on for the menu.
+ *
+ * Drawn with `drawWithContent` rather than `Surface(border = …)`: a full border on a full-width bar
+ * puts 1px verticals at both screen edges and a line under the navigation inset. Only the top edge
+ * is wanted, and only that edge is drawn. 1dp, not 0.5dp — at 2.75 px/dp a half-dp line antialiases
+ * to something weaker than any number computed from the token.
+ */
+@Composable
+fun Modifier.footerTopEdge(): Modifier {
+    if (!isDark) return this
+    val color = SlateGray
+    return this.drawWithContent {
+        drawContent()
+        val stroke = 1.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(0f, stroke / 2f),
+            end = Offset(size.width, stroke / 2f),
+            strokeWidth = stroke
+        )
+    }
+}
 
 
 /**
