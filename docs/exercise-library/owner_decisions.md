@@ -114,3 +114,34 @@ beslutninger hvilede på det?
 
 **Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
 gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.
+
+---
+
+## E5 — sidste præstation vises i BEGGE tilstande
+
+**Overhaler #E1's tilstandsbegrænsning.** Stedet fra #E4 står ved magt.
+
+- **Konflikt:** E1 begrænsede linjen til swap-mode, med begrundelsen at man dér *vælger mellem to*
+  øvelser, mens man i add-mode *tilføjer*. Add-vejen fik udtrykkeligt ingen linje.
+- **Ejerens valg (2026-08-17):** *"add og swap exercise skal have ens oplysninger."* Linjen vises
+  i begge.
+- **Hvorfor E1's begrundelse ikke holdt:** at tilføje en øvelse til dagens session er også et
+  valg — hvilken øvelse, og med hvilken belastning man sidst tog den. `"Last: 100×5 · 12d ago"` er
+  det samme svar på begge spørgsmål. Skellet var mit, ikke ejerens, og det gav to forskellige
+  informationsniveauer i det samme ark.
+- **Fravalgt:** *at gøre de to tilstande ens på alle punkter.* `isSingleSelect` bliver ved med at
+  følge `isSwapMode` — et bytte vælger én øvelse, en tilføjelse vælger flere. Det er en
+  funktionsforskel, ikke en informationsforskel, og den blev ikke bedt om.
+- **Konsekvens:** `lastPerformanceLabel` er ikke længere gated. Rækken har op til tre tekstlinjer i
+  begge tilstande — samme højde som swap havde i forvejen.
+- **Testen er vendt, ikke slettet.** `the add sheet shows the same exercise without it` beviste at
+  gaten var der; den hedder nu `the add sheet carries it too` og beviser at den er væk. Parret
+  asserterer det samme to gange, én gang pr. tilstand, så en gate der genindføres ved et uheld
+  fejler en test frem for at bestå i stilhed.
+
+**Afvist i samme omgang, fordi det ikke var det der blev spurgt om:** jeg læste først "de to
+visninger" som biblioteket og pickeren og begyndte at samle deres udstyr/brand-linjer i én delt
+funktion. Ejeren rettede: det var add og swap. Arbejdet blev rullet tilbage urørt. **De tre
+konventioner for udstyr+brand står altså stadig** — biblioteket viser `"Machine · Hammer
+Strength"`, pickeren lader mærket erstatte ordet på maskiner, og logskærmens tag lader mærket
+erstatte udstyret for alle typer. Det er et åbent kandidatfund, ikke en beslutning.
