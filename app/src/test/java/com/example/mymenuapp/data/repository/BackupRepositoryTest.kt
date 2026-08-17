@@ -51,7 +51,9 @@ class BackupRepositoryTest {
 
     @Test
     fun `export fails cleanly when the output stream cannot be opened`() = runTest {
-        every { context.contentResolver.openOutputStream(any()) } returns null
+        // BK-01 moved the call to the two-argument overload; the one-argument stub would no longer
+        // be reached and the test would have passed on a relaxed mock instead of on this branch.
+        every { context.contentResolver.openOutputStream(any(), any()) } returns null
         coEvery { userPrefsRepository.exportSnapshot() } returns PreferencesSnapshot()
 
         val result = repository.exportBackup(mockk<Uri>())

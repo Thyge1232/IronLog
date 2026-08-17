@@ -156,4 +156,6 @@ ejerens.
   baseline-tal på en frisk installation med aktivt program i en uge ≠ ×1,00. På ejerens egne data
   ændrer intet sig: alle elleve rækker er gemt, så `baselineTargets` vinder både før og efter.
   Rulles tilbage ved at fjerne `.addCallback(...)` i `di/DatabaseModule.kt` — én linje.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret, og bekymringen er siden bortfaldet]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  **Posten er overhalet af sin egen aarsag.** Den bekymrede sig om at `AiReportEngine.kt:320` lod en useedet muskel faa sit *skalerede* tal under overskriften `before block scaling`. Den linje er rettet samme dag i `agents/wellness`: gennemfaldet gaar nu til `getDefaultTarget()`. Seeding og rettelse peger paa samme tal, saa de to kan ikke laengere vaere uenige. Seedingen staar.

@@ -42,3 +42,61 @@ spørgsmål, ikke en defekt. Ikke stillet til ejeren, ikke ændret.
 `ProgramBuilderScreen.kt` på fem kaldsteder, som har samme mangel. Runde 1 rettede kun
 settings' egne kaldsteder, fordi program builderens skærm ikke kunne verificeres i denne
 runde. Se handoffens §6.
+
+## 2026-08-17 - Ejerbeslutning for skærm: `settings` (#BK-Q1)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Konflikt/Tvetydighed:** Ordlyden af den besked brugeren ser, når en backup blev skrevet men
+  ikke kunne verificeres. Handoffen markerer den `[FORSLAG — ejerens ordlyd]` og beder builderen
+  foreslå.
+- **Autonom Beslutning:**
+
+  > **Backup could not be verified — do not rely on this file. Try again, or pick a new file.**
+
+  Vist i den eksisterende snackbar med `SnackbarDuration.Long`, samme kanal som `Backup complete`.
+  `lastBackupAt` stemples ikke, så Data-kortet og linjen efter sessionen bliver ved med at vise den
+  forrige backup — eller "No backup taken". De to udsagn modsiger dermed ikke hinanden.
+- **Fravalgte alternativer:**
+  - *"Backup failed"* alene — usandt på den ene måde der betyder noget: filen **findes**, den er
+    bare ikke til at stole på. En bruger der læser "failed" leder efter en fil der ikke blev
+    skrevet, i stedet for at kassere en der blev.
+  - *"Backup complete, but could not be verified"* — leder med det ord der beroliger. Beskeden
+    findes for at forhindre præcis den læsning.
+  - Den tekniske årsag i beskeden (`Extra data: line 200412 column 9`) — den står stadig i
+    `BackupVerificationException`, men hører ikke i en snackbar mellem to sæt.
+  - En dialog frem for en snackbar — ville være det eneste sted i appen hvor en eksportfejl
+    blokerer, og skærmen har allerede sin dialog reserveret til restore, som er den destruktive
+    handling.
+- **Begrundelse:** tre ting i én linje på 87 tegn: hvad der skete, hvad det betyder, hvad man gør.
+  Ingen af de tre kan udelades, og "do not rely on this file" er den halvdel af beskeden der
+  forhindrer det dyre udfald — at nogen gemmer filen og opdager problemet den dag den skal bruges.
+  Det var netop hvad der skete med 2026-08-13-filen.
+- **Konsekvens:** ordlyden ligger som `internal const val BACKUP_NOT_VERIFIED` i
+  `BackupViewModel.kt` og refereres af testen frem for at være gentaget der, så en ændring af
+  ordlyden er ét sted og river ingen test i stykker.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## 2026-08-17 - Ejerbeslutning for skærm: `settings` (#BK-Q2)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Konflikt/Tvetydighed:** Om verifikationen skulle bruge en billigere variant end en fuld typet
+  afkodning, hvis prisen for at læse 6 MB tilbage viste sig mærkbar.
+- **Autonom Beslutning:** fuld typet `decodeFromString` beholdt, med et længde-check foran.
+- **Fravalgte alternativer:** `parseToJsonElement`, som handoffen selv pegede på. **Målt: den er
+  ikke billigere** — 27-39 ms mod 30-41 ms, og 33 MB heap mod 17 MB. Målingen og metoden står i
+  `implementation_log.md` under BK-Q2.
+- **Begrundelse:** valget er teknisk, ikke et produktvalg — begge varianter opfylder
+  acceptkriteriet, og den ene er målt dyrere. Ført her fordi handoffen bad om at valget blev
+  begrundet.
+- **Konsekvens:** hver eksport koster ~33 ms mere på en desktop-JVM. Faktoren på ejerens telefon er
+  `[UMÅLT]`; den kan kun måles med instrumentering, som er forbudt i dette område.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## Ikke besluttet — stadig ejerens
+
+**BK-Q3: hvad en import skal gøre ved en ældre `dbVersion`.** Feltet skriver nu det rigtige tal,
+men har fortsat **ingen læser**, og runden har med vilje ikke givet det en. Det er handoffens eget
+"ikke i denne runde".
+
+**BK-Q4: ejerens fil af 2026-08-13** findes kun i repareret form ved siden af originalen. Ingen
+filer i `C:\Users\thyge\Downloads` er læst, flyttet eller rørt i denne runde.

@@ -915,8 +915,10 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - AI-eksportens "before block scaling"-overskrift: default frem for skaleret
 
 - **Handoff-fil:** ingen; ejerinstruks via koordinatoren (opgave 2a).
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — valget af **hvilket** tal der er det
-  ærlige uskalerede for en muskel uden gemt række er mit, ikke ejerens.
+- **Status:** `[LUKKET 2026-08-17 — delegeret]` — valget af **hvilket** tal der er det
+  aerlige uskalerede for en muskel uden gemt raekke var mit, ikke ejerens.
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  `getDefaultTarget(muskel)` er det rigtige tal. Overskriften lover *before block scaling*, og `computeEffectiveTarget` starter selv fra netop den vaerdi — dokumentet oplyser dermed praecis det tal, skaleringen blev anvendt paa. Alternativet, nul eller en udeladelse, ville have gjort en manglende raekke til en paastand om at musklen ingen maal har.
 - **Tvetydighed:** `AiReportEngine`s target-map faldt fra `baselineTargets` (kun gemte rækker) til
   `muscleTargets` (blok-skaleret over alle elleve) og trykte resultatet under en overskrift der
   lover *"before block scaling"*. Instruksen sagde "ret gennemfaldet", ikke hvad der skulle stå i
@@ -938,7 +940,8 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q2, kortet får titlen `Overall`)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — omgoerelsen var ejerens egen instruks]`
+  Denne post er ikke et valg builderen traf. Ejeren bad udtrykkeligt om at de tre kort blev slaaet sammen og fik en overskrift — *"Skal vaere en overskrift 'Overall' eller saadan noget"*. At det omgoer `#BW-01`s "ramme, ingen titel" og `#PR-04`s "eget kort oeverst" er en **foelge** af instruksen, ikke en afvigelse fra den. De to omgjorte poster boer laeses med denne ved siden af.
 - **Tvetydighed:** Ingen om selve titlen — ejeren har bedt om ét kort med titlen `Overall`. Posten
   står her, fordi den **omgør to beslutninger truffet samme dag**, og en omgørelse der ikke er
   skrevet ned, læses næste gang som en fejl der skal rettes tilbage.
@@ -973,7 +976,9 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q1, dommens form i et kort med titel)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  Formen staar. Efterproevet paa goldenen `overall-card-light.png`: dommen laeser som en dom og ikke som en undertitel til `Overall`, hvilket var hele risikoen. Skillelinjen baerer det, og den er eet kald — billigste tilbagerulningspunkt, praecis som posten selv skriver.
 - **Konflikt/Tvetydighed:** Ejerens egne ord: *"ved ikke lige hvordan dette kan formateres pænt"*.
   Handoffen lod OC-Q1 stå åben. Ejeren bad om et forslag, ikke om at runden ventede.
 - **Autonom Beslutning:** Dommen står **først inde i kortet, i fuld bredde, uden egen etiket**,
@@ -1003,7 +1008,9 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q3, dækningstærsklen for varighed)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  50 % staar, og som **egen** konstant. At den ikke deles med `WellnessSignal.RELIABLE_THRESHOLD_PERCENT` er det rigtige kald: samme tal, forskellige populationer, og en delt konstant ville flytte begge usynligt. KDoc'en kalder tallet et gaet og maaler i stedet dets virkning — 56 % ved 4 uger klarer den, 2 % over hele historikken goer ikke. Det er den aerlige form.
 - **Konflikt/Tvetydighed:** Handoffen skriver at tærsklens værdi er **ejerens**, ikke builderens,
   og foreslår 50 %. Den lader desuden valget mellem "skjul rækken" og "vis rækken med sin dækning
   i klar tekst" stå åbent.
@@ -1039,7 +1046,9 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#OC-Q4, etiketternes ordlyd)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-overall-card.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-17 — delegeret]`
+  Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
+  Ordlyden staar. `pp` → `percentage points` og `vs prev 4w` → `vs previous 4 weeks` fjerner forkortelser, der kun fandtes fordi en KPI-flise var smal — en raekke har ikke det problem, og det var hele begrundelsen for formskiftet. At `vs` blev beholdt er rigtigt: kravet var at ingen forkortelse skal kraeve **forklaring**, og `vs` goer ikke.
 - **Konflikt/Tvetydighed:** OC-05 markerer alle strenge `[FORSLAG — ejerens ordlyd]` og siger de
   skal godkendes, ikke bygges som givet.
 - **Autonom Beslutning:** Bygget som nedenfor. Alt er engelsk som resten af appen.
@@ -1072,3 +1081,103 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
   strengene ændrer hvad et tal BETYDER; alle fire tal er de samme værdier som før.
 - **Konsekvens:** `OverallCardTest` asserterer at `pp` og `prev 4w` ikke findes på kortet, så en
   tilbagerulning til de korte former gør en test rød frem for at ske i stilhed.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q1, hvilke løft der får en række)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Tvetydighed:** Kun `down`, eller også `flat`? Dommen nævner begge.
+- **Autonom Beslutning:** **Begge.** Listen er præcis de løft dommen tæller som flat eller down.
+- **Fravalgte alternativer:** **Kun `down`.** Fravalgt fordi det efterlader PR-14's egen fejl på den
+  anden halvdel af sætningen: løfteren læser "1 flat", finder intet navn, og skal stadig til
+  Exercise-fanen. Et plateau er desuden det sted en løfter ændrer noget — det er ikke et mildere
+  problem, det er et andet.
+- **Begrundelse:** Ændrer hvad kortet siger, og er derfor markeret. Invarianten er skrevet ind i
+  koden frem for kun her: `BlockOutcomeLoader` springer navneopslaget over når `flat + down == 0`,
+  så listen ikke kan komme til at rumme andet end det dommen talte.
+- **Konsekvens:** Kortet bliver længere når noget er galt og præcis lige så langt som før når intet
+  er (AC4). Skal det snævres til `down`, er det den ene betingelse og `fallRank`'s PLATEAU-gren.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q2, altid synlig frem for foldet)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Tvetydighed:** Altid synlig eller sammenfoldet? Kortet har netop fået fire rækker, og en
+  permanent liste kan gøre det langt.
+- **Autonom Beslutning:** **Altid synlig, uden loft på antallet, sorteret værst først.**
+- **Fravalgte alternativer:**
+  - **Sammenfoldet bag et tryk.** Fravalgt: PR-14 er en runde om at svaret findes og ikke når frem.
+    Et tryk er billigere end en tur til Exercise-fanen, men det er stadig den samme form for svar.
+  - **Et loft på fx fem rækker med "+N more".** Fravalgt, og det er det tætteste opkald her: et
+    loft gør præcis kortet kortere i det tilfælde hvor der er mest at sige, og "+9 more" sender
+    løfteren tilbage til fanen listen skulle spare ham for. Handoffen kræver at et loft begrundes;
+    dette er begrundelsen for ikke at sætte et.
+- **Begrundelse:** Listen findes kun når noget ikke progredierer, så dens længde ER antallet af ting
+  der skal handles på. Rækkerne er 48dp (`SecondaryActionHeight`), så ejerens eget program med to
+  ikke-progredierende løft koster 96dp; det målte værste tilfælde i evidensen (15 af 22, 1 flat, 6
+  down) ville koste syv rækker.
+- **Konsekvens:** Whole Body-fanen åbner længere i en dårlig blok end i en god. Vil ejeren have det
+  foldet, er det en `expanded`-state omkring `blockLifts.forEach` og intet andet.
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q3, SLOWING og REGRESSING i listen)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — **den vigtigste af rundens fire.**
+- **Tvetydighed:** Dommen slår `SLOWING` og `REGRESSING` sammen under "down". Skal rækkerne skille
+  dem, når de taler om ét løft ad gangen?
+
+**Den lukkede post dækker den ikke, og det er hele spørgsmålet.** `#PR-04, kategorierne` er
+`[LUKKET 2026-08-17 — behold tre ord]`, og dens egen begrundelse for at forkaste et fjerde ord er
+scoped: *"det deler en forskel op som løfteren ikke kan handle på ved program-niveau, og det er det
+niveau linjen taler på."* En liste taler på løft-niveau. Argumentet transporterer altså ikke af sig
+selv — men beslutningen er stadig ejerens, ikke builderens, fordi den afgør hvad appen fortæller om
+et løft.
+
+- **Autonom Beslutning:** **Rækken siger `down`, samme tre ord som linjen.** `BlockLift.status`
+  bærer stadig `SLOWING` og `REGRESSING` hver for sig; det er kun etiketten der slår dem sammen.
+- **Argumentet FOR at skille dem** (skrevet frem, jf. handoffens krav om begge veje): forskellen er
+  målbar og ikke kosmetisk — `SLOWING` er volumen under −5 % eller 1RM under −2,5 %, `REGRESSING`
+  er −10 % / −5 % (`AnalyticsRepository.kt:149-154`). På løft-niveau er det forskellen på "bremser
+  op" og "går baglæns", og en løfter der skal vælge hvilket af tre løft han ændrer først, kan bruge
+  den. Rækkefølgen bruger den allerede: regressioner står øverst.
+- **Argumentet IMOD, og det der vandt:** listen er dommens udfoldning, ikke en anden dom. Siger
+  linjen "1 down" og rækken "slowing", skal løfteren selv oversætte mellem to ordforråd på ét kort —
+  og et fjerde ord under en linje ejeren netop har lukket med "behold tre ord" ville omgøre den
+  lukning uden at nogen havde besluttet det.
+- **Begrundelse:** Ordene er nu defineret ÉT sted (`BlockLift.label`, ved siden af `tally`s egen
+  optælling), så de to ikke kan drive fra hinanden — husregel 6.
+- **Konsekvens, og hvad omgørelsen koster:** rækkefølgen er allerede den ejeren ville få, og
+  dataene er der. At skille dem er `BlockLift.label`'s `when` — én linje — plus at rette
+  `BlockLiftsTest`s assertion om at de deler ord. **Ingen ny beregning, ingen ny forespørgsel, og
+  `BlockOutcome.line`/`tally` rører det ikke.**
+
+---
+
+## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q4, rækken kan trykkes på)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Tvetydighed:** Skal et navn kunne trykkes på? Handoffen kalder det den fulde version og
+  tillader at det udskydes som kandidatfund.
+- **Autonom Beslutning:** **Ja.** Rækken vælger løftet og swiper til Exercise-fanen — samme gestus,
+  samme kode som `RecentPrsCard`s rækker på samme fane (A3 + A15).
+- **Er det i strid med en truffet beslutning? Nej, og det er efterprøvet frem for antaget.** Den
+  stående regel *"Coach corner er kun til info… Der skal ikke være noget trykbart"* er scoped til
+  Coach's Corner på Exercise-fanen. `RecentPrsCard` ligger på Whole Body og har været trykbar siden
+  A3. Den anden stående regel — at ét løfts regression ikke må udløse en programbred deload —
+  handler om en blok-ændrende handling; her går bevægelsen den modsatte vej, fra det programbrede
+  til det enkelte løft, og ændrer intet.
+- **Fravalgte alternativer:**
+  - **Ikke-trykbare rækker.** Fravalgt: navnet uden vejen dertil er et halvt svar, og vejen findes
+    allerede to kort længere nede på samme fane.
+  - **En egen navigation frem for tabskiftet.** Fravalgt: hvert kort på Exercise-fanen er allerede
+    downstream af `_selectedExercise`, så der er ikke noget andet at route til.
+- **Konsekvens:** Lambdaen er nu defineret ét sted i `AnalyticsScreen` og bruges af begge kort;
+  to kopier ville være husregel 6's fælde. Rullet tilbage er det `onSelectLift = {}` og
+  `clickable` af rækken — og så skal 48dp-højden genovervejes, for den er der som trykmål.

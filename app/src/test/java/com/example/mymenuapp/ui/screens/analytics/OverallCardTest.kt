@@ -10,7 +10,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.StagnationStatus
+import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockOutcomeTally
 import com.example.mymenuapp.domain.RpeAdherence
@@ -19,6 +22,7 @@ import com.example.mymenuapp.domain.SessionDuration
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,12 +63,20 @@ class OverallCardTest {
         previous = RpeAdherence(percent = 58, onTarget = 29, rated = 50, total = 55, avgDeviation = 0.6f)
     )
 
+    /** The two lifts behind `4 of 6 lifts progressing, 1 flat, 1 down`, worst first. */
+    private val twoLifts = listOf(
+        BlockLift(exerciseId = 2L, name = "Squat", status = StagnationStatus.REGRESSING),
+        BlockLift(exerciseId = 1L, name = "Bench Press", status = StagnationStatus.PLATEAU)
+    )
+
     private fun render(
         blockOutcome: String? = line,
         frequency: TrainingFrequency? = fourWeeks,
         rpe: RpeAdherenceTrend = adherence,
         duration: SessionDuration? = SessionDuration(59, 10, 18),
-        periodWeeks: Int = 4
+        periodWeeks: Int = 4,
+        blockLifts: List<BlockLift> = emptyList(),
+        onSelectLift: (Long) -> Unit = {}
     ) {
         compose.setContent {
             IronLogTheme {
@@ -76,6 +88,8 @@ class OverallCardTest {
                             rpe = rpe,
                             duration = duration,
                             periodWeeks = periodWeeks,
+                            blockLifts = blockLifts,
+                            onSelectLift = onSelectLift,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                         )
                     }
@@ -215,6 +229,53 @@ class OverallCardTest {
         assertAbsent("prev 4w")
         compose.onNodeWithText("percentage points", substring = true).assertExists()
         compose.onNodeWithText("RPE points vs plan", substring = true).assertExists()
+    }
+
+    @Test
+    fun `BL-02 - the lifts behind the verdict are named on the card, each with its word`() {
+        render(blockLifts = twoLifts)
+
+        compose.onNodeWithText("Squat").assertExists()
+        compose.onNodeWithText("Bench Press").assertExists()
+        // The same three words the line uses. "down" also appears inside the verdict string, so
+        // the row's own word is counted rather than merely found.
+        compose.onAllNodesWithText("down", substring = true).assertCountEquals(2)
+        compose.onAllNodesWithText("flat", substring = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun `AC4 - all lifts progressing leaves no list and no placeholder`() {
+        render(
+            blockOutcome = BlockOutcome.line(BlockOutcomeTally(progressing = 6))!!,
+            blockLifts = emptyList()
+        )
+
+        compose.onNodeWithText("6 of 6 lifts progressing").assertExists()
+        // Not "No lifts falling behind", not an empty framed area. The verdict already says it.
+        assertAbsent("No lift")
+        assertAbsent("none")
+    }
+
+    @Test
+    fun `BL-Q4 - a lift row opens the lift it names`() {
+        var opened: Long? = null
+        render(blockLifts = twoLifts, onSelectLift = { opened = it })
+
+        compose.onNodeWithText("Bench Press").performClick()
+
+        assertEquals(1L, opened)
+    }
+
+    @Test
+    fun `AC2 - the card cannot name a lift the verdict did not judge`() {
+        // The card renders what it is given, so this pins the contract at the seam rather than
+        // re-testing the domain: an unjudged lift never reaches `blockLifts`, and the card has no
+        // second source for one. `BlockLiftsTest` owns the filter itself.
+        render(blockLifts = emptyList())
+
+        // The one "flat" on the card is the verdict's own, not a row.
+        compose.onAllNodesWithText("flat", substring = true).assertCountEquals(1)
+        compose.onNodeWithText(line).assertExists()
     }
 
     @Test
