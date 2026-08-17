@@ -15,17 +15,24 @@ frem for at genskabe mappen.
 ```
 C:\IronLog\
     repo\                         <- hovedtræet. Gren: ux/fase-1. Integration + ejeren.
-    analytics\                    <- gren: agents/analytics
-    program-builder\              <- gren: agents/program-builder
-    ai-studio\                    <- gren: agents/ai-studio
-    modelsheet-loggings\          <- gren: agents/modelsheet-loggings
-    modelsheet-program-builder\   <- gren: agents/modelsheet-program-builder
-    settings\                     <- gren: agents/settings
+    training-product-review\      <- gren: agents/training-product-review
+    readiness-tone\               <- gren: agents/readiness-tone
 ```
 
-Alle syv er rigtige git-worktrees af samme repo. **`git worktree list` er facit, ikke denne
-liste** — den er blevet forældet én gang allerede, og en agent der stoler på den frem for på
+Alle tre er rigtige git-worktrees af samme repo. **`git worktree list` er facit, ikke denne
+liste** — den er nu blevet forældet to gange, og en agent der stoler på den frem for på
 kommandoen, leder efter en mappe der ikke findes.
+
+**Opdateret 2026-08-14.** De seks agenttræer der stod her — `analytics`, `program-builder`,
+`ai-studio`, `modelsheet-loggings`, `modelsheet-program-builder` og `settings` — er slettet fra
+disk. **Deres grene lever stadig**, både lokalt og på origin, så intet arbejde er tabt: et slettet
+worktree er en fjernet arbejdsmappe, ikke en fjernet gren. Skal du tilbage i en af dem, er det
+`git worktree add C:\IronLog\<navn> agents/<navn>` og derefter `local.properties` kopieret ind fra
+`repo\`, som er gitignoreret og maskinspecifik.
+
+Et nyt træ **cuttes fra `ux/fase-1`**, ikke fra `origin/main` eller fra en søstergren. Det er
+integrationsgrenen, og en forældet base er præcis det der efterlod `projekt-visibility-check` 193
+commits bagud — se afsnittet nedenfor.
 
 `projekt-visibility-check\` stod her indtil 2026-08-13 og findes ikke mere. Dens brugbare
 halvdel — fire skærme der lukker åbne paneler ved scroll — blev skrevet af på toppen som
@@ -85,6 +92,52 @@ værktøjsmappe uden at nogen opdagede det før længe efter.
 
 **Alle skærmmapper hedder nu det samme:** `docs/<skærmnavn>/` i lowercase kebab-case.
 `docs/screens/` findes ikke mere. Peger noget på den, er det forældet.
+
+### Produktreviewet, 2026-08-14
+
+Ved siden af skærmrunderne kører en analyse af appen som ét system:
+`docs/product-review/`. Den er ikke en UX-runde og skriver aldrig kode — den spørger om
+featurene hænger sammen, og hvor feedback-loopet knækker.
+
+Nyeste er `2026-08-14-product-review-delta.md`. **Læs den før du kalder noget manglende** —
+men læs den som den dagbog den er: rapporten er en dateret opgørelse og opdateres ikke
+bagud, så dens statusfelter er allerede overhalet. Sådan står det ved dagens slutning:
+
+| Lukket siden deltaet blev skrevet | Hvordan |
+| --- | --- |
+| `PR-09` | `ReadinessTone.ERROR` → `WARN`, ingen ordlyd rørt |
+| `FGC-01` | Form Gap-**grafen** fjernet, tallet beholdt. A10 markeret SUPERSEDED |
+| `PR-03` | `WellnessSignal` bygget; wellness kan nu blokere `fatigueContradicted` |
+| `PR-12` | Sidste præstation når swap-mode — i **loggens** `QuickExercisePickerSheet`, ikke i biblioteket. Se `SWP-01` nedenfor |
+| `PR-11` | `weeklySets` og `estimatedTonnage` slettet fra `ProgramDao` |
+| `SWP-01` | Bibliotekets swap-mode begravet, PR-12's linje flyttet til loggens picker |
+| `MB-01` | På en maskine erstatter mærket ordet "Machine" i swap-arket |
+| `PR-04` | Blokkens udfald som optælling af løftene, i Coach's Corner |
+
+**`SWP-01` er værd at læse, også hvis du aldrig rører de skærme.** PR-12 blev bygget, testet med
+seks grønne tests og merget — bag en gate der aldrig kunne være sand. `ExerciseLibraryScreen`s
+`isSwapMode` afhang af nøglen `swapping_planned_id`, som ingen skriver. Fejlen var at koden blev
+efterprøvet i kilden og ikke i sin kørselsvej. **Efterprøv derfor ikke bare at en gren findes,
+men at noget når den** — `grep` efter hvem der *sætter* flaget, ikke kun hvem der læser det.
+`docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md` bærer hele forløbet.
+
+**Stadig åben: `PR-10`** (`ProgramBuilderViewModel.kt:222-224`, elvis-operatoren springer
+blok-multiplieren over ved manglende baseline; `Low`, og ejeren tror ikke den bider i praksis —
+afgør det mod data før du rører den). Det er det sidste af produktreviewets fund.
+
+**To ting venter på ejeren, ikke på kode:** PR-04's placering i Coach's Corner er
+`[AUTO-BESLUTTET]` og mangler et efter-screenshot, og `comparePeriods.stagnationLevel` er stadig
+et program-bredt felt med ti tests og nul læsere — bevidst urørt, fordi valget mellem at rette
+den, slette den eller lade den ligge er et produktvalg. Begge står i
+`docs/analytics/owner_decisions.md`.
+
+`2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
+der kun er sagt, findes ikke for dig.
+
+`reach_sweep.py` i repoets rod finder logik der beregnes og aldrig når UI. Den er en
+**kandidatliste, ikke evidens** — efterprøv hvert hit i kilden. Rapporten forklarer hvorfor
+den regel står der: et fund blev engang skrevet, testet og committet på en udledning ingen
+havde efterprøvet, og måtte rulles helt tilbage.
 
 ## 6. Én ting der ikke er løst
 

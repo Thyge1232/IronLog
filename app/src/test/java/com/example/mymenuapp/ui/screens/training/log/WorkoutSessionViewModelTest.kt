@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -302,8 +303,11 @@ class WorkoutSessionViewModelTest {
         brand = brand
     )
 
+    // Pickeren læser nu ExerciseWithMeta, ikke Exercise: samme øvelser, plus de tre
+    // præstationskolonner swap-arkets "Last: …"-linje bruger.
     private fun stubPickerLibrary(vararg exercises: Exercise) {
-        every { exerciseRepository.allExercises } returns flowOf(exercises.toList())
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns
+                exercises.map { ExerciseDao.ExerciseWithMeta(it, lastWeight = null, lastReps = null) }
     }
 
     @Test
@@ -330,7 +334,7 @@ class WorkoutSessionViewModelTest {
         viewModel.filterExercisePicker("bench")
 
         val all = viewModel.state.value.exercisePickerResults.values.flatten()
-        assertEquals(listOf("Bench Press"), all.map { it.name })
+        assertEquals(listOf("Bench Press"), all.map { it.exercise.name })
     }
 
     @Test
@@ -342,13 +346,13 @@ class WorkoutSessionViewModelTest {
         )
 
         viewModel.filterExercisePicker("rogue")
-        assertEquals(listOf("Press"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.name })
+        assertEquals(listOf("Press"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.exercise.name })
 
         viewModel.filterExercisePicker("cable")
-        assertEquals(listOf("Curl"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.name })
+        assertEquals(listOf("Curl"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.exercise.name })
 
         viewModel.filterExercisePicker("triceps")
-        assertEquals(listOf("Extension"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.name })
+        assertEquals(listOf("Extension"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.exercise.name })
     }
 
     @Test
@@ -371,9 +375,7 @@ class WorkoutSessionViewModelTest {
 
     @Test
     fun `exercises with no primary muscle are grouped under CORE`() {
-        every { exerciseRepository.allExercises } returns flowOf(
-            listOf(Exercise(id = 1L, name = "Farmer's Carry", primaryMuscles = emptyList()))
-        )
+        stubPickerLibrary(Exercise(id = 1L, name = "Farmer's Carry", primaryMuscles = emptyList()))
 
         viewModel.filterExercisePicker("")
 

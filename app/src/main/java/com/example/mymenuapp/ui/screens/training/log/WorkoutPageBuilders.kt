@@ -38,6 +38,7 @@ internal fun buildTargetDisplay(
     nextWeight: Double?,
     nextReps: Int?,
     nextRpe: Float?,
+    prescribedWeight: Double? = null,
     strategy: ProgressionStrategy?,
     periodization: ProgramPeriodization?
 ): String? {
@@ -50,7 +51,13 @@ internal fun buildTargetDisplay(
         val backoffStr = if (strategy.backoffSetCount > 0) String.format(
             Locale.US, " + %d×%.0f%%×%d", strategy.backoffSetCount, strategy.backoffPercentage * 100, strategy.targetReps
         ) else ""
-        return "${if (isDeload) "Deload " else ""}Plan: ${strategy.targetReps} reps @ ${formatRpe(strategy.targetRpe)}$backoffStr"
+        // With the anchor known, the same weight×reps @rpe triple as the branch above — the two
+        // lines describe the same kind of thing and printing it two ways invites reading them as
+        // two different numbers. Without it, "reps" has to spell out what the bare figure is.
+        val plan = prescribedWeight?.takeIf { it > 0.0 }
+            ?.let { "${formatWeight(it)}×${strategy.targetReps} @${formatRpe(strategy.targetRpe)}" }
+            ?: "${strategy.targetReps} reps @ ${formatRpe(strategy.targetRpe)}"
+        return "${if (isDeload) "Deload " else ""}Plan: $plan$backoffStr"
     }
     return null
 }

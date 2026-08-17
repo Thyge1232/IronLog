@@ -45,13 +45,17 @@ findes ingen øvelses-scoped deload at tilbyde i stedet.
 aggregat ("N løft er REGRESSING i vinduet") nogensinde blive bygget, er deload-genvejen et
 legitimt spørgsmål igen — men først da, og som et nyt spørgsmål.
 
-### Følgen for ordlyden, som IKKE er besluttet
+### Følgen for ordlyden — **BESVARET 2026-08-14, se posten nederst i filen**
 
 `ReadinessAdvisor.kt:164` siger "deload recommended" ud fra ét løft. Med denne beslutning
 anbefaler den sætning en handling på en skala ejeren netop har sagt at signalet ikke rækker til.
 Enten er ordlyden for bred — en øvelses-scoped formulering ville være "back this lift off" — eller
-også er den fin, fordi en erfaren løfter selv oversætter. **Ikke stillet, ikke ændret.** Det ændrer
-hvad appen fortæller brugeren, og det er ejerens.
+også er den fin, fordi en erfaren løfter selv oversætter. Det ændrer hvad appen fortæller brugeren,
+og det er ejerens.
+
+**Stillet og besvaret 2026-08-14:** ordlyden ER for bred. Ejeren har fastsat en stående regel —
+konstatér stagnation på øvelsesniveau, anbefal ikke deload. Se `STÅENDE REGEL — dommen konstaterer,
+den foreskriver ikke` nederst i denne fil. Denne sektions "ikke stillet" gælder ikke længere.
 
 ---
 
@@ -122,6 +126,12 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 - **Begrundelse:** De to niveauer er allerede skelnet tre steder: af selve tallet, af Form Gap-grafens 3 %- og 7 %-linjer umiddelbart nedenunder, og af verdict-stripen der først slår om til "HIGH FATIGUE (>7%) — recover" ved den øvre grænse. Et fjerde skel udelukkende i kulør var det der var ulæseligt.
 - **Konsekvens:** En løfter der kigger på tilen ALENE, uden grafen og uden stripen, kan ikke længere se på farven om gappet er 4 % eller 9 %. Tallet står der.
 - **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **BEGRUNDELSEN ER DELVIST OVERHALET 2026-08-14 af #FGC-01.** Den hviler på tre skel, og
+  det midterste — Form Gap-grafens 3 %- og 7 %-linjer — findes ikke mere. Grafen er fjernet.
+  Tilbage står to: selve tallet og verdict-stripen. **Beslutningen står ved magt** (begge
+  niveauer deler stadig `onTint`, og ingen af de tre fravalgte alternativer er blevet mere
+  attraktive), men argumentet er svagere end da det blev skrevet. Rejses tile-farven igen i en
+  senere audit, er det denne linje der skal læses først — ikke Begrundelse ovenfor.
 
 ---
 
@@ -169,7 +179,7 @@ sparsomme indtastninger ville. Måletallene står i `docs/product-review/2026-08
 | ID | Ejerens valg | Fravalgt |
 | --- | --- | --- |
 | A3 | Kun PR-rækker, drill-down uden at forlade skærmen | Sessionsrækker til loggen; helt at lukke A3 |
-| A10 | Form Gap-kortet folder sammen ved flad nul, graf på tryk | Lade kortet stå i fuld højde; skjule det helt |
+| A10 | Form Gap-kortet folder sammen ved flad nul, graf på tryk — **SUPERSEDED 2026-08-14 af FGC-01, se posten nederst** | Lade kortet stå i fuld højde; skjule det helt |
 | A11 | Recent PRs viser gældende rekord pr. løft | Alle PR-hændelser i perioden |
 | A12 | Ugenumrene ud af topbjælken, datoerne bliver | Snære vinduet til hele ISO-uger; lade det stå |
 
@@ -446,3 +456,261 @@ det er:
 `enabled_accessibility_services` slettet, men det kunne ikke verificeres bagefter. Skal tjekkes
 ved næste tilslutning — det samme gælder systemets nattilstand, som blev slået til under auditten
 og sat tilbage to gange.
+
+---
+
+## [2026-08-14] STÅENDE REGEL — dommen konstaterer, den foreskriver ikke
+
+**Ejerens ord:** *"Man skal bare på øvelsesniveau konstatere at man stagnerer og ikke direkte
+anbefale deload."* Og om den nuværende adfærd: *"det er jo aggressivt at vurdere på baggrund af en
+enkelt øvelse."*
+
+**Reglen:** `ReadinessAdvisor` konstaterer stagnation på det løft dommen handler om. Den anbefaler
+ikke deload. Den følger af — og strammer — reglen ovenfor om at ét løfts regression ikke må udløse
+en programbred deload: når signalet ikke rækker til programskalaen, må ordlyden heller ikke gøre det.
+
+**Dette er stillet og besvaret af ejeren.** Selve ordlyden nedenfor er derimod et *forslag* fra
+produktreviewet og er hverken godkendt eller bygget.
+
+### Tre steder nævner deload, ikke ét
+
+| Sted | Ordlyd i dag |
+| --- | --- |
+| `ReadinessAdvisor.kt:111` | PLATEAU + høj volumen: "…despite $vol volume. **Consider a deload.**" |
+| `ReadinessAdvisor.kt:160` | REGRESSING i volumenblok: "Transient dip — **a deload should restore it.**" |
+| `ReadinessAdvisor.kt:164-165` | REGRESSING ellers: overskrift "**deload recommended**" + "**Deload recommended.**" |
+
+### Hvad der gør den aggressiv — og hvad der ikke gør
+
+**Ikke uklarhed om hvilket løft.** Øvelsesvælgeren er pinned i `AnalyticsFilterBar`
+(`AnalyticsScreen.kt:420-423`) netop på ejerens eget ønske, så navnet står på skærmen. En
+"this lift:"-præfiks i prosaen ville være redundant med en kontrol ejeren bevidst har placeret.
+
+**To ting gør den aggressiv:**
+
+1. **Tonen.** Linje 163 er den eneste `ReadinessTone.ERROR` i hele filen. De tretten andre grene er
+   `WARN`, `GOOD` eller `NEUTRAL`. Ét løfts trend udløser appens eneste røde tilstand.
+2. **Ordlyden.** En per-løft-dom navngiver en programbred handling.
+
+### Foreslået ordlyd — IKKE godkendt, IKKE bygget
+
+| # | Ændring |
+| --- | --- |
+| A | `ReadinessTone.ERROR` → `WARN` på `:163`. Én linje, rører ingen copy, og bringer grenen på linje med de tolv andre |
+| B | `:111` slutter ved `"…despite $vol volume."` · `:160` → `"…${fatiguePhrase}. Transient dip in a volume block."` · `:165` → `"1RM trend $kg over ${weeks}w${fatiguePhrase}."` |
+| C | Overskrift `:164` → `"REGRESSING — trend down"` (23 tegn). Den nuværende navngiver handlingen |
+
+### To fælder enhver ny streng skal igennem
+
+- **Overskriften må ikke påstå fatigue.** Gren 3 nås når fatigue er høj **eller upålidelig** —
+  `fatigueContradicted` kræver `fatigueReliable`. Derfor er `fatiguePhrase` betinget. KDoc'en på
+  `:26-34` beskriver præcis den fejl fra dengang appen påstod høj fatigue tre linjer over sin egen
+  aflæsning på 1 %. En overskrift som "trend down, fatigue up" ville genindføre den.
+- **Budgetterne er testhåndhævede:** 35 tegn overskrift, 115 tegn detalje, målt på rigtige
+  captures (`:43-54`). To strenge har allerede truncated usete. Mål mod testene, ikke mod hvordan
+  strengen læser i en samtale — det gælder også de tre forslag ovenfor, som er talt i hånden.
+
+### Den ændring der IKKE er foreslået
+
+Det egentlige svar på "ét løft er for tyndt" er at hæve beviskravet — kræve at flere løft er enige,
+før den kraftigste dom falder. Det kræver den programbrede udfaldsdom PR-04 konstaterer ikke findes
+(`detectStagnation` er per-øvelse, ingen flade aggregerer). Det er en bygning, ikke en
+omformulering, og A-C står på egne ben uden den.
+
+### Ejerens valg 2026-08-14: **A alene**
+
+| # | Valg | Begrundelse |
+| --- | --- | --- |
+| **A** | **VALGT** — `ReadinessTone.ERROR` → `WARN` på `:163` | Rammer indvendingen ("aggressivt at vurdere på baggrund af en enkelt øvelse") uden at røre et eneste ord copy. Det er den røde tone, ikke ordlyden, der får en per-løft-dom til at læse som en dom om løfteren |
+| **B** | Ikke valgt nu | De tre deload-sætninger (`:111`, `:160`, `:165`) står uændret |
+| **C** | Ikke valgt nu | Overskriften `:164` siger fortsat "deload recommended" |
+
+**Konsekvens, som skal være set:** den stående regel ovenfor siger at dommen ikke må anbefale
+deload. **Med A alene er reglen ikke fuldt indfriet** — ordene står der stadig, kun farven er
+dæmpet. Det er ejerens valg og en accepteret uoverensstemmelse, ikke et overset punkt. Rejses den
+igen i en senere audit, er B og C allerede formuleret her.
+
+**Status:** `[EJER-BESLUTTET]` for reglen og for valget af A · B og C `[FRAVALGT FOR NU]`.
+
+**A er siden bygget.** Denne sektion blev skrevet af produktreviewet, før implementeringen fandtes,
+og sætningen "intet er endnu ændret i koden" gjaldt da den blev skrevet. Implementeringen kom i
+`agents/readiness-tone` og er merget her — se builderens post umiddelbart nedenfor for hvad den
+faktisk ændrede, og for den ene afvigelse fra handoffen. B og C er fortsat fravalgte.
+
+---
+
+## [2026-08-14 21:40] - Ejerbeslutning for skærm: `analytics` (#PR-09)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr09.md`
+- **Konflikt/Tvetydighed:** Handoffen navngav ÉN test der skulle omdøbes og flyttes til `WARN`.
+  Fire tests asserterede i praksis `ReadinessTone.ERROR`, alle fire på den samme `else`-gren:
+  den navngivne, plus `a corroborated gap keeps the deload recommendation and quotes the number`,
+  `an unreliable gap neither claims fatigue nor rules it out` og
+  `a strength-driven regression is still a regression`. AC4 kræver grøn testkørsel, så de tre
+  kunne ikke blive stående.
+- **Autonom Beslutning:** De tre er rettet `ERROR` → `WARN` og intet andet — navne, kommentarer og
+  alle øvrige assertions (herunder "high fatigue", "Deload recommended", overskriftstjek) er
+  urørte. Kun den ene navngivne test er omdøbt.
+- **Fravalgte alternativer:** at slette de tre (de dækker fatigue-kanalen og trigger-ordlyden, ikke
+  tonen); at omdøbe dem også (kun én af dem bar en påstand beslutningen ophæver — de tre andres
+  navne handler ikke om ERROR).
+- **Begrundelse:** Teknisk følgeændring af AC1, ikke et selvstændigt valg. Kan skrives som "jeg
+  valgte A frem for B, begge opfylder acceptkriteriet".
+- **Konsekvens:** Ingen på UX. `ReadinessTone.ERROR` har nu nul producenter og nul assertions i
+  hele repoet; det er den nye test `no branch returns ERROR, whatever the inputs` der holder den
+  tilstand fast.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+### Den stående regel er kun halvt indfriet — med vilje
+
+**Skrevet ned så en senere audit ikke rapporterer det som et overset punkt.** Reglen fra
+2026-08-14 er at dommen skal konstatere stagnation på øvelsesniveau og **ikke** anbefale deload.
+Med forslag A alene er kun farven dæmpet: overskriften "REGRESSING — deload recommended" og
+prosaen "Deload recommended." står uændret, og det samme gør "Consider a deload" i PLATEAU-grenen
+og "a deload should restore it" i volumenblok-grenen. Forslag B (fjern de tre deload-sætninger) og
+C (omskriv overskriften) er **fravalgt for nu af ejeren**, ikke glemt og ikke overset af builderen.
+Testen `regressing outside a volume block warns rather than alarms` asserterer stadig
+`detail.contains("Deload recommended")` netop for at gøre B synlig hvis nogen implementerer den
+uden en beslutning.
+
+---
+
+## [2026-08-14] - Ejerbeslutning truffet AF ejeren: `analytics` (#FGC-01) — A10 er SUPERSEDED
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-formgap-card.md`
+- **Ikke auto-besluttet.** Ejeren fjerner Form Gap-**grafen**, ikke beregningen. Ejerens ord:
+  *"Jeg har aldrig set kurven over 3 %… jeg synes ikke jeg bruger den til så meget."*
+- **A10 (2026-08-12) er hermed SUPERSEDED.** A10 besluttede at kortet folder sammen ved flad nul
+  med graf på tryk, og fravalgte udtrykkeligt *"skjule det helt"*. Sammenfoldningen var det rigtige
+  svar på spørgsmålet dengang — hvor meget plads må et fladt kort tage. Ejeren har nu besvaret et
+  mere grundlæggende spørgsmål: om kortet skal findes. Det gør det ikke. A10-implementeringen
+  (`formGapAllZero` og "Show chart"-toggle) er fjernet sammen med kortet; posten bliver stående,
+  fordi begrundelsen for den er den bedste forklaring på hvorfor problemet fandtes.
+- **Konsekvens:** Intet tal og ingen dom ændrer sig. `FormGapCalculator` regner videre, og
+  `_kpiData.fatiguePercent`/`formGapReliable` går uændret til `verdictFor`. Kun grafen er væk.
+
+## [2026-08-14] - Ejerbeslutning for skærm: `analytics` (#FGC-01, tekniske valg)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-formgap-card.md`
+- **Konflikt/Tvetydighed:** Handoffen navngiver seks ting der skal væk, men ikke hvad der sker med
+  de symboler der kun fandtes for kortet, og ikke hvad `setupFatigueChartFlow` skal hedde når den
+  ikke længere fodrer en graf.
+- **Autonom Beslutning:**
+  - `private const val FORM_GAP_SERIES_LABEL` og de to `FatigueThreshold3/7`-imports i
+    `AnalyticsScreen.kt` er fjernet — begge havde nul brugere efter kortet. KPI-flisens etiket i
+    Coach's Corner er sin egen literal `"Form Gap"` og er urørt.
+  - `setupFatigueChartFlow` → `setupFormGapFlow`, med to linjers KDoc om hvorfor flowet bliver
+    stående uden graf.
+  - KDoc'en på `rpeAdherence` er skåret ned: halvdelen var en afgrænsning mod
+    `formGapRpeCompliance`, som ikke findes mere.
+- **Fravalgte alternativer:**
+  - **Slette `FatigueThreshold3/7` i `Theme.kt`.** Fravalgt: uden for handoffens liste, og tokens
+    er delt overflade. De har nu nul brugere i produktionskoden — noteret som resterende risiko
+    frem for ryddet op i smug.
+  - **Rette kommentaren i `FormGapCalculator.kt:170`**, der stadig refererer til *"the screen's
+    FatigueCard axis"*. Fravalgt: handoffen kræver filen URØRT, og det krav vejer tungere end en
+    forældet kommentar.
+  - **Beholde navnet `setupFatigueChartFlow`.** Fravalgt: samme fejl som kommentaren i fælde 4 —
+    et navn der lyver om hvad koden gør.
+- **Begrundelse:** Alle tre kan skrives som "jeg valgte A frem for B, begge opfylder
+  acceptkriteriet". Ingen af dem ændrer hvad appen fortæller brugeren.
+- **Konsekvens:** Ingen på UX.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## [2026-08-14] - Ejerbeslutning for skærm: `analytics` (#PR-03, tekniske valg)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr03.md`
+- **Konflikt/Tvetydighed:** Handoffen afgør D1-D4 (hvad signalet siger, tærskel, virkning, gate),
+  men ikke fem tekniske detaljer: hvordan normaliseringen deles, hvor wellness-tilstanden bor i
+  ViewModel'en, hvad `today`-parameteren laver, hvor de nye parametre placeres i signaturen, og
+  hvad nævneren i pålidelighedsgaten er.
+- **Autonom Beslutning:**
+  - **Normaliseringen delt som to funktioner, ikke som en `internal` konstant.**
+    `ReadinessTrendCalculator.stressOnScale()` og `.sleepDebtOnScale()` er `internal`;
+    `FIVE_POINT_TO_TEN` forbliver `private`. `WellnessSignal` kalder dem, og
+    `ReadinessTrendCalculator.compute` er skrevet om til at kalde sine egne.
+  - **`_wellness` er en privat `MutableStateFlow<WellnessReading>` på ViewModel'en**, ikke et felt
+    på `_kpiData`. Intet på skærmen viser de to flag; de findes kun for at nå `verdictFor`.
+  - **`today` filtrerer sessioner der ligger efter dagen i dag fra**, før de seneste 8 tages. Uden
+    en anvendelse ville parameteren fra AC1's signatur være død.
+  - **De to nye parametre står EFTER `trigger`**, ikke ved siden af `fatigueReliable` som
+    handoffens uddrag antyder. `ReadinessAdvisorTest`s hjælper kalder `verdictFor` POSITIONELT;
+    en indsættelse i midten ville have byttet om på `trigger` og en boolean uden en compilerfejl.
+  - **Gatens nævner er de sessioner der faktisk blev givet, ikke et fast 8** — samme form som
+    `FormGapCalculator`s compliance.
+- **Fravalgte alternativer:**
+  - **Gøre `FIVE_POINT_TO_TEN` `internal` og gentage `× 2` / `(6 − v) × 2` i `WellnessSignal`.**
+    Fravalgt: det deler tallet, ikke omregningen, og `(6 − v)`-flippet ville stadig stå to steder.
+    Det er præcis regel 14's fejlform.
+  - **Wellness i `AnalyticsKpiData`.** Fravalgt: et nyt felt på en tilstand skærmen læser, for data
+    ingen komponent viser.
+  - **Tælle mod alle gennemførte sessioner i vinduet** frem for mod dem der bærer et svar.
+    Fravalgt: det kræver en ny forespørgsel, og `getSessionReadinessInRange`s WHERE-klausul afgør
+    hvad readiness-GRAFEN plotter — den må ikke udvides (jf. PR-07's plan).
+- **Begrundelse:** Alle fem kan skrives som "jeg valgte A frem for B, begge opfylder
+  acceptkriteriet". Ingen af dem ændrer hvad appen fortæller brugeren.
+- **Rettet af ejeren før merge:** den første version af gaten var **inert**.
+  `AnalyticsDao.getSessionReadinessInRange` (`:642-644`) filtrerer allerede rækker uden ét eneste
+  svar fra, så de sessioner `WellnessSignal` ser, bærer per definition et svar — andelen er altid
+  100 %, og gaten bestod dermed på én besvaret session. Én dårlig aften i en tom periode kunne
+  alene blokere `fatigueContradicted` og skifte dommen. **Gaten kræver nu BEGGE dele:** mindst
+  50 % af de trailende sessioner (D4's ordlyd, uændret) OG mindst
+  `MIN_ANSWERED_SESSIONS = 4` besvarede sessioner i vinduet. Fire er 50 % af de otte trailende, så
+  de to betingelser falder sammen ved den nuværende vinduesstørrelse; procenten bliver stående
+  fordi den er det D4 faktisk siger, og den begynder at bide igen hvis vinduet ændres. Begrundelsen
+  står i KDoc'en på konstanten, ikke kun her — ellers ser procentgaten overflødig ud for den næste
+  læser og bliver ryddet væk.
+- **Konsekvens:** Dommen kan ikke længere skifte på ét enkelt besvaret spørgeskema. Prisen er at
+  wellness intet siger i en periode med under fire besvarede sessioner — hvilket er den rigtige
+  retning: fravær af bevis er ikke bevis på friskhed, og det er heller ikke bevis på fatigue.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-15] - Ejerbeslutning for skærm: `analytics` (#PR-04, kategorierne)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr04.md`
+- **Konflikt/Tvetydighed:** Ejerens form har TRE ord ("progressing, flat, down"). `StagnationStatus`
+  har fire udfaldsværdier — PROGRESSING, PLATEAU, SLOWING, REGRESSING — plus to uden grundlag.
+  Handoffens AC3 lægger sammenlægningen hos builderen: *"Er der flere end tre meningsfulde
+  tilstande, så afgør om de skal slås sammen i teksten, og skriv valget ned."*
+- **Autonom Beslutning:** SLOWING tælles sammen med REGRESSING under **"down"**. PLATEAU alene er
+  "flat".
+- **Fravalgte alternativer:**
+  - **SLOWING som "flat".** SLOWING udløses af et tal der ER gået ned forbi en tærskel
+    (`evaluateStagnationStatus`: volumen under −5 % eller 1RM under −2,5 %). At kalde det fladt ville
+    rapportere et fald som stabilitet — den ene læsning af linjen der ville være direkte falsk.
+  - **Et fjerde ord ("1 slowing").** Fravalgt: det deler en forskel op som løfteren ikke kan handle
+    på ved program-niveau, og det er det niveau linjen taler på. Tegnbudgettet var IKKE grunden,
+    men det er tæt på: linjen brækker ved 64 tegn (målt), og fire kategorier med tocifrede tal er
+    63 — ét tegn under. Tre kategorier er 51.
+- **Begrundelse:** Kan skrives som "jeg valgte A frem for B, begge opfylder acceptkriteriet" — men
+  det er tæt på grænsen, fordi det afgør hvad ordet "down" dækker. Derfor står det her og ikke kun i
+  implementeringsloggen.
+- **Konsekvens:** Et løft der er faldet 3 % og et der er faldet 12 % tælles i samme tal. Vil ejeren
+  se de to adskilt, er det ét ord og én linje i `BlockOutcome.tally` at ændre.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+---
+
+## [2026-08-15] - Ejerbeslutning for skærm: `analytics` (#PR-04, ordlyd og placering)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr04.md`
+- **Konflikt/Tvetydighed:** AC3 giver et forslag til linjen, ikke en endelig streng. AC4's placering
+  i Coach's Corner er markeret `[AUTO-BESLUTTET - Kræver ejer-review]` og skal kunne rulles tilbage.
+- **Autonom Beslutning:**
+  - Ordlyden er `Block: 4 of 6 lifts progressing, 1 flat, 1 down`, præcis som foreslået.
+  - **Nul-kategorier udelades:** seks løft der alle går frem giver `Block: 6 of 6 lifts progressing`,
+    ikke `…, 0 flat, 0 down`. Nævneren står altid, så de udeladte nuller siger intet nyt.
+  - **Ental på nævneren:** `Block: 0 of 1 lift progressing, 1 down`.
+  - Linjen ligger **uden for** verdict-boksen, over skillelinjen, i `bodySmall` /
+    `onSurfaceVariant` (målt 10,31:1 lyst, 6,86:1 mørkt).
+- **Fravalgte alternativer:**
+  - **Inden i den tonede boks.** Boksens kulør er den VALGTE øvelses dom; en program-bred sætning i
+    den kulør er præcis AC4's scope-forveksling, bare i farve i stedet for i ord.
+  - **En overskrift over linjen.** AC4 siger udtrykkeligt at scope skal løses i ordlyden.
+  - **`onSurface` frem for `onSurfaceVariant`.** Ville stille linjen på niveau med selve dommen.
+- **Begrundelse:** Tekniske valg inden for en ordlyd ejeren allerede har fastlagt.
+- **Konsekvens:** Linjen står som en dæmpet konstatering under dommen. Rulles AC4 tilbage, er det
+  én `if`-blok i `CoachCornerCard` og én parameter.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`

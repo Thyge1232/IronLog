@@ -122,8 +122,6 @@ import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ChartLine
 import com.example.mymenuapp.ui.theme.ChartSleep
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.FatigueThreshold3
-import com.example.mymenuapp.ui.theme.FatigueThreshold7
 import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -176,8 +174,6 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-
-private const val FORM_GAP_SERIES_LABEL = "Form Gap"
 
 /** Maximum lines in a chart marker's bubble — see [rememberAnalyticsMarker]. */
 private const val MARKER_MAX_LINES = 4
@@ -425,6 +421,7 @@ fun AnalyticsScreen(
                                 CoachCornerCard(
                                     verdict = uiState.readinessVerdict,
                                     kpiData = kpiData,
+                                    blockOutcome = uiState.blockOutcome,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -459,16 +456,6 @@ fun AnalyticsScreen(
                                     uiState = uiState,
                                     relativeStrengthModelProducer =
                                         viewModel.relativeStrengthModelProducer,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = ScreenPadding)
-                                )
-                            }
-                            item {
-                                FatigueCard(
-                                    uiState = uiState,
-                                    fatigueModelProducer = viewModel.fatigueModelProducer,
-                                    kpiData = kpiData,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -1246,228 +1233,6 @@ private fun relativeStrengthMarkerFormatter(
     }
 }
 
-@Composable
-private fun FatigueCard(
-    uiState: AnalyticsUiState,
-    fatigueModelProducer: CartesianChartModelProducer,
-    // A10 only: the plotted values live in the model producer, not in uiState, and the KPI tile
-    // above already carries the same number. Same pattern as VolumeCard.
-    kpiData: AnalyticsKpiData,
-    modifier: Modifier = Modifier
-) {
-    if (!uiState.hasFatigueData) {
-        // Form Gap needs a baseline BEHIND the recent window, so a lift with only a few weeks
-        // of history has nothing to compare against — say so, rather than implying no fatigue.
-        EmptyChartPlaceholder(
-            "Not enough history on this lift yet — Form Gap needs about 8 weeks",
-            modifier
-        )
-        return
-    }
-    // A10: a gap of zero at every point is the card's most common shape and its best news, and it
-    // was drawn at full height — a y-axis to 8%, two threshold lines, a three-item legend and a
-    // flat line on the axis floor, ~600px to report that there is nothing to report. Collapsed it
-    // is one sentence; the chart is one tap away for anyone who wants to see the flat line.
-    //
-    // Keyed on the exercise so switching lifts closes it again: the expansion is a decision about
-    // THIS lift's flat window, and carrying it to the next one would silently re-expand a card
-    // for data the lifter has not looked at yet.
-    var showFlatChart by rememberSaveable(uiState.selectedExerciseId) { mutableStateOf(false) }
-    if (uiState.formGapAllZero && !showFlatChart) {
-        AnalyticsCard(modifier = modifier, title = "$FORM_GAP_SERIES_LABEL (%)") {
-            Column {
-                // Not the expanded card's subtitle. That one explains how to read a line
-                // ("flat = at or above baseline"); with no line to read, repeating it would be
-                // the redundancy rule 26 is about. This states the result instead.
-                Text(
-                    text = "No gap in this window — at or above your 2–8 week baseline",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Show chart",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable { showFlatChart = true }
-                        .heightIn(min = SecondaryActionHeight)
-                        .wrapContentHeight()
-                        .padding(horizontal = 4.dp)
-                )
-            }
-        }
-        return
-    }
-    val labelColor = MaterialTheme.colorScheme.onSurface
-    val isYearly = uiState.selectedPeriod.weeks >= 52
-    val today = remember { LocalDate.now() }
-    val startDate = remember(uiState.selectedPeriod, today) {
-        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
-        if (isYearly) base.withDayOfMonth(1)
-        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    }
-    // R1: the axis' right edge is the window's real length, matching the series exactly. It was
-    // `periodWeeks * 7`, which is short whenever `startDate` snaps back to a Monday — and rule 12
-    // is precisely that a card's getMaxX and the series it plots must agree, or points fall
-    // outside the range and never render. Fixing the calculators alone would have moved the
-    // silently-dropped days from the data into the axis.
-    val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
-    val rangeProvider = remember(isYearly, periodDays, startDate) {
-        object : CartesianLayerRangeProvider {
-            override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
-            override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
-                if (isYearly) ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
-                else periodDays.toDouble()
-            // Form Gap is clamped at 0 by FormGapCalculator — a session at or above trend
-            // scores zero, never a negative. The old 15% bottom headroom therefore reserved
-            // plot area for values that cannot occur, at the cost of resolution where the
-            // small gaps that matter actually live.
-            override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
-
-            // Whole percent at the top, so the topmost label is exact. Pinning the range
-            // alone is NOT enough to make the rest exact — see the step-based item placer on
-            // the start axis, which is what actually guarantees integer labels.
-            // The 3% and 7% threshold series are always plotted, so maxY is never below 7.
-            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double =
-                Math.ceil(maxY + 0.5).coerceAtMost(100.0)
-        }
-    }
-    val bottomAxis = HorizontalAxis.rememberBottom(
-        label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
-        valueFormatter = { _, value, _ ->
-            if (isYearly) {
-                val date = startDate.plusMonths(value.toLong())
-                when (date.month) {
-                    Month.JANUARY -> "J"; Month.FEBRUARY -> "F"; Month.MARCH -> "M"
-                    Month.APRIL -> "A"; Month.MAY -> "M"; Month.JUNE -> "J"
-                    Month.JULY -> "J"; Month.AUGUST -> "A"; Month.SEPTEMBER -> "S"
-                    Month.OCTOBER -> "O"; Month.NOVEMBER -> "N"; Month.DECEMBER -> "D"
-                    else -> ""
-                }
-            } else {
-                val date = startDate.plusDays(value.toLong())
-                val weekNum = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                val startYear = startDate.year
-                val currentYear = date.year
-                if (currentYear != startYear) "$currentYear-W$weekNum" else "W$weekNum"
-            }
-        },
-        itemPlacer = remember(isYearly, periodDays) {
-            HorizontalAxis.ItemPlacer.aligned(
-                spacing = { if (isYearly) 1 else weeksPerTick(uiState.selectedPeriod.weeks) * 7 },
-                addExtremeLabelPadding = true
-            )
-        }
-    )
-    val threshold3 = FatigueThreshold3
-    val threshold7 = FatigueThreshold7
-    val zoomState = rememberVicoZoomState(initialZoom = Zoom.Content, zoomEnabled = false)
-    val markerFormatter = remember(startDate, isYearly) {
-        analyticsMarkerFormatter(
-            xLabel = { markerXLabel(startDate, isYearly, it) },
-            yLabel = { "%.1f%%".format(Locale.US, it) },
-            seriesNames = listOf(FORM_GAP_SERIES_LABEL)
-        )
-    }
-    AnalyticsCard(modifier = modifier, title = "$FORM_GAP_SERIES_LABEL (%)") {
-        Column {
-            Text(
-                // Says what the number MEANS, not how it is computed. The method line it
-                // replaced ("last 10 days vs the 6 weeks before them") was accurate and still
-                // left a lifter unable to say what the chart was for.
-                text = "How much weaker you are now than 2–8 weeks ago · " +
-                        "flat = at or above baseline",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            Row( /* legend */
-                modifier = Modifier.padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // The thresholds carry their own translation: with Brzycki, one rep is worth
-                // ~3% of e1RM across the working rep range, so these two lines are literally
-                // "one rep down" and "two reps down". That is the unit a lifter thinks in, and
-                // it turns an abstract percentage into something they can act on.
-                // All three used to take LegendItem's default Dot while the chart drew one solid
-                // line and two dashed ones — the only card in the file whose legend did not
-                // match its own plot. It matters most here: the two thresholds are neighbouring
-                // browns, and in the chart the dash pattern separates them. A dot throws that
-                // channel away and leaves colour alone to carry "one rep down" vs "two".
-                LegendItem(color = ChartLine, text = FORM_GAP_SERIES_LABEL, style = LegendStyle.SolidLine)
-                LegendItem(color = threshold3, text = "3% ≈ 1 rep", style = LegendStyle.DashedLine)
-                LegendItem(color = threshold7, text = "7% ≈ 2 reps", style = LegendStyle.DashedLine)
-            }
-// honesty note — same flag source as the gate, so it can never disagree with the KPI tint
-            val comp = uiState.formGapRpeCompliance
-            if (comp != null && comp < 50) {
-                Text(
-                    text = "⚠ Form Gap unreliable — $comp% of recent sessions have RPE. Log RPE to enable fatigue alerts.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            CartesianChartHost(
-                chart = rememberCartesianChart(
-                    rememberLineCartesianLayer(
-                        lineProvider = series(
-                            LineCartesianLayer.rememberLine(
-                                fill = LineCartesianLayer.LineFill.single(fill(ChartLine)),
-                                stroke = LineCartesianLayer.LineStroke.continuous(thickness = 3.dp)
-                            ),
-                            LineCartesianLayer.rememberLine(
-                                fill = LineCartesianLayer.LineFill.single(fill(threshold3)),
-                                stroke = LineCartesianLayer.LineStroke.dashed(thickness = 1.5.dp, dashLength = 4.dp, gapLength = 4.dp)
-                            ),
-                            LineCartesianLayer.rememberLine(
-                                fill = LineCartesianLayer.LineFill.single(fill(threshold7)),
-                                stroke = LineCartesianLayer.LineStroke.dashed(thickness = 1.dp, dashLength = 4.dp, gapLength = 4.dp)
-                            )
-                        ),
-                        rangeProvider = rangeProvider
-                    ),
-                    startAxis = VerticalAxis.rememberStart(
-                        label = rememberTextComponent(
-                            color = labelColor,
-                            textSize = IronLogAxisLabel.fontSize,
-                            minWidth = AxisLabelMinWidth
-                        ),
-                        // round, not truncate: the step placer below makes every label a whole
-                        // percent, but rounding means a stray 2.999 reads "3%" and not "2%".
-                        valueFormatter = { _, value, _ -> "${Math.round(value)}%" },
-                        // The axis used to let Vico choose the step from the plot height. It
-                        // picked fractional steps — 1.4, then 1.6 — and the labels were rounded
-                        // to whole percents on top of that, so evenly spaced gridlines read
-                        // 0/1/2/4/5/7 and 0/2/3/5/6/8: the "3%" gridline was really 3.2, and the
-                        // dashed 3% threshold sat visibly beside its own label. Asking for a
-                        // 1-percent step fixes it whatever the height, because Vico reduces an
-                        // over-dense axis to a MULTIPLE of the requested step — 2 or 3, never
-                        // 1.6 — so every label stays a whole number.
-                        itemPlacer = remember { VerticalAxis.ItemPlacer.step({ 1.0 }, true) }
-                    ),
-                    bottomAxis = bottomAxis,
-                    marker = rememberAnalyticsMarker(markerFormatter)
-                ),
-                modelProducer = fatigueModelProducer,
-                zoomState = zoomState,
-                modifier = Modifier.fillMaxWidth().height(160.dp)
-                    .semantics {
-                        contentDescription = String.format(
-                            Locale.US, "Form gap, latest %.1f percent",
-                            kpiData.fatiguePercent
-                        )
-                    }
-            )
-        }
-    }
-}
-
-
 private fun analyticsMarkerFormatter(
     xLabel: (Float) -> String,
     yLabel: (Float) -> String,
@@ -1633,15 +1398,15 @@ private fun ReadinessCard(
         }
     }
 
-    // Same x-space and the same tick cadence as FatigueCard directly above — the cadence now
-    // comes from [weeksPerTick] rather than from a 7 repeated at four call sites.
+    // Same x-space and the same tick cadence as the other charts — the cadence comes from
+    // [weeksPerTick] rather than from a 7 repeated at four call sites.
     //
     // The vertical alignment that follows from it is real, but it did not come for free. A plot
     // starts where its y-axis labels end, and "170 kg" is wider than "10", so W21 measured x=170
-    // here, 175 on Form Gap and 218 on Strength — the same week in three places down one column.
-    // [AxisLabelMinWidth] pins all four axes to one width; the three line charts now agree to
-    // within 4px. Volume keeps a ~13px offset because it is a COLUMN layer and its bars are
-    // centred in week-wide slots, which is a different x-mapping, not a width left unfixed.
+    // here against 218 on Strength — the same week in two places down one column.
+    // [AxisLabelMinWidth] pins the axes to one width; the line charts now agree to within 4px.
+    // Volume keeps a ~13px offset because it is a COLUMN layer and its bars are centred in
+    // week-wide slots, which is a different x-mapping, not a width left unfixed.
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
         valueFormatter = { _, value, _ ->
@@ -2079,10 +1844,28 @@ private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
     return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
     else signalPalette(role).onTint
 }
+/**
+ * PR-04's program-wide line. Own composable so its character budget can be measured against the
+ * real card width in a test instead of on a device — `BlockOutcomeLineTest`.
+ */
+@Composable
+internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        // onSurfaceVariant, measured 10.31:1 light / 6.86:1 dark. Not the verdict's tint: that
+        // colour belongs to the SELECTED lift's verdict, and this line is about the program.
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
 @Composable
 private fun CoachCornerCard(
     verdict: ReadinessVerdict,
     kpiData: AnalyticsKpiData,
+    /** Null when there is no active program or no lift with a baseline — then no line at all. */
+    blockOutcome: String?,
     modifier: Modifier = Modifier
 ) {
     // The verdict's tone is the domain's name for the same idea the theme calls a role. Mapping
@@ -2189,6 +1972,12 @@ private fun CoachCornerCard(
                         )
                     }
                 }
+            }
+            // OUTSIDE the tinted box on purpose. Inside, the block line would wear the selected
+            // lift's verdict colour — the scope confusion AC4 names, in colour instead of words.
+            if (blockOutcome != null) {
+                Spacer(Modifier.height(8.dp))
+                BlockOutcomeLine(blockOutcome)
             }
             // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
             Spacer(Modifier.height(12.dp))

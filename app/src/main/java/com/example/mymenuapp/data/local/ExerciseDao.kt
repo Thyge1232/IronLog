@@ -13,17 +13,25 @@ interface ExerciseDao {
     data class ExerciseWithMeta(
         @androidx.room.Embedded val exercise: Exercise,
         val lastWeight: Double?,
-        val lastReps: Int?
+        val lastReps: Int?,
+        // Epoch millis, samme type som SetInput.createdAt — ingen TypeConverter, fordi
+        // kolonnen ikke er en Instant i skemaet. Default så testfixtures ikke brydes.
+        val lastPerformedAt: Long? = null
     ) {
         @Ignore
         val hasLastPerformance: Boolean = lastWeight != null && lastReps != null
     }
 
+    // Subqueryen vælger bare `weight`/`reps` sammen med MAX(createdAt) under GROUP BY.
+    // Det er SQLites dokumenterede udvidelse: de bare kolonner tages fra netop den række
+    // der bar maksimum. Ikke standard-SQL, men garanteret på den database appen kører —
+    // så hverken "ret" den til en window function eller mistro tallet.
     @Query("""
-        SELECT 
+        SELECT
             e.*,
             latest.weight as lastWeight,
-            latest.reps as lastReps
+            latest.reps as lastReps,
+            latest.maxCreatedAt as lastPerformedAt
         FROM exercises e
         LEFT JOIN (
             SELECT 

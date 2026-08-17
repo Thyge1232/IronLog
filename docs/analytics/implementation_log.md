@@ -464,7 +464,9 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
 ## [2026-08-12] - Implementering: `analytics` (#A10)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
-- **Status:** `IMPLEMENTED` — ejerbeslutning modtaget: fold sammen ved flad nul.
+- **Status:** `SUPERSEDED BY #FGC-01` (2026-08-14) — var `IMPLEMENTED` på ejerbeslutningen "fold
+  sammen ved flad nul". Kortet er siden fjernet helt, så `formGapAllZero` og "Show chart" findes
+  ikke længere i koden. Begrundelsen nedenfor står, fordi den forklarer hvorfor problemet fandtes.
 - **Severity:** Low
 - **Problem:** Form Gap-kortet brugte ~600 px på en linje der lå konstant på 0 % gennem hele vinduet.
 - **Tilvalgt løsning:** Nyt flag `formGapAllZero` i `AnalyticsUiState`, sat i ViewModel'en fra **samme `ys` som grafen plotter**, så den sammenfoldede tilstand og grafen ikke kan blive uenige. Er den sat, viser kortet én linje — "No gap in this window — at or above your 2–8 week baseline" — plus "Show chart", der folder grafen ud. Toggle'en er `rememberSaveable` nøglet på `selectedExerciseId`, så den lukker igen når man skifter løft.
@@ -974,3 +976,390 @@ forklaret nogen steder på skærmen. Kandidat til næste runde.
   0 FATAL.
 - **Evidens:** `docs/analytics/screenshots/analytics-body-4w-01-top-efter.png` (genoptaget)
 - **Resterende risiko:** ingen ny. Regel 17 i praksis — kortet blev rettet da det stod på skærmen.
+
+---
+
+## [2026-08-14 21:40] - Implementering: `analytics` (#PR-09)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr09.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** REGRESSING uden for en volumenblok fyrede appens eneste røde tilstand på ét løfts
+  trend. Ejerbeslutning 2026-08-14: forslag A alene — tonen dæmpes, ordlyden bliver stående.
+- **Tilvalgt løsning:**
+  - `ReadinessAdvisor.kt` REGRESSING-`else`: `ReadinessTone.ERROR` → `WARN`, med en to-linjers
+    kommentar over grenen om hvorfor, og at B og C er fravalgt.
+  - KDoc på `enum class ReadinessTone`: `ERROR` har ingen producent, beholdes fordi skalaen den var
+    reserveret til (dom på tværs af løft) ikke findes endnu — `detectStagnation` er per-øvelse,
+    intet aggregerer (PR-04) — dokumenteret undtagelse på samme fod som `getActualPR`.
+  - Testen `regressing outside a volume block is the only ERROR verdict` omdøbt til
+    `regressing outside a volume block warns rather than alarms` og asserterer `WARN`.
+    `TREND_DOWN` og `detail.contains("Deload recommended")` beholdt — den sidste er nu vagten mod
+    at nogen implementerer B i smug.
+  - Ny test `no branch returns ERROR, whatever the inputs`: alle `StagnationStatus.entries` ×
+    `StagnationTrigger.entries` × `inHighVolumeBlock` × `NOTABLE_GAP_PERCENT ∓ 1f`, så både
+    `fatigueCorroborated` og `fatigueContradicted` rammes.
+- **Fravalgte alternativer:** forslag B (fjern deload-sætningerne) og C (omskriv overskriften) —
+  udtrykkeligt fravalgt af ejeren. Ingen streng er rørt. At slette `ERROR` fra enummet: fravalgt,
+  AC2 kræver det modsatte.
+- **Ikke i handoffen, men nødvendigt:** tre yderligere tests asserterede `ERROR` på samme gren
+  (`a corroborated gap keeps the deload recommendation and quotes the number`, `an unreliable gap
+  neither claims fatigue nor rules it out`, `a strength-driven regression is still a regression`).
+  Handoffen navngav kun én. De tre er rettet til `WARN` og intet andet — se `owner_decisions.md`.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/ReadinessAdvisor.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/ReadinessAdvisorTest.kt`
+  - `docs/baseline.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  3m 28s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 41s`. Kørt én ad gangen.
+  **708 tests, 0 failures, 0 errors, 0 skipped**, talt i `app/build/test-results/testDebugUnitTest/`
+  (47 filer). Baseline 707 på `ux/fase-1` + den ene nye test. Tegnbudgetterne (35/115) er stadig
+  grønne, som forventet når ingen streng er rørt.
+- **Evidens:** ingen. Ingen enhed rørt, intet screenshot taget. Tonen er en farve på skærmen og er
+  **ikke** verificeret visuelt — `WARN` → `SignalRole.WARNING` er læst i `Theme.kt:781-785`, ikke
+  set.
+- **Resterende risiko:** den stående regel er kun halvt indfriet. "REGRESSING — deload recommended"
+  og "Deload recommended." står stadig på skærmen; kun farven er dæmpet. Det er ejerens valg, ikke
+  et overset punkt — se `owner_decisions.md`.
+- **Opfølgning:** REVIEW på et efter-screenshot af Coach's Corner i REGRESSING-tilstand, når nogen
+  alligevel har enheden fremme. Ikke blokerende.
+
+---
+
+## [2026-08-14] - Implementering: `analytics` (#FGC-01)
+
+**Erstatter #A10.** A10 gav det flade Form Gap-kort en sammenfoldet tilstand med "Show chart".
+Ejeren har nu fjernet kortet, så A10's implementering findes ikke mere — se `owner_decisions.md`.
+A10's egen post nedenfor er markeret `SUPERSEDED BY #FGC-01` frem for slettet.
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-formgap-card.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** Form Gap-grafen bruger et fuldt kort på at vise fravær af et problem. Signalets
+  opløsning (én rep ≈ 3 % af e1RM) er lig tærsklen, så de 2,8 % ejeren ser er opløsning, ikke
+  fatigue. Grafen fjernes; beregningen bliver, fordi den forhindrer et forkert deload-råd.
+- **Tilvalgt løsning:** `FatigueCard` (kald + composable, 222 linjer) fjernet fra
+  `AnalyticsScreen.kt`, og `fatigueModelProducer` plus de tre state-felter der kun fandtes for
+  kortet fjernet fra `AnalyticsViewModel.kt`. Flowet bliver stående: `FormGapCalculator.compute`
+  kører uændret, og `_kpiData.update` med `fatiguePercent` og `formGapReliable` står uændret i
+  **begge** grene. Kun `runTransaction`-delen, `maxX` og `comp` er væk.
+- **Søgningen der beviser at felterne var uden andre brugere** (handoffen kræver den skrevet ned):
+
+  ```
+  grep -rn "fatigueModelProducer\|formGapAllZero\|hasFatigueData\|formGapRpeCompliance\|FatigueCard" \
+    --include=*.kt --include=*.xml --include=*.md .
+  ```
+
+  Kørt fra `C:\IronLog\formgap-card` FØR sletningen, over hele træet — ikke kun `app/src/main`, og
+  ikke kun Kotlin. Alle produktions-hits lå i `AnalyticsScreen.kt` (`:468`, `:470`, `:1250`,
+  `:1252`, `:1258`, `:1276`, `:1406`, `:1456`) og `AnalyticsViewModel.kt` (`:126`, `:131`, `:141`,
+  `:291`, `:543`, `:563`, `:564`, `:567`, `:576`, `:577`, `:578`). Nul hits i `app/src/test` —
+  ingen test rørte nogen af de fire. Resten var dokumenter. Efter sletningen giver samme søgning
+  kun to hits, begge kommentarer: `FormGapCalculator.kt:170` (må ikke røres) og `Theme.kt`'s
+  `FatigueThreshold*`-tokens.
+- **Fravalgte alternativer:**
+  - **Slette hele fatigue-flowet.** Fælde 1, og handoffens vigtigste afsnit. Flowet ser ud til kun
+    at fodre grafen; det fodrer også `_kpiData` → `verdictFor`. Uden det falder REGRESSING gennem
+    til `else`, og rådet skifter fra *"Missing peaking, not fatigue — try a heavier single"* til
+    *"Deload recommended"*. Modsat råd.
+  - **Rette `FormGapCalculator.kt:170`'s kommentar om *"the screen's FatigueCard axis"*.**
+    Fravalgt: filen skal være urørt. Kommentaren er nu forældet — se resterende risiko.
+  - **Rydde `FatigueThreshold3/7` ud af `Theme.kt`.** Uden for scope, se `owner_decisions.md`.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6, AC7.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+  - `docs/baseline.md`
+  - `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Fælde 4, kommentaren:** `AnalyticsScreen.kt`'s ReadinessCard sagde *"the same tick cadence as
+  FatigueCard directly above"* og målte W21 *"her, 175 på Form Gap og 218 på Strength"*. Hele
+  kommentarblokken er rettet til at nævne de kort der findes; kun kommentaren, ikke koden.
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  1m 37s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 21s`. Kørt én ad gangen, aldrig to
+  samtidig. **708 tests, 0 failures, 0 errors, 0 skipped**, talt ved at parse `tests`/`failures`/
+  `errors`/`skipped` i de 47 XML-filer i `app/build/test-results/testDebugUnitTest/`, ikke i
+  Gradles output. Uændret fra baseline 708 — ingen test rørte de fjernede felter.
+- **Fælde 3, screenshot-goldens: de ændrede sig IKKE, og det er værd at vide hvorfor.** Handoffen
+  forudsatte at de ville. Der findes syv goldens i `app/src/test/screenshots/`, og ingen af dem
+  renderer analytics-skærmens kortliste: de tre screenshot-tests tegner token-ark, numpad, stepper,
+  backup-alderslinjen og `RelativeStrengthCard` — hver for sig, aldrig `AnalyticsScreen`.
+  Efterprøvet med en reel kørsel frem for ved læsning: `./gradlew verifyRoborazziDebug` →
+  `BUILD SUCCESSFUL in 27s` mod de **uændrede** golden-filer, og `git status` viser nul ændrede
+  `.png`. Ingen golden er fornyet, fordi ingen skulle det. At forny dem blindt ville have
+  overskrevet syv billeder der ikke har noget med kortet at gøre.
+- **Én flaky kørsel, noteret fordi den ligner en regression:** første `verifyRoborazziDebug`
+  fejlede på `relative-strength-card-light` — `actual` var et **helt tomt** plotområde (49.771
+  afvigende pixels, bbox x99-989 y331-752), mens `-dark` og `-one-point` fra samme klasse passede.
+  Et race i Vicos asynkrone model-collection under Robolectric, ikke et indholdsskift; anden
+  kørsel var grøn på alle tre uden nogen kodeændring imellem. `RelativeStrengthCard` er ikke rørt
+  af denne runde.
+- **Evidens:** ingen enhed rørt, intet screenshot taget, ingen adb. Kortet er fjernet i koden og
+  **ikke** set forsvinde på en skærm — det er `[UMÅLT]` indtil nogen tager et efter-billede.
+- **Resterende risiko:**
+  - `FormGapCalculator.kt:170` refererer stadig til *"the screen's FatigueCard axis"*. Bevidst
+    stående: filen skal være urørt. Rettes af den næste runde der har lov at røre filen.
+  - `FatigueThreshold3`/`FatigueThreshold7` i `Theme.kt` har nul brugere i produktionskoden nu.
+  - Ingen unit-test dækker `AnalyticsViewModel`, så at `_kpiData` stadig fodres korrekt er
+    verificeret ved læsning af diffen, ikke af en kørsel. `ReadinessAdvisorTest` beviser at
+    `verdictFor` opfører sig rigtigt PÅ de tal den får, ikke at ViewModel'en giver den dem.
+- **Opfølgning:** REVIEW på et efter-screenshot af Exercise-fanen, så det kan ses at kortlisten
+  lukker sig pænt omkring hullet mellem Relative Strength og Volume.
+
+## [2026-08-14] - Implementering: `analytics` (#PR-03)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr03.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** De tre målte wellness-kanaler gemmes, beregnes og tegnes, men når aldrig dommen.
+  `verdictFor` afgjorde alt om fatigue ud fra Form Gap alene — og efter FGC-01 er Form Gap et
+  internt sikkerhedsnet, ikke appens fatigue-signal.
+- **Tilvalgt løsning:**
+  - Ny ren funktion `domain/WellnessSignal.kt`: `compute(sessions, today) -> WellnessReading`
+    (`elevated`, `reliable`). Seneste 8 sessioner, middel af de BESVAREDE kanaler pr. session,
+    derefter middel over sessionerne, `elevated = mean >= 6.5f`. Tærsklen står som et gæt i
+    KDoc'en, ikke som et fund (D2).
+  - Normaliseringen er GENBRUGT: `ReadinessTrendCalculator.stressOnScale()` og
+    `.sleepDebtOnScale()` er nu `internal`, og `ReadinessTrendCalculator.compute` kalder sine egne.
+    Ingen omregning er skrevet af.
+  - Ledningen: `setupReadinessFlow` regner nu BÅDE grafens trend og wellness ud af det SAMME
+    `getSessionReadiness`-kald og skriver signalet til en privat `_wellness`-StateFlow, som er
+    fjerde ben i `setupInsightsFlow`s combine. Ingen ny forespørgsel.
+  - `verdictFor` har to nye parametre med default (`wellnessElevated`, `wellnessReliable`).
+    `fatigueContradicted` er nu `formGapLow && !wellnessBlocks`; `fatigueCorroborated` er urørt.
+  - Ny gren FØR `inHighVolumeBlock`: `wellnessBlocks && formGapLow` →
+    `"REGRESSING — recovery reported low"` / `"1RM trend $kg over ${weeks}w, Form Gap only $gap.
+    Your own sleep and stress disagree."` Den konstaterer, foreskriver ikke, og bruger ikke
+    `fatiguePhrase`.
+  - Fælde 1: vinduernes uenighed (10/42 dage mod de seneste 8 sessioner) står i `verdictFor`s
+    KDoc, dér hvor sammenligningen sker.
+- **Fravalgte alternativer:** se `owner_decisions.md`, samme dato — fem tekniske valg med
+  begrundelse. Kort: delte funktioner frem for en `internal` konstant, privat StateFlow frem for
+  et felt på `_kpiData`, nye parametre EFTER `trigger` (testens kald er positionelt).
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6, AC7 — alle syv.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/WellnessSignal.kt` (ny)
+  - `app/src/main/java/com/example/mymenuapp/domain/ReadinessTrend.kt`
+  - `app/src/main/java/com/example/mymenuapp/domain/ReadinessAdvisor.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/WellnessSignalTest.kt` (ny)
+  - `app/src/test/java/com/example/mymenuapp/domain/ReadinessAdvisorTest.kt`
+  - `docs/baseline.md`, `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  1m 14s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 16s`. Én ad gangen; daemonernes
+  CPU-tid blev tjekket flad først, så ingen anden build kørte (regel 9). **723 tests, 0 failures,
+  0 errors, 0 skipped**, talt ved at parse XML-attributterne i de 48 filer i
+  `app/build/test-results/testDebugUnitTest/`. Baseline 708 + 15: `WellnessSignalTest` 9,
+  `ReadinessAdvisorTest` 25 → 31.
+- **Ordlyden er MÅLT, ikke skønnet:** headline 34 tegn mod budgettets 35, detail 82 mod 115
+  (længste render: `weeks = 12`, `kg = -8.1kg`). Den nye gren er tilføjet til alle tre
+  budget-tests — headline, detail og spredning — så tallene håndhæves frem for at stå her.
+- **Evidens:** ingen. Telefonen er ikke rørt, ingen adb, intet screenshot. Ændringen er kun synlig
+  i én datatilstand (REGRESSING + lav Form Gap + rapporteret dårlig restitution), som ikke kan
+  fremkaldes på enheden uden at skrive i ejerens data. `[UMÅLT]` på skærmen.
+- **Resterende risiko:**
+  - **Gaten bider næsten aldrig som ViewModel'en kalder den.** DAO'ens WHERE filtrerer allerede
+    sessioner uden svar fra, så andelen er 100 % og D4 betyder i praksis "mindst én besvaret
+    session i perioden". Én dårlig aften i en tom periode kan alene blokere `fatigueContradicted`.
+    Skrevet ud i `owner_decisions.md` — det er ejerens tal, ikke mit at ændre.
+  - Wellness-vinduet følger den valgte PERIODE: på 4 uger kan der være færre end 8 sessioner at
+    tage de seneste 8 af, så dommen kan skifte når periode-chippen skifter. Konsekvens af AC2's
+    krav om at dele sessionerne frem for at hente igen.
+  - Ingen unit-test dækker `AnalyticsViewModel`, så at `_wellness` faktisk når `verdictFor` er
+    verificeret ved læsning af diffen og af at det hele kompilerer, ikke af en kørsel.
+- **Opfølgning:** REVIEW kan ikke lukke dette på et screenshot. Vil ejeren se grenen virke, skal
+  det være på en konstrueret database, ikke på deres egen.
+
+## [2026-08-14] - Implementering: `analytics` (#PR-03, rettelse af gaten)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr03.md` (ejer-rettelse efter posten
+  ovenfor, ikke et nyt ID)
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** Pålidelighedsgaten var inert. `AnalyticsDao.getSessionReadinessInRange` (`:642-644`)
+  filtrerer allerede rækker uden svar fra, så procentandelen `WellnessSignal` ser altid er 100 % —
+  én besvaret session med en dårlig score kunne alene blokere `fatigueContradicted`.
+- **Tilvalgt løsning:** `WellnessSignal.MIN_ANSWERED_SESSIONS = 4` som en ANDEN betingelse oven i
+  procentgaten; `reliable` kræver nu begge. Hele begrundelsen — DAO'ens WHERE, hvorfor procenten
+  alene er inert, og at 4 = 50 % af de 8 trailende så de to falder sammen i dag — står i KDoc'en på
+  konstanten, så procentgaten ikke ser overflødig ud for den næste læser.
+- **Fravalgte alternativer:** at tælle mod alle gennemførte sessioner i vinduet. Kræver en ny
+  forespørgsel, og `getSessionReadinessInRange`s WHERE afgør hvad readiness-grafen plotter.
+- **Fire eksisterende tests skiftede forventning, og minimumskravet blev IKKE sænket for at få dem
+  igennem:** `each channel is read on the same scale the chart plots it`,
+  `the elevated threshold includes its own value`, `an unanswered channel is silence, not a good
+  score` og `all three channels are averaged together within a session` dømte alle på ÉN session og
+  ville nu være upålidelige. De er skrevet om til at bruge en `minimumWindow`-hjælper, der gentager
+  samme svar over fire dage — identiske sessioner, så middelværdien er uændret og testen bliver ved
+  med at handle om SKALAEN frem for om gaten. `the mean is taken across the sessions` fik en
+  eksplicit `reliable`-assertion, så den ikke kan bestå af den forkerte grund.
+- **Acceptkriterier adresseret:** AC1 (pålidelighed), AC5, AC6, AC7.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/WellnessSignal.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/WellnessSignalTest.kt`
+  - `docs/baseline.md`, `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  34s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 2s`. Én ad gangen. **725 tests, 0
+  failures, 0 errors, 0 skipped**, talt i de 48 XML-filer. 723 + 2 nye:
+  `three answered sessions are too few even when they are all there is` og
+  `four answered sessions clear the minimum`. `WellnessSignalTest` 9 → 11.
+- **Evidens:** ingen enhed rørt.
+- **Resterende risiko:** procentgaten kan i dag ikke fejle alene — 4 ER 50 % af 8. De to
+  betingelser er ikke uafhængige før `TRAILING_SESSIONS` ændres. Det er skrevet i KDoc'en frem for
+  skjult, netop så nogen ikke fjerner den ene som død kode.
+- **Opfølgning:** ingen. Ejerens rettelse er implementeret som beskrevet.
+
+## [2026-08-15] - Implementering: `analytics` (#PR-04)
+
+- **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-pr04.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** High
+- **Problem:** Appen dømmer udfaldet pr. øvelse (`detectStagnation`) og planen program-bredt
+  (`PlannedVolumeSummary`), men aldrig udfaldet program-bredt. Løfteren skal bladre gennem hvert
+  løft og integrere dommene i hovedet.
+- **Tilvalgt løsning:** `domain/BlockOutcome.kt` — en ren funktion der tager en liste af
+  `StagnationReading` ind og giver `BlockOutcomeTally` + én linje ud. `AnalyticsViewModel`s
+  `blockOutcomeLine(...)` henter det aktive programs distinkte `exerciseId`'er og kører
+  `detectStagnation` over dem med **skærmens egne to argumenter** (`period.weeks` fra vælgeren,
+  `expectVolumeDrop` fra `_activeBlockType`). `CoachCornerCard` viser resultatet som en selvstændig
+  linje under dommen. Ingen ny definition af stagnation, ingen deload-anbefaling, ingen ny skærm,
+  intet databasefelt.
+
+### Måling 1 — tegnbudgettet (AC3)
+
+Ikke skønnet. `BlockOutcomeLineTest` rendrer linjen i Coach's Corners rigtige bredde — **327dp**
+(393dp skærm − 2×16dp `ScreenPadding` − 2×16dp `IndustrialSectionCard` − 2×1dp ramme), `bodySmall`,
+`w393dp-h873dp-440dpi`, Robolectric i NATIVE-grafiktilstand — og sammenligner højden med en kendt
+enkeltlinje.
+
+| Streng | Tegn | Målt |
+| --- | --- | --- |
+| `Block: 4 of 6 lifts progressing, 1 flat, 1 down` (ejerens form) | 47 | 40px = **1 linje** |
+| `Block: 33 of 99 lifts progressing, 33 flat, 33 down` (formatterens værste) | 51 | 40px = **1 linje** |
+| Første tegnantal der brækker til to linjer | **64** | 40px → 80px |
+
+`BlockOutcome.LINE_BUDGET = 60` er dét tal med tre tegns luft. Budgettet er testhåndhævet som de
+øvrige domme (`BlockOutcomeTest`), men til forskel fra de 35 og 115 er det målt uden en enhed —
+begge dem er målt på captures, og begge blev overskredet usete én gang.
+
+**Kontrasten er også målt** (`ui-measure`, mod de faktiske tokens): `onSurfaceVariant` er
+**10,31:1** i lyst tema (`#374151` på `#FFFFFF`) og **6,86:1** i mørkt (`#9CA3AF` på `#1A1A1A`).
+
+### Måling 2 — prisen ved N × 3 forespørgsler (AC5)
+
+Telefonen er ikke rørt. Målt i to halvdele, begge på realistiske tal:
+
+**Databasehalvdelen** — rigtig SQLite, med de to `@Query`-strenge læst UD AF `AnalyticsDao.kt` og
+skemaet ud af `app/schemas/.../39.json`, så det er de shippede sætninger og de shippede indices der
+kører. Datasæt efter ejerens egen historik (7.799 sæt / 463 sessioner tilbage til 2024; her 9.260
+sæt over 463 sessioner, 20 løft i programmet):
+
+| Vindue | Forespørgsler | Tid | Sætrækker læst |
+| --- | --- | --- | --- |
+| 4 uger | 60 | **7,6 ms** | 752 |
+| 3 måneder | 60 | **9,5 ms** | 2.144 |
+| 1 år | 60 | **18,8 ms** (median af 5) | 7.344 |
+
+Bredde ved 1-årsvinduet: 6 løft 9,2 ms · 10 løft 11,5 ms · 20 løft 19,8 ms · 40 løft 25,5 ms.
+Skaleringen er under lineær, fordi det i vid udstrækning er de samme sider der læses igen.
+
+**Kotlin-halvdelen** — `detectStagnation` × 20 mod en DAO uden omkostning (MockK, 370 rækker pr.
+løft), så kun `toSession1RMPoints` + klassificeringen tælles: **14,6 ms** (median af 5, efter
+JIT-opvarmning). Målingen var en midlertidig test, kørt og slettet igen; tallet står her.
+
+**Sum ≈ 34 ms på det værste vindue, på IO-dispatcheren, ved hvert periodeskift.** Forbeholdene skal
+med: desktop-NVMe er ikke telefonens flash, og hverken Room, JDBC eller coroutine-overhead er med i
+de 19 ms. Selv med en faktor 5-10 på databasehalvdelen lander det under et par hundrede ms uden for
+hovedtråden.
+
+**Konklusion: målt, og ladt stå.** Løkken er sekventiel. `coroutineScope { map { async { … } } }`
+ville hente tiden hjem og er fravalgt — målingen kalder ikke på det, og en anden concurrency-vej
+gennem `detectStagnation` er en pris i sig selv. **Den optimering der ville hjælpe, hvis tallet
+nogensinde bider, er én batch-forespørgsel frem for N × 3** (`getCompletedSetsSince` for en LISTE af
+`exerciseId`, med grupperingen i Kotlin). Den er ikke bygget her: den ville røre præcis den funktion
+`detectStagnation` er omhyggeligt bygget til at holde konsistent med styrkekurven, og hører til i
+sin egen runde.
+
+### Kaldsvejen — beviset for at linjen kan nås
+
+SWP-01 var seks grønne tests over en gren ingen kunne nå. Vejen her, fra skærmen og ned:
+
+1. `AnalyticsScreen.kt:401` `HorizontalPager` → `AnalyticsTab.Exercise` er **entry 0**, altså den
+   fane skærmen åbner på, og `CoachCornerCard` er dens **første** `item`.
+2. `AnalyticsScreen.kt:424` sender `blockOutcome = uiState.blockOutcome` ind.
+3. `AnalyticsScreen.kt:1978` rendrer linjen når den ikke er null. Ingen flag, ingen
+   `BuildConfig`-gate, ingen anden betingelse.
+4. `AnalyticsViewModel.kt:1057` skriver feltet i `loadInsights`, som `setupInsightsFlow`
+   (`:365`, kaldt fra `init`) kører ved hver emission.
+5. `AnalyticsViewModel.kt:1084` `blockOutcomeLine(...)` → `getDaysWithSlotsForProgram(...).first()`
+   → `detectStagnation` pr. løft → `BlockOutcome.line(BlockOutcome.tally(...))`.
+
+**Den ene fælde undervejs, og hvorfor den er lukket:** `_activeProgramId` blev først sat af
+`init`-kollektoren og læst med `.value` inde i `loadInsights`, præcis som `_activeBlockType` gør i
+dag. Det ville have virket i en test og ikke ved koldstart: `setupInsightsFlow` starter FØR den
+kollektor emitterer, så første kørsel havde læst `null` og linjen havde været væk indtil løfteren
+tilfældigvis skiftede en chip. Programmets id er derfor en **INPUT** til `combine`-kæden
+(`:940-946`) og ikke en `.value`-læsning. `_activeBlockType` er urørt.
+
+- **Fravalgte alternativer:**
+  - **At koble `comparePeriods.stagnationLevel` til.** Se den åbne post nedenfor.
+  - **At filtrere på `ProgressionEngine.isMainLift`.** Det prædikat findes for progressionsmekanik —
+    hvem der får back-off-sæt — ikke for hvad der udgør programmet. Et accessory der falder i tre
+    uger er stadig et signal om blokken.
+  - **At lade løft uden grundlag tælle med i nævneren.** De falder ud af BEGGE tal, så nævneren er
+    *"løft der kunne bedømmes"*. Derfor bærer linjen nævneren: "4 af 6" må ikke kunne læses som
+    "4 af programmets 6 løft" når programmet har ni.
+  - **En handlingsanvisning i linjen** ("deload anbefalet", "overvej en pause"). Stående ejerregel
+    2026-08-14: dommen konstaterer, den foreskriver ikke. En optælling adlyder reglen præcist.
+  - **`async` over løftene.** Se måling 2.
+  - **SLOWING som "flat", og et fjerde kategoriord.** Begge i `owner_decisions.md` under samme dato.
+- **Acceptkriterier adresseret:** AC1, AC2, AC3, AC4, AC5, AC6, AC7.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/BlockOutcome.kt` (ny, 80 linjer)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+    (`:16`, `:52`, `:128-134`, `:320-325`, `:400-404`, `:940-946`, `:960-961`, `:1053-1058`,
+    `:1069-1107`)
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+    (`:424`, `:1847-1870`, `:1974-1981`)
+  - `app/src/test/java/com/example/mymenuapp/domain/BlockOutcomeTest.kt` (ny, 8 tests)
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/BlockOutcomeLineTest.kt` (ny, 2 tests)
+  - `docs/baseline.md`, `docs/analytics/owner_decisions.md`, `docs/analytics/implementation_log.md`
+- **Verifikation:** `./gradlew cleanTestDebugUnitTest testDebugUnitTest` → `BUILD SUCCESSFUL in
+  1m 6s`. `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 29s`. Hver for sig, aldrig samtidig.
+  **748 tests, `failures=0 errors=0 skipped=0`**, talt ved at parse `tests`/`failures`/`errors`/
+  `skipped`-attributterne i de 53 XML-filer i `app/build/test-results/testDebugUnitTest/`, ikke fra
+  Gradles output. 738 → 748 er +10 og ingen slettede. Dertil `./gradlew designRules` →
+  `3 rules, no violations` (ikke krævet af AC7; kørt fordi ændringen tilføjer en composable med
+  farve).
+- **Evidens:** **Ingen enhed rørt.** Ingen adb, ingen `installDebug`, aldrig `connectedAndroidTest`.
+  Ingen screenshots hentet eller ændret. De to målinger er derfor lavet uden telefon — det er
+  grunden til at tegnbudgettet er en render-test frem for en capture.
+- **Resterende risiko:**
+  1. **Linjen er aldrig set på en rigtig skærm.** Højde og ombrydning er målt i Robolectric ved
+     font_scale 1,0; ved 1,3 kan de 47 tegn brække til to linjer. `[UMÅLT]` indtil en REVIEW tager
+     et efter-screenshot.
+  2. **Kortet har nu tre bånd** (dom, blok-linje, KPI-række) mod to. Ingen anden komponent er
+     flyttet, men vertikal rytme er en visuel dom, ikke en måling — hører til i REVIEW.
+  3. Prisen skal genmåles hvis programmet vokser væsentligt forbi 20 løft, eller hvis linjen
+     flyttes til en flade der genindlæser oftere end periodeskiftet.
+- **Opfølgning:** REVIEW anmodet — der findes intet efter-screenshot, og AC4's placering er
+  ejer-review-markeret ved specifikation.
+
+## [2026-08-15] - ÅBEN POST: `comparePeriods.stagnationLevel` er stadig ubrugt
+
+**Ikke rørt i denne runde, med vilje — handoffen kræver det udtrykkeligt.** Skrevet her så den kan
+afgøres for sig i stedet for at blive glemt igen.
+
+`AnalyticsRepository.comparePeriods` (`:559-599`) beregner et program-bredt `stagnationLevel`.
+**PR-04 bruger det ikke,** og grunden er ikke smag: dens 1RM-halvdel er
+`peak1RMInRange(..., exerciseId = null)` (`:576-577`) — den højeste e1RM på tværs af ALLE løft.
+Sammenlignet mellem to perioder svarer det til at spørge *"flyttede mit tungeste løft sig"*, så er
+dødløft det tungeste, svarer dødløft for hele programmet. Volumenhalvdelen er ærlig;
+udfaldshalvdelen er det ikke. Feltet har fortsat **nul læsere i produktionskoden** og ti assertions
+bag sig i `AnalyticsRepositoryTest`.
+
+Tre veje, ingen af dem taget her: (1) lade det stå som i dag, (2) slette feltet med sine ti tests,
+(3) rette 1RM-halvdelen til noget program-bredt der ikke er et maks. **Vej 3 ville i praksis være
+PR-04's optælling én gang til, et lag længere nede** — hvilket er argumentet for at vej 1 eller 2 er
+det rigtige svar, og for at det er ejerens valg. Samme mønster som `getActualPR`
+(ejerbeslutning 2026-08-13): en funktion uden kalder, beholdt fordi dens tests bevogter en fejl.

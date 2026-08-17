@@ -27,10 +27,14 @@ class ReadinessAdvisorTest {
         // NONE is the shape of a call that does not care which signal fired: PLATEAU and the
         // no-data states never test one, and the pre-trigger branches must keep behaving as
         // they did. The trigger-aware branches set it explicitly.
-        trigger: StagnationTrigger = StagnationTrigger.NONE
+        trigger: StagnationTrigger = StagnationTrigger.NONE,
+        // The shape of every call before PR-03: no answers logged, so the signal is unreliable
+        // and blocks nothing. The wellness tests set it explicitly.
+        wellnessElevated: Boolean = false,
+        wellnessReliable: Boolean = false
     ) = ReadinessAdvisor.verdictFor(
         stagnation, volumeChange, isHighVolume, inHighVolumeBlock, oneRMChangeKg, weeks,
-        fatiguePercent, fatigueReliable, trigger
+        fatiguePercent, fatigueReliable, trigger, wellnessElevated, wellnessReliable
     )
 
     @Test
@@ -89,12 +93,44 @@ class ReadinessAdvisorTest {
     }
 
     @Test
-    fun `regressing outside a volume block is the only ERROR verdict`() {
+    fun `regressing outside a volume block warns rather than alarms`() {
+        // Owner, 2026-08-14: one lift's regression must not fire the app's only red state. The
+        // wording was deliberately left alone, so the deload assertion below now guards against
+        // anyone quietly removing it as well.
         val result = verdict(StagnationStatus.REGRESSING, inHighVolumeBlock = false, oneRMChangeKg = -7f)
 
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
         assertEquals(ReadinessIcon.TREND_DOWN, result.icon)
         assertTrue(result.detail.contains("Deload recommended"))
+    }
+
+    @Test
+    fun `no branch returns ERROR, whatever the inputs`() {
+        // Pins the rule rather than the one branch: ERROR has no producer at all now (see the
+        // KDoc on ReadinessTone). Asserting it only on the else branch would let a red state
+        // reintroduced anywhere else reach a screenshot before it reached a test.
+        val gaps = listOf(
+            FormGapCalculator.NOTABLE_GAP_PERCENT - 1f,  // fatigueContradicted
+            FormGapCalculator.NOTABLE_GAP_PERCENT + 1f   // fatigueCorroborated
+        )
+        StagnationStatus.entries.forEach { status ->
+            StagnationTrigger.entries.forEach { trigger ->
+                listOf(false, true).forEach { inBlock ->
+                    gaps.forEach { gap ->
+                        val result = verdict(
+                            status,
+                            inHighVolumeBlock = inBlock,
+                            fatiguePercent = gap,
+                            trigger = trigger
+                        )
+                        assertFalse(
+                            "ERROR for $status / $trigger / inBlock=$inBlock / gap=$gap",
+                            result.tone == ReadinessTone.ERROR
+                        )
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -133,7 +169,7 @@ class ReadinessAdvisorTest {
             fatiguePercent = 7.4f
         )
 
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
         assertTrue(result.detail.contains("high fatigue"))
         assertTrue("the claim should carry its evidence", result.detail.contains("7.4%"))
     }
@@ -149,10 +185,109 @@ class ReadinessAdvisorTest {
             fatigueReliable = false
         )
 
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
         assertFalse(result.detail.contains("high fatigue"))
         assertFalse(result.headline.contains("form ok"))
         assertTrue(result.detail.contains("Deload recommended"))
+    }
+
+    // ── the measured channel: sleep, life stress and session RPE (PR-03) ─────────
+    // Form Gap is inferred from e1RM and quantised in ~3% steps; these three are answered by the
+    // lifter. Wellness may only BLOCK the "form intact" exit — it never asserts fatigue itself,
+    // and the two do not even share a window (10/42 days against the last 8 sessions).
+
+    @Test
+    fun `reported recovery blocks the form-intact exit without prescribing a deload`() {
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 1f,
+            wellnessElevated = true,
+            wellnessReliable = true
+        )
+
+        assertEquals(ReadinessTone.WARN, result.tone)
+        assertFalse("the gap is low — nothing here may claim fatigue", result.detail.contains("high fatigue"))
+        assertFalse("must not tell a poorly recovered lifter to go heavier", result.detail.contains("heavier single"))
+        // The whole point of the branch: it states the disagreement instead of falling through
+        // to the deload wording (owner, 2026-08-14).
+        assertFalse(result.detail.contains("Deload recommended"))
+        assertTrue(result.headline.contains("recovery reported low"))
+        assertTrue(result.detail.contains("sleep and stress"))
+    }
+
+    @Test
+    fun `both channels low still exits on form intact`() {
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 1f,
+            wellnessElevated = false,
+            wellnessReliable = true
+        )
+
+        assertTrue(result.headline.contains("form ok"))
+        assertTrue(result.detail.contains("heavier single"))
+    }
+
+    @Test
+    fun `both channels agreeing on fatigue keeps the corroborated wording`() {
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 7.4f,
+            wellnessElevated = true,
+            wellnessReliable = true
+        )
+
+        assertTrue(result.detail.contains("high fatigue"))
+        assertTrue(result.detail.contains("Deload recommended"))
+        assertFalse(result.headline.contains("recovery reported low"))
+    }
+
+    @Test
+    fun `an unreliable wellness signal blocks nothing`() {
+        // Fewer than half the recent sessions were answered. Absence of evidence is not evidence
+        // of poor recovery either, so the Form Gap keeps its say.
+        val result = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 1f,
+            wellnessElevated = true,
+            wellnessReliable = false
+        )
+
+        assertTrue(result.headline.contains("form ok"))
+        assertTrue(result.detail.contains("heavier single"))
+    }
+
+    @Test
+    fun `a lifter who logs no wellness at all sees the pre-PR-03 verdict`() {
+        val withoutSignal = verdict(StagnationStatus.REGRESSING, oneRMChangeKg = -8.1f, fatiguePercent = 1f)
+        val explicitlyEmpty = verdict(
+            StagnationStatus.REGRESSING,
+            oneRMChangeKg = -8.1f,
+            fatiguePercent = 1f,
+            wellnessElevated = false,
+            wellnessReliable = false
+        )
+
+        assertEquals(explicitlyEmpty, withoutSignal)
+        assertTrue(withoutSignal.headline.contains("form ok"))
+    }
+
+    @Test
+    fun `wellness cannot reach the verdict outside a regression`() {
+        // It blocks one exit; it does not become a fourth classification. PLATEAU and SLOWING
+        // read the same with the signal on as with it off.
+        listOf(StagnationStatus.PROGRESSING, StagnationStatus.PLATEAU, StagnationStatus.SLOWING)
+            .forEach { status ->
+                assertEquals(
+                    "$status changed when wellness was raised",
+                    verdict(status, fatiguePercent = 1f),
+                    verdict(status, fatiguePercent = 1f, wellnessElevated = true, wellnessReliable = true)
+                )
+            }
     }
 
     @Test
@@ -235,7 +370,7 @@ class ReadinessAdvisorTest {
         )
 
         assertTrue(result.headline.startsWith("REGRESSING"))
-        assertEquals(ReadinessTone.ERROR, result.tone)
+        assertEquals(ReadinessTone.WARN, result.tone)
     }
 
     @Test
@@ -297,6 +432,10 @@ class ReadinessAdvisorTest {
             verdict(StagnationStatus.SLOWING, trigger = StagnationTrigger.VOLUME),
             verdict(StagnationStatus.REGRESSING, trigger = StagnationTrigger.VOLUME),
             verdict(StagnationStatus.REGRESSING, fatiguePercent = 1f),
+            verdict(
+                StagnationStatus.REGRESSING, fatiguePercent = 1f,
+                wellnessElevated = true, wellnessReliable = true
+            ),
             verdict(StagnationStatus.REGRESSING, inHighVolumeBlock = true),
             verdict(StagnationStatus.REGRESSING, fatiguePercent = 8f),
             verdict(StagnationStatus.NO_DATA)
@@ -331,6 +470,10 @@ class ReadinessAdvisorTest {
             verdict(StagnationStatus.SLOWING, trigger = StagnationTrigger.VOLUME),
             verdict(StagnationStatus.REGRESSING, trigger = StagnationTrigger.VOLUME),
             verdict(StagnationStatus.REGRESSING, fatiguePercent = 1f),
+            verdict(
+                StagnationStatus.REGRESSING, fatiguePercent = 1f,
+                wellnessElevated = true, wellnessReliable = true
+            ),
             verdict(StagnationStatus.REGRESSING, inHighVolumeBlock = true),
             verdict(StagnationStatus.REGRESSING),
             verdict(StagnationStatus.NO_DATA)
@@ -355,6 +498,10 @@ class ReadinessAdvisorTest {
             verdict(StagnationStatus.SLOWING, trigger = StagnationTrigger.VOLUME),
             verdict(StagnationStatus.REGRESSING, trigger = StagnationTrigger.VOLUME),
             verdict(StagnationStatus.REGRESSING, fatiguePercent = 1f),
+            verdict(
+                StagnationStatus.REGRESSING, fatiguePercent = 1f,
+                wellnessElevated = true, wellnessReliable = true
+            ),
             verdict(StagnationStatus.REGRESSING, inHighVolumeBlock = true)
         ).map { it.detail.length }
 

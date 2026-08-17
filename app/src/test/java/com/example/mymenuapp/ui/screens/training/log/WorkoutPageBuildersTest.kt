@@ -46,7 +46,7 @@ class WorkoutPageBuildersTest {
     fun `a whole-number target loses its decimal point`() {
         // Via the shared formatters, so the target line and the set rows cannot print the same
         // weight two different ways.
-        val display = buildTargetDisplay(100.0, 5, 8.5f, null, null)
+        val display = buildTargetDisplay(100.0, 5, 8.5f, strategy = null, periodization = null)
 
         assertEquals("→ 100×5 @8.5", display)
     }
@@ -60,7 +60,7 @@ class WorkoutPageBuildersTest {
             backoffSetCount = 2, smallestIncrementKg = 2.5f
         )
 
-        val display = buildTargetDisplay(0.0, 5, 8f, strategy, null)
+        val display = buildTargetDisplay(0.0, 5, 8f, strategy = strategy, periodization = null)
 
         assertEquals("Plan: 6 reps @ 8 + 2×85%×6", display)
     }
@@ -73,7 +73,7 @@ class WorkoutPageBuildersTest {
         )
 
         // Weight known, reps not: progression stores all three or none, so this is a corrupt row.
-        val display = buildTargetDisplay(100.0, null, 8f, strategy, null)
+        val display = buildTargetDisplay(100.0, null, 8f, strategy = strategy, periodization = null)
 
         assertEquals("Plan: 6 reps @ 8", display)
     }
@@ -86,13 +86,19 @@ class WorkoutPageBuildersTest {
             backoffSetCount = 0, smallestIncrementKg = 2.5f
         )
 
-        assertTrue(buildTargetDisplay(80.0, 5, 6f, null, deload)!!.startsWith("Deload "))
-        assertTrue(buildTargetDisplay(null, null, null, strategy, deload)!!.startsWith("Deload "))
+        assertTrue(
+            buildTargetDisplay(80.0, 5, 6f, strategy = null, periodization = deload)!!
+                .startsWith("Deload ")
+        )
+        assertTrue(
+            buildTargetDisplay(null, null, null, strategy = strategy, periodization = deload)!!
+                .startsWith("Deload ")
+        )
     }
 
     @Test
     fun `no target and no strategy produces null rather than an empty line`() {
-        assertNull(buildTargetDisplay(null, null, null, null, null))
+        assertNull(buildTargetDisplay(null, null, null, strategy = null, periodization = null))
     }
 
     @Test
@@ -104,10 +110,77 @@ class WorkoutPageBuildersTest {
             backoffSetCount = 3, smallestIncrementKg = 2.5f
         )
 
-        val display = buildTargetDisplay(null, null, null, strategy, null)!!
+        val display = buildTargetDisplay(null, null, null, strategy = strategy, periodization = null)!!
 
         assertTrue("no comma may appear in '$display'", ',' !in display)
         assertEquals("Plan: 8 reps @ 7.5 + 3×90%×8", display)
+    }
+
+    // ── the anchor on the plan line ─────────────────────────────────────────
+    //
+    // targetWeight is what ProgressionEngine judges the session against and it had no pixel
+    // anywhere on the screen. A session lifted below it scores underPrescribed and HOLDs on a
+    // number the lifter never saw, which reads as the app raising the weight after a miss.
+
+    private val rpeAuto = ProgressionStrategy.RpeAuto(
+        targetReps = 8, targetRpe = 8f, backoffPercentage = 0.85f,
+        backoffSetCount = 0, smallestIncrementKg = 2.5f
+    )
+
+    @Test
+    fun `the plan line carries the weight the session will be judged against`() {
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = 107.5, strategy = rpeAuto, periodization = null
+        )
+
+        // The same weight×reps @rpe triple the stored-target branch uses, so one screen does not
+        // print a prescription two ways.
+        assertEquals("Plan: 107.5×8 @8", display)
+    }
+
+    @Test
+    fun `an unknown anchor leaves the plan line exactly as it was`() {
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = null, strategy = rpeAuto, periodization = null
+        )
+
+        assertEquals("Plan: 8 reps @ 8", display)
+    }
+
+    @Test
+    fun `a zero anchor is unknown rather than a prescription of zero`() {
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = 0.0, strategy = rpeAuto, periodization = null
+        )
+
+        assertEquals("Plan: 8 reps @ 8", display)
+    }
+
+    @Test
+    fun `the anchor does not leak into the stored-target branch`() {
+        // On a session that has been finished the line shows what comes NEXT; this session's own
+        // anchor has already done its work and would only be a second number.
+        val display = buildTargetDisplay(
+            nextWeight = 102.5, nextReps = 5, nextRpe = 8f,
+            prescribedWeight = 107.5, strategy = rpeAuto, periodization = null
+        )
+
+        assertEquals("→ 102.5×5 @8", display)
+    }
+
+    @Test
+    fun `the anchor survives a deload prefix and keeps the back-off suffix`() {
+        val strategy = rpeAuto.copy(backoffSetCount = 3, backoffPercentage = 0.9f)
+
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = 107.5, strategy = strategy, periodization = periodization(BlockType.DELOAD, 1)
+        )
+
+        assertEquals("Deload Plan: 107.5×8 @8 + 3×90%×8", display)
     }
 
     // ── adjustStrategyForBlock ──────────────────────────────────────────────

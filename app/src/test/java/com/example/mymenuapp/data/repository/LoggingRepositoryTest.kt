@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.PlannedExerciseWithSets
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -15,6 +16,7 @@ import androidx.room.withTransaction
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -189,6 +191,69 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns newWorkoutId
     }
 
+    // The copy nulls nextSessionTarget* but carried targetWeight over untouched, so a copied
+    // session was judged against the SOURCE's prescription while its sets showed the source's
+    // progression. Same two-numbers-for-one-thing divergence the import had, one function along.
+
+    private suspend fun copiedExercise(
+        exercise: PlannedExercise,
+        sets: List<SetInput>
+    ): PlannedExerciseWithSets {
+        stubHappyPathCopy(exercise, sets)
+        val captured = slot<List<PlannedExerciseWithSets>>()
+        coEvery { workoutDao.copyWorkoutTransaction(any(), any(), capture(captured)) } just Runs
+
+        repository.copyFullWorkout(sourceDate, targetDate)
+
+        return captured.captured.single()
+    }
+
+    @Test
+    fun `a copied session's anchor is the weight its sets were prefilled with`() = runTest {
+        val strategyJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
+        )
+        val copied = copiedExercise(
+            // 130 is a stale anchor from the source session; the copy must not inherit it.
+            plannedExercise(
+                nextSessionTargetWeight = 105.0, nextSessionTargetReps = 6,
+                nextSessionTargetRpe = 7.5f, progressionStrategyJson = strategyJson
+            ).copy(targetWeight = 130.0),
+            listOf(manualSet(setNumber = 1, weight = 100.0, reps = 5, rpe = 9f))
+        )
+
+        assertEquals(105.0, copied.sets.first().weight, 0.001)
+        assertEquals(105.0, copied.exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `without a strategy the sets are copied verbatim and the anchor follows them`() = runTest {
+        // This branch never touches baseWeight — it repeats what was lifted. Deriving the anchor
+        // from baseWeight instead of from the sets would put 105 against sets showing 110.
+        val copied = copiedExercise(
+            plannedExercise(nextSessionTargetWeight = 105.0, progressionStrategyJson = null)
+                .copy(targetWeight = 130.0),
+            listOf(manualSet(setNumber = 1, weight = 110.0, reps = 5, rpe = 8f))
+        )
+
+        assertEquals(110.0, copied.sets.first().weight, 0.001)
+        assertEquals(110.0, copied.exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `a copy of a session that was never performed carries no prescription at all`() = runTest {
+        // Nothing logged and no next target leaves the sets at 0.0. Writing that through as a real
+        // anchor would make underPrescribed true for every weight the lifter enters.
+        val copied = copiedExercise(
+            plannedExercise(nextSessionTargetWeight = null, progressionStrategyJson = null)
+                .copy(targetWeight = 130.0),
+            emptyList()
+        )
+
+        assertNull(copied.exercise.targetWeight)
+    }
+
     @Test
     fun `copying from a date with no source workout throws`() = runTest {
         coEvery { workoutDao.getWorkoutByDate(sourceDate) } returns null
@@ -296,5 +361,204 @@ class LoggingRepositoryTest {
         val preparedSets = captured.captured.single().sets
         assertEquals(3, preparedSets.size) // no manual sets to copy -> blank-slate default of 3
         assertEquals(8, preparedSets[0].reps)
+    }
+
+    // ── Import: the anchor and the prefilled sets must be the same number ──────────
+    //
+    // targetWeight is what ProgressionEngine judges the session against, and it is never
+    // rendered; the sets are what the lifter sees. When the two disagree, a session lifted
+    // at the displayed weight scores underPrescribed and HOLDs at a number nobody chose —
+    // which reads on screen as the app raising the weight after a failed session.
+
+    private val importDate = LocalDate.of(2026, 3, 2)
+    private val templateDayId = 7L
+
+    private fun templateSlot(cellWeight: Double?) = ExerciseSlot(
+        id = 500L,
+        workoutDayId = templateDayId,
+        exerciseId = 100L, // matches plannedExercise()'s exerciseId, so history resolves
+        orderIndex = 0,
+        targetSets = 1,
+        targetReps = 8,
+        targetWeight = cellWeight,
+        targetRpe = 8.0f
+    )
+
+    private suspend fun importSession(
+        cellWeight: Double?,
+        lastExercise: PlannedExercise? = null,
+        lastSets: List<SetInput> = emptyList()
+    ): Pair<PlannedExercise, List<SetInput>> {
+        coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
+            ProgramDao.WorkoutDayWithSlots(
+                day(templateDayId, 0), listOf(templateSlot(cellWeight))
+            )
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
+            lastExercise?.let { completedWorkout(templateDayId) }
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOfNotNull(lastExercise)
+        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns lastSets
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
+
+        val insertedExercise = slot<PlannedExercise>()
+        coEvery { workoutDao.insertExercise(capture(insertedExercise)) } returns 2000L
+        val insertedSets = slot<List<SetInput>>()
+        coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(3000L)
+
+        repository.createSessionFromTemplate(templateDayId, importDate)
+
+        return insertedExercise.captured to insertedSets.captured
+    }
+
+    @Test
+    fun `the Kg cell outranks the carried-forward target`() = runTest {
+        // The lifter went into the builder and said 105 for next time. Progression had decided
+        // 107.5. Typing a number in the cell has to mean that number, or the cell means nothing
+        // for any exercise that has ever been trained.
+        val (exercise, sets) = importSession(
+            cellWeight = 105.0,
+            lastExercise = plannedExercise(nextSessionTargetWeight = 107.5)
+        )
+
+        assertEquals(105.0, sets.first().weight, 0.001)
+        assertEquals(105.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `an empty cell lets the carried-forward target through`() = runTest {
+        // Overriding is opt-in: a blank cell is not an instruction to lift nothing, so
+        // progression keeps running on its own for every slot the lifter has not touched.
+        val (exercise, sets) = importSession(
+            cellWeight = null,
+            lastExercise = plannedExercise(nextSessionTargetWeight = 110.0)
+        )
+
+        assertEquals(110.0, sets.first().weight, 0.001)
+        assertEquals(110.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `the anchor is the last top set when neither cell nor progression says anything`() = runTest {
+        val (exercise, sets) = importSession(
+            cellWeight = null,
+            lastExercise = plannedExercise(nextSessionTargetWeight = null),
+            lastSets = listOf(manualSet(setNumber = 1, weight = 100.0, reps = 8, rpe = 8.0f))
+        )
+
+        assertEquals(100.0, sets.first().weight, 0.001)
+        assertEquals(100.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `the cell is the anchor for an exercise with no history`() = runTest {
+        val (exercise, sets) = importSession(cellWeight = 105.0)
+
+        assertEquals(105.0, sets.first().weight, 0.001)
+        assertEquals(105.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `no weight anywhere leaves the anchor unknown rather than a prescription of zero`() = runTest {
+        val (exercise, sets) = importSession(cellWeight = null)
+
+        assertEquals(0.0, sets.first().weight, 0.001)
+        // 0.0 would be read as a real prescription by evaluateSession's underPrescribed guard.
+        assertNull(exercise.targetWeight)
+    }
+
+    // ── Importing onto a date that already has a session ────────────────────────
+    //
+    // The only destructive path in the import: it hard-deletes the existing session's exercises
+    // (set_inputs follow by CASCADE) and then the session row. Nothing in the data layer looks at
+    // isCompleted, so it will erase real logged training on request. That was untested in both
+    // directions — including the one where nothing may be deleted.
+
+    private fun sessionOn(id: Long, completed: Boolean) = PlannedWorkout(
+        id = id,
+        scheduledDate = importDate,
+        programId = 1L,
+        dayId = templateDayId,
+        dayType = "Day 0",
+        isCompleted = completed
+    )
+
+    private fun stubImportOnto(existing: PlannedWorkout?, cellWeight: Double? = 100.0) {
+        coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
+            ProgramDao.WorkoutDayWithSlots(day(templateDayId, 0), listOf(templateSlot(cellWeight)))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns null
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns existing
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
+        coEvery { workoutDao.insertExercise(any()) } returns 2000L
+        coEvery { workoutDao.insertSets(any()) } returns listOf(3000L)
+        coEvery { workoutDao.deleteExercisesByWorkoutId(any()) } just Runs
+        coEvery { workoutDao.deleteWorkoutById(any()) } just Runs
+    }
+
+    @Test
+    fun `importing onto an occupied date reports a conflict and destroys nothing`() = runTest {
+        stubImportOnto(sessionOn(id = 42L, completed = false))
+
+        val result = repository.createSessionFromTemplate(templateDayId, importDate)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Conflict(42L), result)
+        coVerify(exactly = 0) { workoutDao.deleteExercisesByWorkoutId(any()) }
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
+        coVerify(exactly = 0) { workoutDao.insertPlannedWorkout(any()) }
+    }
+
+    @Test
+    fun `forceOverwrite removes the existing session before writing the new one`() = runTest {
+        stubImportOnto(sessionOn(id = 42L, completed = false))
+
+        val result =
+            repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Success(1000L), result)
+        // Order matters: inserting first would put the new session on a date that still holds the
+        // old one, and getWorkoutByDate returns a single row.
+        coVerifyOrder {
+            workoutDao.deleteExercisesByWorkoutId(42L)
+            workoutDao.deleteWorkoutById(42L)
+            workoutDao.insertPlannedWorkout(any())
+        }
+    }
+
+    @Test
+    fun `forceOverwrite erases a COMPLETED session and seeds the replacement from it`() = runTest {
+        // Two things pinned deliberately, neither endorsed.
+        //
+        // The session is completed and is deleted anyway: nothing in the data layer looks at
+        // isCompleted, and the lifter's only protection is the REPLACE dialog in
+        // WorkoutCalendarScreen — which says "will delete all logged sets" whether the session
+        // holds months of training or nothing at all.
+        //
+        // And a completed session on this day IS what getLastCompletedWorkoutByDayId returns, so
+        // the replacement's prescription is carried forward from the very rows this call erases.
+        // Redoing a session therefore starts from the progressed weight, not from the one it was
+        // performed at. Stubbing those two consistently is the whole point: an earlier version of
+        // this test had the workout completed while the lookup returned null, which no SQL can
+        // produce, so it passed without reaching any of this.
+        val completed = sessionOn(id = 42L, completed = true)
+        stubImportOnto(completed, cellWeight = null)
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns completed
+        coEvery { workoutDao.getExercisesForWorkoutDirect(42L) } returns
+            listOf(plannedExercise(nextSessionTargetWeight = 120.0))
+        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns emptyList()
+        val inserted = slot<PlannedExercise>()
+        coEvery { workoutDao.insertExercise(capture(inserted)) } returns 2000L
+
+        repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
+
+        coVerify(exactly = 1) { workoutDao.deleteWorkoutById(42L) }
+        assertEquals(120.0, inserted.captured.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `an empty date needs no deletion at all`() = runTest {
+        stubImportOnto(existing = null)
+
+        repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
+
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
     }
 }

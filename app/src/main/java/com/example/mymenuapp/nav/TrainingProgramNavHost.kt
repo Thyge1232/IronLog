@@ -138,10 +138,7 @@ fun TrainingProgramNavHost(
 
         composable<Screen.ExerciseLibrary> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ExerciseLibrary>()
-            val isSwapMode = navController.previousBackStackEntry
-                ?.savedStateHandle
-                ?.contains("swapping_planned_id") == true
-            val isBatchAddMode = route.isSelectionMode && !isSwapMode
+            val isBatchAddMode = route.isSelectionMode
             var savedExerciseName by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
                 backStackEntry.savedStateHandle
@@ -154,15 +151,10 @@ fun TrainingProgramNavHost(
                     }
             }
             ExerciseLibraryScreen(
-                isSwapMode = isSwapMode,
                 isBatchAddMode = isBatchAddMode,
                 savedExerciseName = savedExerciseName,
                 onConsumeSavedExercise = { savedExerciseName = null },
-                onBack = {
-                    navController.previousBackStackEntry?.savedStateHandle?.remove<Long>("swapping_planned_id")
-                    navController.previousBackStackEntry?.savedStateHandle?.remove<String>("swapping_date")
-                    navController.popBackStack()
-                },
+                onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {
                         navController.navigate(Screen.EditExercise(exerciseId = exerciseId))

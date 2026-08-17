@@ -4,6 +4,16 @@ import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import java.util.Locale
 
+/**
+ * ERROR has no producer. The REGRESSING `else` branch below was the only one, and the owner
+ * dropped it to WARN on 2026-08-14: one lift's regression must not fire the app's only red state.
+ *
+ * **It is kept anyway**, against this repo's habit of deleting dead code with the thing it
+ * belonged to, because the scale it was reserved for does not exist yet — a verdict across lifts.
+ * `detectStagnation` is per-exercise and nothing aggregates (open finding PR-04). Documented
+ * exception on the same footing as [com.example.mymenuapp.data.repository.AnalyticsRepository]'s
+ * `getActualPR`; if you are here to remove an unused constant, that is the reason not to.
+ */
 enum class ReadinessTone { ERROR, WARN, GOOD, NEUTRAL }
 enum class ReadinessIcon { TREND_UP, TREND_DOWN, TREND_FLAT, SPEED }
 
@@ -39,6 +49,15 @@ object ReadinessAdvisor {
      * @param trigger which signal reached [stagnation]. The classification uses `||`, so volume
      *   alone can land on REGRESSING while the trend climbs; naming the signal keeps the headline
      *   from asserting a strength verdict the kilos beside it deny.
+     * @param wellnessElevated the lifter's own sleep / stress / session-RPE answers, averaged by
+     *   [WellnessSignal]. Measured where the Form Gap is inferred, so it may only BLOCK the
+     *   "form intact" exit — it never corroborates fatigue in its place.
+     * @param wellnessReliable false when too few recent sessions were answered. Withheld, not
+     *   denied, exactly as [fatigueReliable].
+     *
+     * **The two channels do not share a window.** The Form Gap is 10 acute days against 42
+     * chronic ones; wellness is the last 8 sessions. They can therefore disagree on the window
+     * alone, with nothing wrong in either — which is the case the branch below exists for.
      *
      * Headlines are budgeted at **35 characters**. The status strip is a single line with
      * ellipsis, and 35 was measured on a real capture — "REGRESSING — peak down, form intact"
@@ -62,15 +81,21 @@ object ReadinessAdvisor {
         weeks: Int,
         fatiguePercent: Float = 0f,
         fatigueReliable: Boolean = true,
-        trigger: StagnationTrigger = StagnationTrigger.NONE
+        trigger: StagnationTrigger = StagnationTrigger.NONE,
+        wellnessElevated: Boolean = false,
+        wellnessReliable: Boolean = false
     ): ReadinessVerdict {
         // Corroborated only when the gap is both trustworthy and actually elevated — at least
         // one rep below form. An unreliable gap leaves the fatigue claim unmade rather than
         // denied, which is why this is not simply `fatiguePercent <= NOTABLE`.
         val fatigueCorroborated =
             fatigueReliable && fatiguePercent >= FormGapCalculator.NOTABLE_GAP_PERCENT
-        val fatigueContradicted =
+        val formGapLow =
             fatigueReliable && fatiguePercent < FormGapCalculator.NOTABLE_GAP_PERCENT
+        val wellnessBlocks = wellnessReliable && wellnessElevated
+        // A low gap stops meaning "you are fine" the moment the lifter's own answers say
+        // otherwise. Blocked, not inverted: wellness never makes the fatigue claim itself.
+        val fatigueContradicted = formGapLow && !wellnessBlocks
         val kg = String.format(Locale.US, "%+.1f", oneRMChangeKg) + "kg"
         val vol = String.format(Locale.US, "%+.0f", volumeChange) + "%"
         val gap = String.format(Locale.US, "%.1f", fatiguePercent) + "%"
@@ -152,6 +177,16 @@ object ReadinessAdvisor {
                     "REGRESSING — trend down, form ok",
                     "1RM trend $kg over ${weeks}w, Form Gap only ${gap}. Missing peaking, not fatigue — try a heavier single."
                 )
+                // Reached only when the branch above was blocked: the gap is low but the lifter
+                // has been reporting poor recovery. It STATES the disagreement instead of
+                // falling through to the deload wording below — blocking the "form intact" exit
+                // must not make the app prescribe deloads more often (owner, 2026-08-14).
+                // No `fatiguePhrase`: this branch fires precisely when the gap is low.
+                wellnessBlocks && formGapLow -> ReadinessVerdict(
+                    ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
+                    "REGRESSING — recovery reported low",
+                    "1RM trend $kg over ${weeks}w, Form Gap only $gap. Your own sleep and stress disagree."
+                )
                 inHighVolumeBlock -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.SPEED,
                     // Was 41 characters and truncated on device, unseen — see the budget note
@@ -159,8 +194,10 @@ object ReadinessAdvisor {
                     "REGRESSING — transient dip",
                     "1RM trend $kg over ${weeks}w${fatiguePhrase}. Transient dip — a deload should restore it."
                 )
+                // WARN, not ERROR: one lift's trend must not fire the app's only red state
+                // (owner, 2026-08-14). The deload wording stays — proposals B and C were rejected.
                 else -> ReadinessVerdict(
-                    ReadinessTone.ERROR, ReadinessIcon.TREND_DOWN,
+                    ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
                     "REGRESSING — deload recommended",
                     "1RM trend $kg over ${weeks}w${fatiguePhrase}. Deload recommended."
                 )

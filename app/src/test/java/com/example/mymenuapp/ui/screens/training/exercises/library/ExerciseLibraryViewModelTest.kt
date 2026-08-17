@@ -100,15 +100,9 @@ class ExerciseLibraryViewModelTest {
         assertEquals(setOf(2L), viewModel.selectedIds.value)
     }
 
-    @Test
-    fun `swap mode always replaces the selection with a single id`() {
-        viewModel.toggleExerciseSelection(1L)
-        viewModel.toggleExerciseSelection(2L)
-
-        viewModel.toggleExerciseSelection(3L, isSwapMode = true)
-
-        assertEquals(setOf(3L), viewModel.selectedIds.value)
-    }
+    // `swap mode always replaces the selection with a single id` stod her og er slettet med
+    // SWP-01: den bevogtede `toggleExerciseSelection(id, isSwapMode = true)`, en gren kun
+    // bibliotekets swap-mode kunne nå — og den mode kunne aldrig blive sand.
 
     @Test
     fun `requesting delete sets the confirm id, cancel clears it without touching the repository`() {

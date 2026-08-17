@@ -269,6 +269,13 @@ class LoggingRepository @Inject constructor(
                             exercise = ex.copy(
                                 id = 0L,
                                 workoutId = targetWorkoutId,
+                                // Same rule as the import: the anchor is the weight the sets were
+                                // prefilled with. Carrying the source's targetWeight over — while
+                                // its progression fed the sets — judged the copy against a number
+                                // that belonged to another session and appeared nowhere on screen.
+                                // Read off preparedSets rather than baseWeight: the no-strategy
+                                // branch copies the logged sets verbatim and never applies it.
+                                targetWeight = preparedSets.firstOrNull()?.weight?.takeIf { it > 0.0 },
                                 nextSessionTargetWeight = null,
                                 nextSessionTargetReps = null,
                                 nextSessionTargetRpe = null,
@@ -391,21 +398,6 @@ class LoggingRepository @Inject constructor(
                 }
 
                 slots.forEachIndexed { slotIdx, slot ->
-                    val peId = workoutDao.insertExercise(
-                        PlannedExercise(
-                            workoutId = workoutId,
-                            exerciseId = slot.exerciseId,
-                            order = slot.orderIndex,
-                            targetSets = slot.targetSets,
-                            targetReps = slot.targetReps,
-                            targetRpe = slot.targetRpe,
-                            targetWeight = slot.targetWeight,
-                            notes = slot.notes ?: "",
-                            progressionStrategyJson = slot.progressionStrategyJson,
-                            progressionPreset = slot.progressionPreset
-                        )
-                    )
-
                     val matchedLastExercise = slotMatchedExercises[slotIdx]
                     val historySets = matchedLastExercise?.let {
                         workoutDao.getSetsForExerciseDirect(it.id)
@@ -431,10 +423,35 @@ class LoggingRepository @Inject constructor(
                     }
 
                     val topHistorySet = historySets.firstOrNull()
-                    val baseWeight = progressionWeight?.takeIf { it > 0.0 }
+                    // The Kg cell is the lifter's instruction and outranks the carried-forward
+                    // target: typing 105 in the builder must mean 105, not "105 unless the app
+                    // already decided otherwise". Auto-sync rewrites the cell at every finish, so
+                    // a cell that differs from the last computed target is one the lifter edited.
+                    // Gating this on the auto-sync toggle was rejected — a hidden switch deciding
+                    // which number governs is the bug this whole change exists to remove.
+                    val baseWeight = slot.targetWeight?.takeIf { it > 0.0 }
+                        ?: progressionWeight
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }
-                        ?: slot.targetWeight
                         ?: 0.0
+
+                    // The anchor is what the sets were prefilled with, never the Kg cell directly:
+                    // judging a session against a number the screen never shows made a HOLD read as
+                    // the app raising the weight. The cell still seeds a history-less exercise, via
+                    // baseWeight's own fallback. 0.0 stays null — "unknown" blocks nothing.
+                    val peId = workoutDao.insertExercise(
+                        PlannedExercise(
+                            workoutId = workoutId,
+                            exerciseId = slot.exerciseId,
+                            order = slot.orderIndex,
+                            targetSets = slot.targetSets,
+                            targetReps = slot.targetReps,
+                            targetRpe = slot.targetRpe,
+                            targetWeight = baseWeight.takeIf { it > 0.0 },
+                            notes = slot.notes ?: "",
+                            progressionStrategyJson = slot.progressionStrategyJson,
+                            progressionPreset = slot.progressionPreset
+                        )
+                    )
 
                     val progressionReps = slot.targetReps
                     val progressionRpe = slot.targetRpe

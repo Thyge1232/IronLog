@@ -13,6 +13,7 @@ import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
@@ -29,6 +30,8 @@ import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
+import com.example.mymenuapp.domain.WellnessReading
+import com.example.mymenuapp.domain.WellnessSignal
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.domain.ReadinessVerdict
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -122,32 +126,19 @@ data class AnalyticsUiState(
         detail = "Not enough data yet — keep logging ~2 weeks on this lift."
     ),
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
+    /**
+     * PR-04. One statement about the whole block, or null — no active program, or no lift with a
+     * baseline, means no line at all. [readinessVerdict] beside it is about the SELECTED lift;
+     * the "Block:" prefix is what keeps the two from reading as one claim.
+     */
+    val blockOutcome: String? = null,
     val errorMessage: String? = null,
-    val hasFatigueData: Boolean = false,
     val historicalPR: Double? = null,
     // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
     // historicalPR it gives the screen "x kg from PR" without a second query.
     val latestOneRM: Float? = null,
-    val formGapRpeCompliance: Int? = null,
-    /**
-     * A10: true when the plotted form gap is zero at every point in the window.
-     *
-     * The gap is clamped at zero by `FormGapCalculator` — a session at or above baseline scores
-     * zero, never a negative — so an all-zero series is the card's most common shape, and it is
-     * good news. It was drawn as a full-height chart: a y-axis to 8%, two threshold lines, a
-     * three-item legend and a flat line lying on the axis floor, all to report that there is
-     * nothing to report. The flag lets the card say it in one line instead.
-     */
-    val formGapAllZero: Boolean = false,
     val readinessChannels: ReadinessChannels = ReadinessChannels(),
-    /**
-     * Whole-body RPE adherence over the period, against the equally long period before it.
-     *
-     * Distinct from [formGapRpeCompliance] above, and the distinction is worth stating because
-     * two percentages both called "RPE compliance" is precisely rule 12's trap: that one is
-     * FormGapCalculator's, scoped to the SELECTED EXERCISE, and it exists to decide whether the
-     * form-gap line can be trusted. This one is every lift, and it is the figure itself.
-     */
+    /** Whole-body RPE adherence over the period, against the equally long period before it. */
     val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
     val frequency: TrainingFrequency? = null,
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
@@ -288,7 +279,6 @@ class AnalyticsViewModel @Inject constructor(
 
     val volumeModelProducer = CartesianChartModelProducer()
     val oneRMModelProducer = CartesianChartModelProducer()
-    val fatigueModelProducer = CartesianChartModelProducer()
     val readinessModelProducer = CartesianChartModelProducer()
     val relativeStrengthModelProducer = CartesianChartModelProducer()
 
@@ -327,6 +317,18 @@ class AnalyticsViewModel @Inject constructor(
     private val _today = MutableStateFlow(LocalDate.now())
     private val _muscleTargets = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _activeBlockType = MutableStateFlow<BlockType?>(null)
+
+    /**
+     * PR-04. Set by the same collector as [_activeBlockType], off the same program flow, so the
+     * block outcome costs no extra lookup of the active program — only its slots.
+     */
+    private val _activeProgramId = MutableStateFlow<Long?>(null)
+
+    /**
+     * The verdict's copy of what the readiness card plots. Not in `_kpiData`: nothing on screen
+     * shows it, and the two flags exist only to reach [ReadinessAdvisor].
+     */
+    private val _wellness = MutableStateFlow(WellnessReading())
 
     /** Enough history to see the current rotation and the one before it, with room to spare. */
     private val rotationLookbackDays = 90L
@@ -379,7 +381,7 @@ class AnalyticsViewModel @Inject constructor(
         setupVolumeChartFlow()
         setupOneRMChartFlow()
         setupRelativeStrengthFlow()
-        setupFatigueChartFlow()
+        setupFormGapFlow()
         setupReadinessFlow()
         setupRpeAdherenceFlow()
         setupFrequencyFlow()
@@ -396,10 +398,11 @@ class AnalyticsViewModel @Inject constructor(
                     val baseline = baselineMap[muscle] ?: getDefaultTarget(muscle)
                     (baseline * multiplier).roundToInt().coerceIn(2, 36)
                 }
-                blockType to targets
-            }.collect { (blockType, effectiveTargets) ->
+                Triple(blockType, targets, program?.id)
+            }.collect { (blockType, effectiveTargets, programId) ->
                 _activeBlockType.value = blockType
                 _muscleTargets.value = effectiveTargets
+                _activeProgramId.value = programId
             }
         }
     }
@@ -520,8 +523,12 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
+    /**
+     * Feeds the Form Gap KPI tile and the verdict. No chart since the card was removed
+     * 2026-08-14 — the flow stayed because `_kpiData` is what `verdictFor` reads.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun setupFatigueChartFlow() {
+    private fun setupFormGapFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
             SelectionInfo(period, exId, windowStart(period))
         }.distinctUntilChanged()
@@ -539,45 +546,17 @@ class AnalyticsViewModel @Inject constructor(
             )
         }.flowOn(defaultDispatcher).onEach { plotData ->
             if (plotData.hasData) {
-                val maxX = plotData.xs.maxOrNull() ?: 0f
-                fatigueModelProducer.runTransaction {
-                    lineSeries {
-                        series(x = plotData.xs, y = plotData.ys)
-                        val notable = FormGapCalculator.NOTABLE_GAP_PERCENT
-                        val high = FormGapCalculator.HIGH_GAP_PERCENT
-                        series(listOf(0f, maxX), listOf(notable, notable))
-                        series(listOf(0f, maxX), listOf(high, high))
-                    }
-                }
-                val comp = plotData.rpeCompliancePercent
-                // ONE flag drives note + KPI tint + badge — no more note/tint disagreement.
-                // The calculator decides reliability; the ViewModel only forwards it.
+                // The calculator decides reliability; the ViewModel only forwards it. Both fields
+                // feed `verdictFor` — `formGapReliable` plus the gap is what keeps a REGRESSING
+                // lift with intact form off the deload branch.
                 _kpiData.update {
                     it.copy(
                         fatiguePercent = plotData.ys.last(),
                         formGapReliable = plotData.reliable
                     )
                 }
-                _uiState.update {
-                    it.copy(
-                        hasFatigueData = true,
-                        formGapRpeCompliance = comp,
-                        // A10. Read off the same `ys` the chart plots, so the collapsed state and
-                        // the graph can never disagree about whether there is a gap.
-                        formGapAllZero = plotData.ys.all { y -> y == 0f }
-                    )
-                }
             } else {
-                // No transaction. See setupOneRMChartFlow — an empty partial throws inside
-                // Vico's producer and takes the app down.
                 _kpiData.update { it.copy(fatiguePercent = 0f, formGapReliable = true) }
-                _uiState.update {
-                    it.copy(
-                        hasFatigueData = false,
-                        formGapRpeCompliance = null,
-                        formGapAllZero = false
-                    )
-                }
             }
         }.launchIn(viewModelScope)
     }
@@ -587,20 +566,25 @@ class AnalyticsViewModel @Inject constructor(
      * how hard a session felt are properties of the day, not of whichever lift is picked at the
      * top — which is why this card belongs under the whole-body heading and not with the
      * per-lift charts.
+     *
+     * Feeds the verdict as well as the chart, from the SAME fetch. A second query would let the
+     * graph and the verdict disagree about the sessions they are both describing.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupReadinessFlow() {
         _selectedPeriod.flatMapLatest { period ->
             val start = windowStart(period)
-            analyticsRepository.getSessionReadiness(start, LocalDate.now())
+            val today = LocalDate.now()
+            analyticsRepository.getSessionReadiness(start, today)
                 .map { sessions ->
                     ReadinessTrendCalculator.compute(
                         sessions = sessions,
                         startDate = start,
                         periodWeeks = period.weeks
-                    )
+                    ) to WellnessSignal.compute(sessions, today)
                 }
-        }.flowOn(defaultDispatcher).onEach { trend ->
+        }.flowOn(defaultDispatcher).onEach { (trend, wellness) ->
+            _wellness.value = wellness
             if (trend.hasData) {
                 // Emitted in a fixed order, and the screen builds its line list from the same
                 // channel flags — so a lifter who logs stress but skips sleep cannot end up
@@ -952,22 +936,34 @@ class AnalyticsViewModel @Inject constructor(
             .map { it.fatiguePercent to it.formGapReliable }
             .distinctUntilChanged()
 
-        combine(_selectedPeriod, _selectedExercise, fatigueSignal) { period, exId, fatigue ->
-            Triple(period, exId, fatigue)
-        }.flatMapLatest { (period, exId, fatigue) ->
+        // Wellness lands the same way and for the same reason: the readiness flow finishes
+        // independently, so the first pass would otherwise judge before the answers arrived.
+        // PR-04: the program id is an INPUT, not a `.value` read like `_activeBlockType`. The
+        // collector that sets it starts after this flow does, so reading it would leave the block
+        // line absent on a cold start until the lifter happened to change a chip.
+        combine(
+            _selectedPeriod, _selectedExercise, fatigueSignal, _wellness, _activeProgramId
+        ) { period, exId, fatigue, wellness, programId ->
+            InsightInputs(period, exId, fatigue.first, fatigue.second, wellness, programId)
+        }.flatMapLatest { inputs ->
             flow {
-                loadInsights(period, exId, fatigue.first, fatigue.second)
+                loadInsights(inputs)
                 emit(Unit)
             }
         }.launchIn(viewModelScope)
     }
 
-    private suspend fun loadInsights(
-        period: ChartPeriod,
-        exerciseId: Long?,
-        fatiguePercent: Float,
-        fatigueReliable: Boolean
-    ) {
+    private data class InsightInputs(
+        val period: ChartPeriod,
+        val exerciseId: Long?,
+        val fatiguePercent: Float,
+        val fatigueReliable: Boolean,
+        val wellness: WellnessReading,
+        val programId: Long?
+    )
+
+    private suspend fun loadInsights(inputs: InsightInputs) {
+        val (period, exerciseId, fatiguePercent, fatigueReliable, wellness) = inputs
         try {
             withContext(ioDispatcher) {
                 // A deload block is a planned volume drop. Without telling the repository, the
@@ -1035,7 +1031,9 @@ class AnalyticsViewModel @Inject constructor(
                     weeks = period.weeks,
                     fatiguePercent = fatiguePercent,
                     fatigueReliable = fatigueReliable,
-                    trigger = reading?.trigger ?: StagnationTrigger.NONE
+                    trigger = reading?.trigger ?: StagnationTrigger.NONE,
+                    wellnessElevated = wellness.elevated,
+                    wellnessReliable = wellness.reliable
                 )
                 _kpiData.update { current ->
                     current.copy(
@@ -1053,7 +1051,11 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
                 _uiState.update {
-                    it.copy(stagnationStatus = stagnation, readinessVerdict = verdict)
+                    it.copy(
+                        stagnationStatus = stagnation,
+                        readinessVerdict = verdict,
+                        blockOutcome = blockOutcomeLine(inputs.programId, period, inDeload)
+                    )
                 }
             }
         } catch (e: CancellationException) {
@@ -1063,6 +1065,43 @@ class AnalyticsViewModel @Inject constructor(
                 it.copy(errorMessage = "Failed to calculate insights: ${e.message}")
             }
         }
+    }
+
+    /**
+     * PR-04: the same verdict the card above shows for one lift, run over every lift in the
+     * active program and counted.
+     *
+     * The two arguments are the card's own — the period from the picker, the deload flag from
+     * [_activeBlockType] — because a different window would judge the block against something
+     * other than what the lifter is looking at.
+     *
+     * Sequential, and measured rather than assumed: 20 lifts x 3 queries is 19 ms on the 1-year
+     * window against a 7,800-set history (SQLite, the shipping SQL — see the implementation log).
+     * `async` over the lifts would buy that back and is not worth a second concurrency path here.
+     *
+     * Called on the IO dispatcher by [loadInsights]; nothing else calls it.
+     */
+    private suspend fun blockOutcomeLine(
+        programId: Long?,
+        period: ChartPeriod,
+        inDeload: Boolean
+    ): String? {
+        // No active program, no verdict. Not a placeholder — absent data does not get its own text.
+        if (programId == null) return null
+        val liftIds = trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
+            .flatMap { it.slots }
+            .map { it.exerciseId }
+            .distinct()
+        // Every distinct lift in the program, main or accessory: isMainLift is progression
+        // mechanics, not what the program consists of.
+        val readings = liftIds.map { id ->
+            analyticsRepository.detectStagnation(
+                exerciseId = id,
+                weeks = period.weeks,
+                expectVolumeDrop = inDeload
+            )
+        }
+        return BlockOutcome.line(BlockOutcome.tally(readings))
     }
 
 
@@ -1081,7 +1120,9 @@ class AnalyticsViewModel @Inject constructor(
         weeks: Int,
         fatiguePercent: Float,
         fatigueReliable: Boolean,
-        trigger: StagnationTrigger
+        trigger: StagnationTrigger,
+        wellnessElevated: Boolean,
+        wellnessReliable: Boolean
     ): ReadinessVerdict = ReadinessAdvisor.verdictFor(
         stagnation = stagnation,
         volumeChange = volumeChange,
@@ -1091,7 +1132,9 @@ class AnalyticsViewModel @Inject constructor(
         weeks = weeks,
         fatiguePercent = fatiguePercent,
         fatigueReliable = fatigueReliable,
-        trigger = trigger
+        trigger = trigger,
+        wellnessElevated = wellnessElevated,
+        wellnessReliable = wellnessReliable
     )
 
     fun onEvent(event: AnalyticsEvent) {

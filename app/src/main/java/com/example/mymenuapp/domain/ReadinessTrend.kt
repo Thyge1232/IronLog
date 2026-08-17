@@ -48,6 +48,13 @@ object ReadinessTrendCalculator {
     /** Sleep and stress are logged 1–5; doubling puts them on the session-RPE 0–10 scale. */
     private const val FIVE_POINT_TO_TEN = 2f
 
+    /** 1–5 life stress on the shared 0–10 scale. Called by [WellnessSignal] rather than restated
+     * there: one conversion, one definition (CLAUDE.md rule 14). */
+    internal fun stressOnScale(lifeStress: Int): Float = lifeStress * FIVE_POINT_TO_TEN
+
+    /** 1–5 sleep quality as sleep DEBT, so up is worse for all three channels. Shared likewise. */
+    internal fun sleepDebtOnScale(sleepQuality: Int): Float = (6 - sleepQuality) * FIVE_POINT_TO_TEN
+
     fun compute(
         sessions: List<SessionReadiness>,
         startDate: LocalDate,
@@ -96,10 +103,8 @@ object ReadinessTrendCalculator {
         // conventions in their head at once while tired. Session RPE and stress already run
         // that way; good sleep is a low number here because it is plotted as sleep DEBT.
         val fatigue = channel { it.sessionFatigue }
-        val stress = channel { it.lifeStress?.let { value -> value * FIVE_POINT_TO_TEN } }
-        val sleepDebt = channel {
-            it.sleepQuality?.let { value -> (6 - value) * FIVE_POINT_TO_TEN }
-        }
+        val stress = channel { it.lifeStress?.let(::stressOnScale) }
+        val sleepDebt = channel { it.sleepQuality?.let(::sleepDebtOnScale) }
 
         return ReadinessTrend(
             sessionFatigue = fatigue,

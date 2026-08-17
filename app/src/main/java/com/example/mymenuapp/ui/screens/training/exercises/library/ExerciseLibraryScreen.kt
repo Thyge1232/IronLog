@@ -109,7 +109,6 @@ fun ExerciseLibraryScreen(
     onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
     onEditExerciseClick: ((Long) -> Unit)? = null,
-    isSwapMode: Boolean = false,
     isBatchAddMode: Boolean = false,
     savedExerciseName: String? = null,
     onConsumeSavedExercise: () -> Unit = {},
@@ -140,8 +139,8 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    LaunchedEffect(isBatchAddMode, isSwapMode) {
-        if (isBatchAddMode || isSwapMode) {
+    LaunchedEffect(isBatchAddMode) {
+        if (isBatchAddMode) {
             viewModel.toggleSelectionMode(true)
         }
     }
@@ -160,9 +159,9 @@ fun ExerciseLibraryScreen(
             Column {
                 if (selectionMode) {
                     CompactIndustrialTopBar(
-                        title = if (isSwapMode) "SELECT TO SWAP" else "${selectedIds.size} SELECTED",
+                        title = "${selectedIds.size} SELECTED",
                         onBack = {
-                            if (isSwapMode || isBatchAddMode) onBack()
+                            if (isBatchAddMode) onBack()
                             else viewModel.toggleSelectionMode(false)
                         },
                         actions = {
@@ -174,7 +173,7 @@ fun ExerciseLibraryScreen(
                                 enabled = selectedIds.isNotEmpty()
                             ) {
                                 Text(
-                                    if (isSwapMode) "SWAP" else "ADD (${selectedIds.size})",
+                                    "ADD (${selectedIds.size})",
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
@@ -448,15 +447,15 @@ fun ExerciseLibraryScreen(
                                         onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
                                         onDelete = { viewModel.requestDelete(meta.exercise.id) },
                                         onLongClick = {
-                                            if (!selectionMode && !isSwapMode && !isBatchAddMode) {
+                                            if (!selectionMode && !isBatchAddMode) {
                                                 viewModel.startSelectionWithItem(meta.exercise.id)
                                             }
                                         },
                                         onClick = {
-                                            when {
-                                                isSwapMode -> viewModel.toggleExerciseSelection(meta.exercise.id, isSwapMode = true)
-                                                isBatchAddMode || selectionMode -> viewModel.toggleExerciseSelection(meta.exercise.id, isSwapMode = false)
-                                                else -> onExerciseClick(meta.exercise.id)
+                                            if (isBatchAddMode || selectionMode) {
+                                                viewModel.toggleExerciseSelection(meta.exercise.id)
+                                            } else {
+                                                onExerciseClick(meta.exercise.id)
                                             }
                                         }
                                     )
@@ -469,8 +468,8 @@ fun ExerciseLibraryScreen(
                                         selectedCount = item.variants.count {
                                             selectedIds.contains(it.exercise.id)
                                         },
-                                        isSelecting = isSwapMode || isBatchAddMode || selectionMode,
-                                        isSingleSelect = isSwapMode,
+                                        isSelecting = isBatchAddMode || selectionMode,
+                                        isSingleSelect = false,
                                         onClick = { viewModel.openBrandPicker(item) }
                                     )
                                 }
@@ -600,25 +599,17 @@ fun ExerciseLibraryScreen(
             // as a no-op while picking — so every exercise that had brand variants was impossible
             // to add to a program: the sheet opened, a brand was tapped, the sheet closed, nothing
             // happened. Only exercises without variants could be selected at all.
-            isSelecting = isSwapMode || isBatchAddMode || selectionMode,
-            isSingleSelect = isSwapMode,
+            isSelecting = isBatchAddMode || selectionMode,
+            isSingleSelect = false,
             selectedIds = selectedIds,
             onSelectVariant = { exerciseId ->
-                when {
-                    isSwapMode -> {
-                        viewModel.toggleExerciseSelection(exerciseId, isSwapMode = true)
-                        // Swap replaces exactly one exercise, so the choice is complete here.
-                        viewModel.closeBrandPicker()
-                    }
-                    // Stays open: picking two brands of the same movement is a normal thing to
-                    // want, and reopening the sheet for each one is the tax for closing it.
-                    isBatchAddMode || selectionMode ->
-                        viewModel.toggleExerciseSelection(exerciseId, isSwapMode = false)
-
-                    else -> {
-                        viewModel.closeBrandPicker()
-                        onExerciseClick(exerciseId)
-                    }
+                // Stays open: picking two brands of the same movement is a normal thing to
+                // want, and reopening the sheet for each one is the tax for closing it.
+                if (isBatchAddMode || selectionMode) {
+                    viewModel.toggleExerciseSelection(exerciseId)
+                } else {
+                    viewModel.closeBrandPicker()
+                    onExerciseClick(exerciseId)
                 }
             },
             onToggleFavorite = { exerciseId ->
