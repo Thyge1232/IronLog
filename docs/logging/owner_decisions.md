@@ -155,8 +155,13 @@ grebet duplikatet, og det er værd at vide til næste runde.
 - **Konsekvens:** `exercisePickerResults` bærer nu `ExerciseDao.ExerciseWithMeta` frem for
   `Exercise`. Begge indlæsningsveje (`loadExercisesForPicker`, `filterExercisePicker`) er skiftet;
   skifter kun den ene, viser en søgning andre data end en tom søgning.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — placeringen af `lastPerformanceLabel` i
-  `ui/components/Formatters.kt` er mit valg, ikke ejerens. Se implementeringsloggen.
+- **Status:** `[LUKKET 2026-08-17 — placeringen står]`. Ejerens svar: `lastPerformanceLabel`
+  bliver i `ui/components/Formatters.kt`. Ingen kode ændres.
+- **Rækkevidde, efterprøvet ved lukningen** — netop fordi PR-12 blev bygget bag et flag ingen
+  skrev, og det kostede runden SWP-01. Søgningen, ikke konklusionen:
+  `swappingPlannedExerciseId = plannedExId` skrives på `WorkoutCalendarScreen.kt:669`, læses til
+  `isSwapMode` på `:279`. Den døde nøgle `swapping_planned_id` har **nul hits** i hele træet.
+  Swap-tilstanden er nåelig, så linjen kan faktisk vises. SWP-01's fejlform er ikke gentaget.
 
 ---
 
