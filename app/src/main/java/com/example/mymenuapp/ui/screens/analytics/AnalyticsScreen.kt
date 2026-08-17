@@ -1867,11 +1867,20 @@ private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
 internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
-        // onSurfaceVariant, measured 10.31:1 light / 6.86:1 dark. Kept from Coach's Corner, where
-        // the point was not to wear the SELECTED lift's verdict tint. On this tab there is no tint
-        // to avoid; the tier stays because the line states a count, not a verdict word.
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // BW-01: bodyLarge/onSurface, up two tiers from bodySmall/onSurfaceVariant.
+        //
+        // Both of those were inherited from Coach's Corner and both had a reason there that does
+        // not survive the move. The muted tier existed so the line would not wear the SELECTED
+        // lift's verdict tint; on this tab there is no tint to avoid. The small tier existed
+        // because the line sat UNDER a verdict it was subordinate to; alone at the top of a tab it
+        // has nothing to be subordinate to, and the screenshot showed the result — the broadest
+        // claim on the screen set smaller than every card title and number beneath it.
+        //
+        // bodyLarge, not a title tier: this is the tab's statement, not a heading for something
+        // else. It stays below the titleMedium card titles under it, so the hierarchy reads
+        // summary → sections rather than two competing headings.
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
     )
 }

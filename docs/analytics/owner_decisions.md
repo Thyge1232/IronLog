@@ -834,3 +834,35 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
   denne. Posten står — begrundelsen for at gaten overhovedet findes er uændret rigtig — men
   tallet skal læses herfra.
 - **Status:** `[LUKKET 2026-08-17 — ejerens tal]`
+
+---
+
+## [2026-08-17] - BW-01: blokdommens vægt, delegeret til builderen
+
+- **Konflikt:** BTB-01's golden viste at linjen læses som en billedtekst. `bodySmall` på
+  `onSurfaceVariant` er skærmens mindste teksttrin, og den stod øverst over en `titleMedium`
+  korttitel der er både større og tungere — den bredeste påstand på skærmen sat mindst.
+- **Ejerens svar (2026-08-17):** *"Det styrer du."* Beslutningen er altså **delegeret**, ikke
+  auto-truffet. Det er en vigtigere status end `[AUTO-BESLUTTET]`: ejeren blev spurgt og gav den
+  fra sig, frem for ikke at være blevet spurgt.
+- **Valgt:** `bodyLarge` på `onSurface`, to trin op. Kortet beholder sin ramme og forbliver uden
+  titel.
+- **Hvorfor begge tiers kunne flyttes:** de var arvet fra Coach's Corner, og begge havde en
+  grund dér som ikke overlevede flytningen. Den dæmpede kulør fandtes for at linjen ikke skulle
+  bære det VALGTE løfts verdict-tint — på denne fane er der intet tint at undgå. Det lille
+  teksttrin fandtes fordi linjen stod UNDER en dom den var underordnet — alene øverst på en fane
+  har den intet at være underordnet.
+- **Fravalgt: en titel på kortet.** Den ville hedde noget i retning af "Block" og dermed gentage
+  det fanen allerede siger. Kodebasen har afvist netop det én gang før i samme fane, da
+  "Whole-Body Balance" blev til "Balance": *"kortets eget job er balancen mellem muskler; fanen
+  siger hvis krop."* Prisen er at kortet fortsat er det eneste titelløse på fanen.
+- **Fravalgt: et titel-teksttrin** (`titleSmall`/`titleMedium`). Linjen er fanens udsagn, ikke en
+  overskrift for noget andet. På et titeltrin ville den konkurrere med korttitlerne under sig i
+  stedet for at læses før dem.
+- **Efterprøvet, ikke antaget:** budgettesten måler rendret højde mod en enkeltlinje-reference og
+  er dermed typografi-agnostisk — den ville have fanget en ombrydning ved det større trin. Den er
+  grøn, så `LINE_BUDGET = 60` holder også på `bodyLarge`. Goldens fornyet i begge temaer og
+  **læst**: rækkefølgen er nu sammenfatning → sektioner. `onSurface` er per definition højere
+  kontrast end `onSurfaceVariant`, så de målte 10,31:1 lyst / 6,86:1 mørkt kan kun være forbedret.
+- **Konsekvens:** linjen er nu det første man læser på fanen. Skal den dæmpes igen, er det to
+  tokens i `BlockOutcomeLine`.
