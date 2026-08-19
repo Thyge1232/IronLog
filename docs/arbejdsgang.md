@@ -26,29 +26,43 @@ svaret af.** En kopi mere er en kilde mere der kan drive.
 ## 1. To spor
 
 ```
-SKÆRMSPORET (én skærm, ændrer kode)
+SKÆRMSPORET (én skærm, ændrer kode)      — agenter, ét worktree hver
    ux-review ─→ ui-builder ─→ ux-qa
         └── ui-measure ──┘        (måler påstande, når som helst)
             run-ironlog           (telefonen, når som helst)
 
-PRODUKTSPORET (hele appen, ændrer ALDRIG kode)
+PRODUKTSPORET (hele appen, ændrer ALDRIG kode)  — ORKESTRATOREN, i repo/
    training-product-review ─→ docs/product-review/
 ```
 
 Bland dem ikke. Produktsporet er ikke en UX-runde og må ikke blive til én.
 
+**Hovedsessionen er ALTID orkestrator, og orkestratoren ejer `repo/` og produktsporet.**
+Ejerens afgørelse 2026-08-19. To ting følger af den, og de er ikke til forhandling:
+
+- **`repo/` er orkestratorens træ.** Agenter arbejder i deres eget worktree og skriver
+  aldrig i `repo/`. Integration, merge og commits sker her.
+- **Produktreviewet uddelegeres ikke.** Orkestratoren kører det selv, i `repo/`. Det
+  blev forsøgt uddelegeret 2026-08-19 og var forkert af to grunde: to agenter døde
+  begge ved Fase 0 på en session-grænse uden at levere noget, og sporet har i forvejen
+  brug for hele træet, alle ni `owner_decisions.md` og ejerens backup-eksporter — altså
+  præcis den kontekst orkestratoren allerede sidder med, og som en koldstartet agent
+  skal bygge op forfra.
+
+Skærmsporet uddelegeres derimod altid. Én opgave = ét worktree = én agent.
+
 ---
 
 ## 2. Rollerne
 
-| Skill | Skriver kode? | Telefonen? | Leverer |
-| --- | --- | --- | --- |
-| `ux-review` | Aldrig | Ja | `docs/<skærm>/handoffs/<skærm>-handoff.md` |
-| `ui-builder` | **Ja — den eneste** | Nej | Kode + `implementation_log.md` + `owner_decisions.md` |
-| `ux-qa` | Aldrig | Læser billeder | Dom pr. acceptkriterie-ID |
-| `ui-measure` | Nej | Nej | Et målt tal |
-| `run-ironlog` | Nej | Ja | Screenshots, kørende app |
-| `training-product-review` | Aldrig | Aldrig | `docs/product-review/<dato>-product-review.md` |
+| Skill | Hvem kører den | Skriver kode? | Telefonen? | Leverer |
+| --- | --- | --- | --- | --- |
+| `ux-review` | agent, eget træ | Aldrig | Ja | `docs/<skærm>/handoffs/<skærm>-handoff.md` |
+| `ui-builder` | agent, eget træ | **Ja — den eneste** | Nej | Kode + `implementation_log.md` + `owner_decisions.md` |
+| `ux-qa` | agent, **samme træ som builderen** | Aldrig | Læser billeder | Evidensport + dom pr. acceptkriterie-ID |
+| `ui-measure` | hvem der har brug for et tal | Nej | Nej | Et målt tal |
+| `run-ironlog` | orkestratoren eller `ux-review` | Nej | Ja | Screenshots, kørende app |
+| `training-product-review` | **ORKESTRATOREN, i `repo/`** | Aldrig | Aldrig | `docs/product-review/<dato>-product-review.md` |
 
 Finder et review noget, det vil rette: skriv det som et fund, ikke som en rettelse.
 `ux-qa` retter ikke selv — `ui-builder` retter via `FIX [id]`.
@@ -84,10 +98,16 @@ Datalag, migration, Gradle, seeding — ingen af de seks dækker det.
 
 ## 5. Orkestrator og agenter
 
-**Én opgave = ét worktree = én agent.** Hovedsessionen orkestrerer og bygger ikke selv.
+**Én skærmopgave = ét worktree = én agent.** Hovedsessionen er altid orkestrator og bygger
+ikke skærmrunder selv.
+
+**Det orkestratoren derimod gør selv, i `repo/`:** produktsporet (afsnit 1), integration,
+merge og alle commits, samt de rettelser der ikke hører til nogen skærmrunde — en regelfil,
+et script, en forældet statuslinje. `repo/` er dens træ; agenter skriver aldrig i det.
 
 - Træet efter `CLAUDE.md` regel 19c: søskende til `repo\`, gren `agents/<opgave>`, cuttet fra
-  `ux/fase-1`, `local.properties` kopieret ind fra `repo\` med det samme.
+  `ux/fase-1`, `local.properties` kopieret ind fra `repo\` med det samme. Brug
+  `bash tools/new-worktree.sh <slug>` frem for at gøre det i hånden.
 - `git worktree list` er facit for hvilke træer der findes.
 - **Kun én agent ad gangen må køre `./gradlew`.** Par en byggende agent med en dokumentationsagent.
 - **Slet aldrig et træ, du ikke selv har oprettet.**
