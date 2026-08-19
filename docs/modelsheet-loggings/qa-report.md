@@ -333,7 +333,7 @@ hvorfor hvert ID blev åbnet. Det nye er kun status.
 | 1 — `stickyHeader` nøglet på programnavnet | `[LUKKET 2026-08-19 — nøglet på id]` | `grep -n "stickyHeader(key" WorkoutCalendarComponents.kt` → ét hit, `:288`, `key = "program-${program.id}"`. To programmer med samme navn kan ikke længere kollidere |
 | 2 — død `DateTimeFormatter`-import i `IronLogScaffold.kt:80` | `[LUKKET 2026-08-19 — importen er væk]` | `grep -n "DateTimeFormatter" nav/IronLogScaffold.kt` → nul forekomster i hele filen |
 | 3 — O1-O3's spec og evidens ikke committet | `[LUKKET 2026-08-19 — alt er tracked]` | `git ls-files docs/modelsheet-loggings/` viser `owner_decisions.md`, fem `dump-*.xml` og `handoffs/history/`; `git status --porcelain` er tom for mappen |
-| 4 — AC5 skal skrives om | `[ÅBEN]` | Uændret, og den er reviewerens. AC'et skrives om til det opnåede — inddelingen er rigtig efter enhver rekomposition. **Byg ikke en midnats-rekomposition** |
-| 5 — lys optagelse af Templates i bund | `[LUKKET 2026-08-19 — filen findes]` | `screenshots/sheets-templates-bund-lys-efter-fase4.png` (103 kB) med `dump-templates-bund-lys-efter-fase4.xml`, begge tracked |
+| 4 — AC5 skal skrives om | `[LUKKET 2026-08-19 — omskrevet i handoff v3]` | **Denne række sagde `[ÅBEN]` da afsnittet blev skrevet tidligere i dag. Det var forkert, og fejlen er værd at kende:** påstanden blev arvet fra `docs/START-HER.md` uden at handoffen blev åbnet. Den ER omskrevet, og det skete 2026-08-13 — samme fejlform som de fire ovenfor, én omgang mere. `handoffs/modelsheet-loggings-handoff.md:9-10` bærer v3-noten, `:160-170` det nye AC (*"inddelingen er en ren funktion af `(sessions, today)`"*) SAMT det uopfyldte restpunkt navngivet i klartekst frem for pakket væk, og `:226` sætter S5 til `LUKKET PÅ TESTS` |
 
-**Én forskel tilbage. Den kræver revieweren, ikke byggeren.**
+**Nul forskelle tilbage på denne skærm.** Alle fem er lukket.
+
