@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
@@ -64,8 +65,10 @@ class BlockLiftsLargeFontScreenshotTest {
             exerciseId = 2L,
             name = "Bulgarian Split Squat · Smith Machine",
             status = StagnationStatus.REGRESSING
-        ),
-        BlockLift(exerciseId = 1L, name = "Bench Press", status = StagnationStatus.PLATEAU)
+        )
+        // BL-Q1 took the second row out rather than restating it: it was the flat lift, and a
+        // falling replacement would print "down" too — two identical labels make the finder below
+        // ambiguous, and this test is about the long name wrapping, not about row count.
     )
 
     private val frequency = TrainingFrequency(
@@ -102,6 +105,9 @@ class BlockLiftsLargeFontScreenshotTest {
                 }
             }
         }
+        // BL-Q2: collapsed by default, and these tests measure the rows. Expanding is setup, not
+        // the thing under test.
+        compose.onNodeWithText("falling", substring = true).performClick()
     }
 
     /**

@@ -261,11 +261,8 @@ fun AiExportScreen(
             }
 
             // 2. Trend Exercises
-            // A10: kortet blev tidligere fjernet helt når Strength Trend var
-            // fravalgt. Brugerens valgte øvelser overlevede i prefs, men skærmen
-            // sagde det modsatte — de så ud til at være væk, og layoutet hoppede.
-            // Nu bliver kortet stående i deaktiveret tilstand, så valgene kan
-            // læses mens de ikke kan ændres. Ejerbeslutning 2026-08-13.
+            // A10: kortet forsvandt før, så valgene så tabte ud selv om de lå i
+            // prefs. Står nu deaktiveret. Ejerbeslutning 2026-08-13.
             item {
                 val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
                 IndustrialSectionCard(title = "Trend Exercises") {
@@ -659,9 +656,8 @@ private fun TrendExerciseSection(
             }
         }
 
-        // A10: "Add exercise" giver ingen mening når sektionen er deaktiveret —
-        // den ville åbne et ark hvis resultat ikke kan bruges. Den udgår helt
-        // frem for at stå grå, så rækken ikke inviterer til et tryk der intet gør.
+        // A10: "Add exercise" udgår frem for at stå grå — en grå knap inviterer
+        // stadig til et tryk, og arket bag den ville give et ubrugeligt resultat.
         if (enabled) {
             AssistChip(
                 onClick = onAdd,
@@ -675,10 +671,8 @@ private fun TrendExerciseSection(
         }
     }
 
-    // Undtagelse fra regel 26, og grunden skal stå: kortet er inaktivt af en
-    // årsag der ligger på et ANDET kort længere nede på skærmen. Det kan ikke
-    // udledes af hverken titlen eller chipsene, og uden linjen ser kortet blot
-    // ud til at være i stykker.
+    // Regel 26-undtagelse: årsagen til at kortet er inaktivt ligger på et andet kort
+    // længere nede, og kan ikke udledes af titel eller chips.
     if (!enabled) {
         Spacer(Modifier.height(8.dp))
         Text(
@@ -827,20 +821,9 @@ private fun AiExportExercisePickerSheet(
                     )
                 }
             } else {
-                // A6: loftet var fast 400.dp. Arket bruger skipPartiallyExpanded og
-                // wrapper sit indhold, så det er loftet — ikke skærmen — der afgør
-                // hvor højt arket bliver: målt viewport ca. 397dp på en 873dp skærm.
-                // Med 26 øvelser i to kolonner er der 13 rækker, hvoraf ca. 4,5 var
-                // synlige.
-                //
-                // fillMaxHeight kan ikke bruges (det var BUG-008: cirkulær constraint
-                // inde i et ark der wrapper indhold), så loftet bliver, men udtrykkes
-                // som en andel af den faktiske skærm.
-                //
-                // 0,65 og ikke 0,6: `screenHeightDp` er VINDUETS højde, ikke enhedens.
-                // Her er skærmen 873dp, men vinduet 787dp — status- og navigationslinje
-                // tager resten. 0,6 gav derfor 472dp og 6 hele rækker, ikke de 524dp og
-                // 7 rækker det blev regnet til. 0,65 giver 512dp = 7 hele rækker à 64dp.
+                // A6: fast 400dp gav 4,5 af 13 rækker. fillMaxHeight kan ikke bruges
+                // (BUG-008: cirkulær constraint i et ark der wrapper indhold), så
+                // loftet er en andel af VINDUET — 0,65, da 787dp ≠ skærmens 873dp.
                 //
                 // Målt frem for regnet denne gang: rækkeafstanden er 197px = 71,6dp,
                 // ikke 72dp glat, og griddets loft er det eneste der binder — at fjerne
@@ -864,16 +847,9 @@ private fun AiExportExercisePickerSheet(
                                     MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ),
-                            // A5: den fravalgte kant var outlineVariant
-                            // (SlateGray@0.65) og måler 2,53:1 i lyst og 2,26:1 i
-                            // mørkt tema — under WCAG 1.4.11's 3:1. Kanten er hele
-                            // affordancen her: fyldet er næsten samme tone som arket,
-                            // og et fravalgt kort har intet ikon.
-                            //
-                            // SlateGray er det samme svar som chipsene allerede fik
-                            // i ChipColors.kt af nøjagtig samme grund; disse kort
-                            // blev bare ikke flyttet med. Målt: 4,39:1 mod kortfyldet
-                            // og 4,83:1 mod arket i lyst, 3,13:1 og 3,60:1 i mørkt.
+                            // A5: outlineVariant målte 2,53:1 lyst / 2,26:1 mørkt mod
+                            // WCAG 1.4.11's 3:1, og kanten er hele affordancen her.
+                            // SlateGray, som chipsene allerede fik: 4,39:1 / 3,13:1.
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
                                 color = if (isSelected)
@@ -989,10 +965,8 @@ private fun ResponseLanguageContent(
     }
 }
 
-// A9: chippen viste enum-navnet råt — "En" og "Da". Hver anden chip på skærmen
-// er et ord ("4 weeks", "Summary", "Program Context"), og to bogstaver er
-// desuden det eneste sted på skærmen hvor brugeren skal afkode en forkortelse
-// for at vide hvad et tryk gør.
+// A9: chippen viste enum-navnet råt ("En"/"Da"). Alle andre chips er ord, og dette
+// var det eneste sted der krævede at afkode en forkortelse.
 private fun localeLabel(locale: PromptLocale): String = when (locale) {
     PromptLocale.En -> "English"
     PromptLocale.Da -> "Dansk"
@@ -1106,13 +1080,8 @@ private fun PromptPreviewWithExportSection(
     onGemini: () -> Unit,
     onRecordDestination: (String) -> Unit
 ) {
-    // A4: var colorScheme.primary, som er tunet til at bære fyldte flader og
-    // ikoner — ikke 12sp tekst på surfaceVariant. Målt dér: 4,11:1 i mørkt tema
-    // mod kravet på 4,5:1 (bodySmall er 12sp, så undtagelsen for stor tekst
-    // gælder ikke), og 4,70:1 i lyst — bestået med 0,2 at give af.
-    //
-    // TextBlue findes præcis til denne rolle og er allerede i brug på skærmen
-    // (DateFieldRow). Målt på samme flade: 7,93:1 lyst, 8,39:1 mørkt.
+    // A4: colorScheme.primary målte 4,11:1 på surfaceVariant i mørkt tema ved 12sp.
+    // TextBlue er rollens eget token: 7,93:1 lyst, 8,39:1 mørkt.
     val headingColor = TextBlue
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
@@ -1166,14 +1135,8 @@ private fun PromptPreviewWithExportSection(
 
         // 3. M3-farveintegrerede eksportknapper
         val primaryKey = lastUsedDestination ?: "gemini"
-        // A8: her stod "One-tap export: <navn> (last used)" som begrundelse for
-        // den fremhævede knap (B#1). Den fyldte to linjer for at sige det knappen
-        // under den allerede siger med fyld og vægt — og på first run stod der
-        // "(default)", som ikke betyder noget for en løfter. CLAUDE.md regel 26.
-        //
-        // Den var samtidig sat i DataFontFamily, altså mono, selv om det er prosa
-        // og ikke tabeldata. Præcis samme drift blev rettet på hjælpeteksten i
-        // PeriodPresetsRow (UI2-#16); denne linje blev ikke flyttet med.
+        // A8: linjen gentog knappen under sig, i mono. Slettet (regel 26); samme
+        // mono-drift blev rettet i PeriodPresetsRow ved UI2-#16.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

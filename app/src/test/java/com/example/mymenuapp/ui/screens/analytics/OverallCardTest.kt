@@ -63,10 +63,15 @@ class OverallCardTest {
         previous = RpeAdherence(percent = 58, onTarget = 29, rated = 50, total = 55, avgDeviation = 0.6f)
     )
 
-    /** The two lifts behind `4 of 6 lifts progressing, 1 flat, 1 down`, worst first. */
+    /**
+     * The two FALLING lifts, worst first.
+     *
+     * BL-Q1 (owner, 2026-08-19): a flat lift no longer reaches this list, so the fixture cannot
+     * hold one and still describe what the card is handed. The verdict line above still counts it.
+     */
     private val twoLifts = listOf(
         BlockLift(exerciseId = 2L, name = "Squat", status = StagnationStatus.REGRESSING),
-        BlockLift(exerciseId = 1L, name = "Bench Press", status = StagnationStatus.PLATEAU)
+        BlockLift(exerciseId = 1L, name = "Bench Press", status = StagnationStatus.SLOWING)
     )
 
     private fun render(
@@ -232,16 +237,30 @@ class OverallCardTest {
     }
 
     @Test
+    fun `BL-Q2 - the list is collapsed until asked for`() {
+        // BL-Q2 (owner, 2026-08-19). The count answers "how many" without the tap; the tap is only
+        // ever about which. Asserting the names are ABSENT first is the half that would rot
+        // silently if the default flipped back.
+        render(blockLifts = twoLifts)
+
+        assertAbsent("Squat")
+        compose.onNodeWithText("falling", substring = true).assertExists()
+    }
+
+    @Test
     fun `BL-02 - the lifts behind the verdict are named on the card, each with its word`() {
         render(blockLifts = twoLifts)
+        compose.onNodeWithText("falling", substring = true).performClick()
 
         compose.onNodeWithText("Squat").assertExists()
         compose.onNodeWithText("Bench Press").assertExists()
-        // The same three words the line uses. "down" also appears inside the verdict string, so
-        // the row's own word is counted rather than merely found.
-        compose.onAllNodesWithText("down", substring = true).assertCountEquals(2)
-        compose.onAllNodesWithText("flat", substring = true).assertCountEquals(2)
+        // "down" also appears inside the verdict string, so the rows' own words are counted rather
+        // than merely found: one per row plus the line's own.
+        compose.onAllNodesWithText("down", substring = true).assertCountEquals(3)
+        // BL-Q1: the verdict still says "1 flat" and no row does.
+        compose.onAllNodesWithText("flat", substring = true).assertCountEquals(1)
     }
+
 
     @Test
     fun `AC4 - all lifts progressing leaves no list and no placeholder`() {
@@ -261,6 +280,7 @@ class OverallCardTest {
         var opened: Long? = null
         render(blockLifts = twoLifts, onSelectLift = { opened = it })
 
+        compose.onNodeWithText("falling", substring = true).performClick()
         compose.onNodeWithText("Bench Press").performClick()
 
         assertEquals(1L, opened)

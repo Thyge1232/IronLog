@@ -115,11 +115,15 @@ object BlockOutcome {
     }
 
     /**
-     * PR-14: the lifts behind the flat and down counts, worst first.
+     * PR-14: the lifts behind the DOWN count, worst first.
+     *
+     * BL-Q1 (owner, 2026-08-19): a flat lift gets no row. The rows are what is falling, not
+     * everything that failed to rise, so they are a subset of the tally rather than all of its
+     * non-progressing half — [tally] still counts flat.
      *
      * [liftIds] and [readings] are the same list in the same order — the pairing the verdict used
-     * to compute and throw away. A lift the tally counts in neither number is named in no row
-     * either, and a lift whose name is missing from [names] is dropped rather than shown as an id.
+     * to compute and throw away. A lift whose name is missing from [names] is dropped rather than
+     * shown as an id.
      */
     fun notProgressing(
         liftIds: List<Long>,
@@ -141,7 +145,8 @@ object BlockOutcome {
     private fun fallRank(status: StagnationStatus): Int? = when (status) {
         StagnationStatus.REGRESSING -> 0
         StagnationStatus.SLOWING -> 1
-        StagnationStatus.PLATEAU -> 2
+        // BL-Q1: flat gets no row. Still counted by [tally]; the list is only what is falling.
+        StagnationStatus.PLATEAU,
         // No baseline, no verdict — and no row. Same rule as [tally], which counts these in
         // neither number.
         StagnationStatus.PROGRESSING,

@@ -126,15 +126,50 @@ efterprøvet i kilden og ikke i sin kørselsvej. **Efterprøv derfor ikke bare a
 men at noget når den** — `grep` efter hvem der *sætter* flaget, ikke kun hvem der læser det.
 `docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md` bærer hele forløbet.
 
-**Stadig åben: `PR-10`** (`ProgramBuilderViewModel.kt:222-224`, elvis-operatoren springer
-blok-multiplieren over ved manglende baseline; `Low`, og ejeren tror ikke den bider i praksis —
-afgør det mod data før du rører den). Det er det sidste af produktreviewets fund.
+**`PR-10` er lukket** af `a1d1423` — `ProgramBuilderViewModel.kt:223` kalder nu
+`computeEffectiveTarget`, som lægger default'en ind *før* multiplieren. Alle ni kaldsteder
+går gennem den ene definition.
 
-**To ting venter på ejeren, ikke på kode:** PR-04's placering i Coach's Corner er
-`[AUTO-BESLUTTET]` og mangler et efter-screenshot, og `comparePeriods.stagnationLevel` er stadig
-et program-bredt felt med ti tests og nul læsere — bevidst urørt, fordi valget mellem at rette
-den, slette den eller lade den ligge er et produktvalg. Begge står i
-`docs/analytics/owner_decisions.md`.
+Fundets forudsætning blev afgjort i koden, ikke mod data, og svaret var ikke det man gik ud
+fra. Spørgsmålet var om nogen muskel overhovedet kan mangle en baseline. Det kan de, og på
+ejerens telefon gjaldt det formentlig dem alle: `seedMuscleGroupTargets` skriver én række pr.
+muskel, men **kun i `onCreate`**, og `MIGRATION_12_13` oprettede tabellen tom for databaser
+der allerede fandtes. Ejerens base går tilbage til 2024, så den fik ingen rækker — de opstår
+først når man selv gemmer i target-editoren. Antagelsen om at fundet ikke bed i praksis holdt
+altså ikke; det bed på hver muskel der aldrig var redigeret i hånden.
+
+**`comparePeriods.stagnationLevel` er afgjort 2026-08-19: den bliver liggende, som den er.**
+Ejerens valg, og evidensen bag det er værd at have, så den ikke bliver genrejst hver runde.
+Feltet SÆTTES to steder (`AnalyticsRepository.kt:348` og `:582`) og LÆSES ingen steder i
+produktionskode — den sidste læser forsvandt da Exercise-fanen fik ét reading til at fodre
+både ordet, prosaen og de to delta-fliser, og kommentaren på `AnalyticsViewModel.kt:1030`
+forklarer hvorfor: fallbacken skiftede statistik præcis i den tilstand hvor data er tyndest.
+En sletning ville være sikker — `evaluateStagnationStatus` bruges uafhængigt af
+`detectStagnation` på `:543`, så intet ville blive forældreløst — men ti tests i
+`AnalyticsRepositoryTest` beskriver feltets adfærd, og ejeren har valgt at beholde begge dele.
+**Rejs den ikke som et fund igen.**
+
+**PR-04's placering er OK 2026-08-19 — og var allerede lukket.** Denne linje sagde indtil nu at
+den stod `[AUTO-BESLUTTET]` og manglede et efter-screenshot. Begge dele var forældet: placeringen
+i Coach's Corner blev **omgjort 2026-08-17 af `#BTB-01`**, hvor dommen flyttede til Whole Body som
+sit eget kort og `Block:`-præfikset udgik. Tilbagerulningen kostede præcis den ene `if`-blok og
+den ene parameter posten havde forudsagt — første gang `[AUTO-BESLUTTET]`-køen faktisk fangede
+noget. Ejeren har nu bekræftet den nuværende placering. **Analytics har ingen åbne
+ejerbeslutninger tilbage.**
+
+**`settings` havde to, og de blev overset indtil 2026-08-19** — BK-Q1 (ordlyden når en backup
+ikke kan verificeres) og BK-Q2 (fuld typet afkodning, allerede afgjort på en måling). Begge er
+nu godkendt af ejeren. **Hele `[AUTO-BESLUTTET]`-køen er dermed tom på tværs af alle skærme.**
+
+To punkter i `docs/settings/owner_decisions.md` står stadig under "Ikke besluttet", og de er
+udskudt med vilje, ikke glemt: **BK-Q3** — hvad en import skal gøre ved en ældre `dbVersion`;
+feltet skriver det rigtige tal og har fortsat ingen læser. **BK-Q4** — ejerens fil af 2026-08-13
+findes kun i repareret form ved siden af originalen.
+
+**Læs køen på tværs af ALLE skærme, ikke én mappe.** Netop den fejl gjorde at settings-posterne
+blev rapporteret som "ingenting tilbage" en hel dag: `grep -rn "AUTO-BESLUTTET - Kræver"
+docs/*/owner_decisions.md` er søgningen, og et hit i prosa er ikke det samme som et i en
+Status-linje.
 
 `2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
 der kun er sagt, findes ikke for dig.

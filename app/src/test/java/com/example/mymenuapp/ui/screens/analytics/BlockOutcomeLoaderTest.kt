@@ -87,7 +87,7 @@ class BlockOutcomeLoaderTest {
     }
 
     @Test
-    fun `the lifts are the ones the line counted as flat or down, named`() = runTest {
+    fun `the lifts are the ones the line counted as down, named`() = runTest {
         givenProgram(
             "Bench Press" to StagnationStatus.PLATEAU,
             "Squat" to StagnationStatus.REGRESSING,
@@ -97,7 +97,8 @@ class BlockOutcomeLoaderTest {
         val state = load()
 
         assertEquals("1 of 3 lifts progressing, 1${NBSP}flat, 1${NBSP}down", state.line)
-        assertEquals(listOf("Squat", "Bench Press"), state.lifts.map { it.name })
+        // BL-Q1: the line still counts the plateau, the list no longer names it.
+        assertEquals(listOf("Squat"), state.lifts.map { it.name })
     }
 
     @Test
@@ -158,7 +159,8 @@ class BlockOutcomeLoaderTest {
         val state = load()
 
         assertEquals("0 of 1 lift progressing, 1${NBSP}flat", state.line)
-        assertEquals(listOf("Bench Press"), state.lifts.map { it.name })
+        // BL-Q1: a lone plateau produces a verdict and no rows.
+        assertTrue("expected no rows, got ${state.lifts.map { it.name }}", state.lifts.isEmpty())
         coVerify(exactly = 1) { analyticsRepository.detectStagnation(1L, any(), any()) }
     }
 
