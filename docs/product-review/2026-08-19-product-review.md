@@ -54,11 +54,16 @@ ikke kørt. Ingen fund er verificeret på enheden.
 | **PR-13** | **`LUKKET 2026-08-17 — ejerens tal`** | **Denne kørsel kaldte den først `ÅBEN`, og det var forkert.** Efterprøvningen gik på om konstanten var rørt i koden — det er den ikke — frem for på `docs/analytics/owner_decisions.md:882-911`, som skillens Fase 0 kræver læst FØRST. Ejeren afgjorde 2026-08-17 at tallet **bliver** 6,5, og målingen står allerede i KDoc'en. Min måling på den friskere backup er derfor en uafhængig reproduktion, ikke en genåbning — se sektion 3 |
 | **PR-14** | **`LUKKET`** | Bygget og nåelig hele vejen: `BlockOutcome.kt:27` `data class BlockLift`, `:129-132` `liftIds.zip(readings)` → `AnalyticsViewModel.kt:1093` `blockLifts = block.lifts` → `uiState.blockLifts` (`:142`) → `AnalyticsScreen.kt:528` → `:2056` `if (blockLifts.isNotEmpty())` → `:2072` `BlockLiftRow(onClick = { onSelectLift(lift.exerciseId) })`. Præcis det greb fundet foreslog, og med samme mønster som `RecentPrsCard`. **+23 tests** (`docs/baseline.md:123`) |
 | **PR-15** | **`LUKKET` — hele vejen** | Alle tre led bygget, og det vigtigste er verifikationen: `BackupRepository.kt:55` `openOutputStream(uri, "wt")`; `:57` `verifyWritten(uri, text)`, som både sammenligner længden (`:72`) og **parser filen tilbage** (`:78`); `BackupScreen.kt:42` filnavn med `yyyy-MM-dd-HHmmss` og `Locale.US`. `BackupViewModel.kt:39-44`: `setLastBackupAt` ligger i `onSuccess` og intet andet sted. **Målt på ejerens friske fil:** `ironlog-backup-2026-08-17.json` (6.270.229 bytes) parser rent — ét dokument, ingen hale |
-| **PR-16** | **`ÅBEN`** | Uændret. `defaultCues`, `movementPattern`, `sledWeightKg` har fortsat 2, 2 og 6 hits uden for `ExerciseSeedData` — entitet og migrationer, ingen læsere, ingen skrivere |
+| **PR-16** | **`LUKKET 2026-08-19 — ejerens valg: slet alle tre`** | `defaultCues`, `movementPattern`, `sledWeightKg` — 2, 2 og 6 hits uden for `ExerciseSeedData`, alle i entitet eller migration. Ejeren er oplyst om at de to første er tomme på 152/152 øvelser mens `defaultCues` bærer rigtig tekst på 62, og har valgt alle tre. Se `2026-08-19-ejersvar.md` |
 
-**Én åben fra sidst — `PR-16`, og den er en ejerbeslutning, ikke en kodefejl.** To lukket ved
-bygning (PR-14, PR-15) og én, `PR-13`, som var lukket af ejeren allerede 2026-08-17 og som denne
-kørsel fejlagtigt genåbnede. Ingen regressioner fundet i det, der blev efterprøvet.
+**Ingen af forrige rapports ID'er er åbne længere.** To lukket ved bygning (PR-14, PR-15), én
+(`PR-13`) var lukket af ejeren allerede 2026-08-17 og blev fejlagtigt genåbnet af denne kørsel, og
+`PR-16` er afgjort i dag. Ingen regressioner fundet i det, der blev efterprøvet.
+
+**Denne kørsels egne fund er også afgjort.** `PR-18` og `PR-19` er besvaret af ejeren 2026-08-19 —
+begge *"lad det stå"*, begge med den risiko der følger skrevet ned. `PR-17` er en kommentarrettelse
+uden ejerbeslutning. Svarene står i `docs/product-review/2026-08-19-ejersvar.md`; en beslutning der
+kun er sagt, findes ikke.
 
 ---
 
