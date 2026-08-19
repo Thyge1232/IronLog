@@ -1,13 +1,16 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,5 +90,28 @@ class MuscleTargetEditorSheetTest {
         show(block = null, multiplier = null)
 
         compose.onNodeWithText("Baseline 12 sets/week").assertExists()
+    }
+
+    /**
+     * The label names the number, so it has to sit over the number. `Alignment.End` aligned it
+     * with the stepper's right edge instead — that is the `+` button, and on the device the two
+     * centres measured 933 px against 816 px on a 1080-wide screen.
+     *
+     * Asserted as a relation between the two nodes rather than as a coordinate: the row's absolute
+     * position moves with every layout change around it, and only the relation is the rule.
+     */
+    @Test
+    fun `the WEEKLY label is centred over the number it names`() {
+        show()
+
+        // CHEST is the first row. Its baseline is 12, which no default uses, so the stepper's
+        // own number is unambiguous — same reason the fixture picked 12 in the first place.
+        val label = compose.onAllNodesWithText("WEEKLY")[0].getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText("12").getUnclippedBoundsInRoot()
+
+        val labelCentre = ((label.left + label.right) / 2f).value
+        val valueCentre = ((value.left + value.right) / 2f).value
+
+        assertEquals(valueCentre, labelCentre, 1f)
     }
 }
