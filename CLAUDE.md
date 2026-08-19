@@ -17,11 +17,11 @@ compile the `test` source set; they do not prove the full app (resources, manife
 still builds. And `testDebugUnitTest` *runs* the screenshot tests while comparing **no pixels** —
 without a Roborazzi task in the graph `captureRoboImage` is a no-op, so a stale golden passes.
 
-`verifyDesign` was the third gate in `docs/handoff-husregler.md`, conditional in
-`docs/agent-preamble.md` and absent here, which meant an agent reading only this file never ran
-it. Resolved 2026-08-19 in favour of the strictest of the three: on 2026-08-19 it caught three
-goldens the other two called green. Skipping it is allowed only when the round demonstrably
-touches no UI, and then the reason goes in the report.
+`verifyDesign` was conditional in both `docs/handoff-husregler.md` and `docs/agent-preamble.md`
+and absent here, which meant an agent reading only this file never ran it. Resolved 2026-08-19 in
+favour of the strictest reading: that day it caught three goldens the other two gates called
+green. Skipping it is allowed only when the round demonstrably touches no UI, and then the reason
+goes in the report. Both other files now point here rather than answering it themselves.
 
 ## Architecture (brief)
 

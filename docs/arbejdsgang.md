@@ -5,8 +5,9 @@ Reglerne står andre steder. Denne fil ejer **rollerne og rækkefølgen**.
 ## 0. Hvem ejer hvad, når to filer er uenige
 
 Fire filer bærer regler, og de gentager hinanden. Det er ikke gratis: `verifyDesign` stod
-2026-08-19 som påkrævet i husreglerne, betinget i preamblen og fraværende i `CLAUDE.md` — tre
-svar på ét spørgsmål, og en agent der kun læste `CLAUDE.md` kørte den aldrig.
+2026-08-19 betinget i både husreglerne og preamblen og fraværende i `CLAUDE.md`, mens `CLAUDE.md`
+og denne fil begge beskrev husreglerne som den strengeste. En agent der kun læste `CLAUDE.md`,
+kørte den aldrig. Rettet samme dag: husreglerne peger nu opad frem for at svare selv.
 
 **Rangorden ved konflikt:**
 

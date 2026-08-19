@@ -319,3 +319,21 @@ yderste chips etiket til 2,67:1 (mørkt) og 2,73:1 (lyst); og handoffens foræld
 | Commit-hygiejne | FAIL | Major | Spec og evidens for O1-O3 er ikke committet | Forskel 3 |
 | Build | PASS | — | 678 tests, 0 failures, `assembleDebug` OK | Ingen |
 | Nyt (uden for scope) | — | Minor-Med | Højre fade vasker yderste chip til 2,67:1 / 2,73:1 | Nyt ID i næste handoff |
+
+---
+
+## [2026-08-19] — Efterprøvning af Runde 1's forskelsliste
+
+Ikke en ny QA-runde. Forskellene ovenfor blev læst som åbne af en senere session; fire af fem var
+lukket i koden uden at statuslinjen fulgte med. **Dommene ovenfor står uændret** — de forklarer
+hvorfor hvert ID blev åbnet. Det nye er kun status.
+
+| Forskel | Status | Søgningen, ikke konklusionen |
+| --- | --- | --- |
+| 1 — `stickyHeader` nøglet på programnavnet | `[LUKKET 2026-08-19 — nøglet på id]` | `grep -n "stickyHeader(key" WorkoutCalendarComponents.kt` → ét hit, `:288`, `key = "program-${program.id}"`. To programmer med samme navn kan ikke længere kollidere |
+| 2 — død `DateTimeFormatter`-import i `IronLogScaffold.kt:80` | `[LUKKET 2026-08-19 — importen er væk]` | `grep -n "DateTimeFormatter" nav/IronLogScaffold.kt` → nul forekomster i hele filen |
+| 3 — O1-O3's spec og evidens ikke committet | `[LUKKET 2026-08-19 — alt er tracked]` | `git ls-files docs/modelsheet-loggings/` viser `owner_decisions.md`, fem `dump-*.xml` og `handoffs/history/`; `git status --porcelain` er tom for mappen |
+| 4 — AC5 skal skrives om | `[ÅBEN]` | Uændret, og den er reviewerens. AC'et skrives om til det opnåede — inddelingen er rigtig efter enhver rekomposition. **Byg ikke en midnats-rekomposition** |
+| 5 — lys optagelse af Templates i bund | `[LUKKET 2026-08-19 — filen findes]` | `screenshots/sheets-templates-bund-lys-efter-fase4.png` (103 kB) med `dump-templates-bund-lys-efter-fase4.xml`, begge tracked |
+
+**Én forskel tilbage. Den kræver revieweren, ikke byggeren.**

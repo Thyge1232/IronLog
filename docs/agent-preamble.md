@@ -45,11 +45,11 @@ Påstår du at noget er **dødt**, så er søgningen beviset: skriv søgningen, 
 ./gradlew verifyDesign        # ogsaa. Se nedenfor
 ```
 
-**Alle tre, hver gang.** `verifyDesign` stod indtil 2026-08-19 som "kun hvis runden rører UI"
-her, som påkrævet i husreglerne, og fandtes slet ikke i `CLAUDE.md`s loop — tre filer, tre svar.
-Den strengeste vandt, fordi den er den eneste der måler: samme dag fangede den tre goldens som
-de to andre porte kaldte grønne. Springer du den over, skal runden demonstrerbart ikke røre UI,
-og grunden skal stå i rapporten.
+**Alle tre, hver gang** — porten ejes af `CLAUDE.md`. Den stod indtil 2026-08-19 som "kun hvis
+runden rører UI" både her og i husreglerne, og fandtes slet ikke i `CLAUDE.md`s loop: to filer
+gjorde den valgfri, den tredje nævnte den ikke. Den strengeste læsning vandt, fordi den er den
+eneste der måler — samme dag fangede den tre goldens som de to andre porte kaldte grønne.
+Springer du den over, skal runden demonstrerbart ikke røre UI, og grunden skal stå i rapporten.
 
 `testDebugUnitTest` **kører** screenshot-testene men **sammenligner intet** uden en Roborazzi-task
 i graffen. **Rør aldrig en eksisterende golden for at få noget grønt** — en fornyet golden
