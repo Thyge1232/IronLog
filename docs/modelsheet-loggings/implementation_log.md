@@ -265,3 +265,101 @@ Gemt i: `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
 - **Kun mørkt tema.** Appens `theme_mode` står på `DARK` i dens egen datastore, så `cmd uimode`
   kan ikke længere fremkalde lyst tema — det kunne den i morges. Lyse efter-billeder kræver at
   ejerens temaindstilling ændres, og det er ikke gjort. Se handoffens åbne punkt.
+
+---
+
+## [2026-08-19] - Implementering: `modelsheet-loggings` (#S1-fix-test)
+
+- **Handoff-fil:** `docs/modelsheet-loggings/handoffs/modelsheet-loggings-handoff.md` (kilden er
+  `docs/modelsheet-loggings/qa-report.md`, forskel 1 og 2)
+- **Status:** `VERIFIED`
+- **Severity:** Major (forskel 1), Minor (forskel 2)
+- **Problem:** QA's forskel 1 og 2 fra runde 1 — `stickyHeader` nøglet på programnavnet, og en død
+  `DateTimeFormatter`-import.
+
+### Præmissen holdt ikke: begge rettelser var der allerede
+
+Efterprøvet mod kilden før noget blev skrevet, jf. agent-preamblens punkt 9.
+
+- `WorkoutCalendarComponents.kt:288` står på `stickyHeader(key = "program-${program.id}")`.
+- `IronLogScaffold.kt` har ingen `java.time`-import overhovedet:
+  `grep -rn "DateTimeFormatter" app/src/main/ --include=*.kt` giver 0 hits i den fil.
+  De to hits i `WorkoutCalendarComponents.kt` (`:66` import, brugt på `:87` og `:271`) er levende —
+  den døde import lå aldrig i den fil, QA-rapporten skrev korrekt `IronLogScaffold.kt:80`.
+
+Begge kom med `94cd081` ("Fix what QA found: a key that is not unique, a dead import, evidence that
+was never tracked"), som allerede er i denne grens historik. Loggens post ovenfor
+[2026-08-13] beskriver dem.
+
+**Det der manglede, var testen.** `git show --stat 94cd081` viser to kodefiler og ti dokumentfiler,
+og ingen testfil. Nøglens unikhed var indtil nu en påstand i en kodekommentar.
+
+- **Tilvalgt løsning:** `TemplatePickerBottomSheetTest` — to tests, der rendrer det rigtige
+  `TemplatePickerBottomSheet` gennem `createComposeRule`, med to `ProgramTemplate`s der deler navn
+  og har hver sit id. Mønstret er `QuickExercisePickerSheetTest` i samme pakke: `@Config(sdk = [34],
+  qualifiers = "w393dp-h873dp-440dpi")` og `assertExists` frem for `assertIsDisplayed`, fordi arket
+  rendrer i sit eget dialog-vindue som Robolectric ikke giver bounds.
+
+  **Verificeret RØD først.** Med nøglen sat midlertidigt tilbage til `program.name` fejler
+  `two programmes with one name both keep their sticky header` med præcis den fejl QA forudsagde:
+
+  ```
+  java.lang.IllegalArgumentException: Key "Full Body" was already used.
+  If you are using LazyColumn/Row please make sure you provide a unique key for each item.
+      at androidx.compose.ui.layout.LayoutNodeSubcompositionsState.subcompose(SubcomposeLayout.kt:1591)
+      at androidx.compose.foundation.lazy.LazyListMeasuredItemProvider.getAndMeasure-0kLqBqw(...)
+  ```
+
+  Kastet under LazyList'ens **måling**, ikke ved scroll — to headers i samme viewport er nok, og
+  ejeren behøver altså ikke engang at scrolle for at ramme den. Produktionsfilen er bagefter
+  byte-identisk med `HEAD` (`git diff app/src/main/` tom).
+
+- **Fravalgte alternativer:**
+  - *Rene enhedstests på en udtrukket nøglefunktion.* Fravalgt: fejlen er ikke i et udtryk, den er i
+    at to headers komponeres samtidig. En test på `"program-$id"` som streng ville være grøn på
+    begge versioner og bevise ingenting — samme fejlform som `SWP-01`.
+  - *Kun én test.* Fravalgt: en rød test alene siger ikke om det er dubletten eller fixturet der
+    fejler. Kontroltesten med to forskellige navne er grøn i begge versioner, og det er parret der
+    lokaliserer fejlen.
+  - *At scrolle listen i testen for at tvinge den ene header ind under den anden.* Unødvendigt —
+    målingen kaster allerede — og `performScrollTo` mod et vindue uden bounds er skrøbeligt.
+  - *At assertere headerne alene.* Begge dagnavne er også assertet: en "rettelse" der deduplikerede
+    grupperne på navn ville holde nøglen unik og tabe et helt programs træningsdage i stilhed.
+- **Acceptkriterier adresseret:** QA-rapportens forskel 1 (nøglen er unik af konstruktion, og det er
+  nu bevist frem for påstået) og forskel 2 (efterprøvet lukket).
+- **Filer ændret:**
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/TemplatePickerBottomSheetTest.kt` (ny)
+  - `docs/baseline.md` (+2-rækken)
+  - denne fil
+- **Verifikation:** `cleanTestDebugUnitTest testDebugUnitTest` BUILD SUCCESSFUL, `assembleDebug`
+  BUILD SUCCESSFUL, `verifyDesign` BUILD SUCCESSFUL. `printTestCount`: **876 / 69 suites**,
+  `results just now`, `failures=0 errors=0 skipped=0`. **Delta målt i begge retninger** ved at flytte
+  testfilen ud af træet og køre igen: **874 / 68 suites** uden, 876 / 69 med. Nul goldens rørt
+  (`git status app/src/test/screenshots/` tom).
+- **Evidens:** ingen nye screenshots — runden ændrer ingen pixels, og evidens ejes af `ux-auditor`.
+  Den rendrede skærm er ikke fotograferet; det der skulle bevises, er en composition der ikke kaster.
+- **Resterende risiko:** testen dækker to programmer i ét viewport. Den dækker ikke tilfældet hvor
+  dubletten først mødes ved scroll langt nede i en lang liste — men det er samme kodesti, og
+  målingen kaster allerede på to.
+- **Opfølgning:** ingen. Forskel 3 (commit-hygiejne) er lukket af `94cd081`; forskel 4 (AC5) og 5
+  (lys optagelse til bunden) er reviewerens og bevidst urørt, se nedenfor.
+
+### Bevidst ikke rørt
+
+- **S5 / AC5.** Kriteriet kræver en rekomposition ved midnat som intet udløser. Rettelsen er at
+  omskrive kriteriet, ikke at bygge en midnats-rekomposition. Ikke bygget.
+- **Højre fades brøkbaserede kant** (yderste chip vasket til 2,67:1 mørkt / 2,73:1 lyst). Kandidatfund
+  til næste handoff, jf. husregel 5. Ikke bygget.
+- **S1's egen implementering.** Titel og destinationsdato uden for `LazyColumn`, `verticalScroll` væk
+  fra den ydre `Column` — PASS i mørkt, og lavet om på ingen måde.
+
+### Kandidatfund — ikke bygget
+
+- **Opgavesedlens testtal (678) var tre runder forældet.** Det var rigtigt for
+  `agents/modelsheet-loggings` 2026-08-13; `docs/baseline.md` stod på **874** før denne runde, og
+  874 er nu bekræftet ved reel kørsel i dette træ. Ikke en fejl i nogen fil — bare den drift
+  `docs/baseline.md` findes for at fange, og den blev fanget ved at slå op frem for at regne.
+
+Gemt i: `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/TemplatePickerBottomSheetTest.kt`
+Gemt i: `docs/baseline.md`
+Gemt i: `docs/modelsheet-loggings/implementation_log.md`
