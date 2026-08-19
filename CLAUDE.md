@@ -11,9 +11,17 @@ strength-training logging app (Kotlin, Jetpack Compose, Material 3, Room, Hilt).
 - Run a single test class: `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.domain.ProgressionEngineTest"`
 - Stop stuck Gradle/Kotlin daemons (see "Don't run concurrent builds" below): `./gradlew --stop`
 
-**After any change to production code, run both** `testDebugUnitTest` **and** `assembleDebug`
-**before considering the change done.** Unit tests only compile the `test` source set;
-they do not prove the full app (resources, manifest, packaging) still builds.
+**After any change to production code, run all three of** `testDebugUnitTest`,
+`assembleDebug` **and** `verifyDesign` **before considering the change done.** Unit tests only
+compile the `test` source set; they do not prove the full app (resources, manifest, packaging)
+still builds. And `testDebugUnitTest` *runs* the screenshot tests while comparing **no pixels** —
+without a Roborazzi task in the graph `captureRoboImage` is a no-op, so a stale golden passes.
+
+`verifyDesign` was the third gate in `docs/handoff-husregler.md`, conditional in
+`docs/agent-preamble.md` and absent here, which meant an agent reading only this file never ran
+it. Resolved 2026-08-19 in favour of the strictest of the three: on 2026-08-19 it caught three
+goldens the other two called green. Skipping it is allowed only when the round demonstrably
+touches no UI, and then the reason goes in the report.
 
 ## Architecture (brief)
 

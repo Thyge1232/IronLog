@@ -2,6 +2,22 @@
 
 Reglerne står andre steder. Denne fil ejer **rollerne og rækkefølgen**.
 
+## 0. Hvem ejer hvad, når to filer er uenige
+
+Fire filer bærer regler, og de gentager hinanden. Det er ikke gratis: `verifyDesign` stod
+2026-08-19 som påkrævet i husreglerne, betinget i preamblen og fraværende i `CLAUDE.md` — tre
+svar på ét spørgsmål, og en agent der kun læste `CLAUDE.md` kørte den aldrig.
+
+**Rangorden ved konflikt:**
+
+1. `CLAUDE.md` — hårde regler. Vinder altid.
+2. `docs/handoff-husregler.md` — hvad en byggerunde skal opfylde.
+3. `docs/agent-preamble.md` — hvad enhver agent skal vide fra koldstart.
+4. Denne fil — roller og rækkefølge.
+
+**Finder du to filer uenige, så ret den lavere til at pege på den højere frem for at skrive
+svaret af.** En kopi mere er en kilde mere der kan drive.
+
 **Læserækkefølge:** `docs/START-HER.md` → `CLAUDE.md` → `docs/handoff-husregler.md` → din skill.
 
 ---
@@ -97,3 +113,58 @@ trin.
 
 **Efterprøv præmissen før du uddelegerer.** En opgaveseddel er ikke evidens. 2026-08-17 listede en
 seddel seks åbne poster og to ubesvarede spørgsmål; fire var afgjort på disk i forvejen.
+
+---
+
+## 6. Hovedbogen — den fejl der kostede mest
+
+**Retter du noget der står som åbent, så flip statuslinjen i SAMME commit.** Se
+`docs/agent-preamble.md` regel 9b for målingerne bag.
+
+Kort: fem gange på én dag (2026-08-19) påstod et dokument noget åbent som koden havde lukket.
+Statuslinjen skrives af den runde der *finder* problemet og aldrig af den der *løser* det, så
+opgørelsen beholder sin dom mens koden går videre. Den næste læser tager opgørelsen, fordi den er
+billigere at læse end koden — og en agent sendes efter et spøgelse.
+
+### Orkestratorens egen del
+
+Regel 9 binder agenten der *modtager* en opgaveseddel. Den binder ikke den der *skriver* den, og
+begge fejl 2026-08-19 var skriverens:
+
+- Et testtal blev givet videre fra en QA-rapport i stedet for fra `docs/baseline.md`, som ejer
+  det. Tallet var tre runder gammelt.
+- En agent fik at vide at en rettelse var "i gang" hos en anden agent. Ingen sådan agent fandtes.
+
+**Et tal hentes fra den fil der ejer det. En påstand om en anden agent belægges med
+`git worktree list`.**
+
+---
+
+## 7. Værktøj frem for hukommelse
+
+To ting blev gjort i hånden én gang for mange og har nu hvert sit script. Samme princip som
+`printTestCount`: kommandoen ejer metoden, så den ikke udledes forfra med nye fejl.
+
+| Kommando | Svarer på | Findes fordi |
+| --- | --- | --- |
+| `bash tools/open-items.sh` | Hvad er åbent, på tværs af ALLE skærme | "Hvad er der tilbage?" blev besvaret ud fra én mappe, mens `docs/settings/` havde to åbne poster |
+| `bash tools/new-worktree.sh <slug>` | Opret et agenttræ korrekt | `git worktree add /c/IronLog/x` lægger mappen i `C:\c\IronLog\x` — git oversætter ikke MSYS-stier i sine egne argumenter. Og `local.properties` skal kopieres ind |
+
+`open-items.sh` printer **kandidater, ikke fakta.** Den kan ikke skelne en gyldig statuslinje fra
+en forældet — det er præcis dét regel 6 findes for at forhindre i at opstå.
+
+---
+
+## 8. Skills ligger i projektet
+
+Alle seks ligger i `.claude/skills/` og er **sporet i git**, så de følger med til ethvert
+worktree fra oprettelsen. De skal ikke flyttes eller kopieres.
+
+Får du `Unknown skill`, er det ikke fordi filen mangler: skills registreres ved sessionsstart og
+er scoped til `repo/`. Læs `SKILL.md` fra disk i dit eget træ og skriv i rapporten at du gjorde
+det. Begge agenter 2026-08-19 ramte det, brugte fallbacken og rapporterede den — det virker.
+
+De globale skills under `C:\Users\thyge\.claude\skills\` (`critique`, `impeccable`,
+`ui-ux-critique`) hører **ikke** til her. De er skrevet til websider, ikke til Compose, og de to
+sidste konkurrerer direkte med `ux-review` — hvis målte fortrin er at et frihånds-review gav
+~13 fund hvoraf 3 overlevede kontakten med koden. Brug `ux-review`.

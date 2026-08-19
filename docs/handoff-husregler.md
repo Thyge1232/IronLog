@@ -171,3 +171,24 @@ kunne rulles tilbage billigt.
 ## 8. Commit ikke
 
 Efterlad ændringerne i arbejdstræet, medmindre du udtrykkeligt bliver bedt om andet.
+
+---
+
+## 9. Statuslinjens vokabular
+
+En statuslinje skal kunne læses af `tools/open-items.sh` og af den næste agent uden at gætte.
+I dag findes ti forskellige `[LUKKET …]`-varianter og to stavemåder af `[AUTO-BESLUTTET]`.
+
+**Klammen skal begynde med ét af tre ord:**
+
+| Form | Betyder |
+| --- | --- |
+| `[ÅBEN]` | Ingen har afgjort den. En agent kan tage den |
+| `[AUTO-BESLUTTET — kræver ejer-review]` | Builderen valgte konservativt. Ejeren skal se den |
+| `[LUKKET <dato> — <hvorfor>]` | Afgjort. Begrundelsen er fri tekst og bør være der |
+
+Friteksten efter tankestregen er velkommen — den er ofte det mest brugbare i posten. Det er kun
+**det første ord i klammen** der skal være ét af de tre, så en søgning kan skelne en åben post
+fra en lukket uden at læse sætningen.
+
+Gamle poster skrives ikke om med tilbagevirkende kraft; reglen gælder fra 2026-08-19 og fremad.
