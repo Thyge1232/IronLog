@@ -126,9 +126,17 @@ efterprøvet i kilden og ikke i sin kørselsvej. **Efterprøv derfor ikke bare a
 men at noget når den** — `grep` efter hvem der *sætter* flaget, ikke kun hvem der læser det.
 `docs/exercise-library/handoffs/exercise-library-handoff-swap-path.md` bærer hele forløbet.
 
-**Stadig åben: `PR-10`** (`ProgramBuilderViewModel.kt:222-224`, elvis-operatoren springer
-blok-multiplieren over ved manglende baseline; `Low`, og ejeren tror ikke den bider i praksis —
-afgør det mod data før du rører den). Det er det sidste af produktreviewets fund.
+**`PR-10` er lukket** af `a1d1423` — `ProgramBuilderViewModel.kt:223` kalder nu
+`computeEffectiveTarget`, som lægger default'en ind *før* multiplieren. Alle ni kaldsteder
+går gennem den ene definition.
+
+Fundets forudsætning blev afgjort i koden, ikke mod data, og svaret var ikke det man gik ud
+fra. Spørgsmålet var om nogen muskel overhovedet kan mangle en baseline. Det kan de, og på
+ejerens telefon gjaldt det formentlig dem alle: `seedMuscleGroupTargets` skriver én række pr.
+muskel, men **kun i `onCreate`**, og `MIGRATION_12_13` oprettede tabellen tom for databaser
+der allerede fandtes. Ejerens base går tilbage til 2024, så den fik ingen rækker — de opstår
+først når man selv gemmer i target-editoren. Antagelsen om at fundet ikke bed i praksis holdt
+altså ikke; det bed på hver muskel der aldrig var redigeret i hånden.
 
 **To ting venter på ejeren, ikke på kode:** PR-04's placering i Coach's Corner er
 `[AUTO-BESLUTTET]` og mangler et efter-screenshot, og `comparePeriods.stagnationLevel` er stadig
