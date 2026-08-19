@@ -2137,8 +2137,9 @@ fun ProgramPeriodizationSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        // MS-01: half height put APPLY BLOCK below the screen edge. Sheets that only close
-        // (Planned Volume, Auto-Update) keep the partial state; ones with a footer cannot.
+        // MS-01: half height put APPLY BLOCK below the screen edge. A sheet that only closes
+        // (Planned Volume) keeps the partial state; one with a footer cannot. The Auto-Update
+        // sheet was the other example and has since been deleted.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
