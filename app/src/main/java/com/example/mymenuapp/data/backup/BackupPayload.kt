@@ -15,6 +15,8 @@ data class BackupPayload(
     val formatVersion: Int = 1,
     val exportedAtMillis: Long = 0L,
     val dbVersion: Int = 32,
+    // PR-16: defaultCues / movementPattern / sledWeightKg were dropped from Exercise in v40.
+    // Older files still carry them; ignoreUnknownKeys lets those decode unchanged.
     val exercises: List<Exercise> = emptyList(),
     val programs: List<ProgramTemplate> = emptyList(),
     val days: List<WorkoutDayTemplate> = emptyList(),

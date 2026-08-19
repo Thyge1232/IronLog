@@ -13,7 +13,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Bulldog grip", "Retract scapulae"),
         preferredIncrementKg = 2.5f
     )
     val inclineBarbellBench = Exercise(
@@ -22,7 +21,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("30-45 degree angle", "Press up and back"),
         preferredIncrementKg = 2.5f
     )
     val inclineDumbbellPress = Exercise(
@@ -31,7 +29,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("30-45 degree angle", "Press diagonally up"),
         preferredIncrementKg = 2.5f
     )
     val dumbbellBenchPress = Exercise(
@@ -40,7 +37,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Neutral grip option", "Control descent"),
         preferredIncrementKg = 2.5f
     )
     val inclinePressTechnogym = Exercise(
@@ -49,7 +45,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Drive chest forward", "Tuck elbows slightly"),
         preferredIncrementKg = 2.5f
 
     )
@@ -62,7 +57,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Adjust seat to mid-chest", "Follow converging arc"),
         preferredIncrementKg = 2.5f
     )
     val chestPressHammer = Exercise(
@@ -71,7 +65,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Independent arm movement", "Drive through palms"),
         preferredIncrementKg = 1.25f
     )
     val chestPressCybex = Exercise(
@@ -80,7 +73,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Fixed path control", "Full range without lockout"),
         preferredIncrementKg = 2.5f
     )
     val seatedFly = Exercise(
@@ -89,7 +81,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Focus on contraction"),
         preferredIncrementKg = 2.5f
     )
     val cableCrossover = Exercise(
@@ -98,7 +89,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Cross hands lightly", "Focus on squeeze"),
         preferredIncrementKg = 2.5f
     )
     val pecDeck = Exercise(
@@ -107,7 +97,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Elbows at 90 degrees", "Squeeze at peak"),
         preferredIncrementKg = 2.5f
     )
 
@@ -118,7 +107,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.QUADS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Push floor away", "Hips through at lockout"),
         preferredIncrementKg = 2.5f
     )
     val sumoDeadlift = Exercise(
@@ -127,7 +115,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Wide stance", "Drive knees out"),
         preferredIncrementKg = 2.5f
     )
     val rackPull = Exercise(
@@ -136,7 +123,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Set pins at mid-shin", "Overload top range"),
         preferredIncrementKg = 5.0f
     )
     val wideRow = Exercise(
@@ -145,7 +131,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Pull with elbows"),
         preferredIncrementKg = 2.5f
     )
     val seatedRowMatrix = Exercise(
@@ -154,7 +139,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Chest against pad", "Squeeze shoulder blades"),
         preferredIncrementKg = 2.5f
     )
     val lowRowHammer = Exercise(
@@ -163,7 +147,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Independent handles", "Drive elbow back"),
         preferredIncrementKg = 1.25f
     )
     val latPulldown = Exercise(
@@ -172,7 +155,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.CABLE,
         brand = "MATRIX",
-        defaultCues = listOf("Pull with elbows"),
         preferredIncrementKg = 2.5f
     )
     val latPulldownCybex = Exercise(
@@ -181,7 +163,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "CYBEX",
-        defaultCues = listOf("Thigh pads tight", "Control negative"),
         preferredIncrementKg = 2.5f
     )
     val seatedCableRow = Exercise(
@@ -190,7 +171,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Pull navel to bar", "Retract scapulae"),
         preferredIncrementKg = 2.5f
     )
     val bentOverRow = Exercise(
@@ -199,7 +179,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Flat back", "Pull to navel"),
         preferredIncrementKg = 2.5f
     )
     val chestSupportedRow = Exercise(
@@ -208,7 +187,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Eliminate momentum", "Squeeze at contraction"),
         preferredIncrementKg = 2.5f
     )
     val tBarRow = Exercise(
@@ -217,7 +195,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Pull to chest"),
         preferredIncrementKg = 2.5f
     )
     val assistedPullUp = Exercise(
@@ -226,7 +203,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Drive chest to bar", "Controlled negative"),
         preferredIncrementKg = 2.5f
     )
     val pullUp = Exercise(
@@ -235,7 +211,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Chest up", "Full extension at bottom"),
         preferredIncrementKg = 0f
     )
     val rearDeltFly = Exercise(
@@ -244,7 +219,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Rear delt focus"),
         preferredIncrementKg = 2.5f
     )
     val straightArmPulldown = Exercise(
@@ -253,7 +227,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Keep arms straight", "Drive lats down"),
         preferredIncrementKg = 2.5f
     )
 
@@ -264,7 +237,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Lead with elbows"),
         preferredIncrementKg = 1.25f
     )
     val dumbbellLateralRaise = Exercise(
@@ -273,7 +245,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Lead with elbows", "Control negative"),
         preferredIncrementKg = 2.5f
     )
     val matrixmachineLateralRaise = Exercise(
@@ -282,7 +253,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Fixed path", "No momentum"),
         preferredIncrementKg = 2.5f
     )
     val hammerstengthmachineLateralRaise = Exercise(
@@ -291,7 +261,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Fixed path", "No momentum"),
         preferredIncrementKg = 2.5f
     )
     val machineShoulderPress = Exercise(
@@ -300,7 +269,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Press overhead", "Brace core"),
         preferredIncrementKg = 2.5f
     )
     val shoulderPressHammer = Exercise(
@@ -309,7 +277,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Independent arms", "Press through full range"),
         preferredIncrementKg = 1.25f
     )
     val dumbbellShoulderPress = Exercise(
@@ -318,7 +285,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Press overhead", "Stabilize core"),
         preferredIncrementKg = 2.5f
     )
     val facePull = Exercise(
@@ -327,7 +293,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Pull to forehead", "Rotate outward"),
         preferredIncrementKg = 2.5f
     )
     val uprightRow = Exercise(
@@ -336,7 +301,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Drive elbows up"),
         preferredIncrementKg = 2.5f
     )
     val cableYRaise = Exercise(
@@ -345,7 +309,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Arms at 30 degrees", "Control tempo"),
         preferredIncrementKg = 1.25f
     )
 
@@ -356,7 +319,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.CHEST),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Elbows forward", "Lower to neck"),
         preferredIncrementKg = 2.5f
     )
     val closeGripBench = Exercise(
@@ -365,7 +327,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.CHEST),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Narrow grip", "Elbows tucked"),
         preferredIncrementKg = 2.5f
     )
     val vBarPushDown = Exercise(
@@ -374,7 +335,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Lock elbows at sides"),
         preferredIncrementKg = 2.5f
     )
     val straightBarPushdown = Exercise(
@@ -383,7 +343,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Keep elbows fixed", "Full extension"),
         preferredIncrementKg = 2.5f
     )
     val ropePushdown = Exercise(
@@ -392,7 +351,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Spread rope at bottom", "Peak contraction"),
         preferredIncrementKg = 2.5f
     )
     val overheadExtension = Exercise(
@@ -401,7 +359,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Elbows stationary", "Stretch at bottom"),
         preferredIncrementKg = 2.5f
     )
     val machineDip = Exercise(
@@ -410,7 +367,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Lean slightly forward", "Press up"),
         preferredIncrementKg = 2.5f
     )
     val dips = Exercise(
@@ -419,7 +375,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Lean forward", "Controlled bottom"),
         preferredIncrementKg = 0f
     )
     val skullCrusher = Exercise(
@@ -428,7 +383,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Elbows still", "Lower to forehead"),
         preferredIncrementKg = 2.5f
     )
     val dumbbellKickback = Exercise(
@@ -437,7 +391,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Elbow fixed at side", "Extend fully"),
         preferredIncrementKg = 2.5f
     )
 
@@ -448,7 +401,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Neutral wrist"),
         preferredIncrementKg = 2.5f
     )
     val inclineDumbbellCurl = Exercise(
@@ -457,7 +409,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Stretch at bottom"),
         preferredIncrementKg = 2.5f
     )
     val hammerCurl = Exercise(
@@ -466,7 +417,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Neutral grip", "No swing"),
         preferredIncrementKg = 2.5f
     )
     val ezBarCurl = Exercise(
@@ -475,7 +425,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Controlled tempo"),
         preferredIncrementKg = 2.5f
     )
     val cableCurl = Exercise(
@@ -484,7 +433,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Constant tension", "No momentum"),
         preferredIncrementKg = 2.5f
     )
     val preacherCurl = Exercise(
@@ -493,7 +441,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Pad under armpits", "No swing at bottom"),
         preferredIncrementKg = 2.5f
     )
     val dragCurl = Exercise(
@@ -502,7 +449,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Pull elbows back", "Bar stays close to body"),
         preferredIncrementKg = 2.5f
     )
 
@@ -513,7 +459,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.BACK),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Chest up", "Depth to parallel"),
         preferredIncrementKg = 2.5f
     )
     val frontSquat = Exercise(
@@ -522,7 +467,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.GLUTES),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Elbows high", "Upright torso"),
         preferredIncrementKg = 2.5f
     )
     val hackSquat = Exercise(
@@ -531,7 +475,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Feet low on plate", "Controlled descent"),
         preferredIncrementKg = 2.5f
     )
 
@@ -541,7 +484,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = "WATSON",
-        defaultCues = listOf("Feet low on plate", "Controlled descent"),
         preferredIncrementKg = 2.5f
     )
     val hackSquatHammer = Exercise(
@@ -550,7 +492,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Load plates evenly", "Full range without bounce"),
         preferredIncrementKg = 2.5f
     )
     val smithSquat = Exercise(
@@ -559,7 +500,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Feet slightly forward", "Controlled tempo"),
         preferredIncrementKg = 2.5f
     )
     val legPress = Exercise(
@@ -568,7 +508,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Press through whole foot"),
         preferredIncrementKg = 5.0f
     )
     val legPressMatrix = Exercise(
@@ -577,7 +516,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Adjust seat depth", "No knee lockout"),
         preferredIncrementKg = 5.0f
     )
     val legExtension = Exercise(
@@ -586,7 +524,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Quad isolation"),
         preferredIncrementKg = 2.5f
     )
     val legExtensionTechnogym = Exercise(
@@ -595,7 +532,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Adjust back pad", "Single leg option available"),
         preferredIncrementKg = 2.5f
     )
     val bulgarianSplitSquat = Exercise(
@@ -604,7 +540,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Slight forward lean", "Rear knee near floor"),
         preferredIncrementKg = 2.5f
     )
     val walkingLunge = Exercise(
@@ -613,7 +548,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Long stride", "Stable torso"),
         preferredIncrementKg = 2.5f
     )
     val gobletSquat = Exercise(
@@ -622,7 +556,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.CORE),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Hold at chest", "Upright torso"),
         preferredIncrementKg = 2.5f
     )
     val sissySquat = Exercise(
@@ -631,7 +564,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Lean back", "Knees forward over toes"),
         preferredIncrementKg = 0f
     )
 
@@ -642,7 +574,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Hamstring focus"),
         preferredIncrementKg = 2.5f
     )
     val lyingLegCurl = Exercise(
@@ -651,7 +582,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Drive heels to glutes", "No hip lift"),
         preferredIncrementKg = 2.5f
     )
     val rdl = Exercise(
@@ -660,7 +590,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Hip hinge", "Soft knee bend"),
         preferredIncrementKg = 2.5f
     )
     val barbellRdl = Exercise(
@@ -669,7 +598,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Bar close to shins", "Hinge at hips only"),
         preferredIncrementKg = 2.5f
     )
     val hipThrust = Exercise(
@@ -678,7 +606,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Drive hips up", "Pause at top"),
         preferredIncrementKg = 2.5f
     )
     val hipThrustMachine = Exercise(
@@ -687,7 +614,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Pad across hips", "Full extension"),
         preferredIncrementKg = 2.5f
     )
     val hipAdductor = Exercise(
@@ -696,7 +622,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.QUADS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Press knees together"),
         preferredIncrementKg = 2.5f
     )
     val hipAbduction = Exercise(
@@ -705,7 +630,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = emptyList(),
         preferredIncrementKg = 2.5f
     )
     val gluteKickback = Exercise(
@@ -714,7 +638,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Drive heel back", "Squeeze at peak"),
         preferredIncrementKg = 2.5f
     )
     val reverseHyper = Exercise(
@@ -723,7 +646,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Swing from hips", "Control negative"),
         preferredIncrementKg = 2.5f
     )
 
@@ -734,7 +656,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Listen to the calf"),
         preferredIncrementKg = 2.5f
     )
     val seatedCalfRaise = Exercise(
@@ -743,7 +664,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Full stretch"),
         preferredIncrementKg = 2.5f
     )
     val donkeyCalfRaise = Exercise(
@@ -752,7 +672,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Hinge forward", "Deep stretch at bottom"),
         preferredIncrementKg = 2.5f
     )
 
@@ -764,7 +683,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Controlled lift"),
         preferredIncrementKg = 0f
     )
     val cableCrunch = Exercise(
@@ -773,7 +691,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.CABLE,
         brand = null,
-        defaultCues = listOf("Round spine", "Drive elbows to knees"),
         preferredIncrementKg = 2.5f
     )
     val abWheelRollout = Exercise(
@@ -782,7 +699,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Hollow body position", "Control extension"),
         preferredIncrementKg = 0f
     )
     val plank = Exercise(
@@ -791,7 +707,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Brace everything", "Neutral spine"),
         preferredIncrementKg = 0f
     )
     val deadBug = Exercise(
@@ -800,7 +715,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Lower back pressed to floor", "Opposite arm/leg"),
         preferredIncrementKg = 0f
     )
 
@@ -811,7 +725,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Straight body", "Full tension"),
         preferredIncrementKg = 0f
     )
     val diamondPushUp = Exercise(
@@ -820,7 +733,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.CHEST),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Hands close together", "Elbows tucked"),
         preferredIncrementKg = 0f
     )
     val pikePushUp = Exercise(
@@ -829,7 +741,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.BODYWEIGHT,
         brand = null,
-        defaultCues = listOf("Hips high", "Head between hands"),
         preferredIncrementKg = 0f
     )
 
@@ -840,7 +751,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = null,
-        defaultCues = listOf("Slow and controlled", "Avoid hyperextension"),
         preferredIncrementKg = 2.5f
     )
     val farmerWalk = Exercise(
@@ -849,7 +759,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.FOREARMS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Brace core", "Walk tall"),
         preferredIncrementKg = 2.5f
     )
     val shrugs = Exercise(
@@ -858,7 +767,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.BARBELL,
         brand = null,
-        defaultCues = listOf("Lift shoulders to ears", "Hold at peak"),
         preferredIncrementKg = 5.0f
     )
     val dumbbellShrug = Exercise(
@@ -867,7 +775,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Arms straight", "Elevate scapulae"),
         preferredIncrementKg = 2.5f
     )
     val wristCurl = Exercise(
@@ -876,7 +783,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Forearms on bench", "Full range"),
         preferredIncrementKg = 2.5f
     )
     val reverseWristCurl = Exercise(
@@ -885,7 +791,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        defaultCues = listOf("Extensor focus", "Control negative"),
         preferredIncrementKg = 2.5f
     )
 
@@ -896,7 +801,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Hold ryggen mod puden", "Fuld bevægelse uden at låse albuer"),
         preferredIncrementKg = 2.5f
     )
     val chestPressPrecor = Exercise(
@@ -905,10 +809,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf(
-            "Fokus på brystspænding",
-            "Juster sædet så håndtagene er ved midt-bryst"
-        ),
         preferredIncrementKg = 2.5f
     )
     val pecFlyMatrix = Exercise(
@@ -917,7 +817,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Let bøjning i albuerne", "Squeeze i midten"),
         preferredIncrementKg = 2.5f
     )
     val inclinePressHammer = Exercise(
@@ -926,7 +825,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Uafhængige arme", "Styr spændingen på vej ned"),
         preferredIncrementKg = 1.25f
     )
 
@@ -937,7 +835,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Træk ned mod øvre bryst", "Læn let tilbage"),
         preferredIncrementKg = 2.5f
     )
     val latPulldownPrecor = Exercise(
@@ -946,7 +843,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Træk albuerne ned og tilbage"),
         preferredIncrementKg = 2.5f
     )
     val highRowHammer = Exercise(
@@ -955,7 +851,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Træk i en bue nedad", "Squeeze skulderbladene sammen"),
         preferredIncrementKg = 1.25f
     )
     val divergingRowMatrix = Exercise(
@@ -964,7 +859,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Brystet fast mod puden", "Fuld stræk i ryggen"),
         preferredIncrementKg = 2.5f
     )
 
@@ -975,7 +869,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Hold albuerne let foran kroppen", "Pres opad uden at overstrække"),
         preferredIncrementKg = 2.5f
     )
     val shoulderPressPrecor = Exercise(
@@ -984,7 +877,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Plant fødderne solidt i gulvet"),
         preferredIncrementKg = 2.5f
     )
     val lateralRaiseMatrix = Exercise(
@@ -993,7 +885,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Løft med albuerne", "Kontroller bevægelsen nedad"),
         preferredIncrementKg = 2.5f
     )
 
@@ -1004,7 +895,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Hold albuerne stabile på puden"),
         preferredIncrementKg = 2.5f
     )
     val bicepsCurlMatrix = Exercise(
@@ -1013,7 +903,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Juster sædet så albuer stemmer med omdrejningspunktet"),
         preferredIncrementKg = 2.5f
     )
     val tricepsExtensionMatrix = Exercise(
@@ -1022,7 +911,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Hold albuer ind til siden", "Stræk armene helt ud"),
         preferredIncrementKg = 2.5f
     )
     val tricepsExtensionTechnogym = Exercise(
@@ -1031,7 +919,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Pres jævnt ned", "Hold skuldrene nede"),
         preferredIncrementKg = 2.5f
     )
     val seatedDipHammer = Exercise(
@@ -1040,7 +927,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Brug sikkerhedssele hvis nødvendigt", "Pres kraftfuldt ned"),
         preferredIncrementKg = 1.25f
     )
     val tricepsPressPrecor = Exercise(
@@ -1049,7 +935,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Fokus på hestesko-musklen (triceps)"),
         preferredIncrementKg = 2.5f
     )
 
@@ -1060,7 +945,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Stolens ryg fast mod lænden", "Squeeze i toppen"),
         preferredIncrementKg = 2.5f
     )
     val legExtensionPrecor = Exercise(
@@ -1069,7 +953,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Undgå at kaste vægten op"),
         preferredIncrementKg = 2.5f
     )
     val legPressPrecor = Exercise(
@@ -1078,7 +961,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Pres gennem hælen og midtfoden", "Ingen lockout af knæ"),
         preferredIncrementKg = 5.0f
     )
     val vSquatHammer = Exercise(
@@ -1087,7 +969,6 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Ryggen fladt mod puden", "Gå dybt for maksimal glute aktivering"),
         preferredIncrementKg = 5.0f
     )
     val seatedLegCurlMatrix = Exercise(
@@ -1096,7 +977,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Fastgør lårene godt", "Træk hælene godt ind under dig"),
         preferredIncrementKg = 2.5f
     )
     val seatedLegCurlPrecor = Exercise(
@@ -1105,7 +985,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Kontrolleret excentrisk fase (på vej tilbage)"),
         preferredIncrementKg = 2.5f
     )
     val lyingLegCurlTechnogym = Exercise(
@@ -1114,7 +993,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Hofterne presses ned i puden"),
         preferredIncrementKg = 2.5f
     )
     val gluteTrainerMatrix = Exercise(
@@ -1123,7 +1001,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Spænd i balderne i toppen af bevægelsen", "Brug hoften, ikke lænden"),
         preferredIncrementKg = 2.5f
     )
 
@@ -1134,7 +1011,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "HAMMER_STRENGTH",
-        defaultCues = listOf("Fokus på Soleus musklen", "Stræk langsomt i bunden"),
         preferredIncrementKg = 5.0f
     )
     val rotaryCalfPrecor = Exercise(
@@ -1143,7 +1019,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "PRECOR",
-        defaultCues = listOf("Hold benene strakte (næsten låste)", "Pres gennem tæerne"),
         preferredIncrementKg = 2.5f
     )
     val abCrunchMatrix = Exercise(
@@ -1152,7 +1027,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "MATRIX",
-        defaultCues = listOf("Brug mavemusklerne, træk ikke med armene"),
         preferredIncrementKg = 2.5f
     )
     val totalAbTechnogym = Exercise(
@@ -1161,7 +1035,6 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.MACHINE,
         brand = "TECHNOGYM",
-        defaultCues = listOf("Hold ryggen mod puden", "Fuld bøjning af overkroppen"),
         preferredIncrementKg = 2.5f
     )
 
