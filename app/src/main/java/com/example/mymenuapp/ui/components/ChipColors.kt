@@ -198,20 +198,10 @@ internal fun IronLogRemovableChip(
                 Text(text = label)
                 if (!subLabel.isNullOrEmpty()) {
                     Spacer(Modifier.width(4.dp))
-                    // A7: var titleMedium (16sp) i onSurface — altså STØRRE og mere
-                    // kontrastrig end det øvelsesnavn den kvalificerer (labelLarge,
-                    // 14sp). Markøren råbte højere end sagen.
-                    //
-                    // Underordningen sker via størrelse alene, ikke via alpha:
-                    // onPrimaryContainer ved alpha 0.7 måler 3,16:1 i lyst tema og
-                    // falder dermed under 4,5:1. Fuld styrke måler 5,49:1 lyst og
-                    // 8,10:1 mørkt.
-                    //
-                    // A16: farven sættes IKKE her. Den var låst til onPrimaryContainer
-                    // og fulgte derfor ikke med chippen ned i deaktiveret tilstand —
-                    // 5,22:1 for "no data" mod 2,31:1 for navnet den kvalificerer.
-                    // Arvet fra LocalContentColor er den onPrimaryContainer når chippen
-                    // er aktiv, altså uændret, og dæmpet sammen med labelen når den ikke er.
+                    // A7: var titleMedium (16sp) — større end navnet den kvalificerer.
+                    // Størrelsen bærer underordningen; alpha 0.7 måler kun 3,16:1 i lyst.
+                    // A16: farven arves fra LocalContentColor, så den dæmpes med labelen
+                    // når chippen er deaktiveret. Låst gav 5,22:1 mod navnets 2,31:1.
                     Text(
                         text = subLabel,
                         style = MaterialTheme.typography.labelSmall,
