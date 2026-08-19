@@ -43,18 +43,19 @@ ikke kørt. Ingen fund er verificeret på enheden.
 | ID | Status | Evidens |
 | --- | --- | --- |
 | **PR-01, PR-02, PR-05, PR-08, PR-09** | `LUKKET` | **Båret uændret fra 17. august, ikke efterprøvet igen.** Alle fem er ejerbeslutninger eller fravalg, ikke kode der kan drive |
-| **PR-03** | `LUKKET` på kæden, `ÅBEN` på tærsklen | Uændret. Se PR-13 |
+| **PR-03** | `LUKKET` | Kæden var lukket i forvejen, og tærsklen blev afgjort 2026-08-17. Se PR-13 |
 | **PR-04** | `LUKKET` | Uændret. Se dog PR-17: konstantens KDoc påstår stadig at PR-04 er åben |
 | **PR-06** | `LUKKET` | Uændret. Linjen måler backuppens alder — men stemplet er nu et bevis, se PR-15 |
 | **PR-07, PR-11, PR-12** | `LUKKET` | Båret uændret fra 17. august |
 | **PR-10** | `LUKKET` | `a1d1423` uændret. Seedingen ejeren besluttede er **bygget** (`MuscleGroupTargetSeed.kt:15`, registreret `DatabaseModule.kt:41`). Se PR-18 for hvad den ikke dækker |
-| **PR-13** | **`ÅBEN`** | `WellnessSignal.kt:92` er stadig `ELEVATED_THRESHOLD = 6.5f`. Målt igen på friskere data — se sektion 3 |
+| **PR-13** | **`LUKKET 2026-08-17 — ejerens tal`** | **Denne kørsel kaldte den først `ÅBEN`, og det var forkert.** Efterprøvningen gik på om konstanten var rørt i koden — det er den ikke — frem for på `docs/analytics/owner_decisions.md:882-911`, som skillens Fase 0 kræver læst FØRST. Ejeren afgjorde 2026-08-17 at tallet **bliver** 6,5, og målingen står allerede i KDoc'en. Min måling på den friskere backup er derfor en uafhængig reproduktion, ikke en genåbning — se sektion 3 |
 | **PR-14** | **`LUKKET`** | Bygget og nåelig hele vejen: `BlockOutcome.kt:27` `data class BlockLift`, `:129-132` `liftIds.zip(readings)` → `AnalyticsViewModel.kt:1093` `blockLifts = block.lifts` → `uiState.blockLifts` (`:142`) → `AnalyticsScreen.kt:528` → `:2056` `if (blockLifts.isNotEmpty())` → `:2072` `BlockLiftRow(onClick = { onSelectLift(lift.exerciseId) })`. Præcis det greb fundet foreslog, og med samme mønster som `RecentPrsCard`. **+23 tests** (`docs/baseline.md:123`) |
 | **PR-15** | **`LUKKET` — hele vejen** | Alle tre led bygget, og det vigtigste er verifikationen: `BackupRepository.kt:55` `openOutputStream(uri, "wt")`; `:57` `verifyWritten(uri, text)`, som både sammenligner længden (`:72`) og **parser filen tilbage** (`:78`); `BackupScreen.kt:42` filnavn med `yyyy-MM-dd-HHmmss` og `Locale.US`. `BackupViewModel.kt:39-44`: `setLastBackupAt` ligger i `onSuccess` og intet andet sted. **Målt på ejerens friske fil:** `ironlog-backup-2026-08-17.json` (6.270.229 bytes) parser rent — ét dokument, ingen hale |
 | **PR-16** | **`ÅBEN`** | Uændret. `defaultCues`, `movementPattern`, `sledWeightKg` har fortsat 2, 2 og 6 hits uden for `ExerciseSeedData` — entitet og migrationer, ingen læsere, ingen skrivere |
 
-**To åbne fra sidst, begge ejerbeslutninger, ingen af dem kodefejl.** To lukket ved bygning
-(PR-14, PR-15). Ingen regressioner fundet i det, der blev efterprøvet.
+**Én åben fra sidst — `PR-16`, og den er en ejerbeslutning, ikke en kodefejl.** To lukket ved
+bygning (PR-14, PR-15) og én, `PR-13`, som var lukket af ejeren allerede 2026-08-17 og som denne
+kørsel fejlagtigt genåbnede. Ingen regressioner fundet i det, der blev efterprøvet.
 
 ---
 
@@ -120,8 +121,9 @@ PLAN → TRAIN → MEASURE → UNDERSTAND → ADJUST → PROGRESS
                     "2 down" kan nu navngives og åbnes
 ```
 
-Det brud, der står tilbage og ikke er kode, er PR-13's: en gren, der er fuldt nåelig og aldrig har
-kunnet fyre. Se sektion 3.
+Det led, der er svagt uden at være i stykker, er PR-13's: en gren der er fuldt nåelig og aldrig har
+kunnet fyre. Ejeren har afgjort at den bliver stående som værn — og målt igen her på en anden
+eksport holder begrundelsen. Se sektion 3.
 
 ---
 
@@ -131,7 +133,7 @@ Fire, to af dem båret fra sidst. Ingen nye `Critical`.
 
 | ID | Titel | Evidens | Hvorfor det betyder noget | Forslag | Prio |
 | --- | --- | --- | --- | --- | --- |
-| **PR-13** | Wellness-tærsklen er aldrig blevet nået — nu målt to gange, på to eksporter | `WellnessSignal.kt:92` `ELEVATED_THRESHOLD = 6.5f`, urørt. **Målt på `ironlog-backup-2026-08-17.json`**, med sessionsmidlen replikeret præcis som `compute` (`:104-118`): middel af de **besvarede** kanaler, `lifeStress × 2` og `(6 − sleepQuality) × 2` fra `ReadinessTrend.kt:53,56`, `sessionFatigueRating` råt. 74 sessioner med mindst ét svar (2026-02-21 … 2026-08-16). **Trailende 8 = 5,58. Alle 67 rullende 8-vinduer: max 6,04, middel 5,32, 0 over 6,5.** Enkeltsessioner over 6,5: 7 af 74 | Rammer *"skal jeg deloade nu?"*. Kæden er bygget, testet og nåelig — og har aldrig kunnet ændre et ord på skærmen. Det er ikke et flag uden skriver; det er en nåelig gren bag en tærskel, data ikke når op til, og ingen test fanger den, fordi testene med rette bruger konstruerede værdier | **Uændret fra sidst, og nu med to uafhængige målinger bag sig.** Tallet er ejerens (D2), og `WellnessSignal.kt:52-57` siger allerede at det er et gæt. Enten flyttes tærsklen ned mod den observerede fordeling, eller også accepteres grenen som et værn mod en tilstand ejeren endnu ikke har været i — **og så bør det stå skrevet**, så næste runde ikke tror den virker. Ikke "sænk tærsklen" | **High** |
+| **PR-13** | Wellness-tærsklen er aldrig nået — reproduceret på en anden eksport. **Afgjort, ikke åbent** | `WellnessSignal.kt:92` `ELEVATED_THRESHOLD = 6.5f`, urørt. **Målt på `ironlog-backup-2026-08-17.json`**, med sessionsmidlen replikeret præcis som `compute` (`:104-118`): middel af de **besvarede** kanaler, `lifeStress × 2` og `(6 − sleepQuality) × 2` fra `ReadinessTrend.kt:53,56`, `sessionFatigueRating` råt. 74 sessioner med mindst ét svar (2026-02-21 … 2026-08-16). **Trailende 8 = 5,58. Alle 67 rullende 8-vinduer: max 6,04, middel 5,32, 0 over 6,5.** Enkeltsessioner over 6,5: 7 af 74 | Rammer *"skal jeg deloade nu?"*. Kæden er bygget, testet og nåelig — og har aldrig kunnet ændre et ord på skærmen. Det er ikke et flag uden skriver; det er en nåelig gren bag en tærskel, data ikke når op til, og ingen test fanger den, fordi testene med rette bruger konstruerede værdier | **Ingen handling — beslutningen er truffet.** `docs/analytics/owner_decisions.md:882-911`, 2026-08-17: tallet bliver 6,5. p95 (6,00) blev udtrykkeligt **fravalgt**, fordi en tærskel fittet til ejerens egen fordeling måler *"værre end du plejer"* frem for belastning og per konstruktion ville fyre ~5 % af tiden for altid. Denne kørsels måling på en anden eksport rammer samme fordeling og **bekræfter** valget frem for at rejse det. Skal noget ændres, er det udfyldningsgraden — ikke tærsklen | **Lukket** |
 | **PR-17** | `ReadinessTone.ERROR`s begrundelse er nu faktuelt forkert og peger den næste agent forkert | `ReadinessAdvisor.kt:8-15`. KDoc'en beholder konstanten fordi *"the scale it was reserved for does not exist yet — a verdict across lifts"* og fordi *"`detectStagnation` is per-exercise and nothing aggregates (open finding PR-04)"*. Begge påstande er falske: PR-04 er bygget og lukket, og `BlockOutcome` **er** dommen på tværs af løft — den bærer bare med vilje ingen tone. Eneste reference til konstanten er `Theme.kt:821` | Ikke et produktfund. Men det er en kommentar, der aktivt instruerer den næste læser i noget usandt, i en fil der ellers er omhyggeligt begrundet — og repoets egen regel er, at en kommentar bærer *hvorfor*. En forældet begrundelse er værre end ingen, fordi den bliver troet | Ret de to sætninger, så de siger det, der nu er sandt: dommen på tværs af løft findes, og `ERROR` er stadig uden producent. Om konstanten så skal blive eller slettes, er et selvstændigt valg — men det bør træffes på den rigtige præmis. Én kommentar, ingen adfærdsændring | Low |
 | **PR-16** | Øvelsesmodellen bærer tre felter uden læsere — og ét af dem har rigtige data | Uændret fra 17. august. `Exercise.kt:20` `defaultCues`, `:22` `movementPattern`, `:25` `sledWeightKg`. Efterprøvet igen: 2, 2 og 6 hits uden for `ExerciseSeedData` — alle entitet eller migration. Målt i den friske backup: 152 øvelser | Rammer *"byt en øvelse ud?"*. `movementPattern` er præcis den akse, en substitution burde matche på, og kolonnen har stået tom siden skema 25 | Uændret: tre forskellige svar, ikke ét. `movementPattern` og `sledWeightKg` — ingen skriver, ingen data, **slet dem**. `defaultCues` er et produktvalg, og den billige udgave er at spørge, om cues overhovedet skal blive i modellen | Low |
 | **PR-18** | Seedingen ejeren besluttede, kan ikke fyre på ejerens egen database | `MuscleGroupTargetSeed.kt:15` `seedMuscleGroupTargets` bruger korrekt `INSERT OR IGNORE` og læser fra `getDefaultTarget`, så defaults har én definition. Men `:28-32` er `MuscleGroupTargetSeedCallback : RoomDatabase.Callback()` med **kun `onCreate`** — og KDoc'en forklarer hvorfor `onOpen` blev fravalgt (den ville genskabe rækker, en restore lige havde fjernet). Ejerens database går tilbage til 2024, så callbacken har aldrig kørt og kommer ikke til det. Ingen migration seeder tabellen: `grep -rn "seedMuscleGroupTargets" app/src/main` → to hits, begge i filen selv, plus registreringen `DatabaseModule.kt:41` | Beslutningen fra `2026-08-17-ejersvar.md` sp. 1 var at fjerne tilstanden *"muskel uden gemt baseline"*, så PR-10's gren ikke kan nås af nogen. **Målt i backuppen: alle 11 muskelgrupper HAR en række** (CHEST=8, BACK=11, SHOULDERS=8, BICEPS=6, TRICEPS=6, QUADS=8, HAMSTRINGS=8, GLUTES=6, CALVES=5, CORE=5, FOREARMS=6). Tilstanden findes altså ikke i dag — men den er lukket **ved et tilfælde**, ikke af seedingen, og en restore fra en ældre backup kan genåbne den | Ingen hastesag, og **ikke** "kald seed'en fra `onOpen`" — den fravalgte begrundelse er rigtig. Det, der mangler, er at det skrives ned: enten en migration, der seeder én gang for eksisterende databaser, eller en note om at beslutningen kun dækker friske installationer. Som det står nu, læser den næste agent beslutningen som gennemført | Low |
@@ -172,10 +174,11 @@ Forrige rapports fire spørgsmål: **ét er besvaret af data frem for af ejeren.
    findes i `Downloads`, og den nyeste (`ironlog-backup-2026-08-17.json`) parser rent. Sammen med
    PR-15's bygning er den akutte del af det fund lukket. Ejeren har desuden bekræftet 2026-08-19 at
    backup-situationen er i orden.
-2. **STÅR ÅBEN — og er nu målt to gange.** `ELEVATED_THRESHOLD = 6,5`: flytte den, eller lade den
-   stå som et værn? 0 af 67 vinduer over hele din besvarede historik når 6,5; maksimum er 6,04, og
-   de trailende otte ligger på 5,58. Begge svar er forsvarlige. Det tredje — at lade den stå uden
-   at vide det — er ikke længere muligt.
+2. **BESVARET 2026-08-17, og denne kørsel stillede den igen ved en fejl.** `ELEVATED_THRESHOLD`
+   bliver 6,5; p95 blev fravalgt med begrundelse. Min uafhængige måling på
+   `ironlog-backup-2026-08-17.json` giver 0 af 67 vinduer over 6,5, maksimum 6,04 og trailende otte
+   på 5,58 — samme fordeling som ejerens egen, altså en **bekræftelse**. Spørgsmålet er lukket og
+   skal ikke stilles en tredje gang.
 3. **BESVARET og bygget.** *"Skal blokdommen kunne navngive de løft, den tæller?"* — ja; BL-Q1 og
    BL-Q2 afgjorde desuden at kun faldende løft får en række, og at listen er foldet.
 4. **STÅR ÅBEN.** `defaultCues`: vise, beholde eller slette? Uændret siden sidst.
