@@ -149,8 +149,17 @@ En sletning ville være sikker — `evaluateStagnationStatus` bruges uafhængigt
 `AnalyticsRepositoryTest` beskriver feltets adfærd, og ejeren har valgt at beholde begge dele.
 **Rejs den ikke som et fund igen.**
 
-**Én ting venter stadig på ejeren:** PR-04's placering i Coach's Corner er `[AUTO-BESLUTTET]`
-og mangler et efter-screenshot. Den står i `docs/analytics/owner_decisions.md`.
+**PR-04's placering er OK 2026-08-19 — og var allerede lukket.** Denne linje sagde indtil nu at
+den stod `[AUTO-BESLUTTET]` og manglede et efter-screenshot. Begge dele var forældet: placeringen
+i Coach's Corner blev **omgjort 2026-08-17 af `#BTB-01`**, hvor dommen flyttede til Whole Body som
+sit eget kort og `Block:`-præfikset udgik. Tilbagerulningen kostede præcis den ene `if`-blok og
+den ene parameter posten havde forudsagt — første gang `[AUTO-BESLUTTET]`-køen faktisk fangede
+noget. Ejeren har nu bekræftet den nuværende placering. **Analytics har ingen åbne
+ejerbeslutninger tilbage.**
+
+**Det har `settings` derimod, og de blev overset indtil nu:** `docs/settings/owner_decisions.md`
+bærer to poster i `[AUTO-BESLUTTET - Kræver ejer-review]` og to der aldrig blev besluttet. Se
+afsnittet nedenfor.
 
 `2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
 der kun er sagt, findes ikke for dig.
