@@ -20,8 +20,11 @@ på), `run-ironlog` (enheden er forbudt for denne rolle).
 ## Denne kørsels rækkevidde — læs den før tallene
 
 Det er en **smal delta**. Den efterprøver forrige rapports seksten ID'er i kilden og kører Fase 3
-forfra på en friskere backup. Den **re-deriverer ikke** Fase 1, 2 og 4b: beslutningstabellen og
-optællingen bæres uændret videre fra 17. august og er markeret som båret, ikke som målt igen.
+forfra på en friskere backup. Den **re-deriverer ikke Fase 1 og 2.**
+
+**Fase 4b ER genudledt — men i tillægget nederst, skrevet efter resten.** Sektion 1's optælling
+herunder er stadig den bårne fra 17. august; den målte står i tillægget, og de to er ikke
+sammenlignelige. Læs begge, eller læs tillægget.
 
 Grunden er ærlig frem for principiel: budgettet gik til at efterprøve de fund, der stod åbne, og
 til at måle det, ingen havde målt. En optælling, jeg ikke har genudledt, ville se ud som evidens
@@ -63,8 +66,10 @@ kørsel fejlagtigt genåbnede. Ingen regressioner fundet i det, der blev efterpr
 
 **B — et træningsværktøj, med den ene fod i C. Uændret placering.**
 
-Fase 4b's optælling — 7 `STØTTET` / 3 `DELVIST` / 0 `UNÅELIG` / 4 `USTØTTET` — **bæres uændret
-fra 17. august og er ikke genudledt.** Den bør ikke citeres som denne kørsels måling.
+Fase 4b's optælling — 7 `STØTTET` / 3 `DELVIST` / 0 `UNÅELIG` / 4 `USTØTTET` — **er den bårne fra
+17. august.** Den bør ikke citeres som denne kørsels måling. **Den målte står i tillægget nederst:
+7 / 4 / 0 / 1 på tolv beslutninger**, udledt forfra af de seks horisonter, og den flytter ikke
+bogstavet — men den navngiver præcis hvad der holder appen på `B`. Se `PR-19`.
 
 To bevægelser er derimod målt, og de trækker samme vej:
 
@@ -192,3 +197,51 @@ Forrige rapports fire spørgsmål: **ét er besvaret af data frem for af ejeren.
 ---
 
 *Gemt i: `docs/product-review/2026-08-19-product-review.md`*
+
+---
+
+## Tillæg — Fase 4b, Decision Mapping (målt, ikke båret)
+
+Skrevet efter rapporten ovenfor, som udtrykkeligt bar optællingen videre fra 17. august uden at
+genudlede den. **Det gør dette afsnit.** Fasen afgør dommen i sektion 1, så en båret optælling er
+en båret dom.
+
+**Metode.** Beslutningerne er opstillet efter Fase 4's seks horisonter, ikke efter skærme. Hver
+klassifikation bærer `fil:linje` og et rækkeviddebevis: for `STØTTET`/`DELVIST` en kaldsvej fra en
+skærm og ned, for `USTØTTET` den søgning der ikke finder noget.
+
+| # | Horisont | Beslutning | Klass. | Evidens |
+| --- | --- | --- | --- | --- |
+| 1 | Nu | Hvilken vægt på stangen? | `STØTTET` | `WorkoutPageBuilders.kt:94` bygger `"Next: 125×5"`, renderet `WorkoutSessionComponents.kt:518` på log-skærmen, før sættet |
+| 2 | Nu | Et sæt mere, eller stop? | **`USTØTTET`** | Søgningen er beviset: `grep -rn "readiness\|fatigue" ui/screens/training/log/*.kt` → **ét hit, og det er en prosakommentar** om sved og kridt (`WorkoutSessionComponents.kt:215`). Log-skærmen bærer ingen belastningsdom under sættet |
+| 3 | Nu | Hvor lang pause? | `STØTTET` | `WorkoutSessionViewModel.kt:276-277` (`isRestTimerRunning`, `restTimerSeconds`), på log-skærmen |
+| 4 | I dag | Kør som planlagt, skalér ned, eller aflys? | **`DELVIST`** | Dommen findes og er nåelig — men **kun** `AnalyticsScreen.kt:450`, og den handler om det **valgte** løft (`AnalyticsViewModel.kt:133`). Se søgningen i #2: nul readiness på loggen. Løfteren skal forlade den skærm beslutningen træffes på, gå til Analytics og vælge et løft |
+| 5 | I dag | Byt en øvelse ud? | `STØTTET` | Sidste præstation i loggens `QuickExercisePickerSheet.kt:357`, nåelig via rækkemenuen (`WorkoutSessionComponents.kt:464`). Lukket som SWP-01 |
+| 6 | Denne uge | Er jeg på vej mod volumenmålet? | `STØTTET` | Muskelstrimlen øverst på loggen, gjort/mål pr. muskel. Display-koden er `Formatters.kt:83`; set på enheden i dag som `CHE 8/8`, `BCK 7/11` |
+| 7 | 4–8 uger | Skal jeg deloade nu? | **`DELVIST`** | `ReadinessAdvisor.kt:136` *"Consider a deload."* — men kun på Analytics, og wellness-grenen der kunne blokere modsigelsen har aldrig kunnet fyre (PR-13, målt to gange) |
+| 8 | 4–8 uger | Skal vægten op eller ned på dette løft? | **`DELVIST`** | Dommen står på Exercise-fanen; ændringen laves i program-builderen. **En dom uden en handling er halv støtte** |
+| 9 | Flere måneder | Virker blokken? | `STØTTET` | `BlockOutcome` øverst på Whole Body, `AnalyticsScreen.kt:485-493` |
+| 10 | Flere måneder | Skal en øvelse ud af programmet? | **`DELVIST`** | PR-14 gav de faldende løft navn og et klik (`AnalyticsScreen.kt:2072`) — men klikket går til Exercise-fanen, ikke til programmet. Samme halve støtte som #8 |
+| 11 | Langsigtet | Er jeg blevet stærkere, og på hvad? | `STØTTET` | `StrengthCard` (`:458` → `:762`, "Estimated 1RM (kg)") og `RelativeStrengthCard` (`:482`) |
+| 12 | Langsigtet | Kan jeg gendanne min historik? | `STØTTET` | PR-15: skrivningen afkorter (`BackupRepository.kt:55`) og verificeres ved at læses tilbage og parses (`:57`, `:72`, `:78`) før stemplet sættes |
+
+**Optælling: 7 `STØTTET` · 4 `DELVIST` · 0 `UNÅELIG` · 1 `USTØTTET`, på 12 beslutninger.**
+
+**Tallene er ikke sammenlignelige med de bårne 7/3/0/4, og det skal siges frem for at skjules:**
+den optælling stod på 14 beslutninger, og listen bag den er ikke itemiseret i den rapport jeg
+læste. Min liste er udledt forfra af de seks horisonter. Sammenlign derfor mønstret, ikke tallene.
+
+### Det mønster optællingen viser — nyt fund
+
+| ID | Titel | Evidens | Hvorfor det betyder noget | Forslag | Prio |
+| --- | --- | --- | --- | --- | --- |
+| **PR-19** | Alle fire `DELVIST` er den samme fejl: dommen står på Analytics, handlingen ligger et andet sted | #4, #7, #8, #10 ovenfor. Fire forskellige beslutninger, fire forskellige horisonter, **én form** — signalet er beregnet, korrekt og nåeligt, og det står på en anden skærm end den hvor løfteren handler. Ingen af dem er `UNÅELIG`; kategorien er tom, og det er den rigtige måde at sige det på | Det er ikke fire fund der skal lukkes hver for sig, og det er derfor de aldrig er blevet lukket: hver enkelt ser ud som en placeringsdetalje, og tilsammen er de forskellen mellem `B` og `C`. Appen **ved** hvad løfteren skal gøre i alle fire tilfælde. Den siger det bare et sted, hvor beslutningen ikke træffes | **Ikke en ny skærm og ikke en ny beregning.** Den billigste prøve er #4 alene: dagens readiness-dom findes allerede, og log-skærmen er hvor sessionen begynder. Om den hører hjemme der er ejerens valg — `Do Not Build` forbyder udtrykkeligt *"et andet fatigue-tal på log-skærmen"*, og den regel må ikke omgås ved at kalde det noget andet. **Spørg, byg ikke** | **High** |
+
+### Dommen, målt
+
+**Fortsat `B` — men den ene fod i `C` kan nu navngives præcist.** Nul `UNÅELIG` og kun én
+`USTØTTET` er et stærkt system; det der holder den på `B`, er ikke manglende capability, men at
+fire af de mest konsekvensfulde beslutninger får deres svar på en anden skærm end den, de træffes
+på. Det er PR-19, og det er én beslutning for ejeren frem for fire runder.
+
+**Fase 1 og 2 er stadig ikke re-deriveret.** Dette tillæg dækker Fase 4b alene.
