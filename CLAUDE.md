@@ -698,8 +698,8 @@ filer.
 1. reviewer: hent AL evidens i én runde -> ANALYSÉR -> HANDOFF gemmes i
    docs/<skærmnavn>/handoffs/
 2. builder: PLAN -> BRUGEREN GODKENDER -> IMPLEMENT ("Gemt i:"-bekræftelse)
-3. qa: QA på diff + før/efter-screenshots
-4. reviewer: REVIEW på nyt efter-screenshot -> nummereret forskelsliste
+3. qa: evidensporten mod review-evidence.md FØRST, derefter QA på diff + kode + før/efter
+4. reviewer: REVIEW på ny efter-evidens (screenshot eller golden) -> nummereret forskelsliste
 5. Ikke-tom liste: builder FIX -> gentag fra trin 3. Tom liste = færdig.
 
 ### Selvverifikation (gælder altid)
@@ -739,8 +739,16 @@ ikke.
 
 - Reviewer angiver i docs/<skærmnavn>/review-evidence.md de EKSAKTE filnavne der kræves,
   efter navnekonventionen ovenfor.
-- Orchestrator tjekker at hver fil findes FØR qa køres. Mangler en, hentes
-  den først – en runde der lukker med CANNOT VERIFY er ikke lukket.
+- **qa tjekker selv at hver fil findes, i sit eget træ, som første handling.** Mangler
+  en, kan dens ID ikke lukkes – en runde der lukker med CANNOT VERIFY er ikke lukket.
+  Ejerens afgørelse 2026-08-19. Indtil da lå porten hos orkestratoren, og det var forkert
+  af to grunde: qa læser i forvejen den samme fil og den samme kode fra disk i det træ
+  arbejdet ligger i, så porten var en ekstra læsning af samme liste; og orkestratoren står
+  uden for worktreet og ville gate på et træ, den ikke ejer.
+- **Efter-evidensen behøver ikke være et screenshot.** Kan runden ikke hente nye
+  optagelser – enheden er ejerens og ikke altid fri – navngiver review-evidence.md
+  Roborazzi-goldens og testnavne i stedet. En golden er deterministisk og bliver stående
+  som regressionsværn; et screenshot forsvinder med sessionen.
 - Et acceptkriterium der kræver flere ankre eller tilstande kræver ét
   screenshot per anker. Ét billede har gentagne gange skjult netop det
   symptom kriteriet var skrevet for at fange.
