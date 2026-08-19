@@ -80,6 +80,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -1870,6 +1871,40 @@ internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
+ * BL-Q2: the falling lifts sit behind this row.
+ *
+ * The count is the collapsed state's whole job — "2 falling" already answers how many, so the tap
+ * is only ever about which. Collapsed by default: the list is longest in the block where the rest
+ * of the card has most to say.
+ */
+@Composable
+private fun BlockLiftsToggle(falling: Int, expanded: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .heightIn(min = SecondaryActionHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "${count(falling, plural(falling, "lift"))} falling",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = if (expanded) "Hide the falling lifts" else "Show the falling lifts",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(if (expanded) 180f else 0f)
+        )
+    }
+}
+
+/**
  * PR-14. One lift the verdict counted as flat or down, by name.
  *
  * The name is `onSurface` and the word is `onSurfaceVariant` — the same two roles the rows below
@@ -2023,8 +2058,19 @@ internal fun OverallCard(
                 // first name sits 2dp under the verdict's second line and reads as a third line of
                 // it. See `block-lifts-large-font.png`.
                 Spacer(Modifier.height(4.dp))
-                blockLifts.forEach { lift ->
-                    BlockLiftRow(lift = lift, onClick = { onSelectLift(lift.exerciseId) })
+                // BL-Q2 (ejeren, 2026-08-19): foldet. Listen voksede præcis i den blok hvor der
+                // var mest andet at læse; tallet i togglen svarer på "hvor mange", og trykket på
+                // "hvilke".
+                var expanded by rememberSaveable { mutableStateOf(false) }
+                BlockLiftsToggle(
+                    falling = blockLifts.size,
+                    expanded = expanded,
+                    onClick = { expanded = !expanded }
+                )
+                if (expanded) {
+                    blockLifts.forEach { lift ->
+                        BlockLiftRow(lift = lift, onClick = { onSelectLift(lift.exerciseId) })
+                    }
                 }
             }
             HorizontalDivider(

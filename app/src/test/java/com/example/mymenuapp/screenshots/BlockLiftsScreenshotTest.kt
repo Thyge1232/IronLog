@@ -53,10 +53,15 @@ class BlockLiftsScreenshotTest {
     private val line = BlockOutcome.line(BlockOutcomeTally(progressing = 4, flat = 1, down = 1))!!
     private val allProgressing = BlockOutcome.line(BlockOutcomeTally(progressing = 6))!!
 
-    /** The two lifts the verdict counted, worst first — a regression, then a plateau. */
+    /**
+     * The lifts BEHIND the verdict's `1 down`, worst first.
+     *
+     * BL-Q1 (owner, 2026-08-19): only falling lifts get a row, so the plateau this used to hold is
+     * gone. Keeping it would have put "2 lifts falling" on a card whose own line says "1 down" —
+     * the golden made that visible, which is the reason it is worth having.
+     */
     private val lifts = listOf(
-        BlockLift(exerciseId = 2L, name = "Squat", status = StagnationStatus.REGRESSING),
-        BlockLift(exerciseId = 1L, name = "Bench Press", status = StagnationStatus.PLATEAU)
+        BlockLift(exerciseId = 2L, name = "Squat", status = StagnationStatus.REGRESSING)
     )
 
     private val frequency = TrainingFrequency(
