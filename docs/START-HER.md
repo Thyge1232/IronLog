@@ -138,11 +138,19 @@ der allerede fandtes. Ejerens base går tilbage til 2024, så den fik ingen ræk
 først når man selv gemmer i target-editoren. Antagelsen om at fundet ikke bed i praksis holdt
 altså ikke; det bed på hver muskel der aldrig var redigeret i hånden.
 
-**To ting venter på ejeren, ikke på kode:** PR-04's placering i Coach's Corner er
-`[AUTO-BESLUTTET]` og mangler et efter-screenshot, og `comparePeriods.stagnationLevel` er stadig
-et program-bredt felt med ti tests og nul læsere — bevidst urørt, fordi valget mellem at rette
-den, slette den eller lade den ligge er et produktvalg. Begge står i
-`docs/analytics/owner_decisions.md`.
+**`comparePeriods.stagnationLevel` er afgjort 2026-08-19: den bliver liggende, som den er.**
+Ejerens valg, og evidensen bag det er værd at have, så den ikke bliver genrejst hver runde.
+Feltet SÆTTES to steder (`AnalyticsRepository.kt:348` og `:582`) og LÆSES ingen steder i
+produktionskode — den sidste læser forsvandt da Exercise-fanen fik ét reading til at fodre
+både ordet, prosaen og de to delta-fliser, og kommentaren på `AnalyticsViewModel.kt:1030`
+forklarer hvorfor: fallbacken skiftede statistik præcis i den tilstand hvor data er tyndest.
+En sletning ville være sikker — `evaluateStagnationStatus` bruges uafhængigt af
+`detectStagnation` på `:543`, så intet ville blive forældreløst — men ti tests i
+`AnalyticsRepositoryTest` beskriver feltets adfærd, og ejeren har valgt at beholde begge dele.
+**Rejs den ikke som et fund igen.**
+
+**Én ting venter stadig på ejeren:** PR-04's placering i Coach's Corner er `[AUTO-BESLUTTET]`
+og mangler et efter-screenshot. Den står i `docs/analytics/owner_decisions.md`.
 
 `2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
 der kun er sagt, findes ikke for dig.
