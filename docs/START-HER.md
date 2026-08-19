@@ -157,9 +157,19 @@ den ene parameter posten havde forudsagt — første gang `[AUTO-BESLUTTET]`-kø
 noget. Ejeren har nu bekræftet den nuværende placering. **Analytics har ingen åbne
 ejerbeslutninger tilbage.**
 
-**Det har `settings` derimod, og de blev overset indtil nu:** `docs/settings/owner_decisions.md`
-bærer to poster i `[AUTO-BESLUTTET - Kræver ejer-review]` og to der aldrig blev besluttet. Se
-afsnittet nedenfor.
+**`settings` havde to, og de blev overset indtil 2026-08-19** — BK-Q1 (ordlyden når en backup
+ikke kan verificeres) og BK-Q2 (fuld typet afkodning, allerede afgjort på en måling). Begge er
+nu godkendt af ejeren. **Hele `[AUTO-BESLUTTET]`-køen er dermed tom på tværs af alle skærme.**
+
+To punkter i `docs/settings/owner_decisions.md` står stadig under "Ikke besluttet", og de er
+udskudt med vilje, ikke glemt: **BK-Q3** — hvad en import skal gøre ved en ældre `dbVersion`;
+feltet skriver det rigtige tal og har fortsat ingen læser. **BK-Q4** — ejerens fil af 2026-08-13
+findes kun i repareret form ved siden af originalen.
+
+**Læs køen på tværs af ALLE skærme, ikke én mappe.** Netop den fejl gjorde at settings-posterne
+blev rapporteret som "ingenting tilbage" en hel dag: `grep -rn "AUTO-BESLUTTET - Kræver"
+docs/*/owner_decisions.md` er søgningen, og et hit i prosa er ikke det samme som et i en
+Status-linje.
 
 `2026-08-14-ejersvar.md` bærer ejerens svar på de spørgsmål rapporten stillede; en beslutning
 der kun er sagt, findes ikke for dig.

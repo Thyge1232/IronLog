@@ -74,7 +74,7 @@ runde. Se handoffens §6.
 - **Konsekvens:** ordlyden ligger som `internal const val BACKUP_NOT_VERIFIED` i
   `BackupViewModel.kt` og refereres af testen frem for at være gentaget der, så en ændring af
   ordlyden er ét sted og river ingen test i stykker.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-19 — ejeren godkendte ordlyden]`. Sætningen står som den blev foreslået. Den bliver dermed appens svar i den ene tilstand hvor en fil FINDES og ikke kan bruges, og "do not rely on this file" er den halvdel der forhindrer det dyre udfald — at nogen gemmer den og opdager problemet den dag den skal bruges, hvilket er præcis hvad 2026-08-13-filen gjorde. Ordlyden ligger som `BACKUP_NOT_VERIFIED` ét sted, så en senere ændring ikke river testen i stykker.
 
 ## 2026-08-17 - Ejerbeslutning for skærm: `settings` (#BK-Q2)
 
@@ -90,7 +90,7 @@ runde. Se handoffens §6.
   begrundet.
 - **Konsekvens:** hver eksport koster ~33 ms mere på en desktop-JVM. Faktoren på ejerens telefon er
   `[UMÅLT]`; den kan kun måles med instrumentering, som er forbudt i dette område.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-19 — ejeren godkendte]`. Fuld typet `decodeFromString` beholdt. Valget var teknisk og allerede afgjort på en måling: alternativet `parseToJsonElement` er ikke billigere (27-39 ms mod 30-41 ms, 33 MB heap mod 17 MB). Prisen på ejerens telefon er fortsat `[UMÅLT]` — den kræver instrumentering, som er forbudt i dette område.
 
 ## Ikke besluttet — stadig ejerens
 
