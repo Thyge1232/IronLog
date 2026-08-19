@@ -37,13 +37,19 @@ Påstår du at noget er **dødt**, så er søgningen beviset: skriv søgningen, 
 > PR-12 blev bygget, dækket af seks grønne tests, merget og pushet. Linjen kunne aldrig vises:
 > gaten hang på en nøgle **ingen skriver**. Det kostede runden SWP-01 at rydde op.
 
-## 5. Byg og test — begge, hver gang
+## 5. Byg og test — alle tre porte, hver gang
 
 ```
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
-./gradlew verifyDesign        # KUN hvis runden rører UI — skriv hvorfor hvis du springer den over
+./gradlew verifyDesign        # ogsaa. Se nedenfor
 ```
+
+**Alle tre, hver gang.** `verifyDesign` stod indtil 2026-08-19 som "kun hvis runden rører UI"
+her, som påkrævet i husreglerne, og fandtes slet ikke i `CLAUDE.md`s loop — tre filer, tre svar.
+Den strengeste vandt, fordi den er den eneste der måler: samme dag fangede den tre goldens som
+de to andre porte kaldte grønne. Springer du den over, skal runden demonstrerbart ikke røre UI,
+og grunden skal stå i rapporten.
 
 `testDebugUnitTest` **kører** screenshot-testene men **sammenligner intet** uden en Roborazzi-task
 i graffen. **Rør aldrig en eksisterende golden for at få noget grønt** — en fornyet golden
@@ -113,6 +119,42 @@ kilden.
 
 Findes der en beslutning imod det du er ved at gøre, så skriv den frem sammen med hvad der har
 ændret sig siden — eller lad være.
+
+## 9b. Luk hovedbogen i SAMME commit som rettelsen
+
+Retter du noget der står som åbent — et QA-ID, en `[AUTO-BESLUTTET]`, et fund i en
+produktrapport — så **flip dets statuslinje i samme commit.** Ikke i en oprydning bagefter.
+
+Det er den samme regel som `docs/baseline.md`s "samme commit", og den findes af samme grund:
+den virker kun hvis den ikke kan glemmes.
+
+**Hvorfor den er nødvendig, målt 2026-08-19.** Fem gange på én dag påstod et dokument noget
+åbent som koden for længst havde lukket: `PR-10` (rettet i `a1d1423`), `PR-04`s placering
+(omgjort af `#BTB-01`), analytics `Q1` og `Q2`, tre af fire forskelle på
+`modelsheet-program-builder`, og BEGGE forskelle på `modelsheet-loggings` (`94cd081`).
+
+Formen er den samme hver gang: **statuslinjen skrives af den runde der FINDER problemet, aldrig
+af den der LØSER det.** Rettelsen lander i koden, commit-beskeden beskriver den, og opgørelsen
+beholder sin gamle dom. Den næste læser tager opgørelsen, fordi den er billigere at læse end
+koden.
+
+Prisen er ikke teoretisk: to agenter brugte samme dag tilsammen ~25 minutter og ~283k tokens på
+runder hvor arbejdet var gjort i forvejen. Begge leverede alligevel noget — men det var
+noget opgørelsen IKKE nævnte.
+
+**Er du orkestrator, gælder to ting mere:**
+
+- **En prompt må kun påstå det du har efterprøvet.** Samme dag fik en agent udleveret testtallet
+  `678`; det var tre runder gammelt, og det rigtige tal stod i `docs/baseline.md` — 874. Et tal
+  hentes fra den fil der EJER det, aldrig fra en rapport der citerer det.
+- **Påstå ikke at en anden agent arbejder på noget, uden `git worktree list` som belæg.** En agent
+  fik samme dag at vide at en rettelse var "i gang"; den var merget seks dage før, og agenten
+  fangede det selv.
+
+**`bash tools/open-items.sh`** lister kandidaterne på tværs af alle skærme i én kommando. Et hit
+er en kandidat, ikke et faktum — efterprøv i kilden.
+
+---
 
 ## 10. Rapportér ærligt
 

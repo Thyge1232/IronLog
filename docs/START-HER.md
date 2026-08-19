@@ -4,6 +4,64 @@ Skrevet 2026-08-13. Denne fil findes fordi projektet flyttede samme dag, og ford
 enhver agent starter uden samtalens kontekst. Alt der kun blev sagt, findes ikke.
 
 ---
+---
+
+## 0. Status ved sessionsskifte, 2026-08-19
+
+**Læs dette afsnit først. Det er hvor processen står, ikke hvad den handler om.**
+
+### Grenene
+
+`ux/fase-1` er integrationsgrenen og er merget til `main`. Begge er synkrone med origin. Der er
+**ingen agent-worktrees og ingen agent-grene** — 43 lokale blev slettet 2026-08-19, hver med nul
+commits der ikke allerede lå på `main`. Elleve fjerngrene under `origin/agents/` står tilbage;
+også de er merget, og de kan slettes uden tab.
+
+Opret et nyt træ med `bash tools/new-worktree.sh <slug>`. Gør det ikke i hånden — se afsnit 7 i
+`docs/arbejdsgang.md` for hvorfor.
+
+### Beslutningskøen er tom
+
+Alle `[AUTO-BESLUTTET]`-poster er lukket på tværs af alle skærme. Det gælder også BK-Q1 og BK-Q2 i
+`docs/settings/`, som var overset i en hel dag. Kør `bash tools/open-items.sh` frem for at læse én
+mappe og konkludere.
+
+**Tre ting venter stadig på ejeren eller på telefonen**, og ingen af dem kan lukkes fra kode:
+
+| Punkt | Hvor | Hvorfor den er åben |
+| --- | --- | --- |
+| Analytics `Q4`, `Q5` | `docs/analytics/qa-report.md` | To efter-billeder mangler; striben er kun set ved 8 fliser i lyst tema |
+| `A17`s TalkBack-ordlyd | `docs/ai-studio/qa-report.md` | Verificeret i accessibility-træet, aldrig hørt |
+| `BK-Q3`, `BK-Q4` | `docs/settings/owner_decisions.md` | Bevidst udskudt, ikke glemt |
+
+### Hvad der ændrede sig i arbejdsgangen samme dag
+
+Læs `docs/arbejdsgang.md` afsnit 0, 6, 7 og 8 før du planlægger. Kort:
+
+- **Alle tre porte, hver gang** — `testDebugUnitTest`, `assembleDebug` OG `verifyDesign`. Den
+  sidste er den eneste der sammenligner goldens, og de tre styrende filer var uenige om den
+  indtil nu.
+- **Luk hovedbogen i samme commit som rettelsen.** Det er dagens dyreste lektie, målt fem gange.
+- **`bash tools/open-items.sh`** svarer på "hvad er åbent" på tværs af alle skærme.
+- **Rangorden ved konflikt** mellem de fire regelfiler står nu skrevet.
+
+### Det næste stykke arbejde
+
+To skærme har åbne runder, og begge er efterprøvet i kilden — det er reelt arbejde, ikke
+spøgelser:
+
+1. **`modelsheet-loggings`** — `S5`/`AC5` er FAIL, men rettelsen er **reviewerens**:
+   acceptkriteriet kræver en rekomposition ved midnat som intet udløser, og skal skrives om til
+   det der faktisk blev opnået. Byg ikke en midnats-rekomposition. Dertil mangler én lys
+   optagelse af Templates scrollet til bunden.
+2. **`modelsheet-program-builder`** — `review-evidence.md` findes nu og navngiver præcis hvad
+   runden lukkes på. Ét filnavn mangler stadig: `dump-autosyncrow-efter-tryk-runde3.xml`.
+   Skærmen har nul dumps.
+
+Og ét kandidatfund som ingen har taget stilling til: **Configure Volume fik ikke den
+`footerTopEdge()` som Custom Progression og Edit Training Block fik i `c5ddc28`**, selv om den er
+et af rundens tre fodrække-ark. Beslutningen findes ikke skrevet nogen steder.
+
 
 ## 1. Hvor du er
 
