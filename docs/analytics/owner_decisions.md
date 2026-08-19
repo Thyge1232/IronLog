@@ -1087,7 +1087,7 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q1, hvilke løft der får en række)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-19 — ejer-review, beholdt som bygget]`. Ejeren så listen mod `kun down` og valgte først den kortere, men afgjorde derefter "LAD STÅ". Begge løft-typer bliver, så summen af rækker fortsat er `flat + down`.
 - **Tvetydighed:** Kun `down`, eller også `flat`? Dommen nævner begge.
 - **Autonom Beslutning:** **Begge.** Listen er præcis de løft dommen tæller som flat eller down.
 - **Fravalgte alternativer:** **Kun `down`.** Fravalgt fordi det efterlader PR-14's egen fejl på den
@@ -1105,7 +1105,7 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q2, altid synlig frem for foldet)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-19 — ejer-review, beholdt som bygget]`. Ejeren så den foldede variant og valgte den først, men afgjorde derefter "LAD STÅ". Listen er stadig altid synlig og uden loft. Omgørelsen står beskrevet nedenfor og koster en `expanded`-state.
 - **Tvetydighed:** Altid synlig eller sammenfoldet? Kortet har netop fået fire rækker, og en
   permanent liste kan gøre det langt.
 - **Autonom Beslutning:** **Altid synlig, uden loft på antallet, sorteret værst først.**
@@ -1128,7 +1128,7 @@ der, plus en tredje der ikke fandtes før: **omgjort**.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q3, SLOWING og REGRESSING i listen)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]` — **den vigtigste af rundens fire.**
+- **Status:** `[LUKKET 2026-08-19 — ejer-review, beholdt som bygget]` — rundens vigtigste. Ejeren beholdt ét ord: rækken siger `down`, samme tre ord som linjen.
 - **Tvetydighed:** Dommen slår `SLOWING` og `REGRESSING` sammen under "down". Skal rækkerne skille
   dem, når de taler om ét løft ad gangen?
 
@@ -1162,7 +1162,7 @@ et løft.
 ## [2026-08-17] - Ejerbeslutning for skærm: `analytics` (#BL-Q4, rækken kan trykkes på)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff-block-lifts.md`
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-19 — ejer-review, beholdt som bygget]`. Trykket bliver: rækken vælger løftet og skifter til Exercise-fanen.
 - **Tvetydighed:** Skal et navn kunne trykkes på? Handoffen kalder det den fulde version og
   tillader at det udskydes som kandidatfund.
 - **Autonom Beslutning:** **Ja.** Rækken vælger løftet og swiper til Exercise-fanen — samme gestus,
