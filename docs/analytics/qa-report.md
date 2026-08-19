@@ -148,3 +148,35 @@ navngiver de to ting der ikke er verificeret, hvilket er den rigtige form.
 | Q4 | CANNOT VERIFY | Minor | To efter-billeder aldrig hentet | Reviewer henter |
 | Q5 | RISK | Minor | Striben kun set ved 8 fliser, kun lyst tema | Reviewer, næste capture-runde |
 | A1–A19 | Se tabel | — | Alle handoff-ID'er holder | Ingen |
+
+---
+
+## Genkontrol af de fem forskelle — 2026-08-19
+
+Tabellen ovenfor er fra runde 1/3 og er ikke rettet bagud, jf. filens konvention. Her er
+tilstanden i koden i dag, målt frem for læst.
+
+| ID | Dom 1/3 | I dag | Evidens |
+| --- | --- | --- | --- |
+| Q1 | FAIL Major | **LUKKET** | `AnalyticsScreen.kt` bruger `signalPalette(SignalRole.SUCCESS).onTint`, ikke `.base`. Målt med `ui-measure` mod tokens: `#166534` på `#FFFFFF` = **7,13:1**, `#4ADE80` på `#1A1A1A` = **9,99:1**, mod kravet 4,5:1 |
+| Q2 | FAIL Minor | **LUKKET** | `implementation_log.md:267` og `:277` bærer begge `SUPERSEDED BY #A18` (var `IMPLEMENTED` + `VERIFIED`), og `:188` noterer hvad der forsvandt |
+| Q3 | FAIL Minor | **LUKKET som noteret** | Historisk: `docs/baseline.md` fandtes ikke da forskellen opstod. Intet at rette |
+| Q4 | CANNOT VERIFY | **ÅBEN** | To efter-billeder er stadig ikke hentet. Kræver enheden |
+| Q5 | RISK | **ÅBEN** | Striben er stadig kun set ved 8 fliser og kun i lyst tema. Kræver enheden |
+
+**Alt der kunne lukkes uden telefonen, var allerede lukket.** De to der står tilbage er begge
+capture-afhængige.
+
+### Mønsteret er vigtigere end de to fund
+
+Det er tredje gang på én dag at et dokument påstod noget åbent som koden for længst havde
+lukket: `PR-10` stod som rundens sidste fund og var rettet i `a1d1423`; `PR-04`s placering stod
+som `[AUTO-BESLUTTET]` og var omgjort 2026-08-17; og nu Q1 og Q2.
+
+Fælles form: **statuslinjen blev skrevet af den runde der fandt problemet, og aldrig af den der
+løste det.** Rettelsen lander i koden, commit-beskeden beskriver den, og opgørelsen står tilbage
+med sin gamle dom. Den næste agent læser opgørelsen — den er billigere at læse end koden — og
+arbejder videre på et problem der ikke findes.
+
+Modgiften er ikke at rette dokumenterne oftere, men at **efterprøve en påstået åben post i koden
+før den rapporteres videre**. Det koster ét `grep` pr. ID og fangede tre i dag.
