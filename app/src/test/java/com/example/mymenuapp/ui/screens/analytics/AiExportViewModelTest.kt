@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.Context
+import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -39,6 +41,8 @@ class AiExportViewModelTest {
     private val promptEngine = mockk<AiReportEngine>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
+    private val programDao = mockk<ProgramDao>(relaxed = true)
+    private val workoutDao = mockk<WorkoutDao>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
 
     private lateinit var viewModel: AiExportViewModel
@@ -64,7 +68,7 @@ class AiExportViewModelTest {
 
         viewModel = AiExportViewModel(
             analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
-            trainingProgramRepository, targetRepository, context, testDispatcher, testDispatcher
+            trainingProgramRepository, targetRepository, programDao, workoutDao, context, testDispatcher, testDispatcher
         )
     }
 

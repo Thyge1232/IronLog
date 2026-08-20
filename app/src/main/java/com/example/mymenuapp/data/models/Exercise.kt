@@ -14,15 +14,11 @@ data class Exercise(
     val primaryMuscles: List<MuscleGroup> = emptyList(),
     val secondaryMuscles: List<MuscleGroup> = emptyList(),
     val isCustom: Boolean = false,
-    val parentId: String? = null,
     val equipment: EquipmentType? = null,
     val notes: String? = null,
-    val defaultCues: List<String> = emptyList(),
     val isDeleted: Boolean = false,
-    val movementPattern: String? = null,
     val brand: String? = null,
-    val preferredIncrementKg: Float = 2.5f,
-    val sledWeightKg: Double = 0.0
+    val preferredIncrementKg: Float = 2.5f
 )
 /**
  * Name plus brand, for anywhere two machines share a movement name.

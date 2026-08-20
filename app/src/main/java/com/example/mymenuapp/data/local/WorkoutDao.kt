@@ -114,8 +114,6 @@ AND pw.scheduledDate = (
 
     @Query("UPDATE planned_exercises SET progressionStrategyJson = NULL WHERE id = :id")
     suspend fun clearProgressionStrategy(id: Long)
-    @Query("SELECT * FROM planned_exercises WHERE progressionStrategyJson IS NULL AND backoffPercentage IS NOT NULL")
-    suspend fun getExercisesNeedingMigration(): List<PlannedExercise>
     @Query("UPDATE planned_exercises SET progressionStrategyJson = :json WHERE id = :exerciseId")
     suspend fun updateProgressionStrategyJson(exerciseId: Long, json: String)
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
@@ -680,6 +678,15 @@ ORDER BY s.setNumber ASC
         blockType: String
     ): Double?
 
+
+    @Query("UPDATE planned_exercises SET targetWeight = :weight WHERE exerciseId = :exerciseId AND isDeleted = 0")
+    suspend fun updatePlannedExerciseWeight(exerciseId: Long, weight: Double?)
+
+    @Query("UPDATE planned_exercises SET targetRpe = :rpe WHERE exerciseId = :exerciseId AND isDeleted = 0")
+    suspend fun updatePlannedExerciseRpe(exerciseId: Long, rpe: Float?)
+
+    @Query("UPDATE planned_exercises SET targetReps = :reps WHERE exerciseId = :exerciseId AND isDeleted = 0")
+    suspend fun updatePlannedExerciseReps(exerciseId: Long, reps: Int)
 
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
     fun getSetsForMultipleExercisesFlow(exerciseIds: List<Long>): Flow<List<SetInput>>

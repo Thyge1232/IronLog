@@ -163,13 +163,17 @@ hvis du skal bruge tallet som evidens.
 
 | | |
 |---|---|
-| Room-version i `AppDatabase` | **39** |
+| Room-version i `AppDatabase` | **41** |
 | Telefonens `user_version` pr. 2026-08-07 | **36** |
 
 `MIGRATION_36_37` (AC1) dropper `note`, `painLevel` og `painLocation` fra `set_inputs` ved
 at bygge tabellen om. `MIGRATION_37_38` (AC2) dropper `rpe_trend`, `deload_suggestions` og
 `deload_modifiers` helt. `MIGRATION_38_39` (AC6) tilføjer `planned_workouts.bodyweightKg` —
 nullable uden default, så to års tavshed ikke bliver til to år hvor du vejede nul.
+`MIGRATION_39_40` / `MIGRATION_40_41` (PR-17) dropper de forældreløse kolonner: `defaultCues`,
+`parentId`, `movementPattern`, `sledWeightKg` fra `exercises`, `backoffPercentage`,
+`backoffSetCount` fra `planned_exercises`, `setGroupId` fra `set_inputs`, og `mesoName`
+fra `program_templates`.
 
 Installerer du en build hvis skema er ÆLDRE end telefonens, nægter Room at
 åbne databasen og appen crasher ved start. Der er ingen

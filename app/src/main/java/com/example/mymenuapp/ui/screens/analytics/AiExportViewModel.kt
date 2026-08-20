@@ -27,6 +27,12 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.domain.ai.AiPatchParser
+import com.example.mymenuapp.domain.ai.AiPatchValidator
+import com.example.mymenuapp.domain.ai.ValidatedAiAction
+import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -126,7 +132,11 @@ data class AiExportUiState(
     val activeProgramContext: AiReportEngine.ActiveProgramContext? = null,
     val isExercisePickerVisible: Boolean = false,
     val exerciseSearchQuery: String = "",
-    val orphanExerciseNames: Map<Long, String> = emptyMap()
+    val orphanExerciseNames: Map<Long, String> = emptyMap(),
+    val importedRawText: String = "",
+    val parsedPatch: ValidatedAiPatch? = null,
+    val selectedActionIds: Set<String> = emptySet(),
+    val isImporting: Boolean = false
 )
 
 
@@ -137,7 +147,9 @@ class AiExportViewModel @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository,
     private val promptEngine: AiReportEngine,
     private val trainingProgramRepository: TrainingProgramRepository,
-    private val targetRepository: com.example.mymenuapp.data.repository.MuscleGroupTargetRepository, // ✅ NY
+    private val targetRepository: com.example.mymenuapp.data.repository.MuscleGroupTargetRepository,
+    private val programDao: ProgramDao,
+    private val workoutDao: WorkoutDao,
     @ApplicationContext private val context: Context,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
@@ -881,6 +893,132 @@ class AiExportViewModel @Inject constructor(
 
     fun dismissPrivacyDialog() {
         _uiState.update { it.copy(showPrivacyDialog = false) }
+    }
+
+    // ----------------------------------------------------------------------
+    // AI IMPORT & DIFF PREVIEW
+    // ----------------------------------------------------------------------
+
+    fun onImportTextChanged(text: String) {
+        _uiState.update { it.copy(importedRawText = text) }
+    }
+
+    fun parseImportedText() {
+        val text = _uiState.value.importedRawText
+        if (text.isBlank()) return
+
+        viewModelScope.launch(defaultDispatcher) {
+            val parseResult = AiPatchParser.parse(text)
+            parseResult.onSuccess { rawPatch ->
+                val program = withContext(ioDispatcher) {
+                    trainingProgramRepository.getActiveProgramFlow().first()
+                }
+                val daysWithSlots = program?.let { p ->
+                    withContext(ioDispatcher) {
+                        trainingProgramRepository.getDaysWithSlotsForProgram(p.id).first()
+                    }
+                } ?: emptyList()
+                val dayTemplates = daysWithSlots.map { it.day }
+                val exerciseSlots = daysWithSlots.flatMap { it.slots }
+                val exercises = withContext(ioDispatcher) {
+                    exerciseRepository.allExercises.first()
+                }
+                val latestPlanned = _uiState.value.workouts
+                    .sortedByDescending { it.workout.scheduledDate }
+                    .flatMap { it.exercises }
+                    .map { it.exercise }
+                    .associateBy { it.exerciseId }
+
+                val validationContext = AiPatchValidator.ValidationContext(
+                    activeProgram = program,
+                    dayTemplates = dayTemplates,
+                    exerciseSlots = exerciseSlots,
+                    exercises = exercises,
+                    latestPlannedExercises = latestPlanned
+                )
+
+                val validated = AiPatchValidator.validate(rawPatch, validationContext)
+                _uiState.update {
+                    it.copy(
+                        parsedPatch = validated,
+                        selectedActionIds = validated.actions.map { a -> a.id }.toSet()
+                    )
+                }
+                if (validated.actions.isEmpty() && validated.unresolvableErrors.isNotEmpty()) {
+                    _events.trySend(ExportEvent.ShowInfo("Could not resolve actions: ${validated.unresolvableErrors.first()}"))
+                }
+            }.onFailure {
+                _events.trySend(ExportEvent.ShowInfo("No valid JSON patch found in text."))
+            }
+        }
+    }
+
+    fun toggleActionSelected(actionId: String) {
+        _uiState.update { current ->
+            val newSelection = if (actionId in current.selectedActionIds) {
+                current.selectedActionIds - actionId
+            } else {
+                current.selectedActionIds + actionId
+            }
+            current.copy(selectedActionIds = newSelection)
+        }
+    }
+
+    fun applySelectedActions() {
+        val patch = _uiState.value.parsedPatch ?: return
+        val selectedIds = _uiState.value.selectedActionIds
+        val actionsToApply = patch.actions.filter { it.id in selectedIds }
+        if (actionsToApply.isEmpty()) return
+
+        viewModelScope.launch(ioDispatcher) {
+            _uiState.update { it.copy(isImporting = true) }
+            try {
+                var appliedCount = 0
+                actionsToApply.forEach { action ->
+                    when (action) {
+                        is ValidatedAiAction.AdjustTarget -> {
+                            action.newTargetWeight?.let { weight ->
+                                workoutDao.updatePlannedExerciseWeight(action.exerciseId, weight)
+                                programDao.updateSlotWeightByExerciseId(action.exerciseId, weight)
+                            }
+                            action.newTargetRpe?.let { rpe ->
+                                workoutDao.updatePlannedExerciseRpe(action.exerciseId, rpe)
+                                programDao.updateSlotRpeByExerciseId(action.exerciseId, rpe)
+                            }
+                            action.newTargetReps?.let { reps ->
+                                workoutDao.updatePlannedExerciseReps(action.exerciseId, reps)
+                                programDao.updateSlotRepsByExerciseId(action.exerciseId, reps)
+                            }
+                            appliedCount++
+                        }
+                        is ValidatedAiAction.AdjustSets -> {
+                            programDao.updateSlotSetsDirect(action.slotId, action.newSets)
+                            appliedCount++
+                        }
+                        is ValidatedAiAction.SwapExercise -> {
+                            programDao.updateSlotExerciseIdDirect(action.slotId, action.replacementExerciseId)
+                            appliedCount++
+                        }
+                    }
+                }
+                _events.trySend(ExportEvent.ShowInfo("Applied $appliedCount AI adjustments"))
+                _uiState.update {
+                    it.copy(
+                        isImporting = false,
+                        parsedPatch = null,
+                        importedRawText = "",
+                        selectedActionIds = emptySet()
+                    )
+                }
+                val currentRange = _uiState.value.config.dateRange ?: getDefaultDateRange()
+                loadData(currentRange, isUserInitiated = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AiExport", "Failed applying actions", e)
+                _uiState.update { it.copy(isImporting = false, errorMessage = "Failed to apply adjustments: ${e.message}") }
+            }
+        }
     }
 }
 

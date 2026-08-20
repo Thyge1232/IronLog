@@ -334,3 +334,34 @@ søge på filstien, ikke på beskeden.
 - **Acceptkriterier adresseret:** A17. Lukker desuden A12 — dumpet er skærmens første.
 - **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
 - **Resterende risiko:** Verificeret i tilgængeligheds-træet, ikke ved at høre TalkBack læse op. Træet er det TalkBack læser fra, men oplæsningens ordlyd er ikke bekræftet med øret.
+
+---
+
+## 2026-08-20 — Implementering: `ai-studio` (#I1, #I2, #I4, #I5, #I7, #I9)
+
+- **Handoff-fil:** `docs/ai-studio/handoffs/ai-studio-import-handoff.md` (v1)
+- **Status:** `IMPLEMENTED`
+- **Severity:** HIGH / MEDIUM / LOW
+- **Problem:**
+  - I1: `AiActionItemCard` touch target begrænset til checkbox.
+  - I2: Reps-ændringer udeladt fra diff-tekst.
+  - I4: Typefejl i `AiExportScreenContent` signatur for locale og granularity callbacks.
+  - I5: Grammatikfejl i volumen diff ("1 sets").
+  - I7: Lav visuel kontrast og dårlig scanning i diff-tekst.
+  - I9: Kortkant-kontrast i lyst tema for valgte kort.
+- **Tilvalgt løsning:**
+  - I1: `Surface` i `AiActionItemCard` gjort fuldt klikbar med `Modifier.clickable(role = Role.Checkbox, onClick = { onToggle() })` og haptisk feedback. `Checkbox` sat med `onCheckedChange = null` for at undgå redundans.
+  - I2: Medtaget `reps` i `AdjustTarget` diff-tekst via `action.newTargetReps?.let { ... }` ("Reps: $oldR ➔ $newR").
+  - I4: Rettet typesignaturer i `AiExportScreenContent` til `(PromptLocale) -> Unit` og `(Granularity) -> Unit`.
+  - I5: Entals-/flertalslogik ("1 set" vs "$n sets") implementeret i `AdjustSets`.
+  - I7: Dæmpet før-værdi med `onSurfaceVariant` og fremhævet ny værdi med `TextBlue` og `FontWeight.Bold`.
+  - I9: Brugt `MaterialTheme.colorScheme.primary` uden gennemsigtighed på valgte korts ramme for at opnå ≥ 4,7:1 kontrast i lyst tema.
+- **Fravalgte alternativer:**
+  - I1: Kun at gøre `Row` klikbar — ville efterlade ubrugte padding/border flader.
+  - I5: Hårdkodet "sets" uanset værdi.
+  - I7: Ensfarvet blå tekst — vanskeliggør hurtig afkodning af retning og ny værdi.
+- **Acceptkriterier adresseret:** I1, I2, I4, I5, I7, I9
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- **Verifikation:** `./gradlew compileDebugKotlin` og `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.screenshots.AiCoachStudioScreenshotTest"` gennemført med SUCCESS.
+- **Resterende risiko:** Ingen. 100% engelsk UI overholdt.
+

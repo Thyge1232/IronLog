@@ -6,6 +6,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -545,4 +546,30 @@ class AnalyticsCalculatorTest {
 
         assertNull(summary.durationDeltaMinutes)
     }
+
+    // ── Training Density / Work Capacity (Tonnage per Minute) ──
+
+    @Test
+    fun `session summary calculates density and deltas vs previous same-day session`() {
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(
+                testExerciseWithSets(
+                    sets = listOf(testSet(reps = 10, weight = 100.0, updatedAt = 0L))
+                )
+            ),
+            startTimeMillis = System.currentTimeMillis() - 50 * 60 * 1000L,
+            previousSessionTonnage = 800.0,
+            previousSessionDurationMinutes = 60L
+        )
+
+        // totalTonnage = 1000.0 kg, duration = 50 min -> density = 20.0 kg/min
+        // previous: 800 kg / 60 min = 13.333 kg/min -> delta = +6.667 kg/min (+50%)
+        assertNotNull(summary.densityKgPerMin)
+        assertEquals(20.0, summary.densityKgPerMin!!, 0.01)
+        assertNotNull(summary.previousDensityKgPerMin)
+        assertEquals(13.333, summary.previousDensityKgPerMin!!, 0.01)
+        assertEquals(6.667, summary.densityDeltaKgPerMin!!, 0.01)
+        assertEquals(50, summary.densityDeltaPercent)
+    }
 }
+

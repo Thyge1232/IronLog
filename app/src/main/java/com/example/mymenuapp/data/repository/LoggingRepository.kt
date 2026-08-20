@@ -56,28 +56,7 @@ class LoggingRepository @Inject constructor(
     }
 
     suspend fun migrateLegacyBackoffs() {
-        withContext(ioDispatcher) {
-            db.withTransaction {
-                val exercises = workoutDao.getExercisesNeedingMigration()
-                if (exercises.isEmpty()) return@withTransaction
-
-                val templates = exerciseDao
-                    .getExercisesByIds(exercises.map { it.exerciseId }.distinct())
-                    .associateBy { it.id }
-
-                exercises.forEach { ex ->
-                    val strategy = ProgressionStrategy.RpeAuto(
-                        targetReps = ex.targetReps,
-                        targetRpe = ex.targetRpe ?: 8f,
-                        backoffPercentage = ex.backoffPercentage ?: 0.8f,
-                        backoffSetCount = ex.backoffSetCount ?: 2,
-                        smallestIncrementKg = templates[ex.exerciseId]?.preferredIncrementKg ?: 2.5f
-                    )
-                    val json = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
-                    workoutDao.updateProgressionStrategyJson(ex.id, json)
-                }
-            }
-        }
+        // No-op: backoff columns removed in schema v40 (migrated via MIGRATION_39_40).
     }
 
     suspend fun updateExerciseNotes(plannedExerciseId: Long, notes: String?) {

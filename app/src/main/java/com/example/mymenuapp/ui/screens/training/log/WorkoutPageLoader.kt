@@ -293,18 +293,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
         ex: com.example.mymenuapp.data.models.PlannedExercise,
         tplSnapshot: Map<Long, Exercise?>
     ): ProgressionStrategy? {
-        caches.fallbackStrategy(ex.exerciseId)?.let { return it }
-        val backoff = ex.backoffPercentage
-        if (backoff == null || backoff <= 0f) return null
-        val fallback = ProgressionStrategy.RpeAuto(
-            targetReps = ex.targetReps,
-            targetRpe = ex.targetRpe ?: 8f,
-            backoffPercentage = backoff,
-            backoffSetCount = ex.backoffSetCount ?: 2,
-            smallestIncrementKg = tplSnapshot[ex.exerciseId]?.preferredIncrementKg?.toFloat() ?: 2.5f
-        )
-        caches.putFallbackStrategy(ex.exerciseId, fallback)
-        return fallback
+        return caches.fallbackStrategy(ex.exerciseId)
     }
 
     /**

@@ -85,6 +85,7 @@ class UserPreferencesRepository @Inject constructor(
     private val REST_TIMER_SECONDS_KEY = intPreferencesKey("rest_timer_seconds")
     private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
     private val AI_SELECTED_EXERCISES = stringSetPreferencesKey("ai_selected_exercises")
+    private val PINNED_KEY_LIFT_IDS = stringSetPreferencesKey("pinned_key_lift_ids")
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
@@ -221,6 +222,16 @@ class UserPreferencesRepository @Inject constructor(
     }
     fun getAiSelectedExercises(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+
+    fun getPinnedKeyLiftIds(): Flow<Set<Long>> = prefsData.map { prefs ->
+        prefs[PINNED_KEY_LIFT_IDS]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+
+    suspend fun savePinnedKeyLiftIds(ids: Set<Long>) {
+        dataStore.edit { prefs ->
+            prefs[PINNED_KEY_LIFT_IDS] = ids.map { it.toString() }.toSet()
+        }
     }
 
     suspend fun toggleMuscleVisibility(muscle: MuscleGroup) {

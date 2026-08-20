@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,12 +47,18 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,8 +75,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.mymenuapp.domain.ai.ValidatedAiAction
+import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -137,6 +149,7 @@ fun AiExportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     // A18: en ModalBottomSheet tegner i sit EGET vindue oven på Scaffold'en, så
@@ -210,156 +223,29 @@ fun AiExportScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = {
-            SnackbarHost(
-                snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp)
-            )
-        },
-        topBar = {
-            Column {
-                CompactIndustrialTopBar(
-                    title = "AI COACH STUDIO",
-                    onBack = onBack
-                )
-                AnimatedVisibility(
-                    visible = uiState.isLoading,
-                    enter = fadeIn(animationSpec = tween(150)),
-                    exit = fadeOut(animationSpec = tween(150))
-                ) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(
-                start = ScreenPadding,
-                top = ScreenPadding,
-                end = ScreenPadding,
-                bottom = 32.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            // 1. Period Selection Container
-            item {
-                IndustrialSectionCard(title = "Period") {
-                    PeriodPresetsRow(
-                        currentRange = uiState.config.dateRange,
-                        // label er kun sat når rotations-opdelingen faktisk blev brugt
-                        isRotationBased = uiState.weeklyVolumeSummary.values.any { it.label != null },
-                        onCustomClick = { showCustomRange = true }
-                    ) { start, end ->
-                        viewModel.setCustomDateRange(start, end)
-                    }
-                }
-            }
-
-            // 2. Trend Exercises
-            // A10: kortet forsvandt før, så valgene så tabte ud selv om de lå i
-            // prefs. Står nu deaktiveret. Ejerbeslutning 2026-08-13.
-            item {
-                val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
-                IndustrialSectionCard(title = "Trend Exercises") {
-                    TrendExerciseSection(
-                        selectedIds = uiState.config.strengthTrendExerciseIds,
-                        availableExercises = uiState.availableExercises,
-                        orphanNames = uiState.orphanExerciseNames,
-                        enabled = trendEnabled,
-                        onRemove = { id -> viewModel.onExerciseToggled(id, false) },
-                        onAdd = { viewModel.toggleExercisePicker(true) }
-                    )
-                }
-            }
-
-            // 3. UI2-#16: "Advanced Options" var ét sammenklappeligt kort med tre
-            // sektioner indeni, hver med en blå 11sp mono-label. Create Exercise —
-            // som deler IndustrialSectionCard med denne skærm — bruger ét kort pr.
-            // felt med feltnavnet som korttitel og har ingen blå sub-labels.
-            // Skærmene udtrykte altså samme hierarki på to måder, og AI-skærmens
-            // måde gav den passive label appens handlingsfarve, mens den vigtigere
-            // korttitel var grå. Nu er de tre sektioner egne kort.
-            item {
-                IndustrialSectionCard(title = "Response Language") {
-                    ResponseLanguageContent(
-                        config = uiState.config,
-                        onLocaleChange = { viewModel.setLocale(it) }
-                    )
-                }
-            }
-            item {
-                IndustrialSectionCard(title = "Data Granularity") {
-                    DataGranularityContent(
-                        config = uiState.config,
-                        onGranularityChange = { viewModel.setGranularity(it) }
-                    )
-                }
-            }
-            item {
-                // Info-knappen sidder nu i kortets trailing-slot i stedet for at
-                // stå ved siden af en 11sp-label midt i indholdet, hvor dens 48dp
-                // tvang netop den ene række op i højden (27 dp for de to andre
-                // sektioner, ~48 dp for denne). Samme mønster som ⤢ på kortet under.
-                IndustrialSectionCard(
-                    title = "Include Metrics",
-                    trailing = {
-                        IconButton(
-                            onClick = { showMetricHelp = true },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = "Show metric descriptions",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                ) {
-                    IncludeMetricsContent(
-                        config = uiState.config,
-                        onMetricToggle = { metric -> viewModel.toggleMetric(metric) }
-                    )
-                }
-            }
-
-            // 4. Prompt Preview & Export (Expand-knap ⤢ forankret direkte på IndustrialSectionCard headeren!)
-            item {
-                IndustrialSectionCard(
-                    title = "Prompt Preview & Export",
-                    trailing = {
-                        IconButton(
-                            onClick = { showFullPrompt = true },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.OpenInFull,
-                                contentDescription = "View full prompt",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                ) {
-                    PromptPreviewWithExportSection(
-                        previewText = uiState.generatedPrompt,
-                        isLoading = uiState.isLoading,
-                        lastUsedDestination = uiState.lastExportDestination,
-                        onShowFull = { showFullPrompt = true },
-                        onExportCsv = { viewModel.onShareCsvClicked() },
-                        onChatGpt = { viewModel.onOpenInChatGptClicked() },
-                        onGemini = { viewModel.onOpenInGeminiClicked() },
-                        onRecordDestination = { viewModel.recordExportDestination(it) }
-                    )
-                }
-            }
-        }
-    }
+    AiExportScreenContent(
+        uiState = uiState,
+        initialTab = 0,
+        onBack = onBack,
+        onImportTextChanged = { viewModel.onImportTextChanged(it) },
+        onParseClick = { viewModel.parseImportedText() },
+        onToggleAction = { viewModel.toggleActionSelected(it) },
+        onApplyActions = { viewModel.applySelectedActions() },
+        onCustomRangeClick = { showCustomRange = true },
+        onDateRangeSelected = { start, end -> viewModel.setCustomDateRange(start, end) },
+        onExerciseToggled = { id, enabled -> viewModel.onExerciseToggled(id, enabled) },
+        onOpenExercisePicker = { viewModel.toggleExercisePicker(true) },
+        onLocaleChange = { viewModel.setLocale(it) },
+        onGranularityChange = { viewModel.setGranularity(it) },
+        onMetricToggle = { viewModel.toggleMetric(it) },
+        onShowMetricHelp = { showMetricHelp = true },
+        onShowFullPrompt = { showFullPrompt = true },
+        onExportCsv = { viewModel.onShareCsvClicked() },
+        onChatGpt = { viewModel.onOpenInChatGptClicked() },
+        onGemini = { viewModel.onOpenInGeminiClicked() },
+        onRecordDestination = { viewModel.recordExportDestination(it) },
+        snackbarHostState = snackbarHostState
+    )
 
     if (showFullPrompt) {
         ModalBottomSheet(
@@ -447,6 +333,228 @@ fun AiExportScreen(
     }
 }
 
+
+@Composable
+fun AiExportScreenContent(
+    uiState: AiExportUiState,
+    initialTab: Int = 0,
+    onBack: () -> Unit = {},
+    onImportTextChanged: (String) -> Unit = {},
+    onParseClick: () -> Unit = {},
+    onToggleAction: (String) -> Unit = {},
+    onApplyActions: () -> Unit = {},
+    onCustomRangeClick: () -> Unit = {},
+    onDateRangeSelected: (LocalDate, LocalDate) -> Unit = { _, _ -> },
+    onExerciseToggled: (Long, Boolean) -> Unit = { _, _ -> },
+    onOpenExercisePicker: () -> Unit = {},
+    onLocaleChange: (PromptLocale) -> Unit = {},
+    onGranularityChange: (Granularity) -> Unit = {},
+    onMetricToggle: (MetricType) -> Unit = {},
+    onShowMetricHelp: () -> Unit = {},
+    onShowFullPrompt: () -> Unit = {},
+    onExportCsv: () -> Unit = {},
+    onChatGpt: () -> Unit = {},
+    onGemini: () -> Unit = {},
+    onRecordDestination: (String) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+) {
+    val haptic = LocalHapticFeedback.current
+    var selectedStudioTab by rememberSaveable { mutableStateOf(initialTab) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(
+                snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            )
+        },
+        topBar = {
+            Column {
+                CompactIndustrialTopBar(
+                    title = "AI COACH STUDIO",
+                    onBack = onBack
+                )
+                TabRow(
+                    selectedTabIndex = selectedStudioTab,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    divider = { HorizontalDivider(color = ControlBorder) }
+                ) {
+                    Tab(
+                        selected = selectedStudioTab == 0,
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            selectedStudioTab = 0
+                        },
+                        text = {
+                            Text(
+                                "PROMPT EXPORT",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selectedStudioTab == 0) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    )
+                    Tab(
+                        selected = selectedStudioTab == 1,
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            selectedStudioTab = 1
+                        },
+                        text = {
+                            Text(
+                                "IMPORT AI COACHING",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selectedStudioTab == 1) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    )
+                }
+                AnimatedVisibility(
+                    visible = uiState.isLoading,
+                    enter = fadeIn(animationSpec = tween(150)),
+                    exit = fadeOut(animationSpec = tween(150))
+                ) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    ) { innerPadding ->
+        if (selectedStudioTab == 1) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(
+                    start = ScreenPadding,
+                    top = ScreenPadding,
+                    end = ScreenPadding,
+                    bottom = 32.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item {
+                    AiImportSection(
+                        uiState = uiState,
+                        onImportTextChanged = onImportTextChanged,
+                        onParseClick = onParseClick,
+                        onToggleAction = onToggleAction,
+                        onApplyActions = onApplyActions
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(
+                    start = ScreenPadding,
+                    top = ScreenPadding,
+                    end = ScreenPadding,
+                    bottom = 32.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                item {
+                    IndustrialSectionCard(title = "Period") {
+                        PeriodPresetsRow(
+                            currentRange = uiState.config.dateRange,
+                            isRotationBased = uiState.weeklyVolumeSummary.values.any { it.label != null },
+                            onCustomClick = onCustomRangeClick
+                        ) { start, end ->
+                            onDateRangeSelected(start, end)
+                        }
+                    }
+                }
+
+                item {
+                    val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
+                    IndustrialSectionCard(title = "Trend Exercises") {
+                        TrendExerciseSection(
+                            selectedIds = uiState.config.strengthTrendExerciseIds,
+                            availableExercises = uiState.availableExercises,
+                            orphanNames = uiState.orphanExerciseNames,
+                            enabled = trendEnabled,
+                            onRemove = { id -> onExerciseToggled(id, false) },
+                            onAdd = onOpenExercisePicker
+                        )
+                    }
+                }
+
+                item {
+                    IndustrialSectionCard(title = "Response Language") {
+                        ResponseLanguageContent(
+                            config = uiState.config,
+                            onLocaleChange = onLocaleChange
+                        )
+                    }
+                }
+                item {
+                    IndustrialSectionCard(title = "Data Granularity") {
+                        DataGranularityContent(
+                            config = uiState.config,
+                            onGranularityChange = onGranularityChange
+                        )
+                    }
+                }
+                item {
+                    IndustrialSectionCard(
+                        title = "Include Metrics",
+                        trailing = {
+                            IconButton(
+                                onClick = onShowMetricHelp,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = "Show metric descriptions",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    ) {
+                        IncludeMetricsContent(
+                            config = uiState.config,
+                            onMetricToggle = onMetricToggle
+                        )
+                    }
+                }
+
+                item {
+                    IndustrialSectionCard(
+                        title = "Prompt Preview & Export",
+                        trailing = {
+                            IconButton(
+                                onClick = onShowFullPrompt,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.OpenInFull,
+                                    contentDescription = "View full prompt",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    ) {
+                        PromptPreviewWithExportSection(
+                            previewText = uiState.generatedPrompt,
+                            isLoading = uiState.isLoading,
+                            lastUsedDestination = uiState.lastExportDestination,
+                            onShowFull = onShowFullPrompt,
+                            onExportCsv = onExportCsv,
+                            onChatGpt = onChatGpt,
+                            onGemini = onGemini,
+                            onRecordDestination = onRecordDestination
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1322,3 +1430,290 @@ private fun openExternalApp(context: Context, packageName: String, fallbackUrl: 
         }
     }
 }
+
+@Composable
+private fun AiImportSection(
+    uiState: AiExportUiState,
+    onImportTextChanged: (String) -> Unit,
+    onParseClick: () -> Unit,
+    onToggleAction: (String) -> Unit,
+    onApplyActions: () -> Unit
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        IndustrialSectionCard(title = "Paste AI Response") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Paste the response from ChatGPT, Claude, or Gemini. The app will automatically extract and validate the recommended program adjustments.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                IronLogTextField(
+                    value = uiState.importedRawText,
+                    onValueChange = onImportTextChanged,
+                    placeholder = { Text("Paste AI response here...") },
+                    singleLine = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 220.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IronLogTertiaryButton(
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val clip = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                            if (!clip.isNullOrBlank()) {
+                                onImportTextChanged(clip)
+                                onParseClick()
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Paste from clipboard", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    if (uiState.importedRawText.isNotBlank()) {
+                        IronLogPrimaryButton(
+                            text = "Analyze",
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                onParseClick()
+                            },
+                            modifier = Modifier.weight(0.6f)
+                        )
+                    }
+                }
+            }
+        }
+
+        uiState.parsedPatch?.let { patch ->
+            IndustrialSectionCard(title = "Recommended Adjustments") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = patch.summary,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    HorizontalDivider(color = ControlBorder)
+
+                    if (patch.actions.isEmpty()) {
+                        Text(
+                            text = "No actionable adjustments found in the response.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        patch.actions.forEach { action ->
+                            val isSelected = action.id in uiState.selectedActionIds
+                            AiActionItemCard(
+                                action = action,
+                                isSelected = isSelected,
+                                onToggle = { onToggleAction(action.id) }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        IronLogPrimaryButton(
+                            text = if (uiState.isImporting) "Applying..." else "Apply Selected (${uiState.selectedActionIds.size})",
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                onApplyActions()
+                            },
+                            enabled = !uiState.isImporting && uiState.selectedActionIds.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiActionItemCard(
+    action: ValidatedAiAction,
+    isSelected: Boolean,
+    onToggle: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else ControlBorder
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Checkbox,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onToggle()
+                }
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = null,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = MaterialTheme.colorScheme.primary
+                )
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                when (action) {
+                    is ValidatedAiAction.AdjustTarget -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.TrendingUp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = action.exerciseName,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val diffItems = mutableListOf<Triple<String, String, String>>()
+                        action.newTargetWeight?.let { newW ->
+                            val oldW = action.currentTargetWeight?.let { "${it}kg" } ?: "−"
+                            diffItems.add(Triple("Target: ", oldW, "${newW}kg"))
+                        }
+                        action.newTargetReps?.let { newR ->
+                            val oldR = action.currentTargetReps?.toString() ?: "−"
+                            diffItems.add(Triple("Reps: ", oldR, "$newR"))
+                        }
+                        action.newTargetRpe?.let { newR ->
+                            val oldR = action.currentTargetRpe?.let { "@$it" } ?: "−"
+                            diffItems.add(Triple("RPE: ", oldR, "@$newR"))
+                        }
+
+                        val annotatedDiff = buildAnnotatedString {
+                            diffItems.forEachIndexed { index, (prefix, oldVal, newVal) ->
+                                if (index > 0) {
+                                    withStyle(SpanStyle(color = mutedColor)) {
+                                        append(" · ")
+                                    }
+                                }
+                                withStyle(SpanStyle(color = mutedColor)) {
+                                    append("$prefix$oldVal ➔ ")
+                                }
+                                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                                    append(newVal)
+                                }
+                            }
+                        }
+                        Text(
+                            text = annotatedDiff,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    is ValidatedAiAction.AdjustSets -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.FitnessCenter,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${action.exerciseName} (${action.dayName})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val oldUnit = if (action.currentSets == 1) "set" else "sets"
+                        val newUnit = if (action.newSets == 1) "set" else "sets"
+                        val annotatedSetsDiff = buildAnnotatedString {
+                            withStyle(SpanStyle(color = mutedColor)) {
+                                append("Volume: ${action.currentSets} $oldUnit ➔ ")
+                            }
+                            withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                                append("${action.newSets} $newUnit")
+                            }
+                        }
+                        Text(
+                            text = annotatedSetsDiff,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    is ValidatedAiAction.SwapExercise -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.SwapHoriz,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Exercise Swap (${action.dayName})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val annotatedSwapDiff = buildAnnotatedString {
+                            withStyle(SpanStyle(color = mutedColor)) {
+                                append("${action.currentExerciseName} ➔ ")
+                            }
+                            withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                                append(action.replacementExerciseName)
+                            }
+                        }
+                        Text(
+                            text = annotatedSwapDiff,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
+                action.reason?.let { reason ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+

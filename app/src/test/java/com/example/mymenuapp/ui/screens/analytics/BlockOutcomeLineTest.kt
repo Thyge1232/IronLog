@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.BlockOutcomeTally
 import com.example.mymenuapp.domain.RpeAdherenceTrend
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import org.junit.Assert.assertEquals
@@ -71,14 +72,11 @@ class BlockOutcomeLineTest {
      */
     private fun render(text: String) {
         @Composable
-        fun card(line: String) = OverallCard(
-            blockOutcome = line,
-            frequency = null,
-            rpe = RpeAdherenceTrend(null, null),
-            duration = null,
-            periodWeeks = 4,
+        fun card(line: String) = IndustrialSectionCard(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
-        )
+        ) {
+            BlockOutcomeLine(line)
+        }
 
         compose.setContent {
             IronLogTheme {
