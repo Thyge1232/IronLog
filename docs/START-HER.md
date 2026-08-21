@@ -6,69 +6,164 @@ enhver agent starter uden samtalens kontekst. Alt der kun blev sagt, findes ikke
 ---
 ---
 
-## 0. Status ved sessionsskifte, 2026-08-19
+## 0. Status ved sessionsskifte, 2026-08-21
 
 **Læs dette afsnit først. Det er hvor processen står, ikke hvad den handler om.**
 
-### Grenene
+Forrige udgave var dateret 2026-08-19 og var forældet på to punkter, begge målt i dag: den
+påstod at beslutningskøen var tom, og at `postsessionsheet-metrics` lå i Runde 2 i et worktree
+der ikke findes mere.
 
-`ux/fase-1` er integrationsgrenen og er merget til `main`. Begge er synkrone med origin. Der er
-**ingen agent-worktrees og ingen agent-grene** — 43 lokale blev slettet 2026-08-19, hver med nul
-commits der ikke allerede lå på `main`. Elleve fjerngrene under `origin/agents/` står tilbage;
-også de er merget, og de kan slettes uden tab.
+### Grenene og træerne
 
-Opret et nyt træ med `bash tools/new-worktree.sh <slug>`. Gør det ikke i hånden — se afsnit 7 i
-`AGENTS.md` → "Rundens gang" → Værktøj frem for hukommelse for hvorfor.
+`ux/fase-1` er integrationsgrenen, står på `e2adc91`, og er merget til `main`.
 
-### Beslutningskøen er tom
+**`git worktree list` gav i dag fem træer** — hovedtræet plus fire agenttræer, som alle arbejder
+samtidig:
 
-Alle `[AUTO-BESLUTTET]`-poster er lukket på tværs af alle skærme. Det gælder også BK-Q1 og BK-Q2 i
-`docs/settings/`, som var overset i en hel dag. Kør `bash tools/open-items.sh` frem for at læse én
-mappe og konkludere.
+```
+C:/IronLog/repo                      e2adc91 [ux/fase-1]                     <- hovedtræ, ejeren
+C:/IronLog/configure-volume-footer   e2adc91 [agents/configure-volume-footer]
+C:/IronLog/hovedboeger-runde3        e2adc91 [agents/hovedboeger-runde3]
+C:/IronLog/pb-kontrast-settingrow    e2adc91 [agents/pb-kontrast-settingrow]
+C:/IronLog/settings-about-dbversion  e2adc91 [agents/settings-about-dbversion]
+```
 
-**Tre ting venter stadig på ejeren eller på telefonen**, og ingen af dem kan lukkes fra kode:
+Alle fire er cuttet fra `ux/fase-1` @ `e2adc91`. **Kommandoen er facit, ikke denne blok** — den
+har været forældet tre gange nu. Opret et nyt træ med `bash tools/new-worktree.sh <slug>`.
 
-| Punkt | Hvor | Hvorfor den er åben |
+Grenen `agents/postsession-runde2` findes stadig lokalt og på origin, men **dens worktree er
+væk, og arbejdet er merget** (`5989e0f`; selve runden er `e19711c`, som er ancestor til
+`ux/fase-1`). Der er intet at genoptage der.
+
+### `postsessionsheet-metrics` — runde 2 er færdig, QA er kørt
+
+Runden er implementeret og **QA'et 2026-08-21**. Dommen er **PARTIAL**, og fordelingen er værd at
+kende: **alle sytten acceptkriterier PASS, nul fund i implementeringen.** De fem forskelle lå i
+**specen og i grenens tilstand**, ikke i det builderen byggede.
+
+- Tre af dem — selvmodsigelser i `review-evidence.md` og en uopfyldelig AC-11c — er **rettet
+  2026-08-21** af hovedbogsrunden, sammen med handoffens §17, der påstod tolv ID'er åbne som alle
+  var lukket.
+- **PSM-03 er den eneste der stadig er åben,** og kun til det halve: semantik-halvdelen er
+  asserteret, den hørbare halvdel er `[UMÅLT]` og kan ikke måles på ejerens telefon (regel 30).
+- Den femte forskel er `verifyDesign`, se nedenfor.
+
+**Advarsel til den næste agent:** `docs/postsessionsheet-metrics/qa-report.md` er **ukommitteret**
+i hovedtræet (`git status` viser den som `??`). Den findes ikke i noget agenttræ og ikke i
+historikken. Den skal committes, ellers forsvinder skærmens eneste QA-dom ved den første
+oprydning.
+
+### `verifyDesign` er RØD på grenen — og det er ingen skærms runde
+
+Målt i dag på `e2adc91`. Seks Roborazzi-goldens fejler, **alle uden for enhver kørende runde**:
+
+| Test | Antal |
+| --- | --- |
+| `AiCoachStudioScreenshotTest` (`import tab empty dark`, `with diff card light`, `with diff card dark`) | 3 |
+| `OverallCardScreenshotTest` | 2 |
+| `LargeFontWrapScreenshotTest > overall card at font scale 1_3` | 1 |
+
+`docs/baseline.md:127` bærer allerede diagnosen (`0791f0a`: AiCoachStudio manglede sine goldens
+helt, Overall-kortet voksede 802→898 px), og QA har efterprøvet den frem for at citere den —
+samme seks fejler på `main` alene, før merget.
+
+**Konsekvensen er bindende:** så længe grenen er rød, kan **ingen** runde rapportere tre grønne
+porte. Det er ikke en skærms arbejde at rette, og **det mangler stadig en runde.** Det er det
+mest oplagte næste stykke arbejde.
+
+Testtallet er **906 tests / 74 suites** (`docs/baseline.md:127`, målt med `printTestCount` på den
+mergede gren). Slå det op der — citér det ikke fra en rapport.
+
+### Beslutningskøen: `[AUTO-BESLUTTET]` er tom igen, resten er det ikke
+
+Forrige udgave kaldte hele køen tom. Det holdt ikke: fem `[AUTO-BESLUTTET]`-poster stod åbne i
+`docs/postsessionsheet-metrics/owner_decisions.md` fra 2026-08-19 og blev først set af QA to dage
+senere. Ejeren bekræftede alle fem 2026-08-21, og de er lukket i dag — så **netop den kø er tom
+nu**, efterprøvet: `grep -rn "^- \*\*Status:\*\*" docs/analytics/ docs/postsessionsheet-metrics/`
+giver nul åbne `[AUTO-BESLUTTET]`.
+
+**Det er ikke det samme som at der ikke er noget at beslutte.**
+
+### `open-items.sh` er et udgangspunkt, ikke et facit
+
+**Kør den altid — og åbn så kildefilen.** Et hit er en kandidat. Værktøjet læser statuslinjer, og
+statuslinjer forældes; det er præcis dét, det ikke kan skelne.
+
+Målt i dag: `bash tools/open-items.sh` gav **36 kandidater i hovedtræet** og **24 i dette træ**.
+Forskellen på 12 er ikke støj og ikke to forskellige sandheder — den er nøjagtigt gjort op: 5
+`[AUTO-BESLUTTET]` + 2 analytics-statuslinjer som denne runde lukkede, plus 5 rækker fra
+`postsessionsheet-metrics/qa-report.md`, som er ukommitteret og derfor kun findes i hovedtræet.
+**Samme kommando, samme dag, to tal.** Citer aldrig antallet som en tilstand.
+
+**Mindst tre af dagens kandidater var døde**, og alle tre nåede at blive lagt frem for ejeren som
+åbne beslutninger, før nogen åbnede koden:
+
+| Kandidat | Hvad kilden sagde | Hvordan den døde |
 | --- | --- | --- |
-| Analytics `Q4`, `Q5` | `docs/analytics/qa-report.md` | To efter-billeder mangler; striben er kun set ved 8 fliser i lyst tema |
-| `A17`s TalkBack-ordlyd | `docs/ai-studio/qa-report.md` | Verificeret i accessibility-træet, aldrig hørt |
-| `BK-Q3`, `BK-Q4` | `docs/settings/owner_decisions.md` | Bevidst udskudt, ikke glemt |
+| `A18` (analytics) | Kortet er en `LazyRow` (`AnalyticsScreen.kt:3337`); intet kap tilbage i filen | Ejeren fangede den med ét spørgsmål |
+| `BLD-10` (program builder) | `MenuBorder` (`Theme.kt:494`) giver `BorderStroke(1.dp, SlateGray)` i mørkt og `null` i lyst; brugt på `ProgramBuilderScreen.kt:1244` | Statuslinjen stod `BLOCKED — afventer ejeren` i otte dage. Lukket nu af `agents/pb-kontrast-settingrow` |
+| `IronLogSettingRow`-manglen i program builderen | **Manglen findes ikke.** Fire af fem rækker har `onClick` (`:666`, `:702`, `:765`, `:788`); den femte (`:722`, "Rotation length") er en stepper, som ikke skal være klikbar | Komponentens dokkommentar siger den blev skrevet **til** program builderen og forfremmet til settings. Settings-handoffens §6 antog den omvendte retning og var forkert allerede da den blev skrevet |
 
-### Hvad der ændrede sig i arbejdsgangen samme dag
+Den sidste er den vigtigste at forstå: **at et kaldsted eksisterer, er ikke det samme som at
+manglen er der.** Posten blev skrevet ud fra en antagelse om hvem der arvede komponenten fra hvem,
+og ingen åbnede filen. Dokkommentaren stod der hele tiden.
 
-Læs `AGENTS.md` før du planlægger — de fire afsnit hedder nu "Hvor tingene bor", "Agent-modellen", "Luk hovedbogen i SAMME commit" og "Værktøj frem for hukommelse". Kort:
+### Hvad der reelt er åbent
 
-- **Alle tre porte, hver gang** — `testDebugUnitTest`, `assembleDebug` OG `verifyDesign`. Den
-  sidste er den eneste der sammenligner goldens, og de tre styrende filer var uenige om den
-  indtil nu.
-- **Luk hovedbogen i samme commit som rettelsen.** Det er dagens dyreste lektie, målt fem gange.
-- **`bash tools/open-items.sh`** svarer på "hvad er åbent" på tværs af alle skærme.
-- **Rangorden ved konflikt** mellem de fire regelfiler står nu skrevet.
+Efterprøvet i kilden 2026-08-21, hver række med sin søgning:
 
-### Det næste stykke arbejde
+| Punkt | Hvor | Status |
+| --- | --- | --- |
+| Analytics `Q4`, `Q5` | `docs/analytics/qa-report.md:164-165` | **Åben, kræver enheden.** To efter-billeder mangler; striben kun set ved 8 fliser i lyst tema |
+| `A17`s TalkBack-ordlyd | `docs/ai-studio/qa-report.md` | **Åben.** Verificeret i accessibility-træet, aldrig hørt. Regel 30 forbyder TalkBack på ejerens telefon |
+| `PSM-03`s hørbare halvdel | `postsessionsheet-metrics` §17 | **Åben, `[UMÅLT]`.** Samme grund |
+| `docs/settings/` | `owner_decisions.md:37,41,97,101` | **Åben — ejerens.** `BK-Q3`, `BK-Q4` og to About-spørgsmål. **`agents/settings-about-dbversion` arbejder i mappen nu; skriv ikke i den** |
+| `verifyDesign`s seks goldens | se ovenfor | **Åben. Mangler stadig en runde.** Det mest oplagte næste stykke arbejde |
+| `logging` `L6` | `docs/logging/implementation_log.md:225` | `BLOCKED`. **Ikke efterprøvet** — koden er ikke åbnet. Behandl som ukendt, ikke som åben |
+| `program-builder` `BLOCKED` | `docs/program-builder/implementation_log.md:255` | **BLD-10 er lukket** af `agents/pb-kontrast-settingrow`. Øvrige poster i filen er ikke efterprøvet |
+| `modelsheet-loggings` | `qa-report.md:312-319` | **HELT LUKKET. Nul forskelle tilbage.** Se nedenfor |
+| `modelsheet-program-builder` | `qa-report.md:253,258` | **Næsten lukket.** Se nedenfor |
 
-**Efterprøvet i kilden 2026-08-19.** De to skærmes forskelslister stod som ni åbne punkter;
-**otte af dem var lukket** uden at statuslinjen fulgte med. Verifikationen med hver enkelt søgning
-står appendet nederst i de to `qa-report.md`. Det der er tilbage:
+**`modelsheet-loggings` er færdig.** Alle fem forskelle er lukket, hver med sin søgning, i
+skærmens egen appendede efterprøvning nederst i `qa-report.md`: forskel 1
+(`stickyHeader(key = "program-${program.id}")`, `WorkoutCalendarComponents.kt:288`), forskel 2
+(`grep -n "DateTimeFormatter" nav/IronLogScaffold.kt` → nul), forskel 3
+(`git ls-files docs/modelsheet-loggings/` → alt tracked), forskel 4 + `S5` (omskrevet i handoff
+v3 den 13. august). **Rækkerne `:312-319` som `open-items.sh` flager, er de historiske domme**,
+og de står med rette uændret — de forklarer hvorfor hvert ID blev åbnet. Det er lærebogseksemplet
+på hvorfor værktøjet ikke kan skelne: en append-only hovedbog SKAL beholde sin gamle dom.
 
-1. **`modelsheet-loggings` er helt lukket.** Alle fem forskelle. `S5`/`AC5` — den sidste, som denne
-   fil selv kaldte åben — blev skrevet om i **handoff v3 den 13. august**, med det uopfyldte
-   restpunkt navngivet i klartekst. Ingen skal bygge en midnats-rekomposition, og ingen skal skrive
-   AC'et om; begge dele er gjort.
-2. **`modelsheet-program-builder`** — én forskel plus ét evidenskrav, begge på enheden: AC2's
-   optagelse af Configure Volumes liste rullet til bunds, og
-   `dump-autosyncrow-efter-tryk-runde3.xml` til AC6. Skærmen har fortsat nul dumps.
-3. **`postsessionsheet-metrics` er i Runde 2** i worktreet `agents/postsession-runde2`, på fire
-   optagelser ejeren hentede 2026-08-19. Runden lukkes på **Roborazzi-goldens**, ikke på nye
-   device-billeder — skærmen har allerede fire: `post-session-report-{light,dark,backed-up,
-   first-session}.png`.
+**`modelsheet-program-builder` er længere fremme end både opgørelsen og jeg selv troede.**
+Evidensporten er lukket — `review-evidence.md` findes (310 linjer, `e322840`), og `MS-03`/`AC3`
+er lukket gennem text-overloaden i `IronLogButtons.kt:203`, hvis dokkommentar navngiver MS-03.
+De to punkter der blev meldt tilbage som resterende, holder **ikke** ved eftersyn:
 
-Kandidatfundet om **Configure Volume og `footerTopEdge()`** er ikke det denne fil hidtil sagde.
-Arket mangler ikke en modifier: `MuscleTargetEditorSheet.kt:344` har slet ingen fodbjælke —
-knapperne er en almindelig `Row` i indholdsstrømmen uden `Surface` og uden `shadowElevation`,
-mens de tre andre ark er `Surface(shadowElevation = 8.dp).footerTopEdge()`. Der findes en
-plausibel grund (muskellisten scroller i sin egen 450dp-boks, så intet glider ind under rækken),
-men den står ingen steder. **Ejerens beslutning, ikke en byggeopgave.**
+1. **AC2 led 2 er allerede lukket i BEGGE temaer** — `review-evidence.md:27` siger det
+   (`5757a56`, 2026-08-13 14:34), og begge optagelser ligger på disk:
+   `configurevolume-{lys,moerk}-bund-efter-runde2.png`.
+2. **Dumpet findes.** `docs/modelsheet-program-builder/dump-autosyncrow-efter-tryk-runde3.xml`
+   er tracked og 44.216 bytes ægte hierarki-XML. `review-evidence.md:124`s påstand om at
+   *"der findes ingen `dump-*.xml` for denne skærm overhovedet"* er **forældet**.
+
+   **Men AC6 led 2 kan ikke opfyldes som skrevet.** Kriteriet kræver en knude med
+   `class="android.widget.Switch"`. Den findes ikke i dumpet og kommer aldrig til det: Compose
+   eksporterer ikke den gamle widget-klasse. Til gengæld ligger kriteriets *hensigt* der —
+   præcis én knude har `checkable="true" checked="true" clickable="true"`, på bounds
+   `[88,726][992,858]`, og tekstknuden `"Auto-update weights"` (`[166,769][547,815]`) ligger
+   inden i den. Det ER rækken, og den annoncerer sin tilstand. **AC'et er skrevet mod
+   View-systemet og skal omskrives af skærmens reviewer** — det er ikke en manglende optagelse.
+
+Ingen af de to `modelsheet`-skærme er efterprøvet af mig ud over det der står her, og jeg har
+ikke skrevet i deres mapper.
+
+### Kandidatfundet om Configure Volume
+
+`MuscleTargetEditorSheet.kt:344` har slet ingen fodbjælke — knapperne er en almindelig `Row` i
+indholdsstrømmen uden `Surface` og uden `shadowElevation`, mens de tre andre ark er
+`Surface(shadowElevation = 8.dp).footerTopEdge()`. Der findes en plausibel grund (muskellisten
+scroller i sin egen 450dp-boks), men den står ingen steder. **Worktreet
+`configure-volume-footer` arbejder på det nu.**
 
 ## 1. Hvor du er
 

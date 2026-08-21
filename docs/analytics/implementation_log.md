@@ -286,13 +286,37 @@ Exercise-fanen, Crunches, toppen.
 ## [2026-08-12 22:27] - NYT: `analytics` (#A18)
 
 - **Fundet under:** ejerens spørgsmål om 1-års-perioden.
-- **Status:** `ÅBEN` — afventer ejerbeslutning.
+- **Status:** `[LUKKET 2026-08-21 — A18 løst af den vandrette strimmel]`
 - **Severity:** Low
 - **Problem:** Sessionslisten er kappet ved 40 rækker, og overskriften siger "40 of 99". Der er ingen vej til de resterende 59. Kortets erklærede formål er "tallene bag grafen", men på et år plotter grafen hele året mens listen dækker de nyeste ~40 sessioner — for et løft trænet to gange om ugen er det de seneste fem måneder af tolv.
 - **Hvorfor kappet findes:** kortet er ét `LazyColumn`-item, så hver række komponeres uanset om den er synlig. Kappet er en reel ydelsesgrænse, ikke et tilfælde — det skal ikke bare hæves.
 - **Muligheder:** lade overskriften sige *hvilke* 40 og ikke kun hvor mange (fx den ældste viste dato), så man kan se hvor listen holder op i forhold til grafen; gøre kortet til sin egen skærm på lange perioder; gruppere pr. måned over et vist antal.
 - **Anbefaling:** den billige og ærlige er den første. "40 of 99" siger hvor meget der mangler, ikke hvor snittet ligger.
 - **Filer ændret:** Ingen.
+- **Lukket 2026-08-21 — hverken anbefalingen eller nogen af de tre muligheder blev bygget. Kappet
+  forsvandt i stedet, fordi kortet holdt op med at være en kolonne.** Statuslinjen stod `ÅBEN` i ni
+  dage efter at problemet var væk — den fejlform CLAUDE.md § "Luk hovedbogen i SAMME commit"
+  beskriver: posten skrives af den runde der FINDER problemet, aldrig af den der løser det.
+
+  Søgningen, ikke konklusionen:
+
+  - `grep -n "LazyRow" AnalyticsScreen.kt` → `:38` (import) og `:3337` (kaldet). Kortets rækker er
+    nu `items(sessions.size)` på `:3350` inde i den `LazyRow`, med `SessionTileWidth = 104.dp`
+    (`:3410`) pr. flise.
+  - `grep -n "MaxSessions\|maxSessions\|\.take(\|dropLast\|coerceAtMost" AnalyticsScreen.kt` → ét
+    hit, `:1589`, og det er en kommentar om årsaksens `coerceAtMost(11)` (regel 12), ikke om
+    sessionslisten. **Der er intet kap tilbage at hæve.** De eneste forekomster af tallet 40 i
+    filen er `:3289` og `:3322`, begge kommentarer der beskriver kappet i datid.
+  - Koden siger det selv på `:3324`: *"A LazyRow fixes both. It virtualises — only the tiles on
+    screen compose — so the cap is gone entirely and a year is as cheap as a month."*
+
+  **Anbefalingen er dermed også afvist af noget stærkere end en beslutning:** den bad overskriften
+  sige *hvilke* 40. `:3294-3296` vender det argument om — som strimmel viser kortet tre fliser ad
+  gangen uanset periodens længde, så totalen kan aldrig udledes af det synlige, og tællingen vises
+  derfor **altid**, ikke kun når der er kappet. Prisen står i kodens egen kommentar `:3334` og er
+  ejerens valg: man kan ikke længere scanne en kolonne af e1RM-værdier ned ad siden.
+
+  Se `#A17`, som er `SUPERSEDED BY #A18` af samme grund — `SessionRowHeight` blev `SessionTileWidth`.
 
 ---
 
@@ -524,7 +548,7 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
 ## [2026-08-12] - HISTORIK: oprindeligt BLOCKED (#A3, #A6, #A7, #A10, #A11, #A12)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
-- **Status:** `BLOCKED`
+- **Status:** `[LUKKET 2026-08-21 — alle seks afgjort, fire af ejeren og to uden indsigelse; posten er historik]`
 - **Årsag:** Alle seks er markeret "Ejeren:" i handoffens issue-tabel, og hver af dem afgør hvad appen fortæller løfteren — ikke hvordan den gør det. CLAUDE.md regel 16: et bredt "ret det hele" er ikke godkendelse af designvalgene indeni.
   - **A3** (drill-down): ny navigation, ikke en UI-rettelse. Kræver beslutning om hvilke rækker der åbner hvad, og hvad der sker med den valgte periode.
   - **A6** (Coach's Corner fylder for meget): forslaget er at dele kortet i to. Det ændrer skærmens struktur.
@@ -533,7 +557,34 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
   - **A11** (Recent PRs viser overhalede rekorder): "hændelser i perioden" eller "gældende rekorder" er et domænevalg.
   - **A12** ("4 weeks" → "W29–W33"): kræver at ejeren siger hvad readout'et skal betyde.
 - **Filer ændret:** Ingen.
-- **Opfølgning:** Afventer ejerbeslutning. Ingen af dem er auto-besluttet.
+- **Opfølgning:** Ingen. **Alle seks er afgjort — posten er ren historik.** Den stod `BLOCKED` i ni
+  dage efter at den sidste af dem blev besvaret; det er fejlformen fra CLAUDE.md § "Luk hovedbogen
+  i SAMME commit": statuslinjen skrives af den runde der FINDER problemet, aldrig af den der løser
+  det. Årsagsteksten ovenfor er ikke rørt — den beskrev korrekt hvorfor de var blokeret **dengang**.
+
+  Søgningen, ikke konklusionen. `grep -n "^## .*analytics.*(#A3)\|(#A10)\|(#A11)\|(#A12)\|(#A6, #A7)"
+  docs/analytics/implementation_log.md` og `grep -n "A3\|A6\|A7\|A10\|A11\|A12"
+  docs/analytics/owner_decisions.md` giver for hver af de seks:
+
+  | ID | Afgjort hvor | Status i dag |
+  | --- | --- | --- |
+  | A3 | `owner_decisions.md:181` (ejeren: kun PR-rækker, drill-down uden at forlade skærmen) | `implementation_log.md:470` → `IMPLEMENTED` |
+  | A6 | `owner_decisions.md:186` (anbefalet lukket, ingen indsigelse) | `implementation_log.md:538` → `SKIPPED` |
+  | A7 | `owner_decisions.md:186` (samme) | `implementation_log.md:538` → `SKIPPED` |
+  | A10 | `owner_decisions.md:182` (ejeren: folder sammen ved flad nul) | `implementation_log.md:488` → `SUPERSEDED BY #FGC-01`, var `IMPLEMENTED` |
+  | A11 | `owner_decisions.md:183` (ejeren: gældende rekord pr. løft) | `implementation_log.md:508` → `IMPLEMENTED` |
+  | A12 | `owner_decisions.md:184` (ejeren: ugenumrene ud, datoerne bliver) | `implementation_log.md:523` → `IMPLEMENTED` |
+
+  **Ingen af de seks er auto-besluttet** — det var sandt da posten blev skrevet og er stadig sandt.
+  Fire blev forelagt ejeren og besvaret direkte (`owner_decisions.md:174-184`, som selv siger *"Ikke
+  auto-besluttet. De fire blev forelagt med anbefaling og besvaret direkte"*); to blev anbefalet
+  lukket uden ændring, og ejeren gjorde ikke indsigelse (`:186`). Ejer-review af alle seks er
+  dermed sket.
+
+  **Faldgrube for den næste læser:** `owner_decisions.md:360`, `:370` og `:378` bærer også
+  `#A6`, `#A7` og `#A10`, men det er en **anden ID-serie fra en senere handoff** — kropsvægtslinjen
+  på årsvisningen, Readiness-underteksten og TalkBack. De har intet med de seks her at gøre.
+  A10 optræder desuden i en tredje betydning på `:581-589`, hvor FGC-01 supersederer den.
 
 ---
 
