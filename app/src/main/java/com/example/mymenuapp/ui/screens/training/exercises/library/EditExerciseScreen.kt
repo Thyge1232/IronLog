@@ -181,7 +181,6 @@ fun EditExerciseScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding() // A#8: Safe insets
-                            .imePadding()            // A#8: IME overlap beskyttelse
                             .padding(BottomBarPadding)
                     ) {
                         if (uiState.isSaving) {
@@ -214,16 +213,9 @@ fun EditExerciseScreen(
         var secondaryExpanded by remember { mutableStateOf(false) }
         var advancedExpanded by remember { mutableStateOf(false) }
 
-        // De udfoldelige sektioner og brand-menuen lukkes ved første scroll: åbne paneler gør siden
-        // flere skærme høj, så man ruller forbi det man ledte efter.
-        //
-        // Bemærk rækkefølgen mod effekten nedenunder. Den her kører ved scroll, den anden når
-        // indlæsningen er færdig — de kan ikke slås om det samme, for `isLoading` går kun falsk én
-        // gang, før der er noget at scrolle i.
+        // Brand-menuen lukkes ved scroll så popuppen ikke hænger frit
         LaunchedEffect(listState.isScrollInProgress) {
             if (listState.isScrollInProgress) {
-                secondaryExpanded = false
-                advancedExpanded = false
                 isBrandMenuOpen = false
             }
         }
@@ -249,7 +241,7 @@ fun EditExerciseScreen(
                         start = ScreenPadding,
                         top = 16.dp,
                         end = ScreenPadding,
-                        bottom = ScreenPadding
+                        bottom = 32.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(24.dp) // #ID 8: Konsekvent 24dp vertikal luft mellem sektioner
                 ) {
@@ -505,10 +497,11 @@ fun EditExerciseScreen(
             modifier = modifier
         ) {
             IronLogTextField(
-                value = selectedBrand.ifBlank { "Select brand..." },
-                onValueChange = {},
-                readOnly = true,
+                value = selectedBrand,
+                onValueChange = onPick,
                 label = { Text("Brand") },
+                placeholder = { Text("Select or type brand...") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isMenuOpen) },
                 modifier = Modifier
                     .fillMaxWidth()
