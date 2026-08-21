@@ -55,10 +55,6 @@ class LoggingRepository @Inject constructor(
         workoutDao.updateSetNumber(setId, setNumber)
     }
 
-    suspend fun migrateLegacyBackoffs() {
-        // No-op: backoff columns removed in schema v40 (migrated via MIGRATION_39_40).
-    }
-
     suspend fun updateExerciseNotes(plannedExerciseId: Long, notes: String?) {
         withContext(ioDispatcher) {
             workoutDao.updateExerciseNotes(plannedExerciseId, notes)
