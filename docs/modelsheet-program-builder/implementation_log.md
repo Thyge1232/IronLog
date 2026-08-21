@@ -323,3 +323,86 @@ Intet ark lukket med `SAVE ALL` eller `APPLY` — alle med BACK. Ingen stepper r
 rækken bevidst ikke rørt, da den nu er kontakten selv. Tema sat tilbage til `Dark` og
 efterprøvet i `user_prefs.preferences_pb`. `/data/local/tmp/d.xml` fjernet. LOG-skærmen som
 den var.
+
+---
+
+## [2026-08-21] - Implementering: `modelsheet-program-builder` (#MS-07)
+
+- **Handoff-fil:** ingen. Posten kommer af et **kandidatfund** revieweren skrev ned i
+  `review-evidence.md` (afsnittet "Hvad en senere commit har gjort forældet", linje 265-269):
+  *"Configure Volumes fodrække fik ikke overkanten … Det kan være besluttet … men jeg har ikke
+  kunnet finde beslutningen skrevet ned noget sted. Til næste handoff, ikke til denne runde."*
+  Ejeren afgjorde det 2026-08-21. ID'et `MS-07` er tildelt her, fordi fundet var unummereret;
+  MS-01…MS-06 er brugt.
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low-Medium (konsistens, ikke funktion)
+- **Problem:** Arkets fodrække var en almindelig `Row` — ingen `Surface`, ingen
+  `shadowElevation`, ingen `footerTopEdge()` — mens appens fire andre fodbjælker alle har dem.
+  `c5ddc28` (2026-08-17) gav de fire overkanten og sprang denne over uden en skrevet begrundelse.
+
+### Modgrunden, efterprøvet frem for ignoreret
+
+Den plausible grund til at lade være: muskellisten scroller i sin egen boks
+(`weight(1f, fill = false).heightIn(max = 450.dp)`), så intet glider ind under knapperne, og
+bjælken ville være ren dekoration.
+
+**Præmissen er sand. Konklusionen holder ikke,** og koden siger selv hvorfor.
+`ProgramBuilderScreen.kt:2151-2155` — Edit Training Block-arket, som **har** bjælken — bærer
+denne kommentar på sin scrollboks:
+
+> *"It is NOT clearance for the footer: that Surface is a sibling below this Column, which
+> carries `weight(1f, fill = false)`, so it takes its own space and covers nothing. The
+> half-cut row seen on an unscrolled sheet is the scroll boundary doing its job, not content
+> hidden underneath."*
+
+`CustomProgressionBottomSheet.kt:206-209` har nøjagtig samme form: `weight(1f, fill = false)`
++ `verticalScroll`, med `Surface`-fodbjælken som søskende under. Modgrunden gælder altså
+**lige så meget for de to ark der allerede har bjælken** som for dette. Den kan derfor ikke
+skelne dette ark fra dets søskende, og falder som argument for at springe over.
+
+Hvad bjælken så gør her: den **rangordner** handlingerne mod indholdet. `footerTopEdge()`
+findes, fordi skyggen i mørkt tema måler 1,10:1 mod siden og ikke er sanselig
+(`Theme.kt:498-506`) — uden stregen læses afskåret indhold som *klippet* frem for som
+*fortsættende*. Arket har præcis den tilstand: `scrollAwareFadeEdgesVertical` markerer et
+halvt afskåret muskelnavn ved listens underkant (MS-02), og indtil nu var der intet under det
+til at sige hvor siden holdt op og handlingerne begyndte.
+
+- **Tilvalgt løsning:** Mønstret kopieret ordret fra søskendene —
+  `Surface(color = surface, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth().footerTopEdge())`
+  om den eksisterende `Row`. Ingen ny definition af noget der har én.
+- **Fravalgte alternativer:**
+  1. *Lade det stå og blot skrive begrundelsen ned* — ejerens eget fravalg 2026-08-21.
+  2. *Skifte til `SheetFooterPadding`* (start/end 20dp), som de to søskende bruger. Fravalgt:
+     arket bruger `DialogPadding` (24dp) i header og liste, så 20dp ville flytte knapperne ud
+     af flugt med overskriften ovenfor. Tokenet er ikke en del af fodbjælke-mønstret; det er
+     et sheet-paddingvalg, og dette ark har allerede truffet sit.
+  3. *Beholde `Spacer(Modifier.height(24.dp))` over bjælken.* Fravalgt: et 24dp mellemrum over
+     en bjælke med overkant læses som en svævende strimmel, ikke som en fod. Ingen af de fire
+     søskende har et. Listen vinder de 24dp, hvilket i en 450dp-kasse er en halv række.
+- **Acceptkriterier adresseret:** samme fodbjælke som de øvrige ark; listens scroll uændret;
+  knapperne dækker intet uopnåeligt indhold (bjælken er søskende, ikke overlay — se ovenfor).
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/MuscleTargetEditorSheet.kt`
+  - `app/src/test/java/com/example/mymenuapp/screenshots/MuscleTargetEditorSheetScreenshotTest.kt` (ny)
+  - `app/src/test/screenshots/configure-volume-footer-light.png` (ny)
+  - `app/src/test/screenshots/configure-volume-footer-dark.png` (ny)
+  - `app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt` (KDoc: kaldstedstallet)
+  - `docs/baseline.md`
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` BUILD SUCCESSFUL. `verifyDesign`
+  fejler med 6 goldens — `AiCoachStudioScreenshotTest` × 3, `OverallCardScreenshotTest` × 2,
+  `LargeFontWrapScreenshotTest > overall card at font scale 1_3` — **alle seks kendte og målt
+  på `e2adc91` før runden begyndte.** `designRules` og `checkAgentRulesSync` grønne, og
+  rundens egne to goldens består. `printTestCount`: 908 / 75 suites, `results just now`;
+  uden testfilen 906 / 74, altså **+2 målt i begge retninger**.
+- **Evidens:** de to nye goldens er åbnet og set. Mørk viser `SlateGray`-stregen over
+  CANCEL / SAVE ALL med det halvt afskårne `QUADS` fadet lige over den; lys viser skyggen, og
+  ingen streg — korrekt, `footerTopEdge()` returnerer uændret uden for mørkt tema. Ingen
+  optagelse hentet fra enheden (builderen tager ikke screenshots).
+- **Resterende risiko:** Lav. `verifyDesign`s 6 kendte fejl gør at rundens grønne
+  Roborazzi-resultat er læst ud af testrapporten frem for af en grøn build — de to nye ark er
+  ikke blandt de fejlende, men porten som helhed er rød af andres årsager.
+  **Ikke set på enheden:** goldens er Robolectric ved `w393dp-h873dp-440dpi`; ejerens telefon
+  er 1080x2400. Bjælken er ikke fotograferet i den rigtige opløsning.
+- **Opfølgning:** `review-evidence.md` er reviewer-ejet, og jeg har **ikke** rørt den. Dens
+  kandidatfund på linje 265-269 er nu lukket af denne post, og dens andet kandidatfund
+  ("Ingen golden dækker disse ark") er lukket for dette ene ark. Revieweren bør flytte begge.
