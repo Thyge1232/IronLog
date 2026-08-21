@@ -830,15 +830,12 @@ private fun AiExportExercisePickerSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            IronLogSheetHeader(onClose = onDismiss) {
                 Text(
-                    text = "Select Exercises",
+                    text = "EXERCISE FILTER",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 val selectedCount = uiState.config.strengthTrendExerciseIds.size
