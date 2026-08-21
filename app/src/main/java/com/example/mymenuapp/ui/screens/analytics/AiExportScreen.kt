@@ -1482,7 +1482,12 @@ private fun AiImportSection(
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Paste from clipboard", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                        // GOLD-03: "Paste" og ikke "Paste from clipboard". Med maxLines = 1 og
+                        // Compose's default TextOverflow.Clip klippede labelen til "Paste from"
+                        // uden ellipse, saa snart ANALYZE dukkede op i samme Row og tog sin
+                        // weight(0.6f). Ikonet er en clipboard og baerer resten. Ellipsis staar
+                        // som vagt, ikke som loesning.
+                        Text("Paste", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
 
                     if (uiState.importedRawText.isNotBlank()) {

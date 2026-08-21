@@ -44,3 +44,17 @@ Ikke en ejerbeslutning, men noteret her fordi den afviger fra en skreven spec.
 - **EJERENS SVAR 2026-08-13: afvigelsen accepteres.** Størrelsen alene bærer underordningen — 11 sp mod labelens 14 sp Bold — og kontrasten holdes på 5,49:1 lyst / 8,10:1 mørkt. Acceptkriteriet A7 skal omformuleres til kun at kræve størrelse, så næste runde ikke måler mod et krav der ikke kan opfyldes.
 - **Fravalgte alternativer:** (a) Finde en konkret dæmpet farve — ikke alpha — der klarer 4,5:1 i begge temaer. (b) Erstatte "no data"-teksten med et ikon eller en afvigende chip-stil, hvilket ville kræve et omskrevet ID.
 - **Status:** `[ACCEPTERET af ejeren]`
+
+## [2026-08-21] - Ejerbeslutning for skærm: `ai-studio` (#GOLD-03, ordlyd)
+
+- **Konflikt/Tvetydighed:** knappens ordlyd ændres, og det er hvad appen **siger** til brugeren.
+- **Autonom Beslutning:** `"Paste from clipboard"` → **`"Paste"`**.
+- **Fravalgte alternativer:** kun `Ellipsis` (havde givet `"Paste fr…"` — ærligt, men stadig
+  ulæseligt); en betinget label der skifter mellem lang og kort; at flytte vægten fra ANALYZE,
+  hvilket målt ikke ville have været nok og blot havde klemt den anden knap.
+- **Begrundelse:** clipboard-ikonet står på knappen, og feltet lige over hedder "Paste AI
+  Response". Den lange form var kun læsbar i den ene af to tilstande.
+- **Konsekvens:** tom tilstand mister tre ord den havde plads til. Vil ejeren have den lange form
+  tilbage i netop den tilstand, er det en betinget label — ét udtryk, og prisen er en ordlyd der
+  skifter mens skærmen er åben.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`

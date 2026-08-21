@@ -396,3 +396,38 @@ søge på filstien, ikke på beskeden.
    Årsagen er sandsynligvis at ANALYZE dukker op i samme `Row` og tager bredden, men **det er
    ikke efterprøvet i koden** — behandl det som et symptom, ikke som en diagnose.
    Nu pinnet af en golden, så en rettelse kan bevises.
+
+---
+
+## [2026-08-21] - Implementering: `ai-studio` (#GOLD-03)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Minor (men den ramte den eneste knap på fanen)
+- **Problem:** `"Paste from clipboard"` blev afkortet til `"Paste from"` så snart ANALYZE dukkede
+  op i samme `Row`. **Årsagen er efterprøvet, ikke gættet:** `AiExportScreen.kt:1485` havde
+  `maxLines = 1` **uden** `overflow`, og Compose's default er `TextOverflow.Clip` — den klipper
+  midt i ordet uden ellipse. Knappen har `weight(1f)`, ANALYZE `weight(0.6f)`, og ANALYZE
+  renderes kun når `uiState.importedRawText.isNotBlank()`. Derfor stod hele labelen i tom
+  tilstand og blev klippet i diff-tilstand.
+- **Tilvalgt løsning:** labelen er `"Paste"`. `overflow = TextOverflow.Ellipsis` er tilføjet som
+  vagt, ikke som løsning — en ellipse gør afkortningen ærlig, men ikke læsbar.
+- **Fravalgte alternativer:**
+  - **Kun tilføje `Ellipsis`.** Da havde der stået `"Paste fr…"`. Det signalerer at noget mangler
+    og siger stadig ikke hvad.
+  - **Betinget label** — fuld tekst i tom tilstand, kort når ANALYZE er der. Præcist, men en
+    label der skifter ordlyd mens man kigger på den, er sin egen fejlkilde.
+  - **Flytte vægten** fra ANALYZE til paste-knappen. Målt på goldenen ville det ikke være nok:
+    der mangler omtrent 40 % af labelens bredde, og ANALYZE ville blive den klemte i stedet.
+- **Begrundelse:** ikonet er `Icons.Default.ContentPaste`, og knappen står direkte under et felt
+  der hedder "Paste AI Response". `"Paste"` er den korteste form der bærer hele indholdet — regel
+  26's egen test.
+- **Konsekvens:** ordlyden er kortere i tom tilstand, hvor der var plads til den lange. Det er
+  prisen for én label frem for to.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- **Verifikation:** alle tre goldens genoptaget og **åbnet og set** — labelen står hel og
+  centreret med ikonet. `git status app/src/test/screenshots/` viser præcis de tre `M`, intet
+  andet. Alle tre porte grønne: `testDebugUnitTest` 916/0, `assembleDebug` SUCCESSFUL,
+  `verifyDesign` SUCCESSFUL. `printTestCount`: `tests=916 suites=76`, `results just now`.
+  **Testtallet er uændret** — runden ændrer en streng og tre goldens, ikke antallet af tests.
+- **Resterende risiko:** ordlyden er `[AUTO-BESLUTTET - Kræver ejer-review]`, se
+  `owner_decisions.md`. Knappen er ikke set på enheden; goldens er Robolectric.

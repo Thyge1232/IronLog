@@ -2593,3 +2593,58 @@ sagt at intet der vises i UI'et må fjernes, og intet herunder er rørt.
    app/src/test` gav nul hits, men `block-lifts-large-font_actual.png` blev alligevel produceret
    af kørslen — så en test optager dem under et navn jeg ikke fandt. **Uafklaret.** Efterprøv før
    nogen rører dem.
+
+---
+
+## [2026-08-21] - Auditten afsluttet: `analytics` (#GOLD-01, opfølgning)
+
+Posten ovenfor lod to ting stå uafklarede. **Begge er nu afgjort med søgninger.**
+
+### 1. `block-lifts`-goldens: forældreløse. AFKLARET
+
+Posten sagde *"en test optager dem under et navn jeg ikke fandt"*. **Forkert.** Ingen test optager
+dem — deres testfiler er slettet:
+
+- `git log --all --diff-filter=D --name-only -- "*BlockLifts*ScreenshotTest*"` → **`0791f0a`**
+  slettede `BlockLiftsScreenshotTest.kt` **og** `BlockLiftsLargeFontScreenshotTest.kt`. Goldens
+  blev ikke slettet med.
+- `grep -rn "block-lifts" app/src/test/` → **nul hits**, i hele testtræet, ikke kun `.kt`.
+- `_actual`-filerne der forvirrede mig, er **levn**: tidsstemplet er `10:29`, morgenens kørsel,
+  mens dagens optagelser er `13:33`.
+- `verifyDesign` er grøn **med de fire filer på disk** — en golden uden test verificeres ikke.
+
+De fire er altså død vægt. **De er IKKE slettet i denne runde:** kommandoen blev afvist af
+værktøjets sikkerhedskontrol, og jeg gik ikke uden om den. De ligger der stadig.
+
+### 2. Den døde kæde: fuld audit, post for post
+
+Posten sagde at en oprydning *"kræver sin egen audit"*. Her er den. **Intet er fjernet** — ejeren
+har sagt at intet der vises i UI'et må røres, og resultatet herunder er nødvendigt for at kunne
+skelne. Hvert punkt er en søgning, ikke en vurdering:
+
+| Symbol | Sted | Reelle kaldsteder i `app/src/main` |
+| --- | --- | --- |
+| `BlockOutcome.NBSP` | `domain/BlockOutcome.kt` | **5 — SKAL BLIVE.** `AnalyticsScreen.kt:1972, 2265, 2269, 2301, 3008`. Den bruges af `TrainedRow`, `RpeOnTargetRow` og `DurationRow`, som alle tre vises i appen |
+| `BlockOutcome.tally` | samme fil | 1 — `BlockOutcomeLoader.kt:66` |
+| `BlockOutcome.line` | samme fil | **1**, ikke 4. De tre øvrige hits er doc-referencer i kommentarer (`SessionDurationCalculator.kt:57`, `AnalyticsScreen.kt:3008`, `BlockOutcomeLoader.kt:16`); det reelle kald er `BlockOutcomeLoader.kt:67` |
+| `BlockOutcome.notProgressing` | samme fil | 1 — `BlockOutcomeLoader.kt:74` |
+| `BlockOutcomeTally` | samme fil | 0 uden for egen fil |
+| `BlockOutcomeLoader` | `analytics/BlockOutcomeLoader.kt` | 1 — `AnalyticsViewModel.kt:294` (injiceret) |
+| `BlockOutcomeLine` | `AnalyticsScreen.kt:1868` | **0.** `internal fun`; kun erklæring og doc-referencer |
+| `BlockLiftsToggle` | `AnalyticsScreen.kt:1897` | **0** |
+| `BlockLiftRow` | `AnalyticsScreen.kt:1940` | **0** |
+| `OverallCard`-parametrene | `AnalyticsScreen.kt:2065-2066` | Kroppen (`:2068-2085`) læser ingen af dem; kaldstedet `:528` sender dem ikke |
+
+**Konklusionen er entydig og har én undtagelse der gør oprydningen ikke-triviel:** hele kæden fra
+`BlockOutcomeLoader` og op er unåelig, men den ligger i **samme fil** som `NBSP`, som fem synlige
+rækker afhænger af. `domain/BlockOutcome.kt` kan derfor aldrig slettes samlet — kun de tre
+funktioner og `BlockOutcomeTally` i den.
+
+**Hvorfor de 26 tests er grønne:** de render komponenterne direkte, ikke gennem appen.
+`LargeFontWrapScreenshotTest:177` kalder `BlockOutcomeLine(line)` i sin egen `setContent`, og
+både den og `OverallCardScreenshotTest:84` sender stadig `blockOutcome = line` til `OverallCard` —
+en parameter kroppen ikke læser. Testene beviser at komponenterne regner og tegner rigtigt. De
+kan ikke se at ingen kalder dem.
+
+**Ikke bygget, ikke slettet.** Auditten er leveret som beslutningsgrundlag. En oprydning er en
+egen runde med sin egen godkendelse.
