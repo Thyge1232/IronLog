@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,9 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -40,6 +44,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -48,6 +53,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -276,12 +282,6 @@ fun EditExerciseScreen(
                         IndustrialSectionCard(
                             title = "Primary Muscle *",
                         ) {
-                            Text(
-                                "1st tap: Primary · 2nd tap: Secondary",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -481,64 +481,45 @@ fun EditExerciseScreen(
         modifier: Modifier = Modifier
     ) {
         var sheetExpanded by remember { mutableStateOf(false) }
-        val density = LocalDensity.current
-        val screenHeightPx = with(density) {
-            LocalConfiguration.current.screenHeightDp.dp.toPx()
-        }
-        val menuMaxPx = with(density) { BrandMenuMaxHeight.toPx() }
-        var spaceBelowPx by remember { mutableFloatStateOf(0f) }
+        val haptic = LocalHapticFeedback.current
 
-        ExposedDropdownMenuBox(
-            expanded = isMenuOpen, // Bruger parent state direkte
-            onExpandedChange = { want ->
-                if (want) {
-                    // A#2: anchored menu KUN når pladsen under feltet rækker;
-                    // ellers ModalBottomSheet-fallback så mapping bevares.
-                    if (spaceBelowPx >= menuMaxPx) onMenuOpenChange(true)
-                    else sheetExpanded = true
-                } else {
-                    onMenuOpenChange(false)
-                }
-            },
-            modifier = modifier
-        ) {
+        Box(modifier = modifier) {
             IronLogTextField(
                 value = selectedBrand,
                 onValueChange = onPick,
                 label = { Text("Brand") },
                 placeholder = { Text("e.g. Hammer Strength") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isMenuOpen) },
+                readOnly = true,
+                trailingIcon = {
+                    IconButton(onClick = { sheetExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "Choose Brand"
+                        )
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor()
-                    .onGloballyPositioned { coords ->
-                        spaceBelowPx = screenHeightPx - coords.boundsInWindow().bottom
-                    }
             )
-            ExposedDropdownMenu(
-                expanded = isMenuOpen, // VIGTIGT: Samme state som Box'en
-                onDismissRequest = { onMenuOpenChange(false) }, // Lukker parent state
-                modifier = Modifier.heightIn(max = BrandMenuMaxHeight)
-            ) {
-                BrandItems(selectedBrand) { value ->
-                    onPick(value)
-                    onMenuOpenChange(false) // Lukker efter valg
-                }
-                Spacer(Modifier.height(12.dp)) // A#4: indre bund-padding
-            }
+            // Gennemsigtig overlay for at fange klik over hele feltet
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { sheetExpanded = true }
+            )
         }
 
         if (sheetExpanded) {
             ModalBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surface,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SheetPadding)
-                        .padding(bottom = 24.dp)
+                        .padding(bottom = 32.dp)
                 ) {
                     IronLogSheetHeader(onClose = { sheetExpanded = false }) {
                         Text(
@@ -548,62 +529,102 @@ fun EditExerciseScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
+                    IronLogTextField(
+                        value = selectedBrand,
+                        onValueChange = onPick,
+                        placeholder = { Text("Custom brand name...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(16.dp))
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = BrandMenuMaxHeight),
-                        contentPadding = PaddingValues(bottom = 12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        item {
-                            BrandItems(selectedBrand) { value ->
-                                onPick(value)
-                                sheetExpanded = false
+                        item(key = "none") {
+                            Surface(
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onPick("")
+                                    sheetExpanded = false
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PrimaryActionHeight)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        "None (remove brand)",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        items(brandPresets.toList(), key = { it }) { brand ->
+                            val isSelected = brand.equals(selectedBrand, ignoreCase = true)
+                            Surface(
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onPick(brand)
+                                    sheetExpanded = false
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PrimaryActionHeight)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        brand,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-
-    @Composable
-    private fun BrandItems(
-        selectedBrand: String,
-        onPick: (String) -> Unit
-    ) {
-        // A#1/A#3 + godkendt afvigelse (trash-ikon, neutral farve) bevares.
-        DropdownMenuItem(
-            text = {
-                Text(
-                    "None (remove brand)",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    Icons.Default.DeleteOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            onClick = { onPick("") }
-        )
-        HorizontalDivider()
-        brandPresets.forEach { brand ->
-            DropdownMenuItem(
-                text = { Text(brand, style = MaterialTheme.typography.bodyLarge) },
-                trailingIcon = if (brand == selectedBrand) {
-                    {
-                        Icon(
-                            Icons.Default.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                } else null,
-                onClick = { onPick(brand) }
-            )
         }
     }
 
