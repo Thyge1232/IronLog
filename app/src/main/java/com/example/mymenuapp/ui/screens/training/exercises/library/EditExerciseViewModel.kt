@@ -92,7 +92,14 @@ class EditExerciseViewModel @Inject constructor(
             newType == EquipmentType.BODYWEIGHT -> 0f
             else -> current.preferredIncrementKg
         }
-        current.copy(equipment = newType, preferredIncrementKg = newInc, isDirty = true)
+        val isMachineOrCable = newType == EquipmentType.MACHINE || newType == EquipmentType.CABLE
+        val newBrand = if (isMachineOrCable) current.brand else ""
+        current.copy(
+            equipment = newType,
+            preferredIncrementKg = newInc,
+            brand = newBrand,
+            isDirty = true
+        )
     }
     fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand, isDirty = true) }
 

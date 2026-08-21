@@ -128,6 +128,36 @@ class EditExerciseViewModelTest {
     }
 
     @Test
+    fun `setting equipment to non-machine or non-cable type resets brand to empty string`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
+
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        assertEquals("", viewModel.uiState.value.brand)
+    }
+
+    @Test
+    fun `toggling equipment off resets brand to empty string`() {
+        viewModel.setEquipment(EquipmentType.CABLE)
+        viewModel.setBrand("Technogym")
+
+        viewModel.setEquipment(EquipmentType.CABLE) // toggle off to null
+
+        assertEquals("", viewModel.uiState.value.brand)
+    }
+
+    @Test
+    fun `switching between machine and cable preserves brand`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Gym80")
+
+        viewModel.setEquipment(EquipmentType.CABLE)
+
+        assertEquals("Gym80", viewModel.uiState.value.brand)
+    }
+
+    @Test
     fun `setting the primary muscle removes it from the secondary muscle set`() {
         viewModel.toggleSecondaryMuscle(MuscleGroup.SHOULDERS)
         viewModel.toggleSecondaryMuscle(MuscleGroup.TRICEPS)

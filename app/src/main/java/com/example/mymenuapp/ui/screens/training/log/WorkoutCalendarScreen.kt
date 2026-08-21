@@ -240,9 +240,8 @@ fun WorkoutCalendarScreen(
     }.collectAsStateWithLifecycle(initialValue = false)
 
     BackHandler(enabled = numpadOpen || anyExpandedOnSettled) {
-        // Innermost first. clearActiveInput drops the pending edit rather than committing it,
-        // which is what BACK should mean on a numpad.
-        if (numpadOpen) viewModel.clearActiveInput() else expandedStates.clear()
+        // Innermost first. Commits any pending numpad edit to prevent data loss on back gestures.
+        if (numpadOpen) viewModel.commitActiveInput(currentPageDateState.value) else expandedStates.clear()
     }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->

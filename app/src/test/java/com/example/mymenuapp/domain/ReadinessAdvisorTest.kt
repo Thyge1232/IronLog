@@ -94,14 +94,14 @@ class ReadinessAdvisorTest {
 
     @Test
     fun `regressing outside a volume block warns rather than alarms`() {
-        // Owner, 2026-08-14: one lift's regression must not fire the app's only red state. The
-        // wording was deliberately left alone, so the deload assertion below now guards against
-        // anyone quietly removing it as well.
+        // Owner, 2026-08-14 & 2026-08-21: one lift's regression must not fire the app's only red state,
+        // and the headline states the trend down rather than prescribing a program-wide deload.
         val result = verdict(StagnationStatus.REGRESSING, inHighVolumeBlock = false, oneRMChangeKg = -7f)
 
         assertEquals(ReadinessTone.WARN, result.tone)
         assertEquals(ReadinessIcon.TREND_DOWN, result.icon)
-        assertTrue(result.detail.contains("Deload recommended"))
+        assertEquals("REGRESSING — trend down", result.headline)
+        assertFalse(result.detail.contains("Deload recommended"))
     }
 
     @Test
@@ -188,7 +188,8 @@ class ReadinessAdvisorTest {
         assertEquals(ReadinessTone.WARN, result.tone)
         assertFalse(result.detail.contains("high fatigue"))
         assertFalse(result.headline.contains("form ok"))
-        assertTrue(result.detail.contains("Deload recommended"))
+        assertEquals("REGRESSING — trend down", result.headline)
+        assertFalse(result.detail.contains("Deload recommended"))
     }
 
     // ── the measured channel: sleep, life stress and session RPE (PR-03) ─────────
@@ -241,7 +242,7 @@ class ReadinessAdvisorTest {
         )
 
         assertTrue(result.detail.contains("high fatigue"))
-        assertTrue(result.detail.contains("Deload recommended"))
+        assertEquals("REGRESSING — trend down", result.headline)
         assertFalse(result.headline.contains("recovery reported low"))
     }
 

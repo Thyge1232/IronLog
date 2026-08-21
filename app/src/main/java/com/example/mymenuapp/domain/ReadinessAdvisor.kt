@@ -195,11 +195,12 @@ object ReadinessAdvisor {
                     "1RM trend $kg over ${weeks}w${fatiguePhrase}. Transient dip — a deload should restore it."
                 )
                 // WARN, not ERROR: one lift's trend must not fire the app's only red state
-                // (owner, 2026-08-14). The deload wording stays — proposals B and C were rejected.
+                // (owner, 2026-08-14; copy aligned 2026-08-21). The headline states the trend
+                // rather than prescribing a program-wide deload.
                 else -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.TREND_DOWN,
-                    "REGRESSING — deload recommended",
-                    "1RM trend $kg over ${weeks}w${fatiguePhrase}. Deload recommended."
+                    "REGRESSING — trend down",
+                    "1RM trend $kg over ${weeks}w${fatiguePhrase}."
                 )
             }
             StagnationStatus.NO_DATA, StagnationStatus.INSUFFICIENT_DATA ->

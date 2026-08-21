@@ -10,7 +10,7 @@ bash tools/sync-agent-rules.sh --check  # fejler ved drift (hængt på verifyDes
 
 Hvorfor kopier og ikke pointere: hvert værktøj auto-læser sit eget filnavn — Claude Code tager
 `CLAUDE.md`, Gemini/Antigravity `GEMINI.md`, Codex/Cursor m.fl. `AGENTS.md`. Der findes ingen én
-fil, alle tre indlæser af sig selv. En pointer er et *håb* om at værktøjet følger linket, og
+fil, alle tre indlæser af sig selv. En pointer er et _håb_ om at værktøjet følger linket, og
 netop dét kostede 2026-08-19: `verifyDesign` stod betinget i to filer og manglede i `CLAUDE.md`,
 så en agent der kun læste `CLAUDE.md`, kørte den aldrig. Reglen fandtes — den blev bare ikke læst.
 
@@ -20,12 +20,12 @@ så en agent der kun læste `CLAUDE.md`, kørte den aldrig. Reglen fandtes — d
 
 Fire slags dokumenter, og de må ikke blandes. Det var blandingen, der gjorde reglerne uenige.
 
-| Slags | Hvor | Egenskab |
-| --- | --- | --- |
-| **Regler** | **denne fil** | Tidløse. Én kilde. Ingen rangorden nødvendig, fordi der ikke er dubletter at rangordne |
-| **Status** | `docs/START-HER.md` | Forgængelig med vilje — grene, hvad der er åbent, hvad der kører |
-| **Hovedbøger** | `docs/baseline.md`, `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | Append-only. Skrives af den runde der rører dem |
-| **Kort** | `docs/arkitektur/PROJEKTKORT.md`, `DATAFLOW-OG-RISICI.md` | Opslag. Koden vinder ved uenighed |
+| Slags          | Hvor                                                                                           | Egenskab                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Regler**     | **denne fil**                                                                                  | Tidløse. Én kilde. Ingen rangorden nødvendig, fordi der ikke er dubletter at rangordne |
+| **Status**     | `docs/START-HER.md`                                                                            | Forgængelig med vilje — grene, hvad der er åbent, hvad der kører                       |
+| **Hovedbøger** | `docs/baseline.md`, `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | Append-only. Skrives af den runde der rører dem                                        |
+| **Kort**       | `docs/arkitektur/PROJEKTKORT.md`, `DATAFLOW-OG-RISICI.md`                                      | Opslag. Koden vinder ved uenighed                                                      |
 
 Rolleinstruktioner ligger i `.claude/skills/<navn>/SKILL.md` og indlæses pr. rolle.
 
@@ -55,7 +55,7 @@ og for dem er listen ovenfor selve anvisningen.
 **After any change to production code, run all three of** `testDebugUnitTest`,
 `assembleDebug` **and** `verifyDesign` **before considering the change done.** Unit tests only
 compile the `test` source set; they do not prove the full app (resources, manifest, packaging)
-still builds. And `testDebugUnitTest` *runs* the screenshot tests while comparing **no pixels** —
+still builds. And `testDebugUnitTest` _runs_ the screenshot tests while comparing **no pixels** —
 without a Roborazzi task in the graph `captureRoboImage` is a no-op, so a stale golden passes.
 
 `verifyDesign` was conditional in both `docs/handoff-husregler.md` and `docs/agent-preamble.md`
@@ -76,7 +76,8 @@ er værre end ingen beskrivelse, fordi den næste antager at den kan kaldes.
 BRUGER          vision, scoping, godkendelse. Siger "Go".
    │
 ORKESTRATOR     sparrer, planlægger, skriver acceptkriterier, koordinerer.
-   │            Skriver IKKE tung kode i hovedtråden. Ejer repo/ og merger.
+   │            Skriver ALDRIG kode i hovedtråden. Ejer repo/ og merger.
+   │            UDFØRER ALDRIG OPGAVER SELV — uddelegerer ALTID til subagenter via invoke_subagent.
    │
 AGENTER         ét worktree hver, egen gren, eget index.
    ux-review  ─→  ui-builder  ─→  ux-qa  ─→  FIX [id] ─┐
@@ -84,6 +85,11 @@ AGENTER         ét worktree hver, egen gren, eget index.
         └──────────────────────────────────────────────┘
                     loop indtil grøn, maks. 3 runder
 ```
+
+**Orkestratoren rører ALDRIG koden direkte.** Enhver implementation, refactoring, bugfix eller testkørsel skal altid uddelegeres til en dedikeret subagent via `invoke_subagent`. Orkestratorens rolle er udelukkende planlægning, bruger-dialog, scoping og koordination.
+
+- **Audit, review, critique og QA subagenter** kører ALTID på Pro-modellen (`Model: "pro"`).
+- **Builder, implementation og kodende subagenter** kører på standard/Flash-modellen (`Model: "inherit"`).
 
 **Parallelitet er default, ikke en optimering.** Kan to skærme, to domænemoduler eller to
 QA-kontroller køre samtidigt, så affyres de samtidigt — hver i sit worktree. Det er hele grunden
@@ -125,7 +131,7 @@ hvis en historisk log citerer et nummer herfra.
 Din opgave navngiver ét worktree. Arbejd kun der. `git worktree list` viser de øvrige — de er
 andres, også dem der ser forladte ud. **Slet aldrig et træ du ikke selv oprettede.**
 
-Du må *læse* i et andet træ, hvis noget kun findes der. Skriv det i rapporten når du gør.
+Du må _læse_ i et andet træ, hvis noget kun findes der. Skriv det i rapporten når du gør.
 
 ### Telefonen
 
@@ -263,14 +269,14 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 
 ### Hvilken skill til hvad
 
-| Opgaven er… | Skill | Ufravigeligt |
-| --- | --- | --- |
-| **Review af en skærm — UI, UX eller ordlyd** | **`ux-review`** | **Altid. Aldrig frihånds.** |
-| Implementere en navngiven handoff | `ui-builder` | Én handoff, ikke alle du finder |
-| QA på en implementeret runde | `ux-qa` | Kører EFTER builderen, skriver aldrig kode |
-| En påstand om kontrast, px, afstand, størrelse | `ui-measure` | Mål frem for at skønne |
-| Se appen køre, hente et screenshot | `run-ironlog` | Ikke til at afgøre en UI-påstand |
-| Hele appen som ét system | `training-product-review` | Skriver aldrig kode |
+| Opgaven er…                                    | Skill                     | Ufravigeligt                               |
+| ---------------------------------------------- | ------------------------- | ------------------------------------------ |
+| **Review af en skærm — UI, UX eller ordlyd**   | **`ux-review`**           | **Altid. Aldrig frihånds.**                |
+| Implementere en navngiven handoff              | `ui-builder`              | Én handoff, ikke alle du finder            |
+| QA på en implementeret runde                   | `ux-qa`                   | Kører EFTER builderen, skriver aldrig kode |
+| En påstand om kontrast, px, afstand, størrelse | `ui-measure`              | Mål frem for at skønne                     |
+| Se appen køre, hente et screenshot             | `run-ironlog`             | Ikke til at afgøre en UI-påstand           |
+| Hele appen som ét system                       | `training-product-review` | Skriver aldrig kode                        |
 
 **Bliver du bedt om at "reviewe", "kigge efter", "vurdere" eller "kritisere" en skærm, så er det
 `ux-review`. Læs den fra disk og følg dens procedure — også når opgaven lyder lille.**
@@ -278,13 +284,15 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 Grunden er målt: et review skrevet frihånds ud fra screenshots gav på post-session-skærmen ~13
 fund, hvoraf **3 overlevede kontakten med koden.** Skillen findes for at forhindre netop de ti.
 Den tvinger dig til at læse skærmens composable **før** du henter evidens — for tomme tilstande,
-fejltilstande og tærskelgrene findes ikke på skærmen foran dig, og *ingen mængde screenshots
-finder en gren du ikke vidste eksisterede.* Den kræver desuden kontrast målt på tokens frem for på
+fejltilstande og tærskelgrene findes ikke på skærmen foran dig, og _ingen mængde screenshots
+finder en gren du ikke vidste eksisterede._ Den kræver desuden kontrast målt på tokens frem for på
 et billede, begge temaer hver gang, og at ordlyd og skærmens helhed vurderes — ikke kun de enkelte
 komponenter.
 
 **"Review" betyder her UI **og** UX i én leverance.** Spørg aldrig om du "også" skal tage den
 anden halvdel.
+
+**Audit- og review-agenter kører altid på Pro-modellen.** Enhver subagent eller proces, der igangsættes til audit, review, kritik eller QA (herunder `ux-review`, `ux-qa`, `impeccable critique`/`audit`, `training-product-review`), skal altid eksplicit konfigureres med Pro-modellen (`Model: "pro"`).
 
 ### Efterprøv præmissen, du fik udleveret
 
@@ -349,14 +357,14 @@ læser tager kortet, fordi det er billigere at læse end koden.
 
 Ret kortet **i samme commit** når din runde lander en af disse:
 
-| Ændring | Hvad i kortet der skal med |
-| --- | --- |
-| Ny eller fjernet `@HiltViewModel` | §0-tællingen + feature-tabellen i §2 |
-| Ny `@Provides` / `@Binds` / ændret konstruktør | §3 DI-tabellen og afhængighedskæden |
-| Room-version, ny entitet, ny migration | §0 + §4, og `docs/baseline.md`s skemaafsnit |
-| Nyt repository, eller ny forbruger af et eksisterende | §4-tabellen |
-| En fil krydser ~1.000 linjer | hotspot-tabellen i `DATAFLOW-OG-RISICI.md` §2 |
-| Et af de dokumenterede fund bliver rettet | flyt posten i §3, eller stryg den |
+| Ændring                                               | Hvad i kortet der skal med                    |
+| ----------------------------------------------------- | --------------------------------------------- |
+| Ny eller fjernet `@HiltViewModel`                     | §0-tællingen + feature-tabellen i §2          |
+| Ny `@Provides` / `@Binds` / ændret konstruktør        | §3 DI-tabellen og afhængighedskæden           |
+| Room-version, ny entitet, ny migration                | §0 + §4, og `docs/baseline.md`s skemaafsnit   |
+| Nyt repository, eller ny forbruger af et eksisterende | §4-tabellen                                   |
+| En fil krydser ~1.000 linjer                          | hotspot-tabellen i `DATAFLOW-OG-RISICI.md` §2 |
+| Et af de dokumenterede fund bliver rettet             | flyt posten i §3, eller stryg den             |
 
 **Ikke** ved almindelige UI-ændringer. Kortet er et navigationssystem, ikke en changelog.
 
@@ -378,37 +386,38 @@ I dag findes ti forskellige `[LUKKET …]`-varianter og to stavemåder af `[AUTO
 
 **Klammen skal begynde med ét af tre ord:**
 
-| Form | Betyder |
-| --- | --- |
-| `[ÅBEN]` | Ingen har afgjort den. En agent kan tage den |
-| `[AUTO-BESLUTTET — kræver ejer-review]` | Builderen valgte konservativt. Ejeren skal se den |
-| `[LUKKET <dato> — <hvorfor>]` | Afgjort. Begrundelsen er fri tekst og bør være der |
+| Form                                    | Betyder                                            |
+| --------------------------------------- | -------------------------------------------------- |
+| `[ÅBEN]`                                | Ingen har afgjort den. En agent kan tage den       |
+| `[AUTO-BESLUTTET — kræver ejer-review]` | Builderen valgte konservativt. Ejeren skal se den  |
+| `[LUKKET <dato> — <hvorfor>]`           | Afgjort. Begrundelsen er fri tekst og bør være der |
 
 Friteksten efter tankestregen er velkommen — den er ofte det mest brugbare i posten. Det er kun
 **det første ord i klammen** der skal være ét af de tre, så en søgning kan skelne en åben post
 fra en lukket uden at læse sætningen.
 
 Gamle poster skrives ikke om med tilbagevirkende kraft; reglen gælder fra 2026-08-19 og fremad.
+
 ### Rapportér ærligt
 
 Hvad du ikke nåede, hvad du sprang over, hvad du er usikker på. En rapport der kun indeholder det
 der lykkedes, kan ikke bruges til at beslutte noget.
+
 ### Værktøj frem for hukommelse
 
 To ting blev gjort i hånden én gang for mange og har nu hvert sit script. Samme princip som
 `printTestCount`: kommandoen ejer metoden, så den ikke udledes forfra med nye fejl.
 
-| Kommando | Svarer på | Findes fordi |
-| --- | --- | --- |
-| `bash tools/open-items.sh` | Hvad er åbent, på tværs af ALLE skærme | "Hvad er der tilbage?" blev besvaret ud fra én mappe, mens `docs/settings/` havde to åbne poster |
-| `bash tools/new-worktree.sh <slug>` | Opret et agenttræ korrekt | `git worktree add /c/IronLog/x` lægger mappen i `C:\c\IronLog\x` — git oversætter ikke MSYS-stier i sine egne argumenter. Og `local.properties` skal kopieres ind |
-| `docs/arkitektur/PROJEKTKORT.md` | Hvor ligger feature X, og hvad hænger den sammen med | "Find LOG-skærmens ViewModel" kostede et sweep over 161 kildefiler. Kortet svarer med sti, afhængigheder og testklasser. Det er **ikke** en regelfil — det er et opslagsværk, og koden vinder ved uenighed |
+| Kommando                            | Svarer på                                            | Findes fordi                                                                                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bash tools/open-items.sh`          | Hvad er åbent, på tværs af ALLE skærme               | "Hvad er der tilbage?" blev besvaret ud fra én mappe, mens `docs/settings/` havde to åbne poster                                                                                                           |
+| `bash tools/new-worktree.sh <slug>` | Opret et agenttræ korrekt                            | `git worktree add /c/IronLog/x` lægger mappen i `C:\c\IronLog\x` — git oversætter ikke MSYS-stier i sine egne argumenter. Og `local.properties` skal kopieres ind                                          |
+| `docs/arkitektur/PROJEKTKORT.md`    | Hvor ligger feature X, og hvad hænger den sammen med | "Find LOG-skærmens ViewModel" kostede et sweep over 161 kildefiler. Kortet svarer med sti, afhængigheder og testklasser. Det er **ikke** en regelfil — det er et opslagsværk, og koden vinder ved uenighed |
 
 `open-items.sh` printer **kandidater, ikke fakta.** Den kan ikke skelne en gyldig statuslinje fra
 en forældet — det er præcis dét regel 6 findes for at forhindre i at opstå.
 
 ---
-
 
 ## Architecture (brief)
 
@@ -464,38 +473,38 @@ they disagree with the code, the code wins — fix the map in the same commit.
    logged training history). If you ever hit this: do NOT uninstall. Copy the correct
    `~/.android/debug.keystore` from whichever machine's build is already on the phone,
    verify its SHA-256 matches the installed APK's signer (`apksigner verify
-   --print-certs`), and only then rebuild/install. `local.properties` and
+--print-certs`), and only then rebuild/install. `local.properties` and
    `debug.keystore` are both inherently machine-specific — never commit either
    (`local.properties` was previously wrongly force-added to git despite a `.gitignore`
    rule; it has since been untracked).
 
 3b. **NEVER run `./gradlew connectedAndroidTest` / `connectedDebugAndroidTest` against the
-   user's phone. It UNINSTALLS the app when it finishes, and that deletes their entire
-   training history.** This is AGP's normal behaviour, not a malfunction: the task installs
-   the app APK and the instrumentation APK, runs the tests, and removes both. Nothing warns
-   you, the Gradle output says the tests passed, and the app is simply gone.
+user's phone. It UNINSTALLS the app when it finishes, and that deletes their entire
+training history.** This is AGP's normal behaviour, not a malfunction: the task installs
+the app APK and the instrumentation APK, runs the tests, and removes both. Nothing warns
+you, the Gradle output says the tests passed, and the app is simply gone.
 
-   It happened on 2026-08-12. `MigrationTest` — the tests that exist precisely to protect
-   that history — were run to verify `MIGRATION_36_37`, and the run destroyed the database
-   they were guarding. The user had taken a manual backup nine minutes earlier
-   (`ironlog-backup-2026-08-12.json`: 7,799 sets, 463 sessions back to 2024-07-30), which is
-   the only reason this was recoverable. That backup was their initiative, not a safety net
-   anyone had designed.
+It happened on 2026-08-12. `MigrationTest` — the tests that exist precisely to protect
+that history — were run to verify `MIGRATION_36_37`, and the run destroyed the database
+they were guarding. The user had taken a manual backup nine minutes earlier
+(`ironlog-backup-2026-08-12.json`: 7,799 sets, 463 sessions back to 2024-07-30), which is
+the only reason this was recoverable. That backup was their initiative, not a safety net
+anyone had designed.
 
-   Note the first attempt *failed* to install the instrumentation APK
-   (`INSTALL_FAILED_USER_RESTRICTED`, MIUI blocking it) and that failure was treated as an
-   obstacle to work around rather than as the protection it was. Retrying past a device
-   refusing an install is exactly the wrong instinct on a phone holding irreplaceable data.
+Note the first attempt _failed_ to install the instrumentation APK
+(`INSTALL_FAILED_USER_RESTRICTED`, MIUI blocking it) and that failure was treated as an
+obstacle to work around rather than as the protection it was. Retrying past a device
+refusing an install is exactly the wrong instinct on a phone holding irreplaceable data.
 
-   Verify migrations without the device instead. The SQL can be executed against real SQLite
-   from Python, with the statements read out of the Kotlin source so it is the shipping ones
-   that run — that covers row survival, column lists, indices and the AUTOINCREMENT sequence.
-   It does not cover Room's schema validation on open; say so rather than implying full
-   coverage. If instrumented tests genuinely must run, they need a second device or an
-   emulator, never this one.
+Verify migrations without the device instead. The SQL can be executed against real SQLite
+from Python, with the statements read out of the Kotlin source so it is the shipping ones
+that run — that covers row survival, column lists, indices and the AUTOINCREMENT sequence.
+It does not cover Room's schema validation on open; say so rather than implying full
+coverage. If instrumented tests genuinely must run, they need a second device or an
+emulator, never this one.
 
 4. **`db.withTransaction { }` cannot be mocked by mocking the `AppDatabase`/`db` alone.**
-   It's a Room *extension function*, not a virtual method — mocking `db` doesn't
+   It's a Room _extension function_, not a virtual method — mocking `db` doesn't
    intercept it, and the real implementation dispatches through a transaction executor
    that hangs forever against a bare mock (`UncompletedCoroutinesError`). Fix: in the
    test, `mockkStatic("androidx.room.RoomDatabaseKt")` then
@@ -508,7 +517,7 @@ they disagree with the code, the code wins — fix the map in the same commit.
    default dispatchers, AND `runTest(testDispatcher) { }` must all share the exact same
    `UnconfinedTestDispatcher()` instance. If they don't, `advanceUntilIdle()` only
    advances its own scheduler's island, and any `.debounce(...)`/`combine(...)` pipeline
-   waiting on a *different* dispatcher's virtual clock hangs — the test reads stale
+   waiting on a _different_ dispatcher's virtual clock hangs — the test reads stale
    `StateFlow.value` and every assertion fails or throws `NoSuchElementException`, with
    no indication of why. See `MainDispatcherRule` in `app/src/test/.../testutil/` and
    `ExerciseLibraryViewModelTest` for the working pattern.
@@ -522,7 +531,7 @@ they disagree with the code, the code wins — fix the map in the same commit.
 
 7. **`gradlew` requires `gradle-wrapper.jar` to be committed — check it's actually
    there after a fresh clone.** It was previously missing from this repo (present in
-   `.gitignore` as a *negation* rule that should have kept it, but it had never
+   `.gitignore` as a _negation_ rule that should have kept it, but it had never
    actually been `git add`-ed), which broke `./gradlew` for anyone cloning fresh. If
    `./gradlew <anything>` fails with "Unable to access jarfile", this is almost
    certainly the cause — regenerate/copy the jar rather than assuming a deeper problem.
@@ -570,19 +579,19 @@ they disagree with the code, the code wins — fix the map in the same commit.
   of asserting against mocks.
 
 10. **Stub EVERY `Flow` a ViewModel's `init{}` touches — a missed one fails a
-    *different* test file.** `mockk(relaxed = true)` returns a *mock Flow* for an
+    _different_ test file.** `mockk(relaxed = true)` returns a _mock Flow_ for an
     unstubbed Flow-returning function, and calling `.first()`/`.collect {}` on that
     throws. Inside `viewModelScope.launch` there is no handler, so the exception escapes
     the test class entirely and `runTest` reports it against whichever coroutine-based
-    test runs *next*, as `UncaughtExceptionsBeforeTest: There were uncaught exceptions
-    before the test started`. This happened for real: a missing
+    test runs _next_, as `UncaughtExceptionsBeforeTest: There were uncaught exceptions
+before the test started`. This happened for real: a missing
     `every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())`
     in `AiExportViewModelTest` made `ExerciseLibraryViewModelTest` fail, while
-    `AiExportViewModelTest` itself passed. Diagnose it by running the *failing* test in
+    `AiExportViewModelTest` itself passed. Diagnose it by running the _failing_ test in
     isolation — if it passes alone, the culprit is an earlier file, not the reported one.
 
 11. **The rest timer has two clocks and they are not interchangeable.** Deadlines are
-    *persisted* as wall-clock (`System.currentTimeMillis()`) because that survives a
+    _persisted_ as wall-clock (`System.currentTimeMillis()`) because that survives a
     reboot; the running countdown uses `elapsedRealtime()` because that is immune to the
     user or NTP moving the system clock mid-rest. Persisting elapsed-realtime is a real
     bug that shipped once already (commit `2caff73` reverted the correct version): it
@@ -632,12 +641,11 @@ citerer dem paa nummer, saa de er urort.
     **Be concise in everything you write. Comments, code, and replies. Every screen, every
     file, every answer, always.** This is the general rule, not a note about one screen — it
     is repeated here because it kept being applied narrowly.
-
     - **Comments.** One or two lines. Name the reason and the rejected alternative; do not
       restage the argument. Until 2026-08-13 this rule exempted comments outright — "those
       should stay full" — and the exemption was read as licence for twelve-line comments on
       one-line changes, re-deriving measurements already written down in `docs/`. The
-      exemption is gone. What it protected is not: **a comment still carries the *why*,
+      exemption is gone. What it protected is not: **a comment still carries the _why_,
       including what was rejected.** Length changed, substance did not. Detail belongs in the
       handoff, and there is always a handoff.
     - **Code.** The smallest change that meets the acceptance criterion. No parameter added
@@ -673,7 +681,7 @@ citerer dem paa nummer, saa de er urort.
 
 28. **Every number and date formatted for the screen or the export needs an explicit
     `Locale.US`/`Locale.ENGLISH`.** The app's UI is English; `Locale.getDefault()` is the
-    *phone's*. On a Danish device that difference turns "116.4" into "116,4", and the two then
+    _phone's_. On a Danish device that difference turns "116.4" into "116,4", and the two then
     sit in the same view or the same document with nothing to say which is which.
 
     Three times now, all found late and none by a test:
@@ -688,7 +696,7 @@ citerer dem paa nummer, saa de er urort.
     helpers in `ui/components/Formatters.kt`, or a class-local `fmt()` like `AiReportEngine`'s.
 
     **A test that only asserts `contains("116.4")` does not guard this** — it is green on an
-    English CI machine whether or not the bug exists, because the failure *is* the default being
+    English CI machine whether or not the bug exists, because the failure _is_ the default being
     something else. Wrap the assertion in `Locale.setDefault(Locale.forLanguageTag("da-DK"))`
     with a `finally` that restores it, and assert the comma form is absent. See
     `AiReportEngineTest`.
@@ -781,9 +789,9 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     agent's files; this one is about your own files leaving before you meant them to.
 
 19b. **The other agent's branch operations can remove YOUR commit. Read the reflog before
-    you retry a rejected push.** On 2026-08-13 a commit was made, the push was rejected as
-    non-fast-forward, and by the time it was inspected the commit was gone from the branch
-    entirely. The reflog showed why, and it was not ambiguous:
+you retry a rejected push.** On 2026-08-13 a commit was made, the push was rejected as
+non-fast-forward, and by the time it was inspected the commit was gone from the branch
+entirely. The reflog showed why, and it was not ambiguous:
 
     ```
     HEAD@{2}  reset: moving to HEAD~1     <- branch rolled back
@@ -809,11 +817,11 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     commit is still where you left it.
 
 19c. **One worktree per agent. Rules 18, 19 and 19b are all the same root cause, and this is
-    the only thing that actually removes it.** Explicit pathspecs, reading
-    `git diff --cached --name-status`, guarding the index — all of it is timing discipline
-    against a race, and on 2026-08-13 every one of those was followed correctly and the
-    collision happened anyway, in both directions within the same hour. One working tree has
-    **one index and one branch**; nothing an agent does inside it can change that.
+the only thing that actually removes it.** Explicit pathspecs, reading
+`git diff --cached --name-status`, guarding the index — all of it is timing discipline
+against a race, and on 2026-08-13 every one of those was followed correctly and the
+collision happened anyway, in both directions within the same hour. One working tree has
+**one index and one branch**; nothing an agent does inside it can change that.
 
     The layout, decided with the owner on 2026-08-13:
 
@@ -892,7 +900,7 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
     loud before starting.** On 2026-08-08 lowering ten muscle baselines meant 34 stepper
     presses driven over adb, on a live training database, and it had to be done twice
     because the first save never landed. The user could have done it in ten seconds. The
-    code change (`getDefaultTarget`) was the right *durable* fix but was inert for them,
+    code change (`getDefaultTarget`) was the right _durable_ fix but was inert for them,
     because saved rows in `muscle_group_targets` override the defaults — which was
     already known from Quads reading 10 against a default of 14.
 
@@ -948,9 +956,8 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
     Commit by hand here, with explicit paths.
 
-31. **Before you plan a round, look for a skill and read what has already been decided.**
+26. **Before you plan a round, look for a skill and read what has already been decided.**
     Two lookups, both cheap, both skipped on the same day:
-
     - `ls .claude/skills/` — and write down which one you chose **and which you passed
       over**. There are six. On 2026-08-17 four rounds were planned in a row using the two
       skills that happened to be remembered; `ux-review` was never opened, and it is the one
@@ -958,12 +965,12 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
       per-exercise tab — before it was built instead of after.
     - `docs/<område>/owner_decisions.md` for every area the round touches, and **quote the
       entries it bears on**. PR-10's handoff asked for exactly the consolidation a standing
-      entry forbade in the words *"Spørg. Ret ikke."* The builder found it; the handoff should
+      entry forbade in the words _"Spørg. Ret ikke."_ The builder found it; the handoff should
       have.
 
     Both failures are the same shape as rule 16's, one level up: starting to write before
     reading what exists. The reachability rule in `training-product-review` covers code —
-    who *sets* the flag, not only who reads it. This covers decisions.
+    who _sets_ the flag, not only who reads it. This covers decisions.
 
     **A skill may not be callable even when it is present.** Skills register at session
     start, so an agent in a session that began before a skill changed gets
@@ -976,11 +983,11 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 Screens are iterated by three roles, each a skill. This section is the authoritative
 specification of that workflow; the skills implement it.
 
-| Rolle | Skill |
-| --- | --- |
-| reviewer | `.claude/skills/ux-review/` |
-| builder | `.claude/skills/ui-builder/` |
-| qa | `.claude/skills/ux-qa/` |
+| Rolle    | Skill                        |
+| -------- | ---------------------------- |
+| reviewer | `.claude/skills/ux-review/`  |
+| builder  | `.claude/skills/ui-builder/` |
+| qa       | `.claude/skills/ux-qa/`      |
 
 `/ux-flow` in `.claude/commands/` drives the loop. It runs each role as a generic subagent whose
 first action is to invoke that role's skill — the subagent is what gives the cold start the
@@ -1018,6 +1025,7 @@ tokens an agent has to emit or match verbatim — `Gemt i: <filsti>`, `FIX [id]`
   handoffen er ikke længere tvunget til at være komplet uden billeder, så
   en spec med huller kan nu se ud til at virke. Revieweren skal skrive som
   om læseren er blind, selv om læseren ikke er det.
+
 - qa (regressions-agent): læser diff + kode + før/efter-screenshots, og
   kører et reelt build mod koden hvor det er muligt (ikke kun statisk
   læsning). Skriver ALDRIG kode. Rapporterer kun; builder retter via
@@ -1136,7 +1144,7 @@ ikke.
 
 ### Running it under Claude Code
 
-**Nothing enforces the role boundaries.** `tools:` frontmatter controls which *tools* a role
+**Nothing enforces the role boundaries.** `tools:` frontmatter controls which _tools_ a role
 has, not which paths it may touch. Every boundary in this section is an instruction in a
 prompt and nothing more.
 
@@ -1170,8 +1178,7 @@ running session — which has already happened once.
   filename natively is ever added, recreate it as a pointer to this section rather than as
   a second copy — a spec that exists twice is a spec that disagrees with itself.
 
-Both are in git history.
----
+## Both are in git history.
 
 ## Gamle afsnitsnumre — hvor de landede
 
@@ -1179,29 +1186,29 @@ Historiske `implementation_log.md`, `owner_decisions.md`, `qa-report.md` og hand
 tre slettede filer på afsnitsnummer. **De optegnelser omskrives ikke** — de er append-only og
 beskriver hvad der gjaldt dengang. Brug denne tabel til at slå citatet op.
 
-| Gammel henvisning | Nu i denne fil |
-| --- | --- |
-| `agent-preamble` §1 | Rundens gang → Bliv i dit træ |
-| `agent-preamble` §2, `husregler` §1 | Rundens gang → Telefonen |
-| `agent-preamble` §3, `husregler` §8 | Rundens gang → Commit ikke |
-| `agent-preamble` §4 | Rundens gang → Rækkevidde |
-| `agent-preamble` §5, `husregler` §2 | Rundens gang → Byg og test — alle tre porte |
-| `agent-preamble` §6, `husregler` §3 | Rundens gang → Testtallet |
-| `agent-preamble` §7, `husregler` §5 | Rundens gang → Runden bliver ikke bredere |
-| `agent-preamble` §8, `husregler` §0 | Rundens gang → Skillen læses fra disk |
-| `agent-preamble` §9 | Rundens gang → Efterprøv præmissen |
-| `agent-preamble` §9b, `arbejdsgang` §6 | Rundens gang → Luk hovedbogen i SAMME commit |
-| `agent-preamble` §10 | Rundens gang → Rapportér ærligt |
-| `husregler` §4 | Rundens gang → Bevis før du sletter |
-| `husregler` §6 | Rundens gang → Ingen ny definition |
-| `husregler` §7 | Rundens gang → Log valgene |
-| `husregler` §9 | Rundens gang → Statuslinjens vokabular |
-| `arbejdsgang` §0 (rangorden) | **Bortfaldet.** Der er én regelfil, så der er intet at rangordne |
-| `arbejdsgang` §1, §2, §5 | Agent-modellen |
-| `arbejdsgang` §4, §8 | Rundens gang → Skillen læses fra disk |
-| `arbejdsgang` §7 | Rundens gang → Værktøj frem for hukommelse |
-| `workflows/agent_workflow.md` | Agent-modellen (måltilstanden, med de manglende agenter navngivet) |
-| `CLAUDE.md` "Current test coverage" | `docs/baseline.md` — den var en hovedbog, ikke en regel |
+| Gammel henvisning                      | Nu i denne fil                                                     |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `agent-preamble` §1                    | Rundens gang → Bliv i dit træ                                      |
+| `agent-preamble` §2, `husregler` §1    | Rundens gang → Telefonen                                           |
+| `agent-preamble` §3, `husregler` §8    | Rundens gang → Commit ikke                                         |
+| `agent-preamble` §4                    | Rundens gang → Rækkevidde                                          |
+| `agent-preamble` §5, `husregler` §2    | Rundens gang → Byg og test — alle tre porte                        |
+| `agent-preamble` §6, `husregler` §3    | Rundens gang → Testtallet                                          |
+| `agent-preamble` §7, `husregler` §5    | Rundens gang → Runden bliver ikke bredere                          |
+| `agent-preamble` §8, `husregler` §0    | Rundens gang → Skillen læses fra disk                              |
+| `agent-preamble` §9                    | Rundens gang → Efterprøv præmissen                                 |
+| `agent-preamble` §9b, `arbejdsgang` §6 | Rundens gang → Luk hovedbogen i SAMME commit                       |
+| `agent-preamble` §10                   | Rundens gang → Rapportér ærligt                                    |
+| `husregler` §4                         | Rundens gang → Bevis før du sletter                                |
+| `husregler` §6                         | Rundens gang → Ingen ny definition                                 |
+| `husregler` §7                         | Rundens gang → Log valgene                                         |
+| `husregler` §9                         | Rundens gang → Statuslinjens vokabular                             |
+| `arbejdsgang` §0 (rangorden)           | **Bortfaldet.** Der er én regelfil, så der er intet at rangordne   |
+| `arbejdsgang` §1, §2, §5               | Agent-modellen                                                     |
+| `arbejdsgang` §4, §8                   | Rundens gang → Skillen læses fra disk                              |
+| `arbejdsgang` §7                       | Rundens gang → Værktøj frem for hukommelse                         |
+| `workflows/agent_workflow.md`          | Agent-modellen (måltilstanden, med de manglende agenter navngivet) |
+| `CLAUDE.md` "Current test coverage"    | `docs/baseline.md` — den var en hovedbog, ikke en regel            |
 
 De nummererede regler **1–30 har beholdt deres numre**, fordi `.claude/skills/` citerer dem
 (regel 3, 3b, 15, 19c, 20, 21, 22, 23). Renummerér dem ikke.
