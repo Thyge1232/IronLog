@@ -364,3 +364,158 @@ hedder efter. **Stubben er rettet til overloadet; assertionen er uændret.**
 - `docs/baseline.md`
 - `docs/settings/implementation_log.md`
 - `docs/settings/owner_decisions.md`
+
+---
+
+## 2026-08-21 - Implementering: `settings` (#S4-2026-08-21 — About-kortet blev en række)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff.md` (§3 under S4 rejste spørgsmålet;
+  ejeren afgjorde det 2026-08-21, se `owner_decisions.md`)
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low
+- **Problem:** et helt `IndustrialSectionCard` — hårlinje, titel "About" og 12 dp polstring — om
+  én statisk linje `IronLog 1.0 (1)`.
+- **Tilvalgt løsning:** kortet fjernet. `IronLogSettingRow` står nu direkte i skærmens ydre,
+  scrollende `Column` med `Modifier.padding(horizontal = 16.dp)`. Rækken selv er uændret.
+- **Fravalgte alternativer:**
+  - Beholde kortet uden titel — hårlinjen og de 12 dp ville stadig indramme én linje, og et kort
+    uden overskrift læses som en gruppe med ét medlem.
+  - Flytte rækken ind i `Data`-kortet — den hører ikke til data, og et forkert hjem er værre end
+    intet kort.
+  - Lade rækken stå uden vandret polstring — **prøvet og forkastet på en måling**, se nedenfor.
+- **Den måling der ændrede løsningen.** Kortets indre `padding(start = 16.dp)` var det, der gav
+  About-rækken samme venstrekant som de øvrige. Uden kortet ville rækken rykke 16 dp mod venstre —
+  præcis den fejl S4 oprindeligt fandt (håndrullet Row, 88 px mod 166 px). Derfor bærer rækken nu
+  polstringen selv.
+- **Og målingen fangede en fælde i sig selv.** Første udgave af assertionen sammenlignede
+  `onNodeWithText("IronLog")` mod `onNodeWithText("AI data export")` og **fejlede**:
+  `expected:<32.0> but was:<60.363636>`. Det var ikke en fejljustering. En **klikbar** række
+  merger sin semantik, så `onNodeWithText` returnerer hele `Row`en for de klikbare (32,0 dp =
+  rækkens origo) og den bare `Text` for de ikke-klikbare (60,36 dp = origo + 18 dp ikon + 10 dp
+  spacer). Assertionen sammenlignede to forskellige slags noder. Rettet til at måle mod
+  `Beep when rest ends` — også en ikke-klikbar række, også inde i et kort — og begge måler
+  60,36 dp, altså samme origo på 32,0 dp. Havde jeg nøjedes med at udlede de 16 dp i hovedet,
+  var både fejlen og dens forklaring gået upåagtet hen.
+- **Acceptkriterier adresseret:** ejerens valg af 2026-08-21. S4s oprindelige krav om samme
+  venstrekant som de øvrige rækker er nu **assertet** frem for påstået.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/settings/SettingsScreen.kt`
+  - `app/src/test/java/com/example/mymenuapp/screenshots/SettingsScreenshotTest.kt` (ny)
+  - `app/src/test/screenshots/settings-light.png`, `settings-dark.png` (nye goldens)
+- **Verifikation:** `testDebugUnitTest` + `assembleDebug` grønne. `verifyDesign` fejler med
+  **de samme 6 goldens som `e2adc91` bar i forvejen** (AiCoachStudio × 3, OverallCard × 2,
+  LargeFontWrap × 1) — ingen af dem denne rundes; rundens egne to nye goldens består.
+- **Evidens:** `docs/settings/screenshots/settings-lyst-efter-runde1.png` læst som read-only
+  kontekst. **Handoffen sagde ikke hvad der skulle erstatte kortets polstring** — at der
+  overhovedet var en at erstatte, læste jeg af det billede og bekræftede i
+  `IndustrialSectionCard.kt:44-49`. Hullet i specen noteres her frem for at blive lukket usynligt.
+- **Resterende risiko:** skærmen har nu sine første goldens nogensinde, men de er optaget af mig og
+  ikke set på enheden. En reviewer bør se rækken på telefonen før S4 kaldes endeligt lukket.
+- **Opfølgning:** REVIEW — bekræft på enheden at rækken uden kort stadig læses som hørende til
+  skærmen og ikke som et løst element.
+
+## 2026-08-21 - Implementering: `settings` (#BK-Q3 — `dbVersion` fik sin læser)
+
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (handoffen skrev Low, dengang feltet ingen læser havde; en gren der kan
+  afvise en restore rører brugerens eneste kopi af historikken)
+- **Problem:** `dbVersion` bar det rigtige tal og blev aldrig læst. BK-04 lod med vilje være at
+  give det en læser, fordi valget var ejerens.
+- **Efterprøvning af præmissen, FØR noget blev bygget:**
+  - `grep -rn "dbVersion" app/src --include=*.kt` → **5 hits**: `BackupPayload.kt:17`
+    (erklæring), `BackupRepository.kt:39` (skrivning), og 3 i `BackupExportIntegrityTest.kt`.
+  - `grep -rn "\.dbVersion" app/src/main --include=*.kt` → **0 hits**, exit 1.
+
+    Præmissen holdt: ingen læser i produktionskode. Søgningen står her frem for konklusionen.
+- **Tilvalgt løsning:** `importBackup` sammenligner `payload.dbVersion` mod den åbne databases
+  version og kaster `BackupTooNewException(fileDbVersion, appDbVersion)` hvis filens er højere.
+  Ældre og lig går igennem uændret.
+- **Placeringen er det halve af rettelsen:** kastet ligger **før** `restore(payload)`. `restore`
+  rydder samtlige tabeller før den indsætter, og der er ingen fortrydelse. En afvist fil efterlader
+  databasen fuldstændig urørt, og det er asserteret — `coVerify(exactly = 0)` på `clearSets`,
+  `clearExercises` og `importSnapshot`.
+- **Én definition, ikke to:** versionen læses nu ét sted, `private val currentDbVersion`, som både
+  eksporten og importen bruger. Udtrykket `db.openHelper.readableDatabase.version` stod ellers til
+  at optræde to gange i samme fil — husreglen "ingen ny definition af noget der har én".
+- **Fravalgte alternativer:**
+  - Advare ved begge retninger og importere alligevel — **ejerens fravalg**.
+  - Afvise alt der ikke matcher præcist — **ejerens fravalg**; ville gøre enhver backup ældre end
+    i dag ubrugelig, og det er de fleste af dem der findes.
+  - Sammenligne mod en konstant frem for mod den åbne database — en konstant kan komme i utakt med
+    Room-annotationen; databasen kan ikke.
+  - Lade `BackupTooNewException` arve `BackupVerificationException` — de betyder ikke det samme.
+    Den ene siger "filen kan ikke bruges", den anden "filen kan ikke bruges af DENNE build", og en
+    fælles type ville gøre de to beskeder til én.
+- **Acceptkriterier adresseret:** BK-Q3 (ejerens valg af 2026-08-21). AC7 er stadig opfyldt:
+  `importBackup` er uændret for enhver fil med lavere eller lig `dbVersion`, hvilket er alle
+  eksisterende filer.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt`
+  - `app/src/main/java/com/example/mymenuapp/data/backup/BackupViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/data/repository/BackupRepositoryTest.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/backup/BackupViewModelTest.kt`
+- **Verifikation:** 5 nye tests — begge retninger og selve grænsen: nyere afvist uden at røre
+  databasen; ældre (32) restorer; lig (41) restorer. Grænsetesten findes fordi en off-by-one her
+  ville afvise appens egne eksporter. Plus ordlyden, og at den nye gren ikke sluger den generiske
+  fejlbesked.
+- **Rettet, ikke slettet:** `BackupRepositoryTest.setUp` stubber nu
+  `db.openHelper.readableDatabase.version`. Uden den returnerede den relaxed mock `0`, og
+  `BackupPayload()`s default på 32 ville have været "nyere" end databasen — de eksisterende tests
+  ville være fejlet på en fixture-detalje, ikke på adfærd. **Målt:** med testfilerne rullet tilbage
+  til `HEAD` og produktionskoden inde fejler præcis 2 af dem, som forventet.
+- **Om regel 28, ærligt:** `%d` gennem `Locale.US` er skrevet eksplicit, men jeg har IKKE skrevet
+  en da-DK-test for det, fordi den ikke ville kunne fejle: `%d` uden grupperingsflag giver samme
+  ASCII-cifre på `Locale.US` og `da-DK`. Det eksplicitte locale står mod den reelle hazard
+  (locales med ikke-latinske cifre, og at strengen senere får et tal med decimal eller gruppering),
+  ikke mod en fejl der findes i dag. En test der ikke kan fejle, beviser ingenting.
+- **Resterende risiko:** grenen kan ikke nås uden en rigtig fil fra en nyere build, og den er ikke
+  prøvet på enheden — `[UMÅLT]` på selve snackbaren. Instrumentering er forbudt i dette område
+  (regel 3b), og ordlyden er i stedet dækket af en JVM-test på `uiState.message`.
+- **Opfølgning:** ejer-review af ordlyden, `[AUTO-BESLUTTET]` i `owner_decisions.md`.
+
+## 2026-08-21 - Lukning uden kode: `settings` (#BK-Q4, #IronLogSettingRow-begge-forbrugere)
+
+- **Status:** `SKIPPED` — bevidst; begge lukkes uden kodeændring.
+- **BK-Q4:** ejerens valg er at lade filerne være. Ingen filer i `C:\Users\thyge\Downloads` er
+  læst, flyttet eller rørt. Mappen ligger uden for repoet, og ingen agent har adgang til den.
+- **`IronLogSettingRow` for begge forbrugere: præmissen var forkert.** Handoffens §6 påstod at
+  `ProgramBuilderScreen.kt` havde samme mangel på fem kaldsteder. Efterprøvet i kilden: fire af de
+  fem (`:666`, `:702`, `:765`, `:788`) bærer allerede `onClick` på rækken og måler 904 px klikbar
+  bredde i et UI-dump; den femte (`:722`, Rotation length) er ikke klikbar med vilje, som
+  stepper-analogi til kontakten, med to navngivne `IconButton`s.
+
+  **Og retningen er omvendt.** Dokkommentaren i `IronLogSettingRow.kt` siger at komponenten blev
+  skrevet **for** program builderen (PB8) og forfremmet **til** settings; `git log -S` peger på
+  `082a2eb` (2026-08-12), mens §6 er fra 2026-08-13. §6 var altså usand allerede da den blev
+  skrevet — ikke overhalet siden.
+
+  Ingen kode ændret. `ProgramBuilderScreen.kt` er ikke rørt herfra. Målingen er foretaget af
+  agenten på `agents/pb-kontrast-settingrow` og efterprøvet i kilden af koordinatoren.
+
+### Kandidatfund — IKKE bygget, jf. husregel 5
+
+1. **`ProgramBuilderScreen.kt:722` har ingen skreven begrundelse for at være ikke-klikbar.**
+   Handoffens AC5 kræver netop det af en ikke-klikbar række. Filen er en anden skærms, så det er en
+   note til dens ejer, ikke en opgave her.
+2. **Settings-skærmen havde ingen Roborazzi-goldens overhovedet** før denne runde. `verifyDesign`
+   var dermed blind for den, og en UI-ændring kunne passere alle tre porte. Nu dækket af
+   `settings-{light,dark}` — men kun i de to temaer, ikke ved forhøjet font scale.
+3. **Der findes fortsat ingen `SettingsViewModelTest`.** Hullet stod i runde 1s log og i den
+   forrige runde; det står stadig.
+4. **`SettingsScreenshotTest` mocker `SettingsViewModel`** frem for at køre den rigtige mod et fake
+   repository. Det gør billedet deterministisk, men beviser ikke at skærmen kan **nås**, eller at
+   ViewModelen leverer de viste værdier — jf. husreglernes punkt 4.
+
+**Gemt i:**
+- `app/src/main/java/com/example/mymenuapp/ui/screens/settings/SettingsScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt`
+- `app/src/main/java/com/example/mymenuapp/data/backup/BackupViewModel.kt`
+- `app/src/test/java/com/example/mymenuapp/screenshots/SettingsScreenshotTest.kt`
+- `app/src/test/java/com/example/mymenuapp/data/repository/BackupRepositoryTest.kt`
+- `app/src/test/java/com/example/mymenuapp/ui/screens/backup/BackupViewModelTest.kt`
+- `app/src/test/screenshots/settings-light.png`
+- `app/src/test/screenshots/settings-dark.png`
+- `docs/baseline.md`
+- `docs/settings/owner_decisions.md`
+- `docs/settings/implementation_log.md`

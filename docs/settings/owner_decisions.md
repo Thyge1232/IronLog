@@ -32,16 +32,61 @@ spørgsmålet om hvad "følg systemet" ser ud som.
 lysstyrke. Ejeren valgte retningen; ikonet for SYSTEM er ikke forelagt dem særskilt, og kan
 laves om uden at røre retningen.
 
-## Ikke besluttet — parkeret med disk-spor
+## 2026-08-21 — About-kortet blev en almindelig række (S4)
 
-**Er About-kortet for meget indpakning?** Et helt kort med hårlinje, titel og 12 dp
-polstring om én statisk linje "IronLog 1.0 (1)". Rejst i handoffens §3 under S4 som et
-spørgsmål, ikke en defekt. Ikke stillet til ejeren, ikke ændret.
+**Rejst som:** *"Er About-kortet for meget indpakning?"* — et helt kort med hårlinje, titel og
+12 dp polstring om én statisk linje "IronLog 1.0 (1)". Stod i handoffens §3 under S4 som et
+spørgsmål, ikke en defekt, og var indtil i dag aldrig stillet til ejeren.
 
-**Skal `IronLogSettingRow` rettes for begge sine forbrugere?** Komponenten bruges også af
-`ProgramBuilderScreen.kt` på fem kaldsteder, som har samme mangel. Runde 1 rettede kun
-settings' egne kaldsteder, fordi program builderens skærm ikke kunne verificeres i denne
-runde. Se handoffens §6.
+**Ejerens valg:** gør det til en almindelig række.
+
+**Fravalgt af ejeren:** at beholde kortet; at fjerne versionslinjen helt.
+
+**Konsekvens for koden:** `IndustrialSectionCard(title = "About")` er væk. Rækken selv står
+uændret — det var kun indpakningen der gik. Sektionsoverskriften "About" fulgte med kortet, og
+det er regel 26's egen test: den sagde ikke andet end rækken selv siger.
+
+**Det kortet også leverede, og som måtte erstattes:** kortets indre polstring på 16 dp var det,
+der gav rækken samme venstrekant som de fire øvrige. Uden kortet flyttede rækken sig 16 dp mod
+venstre — præcis den fejl S4 oprindeligt fandt, bare i en ny forklædning. Rækken bærer nu
+`Modifier.padding(horizontal = 16.dp)` selv, og justeringen er **målt frem for skønnet**: se
+`implementation_log.md` under S4-2026-08-21.
+
+**Status:** `[LUKKET 2026-08-21 — ejerens valg, implementeret]`
+
+## 2026-08-21 — `IronLogSettingRow` for begge forbrugere: manglen findes ikke hos den anden
+
+**Rejst som:** *"Skal `IronLogSettingRow` rettes for begge sine forbrugere?"* Handoffens §6
+påstod at komponentens anden forbruger, `ProgramBuilderScreen.kt`, havde **samme mangel** på fem
+kaldsteder, og at runde 1 kun rettede settings' egne fordi program builderens skærm ikke kunne
+verificeres.
+
+**Afgørelse: der er intet at rette.** Præmissen var forkert — ikke overhalet af senere arbejde,
+men **usand allerede da den blev skrevet.**
+
+**Målt af agenten på `agents/pb-kontrast-settingrow` og efterprøvet i kilden:**
+
+- Fire af de fem rækker (`ProgramBuilderScreen.kt:666`, `:702`, `:765`, `:788`) bærer allerede
+  `onClick` på selve rækken — `:669` er `onClick = { viewModel.onPeriodizationEditClick() }`. I
+  et UI-dump måler de **904 px klikbar bredde** med labelen inde i den klikbare nodes undertræ,
+  altså præcis den bredde settings *fik* af runde 1.
+- Den femte (`:722`, Rotation length) er ikke klikbar **med vilje**: den er stepper-analogien til
+  kontakten, med to `IconButton`s der selv hedder `Shorter rotation` / `Longer rotation`.
+
+**Retningen er omvendt af §6's antagelse.** `IronLogSettingRow.kt`s egen dokkommentar siger:
+*"Written for the program builder's command-centre rows (PB8) and promoted here when the settings
+screen needed the same shape (AC3/AC4)."* `git log -S` peger på `082a2eb` (2026-08-12);
+settings-handoffens §6 er fra 2026-08-13. Program builderen var **kilden** til mønstret, ikke en
+efternøler der manglede det.
+
+**Ingen kode ændret, i nogen af de to træer.** Grenen `agents/pb-kontrast-settingrow` afsluttede
+uden rettelse, og `ProgramBuilderScreen.kt` er ikke rørt herfra.
+
+**Kandidatfund, ikke bygget** (regel: runden bliver ikke bredere): handoffens AC5 kræver at en
+ikke-klikbar række har en skreven begrundelse i koden. `ProgramBuilderScreen.kt:722` har ingen.
+Filen er en anden skærms, så det er en note til dens ejer — ikke en opgave her.
+
+**Status:** `[LUKKET 2026-08-21 — manglen findes ikke i program builderen; efterprøvet i kilden]`
 
 ## 2026-08-17 - Ejerbeslutning for skærm: `settings` (#BK-Q1)
 
@@ -92,11 +137,61 @@ runde. Se handoffens §6.
   `[UMÅLT]`; den kan kun måles med instrumentering, som er forbudt i dette område.
 - **Status:** `[LUKKET 2026-08-19 — ejeren godkendte]`. Fuld typet `decodeFromString` beholdt. Valget var teknisk og allerede afgjort på en måling: alternativet `parseToJsonElement` er ikke billigere (27-39 ms mod 30-41 ms, 33 MB heap mod 17 MB). Prisen på ejerens telefon er fortsat `[UMÅLT]` — den kræver instrumentering, som er forbudt i dette område.
 
-## Ikke besluttet — stadig ejerens
+## 2026-08-21 - Ejerbeslutning for skærm: `settings` (#BK-Q3)
 
-**BK-Q3: hvad en import skal gøre ved en ældre `dbVersion`.** Feltet skriver nu det rigtige tal,
-men har fortsat **ingen læser**, og runden har med vilje ikke givet det en. Det er handoffens eget
-"ikke i denne runde".
+- **Handoff-fil:** `docs/settings/handoffs/settings-handoff-backup-integrity.md`
+- **Konflikt/Tvetydighed:** hvad en import skal gøre ved en `dbVersion` der ikke er appens egen.
+  BK-04 gav feltet det rigtige tal og lod med vilje være at give det en læser: *"Det er en anden
+  beslutning ... og den er ejerens."*
+- **Ejerens valg:** **afvis kun nyere, tillad ældre.**
+- **Fravalgt af ejeren:** at advare ved begge og importere alligevel; at afvise alt der ikke
+  matcher præcist; at lade feltet stå uden læser.
+- **Begrundelse (ejerens):** en fil fra et NYERE skema kan bære felter appen ikke kender, og
+  `restore()` rydder hver eneste tabel før den indsætter. En delvist forstået import på en rigtig
+  træningshistorik er ikke noget man ruller tilbage. Opad dækker Room-migrationerne allerede.
+- **Efterprøvet før noget blev bygget** — at feltet virkelig ingen læser havde:
+  `grep -rn "dbVersion" app/src --include=*.kt` gav **fem hits**: erklæringen
+  (`BackupPayload.kt:17`), skrivestedet (`BackupRepository.kt:39`) og tre i
+  `BackupExportIntegrityTest.kt`. `grep -rn "\.dbVersion" app/src/main --include=*.kt` gav
+  **nul**. Søgningen er beviset, ikke konklusionen.
+- **Implementering:** `BackupTooNewException(fileDbVersion, appDbVersion)` kastes i
+  `importBackup` **før** `restore(payload)`, så en afvist fil efterlader databasen urørt.
+- **Status:** `[LUKKET 2026-08-21 — ejerens valg, implementeret]`
 
-**BK-Q4: ejerens fil af 2026-08-13** findes kun i repareret form ved siden af originalen. Ingen
-filer i `C:\Users\thyge\Downloads` er læst, flyttet eller rørt i denne runde.
+## 2026-08-21 - Ejerbeslutning for skærm: `settings` (#BK-Q3, ordlyden)
+
+- **Konflikt/Tvetydighed:** hvad beskeden til brugeren skal sige. Ejeren afgjorde **adfærden**,
+  ikke sætningen — og en sætning der ændrer hvad appen fortæller brugeren, er ejerens.
+- **Autonom Beslutning:**
+
+  > **This backup is from a newer version of IronLog (database 42, this app has 41). Update the
+  > app, then try again.**
+
+  Samme kanal og samme `SnackbarDuration.Long` som `BACKUP_NOT_VERIFIED`, og samme tredeling:
+  hvad der skete, hvad det betyder, hvad man gør.
+- **Fravalgte alternativer:**
+  - *"Restore failed: backup schema 42 is newer than this build's 41"* — den nuværende generiske
+    gren ville have produceret præcis den. Den lækker en intern undtagelsesbesked og siger ikke
+    hvad man gør.
+  - Uden tallene, kun *"from a newer version"* — fravalgt fordi **ejeren selv bygger denne app**.
+    Uden de to tal er der ikke noget de kan slå op; med dem kan de se om det er deres egen
+    ældre build der kører.
+  - En dialog frem for en snackbar — skærmen har allerede sin dialog reserveret til selve
+    restore-bekræftelsen, som er den destruktive handling.
+- **Konsekvens:** ordlyden ligger som `backupTooNewMessage()` i `BackupViewModel.kt` og
+  refereres ét sted, så en ændring ikke river testen i stykker. Regel 28: `%d` gennem
+  `Locale.US`.
+- **Status:** `[AUTO-BESLUTTET — kræver ejer-review]`
+
+## 2026-08-21 — BK-Q4: ejerens filer bliver liggende
+
+**Rejst som:** ejerens backup-fil af 2026-08-13 findes kun i repareret form ved siden af
+originalen, i `C:\Users\thyge\Downloads`.
+
+**Ejerens valg:** lad filerne være, luk posten.
+
+**Ingen filer i `C:\Users\thyge\Downloads` er læst, flyttet, omdøbt eller rørt** — hverken i
+runden der rejste posten eller i denne. Mappen ligger uden for repoet, og ingen agent har
+adgang til den.
+
+**Status:** `[LUKKET 2026-08-21 — ejerens filer, uden for repoet; ingen agent har adgang]`

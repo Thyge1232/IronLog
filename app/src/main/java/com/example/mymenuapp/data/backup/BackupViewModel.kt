@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.BackupRepository
+import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -21,6 +23,22 @@ import javax.inject.Inject
  */
 internal const val BACKUP_NOT_VERIFIED =
     "Backup could not be verified — do not rely on this file. Try again, or pick a new file."
+
+/**
+ * BK-Q3 `[AUTO-BESLUTTET]`. Same three-part shape as [BACKUP_NOT_VERIFIED]: what happened, what it
+ * means, what to do. The two numbers are in it because this app is built by the person reading the
+ * message — "a newer version" alone is not something they can check.
+ *
+ * Rule 28: `%d` through `Locale.US`, so the schema numbers cannot come out Danish beside the
+ * English sentence.
+ */
+internal fun backupTooNewMessage(fileDbVersion: Int, appDbVersion: Int): String = String.format(
+    Locale.US,
+    "This backup is from a newer version of IronLog (database %d, this app has %d). " +
+        "Update the app, then try again.",
+    fileDbVersion,
+    appDbVersion
+)
 
 @HiltViewModel
 class BackupViewModel @Inject constructor(
@@ -59,7 +77,12 @@ class BackupViewModel @Inject constructor(
             _uiState.update { it.copy(isWorking = true, message = null) }
             backupRepository.importBackup(uri)
                 .onSuccess { _uiState.update { it.copy(isWorking = false, message = "Restore complete — restart recommended") } }
-                .onFailure { e -> _uiState.update { it.copy(isWorking = false, message = "Restore failed: ${e.message}") } }
+                .onFailure { e ->
+                    val message =
+                        if (e is BackupTooNewException) backupTooNewMessage(e.fileDbVersion, e.appDbVersion)
+                        else "Restore failed: ${e.message}"
+                    _uiState.update { it.copy(isWorking = false, message = message) }
+                }
         }
     }
 }

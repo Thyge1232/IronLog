@@ -276,3 +276,35 @@ Ikke en ny QA-runde. Tre af fire forskelle var lukket i koden uden at statuslinj
 **Én forskel tilbage, plus ét evidenskrav fra den nye `review-evidence.md`:**
 `dump-autosyncrow-efter-tryk-runde3.xml` til AC6 led 2. Skærmen har fortsat nul `dump-*.xml`
 — efterprøvet med `ls docs/modelsheet-program-builder/`. Begge kræver enheden.
+
+---
+
+## [2026-08-21] — Efterprøvning af de to punkter afsnittet ovenfor kaldte åbne
+
+Ikke en ny QA-runde. Afsnittet fra 2026-08-19 lod ét punkt stå som `[ÅBEN]` og navngav ét
+manglende evidenskrav, begge med *"kræver enheden"*. **Begge er lukket, og de var det allerede
+da afsnittet blev skrevet.** Samme fejlform som afsnittet ovenfor selv dokumenterer, én omgang
+mere — og denne gang i den efterprøvning der skulle have fanget den.
+
+| Punkt | Status | Søgningen, ikke konklusionen |
+| --- | --- | --- |
+| 3 — AC2: Configure Volumes rullet til bunds | `[LUKKET 2026-08-21 — begge temaer optaget]` | `ls docs/modelsheet-program-builder/screenshots/` viser `…-configurevolume-lys-bund-efter-runde2.png` og `…-moerk-bund-efter-runde2.png`. `review-evidence.md:27` fører dem til `5757a56` |
+| Evidenskrav — `dump-autosyncrow-efter-tryk-runde3.xml` | `[LUKKET 2026-08-21 — filen findes og er tracked]` | `git ls-files docs/modelsheet-program-builder/ \| grep -i dump` → ét hit. 44.216 bytes ægte hierarki-XML. `review-evidence.md:124`s *"der findes ingen dump-*.xml for denne skærm overhovedet"* er dermed forældet |
+
+### Det egentlige fund: AC6 led 2 kan ikke opfyldes som skrevet
+
+Kriteriet kræver `class="android.widget.Switch"` i dumpet. **Den klasse findes ikke i filen og
+vil aldrig komme til det** — Compose eksporterer ikke View-systemets widget-klasser i
+accessibility-træet. Målt: `grep -o 'class="android.widget.Switch"'` på dumpet giver nul hits.
+
+**Hensigten er derimod opfyldt.** Præcis én knude bærer
+`checkable="true" checked="true" clickable="true"` på `bounds="[88,726][992,858]"`, og
+tekstknuden `"Auto-update weights"` (`[166,769][547,815]`) ligger inden i den — altså er
+kontakten både tilstandsbærende og klikbar, og labelen hører til den.
+
+**Det er reviewerens AC at omskrive, ikke en manglende optagelse.** Et acceptkriterium skrevet
+mod View-systemet kan ikke lukkes af en Compose-skærm uanset hvor mange dumps der hentes, og en
+runde der jagter optagelsen, jagter noget der ikke findes. Skærmen har ikke brug for enheden
+igen; den har brug for et kriterium der beskriver Compose.
+
+**Skærmen har dermed nul punkter der kræver enheden.**

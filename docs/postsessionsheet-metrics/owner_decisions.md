@@ -227,7 +227,13 @@ afgørelse ikke dækkede.
   afhænger nu af en talsammenligning — to sessioner i træk kan give kort af forskellig højde.
   Det er prisen ejeren accepterede med form (A) frem for (B); (B) havde samme pris og en linje
   mindre.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-21 — ejeren bekræftede ordlyden som den står]`
+- **Hvad ejeren bekræftede:** at linjen bliver stående ordret som
+  `"Block best is also the all-time best."` Fravalgene står ved magt: at udelade blokken helt
+  (form B) — ejeren havde allerede valgt form (A) før runden — og en anden ordlyd, herunder de to
+  kortere der blev prøvet. `"Also an all-time best."` er stadig falsk i halvdelen af tilfældene,
+  fordi de to deltaer også er lig hinanden når begge er negative; `"Same as all-time."` mangler
+  stadig sit subjekt.
 
 ## [2026-08-19] - Ejerbeslutning for skærm: `postsessionsheet-metrics` (#PSM-11, "Block best, not all-time.")
 
@@ -248,7 +254,17 @@ afgørelse ikke dækkede.
   AC-11b har ingen.
 - **Konsekvens:** AC-11c er opfyldt for den nye tilstand og **ikke** for den gamle. Vil ejeren
   have linjen helt væk, er det ét `if` og en ny optagelse af to goldens.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-21 — ejeren bekræftede builderens valg: linjen ryger kun i den kollapsede tilstand]`
+- **Hvad ejeren bekræftede:** at `"Block best, not all-time."` udelades **kun** i den rendering
+  hvor all-time-blokken kollapser til én linje. Er de to deltaer forskellige, står både linjen og
+  blokken uændret. Begge fravalg står ved magt: at fjerne linjen hver gang all-time-blokken
+  findes (opfylder AC-11c bogstaveligt, men bryder AC-11b, som er det målbare af de to og har en
+  bindende golden bag sig), og at fjerne den helt fra skærmen.
+- **Konsekvens for specen, ikke kun for koden:** AC-11b og AC-11c kunne ikke opfyldes samtidig som
+  skrevet, og ejeren har nu valgt AC-11b's adfærd. **AC-11c er derfor omskrevet til kun at gælde
+  den kollapsede tilstand** i `review-evidence.md` (Forskel 3, rettet 2026-08-21). Specen er
+  bragt i overensstemmelse med afgørelsen frem for at blive stående som et kriterium der
+  ikke kan opfyldes.
 
 ## [2026-08-19] - Ejerbeslutning for skærm: `postsessionsheet-metrics` (#PSM-17, ordlyd)
 
@@ -265,7 +281,12 @@ afgørelse ikke dækkede.
   og at intet derfor gik ind i historikken. Lover ingenting om næste gang.
 - **Konsekvens:** skærmen har ikke længere en tavs tilstand i sammenligningszonen. Den er stadig
   meget tom under periodiseringskortet i netop denne tilstand; se `implementation_log.md`.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-21 — ejeren bekræftede ordlyden som den står]`
+- **Hvad ejeren bekræftede:** at linjen ved `totalCompletedSets == 0` bliver stående ordret som
+  `"No sets completed — nothing was recorded."` Begge fravalg står ved magt: en anden ordlyd, og
+  at rulle PSM-17 tilbage til den tavse tilstand. Særligt gælder det stadig, at UX-11's linje
+  ikke må genbruges her — dens egen begrundelse forbyder det, fordi et løfte om en baseline er
+  falsk når intet blev optaget.
 
 ## [2026-08-19] - Teknisk valg: `signalPalette(NEUTRAL).border` frem for en lokal kant (#PSM-13)
 
@@ -280,7 +301,19 @@ afgørelse ikke dækkede.
 - **Konsekvens:** `tokens-light`/`tokens-dark` ændrer sig — det er token-arket der gør sit
   arbejde. **Målt: 2360 px (lys) og 2350 px (mørk) i én kasse, x 116-445 / y 1163-1228**, altså
   præcis NEUTRAL-swatchen, 330 × 66 px = 120 × 24dp. Ingen anden række flyttede sig.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-21 — ejeren bekræftede: rettelsen bliver i signalPalette, ikke en lokal kant]`
+- **Hvad ejeren bekræftede:** at kanten rettes ét sted — i `signalPalette(SignalRole.NEUTRAL)` i
+  `Theme.kt` — frem for som en lokal `ControlBorder` i `KgDeltaChip`. Fravalget står: to kilder til
+  én kant ville modsige filens egen "#10 (REVIEW): SSOT for kg-delta-chips".
+- **Blast-radius efterprøvet igen 2026-08-21, og søgningen er beviset:**
+  `grep -rn "\.border" app/src/main --include=*.kt | grep palette` giver fortsat **ét** hit —
+  `border = palette.border?.let { BorderStroke(1.dp, it) }`. **Linjen er flyttet 2391 → 2468**,
+  men den sidder stadig inde i `KgDeltaChip`, som begynder på `WorkoutSessionComponents.kt:2460`.
+  Påstanden holder; kun linjenummeret i posten ovenfor var forældet.
+- **Præcisering værd at have:** `grep -rn "signalPalette(SignalRole.NEUTRAL)" app/src/main
+  --include=*.kt` giver **to** hits, ikke ét — det andet er `AnalyticsScreen.kt:2492`. Men det
+  læser `.base`, ikke `.border`. NEUTRAL-rollens **kant** har stadig én forbruger i hele appen;
+  NEUTRAL-rollen som helhed har to. Den skelnen er hele grunden til at ændringen var sikker.
 
 ## [2026-08-19] - Teknisk valg: `canEditSets` / `canDeleteWorkout` på `ScaffoldUiState` (#PSM-12)
 
@@ -292,4 +325,9 @@ afgørelse ikke dækkede.
   men testen kunne kun have asserteret at flaget er sat — ikke at det gater noget.
 - **Konsekvens:** `ScaffoldUiState` bærer ét felt og to properties mere. `isSessionFinished` rider
   med på `isEditingCompletedSession`s stream frem for at blive en femte `combine`-kilde.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-21 — ejeren bekræftede: to udledte properties på ScaffoldUiState]`
+- **Hvad ejeren bekræftede:** at `canEditSets` og `canDeleteWorkout` bliver stående som **udledte
+  properties** på `ScaffoldUiState`, sådan som builderen skrev dem. Fravalget står ved magt: at
+  inline `&& !isSessionFinished` i menuens to `if` giver samme adfærd, men gør invarianten
+  uassertérbar fra en JVM-test på ViewModel'en — testen kunne kun vise at flaget er sat, ikke at
+  det gater noget. Det var hele acceptkriteriets pointe.

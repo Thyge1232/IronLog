@@ -286,13 +286,37 @@ Exercise-fanen, Crunches, toppen.
 ## [2026-08-12 22:27] - NYT: `analytics` (#A18)
 
 - **Fundet under:** ejerens spørgsmål om 1-års-perioden.
-- **Status:** `ÅBEN` — afventer ejerbeslutning.
+- **Status:** `[LUKKET 2026-08-21 — A18 løst af den vandrette strimmel]`
 - **Severity:** Low
 - **Problem:** Sessionslisten er kappet ved 40 rækker, og overskriften siger "40 of 99". Der er ingen vej til de resterende 59. Kortets erklærede formål er "tallene bag grafen", men på et år plotter grafen hele året mens listen dækker de nyeste ~40 sessioner — for et løft trænet to gange om ugen er det de seneste fem måneder af tolv.
 - **Hvorfor kappet findes:** kortet er ét `LazyColumn`-item, så hver række komponeres uanset om den er synlig. Kappet er en reel ydelsesgrænse, ikke et tilfælde — det skal ikke bare hæves.
 - **Muligheder:** lade overskriften sige *hvilke* 40 og ikke kun hvor mange (fx den ældste viste dato), så man kan se hvor listen holder op i forhold til grafen; gøre kortet til sin egen skærm på lange perioder; gruppere pr. måned over et vist antal.
 - **Anbefaling:** den billige og ærlige er den første. "40 of 99" siger hvor meget der mangler, ikke hvor snittet ligger.
 - **Filer ændret:** Ingen.
+- **Lukket 2026-08-21 — hverken anbefalingen eller nogen af de tre muligheder blev bygget. Kappet
+  forsvandt i stedet, fordi kortet holdt op med at være en kolonne.** Statuslinjen stod `ÅBEN` i ni
+  dage efter at problemet var væk — den fejlform CLAUDE.md § "Luk hovedbogen i SAMME commit"
+  beskriver: posten skrives af den runde der FINDER problemet, aldrig af den der løser det.
+
+  Søgningen, ikke konklusionen:
+
+  - `grep -n "LazyRow" AnalyticsScreen.kt` → `:38` (import) og `:3337` (kaldet). Kortets rækker er
+    nu `items(sessions.size)` på `:3350` inde i den `LazyRow`, med `SessionTileWidth = 104.dp`
+    (`:3410`) pr. flise.
+  - `grep -n "MaxSessions\|maxSessions\|\.take(\|dropLast\|coerceAtMost" AnalyticsScreen.kt` → ét
+    hit, `:1589`, og det er en kommentar om årsaksens `coerceAtMost(11)` (regel 12), ikke om
+    sessionslisten. **Der er intet kap tilbage at hæve.** De eneste forekomster af tallet 40 i
+    filen er `:3289` og `:3322`, begge kommentarer der beskriver kappet i datid.
+  - Koden siger det selv på `:3324`: *"A LazyRow fixes both. It virtualises — only the tiles on
+    screen compose — so the cap is gone entirely and a year is as cheap as a month."*
+
+  **Anbefalingen er dermed også afvist af noget stærkere end en beslutning:** den bad overskriften
+  sige *hvilke* 40. `:3294-3296` vender det argument om — som strimmel viser kortet tre fliser ad
+  gangen uanset periodens længde, så totalen kan aldrig udledes af det synlige, og tællingen vises
+  derfor **altid**, ikke kun når der er kappet. Prisen står i kodens egen kommentar `:3334` og er
+  ejerens valg: man kan ikke længere scanne en kolonne af e1RM-værdier ned ad siden.
+
+  Se `#A17`, som er `SUPERSEDED BY #A18` af samme grund — `SessionRowHeight` blev `SessionTileWidth`.
 
 ---
 
@@ -524,7 +548,7 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
 ## [2026-08-12] - HISTORIK: oprindeligt BLOCKED (#A3, #A6, #A7, #A10, #A11, #A12)
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v1)
-- **Status:** `BLOCKED`
+- **Status:** `[LUKKET 2026-08-21 — alle seks afgjort, fire af ejeren og to uden indsigelse; posten er historik]`
 - **Årsag:** Alle seks er markeret "Ejeren:" i handoffens issue-tabel, og hver af dem afgør hvad appen fortæller løfteren — ikke hvordan den gør det. CLAUDE.md regel 16: et bredt "ret det hele" er ikke godkendelse af designvalgene indeni.
   - **A3** (drill-down): ny navigation, ikke en UI-rettelse. Kræver beslutning om hvilke rækker der åbner hvad, og hvad der sker med den valgte periode.
   - **A6** (Coach's Corner fylder for meget): forslaget er at dele kortet i to. Det ændrer skærmens struktur.
@@ -533,7 +557,34 @@ Skrevet af `ui-builder`. Reviewer-ejede filer (handoffs, review-evidence, screen
   - **A11** (Recent PRs viser overhalede rekorder): "hændelser i perioden" eller "gældende rekorder" er et domænevalg.
   - **A12** ("4 weeks" → "W29–W33"): kræver at ejeren siger hvad readout'et skal betyde.
 - **Filer ændret:** Ingen.
-- **Opfølgning:** Afventer ejerbeslutning. Ingen af dem er auto-besluttet.
+- **Opfølgning:** Ingen. **Alle seks er afgjort — posten er ren historik.** Den stod `BLOCKED` i ni
+  dage efter at den sidste af dem blev besvaret; det er fejlformen fra CLAUDE.md § "Luk hovedbogen
+  i SAMME commit": statuslinjen skrives af den runde der FINDER problemet, aldrig af den der løser
+  det. Årsagsteksten ovenfor er ikke rørt — den beskrev korrekt hvorfor de var blokeret **dengang**.
+
+  Søgningen, ikke konklusionen. `grep -n "^## .*analytics.*(#A3)\|(#A10)\|(#A11)\|(#A12)\|(#A6, #A7)"
+  docs/analytics/implementation_log.md` og `grep -n "A3\|A6\|A7\|A10\|A11\|A12"
+  docs/analytics/owner_decisions.md` giver for hver af de seks:
+
+  | ID | Afgjort hvor | Status i dag |
+  | --- | --- | --- |
+  | A3 | `owner_decisions.md:181` (ejeren: kun PR-rækker, drill-down uden at forlade skærmen) | `implementation_log.md:470` → `IMPLEMENTED` |
+  | A6 | `owner_decisions.md:186` (anbefalet lukket, ingen indsigelse) | `implementation_log.md:538` → `SKIPPED` |
+  | A7 | `owner_decisions.md:186` (samme) | `implementation_log.md:538` → `SKIPPED` |
+  | A10 | `owner_decisions.md:182` (ejeren: folder sammen ved flad nul) | `implementation_log.md:488` → `SUPERSEDED BY #FGC-01`, var `IMPLEMENTED` |
+  | A11 | `owner_decisions.md:183` (ejeren: gældende rekord pr. løft) | `implementation_log.md:508` → `IMPLEMENTED` |
+  | A12 | `owner_decisions.md:184` (ejeren: ugenumrene ud, datoerne bliver) | `implementation_log.md:523` → `IMPLEMENTED` |
+
+  **Ingen af de seks er auto-besluttet** — det var sandt da posten blev skrevet og er stadig sandt.
+  Fire blev forelagt ejeren og besvaret direkte (`owner_decisions.md:174-184`, som selv siger *"Ikke
+  auto-besluttet. De fire blev forelagt med anbefaling og besvaret direkte"*); to blev anbefalet
+  lukket uden ændring, og ejeren gjorde ikke indsigelse (`:186`). Ejer-review af alle seks er
+  dermed sket.
+
+  **Faldgrube for den næste læser:** `owner_decisions.md:360`, `:370` og `:378` bærer også
+  `#A6`, `#A7` og `#A10`, men det er en **anden ID-serie fra en senere handoff** — kropsvægtslinjen
+  på årsvisningen, Readiness-underteksten og TalkBack. De har intet med de seks her at gøre.
+  A10 optræder desuden i en tredje betydning på `:581-589`, hvor FGC-01 supersederer den.
 
 ---
 
@@ -2492,3 +2543,108 @@ Goldens optaget og **læst** i denne runde: `block-lifts-light.png`, `block-lift
   efter-screenshot lægges i `docs/analytics/screenshots/` af `ux-review`.
 - **Ikke i denne runde, og ikke rørt:** PR-kortet med til- og fravalg, og
   `comparePeriods.stagnationLevel` og de øvrige poster uden læsere.
+
+---
+
+## [2026-08-21] - Goldens optaget: `analytics` (#GOLD-01)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Major (porten var rød i to dage)
+- **Problem:** `verifyDesign` havde fejlet siden `0791f0a` med seks goldens. Tre af dem er
+  Overall-kortets (`overall-card-{light,dark,large-font}`). `docs/baseline.md:127` afskrev dem som
+  *"Overall-kortet voksede 802→898 px"*, altså som kosmetik.
+- **Hvad målingen viste:** væksten er ikke kosmetisk. **Målt** med `javax.imageio` på golden mod
+  `_actual`: efter divideren er alt forskudt præcis 96px, og forskellen ligger ét sted — hvor
+  goldenen har ét bånd på 44px (`y 162-205`), har den nye rendering to (`187-220` og `259-290`).
+  Billederne åbnet og sammenlignet: goldenen viser `"4 of 6 lifts progressing, 1 flat, 1 down"`,
+  den nye rendering viser `"Key Lifts"` med blyantsikon og `"No key lifts selected"`.
+- **Ejerbeslutning 2026-08-21:** Key Lifts **afløser** blokdommen. Goldens er derfor optaget mod
+  den nye rendering, ikke rullet tilbage.
+- **Tilvalgt løsning:** `recordRoborazziDebug` med `--tests`-filter på de tre berørte klasser.
+  **Tre goldens ændret, nul utilsigtede** — `git status app/src/test/screenshots/` viser præcis
+  `M` på de tre `overall-card-*` og intet andet. `block-lifts-large-font.png` blev genoptaget
+  **identisk**, hvilket er beviset for at komponenten stadig render det samme; den er bare ikke
+  nåelig fra appen.
+- **Filer ændret:** kun goldens. **Ingen produktionskode rørt.**
+- **Verifikation:** alle tre porte grønne. `verifyDesign` **BUILD SUCCESSFUL** — første gang siden
+  `0791f0a`. `printTestCount`: `tests=916 failures=0 errors=0 suites=76`, `results just now`.
+  Testtallet er uændret; en optaget golden tilføjer ingen test.
+
+## Kandidatfund — IKKE bygget (#GOLD-01)
+
+Fundet under runden. **Ikke bygget**, jf. "Runden bliver ikke bredere". Ejeren har udtrykkeligt
+sagt at intet der vises i UI'et må fjernes, og intet herunder er rørt.
+
+1. **Blokdommen og PR-14's liste beregnes stadig og vises ikke.** Kæden er hel indtil sidste led:
+   - `AnalyticsViewModel.kt:1151` kalder `blockOutcomeLoader.load(...)` ved hver indlæsning
+   - `:1156-1157` lægger `blockOutcome = block.line` og `blockLifts = block.lifts` i uiState
+   - `AnalyticsScreen.kt:528` kalder `OverallCard(...)` **uden at sende nogen af dem**
+   - `OverallCard` (`:2056`) erklærer dem stadig som parametre; kroppen (`:2068-2085`) læser
+     ingen af dem — søgningen i det interval giver nul hits
+   - `BlockLiftsToggle` (`:1897`) og `BlockLiftRow` (`:1940`) har **nul kaldsteder**; kun
+     erklæringen
+   26 tests står grønne om kæden: `BlockLiftsTest` 8, `BlockOutcomeTest` 9,
+   `BlockOutcomeLoaderTest` 6, `BlockOutcomeLineTest` 3. De tester komponenterne direkte, så de
+   kan ikke se at ingen når dem.
+   **`BlockOutcome.NBSP` har fem forbrugere og må ikke røres** — objektet kan altså ikke slettes
+   samlet, kun de tre funktioner. Det er præcis den slags detalje der gør en oprydning her til en
+   egen runde med sin egen audit, ikke en oprydning i denne.
+2. **De fire `block-lifts-*.png` goldens er muligvis forældreløse.** `grep -rln "block-lifts"
+   app/src/test` gav nul hits, men `block-lifts-large-font_actual.png` blev alligevel produceret
+   af kørslen — så en test optager dem under et navn jeg ikke fandt. **Uafklaret.** Efterprøv før
+   nogen rører dem.
+
+---
+
+## [2026-08-21] - Auditten afsluttet: `analytics` (#GOLD-01, opfølgning)
+
+Posten ovenfor lod to ting stå uafklarede. **Begge er nu afgjort med søgninger.**
+
+### 1. `block-lifts`-goldens: forældreløse. AFKLARET
+
+Posten sagde *"en test optager dem under et navn jeg ikke fandt"*. **Forkert.** Ingen test optager
+dem — deres testfiler er slettet:
+
+- `git log --all --diff-filter=D --name-only -- "*BlockLifts*ScreenshotTest*"` → **`0791f0a`**
+  slettede `BlockLiftsScreenshotTest.kt` **og** `BlockLiftsLargeFontScreenshotTest.kt`. Goldens
+  blev ikke slettet med.
+- `grep -rn "block-lifts" app/src/test/` → **nul hits**, i hele testtræet, ikke kun `.kt`.
+- `_actual`-filerne der forvirrede mig, er **levn**: tidsstemplet er `10:29`, morgenens kørsel,
+  mens dagens optagelser er `13:33`.
+- `verifyDesign` er grøn **med de fire filer på disk** — en golden uden test verificeres ikke.
+
+De fire er altså død vægt. **De er IKKE slettet i denne runde:** kommandoen blev afvist af
+værktøjets sikkerhedskontrol, og jeg gik ikke uden om den. De ligger der stadig.
+
+### 2. Den døde kæde: fuld audit, post for post
+
+Posten sagde at en oprydning *"kræver sin egen audit"*. Her er den. **Intet er fjernet** — ejeren
+har sagt at intet der vises i UI'et må røres, og resultatet herunder er nødvendigt for at kunne
+skelne. Hvert punkt er en søgning, ikke en vurdering:
+
+| Symbol | Sted | Reelle kaldsteder i `app/src/main` |
+| --- | --- | --- |
+| `BlockOutcome.NBSP` | `domain/BlockOutcome.kt` | **5 — SKAL BLIVE.** `AnalyticsScreen.kt:1972, 2265, 2269, 2301, 3008`. Den bruges af `TrainedRow`, `RpeOnTargetRow` og `DurationRow`, som alle tre vises i appen |
+| `BlockOutcome.tally` | samme fil | 1 — `BlockOutcomeLoader.kt:66` |
+| `BlockOutcome.line` | samme fil | **1**, ikke 4. De tre øvrige hits er doc-referencer i kommentarer (`SessionDurationCalculator.kt:57`, `AnalyticsScreen.kt:3008`, `BlockOutcomeLoader.kt:16`); det reelle kald er `BlockOutcomeLoader.kt:67` |
+| `BlockOutcome.notProgressing` | samme fil | 1 — `BlockOutcomeLoader.kt:74` |
+| `BlockOutcomeTally` | samme fil | 0 uden for egen fil |
+| `BlockOutcomeLoader` | `analytics/BlockOutcomeLoader.kt` | 1 — `AnalyticsViewModel.kt:294` (injiceret) |
+| `BlockOutcomeLine` | `AnalyticsScreen.kt:1868` | **0.** `internal fun`; kun erklæring og doc-referencer |
+| `BlockLiftsToggle` | `AnalyticsScreen.kt:1897` | **0** |
+| `BlockLiftRow` | `AnalyticsScreen.kt:1940` | **0** |
+| `OverallCard`-parametrene | `AnalyticsScreen.kt:2065-2066` | Kroppen (`:2068-2085`) læser ingen af dem; kaldstedet `:528` sender dem ikke |
+
+**Konklusionen er entydig og har én undtagelse der gør oprydningen ikke-triviel:** hele kæden fra
+`BlockOutcomeLoader` og op er unåelig, men den ligger i **samme fil** som `NBSP`, som fem synlige
+rækker afhænger af. `domain/BlockOutcome.kt` kan derfor aldrig slettes samlet — kun de tre
+funktioner og `BlockOutcomeTally` i den.
+
+**Hvorfor de 26 tests er grønne:** de render komponenterne direkte, ikke gennem appen.
+`LargeFontWrapScreenshotTest:177` kalder `BlockOutcomeLine(line)` i sin egen `setContent`, og
+både den og `OverallCardScreenshotTest:84` sender stadig `blockOutcome = line` til `OverallCard` —
+en parameter kroppen ikke læser. Testene beviser at komponenterne regner og tegner rigtigt. De
+kan ikke se at ingen kalder dem.
+
+**Ikke bygget, ikke slettet.** Auditten er leveret som beslutningsgrundlag. En oprydning er en
+egen runde med sin egen godkendelse.

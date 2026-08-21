@@ -308,3 +308,33 @@ Det betyder at AC2 led 2 og AC3 led 1's tredje fodrække er fotograferet af den 
 arbejde de bedømmer. Målingerne er efterprøvet her mod kilden og holder, men den uafhængighed porten
 antager, findes ikke for netop de fire filer. `ux-qa` er stadig den første udenforstående der ser
 sagen.
+
+---
+
+## [2026-08-21] — Kandidatfundet om Configure Volumes fodrække er afgjort
+
+Afsnittet ovenfor slutter med et kandidatfund: Configure Volumes fodrække fik ikke `footerTopEdge()`,
+og *"jeg har ikke kunnet finde beslutningen skrevet ned noget sted"*. **Den fandtes ikke — der var
+ingen beslutning, kun en udeladelse.** Ejeren afgjorde den 2026-08-21: arket skal have samme
+fodbjælke som de tre andre. Bygget som `MS-07` på `agents/configure-volume-footer`.
+
+**Revieweren havde ret i at rejse den, og ret i ikke at bygge den.** Posten er det eneste sted i
+`docs/` hvor forskellen var skrevet ned, og den er grunden til at spørgsmålet overhovedet nåede
+ejeren.
+
+**Modgrunden blev efterprøvet frem for antaget, og den faldt.** Formodningen var at listen scroller
+i sin egen `heightIn(max = 450.dp)`-boks, så intet glider ind under knapperne, og bjælken derfor
+ville være dekoration. Præmissen er sand — men den gælder **lige så meget for de ark der allerede
+har bjælken**. `ProgramBuilderScreen.kt:2151-2155` siger det ordret om sit eget ark:
+
+> *"It is NOT clearance for the footer: that Surface is a sibling below this Column, which carries
+> `weight(1f, fill = false)`, so it takes its own space and covers nothing."*
+
+En grund der ikke kan skelne dette ark fra dets søskende, er ikke en grund til at behandle det
+anderledes. Bjælken rangordner handlingerne mod indholdet; den er ikke overlap-friplads.
+
+**Arket har nu sine første goldens** — `configure-volume-footer-{light,dark}.png`. Begge temaer er
+et krav og ikke grundighed: `footerTopEdge()`s første linje er `if (!isDark) return this`, så en
+lys optagelse alene ville fotografere nul af ændringen.
+
+`grep -rn "footerTopEdge"` giver herefter fem kaldsteder, ikke fire.

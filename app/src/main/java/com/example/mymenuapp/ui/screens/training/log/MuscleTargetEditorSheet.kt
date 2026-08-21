@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +64,7 @@ import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
@@ -340,33 +342,40 @@ fun MuscleTargetEditorSheet(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
-
-            // ACTIONS
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = DialogPadding)
-                    .padding(top = 16.dp, bottom = 16.dp)
-                    .navigationBarsPadding(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // ACTIONS — the app's fifth footer bar: Surface + shadowElevation 8dp, plus
+            // footerTopEdge() because in dark the shadow measures 1.10:1 and is not perceptible
+            // (Theme.kt:498). The 24dp Spacer that stood here went with it — a gap above an
+            // edged bar reads as a floating strip, and no sibling bar has one.
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth().footerTopEdge()
             ) {
-                IronLogTertiaryButton(
-                    // Through the same guard as the scrim, so the two ways out agree —
-                    // the notes sheet routes its Cancel identically.
-                    text = "Cancel",
-                    onClick = requestDismiss,
-                    modifier = Modifier.weight(1f)
-                )
-                IronLogPrimaryButton(
-                    text = "Save All",
-                    onClick = {
-                        onSaveTargets(targetsState.toMap())
-                        haptic.perform(TouchRole.COMMIT)
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f),
-                    height = SecondaryActionHeight
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = DialogPadding)
+                        .padding(top = 16.dp, bottom = 16.dp)
+                        .navigationBarsPadding(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IronLogTertiaryButton(
+                        // Through the same guard as the scrim, so the two ways out agree —
+                        // the notes sheet routes its Cancel identically.
+                        text = "Cancel",
+                        onClick = requestDismiss,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IronLogPrimaryButton(
+                        text = "Save All",
+                        onClick = {
+                            onSaveTargets(targetsState.toMap())
+                            haptic.perform(TouchRole.COMMIT)
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f),
+                        height = SecondaryActionHeight
+                    )
+                }
             }
         }
     }

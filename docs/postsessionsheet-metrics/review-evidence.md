@@ -280,15 +280,41 @@ Filnavne er stien Roborazzi skriver til, altså `app/src/test/screenshots/<navn>
 
 | Navn | Fixtur / tilstand | Lukker |
 | --- | --- | --- |
-| `post-session-report-light` | **eksisterende** — må ændre sig af PSM-13, PSM-15 og PSM-16, og ændringen skal forklares | AC-13, AC-15, AC-16, AC-R1, AC-R2 |
+| `post-session-report-light` | **eksisterende** — må ændre sig af PSM-13, PSM-15 og PSM-16, og ændringen skal forklares. **Bærer IKKE AC-15 og AC-16** — periodiseringskortet er under folden i denne golden, se noten under tabellen | AC-13, AC-R1, AC-R2 |
 | `post-session-report-dark` | **eksisterende** — samme | AC-13, AC-R2 |
-| `post-session-report-first-session` | **eksisterende** — må ikke ændre sig af denne runde | regression |
-| `post-session-report-backed-up` | **eksisterende** — må ikke ændre sig af denne runde | regression |
+| `post-session-report-first-session` | **eksisterende** — **ændrer sig nødvendigvis af PSM-15 og PSM-16**, se noten under tabellen. Hver ændring skal forklares | regression |
+| `post-session-report-backed-up` | **eksisterende** — **ændrer sig nødvendigvis af PSM-15 og PSM-16**, se noten under tabellen. Hver ændring skal forklares | regression |
 | `post-session-report-block-is-alltime` | **ny.** `topLiftDelta` lig `topBlockLiftDelta`, begge positive, samme løftenavn. Det er tilstanden ejerens telefon viste, og som ingen fixtur har haft | AC-11, AC-11c |
-| `post-session-report-no-sets` | **ny.** `totalCompletedSets = 0` | AC-17 |
+| `post-session-report-no-sets` | **ny.** `totalCompletedSets = 0` | AC-17, **AC-16** |
 | `post-session-survey-empty-light` og `-dark` | **ny.** Alle tre skalaer `null`, bodyweight tom, `incompleteSets = 0` | AC-14a |
 | `post-session-survey-selected-light` og `-dark` | **ny.** Én normal markering (fx sleep 5) og én kritisk (fx RPE 10) i samme billede | AC-14a |
 | `post-session-survey-incomplete-light` og `-dark` | **ny.** `incompleteSets = 3` | AC-14a, AC-14d |
+
+**Rettet 2026-08-21 efter QA runde 2 (forskel 1 og 2).** Tabellen modsagde sig selv to steder.
+Begge defekter var reviewerens, ikke builderens — builderen fandt dem selv, arbejdede korrekt
+uden om, og skrev det ned.
+
+**1. `post-session-report-light` kan ikke bære AC-15 og AC-16.** Målt: i den golden begynder
+periodiseringskortet ved y1837, og indholdskolonnen er afskåret ved y1903 af den forankrede
+footer — kortet kræver ~212px og har **67px**. Hverken chippens tekst eller kortets underkant er
+i billedet, så ingen af de to AC'er kunne aflæses dér. AC-16 måles i stedet på
+`post-session-report-no-sets`, hvor kortet er over folden; AC-15 lukkes af en assertion, ikke af
+pixels. Testens egen doc siger det (`PostSessionFlashScreenshotTest.kt:251-253`): *"on the light
+capture the periodization card sits below the fold, so the pixels cannot show it"*.
+
+**2. `-first-session` og `-backed-up` kunne ikke fredes.** De stod som *"må ikke ændre sig af
+denne runde"*, og begge ændrede sig (`159439→157990` og `95478→93988` bytes). Det er ikke en
+overtrædelse — **præmissen om fixturet var forkert.** Søgningen er beviset: alle fire
+rapport-goldens går gennem samme `render(...)`
+(`PostSessionFlashScreenshotTest.kt:161-180`), som **altid** sender `activePeriodization =
+periodization`, `weekSessionsDone = 1` og `weekSessionsTotal = 5`. Der er ingen parameter at
+variere dem på — kun `dark`, `state` og `backupAt`. PSM-15 og PSM-16 rammer derfor nødvendigvis
+alle fire goldens. Kravet er nu, at hver ændring skal **forklares**, ikke undgås.
+
+**3. Testrækken for AC-11b pegede på et rent capture.** Den navngav `post session report light`
+(`:186`), som er `capture("post-session-report-light", dark = false)` og ikke asserterer noget.
+Assertionerne ligger i `post session report keeps both deltas when they differ` (`:244`), som
+også bærer AC-15. Rækken i testtabellen er rettet til det rigtige navn.
 
 **Kravet er ét billede pr. anker.** "Alle skalaer ubesvarede" og "markering sat" er to tilstande
 og kan ikke deles om ét billede — det er præcis den sammenblanding der gjorde runde 1's
@@ -300,7 +326,7 @@ ryddet tilstand.
 | Testnavn (klasse, metode) | Beviser | Lukker |
 | --- | --- | --- |
 | `PostSessionFlashScreenshotTest`, `post session report when block best is all time best` | Strengen `formatSignedKg` giver for deltaet optræder **præcis én gang** i kortet — `onAllNodesWithText(...).assertCountEquals(1)`, ikke øjemål | AC-11 |
-| `PostSessionFlashScreenshotTest`, den eksisterende `post session report light` | Uændret: begge chips til stede når deltaerne er forskellige | AC-11b |
+| `PostSessionFlashScreenshotTest`, `post session report keeps both deltas when they differ` (`:244`) | Uændret ved forskellige deltaer: `assertCountEquals(1)` på både `+3.9 KG` og `−7.9 KG`, og `"Block best, not all-time."` findes (`:247-249`). **Samme test bærer AC-15** — `"session 1 of 5"` findes (`:254`) og `"Wk 3 · session 1 of 5"` har `assertCountEquals(0)` (`:255-256`) | AC-11b, AC-15 |
 | `SegmentedGridRowTest`, `re-tapping the selected cell reports null` | To `performClick()` på samme celle; callbacken modtager `null`. **Skal køres rød først** med argumentet sat tilbage til `onValueChange(option)`, og fejlteksten citeres ordret i `implementation_log.md` | AC-14b |
 | `SegmentedGridRowTest`, `each cell carries the radio role and its selected state` | `assertIsSelected()` / `assertIsNotSelected()` og `Role.RadioButton` på cellerne; skalalabelen `heading` | AC-14c |
 | `WorkoutSessionViewModelTest`, `finishing a session does not leave the edit path open` | Efter `finishWorkout` kan `isEditingCompletedSession` og `isSessionFinished` ikke være sande samtidig **(form A)**, eller `isSessionFinished` er falsk efter `setEditCompletedSession(true)` **(form B)**. Ejeren vælger formen; skriv kun den valgte | AC-12 |

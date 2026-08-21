@@ -20,6 +20,17 @@ import javax.inject.Singleton
  */
 class BackupVerificationException(message: String) : Exception(message)
 
+/**
+ * BK-Q3: the file was written by a build whose schema this one does not know.
+ *
+ * Rejected in one direction only. Room migrates upward, so a file from an OLDER schema is a case
+ * the app already handles; a file from a NEWER one can carry columns this build has no migration
+ * for, and `restore` clears every table before it inserts. A half-understood import on a real
+ * training history is not recoverable.
+ */
+class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
+    Exception("backup schema $fileDbVersion is newer than this build's $appDbVersion")
+
 @Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -30,13 +41,19 @@ class BackupRepository @Inject constructor(
     private val backupDao by lazy { db.backupDao() }
     private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
+    /**
+     * The schema version of the open database. One definition, read by both directions: the
+     * export stamps it into the file, the import compares the file's against it.
+     */
+    private val currentDbVersion: Int get() = db.openHelper.readableDatabase.version
+
     suspend fun exportBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
         runCatching {
             val payload = BackupPayload(
                 exportedAtMillis = System.currentTimeMillis(),
                 // BK-04: read from the open database rather than from a literal, which had said
-                // 32 since v32. Nothing reads the field yet; giving it one is the owner's call.
-                dbVersion = db.openHelper.readableDatabase.version,
+                // 32 since v32. BK-Q3 gave the field its reader in importBackup.
+                dbVersion = currentDbVersion,
                 exercises = backupDao.getAllExercises(),
                 programs = backupDao.getAllPrograms(),
                 days = backupDao.getAllDays(),
@@ -84,6 +101,12 @@ class BackupRepository @Inject constructor(
             val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
                 ?: error("Cannot open input stream")
             val payload = json.decodeFromString(BackupPayload.serializer(), text)
+            // BK-Q3, owner's decision 2026-08-21: reject newer, allow older and equal. Before
+            // restore(), so a rejected file leaves the database untouched — restore() clears
+            // every table first, and there is no undo.
+            if (payload.dbVersion > currentDbVersion) {
+                throw BackupTooNewException(payload.dbVersion, currentDbVersion)
+            }
             restore(payload)
         }
     }

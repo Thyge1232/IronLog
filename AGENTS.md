@@ -849,16 +849,27 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
       Windows that includes the agent's own shell — `mv` fails with "Device or resource busy"
       or "Permission denied" and names no culprit. Move the *contents* instead; the empty
       shell can be removed later from outside.
-    - **Deleting one needs two workarounds, neither obvious** (measured 2026-08-14).
-      `git worktree remove` fails with `Filename too long` — git cannot delete Gradle's
-      275-character paths under `build/`, the same `MAX_PATH` limit that moved the project here.
-      Use an extended-length path instead:
-      `Remove-Item -LiteralPath "\\?\C:\IronLog\<name>" -Recurse -Force`, then
-      `git worktree prune` and `git branch -D`. That still fails on `classes.jar` while a daemon
-      holds it, and **`./gradlew --stop` does not release it** — the holder is the *Kotlin compile
-      daemon*, a separate process `--stop` knows nothing about. Find it with
-      `Get-CimInstance Win32_Process -Filter "Name='java.exe'"` and kill it. Both daemons respawn
-      on the next build, so this costs a cold compile and nothing else.
+    - **Deleting one: `rm -rf` fra Git Bash, ikke PowerShell** (ommålt 2026-08-21).
+      Har træet ingen `build/` — en dokument-runde, fx — virker `git worktree remove` fint.
+      Har det en, fejler den med `Filename too long`: git kan ikke slette Gradles
+      275-tegns stier, samme `MAX_PATH`-grænse som flyttede projektet hertil.
+      **Brug da `rm -rf /c/IronLog/<name>` fra Git Bash.** MSYS håndterer de lange stier.
+      Derefter `git worktree prune` og `git branch -d` — små `-d`, ikke `-D`: den nægter at
+      slette en ugrenet gren, så at kommandoen lykkes ER beviset for at arbejdet er merget.
+
+      **Den tidligere anvisning her var forkert og kostede en omvej.** Den sagde
+      `Remove-Item -LiteralPath "\?\C:\IronLog\<name>" -Recurse -Force`. I Windows
+      PowerShell 5.1 fejler den med *"Cannot find drive. A drive with the name '\?\C' does
+      not exist"* — providers forstår ikke `\?\`-præfikset. Værre: anvisningen blev fulgt
+      med `-ErrorAction SilentlyContinue`, som **skjulte fejlen**, så mappen så ud til at
+      være slettet indtil `Test-Path` sagde andet. Kør aldrig en sletning med
+      `SilentlyContinue` og tro på tavsheden.
+
+      Reglen sagde også at `classes.jar` holdes af Kotlin-compile-daemonen, og at den skal
+      findes med `Get-CimInstance` og dræbes. Det var ikke nødvendigt 2026-08-21:
+      `./gradlew --stop` og derefter `Get-Process java` gav **nul processer**, og
+      sletningen lykkedes uden at dræbe noget. Trinnet er beholdt som en mulighed frem for
+      et krav — prøv `rm -rf` først, og led kun efter en daemon hvis den fejler på en fil.
 
     **How a new agent learns this: it does not have to be told.** `CLAUDE.md` is a tracked
     file, so it is present in every worktree the moment the worktree is created. Write the
