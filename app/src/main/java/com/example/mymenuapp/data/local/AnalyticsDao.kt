@@ -701,7 +701,39 @@ ORDER BY pw.scheduledDate ASC
         startDate: LocalDate,
         endDate: LocalDate
     ): Flow<List<BodyweightRow>>
+
+    @Query(
+        """
+    SELECT
+        pe.exerciseId AS exerciseId,
+        e.name AS exerciseName,
+        s.weight AS weight,
+        s.reps AS reps,
+        s.rpe AS rpe,
+        pw.scheduledDate AS date
+    FROM set_inputs s
+    JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN exercises e ON pe.exerciseId = e.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
+    WHERE pe.exerciseId IN (:exerciseIds)
+      AND s.isCompleted = 1
+      AND s.weight > 0
+      AND s.reps > 0
+      AND pe.isDeleted = 0
+    ORDER BY s.reps ASC, s.weight DESC, pw.scheduledDate DESC
+    """
+    )
+    suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet>
 }
+
+data class RawPrSet(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float?,
+    val date: LocalDate
+)
 
 data class BodyweightRow(
     val scheduledDate: LocalDate,

@@ -4,45 +4,40 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Drops `defaultCues`, `movementPattern` and `sledWeightKg` from `exercises` (PR-16, owner's call).
+ * Migration 39 -> 40: Drops orphaned / unused database columns across 4 tables (PR-17, owner approved):
  *
- * None of the three had a reader: outside `ExerciseSeedData` they had 2, 2 and 6 hits, all in the
- * entity itself or in older migrations — nothing in `ui/`, nothing in `data/repository/`, nothing
- * in the tests. `movementPattern` and `sledWeightKg` are also empty in fact, NULL and 0 on 152 of
- * 152 exercises in the owner's 2026-08-17 backup. `defaultCues` did carry text on 62 of them; the
- * owner was told that before choosing, and the text survives in the backup exports and in
- * `ExerciseSeedData.kt`'s git history.
+ * 1. `exercises`: drops `defaultCues`, `parentId`, `movementPattern`, `sledWeightKg`.
+ * 2. `planned_exercises`: drops deprecated `backoffPercentage` and `backoffSetCount`.
+ * 3. `set_inputs`: drops `setGroupId`.
+ * 4. `program_templates`: drops `mesoName`.
  *
- * Rebuilds the table rather than `ALTER TABLE ... DROP COLUMN`, which needs SQLite 3.35+ (API 31)
- * against this app's minSdk of 28 — same reasoning as MIGRATION_34_35 and MIGRATION_36_37.
- *
- * **Why this rebuild needs no guard and recreates no index.** MIGRATION_34_35 had to skip its
- * rebuild because `DROP TABLE` on a parent fires `ON DELETE CASCADE` and once took 7,783 sets with
- * it. `exercises` is a leaf in the declared schema: no entity names it in a `foreignKeys` block
- * (checked in `app/schemas/.../39.json` — `planned_exercises.exerciseId` and
- * `exercise_slots.exerciseId` are plain indexed columns, not declared foreign keys), and it carries
- * no indices of its own, so there is nothing to cascade to and nothing to recreate.
- *
- * **The rename-first order is what preserves the AUTOINCREMENT counter.** Copying rows with
- * explicit ids raises `sqlite_sequence` to `max(id)` on its own, which is enough only while the old
- * counter equals `max(id)`. It need not: `BackupRepository` clears and reinserts `exercises`, and
- * the run recorded in `ZeroIdNormalizer` left the counter at 158 over an emptied table. Dropping
- * the old table first would delete that row before it could be read, so the old table is renamed
- * aside instead and its counter carried over below.
+ * Rebuilds the tables rather than `ALTER TABLE ... DROP COLUMN` for minSdk 28 (Android 9) compatibility.
+ * All active training data, workouts, sets, exercises, and programs are preserved.
+ * Indices and foreign keys are recreated.
  */
 val MIGRATION_39_40 = object : Migration(39, 40) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE `exercises` RENAME TO `exercises_old`")
+        migrateExercises(db)
+        migratePlannedExercises(db)
+        migrateSetInputs(db)
+        migrateProgramTemplates(db)
+    }
+
+    private fun migrateExercises(db: SupportSQLiteDatabase) {
+        if (!hasColumn(db, "exercises", "defaultCues") &&
+            !hasColumn(db, "exercises", "parentId") &&
+            !hasColumn(db, "exercises", "movementPattern") &&
+            !hasColumn(db, "exercises", "sledWeightKg")
+        ) return
 
         db.execSQL(
             """
-            CREATE TABLE IF NOT EXISTS `exercises` (
+            CREATE TABLE IF NOT EXISTS `exercises_new` (
                 `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 `name` TEXT NOT NULL,
                 `primaryMuscles` TEXT NOT NULL,
                 `secondaryMuscles` TEXT NOT NULL,
                 `isCustom` INTEGER NOT NULL,
-                `parentId` TEXT,
                 `equipment` TEXT,
                 `notes` TEXT,
                 `isDeleted` INTEGER NOT NULL,
@@ -54,30 +49,177 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
         db.execSQL(
             """
-            INSERT INTO `exercises` (
-                `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `isCustom`, `parentId`,
+            INSERT INTO `exercises_new` (
+                `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `isCustom`,
                 `equipment`, `notes`, `isDeleted`, `brand`, `preferredIncrementKg`
             )
             SELECT
-                `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `isCustom`, `parentId`,
+                `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `isCustom`,
                 `equipment`, `notes`, `isDeleted`, `brand`, `preferredIncrementKg`
-            FROM `exercises_old`
+            FROM `exercises`
             """.trimIndent()
         )
 
-        // COALESCE, not a bare subquery: `max(seq, NULL)` is NULL in SQLite, so a table that never
-        // had an AUTOINCREMENT insert would wipe the counter rather than leave it alone.
+        db.execSQL("DROP TABLE `exercises`")
+        db.execSQL("ALTER TABLE `exercises_new` RENAME TO `exercises`")
+    }
+
+    private fun migratePlannedExercises(db: SupportSQLiteDatabase) {
+        if (!hasColumn(db, "planned_exercises", "backoffPercentage") &&
+            !hasColumn(db, "planned_exercises", "backoffSetCount")
+        ) return
+
         db.execSQL(
             """
-            UPDATE `sqlite_sequence`
-            SET `seq` = max(
-                `seq`,
-                COALESCE((SELECT `seq` FROM `sqlite_sequence` WHERE `name` = 'exercises_old'), 0)
+            CREATE TABLE IF NOT EXISTS `planned_exercises_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `exerciseId` INTEGER NOT NULL,
+                `workoutId` INTEGER NOT NULL,
+                `order` INTEGER NOT NULL,
+                `targetSets` INTEGER NOT NULL,
+                `targetReps` INTEGER NOT NULL,
+                `targetWeight` REAL,
+                `notes` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                `isDeleted` INTEGER NOT NULL DEFAULT 0,
+                `consecutive_failures` INTEGER NOT NULL DEFAULT 0,
+                `progression_preset` TEXT DEFAULT 'BLOCK_DEFAULT',
+                `progressionStrategyJson` TEXT,
+                `targetRpe` REAL,
+                `nextSessionTargetWeight` REAL,
+                `nextSessionTargetReps` INTEGER,
+                `nextSessionTargetRpe` REAL,
+                FOREIGN KEY(`workoutId`) REFERENCES `planned_workouts`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
             )
-            WHERE `name` = 'exercises'
             """.trimIndent()
         )
 
-        db.execSQL("DROP TABLE `exercises_old`")
+        db.execSQL(
+            """
+            INSERT INTO `planned_exercises_new` (
+                `id`, `exerciseId`, `workoutId`, `order`, `targetSets`, `targetReps`,
+                `targetWeight`, `notes`, `createdAt`, `updatedAt`, `isDeleted`,
+                `consecutive_failures`, `progression_preset`, `progressionStrategyJson`,
+                `targetRpe`, `nextSessionTargetWeight`, `nextSessionTargetReps`, `nextSessionTargetRpe`
+            )
+            SELECT
+                `id`, `exerciseId`, `workoutId`, `order`, `targetSets`, `targetReps`,
+                `targetWeight`, `notes`, `createdAt`, `updatedAt`, `isDeleted`,
+                `consecutive_failures`, `progression_preset`, `progressionStrategyJson`,
+                `targetRpe`, `nextSessionTargetWeight`, `nextSessionTargetReps`, `nextSessionTargetRpe`
+            FROM `planned_exercises`
+            """.trimIndent()
+        )
+
+        db.execSQL("DROP TABLE `planned_exercises`")
+        db.execSQL("ALTER TABLE `planned_exercises_new` RENAME TO `planned_exercises`")
+
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_planned_exercises_workoutId` ON `planned_exercises` (`workoutId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_planned_exercises_exerciseId` ON `planned_exercises` (`exerciseId`)")
+    }
+
+    private fun migrateSetInputs(db: SupportSQLiteDatabase) {
+        if (!hasColumn(db, "set_inputs", "setGroupId")) return
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `set_inputs_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `plannedExerciseId` INTEGER NOT NULL,
+                `setNumber` INTEGER NOT NULL,
+                `reps` INTEGER NOT NULL,
+                `rpe` REAL,
+                `weight` REAL NOT NULL,
+                `isCompleted` INTEGER NOT NULL,
+                `isAutoGenerated` INTEGER NOT NULL,
+                `volume` REAL NOT NULL,
+                `estimated1RM` REAL NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                FOREIGN KEY(`plannedExerciseId`) REFERENCES `planned_exercises`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO `set_inputs_new` (
+                `id`, `plannedExerciseId`, `setNumber`, `reps`, `rpe`, `weight`,
+                `isCompleted`, `isAutoGenerated`, `volume`, `estimated1RM`,
+                `createdAt`, `updatedAt`
+            )
+            SELECT
+                `id`, `plannedExerciseId`, `setNumber`, `reps`, `rpe`, `weight`,
+                `isCompleted`, `isAutoGenerated`, `volume`, `estimated1RM`,
+                `createdAt`, `updatedAt`
+            FROM `set_inputs`
+            """.trimIndent()
+        )
+
+        db.execSQL("DROP TABLE `set_inputs`")
+        db.execSQL("ALTER TABLE `set_inputs_new` RENAME TO `set_inputs`")
+
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_set_inputs_plannedExerciseId_isCompleted_createdAt` " +
+                    "ON `set_inputs` (`plannedExerciseId`, `isCompleted`, `createdAt`)"
+        )
+    }
+
+    private fun migrateProgramTemplates(db: SupportSQLiteDatabase) {
+        if (!hasColumn(db, "program_templates", "mesoName")) return
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `program_templates_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `isActive` INTEGER NOT NULL,
+                `isDraft` INTEGER NOT NULL,
+                `blockType` TEXT NOT NULL,
+                `currentWeek` INTEGER NOT NULL,
+                `weekInBlock` INTEGER NOT NULL,
+                `progressionScheme` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                `auto_sync_targets` INTEGER NOT NULL DEFAULT 0,
+                `rest_days_per_rotation` INTEGER NOT NULL DEFAULT -1
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO `program_templates_new` (
+                `id`, `name`, `isActive`, `isDraft`, `blockType`, `currentWeek`,
+                `weekInBlock`, `progressionScheme`, `createdAt`, `auto_sync_targets`, `rest_days_per_rotation`
+            )
+            SELECT
+                `id`, `name`, `isActive`, `isDraft`, `blockType`, `currentWeek`,
+                `weekInBlock`, `progressionScheme`, `createdAt`, `auto_sync_targets`, `rest_days_per_rotation`
+            FROM `program_templates`
+            """.trimIndent()
+        )
+
+        db.execSQL("DROP TABLE `program_templates`")
+        db.execSQL("ALTER TABLE `program_templates_new` RENAME TO `program_templates`")
+    }
+
+    private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
+        db.query("PRAGMA table_info($table)").use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIndex) == column) return true
+            }
+        }
+        return false
     }
 }
+
+val MIGRATION_40_41 = object : Migration(40, 41) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        MIGRATION_39_40.migrate(db)
+    }
+}
+

@@ -265,6 +265,21 @@ interface ProgramDao {
     @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE id = :slotId")
     suspend fun updateSlotWeightDirect(slotId: Long, weight: Double?)
 
+    @Query("UPDATE exercise_slots SET targetSets = :sets WHERE id = :slotId")
+    suspend fun updateSlotSetsDirect(slotId: Long, sets: Int)
+
+    @Query("UPDATE exercise_slots SET exerciseId = :exerciseId WHERE id = :slotId")
+    suspend fun updateSlotExerciseIdDirect(slotId: Long, exerciseId: Long)
+
+    @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE exerciseId = :exerciseId")
+    suspend fun updateSlotWeightByExerciseId(exerciseId: Long, weight: Double?)
+
+    @Query("UPDATE exercise_slots SET targetRpe = :rpe WHERE exerciseId = :exerciseId")
+    suspend fun updateSlotRpeByExerciseId(exerciseId: Long, rpe: Float?)
+
+    @Query("UPDATE exercise_slots SET targetReps = :reps WHERE exerciseId = :exerciseId")
+    suspend fun updateSlotRepsByExerciseId(exerciseId: Long, reps: Int)
+
     @Query("UPDATE program_templates SET auto_sync_targets = :enabled WHERE id = :programId")
     suspend fun updateAutoSyncToggleDirect(programId: Long, enabled: Boolean)
 

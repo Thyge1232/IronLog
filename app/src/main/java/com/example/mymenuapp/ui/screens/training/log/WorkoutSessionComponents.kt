@@ -1898,11 +1898,18 @@ fun PostSessionFlashScreen(
                         deltaCaption = durationDeltaText?.let { COMPARISON_CAPTION },
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
+                    val volumeFootnote = summary.densityKgPerMin?.let { density ->
+                        val dText = "${density.roundToInt()} kg/min"
+                        summary.densityDeltaPercent?.takeIf { it != 0 }?.let { pct ->
+                            "$dText (${if (pct > 0) "+" else "−"}${kotlin.math.abs(pct)}%)"
+                        } ?: dText
+                    } ?: "all completed sets"
+
                     KpiBlock(
                         label = "Volume",
                         value = formatTonnage(summary.totalTonnage),
                         unit = "KG",
-                        footnote = "all completed sets",
+                        footnote = volumeFootnote,
                         deltaText = volumeDeltaText,
                         deltaPositive = (summary.volumeDeltaKg ?: 0.0) > 0.0,
                         deltaCaption = volumeDeltaCaption,

@@ -14,7 +14,6 @@ data class Exercise(
     val primaryMuscles: List<MuscleGroup> = emptyList(),
     val secondaryMuscles: List<MuscleGroup> = emptyList(),
     val isCustom: Boolean = false,
-    val parentId: String? = null,
     val equipment: EquipmentType? = null,
     val notes: String? = null,
     val isDeleted: Boolean = false,

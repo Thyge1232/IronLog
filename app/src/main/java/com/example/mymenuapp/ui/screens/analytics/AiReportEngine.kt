@@ -640,16 +640,50 @@ class AiReportEngine @Inject constructor(
                     val avgRestDays = totalRestDays.toFloat() / sortedWeeks.size
                     builder.appendLine("- Average over ${sortedWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(java.util.Locale.US, avgSessions, avgRestDays))
                 }
-
             } else {
                 builder.appendLine("- Insufficient training data for frequency analysis.")
             }
             builder.appendLine()
         }
+
+        // INSTRUCTIONS FOR MACHINE-READABLE ADJUSTMENTS
+        builder.appendLine("### INSTRUCTIONS FOR COACHING & PLAN ADJUSTMENTS")
+        builder.appendLine("Analyze the athlete's performance, fatigue, and progression.")
+        builder.appendLine("If you recommend concrete program adjustments (e.g. deloading a plateaued lift, adjusting sets/volume, or swapping an exercise), format them as a valid `ironlog-patch` JSON block at the very end of your response:")
+        builder.appendLine("```json:ironlog-patch")
+        builder.appendLine("""{
+  "version": 1,
+  "summary": "Short summary of adjustments",
+  "actions": [
+    {
+      "type": "ADJUST_TARGET",
+      "exercise": "Exercise name",
+      "targetWeightKg": 97.5,
+      "targetRpe": 8.0,
+      "reason": "Deload / target adjustment reason"
+    },
+    {
+      "type": "ADJUST_SETS",
+      "day": "Day name",
+      "exercise": "Exercise name",
+      "targetSets": 3,
+      "reason": "Volume adjustment reason"
+    },
+    {
+      "type": "SWAP_EXERCISE",
+      "day": "Day name",
+      "currentExercise": "Current exercise name",
+      "replacementExercise": "Replacement exercise name",
+      "reason": "Substitution reason"
+    }
+  ]
+}""")
+        builder.appendLine("```")
+        builder.appendLine("This block allows the athlete to import and apply your program recommendations directly with 1 click in IronLog.")
+        builder.appendLine()
+
         val prompt = builder.toString()
         return prompt to (prompt.length / 4.0).roundToInt()
-
-
     }
 
     // Hjælper til dag‑forkortelser

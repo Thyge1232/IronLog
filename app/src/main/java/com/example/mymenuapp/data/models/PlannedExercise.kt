@@ -49,12 +49,6 @@ data class PlannedExercise(
     val progressionStrategyJson: String? = null,
     val targetRpe: Float? = null,
 
-    @Deprecated("Use progressionStrategyJson instead", level = DeprecationLevel.WARNING)
-    val backoffPercentage: Float? = null,
-
-    @Deprecated("Use progressionStrategyJson instead", level = DeprecationLevel.WARNING)
-    val backoffSetCount: Int? = 2,
-
     val nextSessionTargetWeight: Double? = null,
     val nextSessionTargetReps: Int? = null,
     val nextSessionTargetRpe: Float? = null,

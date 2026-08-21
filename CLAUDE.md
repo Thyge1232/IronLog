@@ -23,6 +23,17 @@ favour of the strictest reading: that day it caught three goldens the other two 
 green. Skipping it is allowed only when the round demonstrably touches no UI, and then the reason
 goes in the report. Both other files now point here rather than answering it themselves.
 
+## Multi-Agent Swarm Workflow
+
+All automated agent interactions must follow the workflow defined in [docs/workflows/agent_workflow.md](file:///e:/Ironlog/docs/workflows/agent_workflow.md):
+0. **MANDATORY EXPLICIT USER APPROVAL:** Never begin implementation of any new task, feature or refactoring without explicit, verbal approval from the user ("Go" / "Proceed").
+1. **PARALLEL SUBAGENT CONCURRENCY (MAXIMUM EFFICIENCY):** Always prioritize executing work concurrently in parallel. Whenever multiple tasks, domains, screens, audits, or QA evaluations can run simultaneously, spawn them together via `invoke_subagent` to maximize speed and efficiency.
+2. **AUTOMATIC PIPELINED CHAINING & SELF-HEALING FIX LOOP:** Once a feature plan is approved by the user, the entire execution pipeline (Coder ➔ UX-QA ➔ Roborazzi Doc ➔ Deploy) flows automatically and continuously per stream. As soon as a coder agent finishes, the orchestrator triggers the QA agent. If QA reports any `FAILED` issues, the orchestrator immediately and automatically respawns the coder agent with `FIX [id]` tasks until QA is 100% green.
+3. **Parent Orchestrator:** Spars with the user, designs plans, coordinates execution, writes no heavy code in parent thread.
+4. **Subagent Delegation:** Code implementation (`ui-builder`), review (`ux-review` + `ui-measure`), QA (`ux-qa`), Roborazzi screenshots (`roborazzi-doc`), and builds (`build-runner`) are always delegated to specialized subagents.
+5. **Language Invariant:** All UI strings, labels, and error messages MUST be 100% English.
+6. **Visual Evidence:** All UI changes must be documented with Roborazzi screenshot goldens.
+
 ## Architecture (brief)
 
 - `data/local/` — Room DAOs and entities. DAOs are interfaces (mockable directly with MockK).

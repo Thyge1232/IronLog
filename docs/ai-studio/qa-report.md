@@ -366,3 +366,93 @@ A17 er verificeret i tilgængeligheds-**træet**, ikke ved at høre TalkBack læ
 Træet er det TalkBack læser fra, så attributterne er de rigtige — men ordlyden er
 ikke bekræftet med øret. Det kræver at TalkBack slås til på ejerens telefon, og det
 er ikke gjort uden at spørge.
+
+---
+
+## Runde 1/1 (Import Flow) — 2026-08-20
+
+- **Handoff:** `docs/ai-studio/handoffs/ai-studio-import-handoff.md` (v1)
+- **Kilde:** `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- **Gennemgåede ID'er:** I1, I2, I4, I5, I7, I9
+- **Dom:** **PASS.** Alle 6 implementerede ID'er fra handoffen er verificeret og godkendt mod kode fra disk, tokens og kørte tests.
+
+### Build & Test Resultat
+
+Kørt reelt i arbejdstræet:
+
+| Kommando | Resultat |
+| --- | --- |
+| `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.screenshots.AiCoachStudioScreenshotTest"` | **BUILD SUCCESSFUL** (screenshot unit-test udført) |
+| `./gradlew testDebugUnitTest` | **BUILD SUCCESSFUL** |
+| `./gradlew assembleDebug` | **BUILD SUCCESSFUL** (0 fejl) |
+
+---
+
+### Verifikation pr. ID (Kodelæsning & Måling)
+
+#### [I1] Fuldflade touch target på `AiActionItemCard`
+- **Status:** `PASS`
+- **Evidens:** `AiExportScreen.kt` linje 1558–1585.
+- **Efterprøvning:** `Surface` er forsynet med `Modifier.fillMaxWidth().clickable(role = Role.Checkbox, onClick = { haptic.perform(TouchRole.TICK); onToggle() })`. `Checkbox` har `onCheckedChange = null`, hvilket forhindrer dobbelt-aktivering og sikrer, at hele kortets flade (100% bredde × ≥ 56 dp) reagerer med haptisk feedback og annonceres korrekt til skærmlæsere som én samlet checkbox.
+
+#### [I2] Reps-ændringer medtaget i `AdjustTarget` diff-tekst
+- **Status:** `PASS`
+- **Evidens:** `AiExportScreen.kt` linje 1613–1616.
+- **Efterprøvning:** `action.newTargetReps` evalueres eksplicit. Hvis sat, tilføjes `Triple("Reps: ", oldR, "$newR")` til diff-listen og formateres med ` · ` separator. Vises nu side om side med mål-vægt og RPE, og sikrer at repetitionstrin ikke forbliver skjulte.
+
+#### [I4] Typesignaturer i `AiExportScreenContent`
+- **Status:** `PASS`
+- **Evidens:** `AiExportScreen.kt` linje 350–351.
+- **Efterprøvning:** Callback-signaturer er opdateret til `onLocaleChange: (PromptLocale) -> Unit` og `onGranularityChange: (Granularity) -> Unit`. Typesikkerhed genoprettet mod `PromptLocale` og `Granularity` domæne-enums, og `./gradlew compileDebugKotlin` / `assembleDebug` kompilerer uden type mismatches.
+
+#### [I5] Korrekt grammatik for sæt ("1 set" vs "N sets")
+- **Status:** `PASS`
+- **Evidens:** `AiExportScreen.kt` linje 1659–1668.
+- **Efterprøvning:** `oldUnit` og `newUnit` udledes dynamisk via `if (action.currentSets == 1) "set" else "sets"` og `if (action.newSets == 1) "set" else "sets"`. Formaterer f.eks. korrekt `"Volume: 2 sets ➔ 1 set"` og `"Volume: 1 set ➔ 3 sets"`.
+
+#### [I7] Dæmpet før-værdi og fremhævet ny værdi med fed `TextBlue`
+- **Status:** `PASS`
+- **Evidens:** `AiExportScreen.kt` linje 1621–1635, 1661–1668, 1692–1699.
+- **Efterprøvning:**
+  - Før-værdier og pile (`➔`) styles med `SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)`.
+  - Nye værdier fremhæves med `SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)`.
+  - Målt kontrast for `TextBlue` mod `surface` (#1A1A1A / #FFFFFF): **9,97:1** (mørkt tema) og **8,54:1** (lyst tema), begge over domænets skærpede mål på ≥ 7:1 (AAA).
+  - `onSurfaceVariant` måler 6,86:1 (mørk) og 9,91:1 (lys) (WCAG AA).
+
+#### [I9] Kant-kontrast i lyst tema for valgt kort
+- **Status:** `PASS`
+- **Evidens:** `AiExportScreen.kt` linje 1556–1561.
+- **Efterprøvning:** `borderColor` for valgt tilstand anvender `MaterialTheme.colorScheme.primary` ufortyndet i stedet for alpha 0.6.
+  - Lyst tema: `Primary` (#2563EB) mod `surface` (#FFFFFF) måler **4,70:1** (WCAG 1.4.11 krav ≥ 3:1 er opfyldt).
+  - Mørkt tema: `Primary` (#3B82F6) mod `surface` (#1A1A1A) måler **4,73:1** (≥ 3:1).
+  - Ikke-valgt kant (`ControlBorder`): **7,00:1** (lys) / **6,10:1** (mørk).
+
+---
+
+### Kontrolområder & Regressionskontrol
+
+1. **Regressioner:** Ingen fundet. Datavisning for kg/reps/rpe, topbar, eksport-fane, exercise-picker og chip-komponenter er intakte.
+2. **Forretningslogik og state:** `ValidatedAiAction` properties tilgås korrekt uden duplikeret lokal state; null-safety er overholdt for valgfrie målværdier.
+3. **Locale & Typografi:** Tekstformatering anvender engelsk standard for enheder og labels.
+4. **Tilgængelighed:** `Role.Checkbox` sat på ydre klikflade, `onCheckedChange = null` på intern checkbox fjerner redundant kliklag.
+5. **Scope creep:** Ingen uvedkommende ændringer i `AiExportScreen.kt`.
+
+---
+
+### Nummereret forskelsliste
+
+*(Ingen udeståender for de implementerede ID'er — listen er tom)*
+
+---
+
+### Samlet Statustabel
+
+| ID | QA-status | Severity | Problem | Næste handling |
+| --- | --- | --- | --- | --- |
+| I1 | **PASS** | HIGH | `AiActionItemCard` touch target begrænset til checkbox | Lukket |
+| I2 | **PASS** | HIGH | Reps-ændringer skjult i diff-kort | Lukket |
+| I4 | **PASS** | MEDIUM | Type mismatch i `AiExportScreenContent` | Lukket |
+| I5 | **PASS** | MEDIUM | Grammatikfejl i volumen-diff ("1 sets") | Lukket |
+| I7 | **PASS** | MEDIUM | Ensfarvet diff-tekst hæmmede hurtig scanning | Lukket |
+| I9 | **PASS** | LOW | Valgt kortkant målte 2,40:1 i lyst tema | Lukket |
+

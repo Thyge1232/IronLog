@@ -209,4 +209,11 @@ class UserPreferencesRepositoryTest {
 
         assertEquals(setOf(3L, 9L), repository.getAiSelectedExercises().first())
     }
+
+    @Test
+    fun `pinned key lift ids round-trip as a set of ids`() = runTest {
+        repository.savePinnedKeyLiftIds(setOf(1L, 5L, 12L))
+
+        assertEquals(setOf(1L, 5L, 12L), repository.getPinnedKeyLiftIds().first())
+    }
 }

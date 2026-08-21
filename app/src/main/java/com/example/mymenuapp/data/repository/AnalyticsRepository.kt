@@ -6,6 +6,7 @@ import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
 import com.example.mymenuapp.data.local.PeriodSummaryStats
+import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.local.WorkoutAggregate
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -889,6 +890,12 @@ class AnalyticsRepository @Inject constructor(
         // plotted maximum — which is itself now bounded by the same ceiling.
         null
     }
+
+    suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet> =
+        withContext(ioDispatcher) {
+            if (exerciseIds.isEmpty()) emptyList()
+            else analyticsDao.getRawPrSetsForExercises(exerciseIds)
+        }
 
 }
 

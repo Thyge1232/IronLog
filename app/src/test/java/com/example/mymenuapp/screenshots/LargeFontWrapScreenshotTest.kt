@@ -174,9 +174,25 @@ class LargeFontWrapScreenshotTest {
         }
     }
 
+    private fun blockOutcomeCard() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = ScreenPadding)) {
+                        IndustrialSectionCard(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+                        ) {
+                            com.example.mymenuapp.ui.screens.analytics.BlockOutcomeLine(line)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     fun `no count is left behind by the block line's wrap`() {
-        overallCard()
+        blockOutcomeCard()
         val lines = compose.onNodeWithText(line).renderedLines()
 
         // The clauses after the first are the count-category pairs: "1 flat", "6 down". Each has
