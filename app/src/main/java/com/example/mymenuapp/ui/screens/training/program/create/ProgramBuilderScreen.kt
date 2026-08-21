@@ -611,27 +611,39 @@ fun ProgramBuilderScreen(
                     // just outside that sweep. Fourth time a grep's edge hid something.
                     //
                     // The create-mode treatment was already right, so both modes use it now.
-                    IndustrialSectionCard(
-                        // BLD-08: the asterisk is gone, and the grid's "1*" keeps it. Two meanings
-                        // for one glyph on one screen, and this was the half that said the less:
-                        // it is the screen's only required field, it sits at the top, and the save
-                        // button already says "Name your program before saving" when it is empty.
-                        // Removing it costs nothing that was not said twice; removing the other
-                        // would have left the progression marker without any glyph at all.
-                        title = "Program Name",
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                            .padding(horizontal = ScreenPadding, vertical = 8.dp)
                     ) {
-                        IronLogTextField(
+                        BasicTextField(
                             value = uiState.programName,
                             onValueChange = viewModel::onProgramNameChange,
-                            placeholder = { Text("e.g. Push Pull Legs 4-Day") },
-                            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            textStyle = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() },
-                            isError = isNameError
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (uiState.programName.isEmpty()) {
+                                        Text(
+                                            text = "Program Name",
+                                            style = MaterialTheme.typography.headlineLarge.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                            )
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
                         )
                         if (isNameError) {
                             Text(

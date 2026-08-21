@@ -1916,40 +1916,6 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-                // UX-04 (owner's option B): the note was two extra lines inside one half of an
-                // IntrinsicSize.Max row, so it set the height of BOTH tiles — and PSM-07 puts all
-                // that slack below the shorter tile, by design, to keep the headline numbers on
-                // one baseline. Measured: 241px of dead tail in Duration, 88dp of nothing, bought
-                // by a note that was never about Duration. Out here it drops to 144px, and both
-                // PSM-07's baseline and LX24's footnote order are untouched. The note explains
-                // the block rather than the tile, so full width under both is where it belonged.
-                //
-                // Not isNonTestingPhase: that answers "should I expect all-time PRs", which is a
-                // different question from "should volume be coming down".
-                if (
-                    activePeriodization?.blockType?.expectsLowerVolume == true &&
-                    (summary.volumeDeltaKg ?: 0.0) < 0.0
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                    ) {
-                        // H2-#2: decorative icon (no onClick, no contentDescription) -> 24dp
-                        // visual signifier, 8dp of air. Unchanged from the in-tile version.
-                        Icon(
-                            Icons.Default.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
                 // height(IntrinsicSize.Max) matches the row above: without it the fillMaxHeight()
                 // on both children resolves against an unbounded height inside the scrolling
                 // Column and does nothing at all. The two tiles looked level only because their
@@ -1982,6 +1948,31 @@ fun PostSessionFlashScreen(
                         },
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
+                }
+                // UX-04 / Post-session polish: info banner placed below the complete 2x2 grid.
+                if (
+                    activePeriodization?.blockType?.expectsLowerVolume == true &&
+                    (summary.volumeDeltaKg ?: 0.0) < 0.0
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        // H2-#2: decorative icon (no onClick, no contentDescription) -> 24dp
+                        // visual signifier, 8dp of air. Unchanged from the in-tile version.
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
                 Spacer(modifier = Modifier.height(24.dp))
@@ -2081,8 +2072,7 @@ fun PostSessionFlashScreen(
                         val selectionReason = when {
                             delta > 0.0 && isNonTestingPhase -> "NEW BLOCK PR"
                             delta > 0.0 -> "TOP GAIN"
-                            delta < 0.0 -> "LARGEST DROP"
-                            else -> "NO CHANGE"
+                            else -> "TOP LIFT"
                         }
 
                         val deltaText = formatSignedKg(delta)
@@ -2114,7 +2104,10 @@ fun PostSessionFlashScreen(
                             // summary.topLiftDelta here is what made this a nullable-receiver
                             // error, and it would also have re-derived a string that already
                             // exists.
-                            KgDeltaChip(text = deltaText, role = signalRoleForDelta(delta))
+                            KgDeltaChip(
+                                text = deltaText,
+                                role = if (delta > 0.0) SignalRole.SUCCESS else SignalRole.NEUTRAL
+                            )
                         }
 
                         // Sekundær sammenligning (all-time i non-testing, block i testing)

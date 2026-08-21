@@ -1,0 +1,133 @@
+﻿---
+name: IronLog
+description: High-precision strength training tracker with industrial ergonomics
+colors:
+  primary: "#2563EB"
+  primary-light: "#3B82F6"
+  primary-dark: "#1D4ED8"
+  graphite: "#374151"
+  graphite-light: "#4B5563"
+  graphite-dark: "#1F2937"
+  charcoal: "#111827"
+  slate-gray: "#6B7280"
+  signal-green: "#16A34A"
+  signal-orange: "#F97316"
+  signal-red: "#DC2626"
+  signal-amber: "#F59E0B"
+  signal-yellow: "#EAB308"
+  bg-dark: "#0F0F0F"
+  surface-dark: "#1A1A1A"
+  surface-variant-dark: "#262626"
+  bg-light: "#E9ECF0"
+  surface-light: "#FFFFFF"
+  surface-variant-light: "#F3F4F6"
+typography:
+  display:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "36sp"
+    fontWeight: 700
+    lineHeight: "44sp"
+  headline:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "20sp"
+    fontWeight: 600
+    lineHeight: "28sp"
+  title:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "16sp"
+    fontWeight: 500
+    lineHeight: "24sp"
+  body:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "14sp"
+    fontWeight: 400
+    lineHeight: "20sp"
+  data:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "15sp"
+    fontWeight: 700
+    fontFeature: "tnum"
+rounded:
+  xs: "2dp"
+  sm: "4dp"
+  md: "8dp"
+  lg: "12dp"
+  xl: "16dp"
+spacing:
+  xs: "4dp"
+  sm: "8dp"
+  md: "16dp"
+  lg: "24dp"
+  xl: "32dp"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.md}"
+    height: "48dp"
+  keypad-cell:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.sm}"
+    height: "56dp"
+  card-industrial:
+    backgroundColor: "{colors.surface-dark}"
+    rounded: "{rounded.md}"
+    padding: "{spacing.md}"
+---
+
+# Design System: IronLog
+
+## Overview
+**Creative North Star: "The Heavy Forge Precision Console"**
+
+IronLog er et kompromisløst industrielt præcisionsværktøj bygget til at blive betjent under maksimal fysisk anstrengelse. Designet afviser trendy bløde pastelfarver, flydende animationer der forsinker brugeren, og unødvendig pynt. Hvert element har en klar mekanisk funktion, krystalklar kontrast og øjeblikkelig taktil respons.
+
+**Nøglekarakteristika:**
+- **Høj Kontrast & Læsbarhed:** Sort/grafit baggrunde med knivskarpe hvide og stål-blå accenter, der kan aflæses i kraftigt sollys eller med sved i øjnene.
+- **Dual-Font System:** Inter til naturlig, venlig tekst og JetBrains Mono med `tnum` (tabulære tal) til samtlige vægte, reps, RPE og tidsmålinger.
+- **Taktil Ergonomi:** Minimum 48×48dp trykfelter på alle vitale handlinger og custom NumericKeypad for lynhurtig dataindtastning.
+
+## Colors
+Paletten er forankret i stål, grafit og kulfarver med strengt reserverede semantiske statusfarver (`signalPalette`).
+- **Primary / Brand:** `SteelBlue` (`#2563EB` / `#3B82F6` i dark mode) bruges til aktive tilstande, navigationsfokus og primære handlinger.
+- **Surface Ramp:** Tonal adskillelse fra `#0F0F0F` (baggrund) over `#1A1A1A` (overflade) til `#262626` (varianter/kort).
+- **Semantiske Signalfarver:** 
+  - `SignalGreen` (`#16A34A`): Fuldførte sæt, PRs, optimal readiness.
+  - `SignalAmber` / `SignalYellow` (`#F59E0B`): Moderate afvigelser, tæt på grænse.
+  - `SignalRed` (`#DC2626`): Fejl, afbrudte flows, regression warnings.
+  - `SignalOrange` (`#F97316`): Høj træthed/fatigue.
+
+## Typography
+Typografien følger projektets `K13`-standard.
+- **InterFontFamily:** Anvendes til alle overskrifter, korttitler, instruktioner og hjælpetekster.
+- **DataFontFamily (JetBrains Mono):** Anvendes konsekvent til alle numeriske dataværdier (vægt i kg, reps, RPE, procenter, stopurs-tid) med `fontFeatureSettings = "tnum"` for at sikre, at tal aldrig skifter bredde under indtastning.
+
+## Layout
+- **Skærmpadding:** Konsekvent `16.dp` horisontal padding på alle primære skærme (`ScreenPadding`).
+- **Sektionsafstande:** `24.dp` lodret luft mellem store industrielle sektionskort (`spacedBy(24.dp)`).
+- **Bund-frigang:** Minimum `32.dp` bund-padding over fodbjælker og floating knapper for at sikre fuld scrolle-adgang.
+
+## Elevation & Depth
+IronLog anvender flad, tonal lagdeling frem for tunge diffuse skygger.
+- **Dividers:** `DividerHairline` (`SlateGray.copy(alpha = 0.65f)`) tegnet med præcis 1dp tykkelse for synlig, men diskret adskillelse.
+- **Modale Ark:** `ModalBottomSheet` anvender tonal elevation (`8.dp` overfladeskygge) for at fremhæve inputskuffer over den dæmpede baggrund.
+
+## Shapes
+- **Knapper og Kort:** `RoundedCornerShape(8.dp)` eller `12.dp` for en robust, let afrundet industrifornemmelse.
+- **Status Chips & Badges:** `RoundedCornerShape(4.dp)` (`MetaBadges`).
+- **Touch Targets:** Alle primære taster og knapper overholder minimum `48.dp` i højde/bredde.
+
+## Components
+- **NumericKeypad:** Integreret bund-tastatur med store talfelter, auto-advance, direkte RPE-trin og decimalbeskyttelse.
+- **UnifiedSetRow:** 44dp vertikalt centreret række med præcis opdeling af SET, KG, REPS, RPE og checkbox.
+- **IndustrialSectionCard:** Rektangulært kort med semantisk heading-titel, `DividerHairline` og intern 16dp polstring.
+- **MetaBadges:** Kompakte statusmærkater (f.eks. "PR", "WARMUP", "DROP", "BODYWEIGHT").
+
+## Do's and Don'ts
+- **DO:** Brug altid `DataFontFamily` med `tnum` til tal og måleenheder.
+- **DO:** Brug `DividerHairline` med 1dp tykkelse mellem rækker.
+- **DO:** Brug non-breaking space `\u00A0` mellem tal og enheder (`100\u00A0kg`).
+- **DON'T:** Brug aldrig rå hex-farvelitraler (`Color(0xFF...)`) udenfor `ui/theme/Theme.kt` (håndhæves af `designRules`).
+- **DON'T:** Brug aldrig flydende font-størrelser eller afvigende skrifttyper udenfor `K13`-standarden.
+- **DON'T:** Smid aldrig brugerens igangværende indtastning væk ved Android Back-bevægelse.
