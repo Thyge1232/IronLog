@@ -169,7 +169,7 @@ fun CustomProgressionBottomSheet(
     if (showDiscardDialog) {
         IronLogConfirmDialog(
             title = "Discard changes?",
-            body = "Your edited progression is not saved yet.",
+            body = "Discard uncommitted custom progression settings?",
             confirmLabel = "DISCARD",
             onConfirm = { showDiscardDialog = false; onDismiss() },
             onDismiss = { showDiscardDialog = false },
@@ -363,8 +363,8 @@ fun CustomProgressionBottomSheet(
                                         strategy = strategy
                                     ).firstOrNull()
                                 } else null
-                                previewed?.let { "≈ ${formatWeight(it.weight)} kg" }
-                                    ?: "-${((1 - strategy.backoffPercentage) * 100).roundToInt()}% load"
+                                previewed?.let { "≈ ${formatWeight(it.weight)} kg (−${((1 - strategy.backoffPercentage) * 100).roundToInt()}%)" }
+                                    ?: "−${((1 - strategy.backoffPercentage) * 100).roundToInt()}% (${(strategy.backoffPercentage * 100).roundToInt()}% load)"
                             }
                             PreviewRow(
                                 label = "Backoffs",

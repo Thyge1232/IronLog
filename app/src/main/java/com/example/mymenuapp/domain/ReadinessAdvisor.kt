@@ -133,11 +133,11 @@ object ReadinessAdvisor {
                 if (isHighVolume) ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.TREND_FLAT,
                     "PLATEAU — hold or adjust",
-                    "1RM trend flat ($kg) despite $vol volume. Consider a deload."
+                    "1RM trend flat ($kg) despite $vol volume. Deload next session."
                 ) else ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.TREND_FLAT,
                     "PLATEAU — hold or adjust",
-                    "1RM trend flat ($kg) over ${weeks}w. Add volume or refine technique."
+                    "1RM trend flat ($kg) over ${weeks}w. Increase volume or review form."
                 )
             StagnationStatus.SLOWING -> when {
                 // Only volume dipped. "Check sleep / stress" would send the lifter after a
@@ -155,7 +155,7 @@ object ReadinessAdvisor {
                 else -> ReadinessVerdict(
                     ReadinessTone.WARN, ReadinessIcon.SPEED,
                     "SLOWING — check recovery",
-                    "1RM trend $kg over ${weeks}w ($vol volume) — progress slowing. Check sleep / stress."
+                    "1RM trend $kg over ${weeks}w ($vol volume). Review recovery metrics: sleep / stress."
                 )
             }
             StagnationStatus.REGRESSING -> when {

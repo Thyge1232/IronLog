@@ -375,12 +375,12 @@ fun WorkoutCalendarScreen(
         // This one had no dismissButton at all: a destructive Replace whose only way out was
         // tapping the scrim. The shared component always renders one.
         IronLogConfirmDialog(
-            title = "Workout already exists",
-            body = "There is already a workout on this date. Replacing it will delete all logged sets. Continue?",
+            title = "Replace workout?",
+            body = "Replacing will delete all logged sets for this day.",
             confirmLabel = "REPLACE",
             onConfirm = { viewModel.confirmOverwriteWorkout() },
             onDismiss = { viewModel.cancelOverwriteWorkout() },
-            dismissLabel = "KEEP EXISTING"
+            dismissLabel = "KEEP"
         )
     }
     if (uiMeta.showCopyOverwriteDialog) {
@@ -388,12 +388,12 @@ fun WorkoutCalendarScreen(
             DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
         ) ?: "this date"
         IronLogConfirmDialog(
-            title = "Workout already exists",
-            body = "There is already a workout on $copyLabel. Replacing it will delete all logged sets. Continue?",
+            title = "Replace workout?",
+            body = "Replacing will delete all logged sets on $copyLabel.",
             confirmLabel = "REPLACE",
             onConfirm = { viewModel.confirmCopyOverwrite() },
             onDismiss = { viewModel.cancelCopyOverwrite() },
-            dismissLabel = "KEEP EXISTING"
+            dismissLabel = "KEEP"
         )
     }
 
@@ -841,7 +841,7 @@ private fun JumpToDateDialog(
                         // shipped looking correct and been off by one for anyone west of London.
                         onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                     }
-                }) { Text("Choose") }
+                }) { Text("Jump") }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) { Text("Cancel") }

@@ -197,7 +197,7 @@ fun ExerciseLibraryScreen(
                         emphasizedBorder = true,
                         placeholder = {
                             Text(
-                                "Search exercises...",
+                                "Search exercise library",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
@@ -324,8 +324,8 @@ fun ExerciseLibraryScreen(
         ) {
             if (deleteConfirmId != null) {
                 IronLogConfirmDialog(
-                    title = "Delete Exercise?",
-                    body = "This exercise and all associated history will be removed.",
+                    title = "Delete exercise from library?",
+                    body = "Historical logs will be preserved.",
                     confirmLabel = "DELETE",
                     onConfirm = { viewModel.confirmDelete() },
                     onDismiss = { viewModel.cancelDelete() }

@@ -92,20 +92,19 @@ fun NoWorkoutContent(
     //
     // The today/past branch itself stays, because it drives a genuinely different primary action
     // and a different subtitle. Only the noun is unified.
-    val title = "No workout planned"
+    val title = "Rest Day"
     val formattedDate = date.format(formatter)
-    val subtitle = if (isToday) "Start a session or import a plan"
-    else if (!programName.isNullOrBlank()) "$programName · $formattedDate"
+    val subtitle = if (!programName.isNullOrBlank()) "$programName · $formattedDate"
     else formattedDate
 
     EmptyStateLayout(
         title = title,
         subtitle = subtitle,
-        primaryButtonText = if (isToday) "Start Next Workout" else "Plan Workout",
+        primaryButtonText = if (isToday) "Start Workout" else "Plan Workout",
         onPrimaryClick = onStart,
         secondaryButton1Text = "Copy from History",
         onSecondary1Click = onCopyFromHistory,
-        secondaryButton2Text = "Import from Templates",
+        secondaryButton2Text = "Import Template",
         onSecondary2Click = onImportFromProgram,
         secondaryButton3Text = if (!isToday) "Jump to Today" else null,
         secondaryButton3Icon = Icons.Default.Today,
@@ -253,7 +252,7 @@ fun TemplatePickerBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Import from Templates",
+                    text = "Import Template",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -268,7 +267,7 @@ fun TemplatePickerBottomSheet(
             }
             if (targetDate != null) {
                 Text(
-                    text = "Adds the selected day to ${targetDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}",
+                    text = targetDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)

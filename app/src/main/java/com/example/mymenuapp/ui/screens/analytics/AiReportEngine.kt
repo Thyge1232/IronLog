@@ -648,8 +648,8 @@ class AiReportEngine @Inject constructor(
 
         // INSTRUCTIONS FOR MACHINE-READABLE ADJUSTMENTS
         builder.appendLine("### INSTRUCTIONS FOR COACHING & PLAN ADJUSTMENTS")
-        builder.appendLine("Analyze the athlete's performance, fatigue, and progression.")
-        builder.appendLine("If you recommend concrete program adjustments (e.g. deloading a plateaued lift, adjusting sets/volume, or swapping an exercise), format them as a valid `ironlog-patch` JSON block at the very end of your response:")
+        builder.appendLine("- DIRECTIVE (ANTI-SLOP): Provide strictly objective, concise, data-driven analysis. Prohibit all motivational fluff, conversational filler, generic platitudes, cheerleading, and vague generalities. Every conclusion must be directly grounded in the recorded weights, sets, e1RM trends, RPE adherence, and recovery metrics above.")
+        builder.appendLine("- ACTIONABLE RECOMMENDATIONS: If you recommend concrete program adjustments (e.g. deloading a plateaued lift, adjusting sets/volume, or swapping an exercise), format them as a valid `ironlog-patch` JSON block at the very end of your response:")
         builder.appendLine("```json:ironlog-patch")
         builder.appendLine("""{
   "version": 1,

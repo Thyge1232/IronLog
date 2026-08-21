@@ -66,14 +66,14 @@ class ReadinessAdvisorTest {
     fun `a plateau on high volume suggests a deload, not more volume`() {
         val result = verdict(StagnationStatus.PLATEAU, isHighVolume = true, volumeChange = 15f)
 
-        assertTrue(result.detail.contains("Consider a deload"))
+        assertTrue(result.detail.contains("Deload next session"))
     }
 
     @Test
     fun `a plateau on low volume suggests adding volume instead`() {
         val result = verdict(StagnationStatus.PLATEAU, isHighVolume = false)
 
-        assertTrue(result.detail.contains("Add volume"))
+        assertTrue(result.detail.contains("Increase volume or review form"))
     }
 
     @Test
@@ -89,6 +89,7 @@ class ReadinessAdvisorTest {
         val result = verdict(StagnationStatus.SLOWING, inHighVolumeBlock = false)
 
         assertTrue(result.headline.contains("check recovery"))
+        assertTrue(result.detail.contains("Review recovery metrics"))
         assertTrue(result.detail.contains("sleep / stress"))
     }
 

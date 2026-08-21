@@ -1144,24 +1144,13 @@ fun ExerciseNotesSheet(
                                 .heightIn(min = 160.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            // #7 teaching empty state: two-tier hierarchy matching
-                            // EmptyStateLayout (title onSurface + helper onSurfaceVariant).
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "No previous notes yet",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Notes from earlier sessions of this exercise appear here, newest first.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            Text(
+                                text = "No previous notes",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
                         }
 
                         else -> LazyColumn(
@@ -1237,7 +1226,7 @@ fun ExerciseNotesSheet(
                                                 }
                                             ) {
                                                 Text(
-                                                    "COPY TO CURRENT",
+                                                    "Copy to note",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold
                                                 )
@@ -1728,11 +1717,9 @@ fun PostSessionFlashScreen(
             text = {
                 Text(
                     if (rollsOver && nextBlockName != null && currentBlockName != null) {
-                        "Completes $currentBlockName and begins $nextBlockName (Week 1 of the next block). " +
-                                "This week's logged workout is kept — only the program marker advances."
+                        "Completes $currentBlockName and begins $nextBlockName (Week 1)."
                     } else {
-                        "Moves your active program forward to Week $nextWeek. " +
-                                "This week's logged workout is kept — only the program marker advances."
+                        "Advances active program to Week $nextWeek."
                     }
                 )
             },
@@ -2336,7 +2323,7 @@ fun PostSessionFlashScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             // #2: helper sentence replaced by icon+text status chip (meaning via icon+text, not reading)
-                            ReportStatusChip(icon = Icons.AutoMirrored.Filled.ArrowForward, text = "Advances the program")
+                            ReportStatusChip(icon = Icons.AutoMirrored.Filled.ArrowForward, text = "Advances program")
                         } else {
                             // #1 (A2): not the last session of the week -> NO tappable advance. Read-only
                             // recognition chip (Surface, no onClick -> no ripple/clickable affordance).
@@ -2400,7 +2387,7 @@ fun PostSessionFlashScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Not part of a program — no week to advance.",
+                            "No program to advance.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2423,10 +2410,7 @@ fun PostSessionFlashScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            // NOT "read-only", which the draft proposed and which is false — a
-                            // finished session can still be edited, behind its own confirm
-                            // dialog. What a past date cannot do is move the program marker.
-                            "Past session — the program marker only moves for today.",
+                            "Program marker only advances for today.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2647,7 +2631,7 @@ fun PostWorkoutSurveyDialog(
     if (showCancelDialog) {
         IronLogConfirmDialog(
             title = "Discard survey?",
-            body = "Your answers will be lost and the workout will remain active.",
+            body = "Workout will remain active.",
             confirmLabel = "DISCARD",
             onConfirm = { showCancelDialog = false; onDismiss() },
             onDismiss = { showCancelDialog = false },
@@ -2704,24 +2688,8 @@ fun PostWorkoutSurveyDialog(
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
-            // #8: one-line value-signal so a tired, skeptical lifter knows WHY
-            // these three inputs exist instead of feeling it is bureaucracy.
-            // bodyMedium = Inter prose (K13); Column already verticalScrolls so
-            // the extra line never pushes SAVE/CANCEL off-screen.
             Text(
-                text = "Feeds recovery trends and RPE suggestions.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            // PSM-10 (owner's call): the sheet never said any of this could be skipped. The
-            // word "Optional" existed only as the bodyweight field's placeholder, and M3 shows
-            // a placeholder solely while the field has focus — so in the resting state, which
-            // is where the lifter decides whether to bother, it was not on the screen at all.
-            // Said once for the whole sheet rather than four times, and in the same vocabulary
-            // as the #1 comment above: a blank is a reading that was not taken.
-            Text(
-                text = "All optional — a blank scale is saved as no reading.",
+                text = "Optional recovery and exertion metrics.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -2751,8 +2719,8 @@ fun PostWorkoutSurveyDialog(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (incompleteSets == 1) "1 set still incomplete"
-                            else "$incompleteSets sets still incomplete",
+                            text = if (incompleteSets == 1) "1 incomplete set"
+                            else "$incompleteSets incomplete sets",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             // 6.46:1 light, 8.44:1 dark on this tint — the same pairing the
@@ -2773,7 +2741,7 @@ fun PostWorkoutSurveyDialog(
                 display = { it.toString() },
                 criticalCondition = { it <= 2 },
                 startLabel = "Poor",
-                endLabel = "Great"
+                endLabel = "Good"
             )
             SegmentedGridRow(
                 label = "Life Stress",
@@ -2797,7 +2765,7 @@ fun PostWorkoutSurveyDialog(
                 },
                 display = { formatRpe(it) },
                 criticalCondition = { it >= 9f },
-                startLabel = "Easy",
+                startLabel = "Light",
                 endLabel = "Maximal"
             )
             Spacer(Modifier.height(20.dp))
@@ -2809,7 +2777,7 @@ fun PostWorkoutSurveyDialog(
                     val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
                     if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) bodyweight = cleaned
                 },
-                label = { Text("Bodyweight today (kg)") },
+                label = { Text("Bodyweight (kg)") },
                 placeholder = { Text("Optional") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
