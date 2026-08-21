@@ -514,6 +514,9 @@ val MenuBorder: BorderStroke?
  * puts 1px verticals at both screen edges and a line under the navigation inset. Only the top edge
  * is wanted, and only that edge is drawn. 1dp, not 0.5dp — at 2.75 px/dp a half-dp line antialiases
  * to something weaker than any number computed from the token.
+ *
+ * The count above is the state `c5ddc28` found. Configure Volume is the FIFTH bar and was
+ * simply missed by that commit; it joined 2026-08-21 (MS-07), after the measurement.
  */
 @Composable
 fun Modifier.footerTopEdge(): Modifier {
