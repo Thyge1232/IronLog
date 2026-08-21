@@ -3,7 +3,7 @@
 Skrevet 2026-08-17. Worktree `agents/block-to-body`, cuttet fra `ux/fase-1` @ `87c028b`.
 Baseline: **771** tests.
 
-**Husreglerne gælder:** [`docs/handoff-husregler.md`](../../handoff-husregler.md). Læs dem først.
+**Husreglerne gælder:** [`AGENTS.md`](../../../AGENTS.md) → "Rundens gang". Læs dem først.
 De gentages ikke her — inklusive at `verifyDesign` nu er grøn og rækkefølge-uafhængig, hvilket
 denne runde er den første der skal bruge.
 

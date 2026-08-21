@@ -3,7 +3,7 @@
 Skrevet 2026-08-17. Worktree `agents/golden-order`, cuttet fra `ux/fase-1` @ `aca5051`.
 Baseline: **771** tests.
 
-**Husreglerne gælder:** [`docs/handoff-husregler.md`](../../handoff-husregler.md). Læs dem først —
+**Husreglerne gælder:** [`AGENTS.md`](../../../AGENTS.md) → "Rundens gang". Læs dem først —
 telefonforbuddet, byggeloopet, `printTestCount`, og reglen om at bevise før du sletter. De
 gentages ikke her.
 

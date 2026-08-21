@@ -3,7 +3,7 @@
 Skrevet 2026-08-17. Worktree `agents/builder-target`, cuttet fra `ux/fase-1` @ `87c028b`.
 Baseline: **771** tests.
 
-**Husreglerne gælder:** [`docs/handoff-husregler.md`](../../handoff-husregler.md). Læs dem først.
+**Husreglerne gælder:** [`AGENTS.md`](../../../AGENTS.md) → "Rundens gang". Læs dem først.
 
 ---
 

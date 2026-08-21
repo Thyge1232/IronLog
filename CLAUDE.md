@@ -1,7 +1,48 @@
-# CLAUDE.md
+<!-- ============================================================================
+     GENERERET FIL — REDIGÉR IKKE HER.
 
-Guidance for Claude Code when working in this repository — IronLog, an Android
-strength-training logging app (Kotlin, Jetpack Compose, Material 3, Room, Hilt).
+     Kilden er AGENTS.md i repo-roden. Ret der, og kør derefter:
+         bash tools/sync-agent-rules.sh
+
+     Denne fil er en byte-identisk kopi af AGENTS.md (bortset fra denne header),
+     fordi CLAUDE.md er det filnavn dette værktøj auto-læser. En rettelse skrevet
+     direkte her overlever ikke næste synkronisering, og `--check` vil fange den
+     som drift i verifyDesign.
+     ============================================================================ -->
+
+# AGENTS.md — IronLog
+
+**Denne fil er projektets eneste kilde til regler (SSOT).** `CLAUDE.md` og `GEMINI.md` er
+**genererede, byte-identiske kopier** af den. Ret her, og kør derefter:
+
+```bash
+bash tools/sync-agent-rules.sh          # regenererer kopierne
+bash tools/sync-agent-rules.sh --check  # fejler ved drift (hængt på verifyDesign)
+```
+
+Hvorfor kopier og ikke pointere: hvert værktøj auto-læser sit eget filnavn — Claude Code tager
+`CLAUDE.md`, Gemini/Antigravity `GEMINI.md`, Codex/Cursor m.fl. `AGENTS.md`. Der findes ingen én
+fil, alle tre indlæser af sig selv. En pointer er et *håb* om at værktøjet følger linket, og
+netop dét kostede 2026-08-19: `verifyDesign` stod betinget i to filer og manglede i `CLAUDE.md`,
+så en agent der kun læste `CLAUDE.md`, kørte den aldrig. Reglen fandtes — den blev bare ikke læst.
+
+---
+
+## Hvor tingene bor
+
+Fire slags dokumenter, og de må ikke blandes. Det var blandingen, der gjorde reglerne uenige.
+
+| Slags | Hvor | Egenskab |
+| --- | --- | --- |
+| **Regler** | **denne fil** | Tidløse. Én kilde. Ingen rangorden nødvendig, fordi der ikke er dubletter at rangordne |
+| **Status** | `docs/START-HER.md` | Forgængelig med vilje — grene, hvad der er åbent, hvad der kører |
+| **Hovedbøger** | `docs/baseline.md`, `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | Append-only. Skrives af den runde der rører dem |
+| **Kort** | `docs/arkitektur/PROJEKTKORT.md`, `DATAFLOW-OG-RISICI.md` | Opslag. Koden vinder ved uenighed |
+
+Rolleinstruktioner ligger i `.claude/skills/<navn>/SKILL.md` og indlæses pr. rolle.
+
+**Læserækkefølge fra koldstart:** denne fil → `docs/START-HER.md` (hvor står vi nu) →
+`docs/arkitektur/PROJEKTKORT.md` (hvor ligger koden) → din skill.
 
 ## Commands
 
@@ -23,16 +64,351 @@ favour of the strictest reading: that day it caught three goldens the other two 
 green. Skipping it is allowed only when the round demonstrably touches no UI, and then the reason
 goes in the report. Both other files now point here rather than answering it themselves.
 
-## Multi-Agent Swarm Workflow
+## Agent-modellen: parallelitet, autonomi, self-correction
 
-All automated agent interactions must follow the workflow defined in [docs/workflows/agent_workflow.md](docs/workflows/agent_workflow.md):
-0. **MANDATORY EXPLICIT USER APPROVAL:** Never begin implementation of any new task, feature or refactoring without explicit, verbal approval from the user ("Go" / "Proceed").
-1. **PARALLEL SUBAGENT CONCURRENCY (MAXIMUM EFFICIENCY):** Always prioritize executing work concurrently in parallel. Whenever multiple tasks, domains, screens, audits, or QA evaluations can run simultaneously, spawn them together via `invoke_subagent` to maximize speed and efficiency.
-2. **AUTOMATIC PIPELINED CHAINING & SELF-HEALING FIX LOOP:** Once a feature plan is approved by the user, the entire execution pipeline (Coder ➔ UX-QA ➔ Roborazzi Doc ➔ Deploy) flows automatically and continuously per stream. As soon as a coder agent finishes, the orchestrator triggers the QA agent. If QA reports any `FAILED` issues, the orchestrator immediately and automatically respawns the coder agent with `FIX [id]` tasks until QA is 100% green.
-3. **Parent Orchestrator:** Spars with the user, designs plans, coordinates execution, writes no heavy code in parent thread.
-4. **Subagent Delegation:** Code implementation (`ui-builder`), review (`ux-review` + `ui-measure`), QA (`ux-qa`), Roborazzi screenshots (`roborazzi-doc`), and builds (`build-runner`) are always delegated to specialized subagents.
-5. **Language Invariant:** All UI strings, labels, and error messages MUST be 100% English.
-6. **Visual Evidence:** All UI changes must be documented with Roborazzi screenshot goldens.
+Det er den her, arbejdet er skruet sammen om. Læs forskellen mellem **det der virker i dag** og
+**måltilstanden** — de har været blandet sammen i to filer, og en beskrevet agent der ikke findes,
+er værre end ingen beskrivelse, fordi den næste antager at den kan kaldes.
+
+### Orkestrator og agenter
+
+```
+BRUGER          vision, scoping, godkendelse. Siger "Go".
+   │
+ORKESTRATOR     sparrer, planlægger, skriver acceptkriterier, koordinerer.
+   │            Skriver IKKE tung kode i hovedtråden. Ejer repo/ og merger.
+   │
+AGENTER         ét worktree hver, egen gren, eget index.
+   ux-review  ─→  ui-builder  ─→  ux-qa  ─→  FIX [id] ─┐
+        ▲                                              │
+        └──────────────────────────────────────────────┘
+                    loop indtil grøn, maks. 3 runder
+```
+
+**Parallelitet er default, ikke en optimering.** Kan to skærme, to domænemoduler eller to
+QA-kontroller køre samtidigt, så affyres de samtidigt — hver i sit worktree. Det er hele grunden
+til at worktree-opsætningen findes: ét arbejdstræ har **ét index og én gren**, og 2026-08-13 gik
+det galt to gange på én time i hver sin retning — en agents `git commit` tog en andens filer med,
+og et `git push` publicerede en andens commits. Begge agenter fulgte reglerne korrekt. Reglerne var
+ikke nok, fordi problemet ikke var disciplin men delt tilstand.
+
+**Autonomi har én stopklods og kun én:** ingen implementation startes uden brugerens eksplicitte
+"Go". Efter "Go" flyder kæden uden at spørge om lov ved hvert trin.
+
+**Self-correction:** når `ux-qa` melder `FAILED` på et ID, genstartes byggeren med `FIX [id]`, og
+QA kører igen. Loopet gentages til grønt eller til tredje runde, hvor det stopper og rapporterer
+frem for at blive ved.
+
+### Måltilstand — hvad der mangler, ved navn
+
+`docs/workflows/agent_workflow.md` beskrev seks subagenter og en fuldautomatisk kæde
+`coder ➔ QA ➔ auto-fix ➔ roborazzi ➔ deploy` via `invoke_subagent`. **Fire af dem findes ikke.**
+`.claude/skills/` indeholder `run-ironlog`, `training-product-review`, `ui-builder`, `ui-measure`,
+`ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
+`invoke_subagent` er ikke et værktøj her.
+
+Det er skrevet ned som mål, ikke som beskrivelse, så det kan **bygges** frem for at blive læst som
+om det allerede kører. Kæden orkestreres i dag manuelt af orkestratoren; automatikken er den brik
+der mangler.
+
+## Rundens gang
+
+Sammenskrevet 2026-08-21 fra `docs/handoff-husregler.md`, `docs/agent-preamble.md` og
+`docs/arbejdsgang.md`, som er slettet. Hvert emne stod i to eller tre af dem; den rigeste
+formulering er beholdt ordret, inklusive alle daterede belæg. Se § "Gamle afsnitsnumre" nederst,
+hvis en historisk log citerer et nummer herfra.
+
+---
+
+### Bliv i dit træ
+
+Din opgave navngiver ét worktree. Arbejd kun der. `git worktree list` viser de øvrige — de er
+andres, også dem der ser forladte ud. **Slet aldrig et træ du ikke selv oprettede.**
+
+Du må *læse* i et andet træ, hvis noget kun findes der. Skriv det i rapporten når du gør.
+
+### Telefonen
+
+**Kør ALDRIG `connectedAndroidTest` eller `connectedDebugAndroidTest`.**
+
+AGP installerer app-APK'en og instrumenterings-APK'en, kører testene, og **fjerner begge igen**.
+Intet advarer dig. 2026-08-12 blev `MigrationTest` — de tests der findes for at beskytte
+historikken — kørt for at verificere `MIGRATION_36_37`, og kørslen slettede den database, de
+skulle vogte: 7.799 sæt og 463 sessioner tilbage til 2024-07-30. Det var kun muligt at redde,
+fordi ejeren havde taget en manuel backup ni minutter forinden.
+
+Bemærk hvordan det begyndte: første forsøg **fejlede** med `INSTALL_FAILED_USER_RESTRICTED`, fordi
+MIUI blokerede instrumenterings-APK'en. Den fejl blev behandlet som en forhindring at komme uden
+om. **Fejler noget på enheden, er det beskyttelse — ikke en forhindring.**
+
+Skal en migration verificeres: gør det fra Python mod en rigtig SQLite-fil, eller på en anden
+enhed. Se CLAUDE.md regel 3b.
+
+**Resten af adb er derimod fri** — `screencap`, `uiautomator dump`, `installDebug`, start af appen,
+`input tap`. `installDebug` er sikker: samme signering, en opdatering frem for en geninstallation,
+og appens data overlever. Spørg ikke om lov; gør det og rapportér.
+
+---
+
+### Rækkevidde: `fil:linje` beviser at kode findes, ikke at nogen når den
+
+Påstår du at noget **virker**, så navngiv hvem der **sætter** betingelsen — ikke kun hvor den læses.
+Påstår du at noget er **dødt**, så er søgningen beviset: skriv søgningen, ikke konklusionen.
+
+> PR-12 blev bygget, dækket af seks grønne tests, merget og pushet. Linjen kunne aldrig vises:
+> gaten hang på en nøgle **ingen skriver**. Det kostede runden SWP-01 at rydde op.
+
+### Byg og test — alle tre porte, hver gang
+
+```
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+./gradlew verifyDesign
+```
+
+**Porten ejes af `CLAUDE.md`** (afsnittet "Commands"). Den siger alle tre efter enhver ændring i
+produktionskode, hvorfor `testDebugUnitTest` alene ikke er nok, og at et oversprunget
+`verifyDesign` kræver en runde der demonstrerbart ikke rører UI — med grunden i rapporten. At to
+`./gradlew` ikke må køre samtidig er samme fils regel 9. Slå det op der frem for her.
+
+Denne fil bar indtil 2026-08-19 sit eget svar: overskriften hed "begge, hver gang", og
+`verifyDesign` stod under "rører runden UI". Den var dermed den mildeste af tre uenige filer —
+mens både `CLAUDE.md` og `docs/arbejdsgang.md` beskrev den som den strengeste. Den peger nu opad
+frem for at svare selv; rangordenen står i `docs/arbejdsgang.md` afsnit 0.
+
+Det denne fil ejer, er målingen af hvorfor den tredje port ikke kan udledes af de to første:
+
+**`testDebugUnitTest` kører screenshot-testene, men sammenligner INTET.** Uden en Roborazzi-task i
+graffen er `captureRoboImage` en no-op, så testene består uanset hvad pixlerne siger. Efterprøvet,
+ikke antaget: `DividerHairline` blev flyttet 0,65 → 0,40, og `testDebugUnitTest` svarede BUILD
+SUCCESSFUL, mens `verifyRoborazziDebug` fejlede begge token-ark.
+
+`verifyDesign` = `designRules` + `verifyRoborazziDebug`.
+
+**Den kendte rækkefølgefejl er rettet 2026-08-17 (GO-01), og `verifyDesign` er grøn.**
+`relative strength card light` / `... with a single session` fejlede, fordi Vico leverer sin model
+over `Dispatchers.Default` — en rigtig tråd, som hverken `waitForIdle` eller Roborazzi kan vente
+på — så capture'en kunne vinde kapløbet og fotografere kortet uden diagram. Screenshot-testen
+renderer nu under `LocalInspectionMode`, hvor Vico leverer synkront. Forløbet står i
+`docs/analytics/implementation_log.md` [2026-08-17].
+
+**Fejler `verifyDesign` nu, er det dit.** Rør ikke goldens for at få den grøn — en fornyet golden
+cementerer bare fejlen. Spørgsmålet om den skulle være en hård port i `CLAUDE.md`s loop er
+afgjort 2026-08-19: det er den.
+
+---
+
+### Testtallet
+
+```
+./gradlew printTestCount
+```
+
+Parser JUnit-XML'en i `app/build/test-results/testDebugUnitTest/`. **Skriv ikke din egen parser**,
+og læs ikke tallet af Gradles konsoloutput — det rapporterer per-modul-totaler, der ikke overlever
+en up-to-date-kørsel.
+
+Tasken har med vilje ingen `dependsOn`, så resultaterne kan være forældede. Den skriver derfor
+hvor gamle de er. Står der andet end `just now` eller få minutter, så kør testene igen før du
+citerer tallet.
+
+**Se også på `suites`.** En `--tests`-filtreret kørsel efterlader friske resultater for nogle få
+klasser, så tasken svarer `tests=3 … suites=1` og kalder det `just now`. Projektet har 50+ suites;
+et tal langt under betyder at sidste kørsel var filtreret — ikke at tests er forsvundet.
+
+Ændrer runden antallet, skal `docs/baseline.md` opdateres i **samme commit** — med en linje der
+siger hvad der kom til, ikke bare tallet. Filens egen indledning forklarer hvorfor: tallet blev
+engang givet videre mundtligt som 262, 282, 292 og 302, alle forkerte på det tidspunkt de blev
+brugt.
+
+---
+
+### Bevis før du sletter
+
+Enhver sletning skal have en søgning bag sig, og **søgningen skal citeres i loggen** — ikke dens
+konklusion. "Ingen læsere" er en påstand; `grep -rn "feltnavn" app/src/ --include=*.kt` med fire
+hits, alle fire i erklæringsfilen selv, er et bevis.
+
+Det gælder også den anden vej. **Bygger du noget der skal vises, så find kaldsvejen fra skærmen og
+ned, og skriv den i loggen.** Grønne tests beviser at en funktion regner rigtigt, ikke at nogen
+kalder den — se `SWP-01` for hvad det koster.
+
+---
+
+### Runden bliver ikke bredere
+
+Du finder ting undervejs. **Skriv dem i `implementation_log.md` som kandidatfund. Byg dem ikke.**
+
+Et fund der bliver bygget uden om en beslutning, er et fund ejeren aldrig fik lov at prioritere.
+
+---
+
+### Ingen ny definition af noget der har én
+
+Før du skriver en formateringsfunktion, en tærskel eller en omregning: søg efter den. Er den der,
+så genbrug den — gør den om nødvendigt `internal` frem for at kopiere den.
+
+To definitioner af samme regel, én fil fra hinanden, er CLAUDE.md regel 14's fejlform, og den har
+kostet denne kodebase mindst tre gange.
+
+---
+
+### Skillen læses fra disk
+
+Skills er scoped til `repo/`, så et `Skill`-kald fra dit eget træ kan fejle med `Unknown skill`.
+Læs `.claude/skills/<navn>/SKILL.md` fra dit træ og følg den derfra — **og skriv i rapporten at du
+gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
+
+**Skriv altid hvilken skill du valgte, og hvilke du gik forbi.**
+
+### Hvilken skill til hvad
+
+| Opgaven er… | Skill | Ufravigeligt |
+| --- | --- | --- |
+| **Review af en skærm — UI, UX eller ordlyd** | **`ux-review`** | **Altid. Aldrig frihånds.** |
+| Implementere en navngiven handoff | `ui-builder` | Én handoff, ikke alle du finder |
+| QA på en implementeret runde | `ux-qa` | Kører EFTER builderen, skriver aldrig kode |
+| En påstand om kontrast, px, afstand, størrelse | `ui-measure` | Mål frem for at skønne |
+| Se appen køre, hente et screenshot | `run-ironlog` | Ikke til at afgøre en UI-påstand |
+| Hele appen som ét system | `training-product-review` | Skriver aldrig kode |
+
+**Bliver du bedt om at "reviewe", "kigge efter", "vurdere" eller "kritisere" en skærm, så er det
+`ux-review`. Læs den fra disk og følg dens procedure — også når opgaven lyder lille.**
+
+Grunden er målt: et review skrevet frihånds ud fra screenshots gav på post-session-skærmen ~13
+fund, hvoraf **3 overlevede kontakten med koden.** Skillen findes for at forhindre netop de ti.
+Den tvinger dig til at læse skærmens composable **før** du henter evidens — for tomme tilstande,
+fejltilstande og tærskelgrene findes ikke på skærmen foran dig, og *ingen mængde screenshots
+finder en gren du ikke vidste eksisterede.* Den kræver desuden kontrast målt på tokens frem for på
+et billede, begge temaer hver gang, og at ordlyd og skærmens helhed vurderes — ikke kun de enkelte
+komponenter.
+
+**"Review" betyder her UI **og** UX i én leverance.** Spørg aldrig om du "også" skal tage den
+anden halvdel.
+
+### Efterprøv præmissen, du fik udleveret
+
+En opgaveseddel er ikke evidens. 2026-08-17 listede en seddel seks åbne poster og to ubesvarede
+spørgsmål; **fire af dem var afgjort på disk i forvejen.** Et tal du får udleveret, verificeres mod
+kilden.
+
+Findes der en beslutning imod det du er ved at gøre, så skriv den frem sammen med hvad der har
+ændret sig siden — eller lad være.
+
+### Log valgene — og fravalgene
+
+`docs/<område>/owner_decisions.md` og `docs/<område>/implementation_log.md`.
+
+**Fravalgene er den halvdel der glemmes, og den der er værd mest.** At noget blev valgt, kan
+læses af koden; at tre alternativer blev overvejet og hvorfor de faldt, kan kun læses her. Uden
+det genforeslår næste runde det ejeren allerede har sagt nej til.
+
+Træffer du selv en beslutning, der ændrer hvad appen **siger** til brugeren, så markér den
+`[AUTO-BESLUTTET - Kræver ejer-review]` og skriv begrundelsen. Du skal træffe den — men den skal
+kunne rulles tilbage billigt.
+
+---
+
+### Luk hovedbogen i SAMME commit som rettelsen
+
+Retter du noget der står som åbent — et QA-ID, en `[AUTO-BESLUTTET]`, et fund i en
+produktrapport — så **flip dets statuslinje i samme commit.** Ikke i en oprydning bagefter.
+
+Det er den samme regel som `docs/baseline.md`s "samme commit", og den findes af samme grund:
+den virker kun hvis den ikke kan glemmes.
+
+**Hvorfor den er nødvendig, målt 2026-08-19.** Fem gange på én dag påstod et dokument noget
+åbent som koden for længst havde lukket: `PR-10` (rettet i `a1d1423`), `PR-04`s placering
+(omgjort af `#BTB-01`), analytics `Q1` og `Q2`, tre af fire forskelle på
+`modelsheet-program-builder`, og BEGGE forskelle på `modelsheet-loggings` (`94cd081`).
+
+Formen er den samme hver gang: **statuslinjen skrives af den runde der FINDER problemet, aldrig
+af den der LØSER det.** Rettelsen lander i koden, commit-beskeden beskriver den, og opgørelsen
+beholder sin gamle dom. Den næste læser tager opgørelsen, fordi den er billigere at læse end
+koden.
+
+Prisen er ikke teoretisk: to agenter brugte samme dag tilsammen ~25 minutter og ~283k tokens på
+runder hvor arbejdet var gjort i forvejen. Begge leverede alligevel noget — men det var
+noget opgørelsen IKKE nævnte.
+
+**Er du orkestrator, gælder to ting mere:**
+
+- **En prompt må kun påstå det du har efterprøvet.** Samme dag fik en agent udleveret testtallet
+  `678`; det var tre runder gammelt, og det rigtige tal stod i `docs/baseline.md` — 874. Et tal
+  hentes fra den fil der EJER det, aldrig fra en rapport der citerer det.
+- **Påstå ikke at en anden agent arbejder på noget, uden `git worktree list` som belæg.** En agent
+  fik samme dag at vide at en rettelse var "i gang"; den var merget seks dage før, og agenten
+  fangede det selv.
+
+**`bash tools/open-items.sh`** lister kandidaterne på tværs af alle skærme i én kommando. Et hit
+er en kandidat, ikke et faktum — efterprøv i kilden.
+
+**Arkitekturkortet er også en hovedbog.** `docs/arkitektur/PROJEKTKORT.md` og
+`DATAFLOW-OG-RISICI.md` forældes præcis som en statuslinje — og med samme fejlform: den næste
+læser tager kortet, fordi det er billigere at læse end koden.
+
+Ret kortet **i samme commit** når din runde lander en af disse:
+
+| Ændring | Hvad i kortet der skal med |
+| --- | --- |
+| Ny eller fjernet `@HiltViewModel` | §0-tællingen + feature-tabellen i §2 |
+| Ny `@Provides` / `@Binds` / ændret konstruktør | §3 DI-tabellen og afhængighedskæden |
+| Room-version, ny entitet, ny migration | §0 + §4, og `docs/baseline.md`s skemaafsnit |
+| Nyt repository, eller ny forbruger af et eksisterende | §4-tabellen |
+| En fil krydser ~1.000 linjer | hotspot-tabellen i `DATAFLOW-OG-RISICI.md` §2 |
+| Et af de dokumenterede fund bliver rettet | flyt posten i §3, eller stryg den |
+
+**Ikke** ved almindelige UI-ændringer. Kortet er et navigationssystem, ikke en changelog.
+
+Tallene i §0 skal **måles, ikke huskes** — kortet skriver selv kommandoen ved siden af hvert tal,
+og §Vedligeholdelse samler dem. Et tal du udleder i hovedet, arver sin fejl tavst.
+
+---
+
+### Commit ikke
+
+Efterlad ændringerne i arbejdstræet, medmindre du udtrykkeligt bliver bedt om andet.
+
+---
+
+### Statuslinjens vokabular
+
+En statuslinje skal kunne læses af `tools/open-items.sh` og af den næste agent uden at gætte.
+I dag findes ti forskellige `[LUKKET …]`-varianter og to stavemåder af `[AUTO-BESLUTTET]`.
+
+**Klammen skal begynde med ét af tre ord:**
+
+| Form | Betyder |
+| --- | --- |
+| `[ÅBEN]` | Ingen har afgjort den. En agent kan tage den |
+| `[AUTO-BESLUTTET — kræver ejer-review]` | Builderen valgte konservativt. Ejeren skal se den |
+| `[LUKKET <dato> — <hvorfor>]` | Afgjort. Begrundelsen er fri tekst og bør være der |
+
+Friteksten efter tankestregen er velkommen — den er ofte det mest brugbare i posten. Det er kun
+**det første ord i klammen** der skal være ét af de tre, så en søgning kan skelne en åben post
+fra en lukket uden at læse sætningen.
+
+Gamle poster skrives ikke om med tilbagevirkende kraft; reglen gælder fra 2026-08-19 og fremad.
+### Rapportér ærligt
+
+Hvad du ikke nåede, hvad du sprang over, hvad du er usikker på. En rapport der kun indeholder det
+der lykkedes, kan ikke bruges til at beslutte noget.
+### Værktøj frem for hukommelse
+
+To ting blev gjort i hånden én gang for mange og har nu hvert sit script. Samme princip som
+`printTestCount`: kommandoen ejer metoden, så den ikke udledes forfra med nye fejl.
+
+| Kommando | Svarer på | Findes fordi |
+| --- | --- | --- |
+| `bash tools/open-items.sh` | Hvad er åbent, på tværs af ALLE skærme | "Hvad er der tilbage?" blev besvaret ud fra én mappe, mens `docs/settings/` havde to åbne poster |
+| `bash tools/new-worktree.sh <slug>` | Opret et agenttræ korrekt | `git worktree add /c/IronLog/x` lægger mappen i `C:\c\IronLog\x` — git oversætter ikke MSYS-stier i sine egne argumenter. Og `local.properties` skal kopieres ind |
+| `docs/arkitektur/PROJEKTKORT.md` | Hvor ligger feature X, og hvad hænger den sammen med | "Find LOG-skærmens ViewModel" kostede et sweep over 161 kildefiler. Kortet svarer med sti, afhængigheder og testklasser. Det er **ikke** en regelfil — det er et opslagsværk, og koden vinder ved uenighed |
+
+`open-items.sh` printer **kandidater, ikke fakta.** Den kan ikke skelne en gyldig statuslinje fra
+en forældet — det er præcis dét regel 6 findes for at forhindre i at opstå.
+
+---
+
 
 ## Architecture (brief)
 
@@ -225,36 +601,11 @@ they disagree with the code, the code wins — fix the map in the same commit.
     `FormGapCalculator` take `today` as a parameter so this edge can be asserted in a
     test instead of being inferred from a screenshot.
 
-## Current test coverage
+## Flere regler (26-30)
 
-The **count** lives in `docs/baseline.md`, not here — that file exists precisely so the
-number is looked up rather than remembered, and keeping it in two places defeats it. It
-was carried in this heading for a while and went stale in `docs/baseline.md` as a direct
-result. Update `docs/baseline.md` in the same commit that changes the number.
-
-- **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
-  app). Includes `TimerManager`, and the three analytics chart engines
-  (`OneRmTrendCalculator`, `FormGapCalculator`, `ReadinessTrendCalculator`) extracted
-  from `AnalyticsViewModel` — EMA warm-up seeding, the light-day RPE filter, trailing
-  RPE compliance, the sleep-orientation flip, and the yearly month-index aggregation
-  are all pinned there.
-- **Repositories** — `LoggingRepository` (incl. `copyFullWorkout`'s branching),
-  `AnalyticsRepository` (stagnation classification, `getActualPR` fallback chain),
-  `BackupRepository` (stream failures, foreign-key restoration on a failed restore),
-  `ProgramRepository` (replace-vs-append on save), `UserPreferencesRepository`.
-- **ViewModels** — `EditExerciseViewModel`, `ExerciseLibraryViewModel`,
-  `ProgramBuilderViewModel`, and `WorkoutSessionViewModel` (numpad/active-input path,
-  exercise picker, undo safety net, plus page loading / set logging / finish-workout via
-  `FakeWorkoutPageLoader` — see rule 27).
-- **The log screen's page pipeline** — `WorkoutPageBuilders` (the four pure functions),
-  `PageSupportCaches` (incl. the per-workout PR key and the client-id swap),
-  `DefaultWorkoutPageLoader` (both phases, against mocked repositories), and
-  `WorkoutSessionPageTest` against a fake `WorkoutPageLoader`.
-- **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
-  pure DAO delegation with no logic; tests would only assert that MockK works.
-- **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`; the
-  substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
-  `FormGapCalculator`, all covered there).
+Nummereret videre fra "Working practices". De laa tidligere under overskriften "Current test
+coverage", som var en hovedbog — det var placeringen der var forkert, ikke numrene. `.claude/skills/`
+citerer dem paa nummer, saa de er urort.
 
 26. **No unnecessary prose — in the app's copy, in the code, and in what you write back.**
 
@@ -586,7 +937,7 @@ Each of these cost real rework in the 2026-08-07 analytics session (see
 
     Commit by hand here, with explicit paths.
 
-26. **Before you plan a round, look for a skill and read what has already been decided.**
+31. **Before you plan a round, look for a skill and read what has already been decided.**
     Two lookups, both cheap, both skipped on the same day:
 
     - `ls .claude/skills/` — and write down which one you chose **and which you passed
@@ -809,3 +1160,42 @@ running session — which has already happened once.
   a second copy — a spec that exists twice is a spec that disagrees with itself.
 
 Both are in git history.
+---
+
+## Gamle afsnitsnumre — hvor de landede
+
+Historiske `implementation_log.md`, `owner_decisions.md`, `qa-report.md` og handoffs citerer de
+tre slettede filer på afsnitsnummer. **De optegnelser omskrives ikke** — de er append-only og
+beskriver hvad der gjaldt dengang. Brug denne tabel til at slå citatet op.
+
+| Gammel henvisning | Nu i denne fil |
+| --- | --- |
+| `agent-preamble` §1 | Rundens gang → Bliv i dit træ |
+| `agent-preamble` §2, `husregler` §1 | Rundens gang → Telefonen |
+| `agent-preamble` §3, `husregler` §8 | Rundens gang → Commit ikke |
+| `agent-preamble` §4 | Rundens gang → Rækkevidde |
+| `agent-preamble` §5, `husregler` §2 | Rundens gang → Byg og test — alle tre porte |
+| `agent-preamble` §6, `husregler` §3 | Rundens gang → Testtallet |
+| `agent-preamble` §7, `husregler` §5 | Rundens gang → Runden bliver ikke bredere |
+| `agent-preamble` §8, `husregler` §0 | Rundens gang → Skillen læses fra disk |
+| `agent-preamble` §9 | Rundens gang → Efterprøv præmissen |
+| `agent-preamble` §9b, `arbejdsgang` §6 | Rundens gang → Luk hovedbogen i SAMME commit |
+| `agent-preamble` §10 | Rundens gang → Rapportér ærligt |
+| `husregler` §4 | Rundens gang → Bevis før du sletter |
+| `husregler` §6 | Rundens gang → Ingen ny definition |
+| `husregler` §7 | Rundens gang → Log valgene |
+| `husregler` §9 | Rundens gang → Statuslinjens vokabular |
+| `arbejdsgang` §0 (rangorden) | **Bortfaldet.** Der er én regelfil, så der er intet at rangordne |
+| `arbejdsgang` §1, §2, §5 | Agent-modellen |
+| `arbejdsgang` §4, §8 | Rundens gang → Skillen læses fra disk |
+| `arbejdsgang` §7 | Rundens gang → Værktøj frem for hukommelse |
+| `workflows/agent_workflow.md` | Agent-modellen (måltilstanden, med de manglende agenter navngivet) |
+| `CLAUDE.md` "Current test coverage" | `docs/baseline.md` — den var en hovedbog, ikke en regel |
+
+De nummererede regler **1–30 har beholdt deres numre**, fordi `.claude/skills/` citerer dem
+(regel 3, 3b, 15, 19c, 20, 21, 22, 23). Renummerér dem ikke.
+
+**Rettet dublet 2026-08-21:** `CLAUDE.md` havde **to** regler nummereret 26 — "No unnecessary
+prose" og "Before you plan a round, look for a skill". Alle 15 eksterne citater af "regel 26" i
+`docs/` mener den foerste, saa den beholdt nummeret; den anden er nu **regel 31**. Dubletten var
+i CLAUDE.md foer sammenskrivningen og er praecis den fejlform spredningen avler.

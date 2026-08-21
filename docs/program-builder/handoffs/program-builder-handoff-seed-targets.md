@@ -3,7 +3,7 @@
 
 Skrevet 2026-08-17. Worktree `agents/seed-targets`, cuttet fra `ux/fase-1` @ `44d720e`.
 
-**Husreglerne gælder:** [`docs/handoff-husregler.md`](../../handoff-husregler.md). Læs dem først.
+**Husreglerne gælder:** [`AGENTS.md`](../../../AGENTS.md) → "Rundens gang". Læs dem først.
 
 **Denne handoff er skrevet af byggeren, ikke af `ux-review`.** Der findes ingen reviewer-handoff for
 denne opgave, fordi opgaven ikke er et skærmfund — den er en datalags-beslutning ejeren traf

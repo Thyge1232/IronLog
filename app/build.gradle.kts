@@ -178,7 +178,7 @@ dependencies {
 tasks.register("verifyDesign") {
     group = "verification"
     description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
-    dependsOn("designRules", "verifyRoborazziDebug")
+    dependsOn("designRules", "verifyRoborazziDebug", "checkAgentRulesSync")
 }
 
 /**
@@ -247,6 +247,50 @@ tasks.register("printTestCount") {
         println("results $age")
         if (failures + errors > 0) {
             println("NOT GREEN — $failures failures, $errors errors. The count is not a pass.")
+        }
+    }
+}
+
+/**
+ * AGENTS.md er SSOT for projektets regler. CLAUDE.md og GEMINI.md er GENEREREDE kopier.
+ *
+ * Hvert værktøj auto-læser sit eget filnavn — Claude Code CLAUDE.md, Gemini/Antigravity
+ * GEMINI.md, Codex/Cursor m.fl. AGENTS.md — så der findes ingen én fil alle tre indlæser.
+ * Kopier er derfor det eneste der giver alle tre den FULDE regeltekst i den fil de faktisk
+ * læser. En pointer er et håb om at linket bliver fulgt, og præcis dét kostede 2026-08-19:
+ * `verifyDesign` stod i to filer og manglede i CLAUDE.md, så en agent der kun læste CLAUDE.md
+ * aldrig kørte den.
+ *
+ * Kopier kan drive. Denne task gør drift til en byggefejl frem for en overraskelse.
+ * Implementeret i Kotlin og ikke som `Exec` på tools/sync-agent-rules.sh, fordi bash ikke er
+ * garanteret på PATH for Gradle på Windows — porten skal virke på den maskine den beskytter.
+ */
+tasks.register("checkAgentRulesSync") {
+    group = "verification"
+    description = "CLAUDE.md og GEMINI.md skal være genererede kopier af AGENTS.md."
+    val ssotFile = rootProject.file("AGENTS.md")
+    val copies = listOf(rootProject.file("CLAUDE.md"), rootProject.file("GEMINI.md"))
+    doLast {
+        if (!ssotFile.exists()) {
+            throw GradleException("AGENTS.md mangler. Den er SSOT — uden den er reglerne hjemløse.")
+        }
+        val ssot = ssotFile.readText().replace("\r\n", "\n")
+        // Kopierne bærer en genereret header før indholdet. Alt efter den første "-->" plus
+        // den tomme linje skal være identisk med SSOT'en.
+        val drifted = copies.filter { f ->
+            if (!f.exists()) return@filter true
+            val text = f.readText().replace("\r\n", "\n")
+            val body = if (text.startsWith("<!--")) {
+                text.substringAfter("-->\n").removePrefix("\n")
+            } else text
+            body != ssot
+        }
+        if (drifted.isNotEmpty()) {
+            throw GradleException(
+                "Drift fra AGENTS.md: " + drifted.joinToString(", ") { it.name } + ".\n" +
+                    "Er rettelsen lavet i en kopi, så flyt den til AGENTS.md først.\n" +
+                    "Kør derefter: bash tools/sync-agent-rules.sh"
+            )
         }
     }
 }

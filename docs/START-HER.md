@@ -18,7 +18,7 @@ commits der ikke allerede lå på `main`. Elleve fjerngrene under `origin/agents
 også de er merget, og de kan slettes uden tab.
 
 Opret et nyt træ med `bash tools/new-worktree.sh <slug>`. Gør det ikke i hånden — se afsnit 7 i
-`docs/arbejdsgang.md` for hvorfor.
+`AGENTS.md` → "Rundens gang" → Værktøj frem for hukommelse for hvorfor.
 
 ### Beslutningskøen er tom
 
@@ -36,7 +36,7 @@ mappe og konkludere.
 
 ### Hvad der ændrede sig i arbejdsgangen samme dag
 
-Læs `docs/arbejdsgang.md` afsnit 0, 6, 7 og 8 før du planlægger. Kort:
+Læs `AGENTS.md` før du planlægger — de fire afsnit hedder nu "Hvor tingene bor", "Agent-modellen", "Luk hovedbogen i SAMME commit" og "Værktøj frem for hukommelse". Kort:
 
 - **Alle tre porte, hver gang** — `testDebugUnitTest`, `assembleDebug` OG `verifyDesign`. Den
   sidste er den eneste der sammenligner goldens, og de tre styrende filer var uenige om den
@@ -123,10 +123,10 @@ så spørg ejeren frem for at arbejde i `repo\`.
 
 ## 3. Regler du ikke kan gætte dig til
 
-**Hvem gør hvad, og med hvilken skill, står i `docs/arbejdsgang.md`.** Læs den før du
+**Hvem gør hvad, og med hvilken skill, står i `AGENTS.md` under "Agent-modellen".** Læs den før du
 planlægger — den er den eneste fil der ejer rollerne og rækkefølgen, og uden den udleder
-hver session dem forfra. Rækkefølgen er: denne fil → `CLAUDE.md` → `docs/handoff-husregler.md`
-→ `docs/arbejdsgang.md` → din skill.
+hver session dem forfra. Rækkefølgen er: `AGENTS.md` → denne fil
+→ `docs/arkitektur/PROJEKTKORT.md` → din skill.
 
 `CLAUDE.md` i roden af din worktree er autoritativ og skal læses. Den følger med
 checkouten, så den er der allerede. Fire ting derfra er værd at fremhæve, fordi de hver

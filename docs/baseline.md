@@ -186,3 +186,42 @@ appen starter ikke. Læs telefonens version med:
 adb shell run-as com.example.ironlog od -A d -t u1 -j 60 -N 4 \
   databases/ironlog_database.db
 ```
+
+---
+
+## Dækning pr. område
+
+Flyttet hertil 2026-08-21 fra `CLAUDE.md`s afsnit "Current test coverage". Den stod under en
+regelfil, men er en hovedbog — og afsnittet sagde det selv: *"The count lives in
+`docs/baseline.md`, not here."* Nu gør både tallet og dækningen det.
+
+
+The **count** lives in `docs/baseline.md`, not here — that file exists precisely so the
+number is looked up rather than remembered, and keeping it in two places defeats it. It
+was carried in this heading for a while and went stale in `docs/baseline.md` as a direct
+result. Update `docs/baseline.md` in the same commit that changes the number.
+
+- **`domain/`** — fully covered except `PlateCalculator` (deliberately removed from the
+  app). Includes `TimerManager`, and the three analytics chart engines
+  (`OneRmTrendCalculator`, `FormGapCalculator`, `ReadinessTrendCalculator`) extracted
+  from `AnalyticsViewModel` — EMA warm-up seeding, the light-day RPE filter, trailing
+  RPE compliance, the sleep-orientation flip, and the yearly month-index aggregation
+  are all pinned there.
+- **Repositories** — `LoggingRepository` (incl. `copyFullWorkout`'s branching),
+  `AnalyticsRepository` (stagnation classification, `getActualPR` fallback chain),
+  `BackupRepository` (stream failures, foreign-key restoration on a failed restore),
+  `ProgramRepository` (replace-vs-append on save), `UserPreferencesRepository`.
+- **ViewModels** — `EditExerciseViewModel`, `ExerciseLibraryViewModel`,
+  `ProgramBuilderViewModel`, and `WorkoutSessionViewModel` (numpad/active-input path,
+  exercise picker, undo safety net, plus page loading / set logging / finish-workout via
+  `FakeWorkoutPageLoader` — see rule 27).
+- **The log screen's page pipeline** — `WorkoutPageBuilders` (the four pure functions),
+  `PageSupportCaches` (incl. the per-workout PR key and the client-id swap),
+  `DefaultWorkoutPageLoader` (both phases, against mocked repositories), and
+  `WorkoutSessionPageTest` against a fake `WorkoutPageLoader`.
+- **Deliberately untested** — `TrainingProgramRepository` and `ExerciseRepository` are
+  pure DAO delegation with no logic; tests would only assert that MockK works.
+- **Not yet covered** — `AnalyticsViewModel` (its public surface is only `onEvent`; the
+  substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
+  `FormGapCalculator`, all covered there).
+
