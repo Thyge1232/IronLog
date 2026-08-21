@@ -2013,7 +2013,29 @@ fun PostSessionFlashScreen(
                         Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        if (isNonTestingPhase) {
+
+                        // The all-time line tracks the SAME lift as the hero. It used to show
+                        // summary.topLiftName, which the calculator picks as "best gain, else
+                        // largest drop" — so next to a block PR it reliably printed the session's
+                        // worst lift, and read as a contradiction. If the hero has no all-time
+                        // comparison, the line is omitted rather than filled with another lift.
+                        //
+                        // PSM-11: hoisted above the caption below, which now depends on it.
+                        val allTimeForHero = remember(summary, hero) {
+                            summary.liftDeltas.firstOrNull { it.name == hero }
+                        }
+                        // PSM-11: block delta is sessionMax − blockBest, all-time delta is
+                        // sessionMax − historicalBest. They are identical whenever the all-time
+                        // best was set INSIDE the running block, which is the normal case for a
+                        // lifter making progress — so the card printed one number twice, under
+                        // two labels claiming two comparisons. Compared as the strings that reach
+                        // the screen: 0.1 kg is the precision the reader is given.
+                        val blockBestIsAllTimeBest = allTimeForHero != null &&
+                                formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
+                        // PSM-11: "Block best, not all-time." names the basis NOT used, and it
+                        // cannot stand over a line saying the two bases are the same one. When
+                        // they differ it is unchanged.
+                        if (isNonTestingPhase && !blockBestIsAllTimeBest) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 // Was: "<Block> prioritises intensity over top weight — drops vs
@@ -2091,49 +2113,57 @@ fun PostSessionFlashScreen(
                         // Sekundær sammenligning (all-time i non-testing, block i testing)
 // H1-#1 + H2-#5-fallback: divider + forklarende label gør øvelsesreferencerne
 // entydige uden datamodel-ændring; delta får samme chip-form som øvrige kg-deltaer.
-                        // The all-time line now tracks the SAME lift as the hero. It used to show
-                        // summary.topLiftName, which the calculator picks as "best gain, else
-                        // largest drop" — so next to a block PR it reliably printed the session's
-                        // worst lift, and read as a contradiction. If the hero has no all-time
-                        // comparison, the line is omitted rather than filled with another lift.
-                        val allTimeForHero = remember(summary, hero) {
-                            summary.liftDeltas.firstOrNull { it.name == hero }
-                        }
                         if (isNonTestingPhase && allTimeForHero != null) {
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "All-time — same lift",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            if (blockBestIsAllTimeBest) {
+                                // PSM-11, owner's form (A): state that the two bases coincide,
+                                // without a number. A second chip here repeats the one four lines
+                                // up. Deliberately about the BASIS and not about a record — the
+                                // deltas are equal at negative values too, where "also an
+                                // all-time best" would be false.
+                                //
+                                // [AUTO-BESLUTTET — kræver ejer-review]: the wording is the
+                                // owner's to set; see owner_decisions.md.
                                 Text(
-                                    // Not "All-time: <lift>": the section label directly above
-                                    // already says "same lift", and the hero names it. Three
-                                    // mentions of one exercise inside one card.
-                                    text = "vs all-time best",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    modifier = Modifier.weight(1f)
+                                    text = "Block best is also the all-time best.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                KgDeltaChip(
-                                    text = formatSignedKg(allTimeForHero.deltaKg),
-                                    // Not signalRoleForDelta: this block only renders in a
-                                    // non-testing phase, under a caption that has just said
-                                    // drops vs all-time are expected here. Red would contradict
-                                    // the sentence above it. Beating an all-time best is still
-                                    // worth celebrating; falling short of one is not a failure.
-                                    role = if (allTimeForHero.deltaKg > 0.0) SignalRole.SUCCESS
-                                    else SignalRole.NEUTRAL
+                            } else {
+                                Text(
+                                    text = "All-time — same lift",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        // Not "All-time: <lift>": the section label directly above
+                                        // already says "same lift", and the hero names it. Three
+                                        // mentions of one exercise inside one card.
+                                        text = "vs all-time best",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    KgDeltaChip(
+                                        text = formatSignedKg(allTimeForHero.deltaKg),
+                                        // Not signalRoleForDelta: this block only renders in a
+                                        // non-testing phase, under a caption that has just said
+                                        // drops vs all-time are expected here. Red would contradict
+                                        // the sentence above it. Beating an all-time best is still
+                                        // worth celebrating; falling short of one is not a failure.
+                                        role = if (allTimeForHero.deltaKg > 0.0) SignalRole.SUCCESS
+                                        else SignalRole.NEUTRAL
+                                    )
+                                }
                             }
                         }
 
@@ -2229,6 +2259,34 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                } else {
+                    // PSM-17: totalCompletedSets == 0. Both branches above are gated on `> 0`, so
+                    // this state showed 0 KG, 0 PRs and a dash for RPE with nothing saying why —
+                    // and it is reachable: finishWorkout has no set-count guard.
+                    //
+                    // States, does not promise. UX-11's line above is withheld here on purpose
+                    // ("nothing being recorded, so promising a baseline for next time would be
+                    // false"), and that reason still holds.
+                    //
+                    // [AUTO-BESLUTTET — kræver ejer-review]: wording is the owner's; see
+                    // owner_decisions.md.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "No sets completed — nothing was recorded.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 // ── 4. STATUS ZONE (#14): always renders, never a dead slab ──
                 Spacer(modifier = Modifier.height(16.dp))
@@ -2300,7 +2358,14 @@ fun PostSessionFlashScreen(
                                         // in it yet — which printed "session 0 of 5" directly
                                         // after finishing one. The decision above this chip has
                                         // always used the corrected value; only the label did not.
-                                        text = "Wk ${activePeriodization.weekInBlock} · session $effectiveDone of $weekSessionsTotal",
+                                        //
+                                        // PSM-15: no "Wk N" prefix. The scaffold's top bar already
+                                        // carries the week on this same screen — LX27 dropped the
+                                        // programme name and block tag from this card for exactly
+                                        // that reason and left the week, which made it the third
+                                        // mention. What is this chip's own is the position in the
+                                        // week.
+                                        text = "session $effectiveDone of $weekSessionsTotal",
 
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2308,7 +2373,11 @@ fun PostSessionFlashScreen(
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            // PSM-16: no trailing Spacer. With nothing under it, it stacked on the
+                            // card's own 12dp bottom padding and made the card bottom-heavy —
+                            // measured 12.0dp above the label against 19.3dp below the chip. The
+                            // advance branch's Spacer sits BETWEEN a button and its status chip
+                            // and stays.
                         }
                     }
 
@@ -2376,9 +2445,10 @@ fun PostSessionFlashScreen(
 // the one value it existed to show was the one you could not see.
 
 // #10 (REVIEW): SSOT for kg-delta-chips. Positive = success-tint; neutral =
-// surfaceVariant filled. 1dp outlineVariant-hairline tilføjes på neutral for at
+// surfaceVariant filled. 1dp ControlBorder-hairline tilføjes på neutral for at
 // holde chippen separabel på KPI-kortets surfaceVariant-baggrund (fill alene
 // ville flyde i ét med kortet). Samme recipe begge steder = samme container.
+// PSM-13 skiftede kanten fra outlineVariant; kanten kommer fra signalPalette.
 @Composable
 private fun KgDeltaChip(
     text: String,
@@ -2522,8 +2592,10 @@ private fun KpiBlock(
                 Text(text = footnote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             // H1-#4: kg-delta i samme container-form som hero-chippen (shapes.medium,
-            // mono tnum). Neutral = surface-fill på surfaceVariant-kortet (kontrast),
-            // positive = success-tint. Aldrig error-farve for forventede fald.
+            // mono tnum). Positive = success-tint. Aldrig error-farve for forventede fald.
+            // PSM-13/AC-13b: den gamle linje her påstod "Neutral = surface-fill på
+            // surfaceVariant-kortet (kontrast)". Fyldet ER surfaceVariant, altså 1,00:1 mod
+            // flisen — kanten bærer afgrænsningen alene. Se KgDeltaChip.
 if (deltaText != null) {
     Spacer(modifier = Modifier.height(6.dp))
     // Deliberately NOT signalRoleForDelta: a fall here is usually the block doing its job,

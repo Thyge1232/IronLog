@@ -328,7 +328,11 @@ fun IronLogScaffold(navController: NavHostController) {
                                 // "Finish Workout" og "Edit Sets" er gensidigt eksklusive
                                 // (hasActiveWorkout vs. isCurrentPageCompleted), så rækkefølgen
                                 // mellem dem er irrelevant.
-                                if (scaffoldState.isCurrentPageCompleted) {
+                                //
+                                // PSM-12: `canEditSets`, ikke `isCurrentPageCompleted` alene.
+                                // Gaten er den samme plus `!isSessionFinished` — se
+                                // ScaffoldUiState.
+                                if (scaffoldState.canEditSets) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
@@ -366,9 +370,11 @@ fun IronLogScaffold(navController: NavHostController) {
                                 // deliberate unlock — the confirm dialog for which already says
                                 // volume and PR history update immediately — before the delete is
                                 // even visible. Two doors, then the delete's own confirm.
-                                if (scaffoldState.hasActiveWorkout ||
-                                    scaffoldState.isEditingCompletedSession
-                                ) {
+                                //
+                                // PSM-12 adds a third condition, `!isSessionFinished`: from the
+                                // post-session report the first door stood open, because
+                                // finishWorkout sets isCompleted and isSessionFinished together.
+                                if (scaffoldState.canDeleteWorkout) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(

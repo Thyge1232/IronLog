@@ -76,10 +76,22 @@ Til protokols, så en senere runde ikke tror de var mine at tage:
 | PSM-09 | "RPE Match" efter flertallet, alle fire i versaler, eller lad stå? | **"RPE Match"** — den ene retter sig efter de tre |
 | PSM-10 | Sig valgfriheden én gang for arket, kun på feltet, eller lad stå? | **Én gang for hele arket** |
 
-**Åbent efter PSM-07:** den nederste fliserække kommer ikke i flugt af rettelsen — den går
-målt fra 12,7dp til afledt ~20dp, fordi RPE-flisen har en statusrække over sit tal som
-Block PRs ikke har. At lukke den kræver at "On plan" flytter ned under tallet, hvilket vender
-dom-før-evidens. Spørgsmålet er ikke stillet, og rettelsen ikke lavet.
+**~~Åbent efter PSM-07:~~ `[LUKKET 2026-08-19 — UX-10, ejerens valg; målt 0,0dp]`** (PSM-L1).
+
+Posten lød: *"den nederste fliserække kommer ikke i flugt af rettelsen — den går målt fra 12,7dp
+til afledt ~20dp, fordi RPE-flisen har en statusrække over sit tal som Block PRs ikke har. At
+lukke den kræver at 'On plan' flytter ned under tallet, hvilket vender dom-før-evidens.
+Spørgsmålet er ikke stillet, og rettelsen ikke lavet."*
+
+**Alle tre påstande var forkerte fra 2026-08-17.** `UX-10` (commit `44d720e`) stillede
+spørgsmålet, ejeren svarede — *"ejeren har nu bedt om at de fire læser ens"* — og rettelsen blev
+lavet: statusrækken flyttede ned under tallet, ind i den slot `KpiBlock` giver sin delta-chip.
+Revieweren målte **0,0dp** på `…-rapport-lys-top-foer-runde2.jpg` i dag, mod postens 12,7dp.
+
+Lukket her frem for i en oprydning bagefter, jf. `docs/agent-preamble.md` afsnit 9b: statuslinjen
+skrives af den runde der FINDER problemet og aldrig af den der løser det, og det er sådan en
+opgørelse bliver ældre end koden. Begrundelsen bliver stående — den forklarer stadig hvorfor
+gabet fandtes.
 
 ---
 
@@ -185,3 +197,99 @@ beslutninger hvilede på det?
 
 **Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
 gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.
+
+---
+
+# Runde 2 (2026-08-19) — builderens beslutninger
+
+Ejeren afgjorde PSM-11's og PSM-12's **form** og PSM-Q1 før runden. Det herunder er det den
+afgørelse ikke dækkede.
+
+## [2026-08-19] - Ejerbeslutning for skærm: `postsessionsheet-metrics` (#PSM-11, ordlyd)
+
+- **Handoff-fil:** `docs/postsessionsheet-metrics/handoffs/postsessionsheet-metrics-handoff.md` (v2)
+- **Konflikt/Tvetydighed:** Ejeren valgte form (A) — all-time-blokken erstattes af én linje der
+  konstaterer at blok-bedste også er all-time-bedste, uden tal. **Ordlyden var udtrykkeligt ikke
+  afgjort.**
+- **Autonom Beslutning:** `"Block best is also the all-time best."`
+- **Fravalgte alternativer:**
+  - `"Also an all-time best."` — kortere, og **falsk i halvdelen af tilfældene.** De to deltaer er
+    også lig hinanden når de er negative: `historicalBest1RM == blockBest` og sessionen ligger
+    under begge. Så ville appen kalde et fald for en rekord. Linjen måtte handle om
+    sammenligningsgrundlaget, ikke om en rekord.
+  - `"Same as all-time."` — kortere endnu, men "same" har intet subjekt: samme som hvad, tallet
+    eller løftet?
+  - At udelade blokken helt (form B). Ejerens valg, ikke mit.
+- **Begrundelse:** kortest muligt der er sandt i begge fortegn. Ingen prosa der gentager etiketten
+  over den: kortets header siger allerede "e1RM vs Intensification Best", og hero-rækken bærer
+  tallet.
+- **Konsekvens:** kortet mister en chip i det tilfælde hvor den gentog en anden. Kortets højde
+  afhænger nu af en talsammenligning — to sessioner i træk kan give kort af forskellig højde.
+  Det er prisen ejeren accepterede med form (A) frem for (B); (B) havde samme pris og en linje
+  mindre.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## [2026-08-19] - Ejerbeslutning for skærm: `postsessionsheet-metrics` (#PSM-11, "Block best, not all-time.")
+
+- **Konflikt/Tvetydighed:** **AC-11b og AC-11c modsiger hinanden.** AC-11c kræver at linjen
+  "Block best, not all-time." og all-time-blokken ikke længere optræder i samme rendering.
+  AC-11b kræver at kortet er **uændret** når de to deltaer er forskellige, og `review-evidence.md`
+  lister ikke PSM-11 blandt de ID'er der må ændre `post-session-report-light` — hvor de netop er
+  forskellige (+3,9 mod −7,9) og begge står i dag.
+- **Autonom Beslutning:** linjen udelades **kun** i den rendering hvor all-time-blokken kollapser
+  til én linje. Er tallene forskellige, står både linjen og blokken uændret.
+- **Fravalgte alternativer:** at fjerne linjen hver gang all-time-blokken findes. Det opfylder
+  AC-11c bogstaveligt og **bryder AC-11b**, som er det målbare af de to og har en bindende
+  golden bag sig.
+- **Begrundelse:** i den kollapsede tilstand er de to linjer direkte selvmodsigende — den ene
+  siger at all-time ikke er grundlaget, den anden at det er samme grundlag. Er tallene
+  forskellige, er linjen stadig sand og navngiver hvilket grundlag overskriften IKKE bruger.
+  AC-11c har desuden en udtrykkelig undtagelse ("medmindre ejeren udtrykkeligt vælger det");
+  AC-11b har ingen.
+- **Konsekvens:** AC-11c er opfyldt for den nye tilstand og **ikke** for den gamle. Vil ejeren
+  have linjen helt væk, er det ét `if` og en ny optagelse af to goldens.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## [2026-08-19] - Ejerbeslutning for skærm: `postsessionsheet-metrics` (#PSM-17, ordlyd)
+
+- **Konflikt/Tvetydighed:** ordlyden af linjen ved `totalCompletedSets == 0` er ejerens.
+- **Autonom Beslutning:** `"No sets completed — nothing was recorded."`
+- **Fravalgte alternativer:**
+  - `"Nothing to compare against yet — this session sets the baseline"` (UX-11's linje genbrugt).
+    **Fravalgt fordi UX-11's egen begrundelse forbyder det:** *"with no completed sets there is
+    nothing to compare AND nothing being recorded, so promising a baseline for next time would be
+    false."* Den begrundelse er rigtig og skulle ikke omgøres.
+  - `"This session recorded no completed sets."` — samme indhold, en stavelse længere, og den
+    siger ikke hvad konsekvensen er.
+- **Begrundelse:** konstaterer to ting løfteren ikke kan se andre steder — at intet blev fuldført,
+  og at intet derfor gik ind i historikken. Lover ingenting om næste gang.
+- **Konsekvens:** skærmen har ikke længere en tavs tilstand i sammenligningszonen. Den er stadig
+  meget tom under periodiseringskortet i netop denne tilstand; se `implementation_log.md`.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## [2026-08-19] - Teknisk valg: `signalPalette(NEUTRAL).border` frem for en lokal kant (#PSM-13)
+
+- **Konflikt/Tvetydighed:** PSM-13 er specificeret på `KgDeltaChip`. Kanten kommer fra
+  `signalPalette(SignalRole.NEUTRAL)` i `Theme.kt`, som er den eneste definition.
+- **Autonom Beslutning:** rettet i `signalPalette`. Søgningen er beviset for at det er samme
+  blast-radius: `grep -rn "\.border" app/src/main --include=*.kt | grep palette` giver **ét** hit,
+  `WorkoutSessionComponents.kt:2391` i `KgDeltaChip`. NEUTRAL-rollens kant har ingen anden
+  forbruger i appen.
+- **Fravalgte alternativer:** en lokal `ControlBorder` i `KgDeltaChip`. Det havde efterladt to
+  kilder til én kant og modsagt filens egen "#10 (REVIEW): SSOT for kg-delta-chips".
+- **Konsekvens:** `tokens-light`/`tokens-dark` ændrer sig — det er token-arket der gør sit
+  arbejde. **Målt: 2360 px (lys) og 2350 px (mørk) i én kasse, x 116-445 / y 1163-1228**, altså
+  præcis NEUTRAL-swatchen, 330 × 66 px = 120 × 24dp. Ingen anden række flyttede sig.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+
+## [2026-08-19] - Teknisk valg: `canEditSets` / `canDeleteWorkout` på `ScaffoldUiState` (#PSM-12)
+
+- **Konflikt/Tvetydighed:** acceptkriteriet er en **JVM-test på ViewModel'en**. Gaten sad i
+  `IronLogScaffold`s menu, som en JVM-test på ViewModel'en ikke kan se.
+- **Autonom Beslutning:** to udledte properties på `ScaffoldUiState`, som menuen kalder.
+  Invarianten er dermed assertérbar der hvor kriteriet kræver det.
+- **Fravalgte alternativer:** at inline `&& !isSessionFinished` i menuens to `if`. Samme adfærd,
+  men testen kunne kun have asserteret at flaget er sat — ikke at det gater noget.
+- **Konsekvens:** `ScaffoldUiState` bærer ét felt og to properties mere. `isSessionFinished` rider
+  med på `isEditingCompletedSession`s stream frem for at blive en femte `combine`-kilde.
+- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`

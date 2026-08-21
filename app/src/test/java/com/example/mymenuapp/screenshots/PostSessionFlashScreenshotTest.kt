@@ -1,6 +1,9 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.AnalyticsCalculator
@@ -90,8 +93,73 @@ class PostSessionFlashScreenshotTest {
         blockLiftDeltas = emptyList()
     )
 
+    /**
+     * PSM-11: the block delta and the all-time delta are the SAME number.
+     *
+     * Not an edge case — block delta is `sessionMax − blockBest`, all-time delta is
+     * `sessionMax − historicalBest`, so they coincide whenever the lifter's all-time best for
+     * that lift was set inside the running block. For someone making progress that is the normal
+     * session, and it is what the owner's phone showed: `+27.1 KG` printed twice, four lines
+     * apart, under two labels claiming two comparisons.
+     *
+     * No golden had ever shown it, and the reason is this file: [summary]'s fixture makes the two
+     * differ (−7.9 against +3.9). A golden is only as good as its fixture.
+     */
+    private val blockBestIsAllTime = summary.copy(
+        topLiftName = "Lat Pulldown",
+        topLiftDelta = 27.1,
+        topBlockLiftName = "Lat Pulldown",
+        topBlockLiftDelta = 27.1,
+        prsBroken = 1,
+        blockPRsBroken = 2,
+        liftDeltas = listOf(AnalyticsCalculator.LiftDelta("Lat Pulldown", 27.1)),
+        blockLiftDeltas = listOf(
+            AnalyticsCalculator.LiftDelta("Lat Pulldown", 27.1),
+            AnalyticsCalculator.LiftDelta("JM Press Smith", 1.7)
+        )
+    )
+
+    /**
+     * PSM-17: a finished session that recorded nothing. `finishWorkout` has no set-count guard,
+     * and "Finish Workout" gates only on `hasActiveWorkout`, so this is reachable — but it cannot
+     * be produced on the owner's phone without abandoning a real session.
+     *
+     * Both halves of the comparison zone are gated on `totalCompletedSets > 0`, which is what
+     * left the screen saying 0 KG, 0 PRs and a dash without a word about why.
+     */
+    private val noSets = AnalyticsCalculator.SessionSummary(
+        durationMinutes = 11,
+        totalTonnage = 0.0,
+        rpeCompliancePercent = 0,
+        prsBroken = 0,
+        topLiftName = null,
+        topLiftDelta = null,
+        totalCompletedSets = 0,
+        hasRpeData = false,
+        previousSessionTonnage = null,
+        previousSessionDurationMinutes = null,
+        durationDeltaMinutes = null,
+        avgSignedRpeDeviation = null,
+        liftDeltas = emptyList(),
+        volumeDeltaKg = null,
+        blockPRsBroken = 0,
+        topBlockLiftName = null,
+        topBlockLiftDelta = null,
+        blockLiftDeltas = emptyList()
+    )
+
     private fun capture(
         name: String,
+        dark: Boolean,
+        state: AnalyticsCalculator.SessionSummary = summary,
+        backupAt: Long? = null
+    ) {
+        render(dark = dark, state = state, backupAt = backupAt)
+        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    /** Renders without recording, for the assertions that must not claim a second golden name. */
+    private fun render(
         dark: Boolean,
         state: AnalyticsCalculator.SessionSummary = summary,
         backupAt: Long? = null
@@ -112,7 +180,6 @@ class PostSessionFlashScreenshotTest {
                 )
             }
         }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
@@ -143,4 +210,66 @@ class PostSessionFlashScreenshotTest {
         dark = false,
         backupAt = System.currentTimeMillis() - 3_600_000L
     )
+
+    /**
+     * PSM-11 / AC-11: the delta string appears exactly ONCE in the card.
+     *
+     * Counted, not eyeballed. The finding was two identical chips four lines apart, and a golden
+     * alone would only prove that whoever recorded it thought it looked right — `assertCountEquals`
+     * fails if a second one comes back.
+     *
+     * The unmerged tree, so each `Text` is its own node: nothing here sets `mergeDescendants`
+     * today, but a clickable ancestor added later would fold the chip into a parent and quietly
+     * change what is being counted.
+     */
+    @Test
+    fun `post session report when block best is all time best`() {
+        capture("post-session-report-block-is-alltime", dark = false, state = blockBestIsAllTime)
+
+        compose.onAllNodesWithText("+27.1 KG", useUnmergedTree = true).assertCountEquals(1)
+        // The line that replaces the repeated chip, and the caption it cannot stand beside.
+        compose.onNodeWithText("Block best is also the all-time best.", useUnmergedTree = true)
+            .assertExists()
+        compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    /**
+     * AC-11b, the other half of PSM-11: when the two deltas DIFFER, the card is unchanged — both
+     * chips, both labels. `post-session-report-light` is the golden that pins the pixels; this
+     * pins the count, so a fix that suppressed the all-time row unconditionally fails here rather
+     * than in a diff someone has to read.
+     */
+    @Test
+    fun `post session report keeps both deltas when they differ`() {
+        render(dark = false)
+
+        compose.onAllNodesWithText("+3.9 KG", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("−7.9 KG", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("Block best, not all-time.", useUnmergedTree = true).assertExists()
+
+        // PSM-15 / AC-15 on this same fixture. Asserted rather than read off the golden: on the
+        // light capture the periodization card sits below the fold, so the pixels cannot show it
+        // — `post-session-report-block-is-alltime` is the image that does.
+        compose.onNodeWithText("session 1 of 5", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Wk 3 · session 1 of 5", useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    /**
+     * PSM-17: a session that recorded nothing says so.
+     */
+    @Test
+    fun `post session report with no completed sets`() {
+        capture("post-session-report-no-sets", dark = false, state = noSets)
+
+        compose.onNodeWithText("No sets completed — nothing was recorded.", useUnmergedTree = true)
+            .assertExists()
+        // UX-11's line stays withheld here: with nothing recorded, promising a baseline for next
+        // time would be false, and that reasoning is not this round's to reverse.
+        compose.onAllNodesWithText(
+            "Nothing to compare against yet — this session sets the baseline",
+            useUnmergedTree = true
+        ).assertCountEquals(0)
+    }
 }

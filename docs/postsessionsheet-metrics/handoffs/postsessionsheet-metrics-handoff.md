@@ -1,331 +1,695 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 
 # HANDOFF — postsessionsheet-metrics
 
 **Screen name:** Post-session flow — Session Metrics (ark) og Session Report (skærm)
 **Slug:** postsessionsheet-metrics
-**Dato:** 2026-08-13
-**Runde:** 1
+**Dato:** 2026-08-19
+**Runde:** 2
+**Forrige version:** `handoffs/history/postsessionsheet-metrics-handoff-v1.md`
 
-Flowet er to komponenter, ikke én. `PostWorkoutSurveyDialog` (arket med SLEEP QUALITY / LIFE
-STRESS / SESSION RPE / bodyweight) vises når `uiMeta.showSurvey`, og `PostSessionFlashScreen`
-(WORKOUT COMPLETE) vises når `uiMeta.isSessionFinished`. De to udelukker hinanden i
-`WorkoutCalendarScreen.kt:402-437`. Begge er auditeret her, fordi ejeren leverede billeder af
-begge og fordi arket er porten til rapporten.
+Flowet er to komponenter. `PostWorkoutSurveyDialog` (arket: SLEEP QUALITY / LIFE STRESS /
+SESSION RPE / bodyweight) vises når `uiMeta.showSurvey`; `PostSessionFlashScreen`
+(WORKOUT COMPLETE) vises når `uiMeta.isSessionFinished`. De udelukker hinanden i
+`WorkoutCalendarScreen.kt:406` og `:428`.
+
+**Rækkevidde, begge veje, med hvem der SÆTTER betingelsen:** `showSurvey = true` skrives i
+`WorkoutSessionViewModel.kt:3049` (`openSurvey`) og i `:2652` (`mutation.shouldTriggerSurvey`).
+`isSessionFinished = true` skrives ét sted, `:3352`, inde i `finishWorkout`. Ingen af de to
+grene er døde.
 
 ---
 
-## 0. Input-status
+## 0. Læst før der blev skrevet (husregler afsnit 0)
+
+### Skills
+
+`ls .claude/skills/` gav seks: `run-ironlog`, `training-product-review`, `ui-builder`,
+`ui-measure`, `ux-qa`, `ux-review`.
+
+- **Brugt: `ux-review`** (frontmatter-navn `ux-auditor`). **Læst fra disk**
+  (`.claude/skills/ux-review/SKILL.md`), ikke kaldt som skill — skills er scoped til `repo/` og
+  et kald fra et worktree fejler typisk med `Unknown skill`. Proceduren er fulgt som skrevet,
+  med den ene afvigelse at ADB-trinnene ikke er kørt; se Input-status.
+- **Brugt: `ui-measure`**, også læst fra disk. Hver kontrast- og geometripåstand herunder er
+  kørt gennem `uimeasure.py`.
+- **Fravalgt: `run-ironlog`** — runden må ikke røre telefonen. Det er ikke en forglemmelse:
+  al efter-verifikation i denne runde sker med Roborazzi.
+- **Fravalgt: `ui-builder`** og **`ux-qa`** — andre roller.
+- **Fravalgt: `training-product-review`** — den ser på appen som ét system; her er det én skærm.
+
+### Ejerbeslutninger runden rører ved
+
+Citeret fra `docs/postsessionsheet-metrics/owner_decisions.md`:
+
+- **PSM-07, ejerens svar 2026-08-13:** *"Skal KPI-tallene have flugten i stedet for labels?
+  → **Tallene skal flugte.** LX26's jævne slækfordeling amenderet."* — Denne runde rører ikke
+  ved den regel. Den er efterprøvet og holder, se Measured findings.
+- **PSM-09:** *"→ **'RPE Match'** — den ene retter sig efter de tre."* Rørt ikke.
+- **PSM-10:** *"→ **Én gang for hele arket**."* Rørt ikke.
+- **PSM-01:** *"designsystemet har ét token mere … Hvis du hellere vil rette
+  `onPrimaryContainer` i det lyse skema og lade det slå igennem overalt, er det en egen runde."*
+  Denne runde foreslår **ikke** den omlægning.
+- **PSM-04:** *"Prisen: kontrollen ser hårdere ud end før, og bodyweight-feltet lige under
+  bruger stadig `outlineVariant`. De to har nu synligt forskellig kantvægt på samme ark."*
+  **PSM-13 herunder er den samme afvejning en tredje gang**, på rapportens delta-chips, og
+  posten er derfor citeret frem for ignoreret: ejeren har allerede accepteret ét sted at
+  `ControlBorder` er kraftigere end 3:1-kravet lyder på.
+- **PSM-02:** *"en løfter der trykker to gange på det samme tal … rydder nu sit svar i stedet
+  for at bekræfte det … Det er den reelle risiko."* Uændret; PSM-14 handler kun om at bevise
+  adfærden, ikke om at ændre den.
+
+**Der findes ingen beslutning imod noget denne runde foreslår.** To poster er derimod
+**forældede**, og de står som PSM-L1 og PSM-L2 i afsnit 17.
+
+---
+
+## 1. Input-status
 
 | Felt | Værdi |
 | --- | --- |
-| Enheds-konfidens | **Middel.** Ingen ADB-session i denne runde. |
-| ADB-status | Ikke kørt. Skærmen kan ikke frembringes på kommando — den kræver at en rigtig træning afsluttes — og ejeren leverede billederne i stedet. |
-| Screenshot-status | 4 billeder fra ejeren, alle 1080x2400, alle indbyrdes forskellige (md5 verificeret). Format er **JPG**, ikke PNG. |
-| UI-dump-status | **Findes ikke.** Ingen `bounds`, `content-desc`, `clickable` eller `selected` fra accessibility-træet. Alle mål i dp herunder er udledt af tokens i koden og bekræftet i pixels, ikke aflæst af et dump. |
-| Skærmstørrelse | 1080x2400 (aflæst i billederne) |
-| Density | 440 dpi → 2,75 px/dp (antaget fra tidligere runder, ikke verificeret med `wm density` i denne). Alle dp-tal er konsistente med den antagelse: hver segmenteret række måler 132px = præcis 48,0dp = `SecondaryActionHeight`. |
-| Offline-test | Nej. Ikke relevant for denne skærm — den skriver kun til Room. |
+| Enheds-konfidens | **Middel** for rapporten, **lav-middel** for arket. |
+| ADB-status | **Ikke kørt, og må ikke køres.** Runden har ingen adgang til telefonen. |
+| Screenshot-status | **Fire nye optagelser fra ejeren, 2026-08-19 kl. 13:49**, alle 1080x2400, fire forskellige md5, format **JPG**. Alle fire viser **Session Report** — to i mørkt tema, to i lyst, hver i top- og scrollet tilstand. **Ingen af dem viser arket.** |
+| UI-dump-status | **Findes ikke**, hverken fra denne eller tidligere runder. Ingen påstand herunder hviler på `bounds`, `content-desc`, `selected` eller `Role` fra accessibility-træet. |
+| Skærmstørrelse | 1080x2400, aflæst i billederne |
+| Density | 2,75 px/dp. **Verificeret i denne runde, ikke antaget:** DONE-knappen måler 154px = 56,0dp = `PrimaryActionHeight` på `…-rapport-lys-top-foer-runde2.jpg`. |
+| Offline-test | Nej. Ikke relevant — skærmen skriver kun til Room og starter én `ACTION_SEND`-intent. |
+| Efter-verifikation | **Roborazzi**, kørt af builder og QA via `./gradlew verifyDesign`. Ingen enhedsscreenshots. |
 
-### Usikkerheder
+### Filnavne, og hvorfor de hedder `-foer-runde2`
 
-- **JPG, ikke PNG.** Fladefarver er pålidelige (hver eneste probe ramte sit token inden for ét
-  niveau), men JPEG-ringning omkring glyffer gør pixel-målt tekstkontrast upålidelig. Derfor er
-  **hver kontrastpåstand herunder målt på tokens** i `Theme.kt`, og billedet er kun brugt til at
-  bevise at netop de tokens nåede skærmen. Se Measured findings.
-- **Rapporten findes kun i lyst tema.** Mørkt tema er målt på tokens og mærket som sådan.
-- **Arkets tre skalaer står besvarede i begge billeder** (sleep 4, stress 2, RPE 9.5). Den
-  ubesvarede tilstand — som er startilstanden, hver gang — er ikke fotograferet.
-- **TalkBack er aldrig kørt** på denne skærm.
+De fire nye ligger under konventionen del-tema-tilstand-fase, som de tolv fra runde 1 allerede
+bruger:
+
+| Fil | Tilstand | Tema, målt i pixel | md5 |
+| --- | --- | --- | --- |
+| `screenshots/postsessionsheet-metrics-rapport-moerk-top-foer-runde2.jpg` | Rapport, toppen | Mørk — baggrund `#0F0F0F`, kort `#1A1A1A` | 6f757ba1… |
+| `screenshots/postsessionsheet-metrics-rapport-moerk-scrollet-foer-runde2.jpg` | Rapport, scrollet til bunden | Mørk | 0e380b95… |
+| `screenshots/postsessionsheet-metrics-rapport-lys-scrollet-foer-runde2.jpg` | Rapport, scrollet til bunden | Lys — baggrund `#E9ECF1` | 77208d0f… |
+| `screenshots/postsessionsheet-metrics-rapport-lys-top-foer-runde2.jpg` | Rapport, toppen | Lys — baggrund `#E9ECF1`, kort `#FFFFFF` | 4a87b5ed… |
+
+`-foer` alene var optaget: runde 1's fire før-billeder hedder allerede
+`…-rapport-lys-top-foer.jpg` og så videre. `-foer-runde2` kolliderer ikke og læser i tråd med
+`-efter-runde1`. Tema er afgjort på en pixelprobe i hver fil, ikke på filnavnet.
+
+**JPG, ikke PNG, og det er efterprøvet at det ikke koster noget her.** Hver flade-probe herunder
+landede inden for to niveauer pr. kanal af det token koden angiver, de fleste eksakt.
+Glyf-kontrast er derfor målt på tokens og kun bekræftet på flader.
+
+### Usikkerheder — skrevet ned frem for udfyldt
+
+- **Arket er ikke fotograferet i denne runde.** Det er efterprøvet at det ikke er nødvendigt for
+  at bedømme dets *udseende*: `PostWorkoutSurveyDialog` har siden runde 1's efter-billeder
+  (2026-08-13 21:29) kun ændret sig i haptik-kaldet
+  (`haptic.performHapticFeedback(TextHandleMove)` → `haptic.perform(TouchRole.TICK)`), målt ved
+  at diffe funktionen fra `8798311` mod HEAD. Runde 1's seks ark-billeder er derfor stadig
+  gyldig evidens for arkets nuværende tilstand.
+- **De tre åbne ID'er fra runde 1 — PSM-02, PSM-03, PSM-05 — er stadig ubeviste**, og de kan
+  ikke lukkes på et billede ejeren tager. De kan lukkes uden telefonen; se PSM-14.
+- **TalkBack er aldrig kørt** på nogen af de to komponenter, og må ikke tændes (CLAUDE.md
+  regel 30). Den hørbare halvdel af PSM-03 forbliver `[UMÅLT]`.
+- **`incompleteSets > 0` og `totalCompletedSets == 0`** kan ikke fremkaldes i ejerens data uden
+  at ødelægge en session. Begge kan pinnes med Roborazzi; se PSM-14 og PSM-17.
+- **`dynamicColor` er efterprøvet slået fra** — `Theme.kt:867`, default `false`, ingen call site
+  overskriver den. Uden det var hver hex-baseret påstand i dette dokument ugyldig.
 
 ---
 
-## 1. Executive summary
+## 2. Executive summary
 
-**Score: 3 af 5.**
+**Score: 4 af 5.** Op fra 3 i runde 1.
 
-Rapportskærmen er den bedst gennemarbejdede af de to. Talhierarkiet er tæt på rigtigt, farver
-bærer aldrig mening alene, og de tre-fire runder der ligger i kodekommentarerne har lukket
-rigtige fund (P26-footeren, LX24-fodnoten, LX27-gentagelserne). Den har ét struktureltl hul
-tilbage og ét glanceability-problem.
+Rapporten er blevet mærkbart bedre siden runde 1, og det er værd at vide *hvorfor* før noget
+røres: DONE er nu en 56dp knap i fuld bredde i tommelzonen frem for halvdelen af en 1:1-række,
+Export CSV er demoteret til neutral, "SESSION REPORT"-eyebrow'en er væk, og de fire KPI-fliser
+læses ens. **De fire tal deler nu grundlinje i BEGGE rækker** — målt 0,4dp i øverste og 0,0dp i
+nederste, mod runde 1's 17,1dp og 12,7dp. Ingen tekst i nogen af de to temaer ligger under
+WCAG AA.
 
-Arket er svagere, og svagheden ligger præcis dér hvor arket har sin eneste opgave.
+**Værste blocker: PSM-11.** Sammenligningskortet trykker **det samme tal to gange** — `+27.1 KG`
+under overskriften "NEW BLOCK PR" og `+27.1 KG` igen fire linjer nede under "All-time — same
+lift". Det er ikke en tilfældighed i ejerens data: blok-deltaet er
+`sessionMaxE1RM − blockBest` og all-time-deltaet er `sessionMaxE1RM − historicalBest1RM`
+(`AnalyticsCalculator.kt:156` og `:141`), og de er identiske hver eneste gang løfterens
+all-time-bedste blev sat inde i den igangværende blok — hvilket er normaltilfældet for en løfter
+der gør fremskridt. Kortet bruger en divider, en sektionslabel, en række og en chip på at gentage
+et tal det lige har vist, under to labels der inviterer til at sammenligne to tal som ikke kan
+være forskellige. **Screenshot-testens fixtur gør dem forskellige** (−7,9 mod +3,9), hvilket er
+præcis derfor ingen golden nogensinde har vist tilstanden.
 
-**Værste blocker: PSM-01.** Det valgte tal i alle tre skalaer er den dårligst læsbare tekst på
-hele arket — **4,24:1 i lys og 3,13:1 i mørk**. Mørk falder under WCAG AA's 4,5:1 for almindelig
-tekst, og begge falder langt under domænets 7:1 for kritiske tal. Samtidig måler den *kritiske*
-markering (rav) 6,46:1 og 8,44:1. Appen renderer altså det flagede svar tydeligt og det
-almindelige svar utydeligt. Det er den ene pixel der fortæller løfteren hvad de lige har svaret.
+**Næstværst: PSM-12.** Appens eneste uigenkaldelige handling — Delete Workout — er nåelig fra
+rapporten, to tryk fra en skærm der ikke kan vise hvad den ville slette.
 
 ---
 
-## 2. Measured findings
+## 3. Measured findings
 
 ### Metode
 
-Kontrast er målt på tokens i `Theme.kt` med `ui-measure contrast`, i UI'ets egen stakorden:
-alpha-lag er komposittet før måling (`outlineVariant` = `SlateGray` @0,65; signal-tints @0,12).
-Derefter er hvert token bekræftet med `ui-measure probe` på ejerens billeder. Alle otte prober
-ramte inden for ét niveau på hver kanal — tokens jeg læste, er dem der nåede skærmen:
+Kontrast er målt på tokens i `Theme.kt` med `ui-measure contrast`, komposit i UI'ets egen
+stakorden (signal-tints @ `SIGNAL_TINT_ALPHA` = 0,12; `outlineVariant` = `SlateGray` @0,65).
+Hver flade er derefter bekræftet med `ui-measure probe` på de nye optagelser.
 
-| Flade | Token | Målt i pixel | Billede |
+| Flade | Token i koden | Målt i pixel | Billede |
 | --- | --- | --- | --- |
-| Arkets flade, mørk | `#1A1A1A` | `#1A1A1A` | ark-moerk-foer |
-| Arkets flade, lys | `#FFFFFF` | `#FFFFFF` | ark-lys-foer |
-| Valgt celle, mørk | `#1E3A5F` | `#1E3A5F` | ark-moerk-foer |
-| Valgt celle, lys | `#DBEAFE` | `#DBEAFF` | ark-lys-foer |
-| Kritisk celle (9.5), mørk | `#342A18` | `#352A18` | ark-moerk-foer |
-| Kritisk celle (9.5), lys | `#FEF3E2` | `#FEF3E1` | ark-lys-foer |
-| Primærknap, mørk | `#3B82F6` | `#3B82F6` | ark-moerk-foer |
-| Rapportens baggrund | `#E9ECF0` | `#E9ECF1` | rapport-lys-top |
+| Rapportens baggrund, lys | `#E9ECF0` | `#E9ECF1` | rapport-lys-top-foer-runde2 |
+| Rapportens baggrund, mørk | `#0F0F0F` | `#0F0F0F` | rapport-moerk-top-foer-runde2 |
+| Kortflade (`surface`), lys | `#FFFFFF` | `#FFFFFF` | rapport-lys-top-foer-runde2 |
+| Kortflade (`surface`), mørk | `#1A1A1A` | `#1A1A1A` | rapport-moerk-top-foer-runde2 |
+| Neutral KPI-flise (`surfaceVariant`), lys | `#F3F4F6` | `#F3F4F6` | rapport-lys-top-foer-runde2 |
+| Neutral KPI-flise, mørk | `#262626` | `#262626` | rapport-moerk-top-foer-runde2 |
+| Block PRs-flisens fyld, lys | `#D0E3DC` (grøn @0,12 over baggrund) | `#D0E3DD` | rapport-lys-top-foer-runde2 |
+| Block PRs-flisens fyld, mørk | `#102116` | `#102216` | rapport-moerk-top-foer-runde2 |
+| Success-chippens fyld, lys | `#E3F4E9` (grøn @0,12 over `surface`) | `#E3F5E9` | rapport-lys-top-foer-runde2 |
+| Success-chippens fyld, mørk | `#1A2A20` | `#1A2C20` | rapport-moerk-top-foer-runde2 |
 
-### Kontrast — Session Metrics-arket
-
-| Element | Lys | Mørk | Krav | Dom |
-| --- | --- | --- | --- | --- |
-| **Valgt tal, normal** (`primary` på `primaryContainer`, bodyLarge 16sp ExtraBold) | **4,24:1** | **3,13:1** | 4,5:1 | **FAIL / FAIL** |
-| Valgt tal, kritisk (`SignalAmberOnTint` på ravtint) | 6,46:1 | 8,44:1 | 4,5:1 | PASS |
-| Uvalgt tal (`onSurfaceVariant` på `surface`) | 10,31:1 | 6,86:1 | 4,5:1 | PASS |
-| Skalaens endelabels "Poor"/"Great" (labelSmall 11sp) | 10,31:1 | 6,86:1 | 4,5:1 | PASS |
-| Sektionslabel "SLEEP QUALITY" (`primary`, labelSmall 11sp Bold) | 5,17:1 | **4,73:1** | 4,5:1 | PASS, snævert |
-| — samme label med `TextBlue`, som rapporten allerede bruger | 8,72:1 | 9,65:1 | — | referencemål |
-| Arktitel "Session Metrics" (`onSurface`) | 17,74:1 | 15,81:1 | 4,5:1 | PASS |
-| SAVE & FINISH-label (`onPrimary` på `primary`) | 5,17:1 | 4,82:1 | 4,5:1 | PASS |
-| **Cellekant/skillelinje** (`outlineVariant` @0,65 komposit) | **2,53:1** | **2,26:1** | 3:1 | **FAIL / FAIL** |
-| Valgt fyld mod flade (ikke-tekst) | 1,22:1 | 1,51:1 | 3:1 | FAIL, se PSM-04 |
-| Kritisk fyld mod flade (ikke-tekst) | 1,10:1 | 1,24:1 | 3:1 | FAIL, se PSM-04 |
-
-**16sp er ikke stor tekst.** Temaets `bodyLarge` er 16sp; WCAG's undtagelse begynder ved 18,66sp
-i fed. Det valgte tal er 16sp ExtraBold og skal derfor rydde 4,5:1, ikke 3:1. Samme fælde findes
-i en kommentar på rapporten — se Åbne issues, ADVANCE-noten.
+Ti prober, alle inden for to niveauer pr. kanal, de fleste eksakte. De tokens der er målt på, er
+dem der nåede skærmen.
 
 ### Kontrast — Session Report
 
-Mørkt tema er **ikke fotograferet**; kolonnen er målt på tokens alene.
+Kravet er 4,5:1 for almindelig tekst, 3:1 for ikke-tekst, og domænets skarpere **7:1 for
+kritiske tal**. Temaets `headlineMedium` bærer KPI-tallene; `labelMedium` er 12sp og `labelSmall`
+11sp, så ingen af labels'ne køber store-tekst-undtagelsen.
 
-| Element | Lys | Mørk (umålt i pixel) | Krav | Dom |
+| Element | Lys | Mørk | Krav | Dom |
 | --- | --- | --- | --- | --- |
-| Stort KPI-tal (`onSurface` på `surfaceVariant`) | 16,12:1 | 13,75:1 | 4,5:1 | PASS |
-| Tal på det grønne PR-kort | 13,27:1 | 15,25:1 | 4,5:1 | PASS |
-| Kortets caption (`onSurfaceVariant`) | 9,37:1 | 5,96:1 | 4,5:1 | PASS |
-| Kicker "SESSION REPORT" (`TextBlue`) | 8,72:1 | 9,65:1 | 4,5:1 | PASS |
-| kg-delta-chip, success | 5,70:1 | 7,45:1 | 4,5:1 | PASS |
-| ADVANCE-knappens label (`primary` på `surface`) | 5,17:1 | 4,73:1 | 4,5:1 | PASS |
-| EXPORT CSV | 10,31:1 | 6,86:1 | 4,5:1 | PASS |
-| Kort mod baggrund (ikke-tekst) | 1,08:1 | 1,27:1 | 3:1 | stående valg, se Åbne issues |
-| `CardHairline` mod baggrund | 2,14:1 | 2,54:1 | 3:1 | stående valg |
+| WORKOUT COMPLETE (`onBackground`) | 14,97:1 | 17,42:1 | 4,5:1 | PASS |
+| KPI-tal på neutral flise (`onSurface`) | 16,12:1 | 13,75:1 | 7:1 | PASS |
+| KPI-label/enhed/caption (`onSurfaceVariant`) | 9,37:1 | 5,96:1 | 4,5:1 | PASS |
+| KPI-tal på Block PRs-flisen (`onSurface` på grøn tint) | 13,27:1 | 15,25:1 | 7:1 | PASS |
+| Block PRs-label + pokal (`SignalGreenOnTint` på grøn tint) | **5,33:1** | 9,63:1 | 4,5:1 tekst / 3:1 ikon | PASS, snævrest i **lyst** |
+| "in Intensification" (`onSurfaceVariant` på grøn tint) | 7,71:1 | 6,61:1 | 4,5:1 | PASS |
+| Info-rækken "Lower volume expected…" (`onSurfaceVariant` på baggrund) | 8,70:1 | 7,55:1 | 4,5:1 | PASS |
+| Kortkicker "e1RM vs …" (`TextBlue` på `surface`) | 8,72:1 | 9,65:1 | 4,5:1 | PASS |
+| "NEW BLOCK PR" (`SignalGreenOnTint` på `surface`) | 7,13:1 | 9,99:1 | 4,5:1 | PASS |
+| Løftenavn (`onSurface` på `surface`) | 17,74:1 | 15,81:1 | 4,5:1 | PASS |
+| Kortets brødtekst (`onSurfaceVariant` på `surface`) | 10,31:1 | 6,86:1 | 4,5:1 | PASS |
+| Success-chippens tekst (`SignalGreenOnTint` på grøn tint) | 6,24:1 | 8,63:1 | 4,5:1 | PASS |
+| DONE-label (`onPrimary` på `primary`) | 5,17:1 | **4,82:1** | 4,5:1 | PASS, skærmens tyndeste margin |
+| Export CSV (`onSurfaceVariant` på `surface`) | 10,31:1 | 6,86:1 | 4,5:1 | PASS |
+| **Neutral delta-chip: fyld mod flisen** | **1,00:1** | **1,00:1** | 3:1 | **FAIL** — se PSM-13 |
+| **Neutral delta-chip: kant mod flisen** | **2,39:1** | **2,09:1** | 3:1 | **FAIL** — se PSM-13 |
+| Success-chippens fyld mod kortet (ikke-tekst) | 1,11:1 | 1,17:1 | 3:1 | teksten bærer, se PSM-13 |
+| Periodization-chippen (`surfaceVariant` på `surface`) | 1,10:1 | 1,15:1 | 3:1 | ikke-interaktiv, se PSM-13 |
+| `CardHairline` mod baggrund | 2,14:1 | 2,54:1 | 3:1 | **stående valg**, ikke genåbnet |
 
-Rapporten har ingen tekstkontrast under grænsen i nogen af temaerne. Det er værd at skrive, fordi
-det mørke tema aldrig er set af et menneske på denne skærm.
+**Ingen tekst i nogen af de to temaer ligger under 4,5:1.** Det er første gang det kan skrives om
+rapporten på grundlag af optagelser i begge temaer.
 
-### Geometri — målt i pixels på ejerens billeder
+**Den lyse er den snævreste to steder** — Block PRs-labelen 5,33:1 mod mørks 9,63:1, og DONE
+5,17:1 mod 4,82:1 den anden vej. Ingen af dem er et fund; de står her fordi "mørk er nok det
+værste" er den antagelse `ui-measure`-skillen advarer imod, og den holder ikke her.
 
-Fra `ui-measure rhythm` på `ark-lys-foer.jpg`, boks x 70-1010, 2,75 px/dp:
+### Neutral delta-chip — målt i pixels, ikke kun i tokens
 
-| Bånd | Element | Mål |
-| --- | --- | --- |
-| y 609-740 | Sleep-rækken | **48,0dp** høj |
-| y 905-1036 | Stress-rækken | **48,0dp** |
-| y 1201-1332 | RPE, hele trin | **48,0dp** |
-| y 1344-1475 | RPE, halve trin | **48,0dp**, **4,4dp** under rækken over |
-| y 1632-1785 | Bodyweight-feltet | 55,6dp |
-| y 1896-2049 | SAVE & FINISH | **56,0dp** |
-| y 2072-2203 | CANCEL | 47,6dp, 8,4dp under SAVE |
+Fra `probe` tværs over chippens venstre kant på `…-rapport-lys-top-foer-runde2.jpg`, y=660:
 
-Cellebredde: 1080px − 2×24dp `DialogPadding` = 344,7dp / 5 = **68,9dp** pr. celle i den primære
-række, samme bredde i den indskudte. Hver celle er altså 68,9 × 48,0dp — over Fitts-minimum på
-48dp i begge akser, under de 56-64dp skillen anbefaler for kritiske handlinger ved træthed.
+- x 186-188: `#F3F4F6` — flisens flade
+- x 189-191: `#9C9FA6` / `#9B9FA8` — kantens kerne
+- x 192-194: `#F3F4F6` — chippens indre
 
-Den indskudte række holder sin kontrakt: fire halvtrins-celler forskudt en halv celle, så 6.5
-sidder centreret i mellemrummet mellem 6 og 7. Position afbilder værdi lineært på tværs af begge
-bånd. Det er rigtigt gjort og skal ikke røres.
+Chippens **indre er bit-identisk med flisen udenom**. Det samme i mørk: `#262626` udenfor,
+`#53585E` i kanten, `#262626` indenfor. Kanten er 3px bred ved 2,75 px/dp, altså en rigtig 1dp
+streg og ikke et antialiasing-artefakt — samme kontrol som den der aflivede runde 1's falske
+2,07:1-fund.
 
-CANCELs underkant ligger 2203 af 2400 — **23,6dp fri** over navigationslinjen. Arket klipper
-altså ikke i den fotograferede tilstand. Se Åbne issues for hvorfor det alligevel står opført.
+### Geometri — flugten holder, målt på de nye optagelser
 
-Fra `rhythm` på `rapport-lys-top.jpg`, de to øverste KPI-fliser hver for sig:
+`ui-measure rhythm` på `…-rapport-lys-top-foer-runde2.jpg`, 2,75 px/dp:
 
-| | Duration | Volume | Forskel |
+| Række | Venstre flise | Højre flise | Forskel |
 | --- | --- | --- | --- |
-| Flisens label | y 541-566 | y 543-566 | 0dp — flugter |
-| **Flisens tal** | y 661-701 | y 614-663 | **13,8dp** ved underkant, 17,1dp ved overkant |
+| **Øverste:** Duration `64` mod Volume `8,002` | y 553-593 | y 552-601 | **1px = 0,4dp** ved overkant |
+| **Nederste:** RPE `+0.2` mod Block PRs `2` | y 1074-1115 | y 1074-1114 | **0px = 0,0dp** |
+
+De 8px forskel ved Volume-tallets *underkant* er kommaets underlængde i `8,002`, ikke en
+forskydning: overkanterne er 552 og 553.
+
+Til sammenligning målte runde 1 **17,1dp** i øverste række og **12,7dp** i nederste, og
+`owner_decisions.md` beskriver stadig den nederste som åben og uløst. **Begge er lukket.**
+Øverste af PSM-07, nederste af `UX-10` (commit `44d720e`).
+
+Øvrige mål på samme billede:
+
+- DONE: **154px = 56,0dp** høj, **990px = 360,0dp** bred, y 1951-2104 — 81-88 % nede, prime
+  thumb zone.
+- Export CSV: label y 2157-2192, trykmål `heightIn(min = SecondaryActionHeight)` = 48dp.
+- Periodization-kortet, quiet-grenen, på `…-rapport-lys-scrollet-foer-runde2.jpg`: kortkant
+  y 1570, label y 1610-1633 → **12,0dp** over labelen; chippens underkant til kortkanten
+  **19,3dp**. Se PSM-16.
 
 ---
 
-## 3. Ergonomi
+## 4. Ergonomi
 
-**Fitts.** Alle interaktive mål på arket rydder 48dp: skalaceller 68,9 × 48,0dp, bodyweight-feltet
-55,6dp, SAVE & FINISH 56,0dp, CANCEL 47,6dp. På rapporten er ADVANCE 56dp (`PrimaryActionHeight`,
-bevidst valgt i kommentaren ved `WorkoutSessionComponents.kt:2004`), DONE og EXPORT CSV 48dp.
-Ingen mål under grænsen nogen af stederne.
+**Fitts.** DONE måler 56,0 × 360,0dp — over de 56-64dp skillen anbefaler for kritiske handlinger
+ved træthed i den ene akse, og hele skærmbredden i den anden. Export CSV har 48dp minimum.
+ADVANCE (ikke i disse optagelser; quiet-grenen er fremme) er `PrimaryActionHeight` = 56dp,
+bevidst valgt. Ingen mål under grænsen.
 
-Afstanden mellem de to RPE-bånd er 4,4dp. Det er under de 8dp skillen sætter som minimum mellem
-targets, og det er de to bånd hvor en fejl er dyrest: 9 værdier, halvtrin, efter et tungt sæt.
+Arket er uændret siden runde 1's måling: skalaceller 68,9 × 48,0dp, bodyweight-feltet 55,6dp,
+SAVE & FINISH 56,0dp, CANCEL 47,6dp. **De 4,4dp mellem RPE's to bånd står stadig**, under de 8dp
+skillen sætter som minimum mellem targets, på netop den kontrol hvor et fejltryk er dyrest.
+PSM-02 er den afbødning der blev valgt frem for at flytte båndene; den er stadig ubevist
+(PSM-14).
 
-**Hoober.** SAVE & FINISH ligger 79-85 % nede — prime zone. CANCEL under den, hvilket er den
-rigtige rækkefølge: den farligste knap er den sværeste at ramme. Sleep-rækken ligger 25-31 % nede,
-i strækzonen, men det er den mindst kritiske input og arket kan ikke gøres kortere uden at fjerne
-noget.
+**Hoober.** Rapportens eneste altid-tilgængelige handling ligger i bundbjælken i prime zone.
+ADVANCE ligger i indholdet og kan scrolle ud af syne. Det er et **stående valg** fra runde 1
+(*"hvilket er rigtigt, fordi den ikke er den handling skærmen findes for"*) og genåbnes ikke.
 
-På rapporten ligger DONE og EXPORT CSV i en fast bundbar med `navigationBarsPadding()`
-(`WorkoutSessionComponents.kt:1655`). ADVANCE ligger derimod i indholdet og kan scrolle ud af
-syne — hvilket er rigtigt, fordi den ikke er den handling skærmen findes for.
-
----
-
-## 4. Kognitiv belastning
-
-**Hicks.** Arket stiller tre spørgsmål med 5 + 5 + 9 svarmuligheder. Ni for RPE er domænets eget
-tal og kan ikke skæres. De tre spørgsmål er ikke for mange.
-
-Rapporten viser fire KPI-fliser, ét performance-kort med op til seks løft, og ét statuskort. Det
-er meget for en skærm der vises umiddelbart efter sidste sæt — men den er scrollbar og alt over
-folden er de fire tal. Acceptabelt.
-
-**Millers.** Rapporten chunker godt: "8.661 KG / all completed sets / +2.739 KG / vs last same
-workout · +46 %" er fire adskilte niveauer af én oplysning, i fire forskellige typografiske
-tiers (20sp Black mono → 12sp → chip → 12sp). Det virker.
-
-**Visuelt hierarki, rapporten.** De to øverste tal — de eneste to der skal aflæses på under to
-sekunder — står 13,8dp fra hinanden lodret. LX26-kommentaren ved `WorkoutSessionComponents.kt:2182`
-fordeler flisens slæk jævnt omkring værdiblokken netop for at holde *labels* på linje, og det
-lykkes (målt: 0dp forskel). Men labels er ikke det man læser. Se PSM-07.
-
-**Glanceability, arket.** Det valgte tal er markeret på tre måder: fyld (1,22:1 / 1,51:1 mod
-fladen — praktisk talt usynligt på afstand), skriftvægt (ExtraBold mod Medium) og farve (4,24:1 /
-3,13:1). Ingen af de tre bærer alene på en armslængdes afstand i genskin, og den ene der burde,
-er den svageste. Se PSM-01.
+**Én ting er blevet bedre og må ikke ødelægges:** `UX-01` fjernede 1:1-vægtningen mellem DONE og
+EXPORT CSV. En senere runde der "genindfører symmetri" i bundbjælken ruller den tilbage.
 
 ---
 
-## 5. HCD-analyse
+## 5. Kognitiv belastning
 
-**User intent.** Arket er en afbrydelse mellem "jeg er færdig" og "vis mig resultatet". Linjen
-"Feeds recovery trends and RPE suggestions." (`:2379`) forklarer hvorfor den findes, og det er
-rigtigt gjort — den er sat ind af en tidligere runde med præcis den begrundelse.
+**Hicks.** Rapporten har ingen handlinger over folden og to i bunden (DONE, Export CSV), plus
+ADVANCE i indholdet når ugen er færdig. Det er inden for grænsen. **Men den har tre usynlige
+til:** top-barens overflow-menu bærer Edit Targets, Edit Sets og — efter ét klik — Delete
+Workout. Se PSM-12.
 
-**Error prevention.** Stærkt på vej ud: scrim- og back-vetoet ligger i `confirmValueChange`
-(`:2337`), ikke kun i `onDismissRequest`, med en kommentar der navngiver den fejl konstruktionen
-undgår. Bekræftelsen siger hvad der sker: "the workout will remain active".
+**Millers.** Fliserne chunker rigtigt: "8,002 KG / all completed sets / −800 KG / vs same
+workout · −9 %" er fire typografiske niveauer af én oplysning. Sammenligningskortet gør det
+modsatte, se PSM-11.
 
-Svagt på vej ind: **et tryk på en skala kan ikke fortrydes.** Kommentaren ved `:2304` findes
-udelukkende for at holde urørte skalaer på `null`, så wellness-trends ikke forurenes af syntetiske
-observationer — men et fejltryk konverterer `null` til en permanent falsk aflæsning, og arket har
-intet clear. Se PSM-02.
+**Visuelt hierarki.** Rækkefølgen er WORKOUT COMPLETE → fire fliser → info-række →
+sammenligningskort → periodiseringskort → footer. Det der kan handles på (ADVANCE, DONE) ligger
+sidst og nederst, hvilket er besluttet. Det der skal aflæses på under to sekunder ligger øverst.
+Korrekt.
 
-**Feedback.** Haptik på hvert valg (`TextHandleMove`), haptik på ADVANCE (`LongPress`). Ingen
-feedback på SAVE & FINISH ud over at arket lukker. Acceptabelt.
-
-**Systemstatus.** `incompleteSets > 0` er arkets eneste advarsel, og den renderes som en
-annotation: labelMedium 12sp fed i `onSurfaceVariant`, ingen ikon, ingen signalrolle, samme farve
-som "Poor" og "Great". Se PSM-05.
-
-**Accessibility.** Cellerne i `SegmentedGridRow` er rene `Modifier.clickable`-Bokse. Ingen
-`Role.RadioButton`, ingen `selected`-tilstand, ingen gruppering, ingen `contentDescription`.
-TalkBack annoncerer "4, dobbelttryk for at aktivere" uden at sige hvad der er valgt, hvilken skala
-tallet hører til, eller at valgene udelukker hinanden. Se PSM-03.
+**Glanceability.** De fire tal måler 13,3-16,1:1 og er `headlineMedium` Black i mono med `tnum`.
+De er skærmens stærkeste element, og det er de rigtige fire.
 
 ---
 
-## 6. Styrkeløft-evaluering
+## 6. HCD-analyse
 
-**Aflæselighed.** Rapportens tal er mono, `tnum`, 20sp Black, 16,12:1. De er gode. Arkets valgte
-tal er 16sp ExtraBold ved 3,13:1 i mørk. En løfter der lige har afsluttet en session og vil
-kontrollere at RPE 9,5 sidder rigtigt, skal kigge to gange.
+**User intent.** Skærmen svarer på "hvad blev det til". Den gør det på fire tal og ét kort.
 
-**Sætlogning under træthed.** Ikke relevant her — arket logger ikke sæt. Men det afslutter dem:
-SAVE & FINISH bag `incompleteSets`-linjen er det sted hvor ulogede sæt bliver endelige.
+**Error prevention.** Svag på præcis ét sted, og det er det farligste: PSM-12. Alt andet er
+stramt — advance-knappen har en bekræftelsesdialog der navngiver konsekvensen,
+`isBottomNavVisible` er allerede afledt så tab-baren ikke konkurrerer med DONE
+(`WorkoutSessionViewModel.kt:418`), og arkets scrim-veto ligger i `confirmValueChange` og ikke
+kun i `onDismissRequest`.
 
-**Enhåndsbetjening.** Arket kan betjenes med tommelen for de to nederste skalaer og begge knapper.
-Sleep-rækken kræver at man flytter hånden eller strækker. Uundgåeligt.
+**Feedback.** `exportSessionData` (`:3368`) starter en `ACTION_SEND`-chooser og skriver
+`errorMessage` hvis ingen app kan tage imod. `SnackbarHost` ligger i den ydre `Box`
+(`WorkoutCalendarScreen.kt:704`), **søskende til if/else'en**, så beskeden når rapporten. Det er
+efterprøvet og er ikke et fund. To tavse udgange findes dog: `pageCache[date] ?: return@launch`
+og `pageState.workout ?: return@launch` giver intet svar overhovedet. Ikke nåelig fra rapporten,
+hvor begge nødvendigvis findes; noteret som PSM-N7, ikke rejst.
 
-**Genskin.** Domænets 7:1 gælder de kritiske tal. På arket er det valgte tal det kritiske tal, og
-det måler 4,24:1 / 3,13:1. På rapporten rydder alle tal 13:1.
+**Systemstatus.** Rapporten siger ikke fra når sessionen ikke indeholdt noget. Se PSM-17.
 
-**Plate math / tonnage.** Tonnage er formateret med tusindtalsseparator og afrundet, ikke
-trunkeret (VOL-01/K2 ved `:2152`). Korrekt.
+**Accessibility.** Rapporten har ingen `contentDescription` og ingen semantisk gruppering: hver
+flise annonceres som fem løsrevne tekstknuder ("Duration", "64", "MIN", "+29 MIN", "vs same
+workout"). Det står i State-gaps frem for som et ID: PSM-03 fra runde 1 er stadig åben på arket,
+TalkBack må ikke tændes, og at lægge mere uverificerbart arbejde oven på et uverificerbart ID
+gør ingen af delene færdig.
 
 ---
 
-## 7. Prioriteret action-tabel
+## 7. Styrkeløft-evaluering
+
+**Aflæselighed.** Alle fire tal rydder domænets 7:1 med god margin. Tonnage er afrundet og
+tusindtalssepareret med `Locale.US` (`formatTonnage`, `:2395`). kg-deltaer går gennem
+`formatSignedKg`, som er `Locale.US` og én decimal (`Formatters.kt:73`). **Regel 28 er overholdt
+overalt på denne skærm** — efterprøvet i kilden, ikke antaget. Ingen af tallene går gennem
+`formatWeight` (regel 29).
+
+**Genskin.** Det svageste element under genskin er DONE-labelen ved 4,82:1 i mørkt tema. Det er
+en knap, ikke et tal, og den bærer ikke mening alene.
+
+**Sætlogning under træthed.** Ikke relevant på rapporten. På arket er det stadig SAVE & FINISH
+bag `incompleteSets`-linjen der gør ulogede sæt endelige — og den linje er stadig ikke set
+rendret i nogen tilstand.
+
+---
+
+## 8. Skærmen som helhed
+
+Fire spørgsmål, hver besvaret.
+
+**1. Viser to kort det samme tal — er ét udledt af det andet?**
+
+**Ja, og regnestykket er:** blokdelta = `sessionMaxE1RM − blockBest`
+(`AnalyticsCalculator.kt:156`), all-time-delta = `sessionMaxE1RM − historicalBest1RM` (`:141`).
+Differencen mellem dem er `historicalBest1RM − blockBest`, som er **nul hver gang løfterens
+bedste nogensinde for det løft blev sat inde i den igangværende blok**. På ejerens optagelse står
+`+27.1 KG` to gange, og de fire linjer imellem dem påstår at det er to sammenligninger.
+**PSM-11.**
+
+Det andet par er derimod i orden og skal ikke røres: KPI-flisen "Block PRs 2" og kortets to
+navngivne PR'er er en optælling og dens medlemmer, ikke to udgaver af samme tal. `UX-08` byggede
+netop den forbindelse med vilje.
+
+**2. Burde flere kort være ét?**
+
+Nej for de fire fliser: hver understøtter en navngivelig beslutning — volumen mod samme workout
+("gjorde jeg arbejdet"), RPE Match ("lå indsatsen hvor den skulle"), Block PRs ("flyttede noget
+sig"). **Duration er den svageste**, og det er appen selv der siger det: `deltaPositive = false`
+er sat *med vilje* så chippen bliver NEUTRAL, fordi "a longer session is neither good nor bad".
+En flise hvis eget mærke siger at tallet hverken er godt eller skidt, understøtter svært en
+beslutning. **Det er et spørgsmål til ejeren, ikke en spec** — PSM-Q1.
+
+**3. Bryder ét kort skærmens konvention?**
+
+`RpeStatusKpiBlock` (`:2958`) er ikke et `KpiBlock`-kald men en håndbygget tvilling med sin egen
+`Surface`, sin egen `Column` og sin egen padding. `UX-10` fik de fire fliser til at læses ens ved
+at **redigere begge komponenter**. Det er PSM-N2's fejlform et niveau op: to ting der skal holdes
+i sync i hånden. Afvigelsen er reel, men arvet og ikke besluttet — noteret som **PSM-N5**, ikke
+som et ID, fordi at samle dem er en refaktorering og ikke et UX-fund.
+
+**4. Leder det der kan handles på?**
+
+Nej — og det er besluttet. Se Ergonomi.
+
+---
+
+## 9. Ordlyd
+
+Hvert forslag er **`[FORSLAG — ejerens ordlyd]`**. Ordlyd afgøres i `owner_decisions.md`.
+
+- **Kortet modsiger sig selv over fire linjer.** "Block best, not all-time." står som anden linje
+  i kortet; fire linjer nede står "All-time — same lift" med et all-time-tal. Sætningen blev
+  skrevet af `UX-09` for at navngive hvilket grundlag der **ikke** bruges til overskriften — men
+  den læses som at all-time ikke er på kortet, og det er den. Behandles sammen med PSM-11, som
+  alligevel omskriver blokken.
+- **"All-time — same lift" og "vs all-time best" siger det samme to linjer i træk.** Kommentaren
+  ved `:2118` fjernede allerede løftenavnet fra den nederste af netop den grund; den anden
+  halvdel af gentagelsen står tilbage. Fold ind i PSM-11.
+- **"vs same workout" står to gange side om side** i øverste fliserække, én gang under hver chip.
+  Hver caption scoper sin egen chip, så de er ikke redundante i streng forstand — men linjen
+  læses to gange på samme vandrette bånd. Lav prioritet; en flytning til én linje under rækken
+  koster layout og er ikke oplagt bedre.
+- **"Wk 3" står to gange på skærmen.** Top-barens undertitel bygges af `formatPeriodizationTag`
+  (`IronLogScaffold.kt:224`) og periodiseringschippen af "Wk N · session M of K"
+  (`WorkoutSessionComponents.kt:2303`). LX27 fjernede programnavn og bloktag fra kortet af præcis
+  den grund og lod ugen stå. **PSM-15.**
+- **Går appen i god for sit eget valg?** Ikke længere. `UX-09` fjernede "Block best is the fair
+  comparison here". Ingen nye tilfælde fundet.
+- **Modsiger en overskrift sit eget tal?** Nej, ingen fundet i denne runde.
+
+---
+
+## 10. Prioriteret action-tabel
 
 | ID | Severity | Screen/Component | Problem | Specification | Success metric |
 | --- | --- | --- | --- | --- | --- |
-| **PSM-01** | **BLOCKER** | Ark · `SegmentedGridRow` valgt celle | Valgt tal måler 4,24:1 lys / **3,13:1 mørk**. Mørk falder under AA. Den kritiske variant ved siden af måler 6,46:1 / 8,44:1 — det flagede svar er tydeligt, det almindelige er ikke | Giv den normale markering samme konstruktion som den kritiske: en rolle-egen on-tint-farve der rydder 7:1 på sit eget fyld i begge temaer. Findes allerede i temaet: blå-800 i lys, blå-200 i mørk | ≥7:1 i begge temaer, målt på tokens og bekræftet i pixels. Ingen ændring af fyldfarven |
-| **PSM-02** | **HIGH** | Ark · alle tre skalaer | Et tryk kan ikke fortrydes. `null` betyder "ikke rapporteret" og beskyttes eksplicit i koden — men et fejltryk gør `null` til en permanent falsk aflæsning uden vej tilbage. 4,4dp mellem de to RPE-bånd gør fejltryk sandsynlige | Genklik på den valgte celle sætter skalaen tilbage til ubesvaret. Samme haptik | Tryk 4 → tryk 4 igen → ingen celle fyldt; submit sender `null` |
-| **PSM-03** | **HIGH** | Ark · `SegmentedGridRow` | Ingen selection-semantik. Cellerne er nøgne `clickable`-Bokse: TalkBack siger hverken hvad der er valgt, hvilken skala det hører til, eller at valgene er gensidigt udelukkende | Hver celle får radioknap-rolle og valgt/ikke-valgt tilstand; rækken grupperes under sin egen label, så skalaens navn annonceres én gang og ikke pr. celle | TalkBack læser "Sleep Quality, 4 af 5, valgt" på den valgte og "ikke valgt" på de øvrige. Skal verificeres med TalkBack tændt, ikke fra kode |
-| **PSM-04** | MEDIUM | Ark · cellekanter | Kant og skillelinjer måler 2,53:1 / 2,26:1 mod fladen, under 3:1 for ikke-tekst. Kanten er det eneste der siger "fem separate mål"; fyldet bidrager 1,22:1 / 1,51:1 | Kontrollens ydre kant og cellernes skillelinjer skal rydde 3:1 mod arkets flade i begge temaer. `ControlBorder` findes allerede til netop dette og er ikke brugt her | ≥3:1 i begge temaer. Kontrollen skal stadig læses som ét felt, ikke fem knapper |
-| **PSM-05** | MEDIUM | Ark · `incompleteSets`-linjen | Arkets eneste advarsel er sat som annotation: 12sp fed i `onSurfaceVariant`, ingen ikon, ingen signalrolle, samme farve som "Poor"/"Great". Den dækker det eneste uigenkaldelige på arket | Linjen får WARNING-rollen og et ikon, så mening ikke bæres af tekst alene, og placeres så den ikke kan forveksles med skalaernes hjælpetekst | Advarslen er visuelt adskilt fra hjælpetekst i begge temaer, ≥4,5:1, og bærer ikon + tekst |
-| **PSM-06** | MEDIUM | Rapport · performance-kortet | Kortet kan rendere som overskrift over ingenting. `:1852` har en tom then-gren for `totalCompletedSets == 0`, og else-if kræver både `heroName` og `heroDelta`. Begge veje efterlader "e1RM vs Intensification Best" + "Block best is the fair comparison here." over en tom kasse | Kortet får en tom tilstand der siger hvorfor der ikke er noget at sammenligne, eller udelades helt når der ikke er en sammenligning at vise | Ingen kodesti kan producere et kort med overskrift og tom krop |
-| **PSM-07** | MEDIUM | Rapport · `KpiBlock` | De to tal der skal aflæses på under to sekunder står 13,8dp fra hinanden lodret. LX26 fordeler slæk omkring værdiblokken for at flugte *labels* — det lykkes (0dp) — men labels er ikke det man læser | Værdiblokken forankres, så søskendefliser deler grundlinje. Slæk lægges under værdiblokken i stedet for omkring den | Duration- og Volume-tallenes underkant inden for 2dp af hinanden, målt på et screenshot. Labels må gerne miste deres flugt |
-| **PSM-08** | LOW | Ark · sektionslabels | Bruger `colorScheme.primary`: 5,17:1 / **4,73:1**. Rapporten udskiftede præcis denne farve med `TextBlue` (8,72:1 / 9,65:1) i H2-#4 og igen i P15. Arket beholdt den farve to runder har forkastet | Sektionslabels bruger `TextBlue` som resten af flowet | 8,72:1 lys, 9,65:1 mørk. Ingen anden farveændring på arket |
-| **PSM-09** | LOW | Rapport · flisetitler | Fire fliser, to konventioner: `KpiBlock` skriver sin label ordret ("Duration", "Volume", "Block PRs"), `RpeStatusKpiBlock` har "RPE MATCH" hårdkodet. Samme style, samme vægt, samme letterSpacing — kun versaliseringen skiller | Én konvention på tværs af de fire fliser | Alle fire flisetitler har samme versalisering på ét screenshot |
-| **PSM-10** | LOW | Ark · bodyweight-feltet | Ordet "Optional" står som placeholder. M3 viser kun placeholder når feltet har fokus, så i hviletilstand — dér hvor man beslutter om feltet skal springes over — findes ordet ikke på skærmen. Bekræftet i ejerens billede: feltet siger kun "Bodyweight today (kg)". Det samme gælder usagt for alle tre skalaer | Valgfriheden fremgår i hviletilstand, for feltet og for skalaerne under ét | "Optional" eller tilsvarende er læsbart uden at røre feltet, på et screenshot af åbningstilstanden |
+| **PSM-11** | **BLOCKER** | Rapport · sammenligningskortet | Det samme tal trykkes to gange, `+27.1 KG` under "NEW BLOCK PR" og `+27.1 KG` under "All-time — same lift". De to deltaer er identiske hver gang all-time-bedste blev sat i den igangværende blok. Fire linjer og en divider bruges på at gentage et tal, under labels der påstår to sammenligninger. Dertil siger "Block best, not all-time." lige over en all-time-blok | Når de to deltaer er lig hinanden ved den trykte præcision (0,1 kg, `formatSignedKg`), må all-time-blokken **ikke gentage tallet**. Enten konstateres det i én linje at blok-bedste ER all-time-bedste, eller blokken udelades. Ordlyden er ejerens. Når de er forskellige, står blokken uændret | På en golden med en fixtur hvor `topLiftDelta == topBlockLiftDelta`: den streng `formatSignedKg` giver for det delta optræder **præcis én gang** i kortet. Assertion, ikke øjemål |
+| **PSM-12** | **HIGH** | Rapport · top-barens overflow-menu | "Edit Sets" er live mens rapporten dækker siden, og bag den bliver "Delete Workout" synlig. Rækkevidde bevist: `WorkoutSessionViewModel.kt:3343` sætter `isCompleted = true` og `:3352` sætter `isSessionFinished = true` i samme `finishWorkout`; menuen gater på `isCurrentPageCompleted` henholdsvis `isEditingCompletedSession`; `setEditCompletedSession` (`:650`) rydder ikke `isSessionFinished`, så rapporten bliver stående og de sæt man lige har låst op, er usynlige | **Ejerens valg mellem to former.** (A) De to punkter tilbydes ikke mens `isSessionFinished` er sandt. (B) "Edit Sets" lukker rapporten ved bekræftelse, så de oplåste sæt er på skærmen. Ikke begge, og ikke en tredje | En test der driver `finishWorkout` og asserterer på de to tilstandsflag: efter den valgte form kan `isEditingCompletedSession` ikke være sand samtidig med `isSessionFinished`, eller menupunkterne er ikke tilbudt. Ingen enhed |
+| **PSM-13** | MEDIUM | Rapport · `KgDeltaChip`, NEUTRAL-rollen | Chippens fyld er `surfaceVariant`, altså **bit-identisk med KPI-flisen den ligger på** — målt 1,00:1 i tokens og i pixels i begge temaer. Dens eneste afgrænsning er `outlineVariant`, målt **2,39:1 lys / 2,09:1 mørk** mod 3:1-gulvet. To kommentarer i samme fil er desuden uenige: `:2372` siger "neutral = surfaceVariant filled … hairline for at holde chippen separabel", `:2530` siger "Neutral = surface-fill på surfaceVariant-kortet (kontrast)" | Neutral-chippens afgrænsning skal rydde 3:1 mod den flade den ligger på, i begge temaer. `ControlBorder` findes til det og måler 6,87:1 / 5,96:1 — samme substitution som PSM-04 lavede på skalacellerne, og ejeren har allerede accepteret prisen dér. Ret den kommentar der er forkert; behold den der er rigtig | ≥3:1 i begge temaer, målt på tokens. Chippen skal stadig læses som underordnet success-chippen, ikke som en knap. Pinnes på `post-session-report-light` og `-dark` |
+| **PSM-14** | MEDIUM | Ark · hele komponenten | **`PostWorkoutSurveyDialog` har nul Roborazzi-goldens.** Derfor står runde 1's PSM-02, PSM-03 og PSM-05 stadig åbne — og runde 1's log begrunder det med at PSM-02 *"kan ikke enhedstestes … en Compose-UI-test ville kræve `connectedAndroidTest`"*. **Det er efterprøvet forkert:** repoet kører allerede Compose-interaktionstests på JVM under Robolectric, fx `performClick` i `BlockLiftsLargeFontScreenshotTest.kt:110` og i `OverallCardTest.kt` | Arket får goldens i begge temaer i mindst tilstandene: alle skalaer ubesvarede, én normal + én kritisk markering, og `incompleteSets > 0`. Dertil to JVM-tests: genklik på den valgte celle giver `null` tilbage (PSM-02), og cellerne bærer `Role.RadioButton` + valgt/ikke-valgt med skalalabelen som `heading` (PSM-03, den målbare halvdel) | PSM-02 og PSM-05 lukkes helt. PSM-03 lukkes for semantik-træet; **den hørbare halvdel forbliver `[UMÅLT]`** og skal skrives sådan, ikke lukkes |
+| **PSM-15** | LOW | Rapport · periodiseringschippen | "Wk 3" står to gange på skærmen — i top-barens undertitel (`IronLogScaffold.kt:224`) og i chippen (`WorkoutSessionComponents.kt:2303`). LX27 fjernede programnavn og bloktag fra kortet af netop den grund og lod ugen blive | Chippen dropper `Wk N` -præfikset og siger kun det der er dens eget: sessionens position i ugen | Chippens tekst er "session 3 of 5". Pinnes på `post-session-report-light`, som allerede rammer denne gren (`weekSessionsDone = 1` af `5`) |
+| **PSM-16** | LOW | Rapport · periodiseringskortet, quiet-grenen | Kortet er bundtungt: målt **12,0dp over labelen mod 19,3dp under chippen**. Årsagen er en `Spacer(8.dp)` efter chippen med intet under sig, oven i kortets egne 12dp bundpadding | Den afsluttende `Spacer` i `else`-grenen udgår. Advance-grenens `Spacer` mellem knap og statuschip er en anden og skal blive | Over- og underkant inden for 2dp af hinanden, målt med `ui-measure rhythm` på `post-session-report-light` |
+| **PSM-17** | LOW | Rapport · nul fuldførte sæt | Med `totalCompletedSets == 0` renderer **hverken** sammenligningskortet **eller** `UX-11`s "Nothing to compare against yet"-linje — begge er gated på `> 0`. Skærmen viser da `0 KG / all completed sets`, `0` PR'er og `—` RPE uden ét ord om at sessionen ikke registrerede noget. Nåelig: `finishWorkout` (`:3067`) har ingen sætoptællings-vagt, og "Finish Workout" gater kun på `hasActiveWorkout` | Tilstanden får én linje der siger hvad der skete, i samme form som `UX-11`s. `UX-11`s egen begrundelse holder stadig — man må ikke love et grundlag næste gang — så linjen skal **konstatere** og ikke **love**. Ordlyden er ejerens | En golden med `totalCompletedSets = 0` viser en linje. Ingen kodesti hvor sammenligningszonen er helt tavs |
+
+Syv rækker. Der er ikke ti fund; runde 1 lukkede syv af sine egne, og resten af skærmen måler
+rent.
 
 ---
 
-## 8. State-gaps
+## 11. Detailed specifications
 
-### Session Metrics-arket
+### PSM-11 — sammenligningskortet må ikke trykke ét tal to gange
 
-| Tilstand | Fotograferet | Status |
+**Hvad/hvor.** `PostSessionFlashScreen`, blokken "All-time — same lift" (`:2100-2141`), som
+renderes når `isNonTestingPhase && allTimeForHero != null`.
+
+**Nuværende problem, målt på `…-rapport-lys-top-foer-runde2.jpg` og
+`…-rapport-moerk-top-foer-runde2.jpg`:** kortet trykker `+27.1 KG` i hero-rækken og `+27.1 KG`
+igen i all-time-rækken, med en divider og en sektionslabel imellem. Begge chips er
+`SignalRole.SUCCESS`, altså samme farve og samme form.
+
+**Hvorfor det ikke er ejerens data der er specielle.** `heroDelta` er `topBlockLiftDelta`, altså
+`sessionMaxE1RM − blockBest`. `allTimeForHero.deltaKg` er `sessionMaxE1RM − historicalBest1RM`.
+Differencen er `historicalBest1RM − blockBest`, som er **nul hver gang all-time-bedste blev sat i
+den igangværende blok**. For en løfter der slår sine egne rekorder inde i blokken, er det
+normaltilfældet — ikke kanten.
+
+**Hvorfor det slap igennem.** `PostSessionFlashScreenshotTest`s fixtur har
+`topLiftDelta = -7.9` og `topBlockLiftDelta = 3.9`. Goldenen fotograferer altså netop det
+tilfælde hvor de to tal er forskellige. En golden er kun så god som sin fixtur.
+
+**Ønsket ændring.** Når `formatSignedKg(heroDelta)` er lig `formatSignedKg(allTimeForHero.deltaKg)`,
+må all-time-blokken ikke gentage chippen. To former er acceptable, og valget er ejerens:
+
+- **(A)** blokken erstattes af én linje der konstaterer at blok-bedste også er all-time-bedste,
+  uden et tal.
+- **(B)** blokken udelades helt, og hero-rækkens mærke bærer oplysningen.
+
+Når de to tal er forskellige, står blokken **uændret**.
+
+**Skyggerisici.** (B) fjerner en oplysning i det tilfælde hvor den intet tilføjer, men gør
+kortets højde afhængig af en talsammenligning — to sessioner i træk kan give kort af forskellig
+højde uden synlig grund. (A) koster en linje der altid er sand og aldrig er et tal.
+
+**Ordlyd er ejerens.** Skriv den ikke fra builderen uden `[AUTO-BESLUTTET — kræver ejer-review]`.
+
+### PSM-12 — hvad overflow-menuen må tilbyde på rapporten
+
+**Rækkevidde, hele kæden, med hvem der sætter hvad:**
+
+1. `finishWorkout` skriver `workout = w.copy(isCompleted = true)` i sidecachen
+   (`WorkoutSessionViewModel.kt:3343`) og `isSessionFinished = true` (`:3352`) i samme funktion.
+2. `scaffoldUiState` udleder `isCurrentPageCompleted = page?.workout?.isCompleted == true`
+   (`:492`).
+3. `IronLogScaffold` viser "Edit Sets" når `isCurrentPageCompleted`, og "Delete Workout" når
+   `hasActiveWorkout || isEditingCompletedSession`.
+4. `WorkoutCalendarScreen.kt:406` erstatter hele sidens indhold med `PostSessionFlashScreen` når
+   `isSessionFinished`.
+5. Bekræftelse af "Edit finished session?" kalder `setEditCompletedSession(true)` (`:650-652`),
+   som **kun** flipper det ene flag.
+
+Resultatet: fra rapporten er det to tryk og en bekræftelse til at "Delete Workout" er synlig, og
+handlingen sletter den session hvis rapport står på skærmen — som ikke kan vise et eneste af de
+sæt der forsvinder. Dialogens egen tekst er korrekt ("cannot be undone"), men den er den eneste
+beskyttelse tilbage.
+
+Bemærk at samme runde (`6088278`) allerede fjernede tab-baren fra denne skærm med begrundelsen
+*"DONE er skærmens vej ud, og med tab-baren under var den én af seks"*. Top-barens menu er den
+samme betragtning én komponent længere oppe, og den blev ikke gjort.
+
+**Måltilstand.** Fra rapporten er der én vej videre (DONE) og ingen destruktiv handling nåelig
+uden først at forlade skærmen.
+
+**Acceptkriterium uden enhed.** En JVM-test på `WorkoutSessionViewModel` der kører
+`finishWorkout` og asserterer den valgte invariant. Formen afhænger af ejerens valg mellem A og B
+og står derfor i `review-evidence.md` som to alternative assertions.
+
+### PSM-13 — hvad en neutral chip skal kunne
+
+Kravet er WCAG 1.4.11's 3:1 for en grænse man har brug for for at identificere komponenten. Målt
+i dag: fyldet 1,00:1, kanten 2,39:1 lys og 2,09:1 mørk.
+
+`solve-alpha` siger at `SlateGray` skulle op på **alpha 0,80** i lys og **1,00** i mørk for at nå
+3,07:1 henholdsvis 3,13:1 — altså at hæve `outlineVariant` globalt, hvilket rammer hver
+række-divider i appen. Det er ikke det denne spec beder om. `ControlBorder` findes til
+kontrolkanter, måler 6,87:1 og 5,96:1 mod flisen, og er allerede den løsning PSM-04 valgte til
+skalacellerne. **Prisen skal siges højt**, som PSM-04's post gør: chippen bliver hårdere end
+3:1-kravet lyder på, og den kommer til at bære en kraftigere kant end kortet omkring den
+(`CardHairline`, 2,14:1 / 2,54:1 — et stående valg).
+
+Success-chippens fyld (1,11:1 / 1,17:1) er **ikke** en del af dette ID: den bærer sin mening i
+teksten, som måler 6,24:1 / 8,63:1, og dens kulør adskiller den. Det samme gælder
+periodiseringschippen, som ikke er interaktiv.
+
+### PSM-14 — hvad der skal pinnes, og hvad der stadig ikke kan
+
+Arket har **nul goldens**. Rapporten har fire (`post-session-report-light`, `-dark`,
+`-first-session`, `-backed-up`). Den asymmetri er hele grunden til at tre af runde 1's ti ID'er
+stadig er åbne.
+
+**Det der kan lukkes uden enheden — og som runde 1 fejlagtigt troede krævede den:**
+
+- **PSM-02.** `SegmentedGridRow` sender `null` tilbage ved genklik
+  (`onValueChange(if (selectedValue == option) null else option)`, `:2820` og `:2854`). En
+  JVM-test kan trykke to gange og assertere at callbacken fik `null`. Beviset for at det kan lade
+  sig gøre er `BlockLiftsLargeFontScreenshotTest.kt:110`, som allerede kalder `performClick()`
+  under Robolectric i dette repo. **Kør testen rød først** ved at sætte argumentet tilbage til
+  `onValueChange(option)`.
+- **PSM-05.** `incompleteSets > 0` er en ren parameter på `PostWorkoutSurveyDialog`. En golden
+  med `incompleteSets = 3` i begge temaer koster ingen data og fremkalder tilstanden præcist.
+- **PSM-03's målbare halvdel.** `Modifier.selectable(selected, role = Role.RadioButton)` og
+  `semantics { heading() }` kan asserteres direkte i semantik-træet.
+
+**Det der ikke kan lukkes:** om TalkBack faktisk **læser** det op. Den påstand skrives `[UMÅLT]`,
+og PSM-03 forbliver delvist åben. Den må ikke markeres PASS på en semantik-assertion alene — det
+er netop den forveksling `A17` i `docs/ai-studio/` også står åben på.
+
+### PSM-15, PSM-16, PSM-17
+
+Specificeret i action-tabellen; de er små nok til ikke at have brug for mere.
+
+For **PSM-17** gælder én ekstra begrænsning: `UX-11`s kommentar begrunder eksplicit hvorfor den
+linje **ikke** vises ved nul sæt — *"with no completed sets there is nothing to compare AND
+nothing being recorded, so promising a baseline for next time would be false"*. Den begrundelse
+er rigtig og skal ikke omgøres. Den nye linje må derfor **konstatere** (der blev ikke logget
+noget) og ikke **love** (næste gang bliver grundlaget).
+
+---
+
+## 12. Acceptkriterier
+
+**Hvert AC herunder afgøres på (a) en Roborazzi-rendering, (b) en måling mod tokens i koden,
+eller (c) en test.** Ingen af dem kræver et nyt enhedsscreenshot. De eksakte golden- og testnavne
+står i `review-evidence.md`, som er bindende.
+
+| ID | Acceptkriterium | Afgøres på |
 | --- | --- | --- |
-| Alle tre skalaer ubesvarede (**startilstanden**) | **Nej** | Målt på tokens: tom kontrol, ingen fyld. Kan ikke nås igen efter første tryk — se PSM-02 |
-| Kritisk markering (sleep 1-2, stress 4-5) | Nej | Målt på tokens: 6,46:1 / 8,44:1. Består |
-| `incompleteSets > 0` | **Nej** | PSM-05. Ejerens to captures havde begge 0 |
-| `programName == null` | Nej | Undertitlen udelades. Ingen layoutrisiko |
-| Bodyweight-feltet med fokus | Nej | Eneste tilstand hvor "Optional" er synlig — PSM-10 |
-| "Discard survey?"-dialogen | Nej | Læst i kode; teksten navngiver konsekvensen korrekt |
-| Stor tekst / font scale | **Nej** | Kolonnen scroller, så SAVE/CANCEL forbliver nåbare. Men se Åbne issues om `navigationBarsPadding()` |
-| TalkBack | **Nej** | PSM-03 |
+| AC-11 | I en fixtur hvor blok-delta og all-time-delta er lig hinanden, optræder den streng `formatSignedKg` giver for det delta **præcis én gang** i sammenligningskortet | (c) test + (a) ny golden |
+| AC-11b | I en fixtur hvor de to deltaer er **forskellige**, er kortet uændret mod i dag — begge chips til stede, samme rækkefølge | (a) de eksisterende goldens må ikke ændre sig |
+| AC-11c | Linjen "Block best, not all-time." og all-time-blokken optræder ikke længere begge to i samme rendering, medmindre ejeren udtrykkeligt vælger det | (a) golden |
+| AC-12 | Efter `finishWorkout` kan den valgte invariant ikke brydes: enten er `isEditingCompletedSession` og `isSessionFinished` ikke sande samtidig, eller de to menupunkter er ikke tilbudt mens `isSessionFinished` | (c) ViewModel-test |
+| AC-13 | Neutral-chippens afgrænsning måler **≥3:1** mod `surfaceVariant` i begge temaer | (b) tokens + (a) golden |
+| AC-13b | Den forkerte af de to modstridende kommentarer om NEUTRAL-fyldet er rettet; den anden står | (c) kodelæsning i QA |
+| AC-14a | `PostWorkoutSurveyDialog` har goldens i **begge** temaer for: alle skalaer ubesvarede, normal markering, kritisk markering, og `incompleteSets > 0` | (a) nye goldens |
+| AC-14b | Genklik på den valgte celle giver `null` til `onValueChange`. **Testen skal være kørt rød først** med `onValueChange(option)` og fejlen citeret i loggen | (c) test |
+| AC-14c | Hver celle bærer `Role.RadioButton` og korrekt valgt/ikke-valgt; skalalabelen er `heading` | (c) semantik-assertion |
+| AC-14d | Advarslen ved `incompleteSets > 0` måler ≥4,5:1 i begge temaer og bærer ikon **og** tekst | (b) tokens + (a) golden |
+| AC-15 | Periodiseringschippen læser "session N of M" uden uge-præfiks | (a) `post-session-report-light` |
+| AC-16 | Periodiseringskortets over- og underkant er inden for **2dp** af hinanden i quiet-grenen | (b) `ui-measure rhythm` på goldenen |
+| AC-17 | En rendering med `totalCompletedSets = 0` indeholder en linje om at sessionen ikke registrerede noget | (a) ny golden |
+| AC-R1 | **Regression, må ikke brydes:** de fire KPI-tal deler grundlinje i begge rækker, inden for 2dp | (b) `ui-measure rhythm` på `post-session-report-light` |
+| AC-R2 | **Regression:** DONE er 56dp høj i fuld bredde; Export CSV er neutral og underordnet | (a) goldens |
+| AC-R3 | **Regression:** ingen tekst på nogen af de to komponenter under 4,5:1 i noget tema | (b) tokens |
+
+`[UMÅLT]` — **om TalkBack læser skalaernes valgtilstand op.** Kan ikke afgøres i denne runde og
+må ikke markeres PASS.
+
+---
+
+## 13. State-gaps
+
+Først dækning, derefter **kvalitet**.
 
 ### Session Report
 
-| Tilstand | Fotograferet | Status |
+| Tilstand | Pinnet af en golden | Kvalitet |
 | --- | --- | --- |
-| **Mørkt tema** | **Nej** | Målt på tokens. Ingen tekst under grænsen. Bør fotograferes i næste runde |
-| `totalCompletedSets == 0` | Nej | **PSM-06** — overskrift over tom kasse |
-| `heroName`/`heroDelta` null | Nej | Samme udfald som ovenfor |
-| `hasRpeData == false` | Nej | Viser "—" og "No RPE". Læst i kode, ser korrekt ud |
-| `isToday == false` | Nej | "Past session"-kortet. Teksten er præcis om hvad et forbi-datum ikke kan |
-| `activePeriodization == null` | Nej | "No active program" |
-| `!isLastSessionInWeek` | Nej | Læsbar chip uden ripple i stedet for ADVANCE. Rigtigt valg |
-| `isLastWeekInBlock` | Nej | Labelen bliver "START <BLOK>" i stedet for "ADVANCE TO WEEK N" |
-| EXPORT CSV's udfald | Nej | `onExport` går til ViewModel'en; feedback ved succes/fejl er ikke undersøgt i denne runde |
-| Offline | Ikke relevant | Skærmen skriver kun til Room |
+| Lyst / mørkt, fyldt session | Ja — `post-session-report-light` / `-dark` | God. Alle tal ≥13:1 |
+| Ingen backup taget (`NEVER`) | Ja — begge ovenstående bruger `backupAt = null` | God. Linje + navngivet handling |
+| Nylig backup (`RECENT`) | Ja — `post-session-report-backed-up` | God. Linjen tegner intet, som den skal |
+| `DUE` / `OVERDUE` / `CRITICAL` | Kun komponentvis — `backup-age-line-light` / `-dark` | Ikke set i rapportens egen footer. Bundbjælken bliver ~19dp højere; **stadig umålt**, jf. PR-06's post |
+| Første session, intet at sammenligne | Ja — `post-session-report-first-session` | God. `UX-11`s linje guider |
+| **Hero-delta lig all-time-delta** | **Nej** | **PSM-11.** Fixturen gør dem forskellige |
+| **`totalCompletedSets == 0`** | **Nej** | **PSM-17.** Ingen linje overhovedet |
+| **`isLastSessionInWeek` — ADVANCE-grenen** | **Nej** | Testens doc siger valget er bevidst. **Men det efterlader skærmens eneste 56dp-sekundærknap upinnet** |
+| **`isLastWeekInBlock` — "START <BLOK>"** | **Nej** | Labelen er `maxLines = 1` med `Ellipsis`; "START ACCUMULATION" i versaler er den længste og er aldrig set rendret |
+| **Testing-fase (PEAK / DELOAD)** | **Nej** | Skifter overskrift til "e1RM vs. All-Time Best" og flisen til "PRs". To grene, nul goldens |
+| **`isToday == false` — "Past session"** | **Nej** | Læst i kode; teksten er præcis om hvad et forbi-datum ikke kan |
+| **`activePeriodization == null`** | **Nej** | "No active program" |
+| **`hasRpeData == false`** | **Nej** | `UX-05` byggede netop denne gren og pinnede den ikke |
+| Stor tekst / font scale | Nej | Skærmen scroller; footeren er forankret. Ikke undersøgt i denne runde |
+| TalkBack | Nej | Fliserne er løsrevne tekstknuder. Ikke rejst som ID, se HCD |
+
+### Session Metrics-arket
+
+| Tilstand | Fotograferet | Pinnet af en golden | Kvalitet |
+| --- | --- | --- | --- |
+| Alle skalaer ubesvarede | Ja, runde 1 | **Nej** | God |
+| Normal markering | Ja, runde 1 | **Nej** | God efter PSM-01 — 7,18:1 / 8,15:1 |
+| Kritisk markering | Ja, runde 1 | **Nej** | God — 6,46:1 / 8,44:1 |
+| **Ryddet ved genklik** | **Nej** | **Nej** | **PSM-02, stadig ubevist** |
+| **`incompleteSets > 0`** | **Nej** | **Nej** | **PSM-05, stadig ubevist.** Det er arkets eneste advarsel, og den dækker det eneste uigenkaldelige |
+| `programName == null` | Nej | Nej | Undertitlen udelades. Ingen layoutrisiko |
+| Bodyweight med fokus | Nej | Nej | Eneste tilstand hvor "Optional" er synlig. Efter PSM-10 er den redundant og skadesløs |
+| "Discard survey?" | Nej | Nej | Læst i kode; navngiver konsekvensen |
+| **TalkBack** | — | — | **PSM-03: halvdelen kan pinnes, halvdelen ikke** |
+
+**Én linje bærer hele arkets state-gap:** ark-goldens findes ikke. Alt herover med "Nej" i
+golden-kolonnen har samme årsag og samme rettelse, PSM-14.
 
 ---
 
-## 9. Verification plan
+## 14. Hvad der virker — og ikke må ødelægges
 
-1. **PSM-01, PSM-04, PSM-08** lukkes på tokens plus pixelbekræftelse, ikke på øjemål. Mål mod
-   det faktiske fyld (`#DBEAFE` lys / `#1E3A5F` mørk), ikke mod fladen.
-2. **PSM-02** kræver en interaktion og altså enheden: tryk, tryk igen, ét screenshot der viser
-   kontrollen tom.
-3. **PSM-03** kan ikke verificeres fra kode. TalkBack skal tændes.
-4. **PSM-05** og **PSM-06** kan ikke fremkaldes i ejerens data uden at ødelægge en session. De
-   lukkes på tokens plus kodelæsning, og mærkes som sådan.
-5. **PSM-07** lukkes på `ui-measure rhythm` over de to fliser, samme boks som i denne runde.
-6. **Rapporten i mørkt tema** skal fotograferes næste gang enheden er fri, uanset hvilke ID'er
-   der er lukket.
+Tre ting, med hvorfor.
+
+1. **De fire KPI-tal deler grundlinje i begge rækker.** Målt 0,4dp og 0,0dp, mod runde 1's 17,1dp
+   og 12,7dp. Det er to beslutninger der arbejder sammen — PSM-07's "slækket falder under
+   værdiblokken" og `UX-10`s "statusrækken flytter ned under tallet". **En runde der flytter en
+   markør tilbage over et tal, ruller begge tilbage.** AC-R1 findes for at fange det.
+2. **Bundbjælkens vægtning.** DONE er 56dp i fuld bredde, Export CSV er neutral og underordnet,
+   og BACK UP-linjen ligger over dem begge i en tredje emphasis-tier. Der er præcis én blå pr.
+   tier, hvilket `UX-03` skriver ned som sin begrundelse. Det er sjældent at få rigtigt og let at
+   ødelægge ved at "gøre knapperne symmetriske".
+3. **Ingen af tallene går gennem `formatWeight` eller en bar `String.format`.** Tonnage bruger
+   `Locale.US` i `formatTonnage`, kg-deltaer går gennem `formatSignedKg`, RPE gennem
+   `formatSignedRpeDev`. Regel 28 og regel 29 er begge overholdt her, efterprøvet i kilden.
 
 ---
 
-## 10. Åbne issues
+## 15. Verifikationsplan
+
+1. **Alle tre porte, hver gang:** `testDebugUnitTest`, `assembleDebug`, `verifyDesign`. Runden
+   rører UI, så den sidste er ikke valgfri.
+2. **Rør ingen eksisterende golden for at få noget grønt.** Ændrer PSM-13
+   `post-session-report-*`, skal ændringen være **synlig og forklaret** i loggen — en fornyet
+   golden cementerer ellers bare hvad der var.
+3. Nye goldens optages med `recordRoborazziDebug` og verificeres derefter med `verifyDesign` i en
+   ren kørsel.
+4. PSM-14's to interaktionstests **køres røde først**, og fejlteksten citeres ordret i
+   `implementation_log.md`. Uden det er en grøn test kun en påstand om at koden findes.
+5. `docs/baseline.md` opdateres i **samme commit** som testtallet ændrer sig, med **+N** og et
+   tomt absolut felt. Basen på denne gren er **876 tests / 69 suites** (`ux/fase-1`, 2026-08-19).
+   Mål din egen delta ved at flytte de nye testfiler ud og køre igen — ikke ved at trække fra.
+6. **Ingen ADB. Ingen telefon.** Fejler noget kun på enheden, skrives det `[UMÅLT]`.
+
+---
+
+## 16. Review history og rettede opgørelser
+
+**Runde 1 (2026-08-13)** lukkede syv af ti ID'er, målt på enheden: PSM-01, PSM-04, PSM-06,
+PSM-07, PSM-08, PSM-09, PSM-10 plus noterne N1-N3. PSM-02, PSM-03 og PSM-05 forblev åbne.
+
+**En udokumenteret runde ligger imellem, og den skal skrives ind.** Tre commits på 2026-08-17 —
+`6088278`, `1e004ba`, `44d720e` — ændrede `PostSessionFlashScreen` under ID'erne `UX-01` til
+`UX-11` og tilføjede `PostSessionFlashScreenshotTest` med fire goldens. **Ingen af dem har
+efterladt et spor i `docs/postsessionsheet-metrics/`** — hverken i `implementation_log.md`, i
+`owner_decisions.md` eller i handoffen. De findes kun i commit-beskeder og i kodekommentarer. Det
+er den fejlform `docs/agent-preamble.md` afsnit 9b beskriver, blot i den anden retning: her er det
+**rettelsen** der ikke nåede opgørelsen.
+
+Det har allerede kostet noget målbart:
+
+- **`owner_decisions.md`, "Åbent efter PSM-07":** *"den nederste fliserække kommer ikke i flugt af
+  rettelsen … Spørgsmålet er ikke stillet, og rettelsen ikke lavet."* — **Forkert siden
+  2026-08-17.** `UX-10` stillede spørgsmålet, ejeren svarede (*"ejeren har nu bedt om at de fire
+  læser ens"*), og rettelsen blev lavet. Målt i dag på `…-rapport-lys-top-foer-runde2.jpg`:
+  **0,0dp**, mod postens 12,7dp. Posten bør lukkes som `[LUKKET 2026-08-19 — UX-10, ejerens valg;
+  målt 0,0dp]`. **Denne runde retter ikke selve posten**, fordi `owner_decisions.md` er builderens
+  fil; det står som PSM-L1.
+- **Handoff v1's tabel "Åbne issues":** syv af ti rækker stod som ÅBEN og var lukket. Denne
+  version bærer den korrekte status.
+
+**Runde 2 (denne)** er skrevet uden adgang til telefonen, på fire optagelser af rapporten og på
+kildekoden. Arkets tilstand er overtaget fra runde 1 efter en diff der viser at kun haptik-kaldet
+har ændret sig.
+
+---
+
+## 17. Åbne issues
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| PSM-01 | ÅBEN | BLOCKER | Valgt tal 4,24:1 / 3,13:1 — mørk under AA | Builder implementerer |
-| PSM-02 | ÅBEN | HIGH | Et tryk på en skala kan ikke fortrydes | Builder implementerer |
-| PSM-03 | ÅBEN | HIGH | Ingen selection-semantik for TalkBack | Builder implementerer; verificeres med TalkBack |
-| PSM-04 | ÅBEN | MEDIUM | Cellekanter 2,53:1 / 2,26:1 | Builder implementerer |
-| PSM-05 | ÅBEN | MEDIUM | Advarsel om ulogede sæt sat som annotation | Builder implementerer |
-| PSM-06 | ÅBEN | MEDIUM | Performance-kort kan rendere som overskrift over tomhed | Builder implementerer |
-| PSM-07 | ÅBEN | MEDIUM | KPI-tallene 13,8dp ude af flugt | **Ejerens valg** — bytter labels' flugt for tallenes |
-| PSM-08 | ÅBEN | LOW | Sektionslabels bruger den farve to runder har forkastet | Builder implementerer |
-| PSM-09 | ÅBEN | LOW | To versaliseringskonventioner på fire fliser | **Ejerens valg** — hvilken vej |
-| PSM-10 | ÅBEN | LOW | "Optional" er usynlig i hviletilstand | **Ejerens valg** — ordlyd |
-| PSM-N1 | NOTE | — | Arkets scrollende Column har ingen `navigationBarsPadding()`, i modsætning til `CustomProgressionBottomSheet.kt:386`. Målt 23,6dp fri i den fotograferede tilstand, så den klipper ikke nu. Samme konstruktion klippede i Planned Volume i sidste runde | Builder: tag den med når arket alligevel røres |
-| PSM-N2 | NOTE | — | `SegmentedGridRow` har cellekroppen duplikeret i to blokke med en "keep the two blocks in sync"-kommentar. Fire af de ti fund herover skal rettes to steder | Builder: overvej at samle den, ellers ret begge |
-| PSM-N3 | NOTE | — | Kommentaren ved `:2014` påberåber sig WCAG's store-tekst-tier for `titleMedium`. Temaets `titleMedium` er 16sp, ikke M3's 22 — den er ikke stor tekst. Målingen (5,17:1) rydder 4,5:1 alligevel, så der er intet fund, men begrundelsen er forkert | Builder: ret kommentaren når filen røres |
-| PSM-N4 | STÅENDE | — | Kort mod baggrund 1,08:1 / 1,27:1, `CardHairline` 2,14:1 / 2,54:1 — under 3:1. Tokenets egen kommentar kalder det bevidst ("synlig, ikke hård") | Ikke genåbnet i denne runde |
+| PSM-11 | ÅBEN | BLOCKER | Samme tal trykkes to gange på sammenligningskortet | Ejeren vælger form A eller B; builder implementerer |
+| PSM-12 | ÅBEN | HIGH | Delete Workout nåelig fra rapporten, to tryk fra en skærm der ikke kan vise hvad den sletter | **Ejerens valg** mellem A og B |
+| PSM-13 | ÅBEN | MEDIUM | Neutral delta-chip: fyld 1,00:1, kant 2,39:1 / 2,09:1 | Builder implementerer |
+| PSM-14 | ÅBEN | MEDIUM | Arket har nul goldens; tre af runde 1's ID'er er åbne af den grund alene | Builder implementerer |
+| PSM-15 | ÅBEN | LOW | "Wk 3" står to gange på skærmen | Builder implementerer |
+| PSM-16 | ÅBEN | LOW | Periodiseringskortet er 7,3dp bundtungt | Builder implementerer |
+| PSM-17 | ÅBEN | LOW | Nul fuldførte sæt giver en rapport uden ét ord om det | **Ejerens ordlyd** |
+| PSM-02 | ÅBEN fra runde 1 | HIGH | Genklik rydder skalaen — adfærden er bygget, aldrig bevist | Lukkes af PSM-14 |
+| PSM-03 | ÅBEN fra runde 1 | HIGH | Selection-semantik | Halvdelen lukkes af PSM-14; resten `[UMÅLT]` |
+| PSM-05 | ÅBEN fra runde 1 | MEDIUM | Advarslen om ulogede sæt er aldrig set rendret | Lukkes af PSM-14 |
+| PSM-L1 | ÅBEN | — | `owner_decisions.md`s "Åbent efter PSM-07" påstår noget åbent som `UX-10` lukkede 2026-08-17. Målt 0,0dp i dag | Builder: flip statuslinjen i **samme commit** som rundens første rettelse (preamble 9b) |
+| PSM-L2 | ÅBEN | — | Hele `UX-01`…`UX-11`-runden mangler en post i `implementation_log.md`. Den findes kun i tre commit-beskeder | Builder: skriv én samlet post med de tre SHA'er, frem for at genopfinde begrundelserne |
+| PSM-Q1 | SPØRGSMÅL | — | **Hvilken beslutning understøtter Duration-flisen?** Dens delta er med vilje NEUTRAL, fordi "a longer session is neither good nor bad" — appen siger altså selv at tallet hverken er godt eller skidt | Ejeren. **Ikke et fund og ikke en spec** |
+| PSM-N5 | NOTE | — | `RpeStatusKpiBlock` er en håndbygget tvilling til `KpiBlock` med sin egen `Surface` og padding. `UX-10` skulle redigere begge for at få dem til at læses ens. Samme hazard som PSM-N2, ét niveau op | Builder: overvej at samle dem hvis filen alligevel røres. Ikke i denne runde |
+| PSM-N6 | NOTE | — | `KpiBlock`s parameter `emphasis` (`:2423`, læst `:2433`) har **nul call sites**. Søgningen er beviset: `grep -rn "emphasis =" app/src/ --include=*.kt` giver to hits, begge `RowEmphasis` i program builderen, et andet symbol. 2dp-grenen er unåelig | Builder: slet parameteren når filen røres |
+| PSM-N7 | NOTE | — | `exportSessionData` (`:3368`) har to tavse `return@launch` — manglende side eller manglende workout giver intet svar. Ikke nåelig fra rapporten, hvor begge findes | Ikke rejst |
+| PSM-N4 | STÅENDE | — | Kort mod baggrund 1,08:1 / 1,27:1, `CardHairline` 2,14:1 / 2,54:1 — under 3:1. Tokenets egen kommentar kalder det bevidst | Ikke genåbnet |

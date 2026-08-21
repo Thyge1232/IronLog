@@ -705,11 +705,17 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
     }
     // Neutral is deliberately not a tint: "no signal" should not compete with the ones that
     // carry meaning. It gets an outline instead so the chip still reads as a chip.
+    //
+    // PSM-13: ControlBorder, not outlineVariant. The neutral fill IS surfaceVariant, so on a
+    // surfaceVariant tile the fill measures 1.00:1 and the border is the only boundary there
+    // is — and outlineVariant measured 2.39:1 light / 2.09:1 dark, under 1.4.11's 3:1.
+    // ControlBorder measures 6.87:1 / 5.96:1. Raising outlineVariant instead was rejected: it
+    // needs alpha 0.80 light / 1.00 dark to clear 3:1, which moves every row divider in the app.
     SignalRole.NEUTRAL -> SignalPalette(
         base = MaterialTheme.colorScheme.onSurfaceVariant,
         tint = MaterialTheme.colorScheme.surfaceVariant,
         onTint = MaterialTheme.colorScheme.onSurfaceVariant,
-        border = MaterialTheme.colorScheme.outlineVariant
+        border = ControlBorder
     )
 }
 

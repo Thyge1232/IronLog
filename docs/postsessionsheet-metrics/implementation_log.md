@@ -288,3 +288,343 @@ felt er en aflæsning der ikke blev taget, ikke et nul.
 Bodyweight-feltets `placeholder = "Optional"` er urørt. Den er nu redundant i den tilstand hvor
 feltet har fokus, men den skader ikke, og at fjerne den ville ikke ændre noget i hviletilstand
 — som var hele fundet.
+
+---
+
+# Runde 2 — 2026-08-19
+
+Handoff: `docs/postsessionsheet-metrics/handoffs/postsessionsheet-metrics-handoff.md` **version 2**.
+**Én handoff, ikke alle i `docs/`** — skillens punkt 1 er tilsidesat af opgaven og af
+`docs/agent-preamble.md` afsnit 7.
+
+Skill: `.claude/skills/ui-builder/SKILL.md` **læst fra disk**, ikke kaldt via `Skill` (skills er
+scoped til `repo/`, og et kald fra et worktree fejler med `Unknown skill`). Fravalgt:
+`ux-review`, `ux-qa` (andre roller), `run-ironlog` (runden må ikke røre telefonen),
+`training-product-review` (hele appen, ikke én skærm), `ui-measure` (**kan ikke køres her** — den
+er en Python-fil, og der er hverken `python`, `python3`, `py`, node eller ImageMagick på denne
+maskine; se kandidatfund 3).
+
+Porte: `testDebugUnitTest`, `assembleDebug`, `verifyDesign` — **alle tre grønne**.
+**Testtal: +12 tests, +2 suites.** Målt i begge retninger, ikke trukket fra: med de nye filer
+flyttet ud af træet og `PostSessionFlashScreenshotTest`/`WorkoutSessionViewModelTest` sat tilbage
+til `HEAD` gav `cleanTestDebugUnitTest testDebugUnitTest` **876 / 69 suites**; med runden inde
+**888 / 71**, samme session, samme maskine, begge `results just now`.
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-11)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** BLOCKER
+- **Problem:** Sammenligningskortet trykker det samme tal to gange. Blokdelta er
+  `sessionMax − blockBest`, all-time-delta er `sessionMax − historicalBest`; de er identiske hver
+  gang all-time-bedste blev sat inde i den igangværende blok, hvilket er normaltilfældet for en
+  løfter der gør fremskridt.
+- **Tilvalgt løsning:** Ejerens form **(A)**. `allTimeForHero` er hejst op over kortets
+  caption-linje, og `blockBestIsAllTimeBest` sammenligner de to deltaer **som de strenge
+  `formatSignedKg` giver** — 0,1 kg er den præcision læseren får, så det er den præcision
+  sammenligningen skal ske i. Er de lig hinanden, erstattes label + række + chip af én linje:
+  `"Block best is also the all-time best."` Divideren bliver, så kortet ikke skifter form.
+  Er de forskellige, står blokken uændret.
+
+  Linjen "Block best, not all-time." udelades **kun** i den kollapsede tilstand. Se
+  `owner_decisions.md`: AC-11b og AC-11c modsiger hinanden, og AC-11b er den med en bindende
+  golden bag sig.
+- **Fravalgte alternativer:** form (B), at udelade blokken helt — ejerens valg, ikke mit.
+  At sammenligne `Double`-værdierne direkte frem for de formaterede strenge: to deltaer der er
+  0,04 kg fra hinanden trykker samme streng og ville stadig se ud som en gentagelse.
+- **Acceptkriterier adresseret:** AC-11, AC-11b, delvist AC-11c (se owner-posten).
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** ny golden `post-session-report-block-is-alltime` + testen
+  `post session report when block best is all time best`, som tæller strengen med
+  `assertCountEquals(1)` på det **umergede** træ frem for at nøjes med billedet. Dertil
+  `post session report keeps both deltas when they differ`, der holder AC-11b oppe uden at
+  optage en anden golden.
+- **Evidens:** billedet er åbnet og læst: `+27.1 KG` står én gang, linjen står under divideren,
+  "Block best, not all-time." er væk, `+1.7 KG` for JM Press Smith er urørt.
+- **Resterende risiko:** kortets højde afhænger nu af en talsammenligning. To sessioner i træk kan
+  give kort af forskellig højde uden synlig grund — den skyggerisiko handoffen skrev om form (B)
+  gælder også (A), bare med én linje i stedet for nul.
+- **Opfølgning:** ejer-review af ordlyden og af AC-11c-afvejningen.
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-12)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** HIGH
+- **Problem:** Fra rapporten var der to tryk og en bekræftelse til "Delete Workout" — en
+  uigenkaldelig handling på en skærm der ikke kan vise ét eneste af de sæt den ville slette.
+  `finishWorkout` sætter `isCompleted = true` og `isSessionFinished = true` i samme funktion, og
+  menuen gatede på det første. `setEditCompletedSession(true)` rydder ikke det andet.
+- **Tilvalgt løsning:** Ejerens form **(A)**. `ScaffoldUiState` bærer nu `isSessionFinished` og to
+  udledte properties, `canEditSets` og `canDeleteWorkout`, som begge kræver `!isSessionFinished`.
+  Menuens to `if` kalder dem.
+- **Fravalgte alternativer:** form (B), at "Edit Sets" lukker rapporten — ejerens valg, ikke mit.
+  At inline `&& !isSessionFinished` i menuen: samme adfærd, men acceptkriteriet er en JVM-test på
+  ViewModel'en, og den kan ikke se en Compose-menu.
+- **Acceptkriterier adresseret:** AC-12.
+- **Filer ændret:**
+  `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`,
+  `app/src/main/java/com/example/mymenuapp/nav/IronLogScaffold.kt`
+- **Verifikation:** `WorkoutSessionViewModelTest`,
+  `finishing a session does not leave the edit path open`. Den driver et rigtigt `finishWorkout`
+  gennem `FakeWorkoutPageLoader` og asserterer: rapporten er oppe, siden er completed, og
+  **ingen af de to punkter tilbydes**; at `setEditCompletedSession(true)` under rapporten ikke
+  lægger den røde handling tilbage; og at `dismissSessionSummary()` giver begge tilbage, så
+  rettelsen ikke har lukket vejen til at slette en session logget på forkert dato.
+
+  **Verificeret RØD først** — ikke krævet af AC'et, men PSM-12 er rundens HIGH: med de to
+  properties sat tilbage til de gamle gates fejler den med
+  `java.lang.AssertionError: Edit Sets must not be offered over the report`.
+
+  **Rækkevidde efterprøvet, ikke antaget:** `grep -n "canEditSets\|canDeleteWorkout" IronLogScaffold.kt`
+  giver linje 335 og 377, altså de to `if` der bygger menupunkterne. Ingen anden gate læser
+  `isCurrentPageCompleted` eller `isEditingCompletedSession` alene til dette formål.
+  Regel 27 overholdt: intet `runTest`, intet `advanceUntilIdle`, kun `scheduler.runCurrent()`.
+- **Resterende risiko:** en session logget på forkert dato kan ikke slettes **mens dens rapport
+  står**. Den kan slettes bagefter, hvilket testens tredje del beviser — men det er ét trin mere
+  end før, og det er prisen ved form (A).
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-13)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** MEDIUM
+- **Problem:** Neutral-chippens fyld er `surfaceVariant`, altså bit-identisk med KPI-flisen den
+  ligger på (1,00:1). Kanten var `outlineVariant`: 2,39:1 lys og 2,09:1 mørk mod 3:1-gulvet.
+- **Tilvalgt løsning:** `signalPalette(SignalRole.NEUTRAL).border` = `ControlBorder`
+  (6,87:1 / 5,96:1). Rettet i `Theme.kt`, som er den eneste definition — se `owner_decisions.md`
+  for søgningen der viser at `KgDeltaChip` er den eneste forbruger.
+- **Fravalgte alternativer:** at hæve `outlineVariant` globalt. `solve-alpha` siger alpha 0,80 lys
+  og 1,00 mørk for 3:1, hvilket rammer hver eneste række-divider i appen. Ikke det specen beder om.
+- **Acceptkriterier adresseret:** AC-13, AC-13b.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt`,
+  `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **AC-13b, de to modstridende kommentarer:** `:2530` var den forkerte — *"Neutral = surface-fill
+  på surfaceVariant-kortet (kontrast)"* påstod at fyldet er `surface` på et `surfaceVariant`-kort
+  og dermed bærer kontrasten selv. Koden siger `tint = surfaceVariant`, så fyldet er 1,00:1 og
+  kontrasten fandtes ikke. Rettet. `:2372`s beskrivelse var den rigtige — fyldet ER surfaceVariant
+  og hairlinen findes for at holde chippen separabel — og står, med tokennavnet opdateret fra
+  `outlineVariant` til `ControlBorder`, som ellers ville gøre den rigtige kommentar forkert.
+- **Verifikation:** `verifyDesign` grøn efter genoptagelse af `tokens-light`/`tokens-dark`.
+  **Ændringen er målt, ikke påstået:** 2360 px (lys) / 2350 px (mørk) afviger, alle inden for
+  x 116-445, y 1163-1228 — 330 × 66 px = NEUTRAL-swatchen i `SignalRoles()`, 120 × 24dp. Ingen
+  anden rolle og intet andet på token-arket flyttede sig.
+- **Resterende risiko:** chippen bærer nu en kraftigere kant end kortet omkring den
+  (`CardHairline`, 2,14:1 / 2,54:1, et stående valg). Handoffen forudsiger det, og PSM-04's post
+  accepterer prisen ét sted i forvejen; det er tredje gang samme afvejning tages.
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-14)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** MEDIUM
+- **Problem:** `PostWorkoutSurveyDialog` havde **nul** goldens. Tre af runde 1's ID'er — PSM-02,
+  PSM-03, PSM-05 — stod åbne af den grund alene, med den begrundelse at en Compose-test ville
+  kræve `connectedAndroidTest`.
+- **Tilvalgt løsning:** to nye testfiler.
+  - `SegmentedGridRowTest` (JVM, Robolectric): `re-tapping the selected cell reports null` og
+    `each cell carries the radio role and its selected state`. Kontrollen renderes direkte, ikke
+    gennem arket — adfærden er `SegmentedGridRow`s egen, og arket ville lægge et dialogvindue
+    mellem assertionen og den.
+  - `PostWorkoutSurveyScreenshotTest`: seks goldens, tre tilstande × to temaer.
+- **Runde 1's begrundelse var efterprøvet forkert.** `performClick` og semantik-træet kører på JVM
+  under Robolectric i dette repo (`BlockLiftsLargeFontScreenshotTest.kt:110`, `OverallCardTest`),
+  og det er bevist her ved at begge tests kører.
+- **AC-14b: kørt RØD først.** Med `onValueChange(if (selectedValue == option) null else option)`
+  sat tilbage til `onValueChange(option)` i **begge** bånd fejler testen med, ordret:
+
+  ```
+  java.lang.AssertionError: the second tap on the same cell must hand back null,
+  not the value again expected:<[3, null]> but was:<[3, 3]>
+  ```
+
+  Kontroltesten `each cell carries the radio role and its selected state` forblev grøn i samme
+  kørsel (`2 tests completed, 1 failed`), hvilket lokaliserer fejlen på genklikket og ikke på
+  fixturet. Produktionskoden er derefter gendannet fra en kopi og efterprøvet med `grep -c`: 2
+  forekomster, som før.
+- **Teknisk: `captureScreenRoboImage`, ikke `onRoot().captureRoboImage`.** `ModalBottomSheet`
+  renderer i sit eget vindue, så kompositionen under testreglens rod er den tomme vært bag
+  scrimmen. `captureScreenRoboImage` tager alle Robolectric-vinduer i dybdeorden. Ingen ny
+  dependency: `espresso-core`, som den bruger, kommer transitivt med `roborazzi` (verificeret i
+  dens POM).
+- **Et fund undervejs, som er PSM-14's egen lektie igen:** første optagelse af
+  `post-session-survey-selected-*` **så rigtig ud og var forkert** — sleep 5 var markeret, RPE 10
+  var ikke, fordi `onAllNodesWithText("10")[0]` ramte en anden knude end `onNodeWithText("10")`.
+  Den ville være blevet committet som bevis for PSM-01's sammenligning af normal og kritisk
+  markering. Fixturet asserterer nu sig selv (`assertIsSelected()` efter hvert klik) frem for at
+  stole på billedet. **En fixtur sat med klik skal asserteres, ellers optager goldenen bare en
+  anden tilstand end den hedder** — præcis fejlen der gjorde runde 1's `…-ark-moerk-tomt-…`
+  ubrugelig.
+- **Acceptkriterier adresseret:** AC-14a, AC-14b, AC-14c, AC-14d (rendering; kontrasten måles af QA).
+- **Filer ændret:**
+  `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/SegmentedGridRowTest.kt` (ny),
+  `app/src/test/java/com/example/mymenuapp/screenshots/PostWorkoutSurveyScreenshotTest.kt` (ny),
+  og seks nye goldens i `app/src/test/screenshots/`.
+- **Evidens:** alle seks billeder er åbnet og læst. PSM-05's advarsel — gult ikon +
+  "3 sets still incomplete" på amber tint — er **set rendret for første gang i nogen runde**.
+- **Resterende risiko:** `[UMÅLT]` — om TalkBack faktisk **læser** valgtilstanden op. Semantikken
+  er asserteret; oplæsningen kan ikke afgøres, og TalkBack må ikke tændes (CLAUDE.md regel 30).
+  **PSM-03 forbliver delvist åben og må ikke markeres PASS.**
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-15)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** LOW
+- **Problem:** "Wk 3" står to gange på skærmen — i top-barens undertitel og i periodiseringschippen.
+- **Tilvalgt løsning:** chippen dropper `Wk N ·`-præfikset og læser
+  `"session $effectiveDone of $weekSessionsTotal"`. `effectiveDone` er urørt — den findes fordi
+  tælleren er et snapshot af FULDFØRTE sessioner og ellers printer "session 0 of 5" lige efter at
+  man har afsluttet en.
+- **Fravalgte alternativer:** at fjerne ugen fra top-baren i stedet. Den er permanent på skærmen og
+  er den eneste der har den; chippen er den der gentager.
+- **Acceptkriterier adresseret:** AC-15.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** asserteret i `post session report keeps both deltas when they differ`
+  (`"session 1 of 5"` findes, `"Wk 3 · session 1 of 5"` findes ikke) og synlig på goldens
+  `post-session-report-block-is-alltime`, `-no-sets` og `-first-session`.
+- **Afvigelse fra `review-evidence.md`, skrevet frem frem for tiet ihjel:** AC-15 siger at det skal
+  pinnes på `post-session-report-light`. **Chippen ligger under folden i netop den golden** — også
+  før denne runde, fordi skærmen scroller og optagelsen er ét viewport. Pixelbeviset ligger derfor
+  på de tre andre; på `-light` er kriteriet lukket med en assertion på samme fixtur.
+- **Resterende risiko:** ingen kendt.
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-16)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** LOW
+- **Problem:** Periodiseringskortets quiet-gren er bundtung: en `Spacer(8.dp)` efter chippen med
+  intet under sig, oven i kortets egen bundpadding.
+- **Tilvalgt løsning:** den afsluttende `Spacer` i `else`-grenen er væk. Advance-grenens `Spacer`
+  ligger MELLEM knappen og statuschippen og er urørt.
+- **Acceptkriterier adresseret:** AC-16.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation — MÅLT, med metoden skrevet ud.** `ui-measure` kunne ikke køres (kandidatfund 3),
+  så målingen er taget med et 20-liniers Java-program mod `javax.imageio`: det rapporterer pr.
+  billedrække den dominerende farve og antallet af distinkte farver, hvilket lokaliserer kanter og
+  glyffer på samme måde som `rhythm`.
+
+  Målt på **`post-session-report-no-sets`** frem for `post-session-report-light`, af samme grund
+  som PSM-15: kortet er kun helt inde i viewportet på den førstnævnte. 2,75 px/dp.
+
+  | Mål | Px | dp |
+  | --- | --- | --- |
+  | Kortets øverste kant (`CardHairline`) | y 952-954 | 3px = 1dp streg, som forventet |
+  | Kortets indre top → "Periodization"-glyffernes top | 955 → 999 = 44px | 16,0dp (inkl. tekstens ascent-leading) |
+  | Chippens fladeunderkant → kortets indre bund | 1157 → 1187 = 30px | **10,9dp** |
+  | Kortets nederste kant | y 1188-1190 | |
+
+  Boks-mod-boks, altså sammenlignelige mål: kortets **top-padding 12,0dp** (33px, uafhængigt
+  bekræftet i samme billede — `Spacer(12.dp)` mellem labelens glyfbund y 1016 og chippens top
+  y 1053 måler 37px = 33px + ~4px descent-leading) mod **bund 10,9dp**. **Forskel 1,1dp**, inden
+  for AC-16's 2dp. Før: 30 + 22 = 52px = **18,9dp**, altså 6,9dp skæv. De 22px er præcis de 8dp
+  der udgik.
+- **Resterende risiko:** målingen er taget med mit eget værktøj frem for skillens. **QA bør gentage
+  den med `ui-measure rhythm`**, som `review-evidence.md` allerede kræver.
+
+## [2026-08-19] - Implementering: `postsessionsheet-metrics` (#PSM-17)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** LOW
+- **Problem:** Med `totalCompletedSets == 0` renderer hverken sammenligningskortet eller UX-11's
+  linje — begge er gated på `> 0`. Skærmen viste 0 KG, 0 PR'er og `—` uden ét ord om at sessionen
+  ikke registrerede noget. Nåelig: `finishWorkout` har ingen sætoptællings-vagt.
+- **Tilvalgt løsning:** en `else`-gren med én linje i samme form som UX-11's (Info-ikon 24dp,
+  8dp luft, `bodySmall` i `onSurfaceVariant`): `"No sets completed — nothing was recorded."`
+- **Fravalgte alternativer:** at genbruge UX-11's linje. **UX-11's egen kommentar forbyder det**
+  eksplicit, og den begrundelse er rigtig: uden fuldførte sæt bliver der heller ikke registreret
+  noget, så et løfte om et grundlag næste gang ville være falsk. Linjen konstaterer derfor og
+  lover ikke. Ordlyden er `[AUTO-BESLUTTET]`, se `owner_decisions.md`.
+- **Acceptkriterier adresseret:** AC-17.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** ny golden `post-session-report-no-sets` + testen
+  `post session report with no completed sets`, som også asserterer at UX-11's linje **ikke**
+  optræder. Kæden if / else-if / else er nu udtømmende: der findes ingen kodesti hvor
+  sammenligningszonen er helt tavs.
+- **Resterende risiko:** billedet er læst, og tilstanden er stadig meget tom — ~500dp mellem
+  periodiseringskortet og footeren. Det er ikke dette ID's spec; se kandidatfund 1.
+
+## [2026-08-19] - Fravalgt: `postsessionsheet-metrics` (#PSM-Q1)
+
+- **Status:** `SKIPPED`
+- **Problem (revieweren):** Duration-flisens delta er med vilje NEUTRAL, fordi "a longer session
+  is neither good nor bad" — appen siger altså selv at tallet hverken er godt eller skidt, hvilket
+  er svært at knytte til en beslutning.
+- **Ejerens svar 2026-08-19:** Duration-flisen bliver som den er. Tallet er kontekst, ikke en dom.
+  Rør den ikke, og genrejs den ikke.
+- **Handling:** ingen. Flisen, dens `deltaPositive = false` og kommentaren over den er urørte.
+  Skrevet her, så en senere runde ikke rejser den igen som et fund.
+
+## [2026-08-19] - Fravalgt: `postsessionsheet-metrics` (#PSM-N5, #PSM-N6, #PSM-N7)
+
+- **Status:** `SKIPPED`
+- **Begrundelse:** ingen af de tre er et ID i action-tabellen, og opgaven navngav præcis hvilke
+  der skulle bygges. `docs/agent-preamble.md` afsnit 7: runden bliver ikke bredere.
+  - **PSM-N6** (`KpiBlock`s `emphasis`-parameter uden call sites) siger *"slet parameteren når
+    filen røres"*, og filen ER rørt. Fravalgt alligevel: den er ikke et acceptkriterium, og enhver
+    ændring i `KpiBlock` er en ny optagelse af fire goldens for noget ingen har bedt om.
+    **Søgningen er stadig gyldig:** `grep -rn "emphasis =" app/src/ --include=*.kt` giver to hits,
+    begge `RowEmphasis` i program-builderen, altså et andet symbol. Parameteren er død.
+  - **PSM-N5** (`RpeStatusKpiBlock` som håndbygget tvilling til `KpiBlock`) er en refaktorering.
+  - **PSM-N7** (to tavse `return@launch` i `exportSessionData`) er ikke nåelig fra rapporten.
+
+## [2026-08-19] - Hovedbogen: `postsessionsheet-metrics` (#PSM-L1, #PSM-L2)
+
+- **Status:** `IMPLEMENTED`
+- **PSM-L1:** `owner_decisions.md`s "Åbent efter PSM-07" er lukket som
+  `[LUKKET 2026-08-19 — UX-10, ejerens valg; målt 0,0dp]`, i samme ændring som rundens kode og
+  ikke i en oprydning bagefter. Alle tre af postens påstande var forkerte fra 2026-08-17.
+  Begrundelsen står; kun dommen er vendt.
+- **PSM-L2:** posten om `UX-01`…`UX-11` står nedenfor, skrevet ud fra de tre commits frem for
+  genopfundet.
+
+## [2026-08-17] - Implementering: `postsessionsheet-metrics` (#UX-01 … #UX-11)
+
+**Skrevet i efterhånd 2026-08-19 (PSM-L2). Ikke min runde.**
+
+En hel runde ændrede `PostSessionFlashScreen` 2026-08-17 og efterlod **intet spor** i denne mappe
+— hverken her, i `owner_decisions.md` eller i handoffen. Den findes kun i tre commit-beskeder og i
+kodekommentarer. Det er `docs/agent-preamble.md` afsnit 9b's fejlform i den anden retning: her er
+det **rettelsen** der ikke nåede opgørelsen, og prisen var at handoff v1's tabel og
+`owner_decisions.md` stod med forældede domme i to døgn.
+
+- **Commits:** `6088278`, `1e004ba`, `44d720e`
+- **Kilde:** commit-beskeder og de `UX-NN`-mærkede kommentarer i `WorkoutSessionComponents.kt`.
+  **Begrundelserne herunder er citeret derfra, ikke rekonstrueret.** Hvor en kommentar ikke siger
+  hvorfor, står der ikke noget.
+- **Hvad runden gjorde**, som det kan læses i koden i dag:
+  - `UX-01` — bundbjælkens 1:1-vægtning mellem `DONE` og `EXPORT CSV` ophævet; Export demoteret,
+    ikke skjult. `DONE` tilbage til `PrimaryActionHeight` (56dp).
+  - `UX-02` — øvelsesnavne i "flere block-PR'er"-rækkerne er `bodyMedium` (Inter), ikke
+    `labelMedium` (JetBrains Mono), så et øvelsesnavn ikke står i en anden skrift end hero-navnet.
+  - `UX-03` — Export CSV's label er `onSurfaceVariant`, ikke `primary`: én blå pr. emphasis-tier.
+  - `UX-04` — "Lower volume expected"-noten flyttet ud af Volume-flisen til fuld bredde under
+    rækken, fordi den satte højden på BEGGE fliser gennem `IntrinsicSize.Max`.
+  - `UX-05` — `hasRpeData == false` renderede tre bindestreger; statusrækken går, overskriften og
+    captionen forklarer i ord.
+  - `UX-06` — "SESSION REPORT"-eyebrow'en fjernet; Block PRs-flisens nul-caption gjort parallel
+    med dens ikke-nul.
+  - `UX-07` — "RPE / vs plan"-kolonnen ved siden af tallet reduceret til "RPE".
+  - `UX-08` — de øvrige block-PR'er navngives og tælles, så KPI-flisens tal har sine medlemmer.
+  - `UX-09` — "Block best is the fair comparison here." → "Block best, not all-time."
+  - `UX-10` — **ejerens valg**, citeret i koden: *"ejeren har nu bedt om at de fire læser ens"*.
+    Statusrækken i `RpeStatusKpiBlock` flyttet fra OVER værdien til under. Det lukkede PSM-07's
+    åbne halvdel; se PSM-L1.
+  - `UX-11` — "Nothing to compare against yet"-linjen, gated på `totalCompletedSets > 0`.
+  - Dertil `PostSessionFlashScreenshotTest` med fire goldens, og tab-baren fjernet fra skærmen.
+- **Status:** `IMPLEMENTED` — skibet og i drift siden 2026-08-17.
+- **Resterende risiko:** `owner_decisions.md` har **ingen post for `UX-10`**, som er et ejervalg.
+  Ordlyden ovenfor er alt der findes. Kommer spørgsmålet op igen, er koden kilden, ikke en post.
+
+## Kandidatfund — ikke bygget
+
+Fundet under runden. **Ikke bygget** (`docs/agent-preamble.md` afsnit 7); skrevet ned så de ikke
+skal findes forfra.
+
+1. **`post-session-report-no-sets` har ~500dp tomt under periodiseringskortet.** Samme tomhed som
+   `UX-11` blev skrevet for i nabotilstanden. PSM-17 giver nu en linje, men den ligger i
+   sammenligningszonen og hullet er nedenunder. Set på goldenen.
+2. **Volume-flisens delta bygger sin egen fortegnsstreng inline**
+   (`val sign = if (d >= 0.0) "+" else "−"`) frem for at gå gennem `formatSignedKg`, som findes
+   til netop det, og hvis dokumentation beskriver præcis den slags håndskrevne kopi som problemet.
+   Den er korrekt i dag — `Locale.US` og ægte minus — men den er en kopi af en regel der har ét
+   sted.
+3. **`ui-measure` kan ikke køres i dette træ.** Skillen er en Python-fil, og der er hverken
+   `python`, `python3`, `py`, node eller ImageMagick på maskinen (`command -v` og `where.exe` på
+   alle seks giver intet). Enhver runde der får en måleopgave her, rammer det samme. En
+   `java`-baseret pixelaflæsning virker og er hvad PSM-16 er målt med.

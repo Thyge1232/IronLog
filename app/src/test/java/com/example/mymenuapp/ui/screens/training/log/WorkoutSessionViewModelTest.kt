@@ -20,10 +20,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,6 +62,23 @@ class WorkoutSessionViewModelTest {
 
     private lateinit var viewModel: WorkoutSessionViewModel
 
+    /**
+     * Held rather than constructed inline, so the one test that needs a page in the cache can put
+     * one there. See `WorkoutSessionPageTest` for what this seam is for.
+     */
+    private val pageLoader = FakeWorkoutPageLoader()
+
+    /** Stands in for the screen; `scaffoldUiState` is `WhileSubscribed` and runs nothing alone. */
+    private val collectors = CoroutineScope(testDispatcher)
+
+    @After
+    fun tearDownCollectors() {
+        collectors.cancel()
+    }
+
+    /** Runs what is queued now, without moving the clock into `init`'s midnight loop (rule 27). */
+    private fun settle() = testDispatcher.scheduler.runCurrent()
+
     @Before
     fun setUp() {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
@@ -78,7 +99,7 @@ class WorkoutSessionViewModelTest {
         viewModel = WorkoutSessionViewModel(
             loggingRepository, userPrefsRepository, trainingProgramRepository,
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
-            workoutRepository, FakeWorkoutPageLoader(), timerManager,
+            workoutRepository, pageLoader, timerManager,
             Json { ignoreUnknownKeys = true }, context,
             testDispatcher, testDispatcher, testDispatcher
         )
@@ -516,5 +537,71 @@ class WorkoutSessionViewModelTest {
         viewModel.setEditCompletedSession(true)
 
         assertTrue(viewModel.state.value.isEditingCompletedSession)
+    }
+
+    /**
+     * PSM-12, owner's form (A): the post-session report offers no way into editing or deleting.
+     *
+     * `finishWorkout` writes `workout.isCompleted = true` and `isSessionFinished = true` in the
+     * same function, and the scaffold's menu gated "Edit Sets" on the first of those. From the
+     * report that was two taps and a confirm to "Delete Workout" — on a screen that cannot show a
+     * single one of the sets it would remove — and `setEditCompletedSession(true)` does not clear
+     * `isSessionFinished`, so the report stayed up over the sets it had just unlocked.
+     *
+     * Asserted on the ViewModel, not on the menu: no device is involved, and a Compose menu test
+     * would prove the gate reads a flag rather than that the flag is right.
+     *
+     * No `runTest`, no `advanceUntilIdle` — CLAUDE.md rule 27. The date-rollover guard in `init`
+     * never completes under a virtual clock.
+     */
+    @Test
+    fun `finishing a session does not leave the edit path open`() {
+        val day = LocalDate.of(2026, 3, 4)
+        collectors.launch { viewModel.pageCacheFlow.collect {} }
+        collectors.launch { viewModel.scaffoldUiState.collect {} }
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 100.0, reps = 5, isCompleted = true)
+                        ),
+                        historicalBest1RM = 100.0
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        // The gate is open on a completed page that is NOT showing its report — the state a
+        // session logged against the wrong date is in, and the reason the two items exist.
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        val scaffold = viewModel.scaffoldUiState.value
+        assertTrue("the report is up", viewModel.state.value.isSessionFinished)
+        assertTrue("the page is completed", scaffold.isCurrentPageCompleted)
+        assertFalse("Edit Sets must not be offered over the report", scaffold.canEditSets)
+        assertFalse("Delete Workout must not be offered over the report", scaffold.canDeleteWorkout)
+
+        // And it cannot be reached the long way either: unlocking the session while the report
+        // stands must not put the red action back on the menu.
+        viewModel.setEditCompletedSession(true)
+        settle()
+
+        assertFalse(
+            "unlocking under the report must not expose Delete Workout",
+            viewModel.scaffoldUiState.value.canDeleteWorkout
+        )
+
+        // Dismissing the report is what reopens both — the page is still completed.
+        viewModel.dismissSessionSummary()
+        settle()
+
+        val afterDismiss = viewModel.scaffoldUiState.value
+        assertTrue("Edit Sets comes back off the report", afterDismiss.canEditSets)
+        assertTrue("and so does Delete Workout, behind it", afterDismiss.canDeleteWorkout)
     }
 }

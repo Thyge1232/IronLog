@@ -213,8 +213,28 @@ data class ScaffoldUiState(
      * note at the assignment. Null on a day with no planned workout, and the line then reads
      * exactly as it did before.
      */
-    val currentPageDayType: String? = null
-)
+    val currentPageDayType: String? = null,
+    /**
+     * PSM-12: the post-session report covers the whole page while this is true.
+     *
+     * `finishWorkout` sets `workout.isCompleted` and this flag in the same function, so from the
+     * report the overflow menu offered "Edit Sets", and confirming it made "Delete Workout"
+     * visible — two taps and a confirm to an irreversible action, on a screen that cannot show
+     * one of the sets it would delete. `setEditCompletedSession(true)` does not clear this flag,
+     * so the report stays up over the unlocked sets.
+     */
+    val isSessionFinished: Boolean = false
+) {
+    /**
+     * PSM-12, owner's form (A): neither session-editing action is offered while the report is up.
+     *
+     * Derived here rather than inlined in the menu so the invariant is assertable off the
+     * ViewModel — the acceptance criterion is a JVM test, and a Compose menu is not one.
+     */
+    val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished
+    val canDeleteWorkout: Boolean
+        get() = (hasActiveWorkout || isEditingCompletedSession) && !isSessionFinished
+}
 
 @Immutable
 data class UiMetaSnapshot(
@@ -481,15 +501,19 @@ class WorkoutSessionViewModel @Inject constructor(
             _state.map { it.currentPageDate }.distinctUntilChanged(),
             _state.map { it.pageCache to it.activeProgramPeriodization }
                 .distinctUntilChanged(),
-            _state.map { it.isEditingCompletedSession }.distinctUntilChanged(),
+            // PSM-12 rides along on the editing stream rather than adding a fifth source: both
+            // are single booleans off the same state, and they change on the same transition.
+            _state.map { it.isEditingCompletedSession to it.isSessionFinished }
+                .distinctUntilChanged(),
             _reactiveToday
-        ) { currentPageDate, (cache, periodization), editing, today ->
+        ) { currentPageDate, (cache, periodization), (editing, finished), today ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null && !page.workout.isCompleted && page.exercises.isNotEmpty(),
                 activeProgramPeriodization = periodization,
                 isCurrentPageCompleted = page?.workout?.isCompleted == true,
                 isEditingCompletedSession = editing,
+                isSessionFinished = finished,
                 currentPageDate = currentPageDate,
                 currentPageIsToday = currentPageDate == today,
                 // Read off the page's OWN workout, not `completedDayTypes`. The first attempt used
