@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -519,78 +520,95 @@ fun EditExerciseScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SheetPadding)
-                        .padding(bottom = 32.dp)
+                        .padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    IronLogSheetHeader(onClose = { sheetExpanded = false }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            "Brand",
+                            text = "BRAND",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f)
                         )
+                        IconButton(onClick = { sheetExpanded = false }, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
+
                     IronLogTextField(
                         value = selectedBrand,
                         onValueChange = onPick,
                         placeholder = { Text("Custom brand name...") },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(16.dp))
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "none") {
-                            Surface(
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onPick("")
-                                    sheetExpanded = false
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val isNonePicked = selectedBrand.isBlank()
+                        Surface(
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onPick("")
+                                sheetExpanded = false
+                            },
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (isNonePicked) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isNonePicked) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(PrimaryActionHeight)
+                        ) {
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(PrimaryActionHeight)
+                                    .fillMaxSize()
+                                    .padding(start = 16.dp, end = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Text(
+                                    text = "Standard / Custom",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isNonePicked) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (isNonePicked) {
                                     Icon(
-                                        Icons.Default.DeleteOutline,
+                                        Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        "None (remove brand)",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         }
 
-                        items(brandPresets.toList(), key = { it }) { brand ->
-                            val isSelected = brand.equals(selectedBrand, ignoreCase = true)
+                        brandPresets.forEach { brand ->
+                            val isPicked = brand.equals(selectedBrand, ignoreCase = true)
                             Surface(
                                 onClick = {
                                     haptic.perform(TouchRole.TICK)
                                     onPick(brand)
                                     sheetExpanded = false
                                 },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (isPicked) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                    if (isPicked) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier
@@ -600,18 +618,18 @@ fun EditExerciseScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(start = 16.dp, end = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        brand,
+                                        text = brand,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isPicked) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface
                                     )
-                                    if (isSelected) {
+                                    if (isPicked) {
                                         Icon(
                                             Icons.Default.Check,
                                             contentDescription = null,
