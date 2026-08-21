@@ -79,8 +79,8 @@ fun BackupScreen(
         // The app's single most destructive confirm was also the last raw AlertDialog of
         // its shape — and the only confirm without the shared component's haptic.
         IronLogConfirmDialog(
-            title = "Replace all data?",
-            body = "Restoring erases ALL current data and replaces it with the backup file. This cannot be undone.",
+            title = "Restore backup?",
+            body = "Restore will overwrite current database with backup file. Current data replaced.",
             confirmLabel = "RESTORE",
             onConfirm = {
                 val uri = pendingRestoreUri
@@ -104,7 +104,7 @@ fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                "Back up your training data to a JSON file you control (Downloads, Drive, Dropbox). Restore replaces all current data.",
+                "Back up training data to a JSON file. Restore replaces current database.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

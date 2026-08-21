@@ -192,7 +192,7 @@ fun SettingsScreen(
                 }
                 IronLogSettingRow(
                     icon = Icons.Default.Memory,
-                    label = "AI data export",
+                    label = "AI export",
                     onClick = onNavigateToAiExport
                 ) { Chevron() }
             }

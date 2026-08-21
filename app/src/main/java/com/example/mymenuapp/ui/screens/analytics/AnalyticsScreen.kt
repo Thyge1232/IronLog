@@ -363,7 +363,7 @@ fun AnalyticsScreen(
                         IconButton(onClick = onNavigateToAiExport) {
                             Icon(
                                 imageVector = Icons.Default.Memory,
-                                contentDescription = "AI data export",
+                                contentDescription = "AI export",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -681,7 +681,7 @@ private fun StrengthCard(
     // silently-dropped days from the data into the axis.
     val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
     if (!uiState.hasOneRMData) {
-        EmptyChartPlaceholder("No strength data for selected exercise & period", modifier)
+        EmptyChartPlaceholder("No strength data in period", modifier)
         return
     }
 
@@ -961,7 +961,7 @@ internal fun RelativeStrengthCard(
     // `hasData` already means "both layers have a series" — the same flag the ViewModel gates its
     // Vico transaction on, so the host is never composed against a producer that was skipped.
     if (!trend.hasData) {
-        EmptyChartPlaceholder("No bodyweight logged with this lift in the period", modifier)
+        EmptyChartPlaceholder("No bodyweight logged in period", modifier)
         return
     }
 
@@ -1386,7 +1386,7 @@ private fun ReadinessCard(
     val channels = uiState.readinessChannels
     if (!channels.hasAny) {
         EmptyChartPlaceholder(
-            "No sleep, stress or session-RPE logged in this period",
+            "No readiness logged in period",
             modifier
         )
         return
@@ -1568,7 +1568,7 @@ private fun VolumeCard(
     }
 
     if (!uiState.hasVolumeData) {
-        EmptyChartPlaceholder("No volume data for selected period", modifier)
+        EmptyChartPlaceholder("No volume logged in period", modifier)
         return
     }
 
@@ -1745,7 +1745,7 @@ private fun MuscleHeatmapSection(
     modifier: Modifier = Modifier
 ) {
     if (entries.isEmpty()) {
-        EmptyChartPlaceholder("No completed sets recorded yet this rotation", modifier)
+        EmptyChartPlaceholder("No sets recorded in rotation", modifier)
         return
     }
     AnalyticsCard(modifier = modifier, title = title) {
@@ -2190,7 +2190,7 @@ private fun KeyLiftsSection(
 @Composable
 private fun TrainedRow(frequency: TrainingFrequency?) {
     if (frequency == null || !frequency.hasData) {
-        OverallRow("Trained", "—", listOf("No sessions in this period"))
+        OverallRow("Trained", "—", listOf("No sessions in period"))
         return
     }
     if (frequency.tooShortToRate) {
@@ -2245,7 +2245,7 @@ private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
             label = "RPE on target",
             value = "—",
             details = listOf(
-                if (current == null) "No sets logged in this period"
+                if (current == null) "No sets logged in period"
                 else "No RPE logged on this period's ${count(current.total, "sets")}"
             )
         )
@@ -3144,7 +3144,7 @@ private fun RecentPrsCard(
     AnalyticsCard(modifier = modifier, title = "Recent PRs") {
         if (prs.isEmpty()) {
             Text(
-                text = "No new records in this period",
+                text = "No records in period",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp)
@@ -3306,7 +3306,7 @@ private fun SessionHistoryCard(
     ) {
         if (sessions.isEmpty()) {
             Text(
-                text = "No sessions with this lift in this period",
+                text = "No sessions in period",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp)

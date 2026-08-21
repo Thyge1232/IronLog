@@ -319,8 +319,8 @@ fun AiExportScreen(
     if (uiState.showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissPrivacyDialog() },
-            title = { Text("AI Data Export", fontWeight = FontWeight.Bold) },
-            text = { Text("The exported prompt contains your training data (weights, RPE, notes) and is copied to another app. Continue?") },
+            title = { Text("Export Prompt", fontWeight = FontWeight.Bold) },
+            text = { Text("Copies training data to clipboard.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.acceptPrivacy() }) {
                     Text("CONTINUE", fontWeight = FontWeight.Bold)
@@ -1097,9 +1097,9 @@ private fun DataGranularityContent(
         }
 
         val granularityHelp = when (config.granularity) {
-            Granularity.Insight -> "Insight — weekly averages & high-level trends only (fewest tokens)"
-            Granularity.Summary -> "Summary — grouped working sets per session (recommended)"
-            Granularity.Raw -> "Raw — every single set logged with e1RM (highest detail)"
+            Granularity.Insight -> "Insight — weekly averages & high-level trends"
+            Granularity.Summary -> "Summary — working sets per session"
+            Granularity.Raw -> "Raw — all logged sets"
         }
         Text(
             text = granularityHelp,
@@ -1448,16 +1448,10 @@ private fun AiImportSection(
     ) {
         IndustrialSectionCard(title = "Paste AI Response") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Paste the response from ChatGPT, Claude, or Gemini. The app will automatically extract and validate the recommended program adjustments.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
                 IronLogTextField(
                     value = uiState.importedRawText,
                     onValueChange = onImportTextChanged,
-                    placeholder = { Text("Paste AI response here...") },
+                    placeholder = { Text("Paste AI response...") },
                     singleLine = false,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1518,7 +1512,7 @@ private fun AiImportSection(
 
                     if (patch.actions.isEmpty()) {
                         Text(
-                            text = "No actionable adjustments found in the response.",
+                            text = "No adjustments found.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

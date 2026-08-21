@@ -256,7 +256,7 @@ fun EditExerciseScreen(
                                 onValueChange = viewModel::updateName,
                                 modifier = Modifier.fillMaxWidth(),
                                 isError = isError,
-                                placeholder = { Text("e.g. Incline Dumbbell Press") },
+                                placeholder = { Text("e.g. Incline Smith Press") },
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                             )
                             if (isError) {
@@ -276,6 +276,12 @@ fun EditExerciseScreen(
                         IndustrialSectionCard(
                             title = "Primary Muscle *",
                         ) {
+                            Text(
+                                "1st tap: Primary · 2nd tap: Secondary",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -500,7 +506,7 @@ fun EditExerciseScreen(
                 value = selectedBrand,
                 onValueChange = onPick,
                 label = { Text("Brand") },
-                placeholder = { Text("Select or type brand...") },
+                placeholder = { Text("e.g. Hammer Strength") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isMenuOpen) },
                 modifier = Modifier

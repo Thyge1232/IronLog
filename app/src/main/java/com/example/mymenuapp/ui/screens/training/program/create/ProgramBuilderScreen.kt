@@ -396,7 +396,7 @@ fun ProgramBuilderScreen(
         // label, because saving a programme destroys nothing — the body says so outright.
         IronLogConfirmDialog(
             title = "Save changes to active program?",
-            body = "Logged sets are not changed.",
+            body = "Saves edits to active schedule. Logged sets are unchanged.",
             confirmLabel = "SAVE",
             onConfirm = {
                 showActiveSaveConfirm = false
@@ -417,7 +417,7 @@ fun ProgramBuilderScreen(
             ?.name ?: "this day"
         IronLogConfirmDialog(
             title = "Delete Day?",
-            body = "This will permanently remove \"$deleteDayName\" and all its exercises.",
+            body = "Permanently remove \"$deleteDayName\" and all its exercises?",
             confirmLabel = "DELETE",
             onConfirm = { viewModel.confirmDeleteDay() },
             onDismiss = { viewModel.cancelDeleteDay() }
@@ -1665,8 +1665,8 @@ fun ExerciseGridRow(
 
     if (showDeleteConfirm) {
         IronLogConfirmDialog(
-            title = "Delete Exercise",
-            body = "${slot.exerciseName} will be deleted. Continue?",
+            title = "Delete Exercise?",
+            body = "Remove ${slot.exerciseName} from this day?",
             confirmLabel = "DELETE",
             onConfirm = {
                 showDeleteConfirm = false
@@ -1776,7 +1776,7 @@ private fun BackoffSetsInfoDialog(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Sets counts top sets only — this plans ${backoffs.size + 1} in total.",
+                        "Total volume: 1 top set + ${backoffs.size} back-offs (${backoffs.size + 1} sets total).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1993,7 +1993,7 @@ private fun ProgressionStrategySheet(
                 }
             }
             Text(
-                "Sets target RPE, back-offs and weight progression.",
+                "Target RPE, back-off sets, and automated weight progression.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -2011,7 +2011,7 @@ private fun ProgressionStrategySheet(
             StrategyRow(
                 icon = Icons.Default.Link,
                 title = "Block Sync",
-                description = "Follows block RPE & backoff. Rewrites when the block changes.",
+                description = "Match block RPE ➔ Adjust back-offs by week ➔ Auto-update weights",
                 isSelected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
                 onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) }
             )
@@ -2026,35 +2026,35 @@ private fun ProgressionStrategySheet(
             StrategyRow(
                 icon = Icons.Default.FlashOn,
                 title = "HIT (RPE 9 + Backoffs)",
-                description = "Hard top set at RPE 9, then 2 backoffs at −15%.",
+                description = "Top set @ RPE 9 ➔ 2 back-offs @ −15% ➔ Add weight on target",
                 isSelected = currentPreset == ProgressionPreset.HIT_STANDARD,
                 onClick = { selectOrConfirm(ProgressionPreset.HIT_STANDARD) }
             )
             StrategyRow(
-                icon = Icons.Default.Remove,
+                icon = Icons.AutoMirrored.Filled.TrendingFlat,
                 title = "Straight Sets",
-                description = "Flat working sets at cell RPE, no backoffs.",
+                description = "Sets @ target RPE ➔ No back-offs ➔ Add weight on target",
                 isSelected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
                 onClick = { selectOrConfirm(ProgressionPreset.STRAIGHT_SETS) }
             )
             StrategyRow(
                 icon = Icons.Default.Edit,
                 title = "None (Manual)",
-                description = "No auto-progression. You set every value; weights never auto-update.",
+                description = "Fixed weight & reps ➔ Manual entry ➔ No auto-updates",
                 isSelected = currentPreset == ProgressionPreset.NONE,
                 onClick = { selectOrConfirm(ProgressionPreset.NONE) }
             )
             StrategyRow(
                 icon = Icons.Default.Settings,
                 title = "Custom…",
-                description = "Your own RPE, reps & backoffs; independent of block changes.",
+                description = "Custom RPE, reps & back-offs ➔ Independent of block",
                 isSelected = currentPreset == ProgressionPreset.CUSTOM,
                 onClick = onOpenCustom
             )
             if (pendingOverwrite != null) {
                 IronLogConfirmDialog(
                     title = "Overwrite custom strategy?",
-                    body = "Switching to this preset discards your custom RPE, reps and backoffs for this exercise.",
+                    body = "Replaces custom RPE, reps, and back-offs with preset values.",
                     confirmLabel = "OVERWRITE",
                     onConfirm = {
                         val t = pendingOverwrite
@@ -2297,11 +2297,12 @@ fun ProgramPeriodizationSheet(
                     )
                     PreviewRow(
                         label = "Volume",
-                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}%",
+                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}% (${previewConfig.volumeMultiplier}×)",
                         isPrimary = false
                     )
                     Text(
-                        text = "100% = standard block volume",
+                        text = if (selectedBlockType == BlockType.DELOAD) "50% volume multiplier · 0 back-offs · recovery week"
+                        else "${(previewConfig.volumeMultiplier * 100).roundToInt()}% volume multiplier (${previewConfig.volumeMultiplier}× baseline)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp)
@@ -2317,7 +2318,7 @@ fun ProgramPeriodizationSheet(
                             // open this sheet in — so "1 backoffs" was not an edge case.
                             value = "${previewConfig.backoffSets} " +
                                     "${if (previewConfig.backoffSets == 1) "backoff" else "backoffs"} " +
-                                    "@ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}%",
+                                    "@ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}% (${(previewConfig.backoffPercent * 100).roundToInt()}% load)",
                             isPrimary = false
                         )
                     }

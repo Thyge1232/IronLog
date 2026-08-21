@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tune
@@ -41,6 +42,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -170,7 +172,7 @@ fun TrainingProgramListScreen(
             ?.program?.name ?: "this program"
         IronLogConfirmDialog(
             title = "Delete Program?",
-            body = "This will permanently remove \"$deleteName\" and all associated training days.",
+            body = "Permanently delete \"$deleteName\" and all associated training days?",
             confirmLabel = "DELETE",
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
@@ -186,9 +188,9 @@ fun TrainingProgramListScreen(
         // destructive = false: activating loses nothing. This dialog already tinted its confirm
         // with `primary` rather than `error`, so it was the one already saying so.
         IronLogConfirmDialog(
-            title = "Activate Program?",
-            body = "Set \"$activateName\" as your active program? Your next logged sessions will follow this program's plan.",
-            confirmLabel = "ACTIVATE",
+            title = "Switch active program?",
+            body = "Switch to \"$activateName\"? Calendar will update to new schedule.",
+            confirmLabel = "SWITCH",
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
             },
@@ -269,6 +271,16 @@ fun TrainingProgramListScreen(
     ) { innerPadding ->
         if (uiState.isLoading) {
             LoadingArea(modifier = Modifier.fillMaxSize(), label = "Loading programs")
+        } else if (uiState.programs.isEmpty()) {
+            EmptyStateCompact(
+                title = "No programs created",
+                icon = Icons.Default.FitnessCenter,
+                actionLabel = "Create Program",
+                onAction = onCreateNewProgram,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
         } else {
             val (activePrograms, unsortedInactive) = uiState.programs.partition { it.program.isActive }
 

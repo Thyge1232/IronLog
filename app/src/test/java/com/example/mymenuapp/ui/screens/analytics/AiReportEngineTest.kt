@@ -814,4 +814,19 @@ class AiReportEngineTest {
             baselineTargets = emptyMap()
         ).first
     }
+
+    @Test
+    fun `the prompt enforces a strict anti-slop and data-driven directive`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        assertTrue(prompt.contains("INSTRUCTIONS FOR COACHING & PLAN ADJUSTMENTS"))
+        assertTrue(prompt.contains("DIRECTIVE (ANTI-SLOP)"))
+        assertTrue(prompt.contains("Prohibit all motivational fluff"))
+        assertTrue(prompt.contains("data-driven"))
+    }
 }
