@@ -365,3 +365,34 @@ søge på filstien, ikke på beskeden.
 - **Verifikation:** `./gradlew compileDebugKotlin` og `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.screenshots.AiCoachStudioScreenshotTest"` gennemført med SUCCESS.
 - **Resterende risiko:** Ingen. 100% engelsk UI overholdt.
 
+
+---
+
+## [2026-08-21] - Goldens optaget: `ai-studio` (#GOLD-02)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Major (skærmen havde ingen visuel dækning overhovedet)
+- **Problem:** `AiCoachStudioScreenshotTest` kom med `0791f0a`, men **goldens blev aldrig
+  optaget.** `ls app/src/test/screenshots/ | grep -i ai-coach` gav nul hits. De tre tests fejlede
+  derfor siden 20. august — ikke fordi noget var galt, men fordi der intet var at sammenligne med.
+  De var halvdelen af den røde `verifyDesign`-port.
+- **Efterprøvet før optagelse, ikke antaget:** hver rendering er åbnet og set. Import-fanen tegner
+  korrekt i tom tilstand og med diff-kort — tre forslagskort med afkrydsning, before→after i blåt,
+  og en begrundelse pr. forslag.
+- **Tilvalgt løsning:** `recordRoborazziDebug` med `--tests`-filter. **Tre nye goldens, nul
+  eksisterende rørt** — `git status app/src/test/screenshots/` viser kun `??` for de tre
+  `ai-coach-studio-import-*`, aldrig `M`.
+- **Filer ændret:** kun goldens. Ingen produktionskode.
+- **Verifikation:** `verifyDesign` **BUILD SUCCESSFUL**. Skærmen har nu visuel regressionsdækning
+  for første gang.
+
+## Kandidatfund — IKKE bygget (#GOLD-02)
+
+1. **"Paste from clipboard"-knappen afkortes til `"Paste from"` når ANALYZE-knappen er til
+   stede.** Set ved at sammenligne de to nye goldens: i
+   `ai-coach-studio-import-empty-dark` står hele labelen, i
+   `ai-coach-studio-import-diff-light` er den klippet efter "from" — uden ellipse, så der er intet
+   der signalerer at noget mangler. `"Paste from"` besvarer ikke sit eget spørgsmål: fra hvad?
+   Årsagen er sandsynligvis at ANALYZE dukker op i samme `Row` og tager bredden, men **det er
+   ikke efterprøvet i koden** — behandl det som et symptom, ikke som en diagnose.
+   Nu pinnet af en golden, så en rettelse kan bevises.

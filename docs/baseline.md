@@ -227,3 +227,23 @@ result. Update `docs/baseline.md` in the same commit that changes the number.
   substantial logic now lives in `ReadinessAdvisor`, `OneRmTrendCalculator` and
   `FormGapCalculator`, all covered there).
 
+
+---
+
+## [2026-08-21] `verifyDesign` er grøn igen — tallet er uændret
+
+Rækkerne ovenfor for 2026-08-21 siger begge *"Ikke en bestået kørsel: verifyDesign fejler med 6
+goldens"*. **Det var sandt da de blev skrevet, og de står derfor uændret.** Porten er nu grøn.
+
+- **Tre goldens optaget for første gang:** `ai-coach-studio-import-{empty-dark,diff-light,diff-dark}`.
+  De blev aldrig optaget da testene kom med `0791f0a`.
+- **Tre goldens genoptaget:** `overall-card-{light,dark,large-font}`, mod den rendering ejeren
+  bekræftede 2026-08-21 — Key Lifts afløser blokdommen.
+- **Testtallet er UÆNDRET: 916 / 76.** En optaget golden tilføjer ingen test. Målt med
+  `printTestCount`, `results just now`, `failures=0 errors=0`.
+- Alle tre porte: `testDebugUnitTest` 916/0, `assembleDebug` SUCCESSFUL, `verifyDesign`
+  SUCCESSFUL.
+
+**Hvad der ikke er gjort:** blokdommen og PR-14's liste beregnes stadig i `AnalyticsViewModel` og
+vises ikke. 26 tests står grønne om en kæde ingen når. Ført som kandidatfund i
+`docs/analytics/implementation_log.md` — ikke bygget, ikke slettet.

@@ -2543,3 +2543,53 @@ Goldens optaget og **læst** i denne runde: `block-lifts-light.png`, `block-lift
   efter-screenshot lægges i `docs/analytics/screenshots/` af `ux-review`.
 - **Ikke i denne runde, og ikke rørt:** PR-kortet med til- og fravalg, og
   `comparePeriods.stagnationLevel` og de øvrige poster uden læsere.
+
+---
+
+## [2026-08-21] - Goldens optaget: `analytics` (#GOLD-01)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Major (porten var rød i to dage)
+- **Problem:** `verifyDesign` havde fejlet siden `0791f0a` med seks goldens. Tre af dem er
+  Overall-kortets (`overall-card-{light,dark,large-font}`). `docs/baseline.md:127` afskrev dem som
+  *"Overall-kortet voksede 802→898 px"*, altså som kosmetik.
+- **Hvad målingen viste:** væksten er ikke kosmetisk. **Målt** med `javax.imageio` på golden mod
+  `_actual`: efter divideren er alt forskudt præcis 96px, og forskellen ligger ét sted — hvor
+  goldenen har ét bånd på 44px (`y 162-205`), har den nye rendering to (`187-220` og `259-290`).
+  Billederne åbnet og sammenlignet: goldenen viser `"4 of 6 lifts progressing, 1 flat, 1 down"`,
+  den nye rendering viser `"Key Lifts"` med blyantsikon og `"No key lifts selected"`.
+- **Ejerbeslutning 2026-08-21:** Key Lifts **afløser** blokdommen. Goldens er derfor optaget mod
+  den nye rendering, ikke rullet tilbage.
+- **Tilvalgt løsning:** `recordRoborazziDebug` med `--tests`-filter på de tre berørte klasser.
+  **Tre goldens ændret, nul utilsigtede** — `git status app/src/test/screenshots/` viser præcis
+  `M` på de tre `overall-card-*` og intet andet. `block-lifts-large-font.png` blev genoptaget
+  **identisk**, hvilket er beviset for at komponenten stadig render det samme; den er bare ikke
+  nåelig fra appen.
+- **Filer ændret:** kun goldens. **Ingen produktionskode rørt.**
+- **Verifikation:** alle tre porte grønne. `verifyDesign` **BUILD SUCCESSFUL** — første gang siden
+  `0791f0a`. `printTestCount`: `tests=916 failures=0 errors=0 suites=76`, `results just now`.
+  Testtallet er uændret; en optaget golden tilføjer ingen test.
+
+## Kandidatfund — IKKE bygget (#GOLD-01)
+
+Fundet under runden. **Ikke bygget**, jf. "Runden bliver ikke bredere". Ejeren har udtrykkeligt
+sagt at intet der vises i UI'et må fjernes, og intet herunder er rørt.
+
+1. **Blokdommen og PR-14's liste beregnes stadig og vises ikke.** Kæden er hel indtil sidste led:
+   - `AnalyticsViewModel.kt:1151` kalder `blockOutcomeLoader.load(...)` ved hver indlæsning
+   - `:1156-1157` lægger `blockOutcome = block.line` og `blockLifts = block.lifts` i uiState
+   - `AnalyticsScreen.kt:528` kalder `OverallCard(...)` **uden at sende nogen af dem**
+   - `OverallCard` (`:2056`) erklærer dem stadig som parametre; kroppen (`:2068-2085`) læser
+     ingen af dem — søgningen i det interval giver nul hits
+   - `BlockLiftsToggle` (`:1897`) og `BlockLiftRow` (`:1940`) har **nul kaldsteder**; kun
+     erklæringen
+   26 tests står grønne om kæden: `BlockLiftsTest` 8, `BlockOutcomeTest` 9,
+   `BlockOutcomeLoaderTest` 6, `BlockOutcomeLineTest` 3. De tester komponenterne direkte, så de
+   kan ikke se at ingen når dem.
+   **`BlockOutcome.NBSP` har fem forbrugere og må ikke røres** — objektet kan altså ikke slettes
+   samlet, kun de tre funktioner. Det er præcis den slags detalje der gør en oprydning her til en
+   egen runde med sin egen audit, ikke en oprydning i denne.
+2. **De fire `block-lifts-*.png` goldens er muligvis forældreløse.** `grep -rln "block-lifts"
+   app/src/test` gav nul hits, men `block-lifts-large-font_actual.png` blev alligevel produceret
+   af kørslen — så en test optager dem under et navn jeg ikke fandt. **Uafklaret.** Efterprøv før
+   nogen rører dem.
