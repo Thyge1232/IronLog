@@ -47,21 +47,28 @@ Læs `docs/arbejdsgang.md` afsnit 0, 6, 7 og 8 før du planlægger. Kort:
 
 ### Det næste stykke arbejde
 
-To skærme har åbne runder, og begge er efterprøvet i kilden — det er reelt arbejde, ikke
-spøgelser:
+**Efterprøvet i kilden 2026-08-19.** De to skærmes forskelslister stod som ni åbne punkter;
+**otte af dem var lukket** uden at statuslinjen fulgte med. Verifikationen med hver enkelt søgning
+står appendet nederst i de to `qa-report.md`. Det der er tilbage:
 
-1. **`modelsheet-loggings`** — `S5`/`AC5` er FAIL, men rettelsen er **reviewerens**:
-   acceptkriteriet kræver en rekomposition ved midnat som intet udløser, og skal skrives om til
-   det der faktisk blev opnået. Byg ikke en midnats-rekomposition. Dertil mangler én lys
-   optagelse af Templates scrollet til bunden.
-2. **`modelsheet-program-builder`** — `review-evidence.md` findes nu og navngiver præcis hvad
-   runden lukkes på. Ét filnavn mangler stadig: `dump-autosyncrow-efter-tryk-runde3.xml`.
-   Skærmen har nul dumps.
+1. **`modelsheet-loggings` er helt lukket.** Alle fem forskelle. `S5`/`AC5` — den sidste, som denne
+   fil selv kaldte åben — blev skrevet om i **handoff v3 den 13. august**, med det uopfyldte
+   restpunkt navngivet i klartekst. Ingen skal bygge en midnats-rekomposition, og ingen skal skrive
+   AC'et om; begge dele er gjort.
+2. **`modelsheet-program-builder`** — én forskel plus ét evidenskrav, begge på enheden: AC2's
+   optagelse af Configure Volumes liste rullet til bunds, og
+   `dump-autosyncrow-efter-tryk-runde3.xml` til AC6. Skærmen har fortsat nul dumps.
+3. **`postsessionsheet-metrics` er i Runde 2** i worktreet `agents/postsession-runde2`, på fire
+   optagelser ejeren hentede 2026-08-19. Runden lukkes på **Roborazzi-goldens**, ikke på nye
+   device-billeder — skærmen har allerede fire: `post-session-report-{light,dark,backed-up,
+   first-session}.png`.
 
-Og ét kandidatfund som ingen har taget stilling til: **Configure Volume fik ikke den
-`footerTopEdge()` som Custom Progression og Edit Training Block fik i `c5ddc28`**, selv om den er
-et af rundens tre fodrække-ark. Beslutningen findes ikke skrevet nogen steder.
-
+Kandidatfundet om **Configure Volume og `footerTopEdge()`** er ikke det denne fil hidtil sagde.
+Arket mangler ikke en modifier: `MuscleTargetEditorSheet.kt:344` har slet ingen fodbjælke —
+knapperne er en almindelig `Row` i indholdsstrømmen uden `Surface` og uden `shadowElevation`,
+mens de tre andre ark er `Surface(shadowElevation = 8.dp).footerTopEdge()`. Der findes en
+plausibel grund (muskellisten scroller i sin egen 450dp-boks, så intet glider ind under rækken),
+men den står ingen steder. **Ejerens beslutning, ikke en byggeopgave.**
 
 ## 1. Hvor du er
 

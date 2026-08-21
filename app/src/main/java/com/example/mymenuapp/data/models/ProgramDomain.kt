@@ -18,7 +18,6 @@ data class ProgramTemplate(
     val blockType: String = BlockType.ACCUMULATION.name,
     val currentWeek: Int = 1,
     val weekInBlock: Int = 1,
-    val mesoName: String? = null,
     val progressionScheme: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "auto_sync_targets", defaultValue = "0")

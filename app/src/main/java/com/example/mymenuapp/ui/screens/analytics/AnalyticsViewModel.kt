@@ -14,8 +14,13 @@ import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.StagnationStatus
 import com.example.mymenuapp.data.repository.StagnationTrigger
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.ActualRepPr
+import com.example.mymenuapp.domain.ActualRepPrCalculator
 import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.OneRmTrend
@@ -154,6 +159,10 @@ data class AnalyticsUiState(
      * when the period holds no completed session at all.
      */
     val sessionDuration: SessionDuration? = null,
+    /** Actual rep PRs for pinned key lifts shown in the OverallCard. */
+    val keyLiftPrs: List<ActualRepPr> = emptyList(),
+    val isKeyLiftPickerVisible: Boolean = false,
+    val pinnedKeyLiftIds: Set<Long> = emptySet(),
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
     val exerciseSessions: List<Session1RMPoint> = emptyList(),
     /**
@@ -283,6 +292,7 @@ class AnalyticsViewModel @Inject constructor(
     private val targetRepository: MuscleGroupTargetRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val blockOutcomeLoader: BlockOutcomeLoader,
+    private val userPreferencesRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -400,6 +410,7 @@ class AnalyticsViewModel @Inject constructor(
         setupRpeAdherenceFlow()
         setupFrequencyFlow()
         setupSessionDurationFlow()
+        setupKeyLiftPrFlow()
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow(),
@@ -703,6 +714,59 @@ class AnalyticsViewModel @Inject constructor(
             }.flowOn(defaultDispatcher).onEach { duration ->
                 _uiState.update { it.copy(sessionDuration = duration) }
             }.launchIn(viewModelScope)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupKeyLiftPrFlow() {
+        combine(
+            userPreferencesRepository.getPinnedKeyLiftIds(),
+            trainingProgramRepository.getActiveProgramFlow()
+        ) { pinnedIds, program ->
+            pinnedIds to program
+        }.flatMapLatest { (pinnedIds, program) ->
+            flow {
+                val targetIds = if (pinnedIds.isNotEmpty()) {
+                    pinnedIds
+                } else if (program != null) {
+                    val daysWithSlots = trainingProgramRepository.getDaysWithSlotsForProgram(program.id).first()
+                    val allSlots = daysWithSlots.flatMap { it.slots }
+                    val mainLiftIds = allSlots.filter { slot ->
+                        slot.progressionPreset?.let {
+                            runCatching { ProgressionPreset.valueOf(it) }.getOrNull()
+                        }?.let { ProgressionEngine.isMainLift(it, null) } == true
+                    }.map { it.exerciseId }.distinct()
+
+                    if (mainLiftIds.isNotEmpty()) {
+                        mainLiftIds.toSet()
+                    } else {
+                        val firstSlotIds = allSlots.filter { it.orderIndex == 0 }.map { it.exerciseId }.distinct()
+                        if (firstSlotIds.isNotEmpty()) firstSlotIds.toSet()
+                        else allSlots.map { it.exerciseId }.distinct().toSet()
+                    }
+                } else {
+                    emptySet()
+                }
+
+                val rawSets = if (targetIds.isNotEmpty()) {
+                    analyticsRepository.getRawPrSetsForExercises(targetIds.toList())
+                } else {
+                    emptyList()
+                }
+
+                val prs = ActualRepPrCalculator.calculateAll(rawSets)
+                val prMap = prs.associateBy { it.exerciseId }
+                val orderedPrs = targetIds.mapNotNull { prMap[it] }
+
+                emit(orderedPrs to targetIds)
+            }
+        }.flowOn(ioDispatcher).onEach { (prs, activeIds) ->
+            _uiState.update {
+                it.copy(
+                    keyLiftPrs = prs,
+                    pinnedKeyLiftIds = activeIds
+                )
+            }
+        }.launchIn(viewModelScope)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -1150,6 +1214,18 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun toggleKeyLiftPicker(visible: Boolean) {
+        _uiState.update { it.copy(isKeyLiftPickerVisible = visible) }
+    }
+
+    fun toggleKeyLiftPinned(exerciseId: Long, isPinned: Boolean) {
+        viewModelScope.launch {
+            val current = _uiState.value.pinnedKeyLiftIds
+            val updated = if (isPinned) current + exerciseId else current - exerciseId
+            userPreferencesRepository.savePinnedKeyLiftIds(updated)
         }
     }
 

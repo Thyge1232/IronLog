@@ -17,11 +17,22 @@ compile the `test` source set; they do not prove the full app (resources, manife
 still builds. And `testDebugUnitTest` *runs* the screenshot tests while comparing **no pixels** —
 without a Roborazzi task in the graph `captureRoboImage` is a no-op, so a stale golden passes.
 
-`verifyDesign` was the third gate in `docs/handoff-husregler.md`, conditional in
-`docs/agent-preamble.md` and absent here, which meant an agent reading only this file never ran
-it. Resolved 2026-08-19 in favour of the strictest of the three: on 2026-08-19 it caught three
-goldens the other two called green. Skipping it is allowed only when the round demonstrably
-touches no UI, and then the reason goes in the report.
+`verifyDesign` was conditional in both `docs/handoff-husregler.md` and `docs/agent-preamble.md`
+and absent here, which meant an agent reading only this file never ran it. Resolved 2026-08-19 in
+favour of the strictest reading: that day it caught three goldens the other two gates called
+green. Skipping it is allowed only when the round demonstrably touches no UI, and then the reason
+goes in the report. Both other files now point here rather than answering it themselves.
+
+## Multi-Agent Swarm Workflow
+
+All automated agent interactions must follow the workflow defined in [docs/workflows/agent_workflow.md](docs/workflows/agent_workflow.md):
+0. **MANDATORY EXPLICIT USER APPROVAL:** Never begin implementation of any new task, feature or refactoring without explicit, verbal approval from the user ("Go" / "Proceed").
+1. **PARALLEL SUBAGENT CONCURRENCY (MAXIMUM EFFICIENCY):** Always prioritize executing work concurrently in parallel. Whenever multiple tasks, domains, screens, audits, or QA evaluations can run simultaneously, spawn them together via `invoke_subagent` to maximize speed and efficiency.
+2. **AUTOMATIC PIPELINED CHAINING & SELF-HEALING FIX LOOP:** Once a feature plan is approved by the user, the entire execution pipeline (Coder ➔ UX-QA ➔ Roborazzi Doc ➔ Deploy) flows automatically and continuously per stream. As soon as a coder agent finishes, the orchestrator triggers the QA agent. If QA reports any `FAILED` issues, the orchestrator immediately and automatically respawns the coder agent with `FIX [id]` tasks until QA is 100% green.
+3. **Parent Orchestrator:** Spars with the user, designs plans, coordinates execution, writes no heavy code in parent thread.
+4. **Subagent Delegation:** Code implementation (`ui-builder`), review (`ux-review` + `ui-measure`), QA (`ux-qa`), Roborazzi screenshots (`roborazzi-doc`), and builds (`build-runner`) are always delegated to specialized subagents.
+5. **Language Invariant:** All UI strings, labels, and error messages MUST be 100% English.
+6. **Visual Evidence:** All UI changes must be documented with Roborazzi screenshot goldens.
 
 ## Architecture (brief)
 
@@ -40,6 +51,14 @@ touches no UI, and then the reason goes in the report.
 - Package name is `com.example.mymenuapp` (never renamed from the original template);
   `applicationId` is `com.example.ironlog`. This mismatch is real and harmless — don't
   "fix" it without understanding it changes the app's identity on installed devices.
+
+**Full map:** [docs/arkitektur/PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md) is the navigation
+index — every screen with its ViewModel, dependencies, file paths and tests; the complete DI
+graph; the repository/DAO table; and the pitfalls that cost time (package ≠ directory in three
+places, `MIGRATION_40_41` has no file of its own). Read it before grepping the repo.
+[docs/arkitektur/DATAFLOW-OG-RISICI.md](docs/arkitektur/DATAFLOW-OG-RISICI.md) has the five main
+data flows, the hotspots, and the observed architecture risks. Both were mapped 2026-08-21; when
+they disagree with the code, the code wins — fix the map in the same commit.
 
 ## Critical rules (do not violate — each came from a real bug hit in this repo)
 
@@ -698,8 +717,8 @@ filer.
 1. reviewer: hent AL evidens i én runde -> ANALYSÉR -> HANDOFF gemmes i
    docs/<skærmnavn>/handoffs/
 2. builder: PLAN -> BRUGEREN GODKENDER -> IMPLEMENT ("Gemt i:"-bekræftelse)
-3. qa: QA på diff + før/efter-screenshots
-4. reviewer: REVIEW på nyt efter-screenshot -> nummereret forskelsliste
+3. qa: evidensporten mod review-evidence.md FØRST, derefter QA på diff + kode + før/efter
+4. reviewer: REVIEW på ny efter-evidens (screenshot eller golden) -> nummereret forskelsliste
 5. Ikke-tom liste: builder FIX -> gentag fra trin 3. Tom liste = færdig.
 
 ### Selvverifikation (gælder altid)
@@ -739,8 +758,16 @@ ikke.
 
 - Reviewer angiver i docs/<skærmnavn>/review-evidence.md de EKSAKTE filnavne der kræves,
   efter navnekonventionen ovenfor.
-- Orchestrator tjekker at hver fil findes FØR qa køres. Mangler en, hentes
-  den først – en runde der lukker med CANNOT VERIFY er ikke lukket.
+- **qa tjekker selv at hver fil findes, i sit eget træ, som første handling.** Mangler
+  en, kan dens ID ikke lukkes – en runde der lukker med CANNOT VERIFY er ikke lukket.
+  Ejerens afgørelse 2026-08-19. Indtil da lå porten hos orkestratoren, og det var forkert
+  af to grunde: qa læser i forvejen den samme fil og den samme kode fra disk i det træ
+  arbejdet ligger i, så porten var en ekstra læsning af samme liste; og orkestratoren står
+  uden for worktreet og ville gate på et træ, den ikke ejer.
+- **Efter-evidensen behøver ikke være et screenshot.** Kan runden ikke hente nye
+  optagelser – enheden er ejerens og ikke altid fri – navngiver review-evidence.md
+  Roborazzi-goldens og testnavne i stedet. En golden er deterministisk og bliver stående
+  som regressionsværn; et screenshot forsvinder med sessionen.
 - Et acceptkriterium der kræver flere ankre eller tilstande kræver ét
   screenshot per anker. Ét billede har gentagne gange skjult netop det
   symptom kriteriet var skrevet for at fange.

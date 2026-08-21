@@ -319,3 +319,21 @@ yderste chips etiket til 2,67:1 (mørkt) og 2,73:1 (lyst); og handoffens foræld
 | Commit-hygiejne | FAIL | Major | Spec og evidens for O1-O3 er ikke committet | Forskel 3 |
 | Build | PASS | — | 678 tests, 0 failures, `assembleDebug` OK | Ingen |
 | Nyt (uden for scope) | — | Minor-Med | Højre fade vasker yderste chip til 2,67:1 / 2,73:1 | Nyt ID i næste handoff |
+
+---
+
+## [2026-08-19] — Efterprøvning af Runde 1's forskelsliste
+
+Ikke en ny QA-runde. Forskellene ovenfor blev læst som åbne af en senere session; fire af fem var
+lukket i koden uden at statuslinjen fulgte med. **Dommene ovenfor står uændret** — de forklarer
+hvorfor hvert ID blev åbnet. Det nye er kun status.
+
+| Forskel | Status | Søgningen, ikke konklusionen |
+| --- | --- | --- |
+| 1 — `stickyHeader` nøglet på programnavnet | `[LUKKET 2026-08-19 — nøglet på id]` | `grep -n "stickyHeader(key" WorkoutCalendarComponents.kt` → ét hit, `:288`, `key = "program-${program.id}"`. To programmer med samme navn kan ikke længere kollidere |
+| 2 — død `DateTimeFormatter`-import i `IronLogScaffold.kt:80` | `[LUKKET 2026-08-19 — importen er væk]` | `grep -n "DateTimeFormatter" nav/IronLogScaffold.kt` → nul forekomster i hele filen |
+| 3 — O1-O3's spec og evidens ikke committet | `[LUKKET 2026-08-19 — alt er tracked]` | `git ls-files docs/modelsheet-loggings/` viser `owner_decisions.md`, fem `dump-*.xml` og `handoffs/history/`; `git status --porcelain` er tom for mappen |
+| 4 — AC5 skal skrives om | `[LUKKET 2026-08-19 — omskrevet i handoff v3]` | **Denne række sagde `[ÅBEN]` da afsnittet blev skrevet tidligere i dag. Det var forkert, og fejlen er værd at kende:** påstanden blev arvet fra `docs/START-HER.md` uden at handoffen blev åbnet. Den ER omskrevet, og det skete 2026-08-13 — samme fejlform som de fire ovenfor, én omgang mere. `handoffs/modelsheet-loggings-handoff.md:9-10` bærer v3-noten, `:160-170` det nye AC (*"inddelingen er en ren funktion af `(sessions, today)`"*) SAMT det uopfyldte restpunkt navngivet i klartekst frem for pakket væk, og `:226` sætter S5 til `LUKKET PÅ TESTS` |
+
+**Nul forskelle tilbage på denne skærm.** Alle fem er lukket.
+

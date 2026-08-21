@@ -1,0 +1,366 @@
+# Projektkort — IronLog
+
+**Formål: at gå fra "jeg skal ændre X" til de 3–6 filer der faktisk er involveret, uden at læse
+repoet igennem.** Beskriver arkitekturen som den **er**, ikke som den burde være. Anbefalinger og
+observerede problemer ligger i [DATAFLOW-OG-RISICI.md](DATAFLOW-OG-RISICI.md).
+
+Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. Alle stier er relative til repo-roden.
+Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
+
+---
+
+## 0. Fakta målt, ikke skønnet
+
+| | | Sådan er det målt |
+|---|---|---|
+| Gradle-moduler | **1** (`:app`) | `settings.gradle.kts` |
+| Kotlin-filer | 237 (main 161 / test 74 / androidTest 2) | `find app/src -name '*.kt' \| wc -l` |
+| Linjer i `main` | 44.616 | `find … -exec wc -l {} +` |
+| Room-entiteter | 8 | `entities = [...]` i `AppDatabase.kt` |
+| DAO'er | 7 | `abstract fun …Dao()` |
+| Migrationer | 34 (i 30 filer) | `grep -o 'val MIGRATION_[0-9_]*'` — alle 34 er registreret i `ALL_MIGRATIONS` |
+| Room-version | 41 | `AppDatabase.kt:60` |
+| `@HiltViewModel` | 9 | `grep -rn '@HiltViewModel'` |
+| Repositories | 10 | `data/repository/` + `MuscleGroupTargetRepository` |
+| Interfaces i `main` | 9 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` | `grep -rn '^interface '` |
+| `@Binds` | **1** | `di/PageLoaderModule.kt` |
+| Use cases / interactors | **0 filer** | `find -iname '*usecase*'` → tom |
+| Roborazzi-goldens | 26 PNG | `ls app/src/test/screenshots/` |
+| `@Test`-annotationer | 894 statisk (test) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 877 pr. 2026-08-19) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
+
+---
+
+## 1. Det faktiske flow
+
+Der er **ingen use-case-lag**. Forretningslogikken ligger to steder: i `domain/`
+(rene beregninger) og inde i repositories og ViewModels (transaktioner, orkestrering).
+
+```
+Composable (ui/screens/<feature>/)
+   │  hiltViewModel()
+   ▼
+ViewModel (@HiltViewModel)  ──kalder──►  domain/-objekt (rent, uden Android)
+   │
+   ▼
+Repository (data/repository/)            ← forretningsregler bor OGSÅ her
+   │
+   ▼
+DAO (data/local/, interface)             ← mockes direkte med MockK
+   │
+   ▼
+Room / AppDatabase   ·   DataStore (præferencer)   ·   SAF-fil (backup)
+```
+
+Undtagelsen der er værd at kende: **`WorkoutPageLoader`** er indskudt mellem
+`WorkoutSessionViewModel` og tre repositories (`LoggingRepository`, `ExerciseRepository`, `WorkoutRepository`). Det er projektets eneste interface-baserede
+sømlinje, og den findes så log-skærmen kan testes ([§ 6](#6-testlandskabet)).
+
+---
+
+## 2. Opslag pr. feature
+
+Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad resten ligge.
+
+### LOG — det største flow (bundfane 2, `startDestination`)
+
+| | |
+|---|---|
+| **Rute** | `Screen.WorkoutUnified` → `nav/TrainingProgramNavHost.kt:42` |
+| **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (877 l.) — sideholder + ark |
+| **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:634`, kun ved `"ACTIVE"`) |
+| **Komponenter** | `WorkoutSessionComponents.kt` (3.069 l. — `ExerciseGridCard`, `UnifiedSetRow`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
+| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet.kt`, `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:229`) |
+| **ViewModel** | `WorkoutSessionViewModel.kt` (3.406 l., **15 injicerede afhængigheder**) |
+| **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
+| **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
+| **Repositories** | `LoggingRepository`, `WorkoutRepository`, `ExerciseRepository`, `ProgramRepository`, `TrainingProgramRepository`, `MuscleGroupTargetRepository`, `AnalyticsRepository`, `UserPreferencesRepository` |
+| **Domain** | `ProgressionEngine`, `SetMetricsCalculator`, `AnalyticsCalculator`, `RotationCalculator`, `TimerManager` |
+| **Tests** | `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest`, `ComputeToggleMutationTest`, `DefaultWorkoutPageLoaderTest`, `WorkoutPageBuildersTest`, `PageSupportCachesTest`, `CopyHistoryGroupingTest`, `DayTypeLabelTest`, `QuickExercisePickerSheetTest`, `TemplatePickerBottomSheetTest`, `MuscleTargetEditorSheetTest`, `BackupAgeTest` — alle under `app/src/test/java/…/ui/screens/training/log/` |
+| **Testdouble** | `FakeWorkoutPageLoader.kt` — **plus fixturerne** `testWorkout/testSet/testExercise/testPage` i samme fil. Byg ikke dine egne |
+
+### PROGRAMS (bundfane 3)
+
+| | |
+|---|---|
+| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (2.861 l.) → `ProgramBuilderViewModel.kt` (1.152 l.) |
+| **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-90`) |
+| **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
+| **Ark** | `CustomProgressionBottomSheet.kt`, `MuscleTargetEditorSheet` (delt med LOG) |
+| **Tests** | `ProgramBuilderViewModelTest`, `TrainingProgramListViewModelTest`, `PlannedVolumeSummaryTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest` |
+
+### ANALYTICS (bundfane 1)
+
+| | |
+|---|---|
+| **Skærm** | `AnalyticsScreen.kt` — **3.547 l., projektets største fil** |
+| **ViewModel** | `AnalyticsViewModel.kt` (1.238 l., 9 afhængigheder) — **har ingen egen testklasse** |
+| **Hjælper** | `BlockOutcomeLoader.kt` (injiceret i VM'en, egen `BlockOutcomeLoaderTest`) |
+| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockOutcome`, `AxisScale`, `HardSetConstants` |
+| **Data** | `AnalyticsRepository` (901 l.) → `AnalyticsDao` (781 l., næsten kun `@Query` med projektioner) |
+| **Diagrammer** | Vico (`com.patrykandpatrick.vico:compose-m3:2.1.3`) |
+| **Tests** | Domain-testene ovenfor + `BlockOutcomeLineTest`, `OverallCardTest`, `AnalyticsRepositoryTest` + 8 Roborazzi-klasser |
+
+### AI-EKSPORT (fra Analytics og Settings — **ikke** en fane)
+
+| | |
+|---|---|
+| **Rute** | `Screen.AiExport(programId)` — kaldes altid med `-1L` fra begge kaldssteder |
+| **Skærm/VM** | `AiExportScreen.kt` (1.719 l.) → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
+| **Prompt** | `AiReportEngine.kt` (981 l.) + `ExportConfig.kt` |
+| **Retur-vej** | Modellens svar indsættes som tekst → `domain/ai/AiPatchParser` → `AiPatchValidator` → `ValidatedAiPatch` |
+| **Udgang** | Clipboard + `Intent` (`ExportEvent.CopyAndOpenChatGpt` / `…Gemini` / `SharePrompt`) — **appen kalder ingen AI-API** |
+| **Tests** | `AiExportViewModelTest`, `AiReportEngineTest`, `AiPatchParserTest`, `AiPatchValidatorTest`, `AiCoachStudioScreenshotTest` |
+
+### LIBRARY (bundfane 4)
+
+`ExerciseLibraryScreen.kt` (1.113 l.) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
+Redigering: `Screen.EditExercise(exerciseId)`, `-1L` = ny. `EditExerciseScreen` → `EditExerciseViewModel`.
+Udvælgelse tilbage til LOG går gennem `savedStateHandle["selected_exercises"]`, ikke gennem en delt VM.
+Tests: `ExerciseLibraryViewModelTest`, `EditExerciseViewModelTest`, `ExerciseDisplayNameTest`, `RecencyBucketTest`, `LastPerformanceLabelTest`.
+
+### SETTINGS (bundfane 5) og BACKUP
+
+`SettingsScreen.kt` → `SettingsViewModel` → `UserPreferencesRepository` → DataStore. **Ingen egen testklasse for VM'en.**
+Backup: `Screen.Backup` → `BackupScreen`/`BackupViewModel` → `BackupRepository` → `BackupDao` + SAF-URI.
+⚠️ **De to backup-UI-filer ligger i `data/backup/` men erklærer pakken `ui.screens.backup`** — søg på pakkenavn, ikke på mappe.
+Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest`, `BackupFileNameTest`, `ZeroIdNormalizerTest`, `UserPreferencesRepositoryTest`.
+
+---
+
+## 3. Dependency Injection — hele billedet
+
+**Hilt/Dagger med KSP. Alt ligger i `SingletonComponent`. Fem moduler + ét tomt.**
+
+| Modul | Leverer | Scope |
+|---|---|---|
+| `di/DatabaseModule.kt` | `AppDatabase` (+ `ALL_MIGRATIONS`, `MuscleGroupTargetSeedCallback`), 6 DAO'er, `@Named("ironlog_json") Json` | `@Singleton` |
+| `di/DispatcherModule.kt` | `@Named("io_dispatcher"/"default_dispatcher"/"main_dispatcher") CoroutineDispatcher` | **uscoped** |
+| `di/DataStoreModule.kt` | `DataStore<Preferences>` fra `Context.dataStore` | `@Singleton` |
+| `di/TimeSourceModule.kt` | `TimeSource` (anonymt objekt over `SystemClock`/`System`) | `@Singleton` |
+| `di/PageLoaderModule.kt` | `@Binds WorkoutPageLoader → DefaultWorkoutPageLoader` | **bevidst uscoped** (kommentaren i filen forklarer hvorfor) |
+| `di/Domainmodule.kt` | Intet — `object AppModule` er tom | — |
+
+**Alt andet kommer fra `@Inject constructor`.** Der er ingen manuelle providers for repositories,
+`TimerManager`, `DataSeeder`, `AiReportEngine` eller `BlockOutcomeLoader`.
+
+**`BackupDao` er ikke i modulet** — `BackupRepository` henter den med `db.backupDao()` (`BackupRepository.kt:30`).
+
+Entry points: `@HiltAndroidApp MyMenuApp` · `@AndroidEntryPoint MainActivity` · `@AndroidEntryPoint WorkoutTimerService`.
+
+**Konkret kæde, hele vejen ned:**
+
+```
+WorkoutCalendarScreen
+  → hiltViewModel<WorkoutSessionViewModel>()          nav/TrainingProgramNavHost.kt:43
+     → WorkoutPageLoader        (@Binds → DefaultWorkoutPageLoader)
+        → LoggingRepository     (@Inject constructor)
+           → WorkoutDao / ProgramDao / ExerciseDao / AppDatabase   (DatabaseModule)
+        → ExerciseRepository → ExerciseDao
+        → WorkoutRepository  → WorkoutDao
+        → @Named("ironlog_json") Json                  (DatabaseModule)
+     → TimerManager → UserPreferencesRepository → DataStore<Preferences>  (DataStoreModule)
+                    → TimeSource                       (TimeSourceModule)
+     → 7 øvrige repositories + 3 dispatchers + @ApplicationContext
+```
+
+**Vil du bytte en implementation ud:** der er kun ét sted i projektet hvor et interface bindes
+(`PageLoaderModule`). Alle andre afhængigheder er konkrete klasser, så substitution sker i
+konstruktøren i testen — ikke via DI.
+
+---
+
+## 4. Data-laget
+
+### Repositories
+
+| Repository | DAO/kilde | Bruges af | Test |
+|---|---|---|---|
+| `LoggingRepository` (697 l.) | `WorkoutDao`, `ProgramDao`, `ExerciseDao`, `AppDatabase` | `WorkoutSessionViewModel`, `ProgramBuilderViewModel`, `DefaultWorkoutPageLoader` | `LoggingRepositoryTest` |
+| `AnalyticsRepository` (901 l.) | `AnalyticsDao` | `AnalyticsViewModel`, `AiExportViewModel`, `BlockOutcomeLoader`, `WorkoutSessionViewModel` | `AnalyticsRepositoryTest` |
+| `UserPreferencesRepository` (310 l.) | `DataStore<Preferences>` | 6 VM'er + `TimerManager` + `WorkoutTimerService` + `MainActivity` | `UserPreferencesRepositoryTest` |
+| `ProgramRepository` | `ProgramDao`, `AppDatabase` | `ProgramBuilderViewModel`, `WorkoutSessionViewModel`, `DataSeeder` | `ProgramRepositoryTest` |
+| `TrainingProgramRepository` | `ProgramDao` | 4 VM'er + `BlockOutcomeLoader` | ingen |
+| `ExerciseRepository` | `ExerciseDao` | 5 forbrugere | ingen |
+| `WorkoutRepository` | `WorkoutDao` | `AnalyticsViewModel`, `WorkoutSessionViewModel`, `DefaultWorkoutPageLoader` | ingen |
+| `BackupRepository` | `BackupDao` (lazy), `Context`, `UserPreferencesRepository` | `BackupViewModel` | `BackupRepositoryTest`, `BackupExportIntegrityTest` |
+| `MuscleGroupTargetRepository` ⚠️ ligger i `data/models/` | `MuscleGroupTargetDao` | `WorkoutSessionViewModel`, `AnalyticsViewModel`, `AiExportViewModel`, `ProgramBuilderViewModel` | ingen (modellen dækkes af `MuscleGroupTargetTest`) |
+| `MockDataRepository` | `MockDataDao` | **ingen** — se risici | ingen |
+
+**To repositories deler `ProgramDao`** (`ProgramRepository` + `TrainingProgramRepository`) og
+**to deler `WorkoutDao`** (`LoggingRepository` + `WorkoutRepository`). Skal du ændre en
+program- eller workout-forespørgsel: tjek begge.
+
+Repositories er **ikke** tynde CRUD-lag. Ægte logik bor bl.a. i
+`LoggingRepository.copyFullWorkout` / `createSessionFromTemplate` / `completeWorkoutAndProgressTargets`
+(alle `db.withTransaction`) og `AnalyticsRepository.getActualPR` / `detectStagnation` / `getMuscleVolume`.
+
+### Room
+
+**Entiteter** (`data/models/`) — 8, alle `@Serializable` (bruges direkte som backup-DTO'er):
+
+```
+ProgramTemplate ──1:n──► WorkoutDayTemplate ──1:n──► ExerciseSlot      (skabelonen)
+PlannedWorkout  ──1:n──► PlannedExercise    ──1:n──► SetInput          (det loggede, CASCADE)
+Exercise            (øvelseskatalog, blødt slettet via isDeleted)
+MuscleGroupTarget   (PK = muskelgruppens navn)
+```
+
+`ExerciseSlot` (planlagt) og `PlannedExercise` (udført) er **to forskellige tabeller** med
+overlappende felter — `targetSets/targetReps/targetWeight/progressionStrategyJson/progression_preset`.
+En session materialiserer slots til planned exercises.
+
+**`progressionStrategyJson`** er en `String?`-kolonne på begge. Den afkodes med
+`@Named("ironlog_json") Json` til `ProgressionStrategy` (sealed interface, `@SerialName("RpeAuto")`).
+`encodeDefaults = true` og ingen `classDiscriminator`-override — nøglen er `"type"`.
+
+**Konvertere:** `data/local/Converters.kt` — `LocalDate`↔`String`, `Instant`↔`Long`,
+`List<MuscleGroup>`↔kommasepareret, `List<String>`↔`||`-separeret, `EquipmentType`↔navn,
+plus `ImmutableList`-varianter af de samme.
+
+**Migrationer:** 34 stk. i `data/local/migrations/`, alle registreret i `AppDatabase.ALL_MIGRATIONS`.
+Bemærk: **filnavn ≠ migrationsnavn.** `Migration_14_17.kt` indeholder 14→15, 15→16 og 16→17;
+`Migration_39_40.kt` indeholder **både** `MIGRATION_39_40` og `MIGRATION_40_41` (linje 220).
+Der findes ingen `Migration_40_41.kt` — led ikke efter den. Nogle filer har mellemrum i navnet
+(`Migration 7 8.kt`).
+
+Eksporterede skemaer: `app/schemas/…AppDatabase/` — 8–25 og 29–41 (26–28 mangler; eksport var slået fra).
+
+⚠️ **Ingen `fallbackToDestructiveMigration()`.** En knækket migration wiper ikke data — den
+forhindrer appen i at starte. `MigrationTest` er den eneste beskyttelse, og den er
+**instrumenteret** (`connectedAndroidTest` er forbudt i dette projekt), altså kompileret men ikke kørt.
+
+---
+
+## 5. Øvrige lag
+
+**`domain/` (27 filer) — rent, ingen Android-import undtagen `TimerManager`.**
+Overvejende `object` med rene funktioner: `ProgressionEngine`, `AnalyticsCalculator`, `PrCalculator`,
+`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`, `ReadinessAdvisor`, `WellnessSignal`,
+`FormGapCalculator`, `BlockOutcome`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
+`SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `OneRmTrendCalculator`,
+`AxisScale`, `HardSetConstants`, `AiPatchParser`, `AiPatchValidator`.
+Undtagelser: `TimerManager` (klasse med egen `CoroutineScope`, `@Inject`), `TimeSource` (interface),
+`ProgressionStrategy` (sealed interface), `BlockType`/`WeekConfig` (periodiseringsregler).
+
+**`nav/`** — `Screen.kt` (typesikre `@Serializable` ruter), `BottomNavDestination.kt` (5 faner:
+ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt` (9 destinationer),
+`IronLogScaffold.kt` (803 l. — top-bar, bundlinje, hviletimer-bjælke, afslut-bjælke).
+**`IronLogScaffold` henter `WorkoutSessionViewModel` fra log-ruten via
+`hiltViewModel<…>(workoutEntry)` (linje 101–102)** — samme instans som skærmen, med vilje.
+
+**`services/WorkoutTimerService.kt`** — foreground service (`specialUse`), injicerer `TimerManager`
+og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel`.
+Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
+
+**`ui/components/` (19 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (657 l.),
+`IronLogTextField`, `IronLogSettingRow`, `IronLogSheetHeader`, `IronLogConfirmDialog`,
+`IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (384 l.),
+`ChipColors`, `FlowChipGroup`, `MetaBadges`, `Skeleton`, `EmptyStates`, `FadeEdges`,
+`MenuScrimOverlay`, `IncrementSelector`, `Formatters`.
+
+**`ui/theme/Theme.kt` (896 l.)** — eneste sted farver og typeskala må defineres. Håndhævet
+maskinelt af `gradle/design-rules.gradle.kts` (regler `K13-fontsize`, `K-color-literal`, TouchRole),
+kørt via `./gradlew verifyDesign`. Undertrykkelse: `design-rules:allow <RULE-ID> — <grund>`.
+
+**`data/seed/`** — `DataSeeder` kaldes fra `MyMenuApp.onCreate()` på `Dispatchers.IO` og seeder kun
+tomme tabeller. `MuscleGroupTargetSeedCallback` seeder mål ved `onCreate` af databasen
+(kun ved friske installationer).
+
+---
+
+## 6. Testlandskabet
+
+**Alt kører på JVM.** `androidTest` består af `MigrationTest` og et tomt template-eksempel.
+
+| Type | Hvor | Værktøj |
+|---|---|---|
+| Domain-tests (25 klasser) | `test/…/domain/` | ren JUnit, ingen mocks |
+| Repository-tests (6) | `test/…/data/repository/` | MockK mod DAO-interfaces |
+| ViewModel-tests (7) | ved siden af VM'en | MockK `relaxed = true` + `MainDispatcherRule` |
+| Compose-UI-tests | `test/…/ui/screens/` | Robolectric + `createComposeRule` |
+| Screenshot-goldens (8 klasser, 26 PNG) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
+| Migration (9 tests) | `androidTest/…/MigrationTest.kt` | `MigrationTestHelper` — **kompileres, køres ikke** |
+
+**Testdoubles:** kun **én** håndskrevet fake — `FakeWorkoutPageLoader.kt`, som også ejer
+side-fixturerne. Alt andet er MockK. **Ingen test-DI** — ingen `@TestInstallIn`, ingen
+`HiltAndroidTest`. ViewModels konstrueres direkte med positionelle argumenter, så en
+konstruktørændring brækker testfilen (det er ikke en fejl — det er sømlinjen).
+
+**`MuscleGroupTargetSeedTest`** bygger databasen gennem `DatabaseModule.provideAppDatabase(context)`
+under Robolectric — den eneste test der rører den rigtige DI-provider.
+
+`isReturnDefaultValues = true` i `app/build.gradle.kts`: ikke-mockede Android-kald returnerer
+0/null/false i stedet for at kaste. Nødvendigt fordi sæt-logning konstruerer en `Intent` —
+og prisen er at en test kan bestå uden at bevise noget om ægte framework-adfærd.
+
+**Uden direkte testklasse:** `AnalyticsViewModel` (1.238 l.), `SettingsViewModel`,
+`ExerciseRepository`, `TrainingProgramRepository`, `WorkoutRepository`, `MuscleGroupTargetRepository`.
+
+---
+
+## 7. Gradle
+
+Ét modul. Ingen versionskatalog-overraskelser ud over at nogle afhængigheder står som strenge
+frem for `libs.*` (Room, DataStore, Vico, reorderable, hilt-navigation-compose).
+
+**Plugins:** AGP · Kotlin Android · Compose Compiler · Hilt · KSP · kotlinx-serialization · Roborazzi.
+
+**Egne tasks (begge i `app/build.gradle.kts`):**
+
+- **`verifyDesign`** = `designRules` + `verifyRoborazziDebug`. Den eneste task der faktisk
+  **sammenligner** goldens — `testDebugUnitTest` kører screenshot-testene, men `captureRoboImage`
+  er en no-op uden en Roborazzi-task i grafen, så en forældet golden består.
+- **`printTestCount`** — parser `app/build/test-results/`. Bevidst uden `dependsOn`; udskriver
+  resultaternes alder. Under ~50 suites betyder det at sidste kørsel var filtreret.
+
+**Portene efter enhver produktionsændring:** `testDebugUnitTest` + `assembleDebug` + `verifyDesign`.
+
+`check` er ubrugelig her — den trækker AGP's Lint ind, som crasher på AGP 8.7.3 mod Kotlin 2.2.20.
+
+**Bemærk:** `libs.firebase.ai` (17.14.0) er deklareret, men `grep -rin firebase app/src/` giver
+**nul** træffere. Se risici.
+
+---
+
+## 8. Faldgruber der koster tid
+
+1. **Pakke ≠ mappe** tre steder: `data/backup/BackupScreen.kt` + `BackupViewModel.kt` →
+   `ui.screens.backup`; `data/models/MuscleGroupTargetRepository.kt` → `data.repository`;
+   `MyMenuApp/MyMenuApp.kt` → rodpakken. **Søg på symbol, ikke på sti.**
+2. **`MIGRATION_40_41` har ingen egen fil** — den bor i `Migration_39_40.kt:220`.
+3. **Pakkenavn er `com.example.mymenuapp`, applicationId er `com.example.ironlog`.** Bevidst.
+4. **DAO-projektioner er UI-modeller**: `ExerciseDao.ExerciseWithMeta` og `ProgramDao.ProgramSummary`
+   bruges direkte i composables. Ændrer du projektionen, ændrer du UI'et.
+5. **`WorkoutPageLoader` ligger i UI-pakken**, men er et data-orkestreringslag.
+6. Filnavnet er `ExerciseLibraryViewmodel.kt` (lille m) — klassen hedder `ExerciseLibraryViewModel`.
+
+---
+
+## Vedligeholdelse
+
+Kortet er kun værd noget, hvis det ikke lyver. Rangeret efter hvad der forældes først.
+
+**Kan verificeres maskinelt på under et minut** — kør disse fra repo-roden, når du er i tvivl:
+
+```bash
+grep -rn '@HiltViewModel' app/src/main --include=*.kt          # ViewModel-listen
+grep -rn '@Inject constructor' -A 12 app/src/main --include=*.kt   # hele DI-grafen
+grep -rn 'hiltViewModel()' app/src/main --include=*.kt          # skærm → VM
+grep -rn '@Binds\|@Provides' app/src/main/java/com/example/mymenuapp/di/
+grep -o 'val MIGRATION_[0-9_]*' -r app/src/main/.../migrations/ | sort -u | wc -l
+find app/src/main -name '*.kt' -exec wc -l {} + | sort -rn | head -20   # hotspots
+./gradlew printTestCount                                        # testtallet, aldrig gættet
+```
+
+**Kræver et menneske** — det er derfor det står skrevet ned: hvorfor `WorkoutPageLoader` er
+den eneste sømlinje; hvorfor to repositories deler `ProgramDao`; hvad `progressionStrategyJson`
+betyder; hvilke risici der er kendte og accepterede.
+
+**Opdatér kortet når** — en ny `@HiltViewModel` eller `@Provides` lander · en Room-version
+bumpes · en fil krydser ~1.000 linjer · et repository får en ny forbruger · et Gradle-modul
+tilføjes. **Ikke** ved almindelige UI-ændringer.
+
+Tallene i [§ 0](#0-fakta-målt-ikke-skønnet) er øjebliksbilleder pr. 2026-08-21. Uenighed mellem
+kortet og koden: **koden vinder** — og ret så kortet i samme commit, jf. `CLAUDE.md`'s
+"luk hovedbogen i samme commit som rettelsen".

@@ -43,7 +43,11 @@ object AnalyticsCalculator {
         val blockPRsBroken: Int = 0,
         val topBlockLiftName: String?,
         val topBlockLiftDelta: Double?,
-        val blockLiftDeltas: List<LiftDelta> = emptyList()
+        val blockLiftDeltas: List<LiftDelta> = emptyList(),
+        val densityKgPerMin: Double? = null,
+        val previousDensityKgPerMin: Double? = null,
+        val densityDeltaKgPerMin: Double? = null,
+        val densityDeltaPercent: Int? = null
     )
 
 
@@ -216,6 +220,13 @@ object AnalyticsCalculator {
             else -> { topBlockLiftName = blockLiftDeltasAcc.firstOrNull()?.name; topBlockLiftDelta = 0.0 }
         }
 
+        val workCapacity = WorkCapacityCalculator.calculate(
+            tonnage = totalTonnage,
+            durationMinutes = durationMinutes,
+            previousTonnage = previousSessionTonnage,
+            previousDurationMinutes = previousSessionDurationMinutes
+        )
+
         return SessionSummary(
             durationMinutes = durationMinutes,
             totalTonnage = totalTonnage,
@@ -235,7 +246,11 @@ object AnalyticsCalculator {
             blockPRsBroken = blockPrCount,
             topBlockLiftName = topBlockLiftName,
             topBlockLiftDelta = topBlockLiftDelta,
-            blockLiftDeltas = blockLiftDeltasAcc
+            blockLiftDeltas = blockLiftDeltasAcc,
+            densityKgPerMin = workCapacity?.densityKgPerMin,
+            previousDensityKgPerMin = workCapacity?.previousDensityKgPerMin,
+            densityDeltaKgPerMin = workCapacity?.deltaKgPerMin,
+            densityDeltaPercent = workCapacity?.deltaPercent
         )
     }
 }

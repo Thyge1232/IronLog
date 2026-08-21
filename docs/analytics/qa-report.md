@@ -180,3 +180,42 @@ arbejder videre på et problem der ikke findes.
 
 Modgiften er ikke at rette dokumenterne oftere, men at **efterprøve en påstået åben post i koden
 før den rapporteres videre**. Det koster ét `grep` pr. ID og fangede tre i dag.
+
+---
+
+## [2026-08-20] Analytics OverallCard Nøgleløft & PR-oversigt — QA ALL
+
+**Samlet: PASS.** Alle acceptkriterier er opfyldt.
+
+**Build:**
+- `cleanTestDebugUnitTest testDebugUnitTest --tests "com.example.mymenuapp.domain.ActualRepPrCalculatorTest" --tests "com.example.mymenuapp.data.repository.UserPreferencesRepositoryTest"` -> SUCCESS, 25 tests (8 i `ActualRepPrCalculatorTest`, 17 i `UserPreferencesRepositoryTest`), 0 failures, 0 errors.
+- `assembleDebug` -> SUCCESS.
+
+### Acceptkriterier og dom pr. ID
+
+| ID | Status | Evidens |
+| --- | --- | --- |
+| AC1: Specificitets-hierarki | `PASS` | `ActualRepPrCalculator.kt:16-34`: `minOf { it.reps }` prioriterer laveste reps først (1 > 2 > 3 > 4+), derefter tungeste vægt og nyeste dato ved pointlighed. Filtrerer ugyldige sæt (vægt <= 0, reps <= 0). Dækket af 8 unit tests i `ActualRepPrCalculatorTest.kt:16-138` (alle grønne). |
+| AC2: Nøgleløft PR-oversigt i OverallCard | `PASS` | `AnalyticsScreen.kt:2123-2207`: `KeyLiftsSection` placeret øverst i `OverallCard`. Tabular data-typografi med `DataFontFamily`, `fontFeatureSettings = "tnum"`, `FontWeight.Bold`, `TextBlue`. Eksplicit `KEY_LIFT_DATE_FORMAT` med `Locale.ENGLISH`. Klikbar række (`onSelectLift`) med direkte navigation til øvelsesfanen. |
+| AC3: KeyLiftPickerSheet bundark | `PASS` | `AnalyticsScreen.kt:2886-3010`: `ModalBottomSheet` med `IronLogSheetHeader` ("Key Lifts", antal valgte), søgefelt via `IronLogTextField` (med ryd-knap), filtrering, tomtilstande, og valg/fravalg med `primaryContainer`-highlight og `Checkbox`. Persistering i `UserPreferencesRepository.kt:227-235` (dækket af 17 unit tests i `UserPreferencesRepositoryTest.kt`, alle grønne). |
+| AC4: Nederste halvdel af OverallCard bevaret | `PASS` | `AnalyticsScreen.kt:2227-2344`: `TrainedRow`, `RpeOnTargetRow` og `DurationRow` er 100% bevaret med uændret formattering, dæknings-tærskel og håndtering af tomme tilstande. |
+| AC5: 100% Engelsk UI | `PASS` | `AnalyticsScreen.kt`: Alle labels, placeholders, tom-tekster ("Key Lifts", "No key lifts selected", "Search exercises...", "Trained", "RPE on target", "Duration") og dato-formatering (`Locale.ENGLISH`) er 100% engelske. |
+
+### Regressioner og forretningslogik
+- Dispatcher-injektion overholdt (`AnalyticsViewModel` anvender injiceret `ioDispatcher` via `flowOn` og `viewModelScope`).
+- Ingen hardcoded locale; eksplicit `Locale.ENGLISH` på datoformatteren (`DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)`).
+- Monospace/tabular datafont konsekvent anvendt til tal og vægte (`DataFontFamily`, `tnum`, `Bold`).
+- Ingen utilsigtede sideeffekter på Whole Body- eller Exercise-fanerne.
+
+### Nummereret forskelsliste
+Ingen forskelle. Runden er komplet.
+
+### Afsluttende tabel
+
+| ID | QA-status | Severity | Problem | Næste handling |
+| --- | --- | --- | --- | --- |
+| AC1 | PASS | — | Ingen | Ingen |
+| AC2 | PASS | — | Ingen | Ingen |
+| AC3 | PASS | — | Ingen | Ingen |
+| AC4 | PASS | — | Ingen | Ingen |
+| AC5 | PASS | — | Ingen | Ingen |

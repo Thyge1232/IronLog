@@ -258,3 +258,21 @@ for skærmen.
 | Evidensport | FAIL | Major | `review-evidence.md` findes ikke for skærmen | Forskel 1 |
 | Build | PASS | — | 668 tests, 0 failures, `assembleDebug` OK | Ingen |
 | Nyt (uden for scope) | — | Major | Planned Volume klipper under navigationslinjen, 1,22:1 i lyst. Ikke en regression | Nyt ID i næste handoff |
+
+---
+
+## [2026-08-19] — Efterprøvning af Runde 1's forskelsliste
+
+Ikke en ny QA-runde. Tre af fire forskelle var lukket i koden uden at statuslinjen fulgte med.
+**Dommene ovenfor står uændret** — de forklarer hvorfor hvert ID blev åbnet.
+
+| Forskel | Status | Søgningen, ikke konklusionen |
+| --- | --- | --- |
+| 1 — `review-evidence.md` mangler | `[LUKKET 2026-08-19 — skrevet i e322840]` | `git show --stat e322840` → `docs/modelsheet-program-builder/review-evidence.md`, 310 linjer nye. Evidensporten kan køres |
+| 2 — AC3: fodrækken staver selv | `[LUKKET 2026-08-19 — gennem text-overloadet]` | `IronLogButtons.kt:203` erklærer `IronLogTertiaryButton(text: String, …)`; `CustomProgressionBottomSheet.kt:392` sender `text = "Cancel"` frem for slot-indhold. Primæren ved siden af er `text = "Apply Strategy"` |
+| 3 — AC2: Configure Volumes liste rullet til bunds | `[ÅBEN]` | Uændret. Kræver enheden, og enheden er reviewerens |
+| 4 — MS-01: beslutningen på gerningsstedet + slettet ark citeret | `[LUKKET 2026-08-19 — begge halvdele]` | `ProgramBuilderScreen.kt:2676-2678` bærer nu beslutningen i `PlannedVolumeSheet` selv (`skipPartiallyExpanded = false`, begrundet). `git show e322840 -- ProgramBuilderScreen.kt` viser Auto-Update-referencen rettet på `:2140` |
+
+**Én forskel tilbage, plus ét evidenskrav fra den nye `review-evidence.md`:**
+`dump-autosyncrow-efter-tryk-runde3.xml` til AC6 led 2. Skærmen har fortsat nul `dump-*.xml`
+— efterprøvet med `ls docs/modelsheet-program-builder/`. Begge kræver enheden.

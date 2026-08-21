@@ -5,8 +5,9 @@ Reglerne står andre steder. Denne fil ejer **rollerne og rækkefølgen**.
 ## 0. Hvem ejer hvad, når to filer er uenige
 
 Fire filer bærer regler, og de gentager hinanden. Det er ikke gratis: `verifyDesign` stod
-2026-08-19 som påkrævet i husreglerne, betinget i preamblen og fraværende i `CLAUDE.md` — tre
-svar på ét spørgsmål, og en agent der kun læste `CLAUDE.md` kørte den aldrig.
+2026-08-19 betinget i både husreglerne og preamblen og fraværende i `CLAUDE.md`, mens `CLAUDE.md`
+og denne fil begge beskrev husreglerne som den strengeste. En agent der kun læste `CLAUDE.md`,
+kørte den aldrig. Rettet samme dag: husreglerne peger nu opad frem for at svare selv.
 
 **Rangorden ved konflikt:**
 
@@ -18,36 +19,51 @@ svar på ét spørgsmål, og en agent der kun læste `CLAUDE.md` kørte den aldr
 **Finder du to filer uenige, så ret den lavere til at pege på den højere frem for at skrive
 svaret af.** En kopi mere er en kilde mere der kan drive.
 
-**Læserækkefølge:** `docs/START-HER.md` → `CLAUDE.md` → `docs/handoff-husregler.md` → din skill.
+**Læserækkefølge:** `docs/START-HER.md` → `CLAUDE.md` → `docs/handoff-husregler.md` →
+`docs/arkitektur/PROJEKTKORT.md` (opslag, ikke regler) → din skill.
 
 ---
 
 ## 1. To spor
 
 ```
-SKÆRMSPORET (én skærm, ændrer kode)
+SKÆRMSPORET (én skærm, ændrer kode)      — agenter, ét worktree hver
    ux-review ─→ ui-builder ─→ ux-qa
         └── ui-measure ──┘        (måler påstande, når som helst)
             run-ironlog           (telefonen, når som helst)
 
-PRODUKTSPORET (hele appen, ændrer ALDRIG kode)
+PRODUKTSPORET (hele appen, ændrer ALDRIG kode)  — ORKESTRATOREN, i repo/
    training-product-review ─→ docs/product-review/
 ```
 
 Bland dem ikke. Produktsporet er ikke en UX-runde og må ikke blive til én.
 
+**Hovedsessionen er ALTID orkestrator, og orkestratoren ejer `repo/` og produktsporet.**
+Ejerens afgørelse 2026-08-19. To ting følger af den, og de er ikke til forhandling:
+
+- **`repo/` er orkestratorens træ.** Agenter arbejder i deres eget worktree og skriver
+  aldrig i `repo/`. Integration, merge og commits sker her.
+- **Produktreviewet uddelegeres ikke.** Orkestratoren kører det selv, i `repo/`. Det
+  blev forsøgt uddelegeret 2026-08-19 og var forkert af to grunde: to agenter døde
+  begge ved Fase 0 på en session-grænse uden at levere noget, og sporet har i forvejen
+  brug for hele træet, alle ni `owner_decisions.md` og ejerens backup-eksporter — altså
+  præcis den kontekst orkestratoren allerede sidder med, og som en koldstartet agent
+  skal bygge op forfra.
+
+Skærmsporet uddelegeres derimod altid. Én opgave = ét worktree = én agent.
+
 ---
 
 ## 2. Rollerne
 
-| Skill | Skriver kode? | Telefonen? | Leverer |
-| --- | --- | --- | --- |
-| `ux-review` | Aldrig | Ja | `docs/<skærm>/handoffs/<skærm>-handoff.md` |
-| `ui-builder` | **Ja — den eneste** | Nej | Kode + `implementation_log.md` + `owner_decisions.md` |
-| `ux-qa` | Aldrig | Læser billeder | Dom pr. acceptkriterie-ID |
-| `ui-measure` | Nej | Nej | Et målt tal |
-| `run-ironlog` | Nej | Ja | Screenshots, kørende app |
-| `training-product-review` | Aldrig | Aldrig | `docs/product-review/<dato>-product-review.md` |
+| Skill | Hvem kører den | Skriver kode? | Telefonen? | Leverer |
+| --- | --- | --- | --- | --- |
+| `ux-review` | agent, eget træ | Aldrig | Ja | `docs/<skærm>/handoffs/<skærm>-handoff.md` |
+| `ui-builder` | agent, eget træ | **Ja — den eneste** | Nej | Kode + `implementation_log.md` + `owner_decisions.md` |
+| `ux-qa` | agent, **samme træ som builderen** | Aldrig | Læser billeder | Evidensport + dom pr. acceptkriterie-ID |
+| `ui-measure` | hvem der har brug for et tal | Nej | Nej | Et målt tal |
+| `run-ironlog` | orkestratoren eller `ux-review` | Nej | Ja | Screenshots, kørende app |
+| `training-product-review` | **ORKESTRATOREN, i `repo/`** | Aldrig | Aldrig | `docs/product-review/<dato>-product-review.md` |
 
 Finder et review noget, det vil rette: skriv det som et fund, ikke som en rettelse.
 `ux-qa` retter ikke selv — `ui-builder` retter via `FIX [id]`.
@@ -83,10 +99,16 @@ Datalag, migration, Gradle, seeding — ingen af de seks dækker det.
 
 ## 5. Orkestrator og agenter
 
-**Én opgave = ét worktree = én agent.** Hovedsessionen orkestrerer og bygger ikke selv.
+**Én skærmopgave = ét worktree = én agent.** Hovedsessionen er altid orkestrator og bygger
+ikke skærmrunder selv.
+
+**Det orkestratoren derimod gør selv, i `repo/`:** produktsporet (afsnit 1), integration,
+merge og alle commits, samt de rettelser der ikke hører til nogen skærmrunde — en regelfil,
+et script, en forældet statuslinje. `repo/` er dens træ; agenter skriver aldrig i det.
 
 - Træet efter `CLAUDE.md` regel 19c: søskende til `repo\`, gren `agents/<opgave>`, cuttet fra
-  `ux/fase-1`, `local.properties` kopieret ind fra `repo\` med det samme.
+  `ux/fase-1`, `local.properties` kopieret ind fra `repo\` med det samme. Brug
+  `bash tools/new-worktree.sh <slug>` frem for at gøre det i hånden.
 - `git worktree list` er facit for hvilke træer der findes.
 - **Kun én agent ad gangen må køre `./gradlew`.** Par en byggende agent med en dokumentationsagent.
 - **Slet aldrig et træ, du ikke selv har oprettet.**
@@ -149,6 +171,7 @@ To ting blev gjort i hånden én gang for mange og har nu hvert sit script. Samm
 | --- | --- | --- |
 | `bash tools/open-items.sh` | Hvad er åbent, på tværs af ALLE skærme | "Hvad er der tilbage?" blev besvaret ud fra én mappe, mens `docs/settings/` havde to åbne poster |
 | `bash tools/new-worktree.sh <slug>` | Opret et agenttræ korrekt | `git worktree add /c/IronLog/x` lægger mappen i `C:\c\IronLog\x` — git oversætter ikke MSYS-stier i sine egne argumenter. Og `local.properties` skal kopieres ind |
+| `docs/arkitektur/PROJEKTKORT.md` | Hvor ligger feature X, og hvad hænger den sammen med | "Find LOG-skærmens ViewModel" kostede et sweep over 161 kildefiler. Kortet svarer med sti, afhængigheder og testklasser. Det er **ikke** en regelfil — det er et opslagsværk, og koden vinder ved uenighed |
 
 `open-items.sh` printer **kandidater, ikke fakta.** Den kan ikke skelne en gyldig statuslinje fra
 en forældet — det er præcis dét regel 6 findes for at forhindre i at opstå.

@@ -27,7 +27,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 39
+        const val CURRENT_VERSION = 41
     }
 
     @get:Rule
@@ -218,6 +218,60 @@ class MigrationTest {
         assertTrue("rpe_trend survived", "rpe_trend" !in tables)
         assertTrue("deload_suggestions survived", "deload_suggestions" !in tables)
         assertTrue("deload_modifiers survived", "deload_modifiers" !in tables)
+
+        migrated.close()
+    }
+
+    /**
+     * MIGRATION_39_40 rebuilds four tables to drop orphaned columns (PR-17, which landed on
+     * `main` and superseded the local PR-16): `exercises` loses `defaultCues`, `parentId`,
+     * `movementPattern` and `sledWeightKg`; `planned_exercises` loses the deprecated
+     * `backoffPercentage` and `backoffSetCount`; `set_inputs` loses `setGroupId`;
+     * `program_templates` loses `mesoName`. A rebuild is the operation that loses rows, so this
+     * seeds an exercise at v39 with a value in every doomed column and demands the rest back.
+     *
+     * The AUTOINCREMENT counter is asserted too, deliberately raised above `max(id)` first: the
+     * naive drop-then-recreate order resets it to `max(id)`, and a lowered counter hands the next
+     * custom exercise an id a deleted one already used.
+     */
+    @Test
+    fun anExerciseAndItsIdCounterSurviveTheColumnDropFrom39ToCurrent() {
+        helper.createDatabase(TEST_DB, 39).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO exercises (id, name, primaryMuscles, secondaryMuscles, isCustom, parentId, equipment, notes, defaultCues, isDeleted, movementPattern, brand, preferredIncrementKg, sledWeightKg)
+                VALUES (7, 'Flat Barbell Bench Press', 'CHEST', 'TRICEPS', 0, NULL, 'BARBELL', NULL, 'Bulldog grip||Retract scapulae', 0, 'HORIZONTAL_PUSH', 'TECHNOGYM', 2.5, 12.5)
+                """.trimIndent()
+            )
+            db.execSQL("UPDATE sqlite_sequence SET seq = 158 WHERE name = 'exercises'")
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB, CURRENT_VERSION, true, *AppDatabase.ALL_MIGRATIONS
+        )
+
+        migrated.query("SELECT name, brand, equipment, preferredIncrementKg FROM exercises WHERE id = 7").use { c ->
+            assertTrue("the exercise was lost in the column drop", c.moveToFirst())
+            assertEquals("Flat Barbell Bench Press", c.getString(0))
+            assertEquals("TECHNOGYM", c.getString(1))
+            assertEquals("BARBELL", c.getString(2))
+            assertEquals(2.5, c.getDouble(3), 0.001)
+        }
+
+        val columns = mutableSetOf<String>()
+        migrated.query("PRAGMA table_info(exercises)").use { c ->
+            val nameIndex = c.getColumnIndexOrThrow("name")
+            while (c.moveToNext()) columns += c.getString(nameIndex)
+        }
+        assertTrue("defaultCues survived the drop", "defaultCues" !in columns)
+        assertTrue("movementPattern survived the drop", "movementPattern" !in columns)
+        assertTrue("sledWeightKg survived the drop", "sledWeightKg" !in columns)
+        assertTrue("parentId survived the drop", "parentId" !in columns)
+
+        migrated.query("SELECT seq FROM sqlite_sequence WHERE name = 'exercises'").use { c ->
+            assertTrue("the exercises id counter is gone", c.moveToFirst())
+            assertEquals("the id counter was reset to max(id)", 158, c.getInt(0))
+        }
 
         migrated.close()
     }

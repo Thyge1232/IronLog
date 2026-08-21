@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyRow
@@ -47,11 +48,14 @@ import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -100,6 +104,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.AxisScale
 import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockOutcome
@@ -116,8 +121,10 @@ import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.MetaBadges
@@ -131,6 +138,7 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.heatRampColor
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
@@ -518,14 +526,12 @@ fun AnalyticsScreen(
                             // rotation the counts reach — now sits in the heatmap's own subtitle.
                             item {
                                 OverallCard(
-                                    blockOutcome = uiState.blockOutcome,
+                                    keyLiftPrs = uiState.keyLiftPrs,
+                                    onEditKeyLifts = { viewModel.toggleKeyLiftPicker(true) },
                                     frequency = uiState.frequency,
                                     rpe = uiState.rpeAdherence,
                                     duration = uiState.sessionDuration,
                                     periodWeeks = uiState.selectedPeriod.weeks,
-                                    // PR-14: the names behind "1 flat, 1 down". Same tap as the
-                                    // PR rows below — the lift's own tab.
-                                    blockLifts = uiState.blockLifts,
                                     onSelectLift = openLift,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -579,6 +585,15 @@ fun AnalyticsScreen(
                 showExercisePicker = false
             },
             onDismiss = { showExercisePicker = false }
+        )
+    }
+
+    if (uiState.isKeyLiftPickerVisible) {
+        KeyLiftPickerSheet(
+            exercises = uiState.availableExercises,
+            pinnedIds = uiState.pinnedKeyLiftIds,
+            onTogglePinned = { id, pinned -> viewModel.toggleKeyLiftPinned(id, pinned) },
+            onDismiss = { viewModel.toggleKeyLiftPicker(false) }
         )
     }
 }
@@ -1095,18 +1110,19 @@ internal fun RelativeStrengthCard(
             )
             val ratio = trend.latestRatio
             val bodyweight = trend.latestBodyweight
-            // Only on a MEASURED weight. A standalone figure must not rest on a filled point —
-            // the same rule `PrEvent.bodyweightMultiple` follows on the PR row.
-            if (ratio != null && bodyweight != null && trend.latestRatioMeasured) {
+            if (ratio != null && bodyweight != null) {
+                val isMeasured = trend.latestRatioMeasured
                 Text(
-                    text = String.format(
-                        Locale.US, "%.2f× bodyweight · %.1f kg", ratio, bodyweight
-                    ),
+                    text = if (isMeasured) {
+                        String.format(Locale.US, "%.2f× bodyweight · %.1f kg", ratio, bodyweight)
+                    } else {
+                        String.format(Locale.US, "~%.2f× bodyweight · %.1f kg (est.)", ratio, bodyweight)
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFeatureSettings = "tnum"
                     ),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (isMeasured) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isMeasured) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
@@ -2033,55 +2049,123 @@ private fun OverallRow(
  * The verdict's own wording is untouched, and that is not negotiable here: three words, SLOWING
  * counted as "down", zero categories omitted, no `Block:` prefix. See [BlockOutcome].
  */
+private val KEY_LIFT_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+
 @Composable
 internal fun OverallCard(
-    blockOutcome: String?,
+    keyLiftPrs: List<ActualRepPr> = emptyList(),
+    onEditKeyLifts: () -> Unit = {},
     frequency: TrainingFrequency?,
     rpe: RpeAdherenceTrend,
     duration: SessionDuration?,
     periodWeeks: Int,
-    blockLifts: List<BlockLift> = emptyList(),
     onSelectLift: (Long) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    blockOutcome: String? = null,
+    blockLifts: List<BlockLift> = emptyList()
 ) {
     AnalyticsCard(modifier = modifier, title = "Overall") {
-        // Null is the ordinary case for a fresh program, not an error: no lift with a baseline
-        // means no verdict. The rows below still show — the state-gap the handoff names, and the
-        // reason the card is not simply hidden with the line it used to carry alone.
-        if (blockOutcome != null) {
-            BlockOutcomeLine(blockOutcome)
-            // PR-14. Empty when every judged lift is progressing, and then nothing renders at all —
-            // no list, no placeholder, and no gap where they would have been (AC4). The verdict
-            // already says "6 of 6".
-            if (blockLifts.isNotEmpty()) {
-                // MEASURED at font_scale 1.3, where the verdict itself wraps: without this the
-                // first name sits 2dp under the verdict's second line and reads as a third line of
-                // it. See `block-lifts-large-font.png`.
-                Spacer(Modifier.height(4.dp))
-                // BL-Q2 (ejeren, 2026-08-19): foldet. Listen voksede præcis i den blok hvor der
-                // var mest andet at læse; tallet i togglen svarer på "hvor mange", og trykket på
-                // "hvilke".
-                var expanded by rememberSaveable { mutableStateOf(false) }
-                BlockLiftsToggle(
-                    falling = blockLifts.size,
-                    expanded = expanded,
-                    onClick = { expanded = !expanded }
-                )
-                if (expanded) {
-                    blockLifts.forEach { lift ->
-                        BlockLiftRow(lift = lift, onClick = { onSelectLift(lift.exerciseId) })
-                    }
-                }
-            }
-            HorizontalDivider(
-                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-        }
+        KeyLiftsSection(
+            keyLiftPrs = keyLiftPrs,
+            onSelectLift = onSelectLift,
+            onEditKeyLifts = onEditKeyLifts
+        )
+
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
 
         TrainedRow(frequency)
         RpeOnTargetRow(rpe, periodWeeks)
         DurationRow(duration)
+    }
+}
+
+@Composable
+private fun KeyLiftsSection(
+    keyLiftPrs: List<ActualRepPr>,
+    onSelectLift: (Long) -> Unit,
+    onEditKeyLifts: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Key Lifts",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            IconButton(
+                onClick = onEditKeyLifts,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit key lifts",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        if (keyLiftPrs.isEmpty()) {
+            Text(
+                text = "No key lifts selected",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        } else {
+            keyLiftPrs.forEach { pr ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(IronLogCompactShape)
+                        .clickable { onSelectLift(pr.exerciseId) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = pr.exerciseName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${formatWeight(pr.weightKg)} kg × ${pr.reps}",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = TextBlue
+                        )
+                        if (pr.rpe != null) {
+                            Text(
+                                text = " @${formatRpe(pr.rpe)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = " · ${pr.date.format(KEY_LIFT_DATE_FORMAT)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2674,7 +2758,7 @@ private fun AnalyticsExercisePickerSheet(
                             ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(64.dp)
+                                .heightIn(min = 64.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(
@@ -2758,6 +2842,144 @@ private fun AnalyticsExercisePickerSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun KeyLiftPickerSheet(
+    exercises: List<ExerciseOption>,
+    pinnedIds: Set<Long>,
+    onTogglePinned: (Long, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filtered = remember(searchQuery, exercises) {
+        if (searchQuery.isBlank()) exercises
+        else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = 32.dp)
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IronLogSheetHeader(onClose = onDismiss) {
+                Text(
+                    text = "Key Lifts",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${pinnedIds.size} selected",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IronLogTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search exercises...") },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, null)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (searchQuery.isBlank()) "No exercises in your library yet" else "No match for \"$searchQuery\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(filtered, key = { it.id }) { ex ->
+                        val isPinned = pinnedIds.contains(ex.id)
+                        Card(
+                            onClick = { onTogglePinned(ex.id, !isPinned) },
+                            shape = IronLogCompactShape,
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isPinned) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            border = if (isPinned) BorderStroke(
+                                1.5.dp,
+                                MaterialTheme.colorScheme.primary
+                            ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isPinned,
+                                    onCheckedChange = null,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ex.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isPinned) FontWeight.Bold else FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (ex.brand != null) {
+                                        Text(
+                                            text = ex.brand,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            IronLogPrimaryButton(
+                text = "Done",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -3075,7 +3297,7 @@ private fun SessionHistoryCard(
         trailing = if (sessions.isNotEmpty()) {
             {
                 Text(
-                    text = "${sessions.size} sessions",
+                    text = if (sessions.size == 1) "1 session" else "${sessions.size} sessions",
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
                     color = MaterialTheme.colorScheme.primary
                 )

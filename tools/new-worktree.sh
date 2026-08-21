@@ -13,16 +13,17 @@
 set -euo pipefail
 [ $# -eq 1 ] || { echo "brug: bash tools/new-worktree.sh <opgave-slug>"; exit 2; }
 slug=$1
-repo="$(cd "$(dirname "$0")/.." && pwd)"
+repo="$(cd "$(dirname "$0")/.." && pwd)"        # POSIX: til cd og cp
+repo_win="$(cd "$(dirname "$0")/.." && pwd -W)"  # Windows: git oversaetter ikke MSYS-stier, se punkt 1
 [ "$(basename "$repo")" = "repo" ] || { echo "koer fra repo/, ikke fra et agenttraee"; exit 1; }
 
 win="C:/IronLog/$slug"          # git faar Windows-stien
 posix="/c/IronLog/$slug"        # alt andet faar POSIX-stien
 
-git -C "$repo" show-ref --verify --quiet "refs/heads/agents/$slug" \
+git -C "$repo_win" show-ref --verify --quiet "refs/heads/agents/$slug" \
   && { echo "grenen agents/$slug findes allerede — vaelg et andet slug"; exit 1; }
 
-git -C "$repo" worktree add "$win" -b "agents/$slug" ux/fase-1
+git -C "$repo_win" worktree add "$win" -b "agents/$slug" ux/fase-1
 cp "$repo/local.properties" "$posix/local.properties"
 
 echo

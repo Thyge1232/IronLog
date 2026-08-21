@@ -732,16 +732,7 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 2. Legacy Migration
-        val migrationJob = viewModelScope.launch(ioDispatcher) {
-            try {
-                loggingRepository.migrateLegacyBackoffs()
-            } catch (e: Exception) {
-                Log.e(TAG, "Legacy migration failed", e)
-            }
-        }
-
-        // 3. Reorder Channel (NonCancellable drain)
+        // 2. Reorder Channel (NonCancellable drain)
         viewModelScope.launch(ioDispatcher) {
             try {
                 for ((date, updates) in _reorderChannel) {
@@ -782,7 +773,7 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 4. User Preferences
+        // 3. User Preferences
         viewModelScope.launch {
             userPrefsRepository.userPreferencesFlow.catch { e ->
                 Log.e(
@@ -801,15 +792,14 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 5. Next Scheduled Day
+        // 4. Next Scheduled Day
         viewModelScope.launch {
             val nextId = loggingRepository.getNextScheduledDayId()
             _state.update { it.copy(nextDayTemplateId = nextId) }
         }
 
-        // 6. Initial Preload
+        // 5. Initial Preload
         viewModelScope.launch {
-            migrationJob.join()
             preloadCompletedDayTypes()
             val today = LocalDate.now()
             preloadDates(setOf(today))
@@ -819,10 +809,10 @@ class WorkoutSessionViewModel @Inject constructor(
             preloadDates(weekDates)
         }
 
-        // 7. Observe Next Day Template
+        // 6. Observe Next Day Template
         observeNextDayTemplate()
 
-        // 8. Muscle Group Targets
+        // 7. Muscle Group Targets
         viewModelScope.launch {
             combine(
                 targetRepository.getAllTargetsFlow()
@@ -841,8 +831,7 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 9. Session Start Time (Process Death Recovery)
-// 9. Session Start Time (Process Death Recovery)
+        // 8. Session Start Time (Process Death Recovery)
         viewModelScope.launch {
             userPrefsRepository.getSessionStart().first()?.let { (time, date) ->
                 val sixHoursInMs = 6 * 60 * 60 * 1000L

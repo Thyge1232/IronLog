@@ -176,3 +176,89 @@
   påstår at levende kode er død, er farligere end den døde kode den skulle beskrive. Ikke rettet —
   det er en anden runde.
 - `variantOf` (`:823` m.fl.) — stadig udskudt, jf. AC7-3 og den tidligere post ovenfor.
+
+---
+
+## [2026-08-19] - Implementering: PR-16 — tre felter slettet fra øvelsesmodellen
+
+- **Handoff-fil:** `docs/exercise-library/handoffs/exercise-library-handoff-pr16.md`
+- **Ejerbeslutning:** `docs/product-review/2026-08-19-ejersvar.md` — *"Svar: slet alle tre."*
+- **Status:** `IMPLEMENTED`
+- **Skill:** ingen. Datalag og migration er `docs/arbejdsgang.md` afsnit 4. Fravalgt `ux-review`,
+  `ux-qa`, `ui-builder`, `ui-measure`, `run-ironlog`, `training-product-review` — begrundelserne
+  står i handoffen.
+
+### Slettet
+
+| Hvad | Fil | Båret af |
+| --- | --- | --- |
+| `defaultCues: List<String>` | `Exercise.kt:20` + 124 linjer i `ExerciseSeedData.kt` | 2 hits uden for seed-data: entiteten og `Migration_24_25.kt:20` |
+| `movementPattern: String?` | `Exercise.kt:22` | 2 hits: entiteten og `Migration_24_25.kt:22` |
+| `sledWeightKg: Double` | `Exercise.kt:25` | 6 hits: entiteten, `Migration_24_25.kt:25`, `MIgration 19 20.kt:19,20,49,50` |
+
+Søgningen selv:
+`grep -rn "defaultCues|movementPattern|sledWeightKg|default_cues|movement_pattern|sled_weight_kg"
+app/src` — nul hits i `ui/`, nul i `data/repository/`, nul i `app/src/test/`, nul i
+`app/src/androidTest/`. Bredere, case-insensitiv søgning på `cues`, `sled` og `pattern` tilføjer
+kun `planned_exercises.cues`, en anden kolonne som `MIGRATION_34_35` droppede.
+
+### Migrationen
+
+`MIGRATION_39_40` (ny fil), skemaversion 39 → 40, `40.json` eksporteret af Room.
+
+Tabellen genskabes frem for `ALTER TABLE ... DROP COLUMN`, der kræver SQLite 3.35+ (API 31) mod
+appens minSdk 28 — samme begrundelse som `MIGRATION_34_35` og `_36_37`.
+
+**Rækkefølgen er rename-først, og det er tællerens skyld.** At kopiere rækker med eksplicitte
+id'er hæver selv `sqlite_sequence` til `max(id)`, hvilket kun rækker så langt som den gamle tæller
+*er* `max(id)`. Den behøver den ikke være: `BackupRepository` rydder og genindsætter `exercises`,
+og kørslen beskrevet i `ZeroIdNormalizer` efterlod tælleren på 158 over en tømt tabel. `DROP TABLE`
+først ville slette den række, før nogen kunne læse den, så den gamle tabel omdøbes til side i
+stedet.
+
+**Ingen guard, ingen indices at genskabe.** `exercises` har nul indices og nul indgående foreign
+keys i `39.json` — `planned_exercises.exerciseId` og `exercise_slots.exerciseId` er indekserede
+kolonner, ikke erklærede FK'er. Cascade-faren fra `MIGRATION_34_35` findes derfor ikke her.
+
+### Verifikation af migrationen — uden enheden
+
+CLAUDE.md regel 3b. Telefonen er ikke rørt, og `connectedAndroidTest` er ikke kørt.
+
+`python` findes ikke på maskinen, men `sqlite3` 3.44.4 gør (Android SDK platform-tools). Et
+perl-script kører migrationen mod en rigtig SQLite-fil:
+
+- de **fem sætninger parses ud af `Migration_39_40.kt`**, så det er den shippende SQL der kører;
+- v39-tabellen oprettes fra `createSql` i `app/schemas/.../39.json`, altså det shippede skema;
+- 152 rækker seedes i ejerens form (`movementPattern` NULL og `sledWeightKg` 0 på 152/152,
+  `defaultCues` med tekst på 62), med huller i id-serien og `sqlite_sequence` sat 47 over
+  `max(id)`;
+- alt kører i én transaktion, som Room gør det.
+
+Målt efter kørslen: 152 rækker tilbage, hver tilbageværende kolonne byte-identisk (fingerprint over
+alle rækker, sorteret på id), de tre kolonner væk, `sqlite_sequence` stadig 215 mod `max(id)` 168,
+ingen `exercises_old` tilbage, tabellen stadig AUTOINCREMENT, og næste insert fik id 216 frem for
+at genbruge et brugt. Kolonnelisten er desuden sammenlignet med Rooms egen `40.json` efter build.
+
+**Hvad verifikationen ikke dækker:** Rooms skemavalidering ved åbning. Den sammenligner den
+faktiske tabel med `40.json`s `identityHash` og kører kun i Room selv — den er dækket af
+`MigrationTest`, som er instrumenteret og **ikke kørt** (regel 3b). Desktop-SQLite 3.44.4 er heller
+ikke telefonens bundtede version.
+
+### Backup-kompatibilitet
+
+Efterprøvet, ikke antaget: `BackupRepository.kt:31` sætter `ignoreUnknownKeys = true` på den ene
+`Json`, der dekoder `BackupPayload` (`:78`, `:86`), og `Exercise` serialiseres direkte ind i
+payloaden. Ældre eksporter, der bærer de tre nøgler, dekoder derfor uændret. Præcedens-kommentar
+skrevet ved `BackupPayload.kt`s `exercises`-felt, i samme form som de to der allerede stod der for
+v38 og v39, så den næste ikke skal måle det igen.
+
+### Kandidatfund — ikke bygget
+
+- `Converters.fromStringList` / `toStringList` (`Converters.kt`) var kun i brug af `defaultCues` og
+  er nu ubrugte. Room fejler ikke på en ubrugt `@TypeConverter`. Ikke slettet: det er en anden
+  ændring end den ejeren besluttede.
+- **Verifikationsscriptet er ikke lagt i `tools/`.** Det ligger i sessionens scratchpad
+  (`verify_39_40.pl`) og forsvinder med den. Metoden — parse `execSQL`-strengene ud af
+  migrationsfilen, rejs v39-tabellen fra `schemas/39.json`, kør mod `sqlite3` — er den samme for
+  enhver fremtidig migration og er en kandidat til `tools/`. Ikke bygget: `tools/` er fælles
+  infrastruktur, og runden bliver ikke bredere.

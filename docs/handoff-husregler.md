@@ -19,8 +19,12 @@ længere én regel.
 2. **`docs/<område>/owner_decisions.md`** for hvert område runden rører. **Citér de poster den
    rører ved.** Findes der en beslutning imod, så skriv den i handoffen sammen med hvorfor runden
    alligevel er den rigtige — eller lad være med at skrive handoffen.
+3. **`docs/arkitektur/PROJEKTKORT.md`** for hvert område runden rører. Kortet navngiver skærm,
+   ViewModel, repositories, domain-objekter og de relevante testklasser med sti — så handoffen
+   kan pege på filerne frem for at bede byggeren om at lede. Er kortet uenigt med koden, **vinder
+   koden**; ret kortet i samme commit som rettelsen (preamblen §9b).
 
-Begge er sprunget over samme dag, og begge kostede:
+De to første er sprunget over samme dag, og begge kostede:
 
 > **SWP-01** blev en hel ekstra runde, fordi PR-12's handoff efterprøvede at koden fandtes og ikke
 > at nogen nåede den. **PR-10's handoff** bad om præcis den konsolidering en stående post forbød
@@ -59,25 +63,25 @@ og appens data overlever. Spørg ikke om lov; gør det og rapportér.
 
 ---
 
-## 2. Byg og test — begge, hver gang
+## 2. Byg og test — alle tre porte, hver gang
 
 ```
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
-```
-
-Ikke "den mindste relevante opgave". `compileDebugKotlin` alene er ikke nok, og `testDebugUnitTest`
-alene er heller ikke: unit-tests kompilerer kun `test`-kildesættet og beviser intet om ressourcer,
-manifest eller pakning.
-
-Kør ikke to `./gradlew` samtidig — heller ikke sammen med Android Studios baggrundsbuild. De
-kolliderer på den inkrementelle Kotlin-cache med fejl der ligner korruption og er en lås.
-
-### Rører runden UI, så kør også
-
-```
 ./gradlew verifyDesign
 ```
+
+**Porten ejes af `CLAUDE.md`** (afsnittet "Commands"). Den siger alle tre efter enhver ændring i
+produktionskode, hvorfor `testDebugUnitTest` alene ikke er nok, og at et oversprunget
+`verifyDesign` kræver en runde der demonstrerbart ikke rører UI — med grunden i rapporten. At to
+`./gradlew` ikke må køre samtidig er samme fils regel 9. Slå det op der frem for her.
+
+Denne fil bar indtil 2026-08-19 sit eget svar: overskriften hed "begge, hver gang", og
+`verifyDesign` stod under "rører runden UI". Den var dermed den mildeste af tre uenige filer —
+mens både `CLAUDE.md` og `docs/arbejdsgang.md` beskrev den som den strengeste. Den peger nu opad
+frem for at svare selv; rangordenen står i `docs/arbejdsgang.md` afsnit 0.
+
+Det denne fil ejer, er målingen af hvorfor den tredje port ikke kan udledes af de to første:
 
 **`testDebugUnitTest` kører screenshot-testene, men sammenligner INTET.** Uden en Roborazzi-task i
 graffen er `captureRoboImage` en no-op, så testene består uanset hvad pixlerne siger. Efterprøvet,
@@ -94,8 +98,8 @@ renderer nu under `LocalInspectionMode`, hvor Vico leverer synkront. Forløbet s
 `docs/analytics/implementation_log.md` [2026-08-17].
 
 **Fejler `verifyDesign` nu, er det dit.** Rør ikke goldens for at få den grøn — en fornyet golden
-cementerer bare fejlen. Om tasken skal være en hård port i CLAUDE.md's loop er stadig ejerens
-valg, ikke noget en runde afgør selv.
+cementerer bare fejlen. Spørgsmålet om den skulle være en hård port i `CLAUDE.md`s loop er
+afgjort 2026-08-19: det er den.
 
 ---
 

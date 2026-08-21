@@ -7,6 +7,12 @@
 fil først, derefter `docs/START-HER.md`, `CLAUDE.md`, `docs/handoff-husregler.md` og
 `docs/arbejdsgang.md`.
 
+**Skal du finde noget i koden, så start i `docs/arkitektur/PROJEKTKORT.md`.** Det er
+opslagsværket: skærm → ViewModel → repositories → DAO → tests, med stier, plus hele Hilt-grafen
+og de faldgruber der koster tid (pakke ≠ mappe tre steder, `MIGRATION_40_41` har ingen egen fil).
+Det findes for at du ikke skanner 161 kildefiler for at finde fem. **Kortet er ikke bevis** —
+regel 4 nedenfor gælder stadig, og er kortet uenigt med koden, vinder koden.
+
 ---
 
 ## 1. Bliv i dit træ
@@ -45,11 +51,11 @@ Påstår du at noget er **dødt**, så er søgningen beviset: skriv søgningen, 
 ./gradlew verifyDesign        # ogsaa. Se nedenfor
 ```
 
-**Alle tre, hver gang.** `verifyDesign` stod indtil 2026-08-19 som "kun hvis runden rører UI"
-her, som påkrævet i husreglerne, og fandtes slet ikke i `CLAUDE.md`s loop — tre filer, tre svar.
-Den strengeste vandt, fordi den er den eneste der måler: samme dag fangede den tre goldens som
-de to andre porte kaldte grønne. Springer du den over, skal runden demonstrerbart ikke røre UI,
-og grunden skal stå i rapporten.
+**Alle tre, hver gang** — porten ejes af `CLAUDE.md`. Den stod indtil 2026-08-19 som "kun hvis
+runden rører UI" både her og i husreglerne, og fandtes slet ikke i `CLAUDE.md`s loop: to filer
+gjorde den valgfri, den tredje nævnte den ikke. Den strengeste læsning vandt, fordi den er den
+eneste der måler — samme dag fangede den tre goldens som de to andre porte kaldte grønne.
+Springer du den over, skal runden demonstrerbart ikke røre UI, og grunden skal stå i rapporten.
 
 `testDebugUnitTest` **kører** screenshot-testene men **sammenligner intet** uden en Roborazzi-task
 i graffen. **Rør aldrig en eksisterende golden for at få noget grønt** — en fornyet golden
@@ -153,6 +159,26 @@ noget opgørelsen IKKE nævnte.
 
 **`bash tools/open-items.sh`** lister kandidaterne på tværs af alle skærme i én kommando. Et hit
 er en kandidat, ikke et faktum — efterprøv i kilden.
+
+**Arkitekturkortet er også en hovedbog.** `docs/arkitektur/PROJEKTKORT.md` og
+`DATAFLOW-OG-RISICI.md` forældes præcis som en statuslinje — og med samme fejlform: den næste
+læser tager kortet, fordi det er billigere at læse end koden.
+
+Ret kortet **i samme commit** når din runde lander en af disse:
+
+| Ændring | Hvad i kortet der skal med |
+| --- | --- |
+| Ny eller fjernet `@HiltViewModel` | §0-tællingen + feature-tabellen i §2 |
+| Ny `@Provides` / `@Binds` / ændret konstruktør | §3 DI-tabellen og afhængighedskæden |
+| Room-version, ny entitet, ny migration | §0 + §4, og `docs/baseline.md`s skemaafsnit |
+| Nyt repository, eller ny forbruger af et eksisterende | §4-tabellen |
+| En fil krydser ~1.000 linjer | hotspot-tabellen i `DATAFLOW-OG-RISICI.md` §2 |
+| Et af de dokumenterede fund bliver rettet | flyt posten i §3, eller stryg den |
+
+**Ikke** ved almindelige UI-ændringer. Kortet er et navigationssystem, ikke en changelog.
+
+Tallene i §0 skal **måles, ikke huskes** — kortet skriver selv kommandoen ved siden af hvert tal,
+og §Vedligeholdelse samler dem. Et tal du udleder i hovedet, arver sin fejl tavst.
 
 ---
 

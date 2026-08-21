@@ -278,14 +278,16 @@ fun MuscleTargetEditorSheet(
                         }
                         val decreaseEnabled = baseline > 2;
                         val increaseEnabled = baseline < 36
-                        // #2: WEEKLY‑tag over det dominante tal disambiguerer "hvilket tal styrer jeg"
-                        Column(horizontalAlignment = Alignment.End) {
+                        // #2: WEEKLY‑tag over det dominante tal disambiguerer "hvilket tal styrer jeg".
+                        // Centreret, ikke End: End flugter etiketten med stepperens højre kant, altså
+                        // med +-knappen — målt 117 px fra tallet den navngiver.
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 "WEEKLY",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(end = 8.dp, bottom = 2.dp)
+                                modifier = Modifier.padding(bottom = 2.dp)
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically, modifier = Modifier
