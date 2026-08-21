@@ -1,12 +1,39 @@
-<!-- version: 2 -->
+<!-- version: 3 -->
 
 # HANDOFF — postsessionsheet-metrics
 
+> **v3 (2026-08-21, efter QA runde 2):** fire rettelser, alle i **specen** — ingen af dem rører
+> hvad der er bygget. QA dømte runde 2 `PARTIAL` med **alle sytten AC'er PASS og nul fund i
+> implementeringen**; forskellene lå her i handoffen og i `review-evidence.md`.
+>
+> 1. **AC-11c er omskrevet.** Som formuleret i v2 kunne den ikke opfyldes samtidig med AC-11b.
+>    Den gælder nu kun den **kollapsede** tilstand. **Ejeren traf valget 2026-08-21** og
+>    bekræftede builderens `[AUTO-BESLUTTET]`-afvigelse; se `owner_decisions.md:251`.
+> 2. **AC-11b's testrække i `review-evidence.md` pegede på et rent capture.** Den navngav
+>    `post session report light` (`:186`), som er `capture(...)` og asserterer intet.
+>    Assertionerne for AC-11b **og** AC-15 ligger i `post session report keeps both deltas when
+>    they differ` (`:244`). Rettet.
+> 3. **PSM-13's linjenummer var forældet** — `WorkoutSessionComponents.kt:2391` er nu `:2468`.
+>    Påstanden holder: `.border` har fortsat én forbruger. Præcisering tilføjet, fordi
+>    NEUTRAL-**rollen** har to (`AnalyticsScreen.kt:2492` læser `.base`).
+> 4. **§17's tolv statuslinjer er flippet.** De påstod tolv ID'er åbne som alle var lukket.
+>
+> Kun PSM-03 er stadig åben, og kun til det halve: den hørbare del er `[UMÅLT]`.
+>
+> **Hvorfor denne note nævner hvad den rettede:** v2's egen indledning noterede at v1's tabel
+> havde *"syv af ti rækker … som ÅBEN og var lukket"* og erklærede at **den** version bar den
+> korrekte status. Den gjorde det ikke — v2 reproducerede fejlformen med tolv rækker i stedet
+> for syv. En v3-note der ikke sagde hvad den rettede, ville være tredje gang.
+>
+> Tidligere versioner: `handoffs/history/` — v1 og v2. Ændringerne ovenfor er lavet af
+> hovedbogsrunden `agents/hovedboeger-runde3`, som ikke skriver kode.
+
 **Screen name:** Post-session flow — Session Metrics (ark) og Session Report (skærm)
 **Slug:** postsessionsheet-metrics
-**Dato:** 2026-08-19
-**Runde:** 2
-**Forrige version:** `handoffs/history/postsessionsheet-metrics-handoff-v1.md`
+**Dato:** 2026-08-19, spec-rettet 2026-08-21
+**Runde:** 2 (QA'et; specen rettet efter QA)
+**Forrige versioner:** `handoffs/history/postsessionsheet-metrics-handoff-v1.md` og
+`-v2.md` (v2 = denne fil som den lå før QA runde 2's spec-rettelser)
 
 Flowet er to komponenter. `PostWorkoutSurveyDialog` (arket: SLEEP QUALITY / LIFE STRESS /
 SESSION RPE / bodyweight) vises når `uiMeta.showSurvey`; `PostSessionFlashScreen`
@@ -542,7 +569,7 @@ står i `review-evidence.md`, som er bindende.
 | --- | --- | --- |
 | AC-11 | I en fixtur hvor blok-delta og all-time-delta er lig hinanden, optræder den streng `formatSignedKg` giver for det delta **præcis én gang** i sammenligningskortet | (c) test + (a) ny golden |
 | AC-11b | I en fixtur hvor de to deltaer er **forskellige**, er kortet uændret mod i dag — begge chips til stede, samme rækkefølge | (a) de eksisterende goldens må ikke ændre sig |
-| AC-11c | Linjen "Block best, not all-time." og all-time-blokken optræder ikke længere begge to i samme rendering, medmindre ejeren udtrykkeligt vælger det | (a) golden |
+| AC-11c | **Omskrevet 2026-08-21 — ejerens valg, se noten under tabellen.** Linjen "Block best, not all-time." optræder ikke i den rendering hvor all-time-blokken er **kollapset til én linje** (de to deltaer er lig hinanden). Er deltaerne **forskellige**, står både linjen og blokken uændret — det er AC-11b's krav, og AC-11b vinder | (a) golden `post-session-report-block-is-alltime` |
 | AC-12 | Efter `finishWorkout` kan den valgte invariant ikke brydes: enten er `isEditingCompletedSession` og `isSessionFinished` ikke sande samtidig, eller de to menupunkter er ikke tilbudt mens `isSessionFinished` | (c) ViewModel-test |
 | AC-13 | Neutral-chippens afgrænsning måler **≥3:1** mod `surfaceVariant` i begge temaer | (b) tokens + (a) golden |
 | AC-13b | Den forkerte af de to modstridende kommentarer om NEUTRAL-fyldet er rettet; den anden står | (c) kodelæsning i QA |
@@ -556,6 +583,21 @@ står i `review-evidence.md`, som er bindende.
 | AC-R1 | **Regression, må ikke brydes:** de fire KPI-tal deler grundlinje i begge rækker, inden for 2dp | (b) `ui-measure rhythm` på `post-session-report-light` |
 | AC-R2 | **Regression:** DONE er 56dp høj i fuld bredde; Export CSV er neutral og underordnet | (a) goldens |
 | AC-R3 | **Regression:** ingen tekst på nogen af de to komponenter under 4,5:1 i noget tema | (b) tokens |
+
+**AC-11c er omskrevet 2026-08-21.** Som oprindeligt formuleret kunne den **ikke opfyldes samtidig
+med AC-11b**, og QA runde 2 rejste det som forskel 3. Den gamle ordlyd krævede at linjen og
+all-time-blokken *"ikke længere begge to optræder i samme rendering"*; AC-11b kræver at
+renderingen ved **forskellige** deltaer er uændret — og dér optræder de netop begge to i dag.
+At opfylde AC-11c bogstaveligt ville have brudt AC-11b.
+
+Builderen valgte AC-11b, som er den målbare af de to og har en bindende golden bag sig, og
+markerede afvigelsen `[AUTO-BESLUTTET]`. **Ejeren bekræftede det valg 2026-08-21**
+(`owner_decisions.md:251`), så AC'et er nu bragt i overensstemmelse med afgørelsen frem for at
+blive stående som et kriterium der ikke kan opfyldes. Den gamle ordlyd er ikke slettet af
+historikken — den står i `qa-report.md` forskel 3 og i owner-posten.
+
+**Vil ejeren senere have linjen helt væk fra skærmen**, er det ét `if` og en ny optagelse af to
+goldens. Det er en ny beslutning, ikke en genåbning af denne.
 
 `[UMÅLT]` — **om TalkBack læser skalaernes valgtilstand op.** Kan ikke afgøres i denne runde og
 må ikke markeres PASS.
@@ -676,20 +718,53 @@ har ændret sig.
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| PSM-11 | ÅBEN | BLOCKER | Samme tal trykkes to gange på sammenligningskortet | Ejeren vælger form A eller B; builder implementerer |
-| PSM-12 | ÅBEN | HIGH | Delete Workout nåelig fra rapporten, to tryk fra en skærm der ikke kan vise hvad den sletter | **Ejerens valg** mellem A og B |
-| PSM-13 | ÅBEN | MEDIUM | Neutral delta-chip: fyld 1,00:1, kant 2,39:1 / 2,09:1 | Builder implementerer |
-| PSM-14 | ÅBEN | MEDIUM | Arket har nul goldens; tre af runde 1's ID'er er åbne af den grund alene | Builder implementerer |
-| PSM-15 | ÅBEN | LOW | "Wk 3" står to gange på skærmen | Builder implementerer |
-| PSM-16 | ÅBEN | LOW | Periodiseringskortet er 7,3dp bundtungt | Builder implementerer |
-| PSM-17 | ÅBEN | LOW | Nul fuldførte sæt giver en rapport uden ét ord om det | **Ejerens ordlyd** |
-| PSM-02 | ÅBEN fra runde 1 | HIGH | Genklik rydder skalaen — adfærden er bygget, aldrig bevist | Lukkes af PSM-14 |
-| PSM-03 | ÅBEN fra runde 1 | HIGH | Selection-semantik | Halvdelen lukkes af PSM-14; resten `[UMÅLT]` |
-| PSM-05 | ÅBEN fra runde 1 | MEDIUM | Advarslen om ulogede sæt er aldrig set rendret | Lukkes af PSM-14 |
-| PSM-L1 | ÅBEN | — | `owner_decisions.md`s "Åbent efter PSM-07" påstår noget åbent som `UX-10` lukkede 2026-08-17. Målt 0,0dp i dag | Builder: flip statuslinjen i **samme commit** som rundens første rettelse (preamble 9b) |
-| PSM-L2 | ÅBEN | — | Hele `UX-01`…`UX-11`-runden mangler en post i `implementation_log.md`. Den findes kun i tre commit-beskeder | Builder: skriv én samlet post med de tre SHA'er, frem for at genopfinde begrundelserne |
+| PSM-11 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-11 og AC-11b]` | BLOCKER | Samme tal trykkes to gange på sammenligningskortet | Ingen. Ordlyden bekræftet af ejeren 2026-08-21 |
+| PSM-12 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-12]` | HIGH | Delete Workout nåelig fra rapporten, to tryk fra en skærm der ikke kan vise hvad den sletter | Ingen. Ejeren valgte, og gaten er asserteret på ViewModel'en |
+| PSM-13 | `[LUKKET 2026-08-21 — implementeret, QA PASS: målt 6,87:1 lys / 5,96:1 mørk]` | MEDIUM | Neutral delta-chip: fyld 1,00:1, kant 2,39:1 / 2,09:1 | Ingen |
+| PSM-14 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-14a…AC-14d]` | MEDIUM | Arket har nul goldens; tre af runde 1's ID'er er åbne af den grund alene | Ingen. Otte nye goldens; de tre ID'er er lukket herunder |
+| PSM-15 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-15]` | LOW | "Wk 3" står to gange på skærmen | Ingen |
+| PSM-16 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-16: skævhed ~7dp → ~1dp]` | LOW | Periodiseringskortet er 7,3dp bundtungt | Ingen |
+| PSM-17 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-17]` | LOW | Nul fuldførte sæt giver en rapport uden ét ord om det | Ingen. Ordlyden bekræftet af ejeren 2026-08-21 |
+| PSM-02 | `[LUKKET 2026-08-21 — QA PASS; lukket af PSM-14's goldens og tests]` | HIGH | Genklik rydder skalaen — adfærden er bygget, aldrig bevist | Ingen. `SegmentedGridRowTest > re-tapping the selected cell reports null` (`:55`) beviser den. Runde 1 troede fejlagtigt den krævede enheden |
+| PSM-03 | `[ÅBEN]` **delvist** — semantik-halvdelen lukket 2026-08-21, den hørbare halvdel `[UMÅLT]` | HIGH | Selection-semantik | **Forbliver åben.** `Role.RadioButton` + valgt-tilstand er asserteret (`SegmentedGridRowTest:90`, AC-14c PASS). Om skærmlæseren faktisk læser det op er `[UMÅLT]` og må ikke lukkes uden at høre det — og regel 30 forbyder TalkBack på ejerens telefon |
+| PSM-05 | `[LUKKET 2026-08-21 — QA PASS; lukket af PSM-14's goldens]` | MEDIUM | Advarslen om ulogede sæt er aldrig set rendret | Ingen. AC-14d PASS: målt 6,46:1 lys / 8,44:1 mørk, ikon **og** tekst til stede |
+| PSM-L1 | `[LUKKET 2026-08-21 — implementeret; statuslinjen flippet i samme commit som rundens kode]` | — | `owner_decisions.md`s "Åbent efter PSM-07" påstår noget åbent som `UX-10` lukkede 2026-08-17. Målt 0,0dp i dag | Ingen. Se `implementation_log.md:566-572` |
+| PSM-L2 | `[LUKKET 2026-08-21 — implementeret; posten skrevet ud fra de tre commits]` | — | Hele `UX-01`…`UX-11`-runden mangler en post i `implementation_log.md`. Den findes kun i tre commit-beskeder | Ingen. Posten står på `implementation_log.md:576` |
 | PSM-Q1 | SPØRGSMÅL | — | **Hvilken beslutning understøtter Duration-flisen?** Dens delta er med vilje NEUTRAL, fordi "a longer session is neither good nor bad" — appen siger altså selv at tallet hverken er godt eller skidt | Ejeren. **Ikke et fund og ikke en spec** |
 | PSM-N5 | NOTE | — | `RpeStatusKpiBlock` er en håndbygget tvilling til `KpiBlock` med sin egen `Surface` og padding. `UX-10` skulle redigere begge for at få dem til at læses ens. Samme hazard som PSM-N2, ét niveau op | Builder: overvej at samle dem hvis filen alligevel røres. Ikke i denne runde |
 | PSM-N6 | NOTE | — | `KpiBlock`s parameter `emphasis` (`:2423`, læst `:2433`) har **nul call sites**. Søgningen er beviset: `grep -rn "emphasis =" app/src/ --include=*.kt` giver to hits, begge `RowEmphasis` i program builderen, et andet symbol. 2dp-grenen er unåelig | Builder: slet parameteren når filen røres |
 | PSM-N7 | NOTE | — | `exportSessionData` (`:3368`) har to tavse `return@launch` — manglende side eller manglende workout giver intet svar. Ikke nåelig fra rapporten, hvor begge findes | Ikke rejst |
 | PSM-N4 | STÅENDE | — | Kort mod baggrund 1,08:1 / 1,27:1, `CardHairline` 2,14:1 / 2,54:1 — under 3:1. Tokenets egen kommentar kalder det bevidst | Ikke genåbnet |
+
+**Statuslinjerne flippet 2026-08-21** efter QA runde 2 (`qa-report.md`, forskel 5). Tabellen
+påstod tolv ID'er åbne som alle var lukket. Severity- og problemteksten er **ikke** rørt — de
+beskriver korrekt hvad fundet var dengang; kun dommen er vendt.
+
+Søgningen, ikke konklusionen. `grep -n "IMPLEMENTED\|^## " docs/postsessionsheet-metrics/implementation_log.md`:
+
+| ID | Post | Status i loggen |
+| --- | --- | --- |
+| PSM-11 | `:313` | `IMPLEMENTED` (`:315`) |
+| PSM-12 | `:348` | `IMPLEMENTED` (`:350`) |
+| PSM-13 | `:385` | `IMPLEMENTED` (`:387`) |
+| PSM-14 | `:413` | `IMPLEMENTED` (`:415`) |
+| PSM-15 | `:465` | `IMPLEMENTED` (`:467`) |
+| PSM-16 | `:487` | `IMPLEMENTED` (`:489`) |
+| PSM-17 | `:520` | `IMPLEMENTED` (`:522`) |
+| PSM-L1, PSM-L2 | `:566` | `IMPLEMENTED` (`:568`) |
+
+QA bekræftede desuden **alle sytten acceptkriterier som PASS** og fandt **nul fund i
+implementeringen**; PSM-02 og PSM-05 er lukket af PSM-14's goldens og tests, som runde 1
+fejlagtigt troede krævede enheden.
+
+**PSM-03 er den eneste der ikke lukkes,** og det er med vilje. Semantik-halvdelen er asserteret;
+den hørbare halvdel er `[UMÅLT]` og kan ikke måles på ejerens telefon (regel 30). Et `[UMÅLT]`
+lukkes ikke ved at blive gammelt.
+
+**Værd at bemærke for den næste reviewer:** afsnittet ovenfor (`:666`) noterer at handoff v1's
+egen "Åbne issues"-tabel havde *"syv af ti rækker … som ÅBEN og var lukket"*, og erklærer at
+**denne** version bærer den korrekte status. Den gjorde det så ikke — v2 reproducerede præcis
+samme fejlform, med tolv rækker i stedet for syv. Det er CLAUDE.md § "Luk hovedbogen i SAMME
+commit"s pointe demonstreret to gange i samme fil: at *vide* at statuslinjer forældes er ikke nok,
+fordi den runde der finder problemet aldrig er den der lukker det. Kun reglen om samme commit
+virker, og den virker kun fordi den ikke kan glemmes.
