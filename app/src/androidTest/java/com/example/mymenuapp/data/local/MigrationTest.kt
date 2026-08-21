@@ -27,7 +27,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 40
+        const val CURRENT_VERSION = 41
     }
 
     @get:Rule
@@ -223,9 +223,12 @@ class MigrationTest {
     }
 
     /**
-     * MIGRATION_39_40 rebuilds `exercises` to drop `defaultCues`, `movementPattern` and
-     * `sledWeightKg` (PR-16). A rebuild is the operation that loses rows, so this seeds an
-     * exercise at v39 with a value in all three doomed columns and demands the rest back.
+     * MIGRATION_39_40 rebuilds four tables to drop orphaned columns (PR-17, which landed on
+     * `main` and superseded the local PR-16): `exercises` loses `defaultCues`, `parentId`,
+     * `movementPattern` and `sledWeightKg`; `planned_exercises` loses the deprecated
+     * `backoffPercentage` and `backoffSetCount`; `set_inputs` loses `setGroupId`;
+     * `program_templates` loses `mesoName`. A rebuild is the operation that loses rows, so this
+     * seeds an exercise at v39 with a value in every doomed column and demands the rest back.
      *
      * The AUTOINCREMENT counter is asserted too, deliberately raised above `max(id)` first: the
      * naive drop-then-recreate order resets it to `max(id)`, and a lowered counter hands the next
@@ -263,6 +266,7 @@ class MigrationTest {
         assertTrue("defaultCues survived the drop", "defaultCues" !in columns)
         assertTrue("movementPattern survived the drop", "movementPattern" !in columns)
         assertTrue("sledWeightKg survived the drop", "sledWeightKg" !in columns)
+        assertTrue("parentId survived the drop", "parentId" !in columns)
 
         migrated.query("SELECT seq FROM sqlite_sequence WHERE name = 'exercises'").use { c ->
             assertTrue("the exercises id counter is gone", c.moveToFirst())
