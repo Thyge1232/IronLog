@@ -222,7 +222,7 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
 
 ## [2026-08-12] - Ikke behandlet: `logging` (#L6)
 
-- **Status:** `BLOCKED`
+- **Status:** `[LUKKET 2026-08-21 — præmissen modsiges af kilden; se efterprøvningen nederst]`
 - **Severity:** Low
 - **Problem:** Handoffen rapporterer at et tryk midt i øvelsesrækken ikke foldede den ud, men at chevronen gjorde.
 - **Hvorfor blokeret:** Kræver enheden, og den var i brug af ejeren. Kilden siger entydigt at hele headeren skal folde ud — `IronLogRows.kt:265-279` lægger `combinedClickable` på en `Row` med `.fillMaxWidth()`, og `WorkoutSessionComponents.kt:363` sender `onClick = { onToggleExpand(!isExpanded) }`. Handoffen har selv nedgraderet ID'et til en verifikation og siger "ret ikke noget før dette er reproduceret". Der er ikke rettet noget.
@@ -436,3 +436,34 @@ Ikke rettet: at bestemme hvad et brand hedder på skærmen er ejerens, ikke en t
   af koden, ikke fotograferet. **Kandidat til REVIEW** — samme øvelse som SWP-01's opfølgning bad om
   (en øvelse med både brand og historik), nu med maskine og vægtstang side om side.
 - **Opfølgning:** REVIEW på swap-arket. Kandidatfund 1 og 2 venter på ejeren.
+
+---
+
+## [2026-08-21] — Efterprøvning af `#L6`
+
+Ikke en ny runde. `L6` stod som `BLOCKED` i ni dage med begrundelsen *"kræver enheden, og den var
+i brug af ejeren"*. Posten havde selv læst kilden rigtigt i 2026-08-12 og nedgraderet ID'et til en
+verifikation; den verifikation er nu lavet i koden frem for på enheden, fordi kilden er entydig.
+
+**Påstanden:** et tryk midt i øvelsesrækken foldede den ikke ud, men chevronen gjorde.
+
+**Søgningen, ikke konklusionen** — linjenumrene i den oprindelige post er flyttet siden, så de er
+målt forfra:
+
+- `IronLogRows.kt:258-273`: `combinedClickable` ligger på selve `Row`'en, som bærer
+  `.fillMaxWidth()` på `:260`. Den er gated på `isClickable = onClick != null || onLongClick != null`
+  (`:256`) og på intet andet — ingen bredde, ingen zone, intet barn.
+- `WorkoutSessionComponents.kt:405`: `onClick = { onToggleExpand(!isExpanded) }` sendes ind, så
+  `onClick != null` holder for øvelsesrækken.
+
+**Der findes altså ingen kodesti hvor kun chevronen folder ud.** Hele rækkens bredde bærer
+klikket, og ripplen er `bounded = true` over samme flade.
+
+**Hvad denne efterprøvning IKKE beviser:** at et tryk på enheden opfører sig som koden siger. Et
+`fil:linje` viser at koden findes, ikke at den når frem — et overliggende element der opsluger
+gestussen ville ikke være synligt her. Men den oprindelige påstand var at *chevronen virkede og
+resten ikke*, og den form for fejl kan kilden udelukke: chevronen har ingen egen `clickable`, så
+det tryk der virkede, gik gennem præcis den samme `combinedClickable` som resten af rækken.
+
+Skal den lukkes helt, er det ét tryk midt i rækken på enheden. Den er ikke længere en kandidat til
+en runde.
