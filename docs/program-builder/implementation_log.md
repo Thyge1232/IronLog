@@ -252,7 +252,11 @@ skyggen baerer den alene? Foert som BLD-10 nedenfor.
   Graensen mellem menu og indhold baeres alene af skyggen.
 - **Maalt:** `#1F1F1F` mod `#0D0D0D`. Foer BLD-07: `#1F1F1F` mod `#1A1A1A` = 1,06:1.
 - **Muligheder:** en lysere flade til menuen i moerkt tema; en 1dp `outline`-kant; eller accept.
-- **Status:** `BLOCKED` — afventer ejeren.
+- **Status:** `[LUKKET 2026-08-13 — ejeren valgte 1dp SlateGray-kant, mørkt tema alene]`
+  Implementeret samme dag, se posten `[2026-08-13 10:15]` nedenfor, og verificeret på enheden
+  i `[2026-08-13 10:35]`. Linjen stod som `BLOCKED` indtil 2026-08-21, hvor den blev flippet —
+  otte dage efter rettelsen landede. Fejlformen er husreglernes "statuslinjen skrives af den
+  runde der FINDER problemet, aldrig af den der LØSER det".
 
 ## [2026-08-13 09:15] - Rettelse: kladden ER fjernet
 
@@ -673,3 +677,118 @@ implementere dem der findes. Begge dele er sat til side her, efter udtrykkelig i
   `training-product-review` (fundet er allerede stillet og besluttet).
 - **Opfølgning:** ejer-review af `AiReportEngine`-konsekvensen. Ingen REVIEW nødvendig af
   `ux-auditor`: ingen skærm ændrer udseende.
+
+---
+
+## [2026-08-21 kontrolrunde] - Efterprøvning: `program-builder` (#BLD-10 + IronLogSettingRow)
+
+Runden var udstedt som to implementeringsopgaver. **Ingen af dem havde noget at bygge.** Begge
+var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil er rørt.
+
+- **Skills:** `.claude/skills/ui-builder/SKILL.md` **læst fra disk** i dette træ og fulgt derfra
+  (`Skill`-kald er scoped til `repo/`). Fravalgt: `ui-measure` — dens `probe`/`scan` kræver
+  Pillow, og der er **ingen Python-fortolker på PATH i dette træ** (`command -v python`,
+  `python3`, `py` og `where python.exe` giver alle tomt). Kontrastdelen er derfor regnet med
+  `awk` efter WCAG 2.x' egen formel, mod tokens læst i `Theme.kt` — ikke citeret fra loggen.
+  Fravalgt: `ux-review` og `ux-qa` (intet at reviewe, ingen kodeændring), `run-ironlog`
+  (telefonen er forbudt i denne runde).
+
+### #BLD-10 — allerede implementeret og enhedsverificeret 2026-08-13
+
+- **Status:** `VERIFIED` — af runden 2026-08-13, ikke af denne. Denne runde flipper kun fundets
+  egen statuslinje, som stod åben i otte dage efter rettelsen landede.
+- **Koden, fundet fra `PROJEKTKORT.md` og efterprøvet:** dagmenuen er `DropdownMenu` i
+  `ProgramBuilderScreen.kt:1238`, inde i dagshovedets `More options for <dag>`-knap. Den får
+  `border = MenuBorder` på `:1244`. `MenuBorder` er `Theme.kt:494` og returnerer
+  `BorderStroke(1.dp, SlateGray)` i mørkt tema, `null` i lyst.
+- **Efterprøvet mod tokens, ikke citeret** (`Theme.kt`: `surfaceContainer` mørk `#1F1F1F`,
+  `surface` `#1A1A1A`, sort scrim @0,50 → `#0D0D0D`; `SlateGray` `#6B7280`,
+  `Graphite`/`outline` `#374151`, `surfaceContainerHighest` `#2E2E2E`):
+
+  | Måling | Loggen 2026-08-13 | Min beregning | |
+  | --- | --- | --- | --- |
+  | Menuflade mod grund, mørk | 1,18:1 | **1,18:1** | fundets tal holder |
+  | Menuflade mod grund, lys (`#F3F4F6`/`#7F8081`) | 3,60:1 | **3,60:1** | over 3:1 uden kant |
+  | `SlateGray`-kant mod grund | 4,02:1 | **4,02:1** | |
+  | `SlateGray`-kant mod menufladen | 3,41:1 | **3,41:1** | |
+  | `outline` som kant (fravalgt) | 1,89:1 | **1,89:1** | |
+  | `surfaceContainerHighest` som flade (fravalgt) | 1,43:1 | **1,43:1** | |
+
+  Alle seks reproducerer eksakt. Fundets oprindelige tal var altså ikke forældet — rettelsen var.
+
+- **Afvigelse fra min opgaveseddel, og disken vinder.** Sedlen bad om at bruge `ControlBorder`
+  og om at kanten skulle virke i BEGGE temaer. Ingen af delene er fulgt, fordi begge er afgjort
+  på disk 2026-08-13 (`owner_decisions.md` linje 15):
+  - `ControlBorder` mørk er `MediumGray` `#9CA3AF` og måler 7,66:1 mod grunden — den ville også
+    bestå, men rundens valgte `SlateGray` er bundet til en målt sammenligning af alle tre
+    muligheder og er enhedsverificeret ned til scanlinjen (tre pixels rent `#6B7280`, nul
+    blanding). At skifte token nu ville omgøre en verificeret ejerbeslutning for en æstetisk
+    præference, ikke for et kriterium.
+  - **Lyst tema får med vilje ingen kant.** Det måler 3,60:1 efter BLD-07 og er dermed allerede
+    over 3:1 for en ikke-tekstlig grænse. En kant dér tilføjer vægt uden at lukke noget.
+- **Ikke rørt, uændret siden 2026-08-13:** øvelsesrækkernes egen menu
+  (`ProgramBuilderScreen.kt:1583`) har stadig ingen kant. Det er den oprindelige rundes
+  bevidste afgrænsning, ikke en regression.
+
+### IronLogSettingRow's fem kaldsteder i program builderen — manglen findes ikke
+
+- **Status:** `SKIPPED` — intet at rette. Præmissen er efterprøvet og holder ikke.
+- **Præmissen:** `docs/settings/owner_decisions.md:41` og settings-handoffens §6 skriver at
+  `ProgramBuilderScreen.kt`s fem kaldsteder "har samme mangel", og at runde 1 kun rettede
+  settings' egne.
+- **Hvad rettelsen bestod i** (fundet i `docs/settings/implementation_log.md`, ikke gættet):
+  S1+S3 lukkes af én ændring — `expanded` hejses op til kaldstedet, så **rækken** bærer klikket
+  i stedet for kontrollen i højre kant. Så ligger labelen inde i den klikbare nodes undertræ
+  (S1) og hele rækkens 904 px er levende (S3). Den ene række der ikke skal være klikbar,
+  kontakten, fik i stedet `Modifier.semantics { contentDescription = … }` direkte på `Switch`.
+- **Målt i program builderens eget dump** (`window_dump-nyt-program-efter-fase2.xml`, parset med
+  `sed`+`awk`; ingen ny optagelse hentet):
+
+  | Række | Kaldsted | Klikbar node | Label i undertræet |
+  | --- | --- | --- | --- |
+  | Periodization | `:666` | `[88,591][992,723]` = **904 px** | ja |
+  | Auto-update weights | `:702` | `[88,726][992,858]` = **904 px** | ja |
+  | Rotation length | `:722` | ingen — rækken er en stepper | to navngivne `IconButton`s: `Shorter rotation`, `Longer rotation` |
+  | Weekly targets | `:765` | `[88,996][992,1128]` = **904 px** | ja |
+  | Planned Volume | `:788` | `[88,1131][992,1263]` = **904 px** | ja |
+
+  904 px er præcis den bredde settings' rækker FIK af runde 1. De fire klikbare rækker er altså
+  allerede i måltilstanden, og den femte er stepper-analogien til kontakten: ikke klikbar i hele
+  bredden, og dens to kontroller bærer selv deres navn.
+
+- **Hvornår det blev rigtigt: før påstanden blev skrevet.** `git log -S` på
+  `onClick = { viewModel.onPeriodizationEditClick() }` peger på `082a2eb` (**2026-08-12**),
+  "Give the settings card one grammar and the name one presentation" — PB8-runden.
+  Settings-handoffens §6 er skrevet **2026-08-13**, og `git show feaaf71:…ProgramBuilderScreen.kt`
+  (settings runde 1's egen commit) viser `onClick` på rækkerne `:648`, `:680`, `:740`, `:762`.
+  Påstanden var altså allerede usand i det øjeblik den blev skrevet.
+
+  Retningen var desuden omvendt af den §6 antager: `IronLogSettingRow`s egen dokkommentar siger
+  *"Written for the program builder's command-centre rows (PB8) and promoted here when the
+  settings screen needed the same shape"*. Program builderen er mønsteret; settings var den der
+  haltede.
+
+- **Fravalgt: at tilføje en kommentar til Rotation length-rækken.** Settings-handoffens AC5
+  kræver at en ikke-klikbar række har "en begrundelse skrevet i koden for hvorfor ikke", og
+  `:722` har ingen — dens kommentar handler om undertekstens typografi. Jeg tilføjede den
+  alligevel ikke: AC5 tilhører settings-handoffen, ingen har åbnet et ID for program builderen,
+  og `agents/configure-volume-footer` arbejder i samme fil lige nu. En kommentar uden ID i en
+  fil en anden agent redigerer er husreglernes "runden bliver ikke bredere" for en kosmetisk
+  gevinst. **Ført som kandidatfund, ikke bygget.**
+
+- **Skal lukkes af en anden:** den parkerede post i `docs/settings/owner_decisions.md:41` og §6 i
+  `docs/settings/handoffs/settings-handoff.md` står stadig som åbne. Jeg må ikke skrive i
+  `docs/settings/` i denne runde (en anden agent kører der), så de skal flippes af den der ejer
+  filen. Målingen ovenfor er belægget.
+
+### Verifikation af runden
+
+- **Ingen produktionsfil er ændret**, så de tre porte er ikke kørt. Husreglernes undtagelse er
+  "en runde der demonstrerbart ikke rører UI, og så står grunden i rapporten":
+  `git status --porcelain` viser kun `docs/program-builder/`. Grundlinjen på `e2adc91` er målt af
+  koordinatoren i dag til 906 tests / 74 suites og seks kendte røde goldens
+  (`AiCoachStudioScreenshotTest` ×3, `OverallCardScreenshotTest` ×2, `LargeFontWrapScreenshotTest`
+  ×1). Jeg lægger hverken tests eller goldens til, så `docs/baseline.md` er urørt.
+- **Resterende risiko:** BLD-10's egen enhedsverifikation noterer at kanten på 1dp landede på
+  pixelgrænser ved density 440, og at samme kant på en anden density kan antialieres svagere.
+  Den risiko står uændret — denne runde har ikke målt på nyt hardware.
