@@ -19,7 +19,8 @@ kørte den aldrig. Rettet samme dag: husreglerne peger nu opad frem for at svare
 **Finder du to filer uenige, så ret den lavere til at pege på den højere frem for at skrive
 svaret af.** En kopi mere er en kilde mere der kan drive.
 
-**Læserækkefølge:** `docs/START-HER.md` → `CLAUDE.md` → `docs/handoff-husregler.md` → din skill.
+**Læserækkefølge:** `docs/START-HER.md` → `CLAUDE.md` → `docs/handoff-husregler.md` →
+`docs/arkitektur/PROJEKTKORT.md` (opslag, ikke regler) → din skill.
 
 ---
 
@@ -170,6 +171,7 @@ To ting blev gjort i hånden én gang for mange og har nu hvert sit script. Samm
 | --- | --- | --- |
 | `bash tools/open-items.sh` | Hvad er åbent, på tværs af ALLE skærme | "Hvad er der tilbage?" blev besvaret ud fra én mappe, mens `docs/settings/` havde to åbne poster |
 | `bash tools/new-worktree.sh <slug>` | Opret et agenttræ korrekt | `git worktree add /c/IronLog/x` lægger mappen i `C:\c\IronLog\x` — git oversætter ikke MSYS-stier i sine egne argumenter. Og `local.properties` skal kopieres ind |
+| `docs/arkitektur/PROJEKTKORT.md` | Hvor ligger feature X, og hvad hænger den sammen med | "Find LOG-skærmens ViewModel" kostede et sweep over 161 kildefiler. Kortet svarer med sti, afhængigheder og testklasser. Det er **ikke** en regelfil — det er et opslagsværk, og koden vinder ved uenighed |
 
 `open-items.sh` printer **kandidater, ikke fakta.** Den kan ikke skelne en gyldig statuslinje fra
 en forældet — det er præcis dét regel 6 findes for at forhindre i at opstå.

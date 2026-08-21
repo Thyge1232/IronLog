@@ -25,7 +25,7 @@ goes in the report. Both other files now point here rather than answering it the
 
 ## Multi-Agent Swarm Workflow
 
-All automated agent interactions must follow the workflow defined in [docs/workflows/agent_workflow.md](file:///e:/Ironlog/docs/workflows/agent_workflow.md):
+All automated agent interactions must follow the workflow defined in [docs/workflows/agent_workflow.md](docs/workflows/agent_workflow.md):
 0. **MANDATORY EXPLICIT USER APPROVAL:** Never begin implementation of any new task, feature or refactoring without explicit, verbal approval from the user ("Go" / "Proceed").
 1. **PARALLEL SUBAGENT CONCURRENCY (MAXIMUM EFFICIENCY):** Always prioritize executing work concurrently in parallel. Whenever multiple tasks, domains, screens, audits, or QA evaluations can run simultaneously, spawn them together via `invoke_subagent` to maximize speed and efficiency.
 2. **AUTOMATIC PIPELINED CHAINING & SELF-HEALING FIX LOOP:** Once a feature plan is approved by the user, the entire execution pipeline (Coder ➔ UX-QA ➔ Roborazzi Doc ➔ Deploy) flows automatically and continuously per stream. As soon as a coder agent finishes, the orchestrator triggers the QA agent. If QA reports any `FAILED` issues, the orchestrator immediately and automatically respawns the coder agent with `FIX [id]` tasks until QA is 100% green.
@@ -51,6 +51,14 @@ All automated agent interactions must follow the workflow defined in [docs/workf
 - Package name is `com.example.mymenuapp` (never renamed from the original template);
   `applicationId` is `com.example.ironlog`. This mismatch is real and harmless — don't
   "fix" it without understanding it changes the app's identity on installed devices.
+
+**Full map:** [docs/arkitektur/PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md) is the navigation
+index — every screen with its ViewModel, dependencies, file paths and tests; the complete DI
+graph; the repository/DAO table; and the pitfalls that cost time (package ≠ directory in three
+places, `MIGRATION_40_41` has no file of its own). Read it before grepping the repo.
+[docs/arkitektur/DATAFLOW-OG-RISICI.md](docs/arkitektur/DATAFLOW-OG-RISICI.md) has the five main
+data flows, the hotspots, and the observed architecture risks. Both were mapped 2026-08-21; when
+they disagree with the code, the code wins — fix the map in the same commit.
 
 ## Critical rules (do not violate — each came from a real bug hit in this repo)
 

@@ -19,8 +19,12 @@ længere én regel.
 2. **`docs/<område>/owner_decisions.md`** for hvert område runden rører. **Citér de poster den
    rører ved.** Findes der en beslutning imod, så skriv den i handoffen sammen med hvorfor runden
    alligevel er den rigtige — eller lad være med at skrive handoffen.
+3. **`docs/arkitektur/PROJEKTKORT.md`** for hvert område runden rører. Kortet navngiver skærm,
+   ViewModel, repositories, domain-objekter og de relevante testklasser med sti — så handoffen
+   kan pege på filerne frem for at bede byggeren om at lede. Er kortet uenigt med koden, **vinder
+   koden**; ret kortet i samme commit som rettelsen (preamblen §9b).
 
-Begge er sprunget over samme dag, og begge kostede:
+De to første er sprunget over samme dag, og begge kostede:
 
 > **SWP-01** blev en hel ekstra runde, fordi PR-12's handoff efterprøvede at koden fandtes og ikke
 > at nogen nåede den. **PR-10's handoff** bad om præcis den konsolidering en stående post forbød
