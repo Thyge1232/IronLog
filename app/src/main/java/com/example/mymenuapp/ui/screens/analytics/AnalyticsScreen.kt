@@ -2661,8 +2661,9 @@ private fun AnalyticsExercisePickerSheet(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(exercises, searchQuery) {
-        if (searchQuery.isBlank()) exercises
+        val base = if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
+        base.sortedWith(compareByDescending<ExerciseOption> { it.sessionCount > 0 }.thenBy { it.name })
     }
 
     ModalBottomSheet(
@@ -2685,9 +2686,10 @@ private fun AnalyticsExercisePickerSheet(
             // gesture. It is the same kind of picker as the library's, which does use it.
             IronLogSheetHeader(onClose = onDismiss) {
                 Text(
-                    "Select Exercise",
+                    "SELECT EXERCISE",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
