@@ -44,6 +44,18 @@ Rolleinstruktioner ligger i `.claude/skills/<navn>/SKILL.md` og indlæses pr. ro
 **Læserækkefølge fra koldstart:** denne fil → `docs/START-HER.md` (hvor står vi nu) →
 `docs/arkitektur/PROJEKTKORT.md` (hvor ligger koden) → din skill.
 
+**Skills auto-udløses; kommandoer gør ikke.** Beder du om "review af skærm X" i almindelig tekst,
+henter Claude sandsynligvis `ux-review`-skillen — **én** rolle, i din nuværende session, med din
+kontekst. Hele loopet reviewer → builder → QA kører kun, når du skriver `/ux-flow`. Det er ikke en
+mangel: en rolle kørt i din egen session arver alt hvad du allerede har set, og koldstarten er
+precis dét pipelinen bygger på.
+
+**`/start [opgave]` gør det for dig** og måler undervejs frem for at tro på statusfilen — den
+kører `git worktree list`, `tools/open-items.sh` og `printTestCount`, og springer bevidst denne
+fil over, fordi den allerede er auto-indlæst som `CLAUDE.md`. Kommandoen ligger i
+`.claude/commands/start.md` og er Claude Code-specifik; andre værktøjer har ikke slash-kommandoer,
+og for dem er listen ovenfor selve anvisningen.
+
 ## Commands
 
 - Build (debug): `./gradlew assembleDebug`

@@ -1,5 +1,5 @@
 ---
-name: ux-auditor
+name: ux-review
 description: Senior UX/UI-auditor til tilsluttet Android-enhed via ADB. Tager automatisk screenshot og UI-dump direkte fra telefonen, diagnosticerer UI/UX (M3/Compose, WCAG, træt hjerne) og gemmer skærmspecifik HANDOFF i docs/<skærmnavn>/handoffs/<skærmnavn>-handoff.md. Skriver ALDRIG kode.
 ---
 
