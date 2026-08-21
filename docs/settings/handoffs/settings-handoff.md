@@ -244,6 +244,31 @@ Runde 1 retter derfor på settings' egne kaldsteder.
 ikke i `IronLogSettingRow.kt` — så en senere fælles rettelse støder ikke tekstuelt sammen
 med deres. Det er adfærden på deres skærm der skal ses, ikke filen der skal deles om.
 
+
+---
+
+**Korrektion 2026-08-21 — afsnittets præmis var forkert, ikke forældet.**
+
+Teksten ovenfor står uændret, fordi den beskriver hvad runde 1 troede. Den var usand allerede
+da den blev skrevet, og det er værd at kunne se begge dele.
+
+Efterprøvet i kilden 2026-08-21: **`ProgramBuilderScreen.kt` har ikke samme mangel.** Fire af de
+fem kaldsteder (`:666`, `:702`, `:765`, `:788`) bærer allerede `onClick` på selve rækken og måler
+904 px klikbar bredde i et UI-dump — præcis den bredde settings *fik* af runde 1. Det femte
+(`:722`, Rotation length) er ikke klikbar med vilje: det er stepper-analogien til kontakten, med to
+`IconButton`s der selv hedder `Shorter rotation` / `Longer rotation`.
+
+Retningen er desuden omvendt af hvad afsnittet antager. Dokkommentaren i `IronLogSettingRow.kt`
+siger at komponenten blev skrevet **for** program builderens command-centre-rækker (PB8) og
+forfremmet **til** settings; `git log -S` peger på `082a2eb` (2026-08-12), mens dette afsnit er fra
+2026-08-13. Program builderen var kilden til mønstret, ikke en efternøler der manglede det.
+
+**Ingen kode ændret nogen af stederne.** Posten er lukket i `owner_decisions.md` som
+`[LUKKET 2026-08-21 — manglen findes ikke i program builderen; efterprøvet i kilden]`.
+
+Kandidatfund, ikke bygget: `:722` har ingen skreven begrundelse for at være ikke-klikbar, hvilket
+AC5 kræver. Filen er en anden skærms.
+
 ## 7. Status
 
 | ID | Emne | Status |
@@ -251,7 +276,7 @@ med deres. Det er adfærden på deres skærm der skal ses, ikke filen der skal d
 | S1 | Tre kontroller uden tilgængeligt navn | **Lukket** — pickerne rent, kontakten med et forbehold skrevet ud i `qa-report.md` |
 | S2 | Måne-ikon i lyst tema | **Lukket** — tre captures, ét per `ThemeMode` |
 | S3 | 76-84 % død rækkebredde | **Lukket** — 214 → 904 px; kontakten undtaget efter §5 |
-| S4 | About-rækkens grammatik | **Lukket** — x=88 → 166, højde 33 → 48 dp |
+| S4 | About-rækkens grammatik | **Lukket** — x=88 → 166, højde 33 → 48 dp. **Kortet omkring rækken fjernet 2026-08-21** på ejerens valg; venstrekanten holdt, målt til 60,36 dp mod en ikke-klikbar kortrække |
 
 **Runde 1/3 — 0 forskelle tilbage.** Alle fire lukket.
 

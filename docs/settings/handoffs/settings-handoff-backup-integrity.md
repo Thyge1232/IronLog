@@ -135,10 +135,16 @@ Sæt feltet fra den faktiske databaseversion frem for fra en literal.
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
-| BK-Q1 | ÅBEN | Medium | Ordlyden af fejlbeskeden ved mislykket verifikation | Builder foreslår, markerer `[AUTO-BESLUTTET]` |
-| BK-Q2 | ÅBEN | Medium | Prisen for at læse 6 MB tilbage ved hver eksport | Mål den, og vælg billigere variant hvis nødvendig |
-| BK-Q3 | ÅBEN | Low | Hvad en import skal gøre ved en ældre `dbVersion` | **Ejerens.** Ikke i denne runde |
-| BK-Q4 | ÅBEN | Low | Ejerens fil af 2026-08-13 findes kun i repareret form ved siden af originalen | Ejerens at rydde op i; rør dem ikke |
+| BK-Q1 | `[LUKKET 2026-08-19 — ejeren godkendte ordlyden]` | Medium | Ordlyden af fejlbeskeden ved mislykket verifikation | Afgjort. `BACKUP_NOT_VERIFIED` i `BackupViewModel.kt` |
+| BK-Q2 | `[LUKKET 2026-08-19 — ejeren godkendte]` | Medium | Prisen for at læse 6 MB tilbage ved hver eksport | Afgjort på en måling: fuld typet `decodeFromString` beholdt |
+| BK-Q3 | `[LUKKET 2026-08-21 — ejerens valg: afvis kun nyere, tillad ældre]` | Low | Hvad en import skal gøre ved en ældre `dbVersion` | Implementeret i `BackupRepository.importBackup` |
+| BK-Q4 | `[LUKKET 2026-08-21 — ejerens filer, uden for repoet; ingen agent har adgang]` | Low | Ejerens fil af 2026-08-13 findes kun i repareret form ved siden af originalen | Ejerens valg: lad filerne være. Ingen filer rørt |
+
+**Statuslinjerne flippet 2026-08-21 af den runde der lukkede posterne.** BK-Q1 og BK-Q2 stod som
+`ÅBEN` her, mens `owner_decisions.md` havde båret `[LUKKET 2026-08-19]` for dem begge i to dage —
+netop den fejlform CLAUDE.md beskriver: opgørelsen beholder sin gamle dom, fordi den skrives af
+den runde der FINDER problemet og ikke af den der LØSER det. Begrundelserne står i
+`owner_decisions.md`; denne tabel citerer dem kun.
 
 ## Verification plan
 
