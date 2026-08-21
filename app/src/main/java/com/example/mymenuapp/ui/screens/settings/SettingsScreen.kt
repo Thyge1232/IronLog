@@ -197,17 +197,20 @@ fun SettingsScreen(
                 ) { Chevron() }
             }
 
-            IndustrialSectionCard(title = "About") {
-                // S4: var en håndrullet Row. Den gav samme kort en anden venstrekant
-                // (x=88 mod 166 px) og en anden højde (33 mod 48 dp) end de fire øvrige
-                // rækker. Ikke klikbar — den er ren information.
-                IronLogSettingRow(icon = Icons.Default.Info, label = "IronLog") {
-                    Text(
-                        text = appVersion,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            // S4: var en håndrullet Row, så blev en række i et kort. Kortet gik 2026-08-21 på
+            // ejerens valg — hårlinje, titel og 12 dp polstring om én statisk linje, og "About"
+            // sagde ikke andet end rækken selv. 16 dp vandret, så ikonet står på samme
+            // venstrekant som rækkerne inde i kortene: det er kortenes egen indre polstring.
+            IronLogSettingRow(
+                icon = Icons.Default.Info,
+                label = "IronLog",
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Text(
+                    text = appVersion,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
