@@ -1,56 +1,59 @@
-<!-- version: 1 -->
-# HANDOFF: Program Builder Screen
-**Slug:** `program-builder`
-**Dokumentation:** `docs/program-builder/handoffs/program-builder-handoff.md`
+<!-- version: 3 -->
+# HANDOFF: program-builder
+**Slug:** program-builder
+**Evidens:** `docs/program-builder/review-evidence.md` og eksisterende `window_dump` filer.
 **Dato:** 2026-08-22
 
----
+## 0. Input-status
+- **Kode på disk:** Læst (`ProgramBuilderScreen.kt`, `ProgramBuilderViewModel.kt`, `CustomProgressionBottomSheet.kt`).
+- **Skærmtilstande:** Gennemgået for tomme tilstande, fejl, loading, Command Center (indstillingsrækker), uge/dagskort og bottom sheets.
+- **Evidenskilder:** Roborazzi screenshots (refereret via dumps og `.kt` filer) samt `DESIGN.md`.
 
-## 0. Input-status & Evidenskilde
-- **Kildekode:**
-  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt` (2.450 linjer)
-  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/CustomProgressionBottomSheet.kt`
-  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderViewModel.kt`
-  - `DESIGN.md` (K13 typografi, Impeccable discipliner)
-- **Visuel evidens:** `docs/program-builder/` eksisterende handoffs og Roborazzi-tests.
+## 1. Executive Summary & Score (4.5/5)
+Program Builder-skærmen er i fremragende stand og efterlever langt hen ad vejen de industrielle Impeccable-principper. Skærmen har gennemgået iterationer, der har fjernet Cards-inside-Cards (Command Center er konsolideret), indført `EmptyStateCompact` for tomme tilstande og forbedret typografisk hierarki.
 
----
+**Kritiske observationer:**
+1. **Typografi:** `DataFontFamily` med `tnum` bliver konsekvent brugt på numpad, preview-kort og steppere, hvilket forhindrer layout-jank.
+2. **Touch Targets:** Alle primære interaktionsobjekter (knapper, add-exercise) overholder 48dp minimum for Fitts' lov (f.eks. `DayHeader` har 48dp box, selvom den synlige cirkel er 32dp).
+3. **Anti-slop:** Microcopy er kort og præcist uden overflødige manualtekster. Dog kan få dialogtekster gøres marginalt skarpere.
+4. **Advarsel / Edge-case:** Kolonnebredder (`SetsColWidthBase` m.fl.) er låst pr. ejerbeslutning.
 
-## 1. Executive Summary & Samlet Score: 4.0 / 5
-`ProgramBuilderScreen` er et teknisk mesterværk med avanceret drag-and-drop, inline-progressioner, mesocycle-håndtering og ugetildeling. Den har dog et par **Impeccable anti-patterns** og **styrkeløft-ergonomiske svagheder**:
-1. **Cards-inside-Cards i Dags- og Øvelsessektioner:** Øvelser ligger inde i dagskort, som igen indeholder indlejrede container-fliser for sæt, reps og progressioner.
-2. **Manglende Optisk Typografisk Adskillelse i Øvelses-Headeren:** Sæt- og rep-angivelser (`3 sets × 8-10 reps`) står i én uformateret tekststreng i stedet for fremhævet `DataFontFamily` tal med dæmpede enheder (`sets`, `reps`).
-3. **Flere uafhængige progression-etiketter:** Knapperne til valg af progression (`Double Progression`, `Wave Loading`) bruger undertiden forskellige outline- og container-stile.
+## 2. Skærmen som helhed (De 4 spørgsmål)
+1. **Viser to kort det samme tal?**
+   - Nej. `CustomProgressionBottomSheet` opsummerer bevidst de valgte inputs i et separat, tonet `PreviewRow` for visuel bekræftelse, hvilket er korrekt brug af et summary-kort (read-only for at skabe glanceability).
+2. **Burde flere kort slås sammen til ét?**
+   - Command Center (Periodization, Auto-sync, Rotation, Targets, Volume) er allerede samlet elegant under én `IndustrialSectionCard`. Dette reducerer visuel støj markant.
+3. **Er der ét kort, der bryder skærmens egen konvention?**
+   - Programnavn-inputtet er ryddet op til at matche create/edit-modes og falder nu naturligt ind i hierarkiet.
+4. **Rækkefølgen: Leder det, der kan handles på?**
+   - Ja. Træningsdage og deres indhold har højest visuel prioritering nedad på skærmen. Top-baren kommunikerer klart gem-status ("Saving...").
 
----
+## 3. Ordlyd & Anti-Slop (Før ➔ Efter tabel)
 
-## 2. De 4 Helhedsspørgsmål & Impeccable Design Critique
-
-1. **Viser to elementer samme information?**
-   - Ja: Både den øverste dags-oversigt og selve dagskortet gentager antallet af øvelser og volumen. Det øverste panel bør være en ren kompakt navigationsbjælke.
-2. **Burde flere elementer slås sammen?**
-   - Øvelseskortets indvendige steppere (Sæt, Min Reps, Max Reps, RPE) kan med fordel struktureres med rene `DividerHairline` opdelinger frem for bokse-i-bokse.
-3. **Bryder skærmen egne konventioner?**
-   - De fleste bundskuffer er opgraderet med `IronLogSheetHeader`, men enkelte interne dialoger bruger ældre Material-stil.
-4. **Leder det, der kan handles på?**
-   - Ja: Dagens aktive øvelsesliste og "Add Exercise" er let tilgængelige.
-
----
-
-## 3. Ordlyd & Anti-Slop (Før ➔ Efter)
-
-| Placering | Før (Gammel tekst) | Efter (Impeccable forslag) | Begrundelse |
+| Hvor | Nu | Forslag (Impeccable Anti-Slop) | Begrundelse |
 | :--- | :--- | :--- | :--- |
-| **Progression Badge** | `Custom Progression Model` | `CUSTOM PROGRESSION` | Stram K13 typografi. |
-| **Volume Summary** | `Total estimated volume: 12,400 kg` | `EST. VOL · 12,400 KG` (`DataFontFamily` tnum) | Øjeblikkelig aflæsning (<2s). |
-| **Empty Day State** | `No exercises added to this day yet` | `NO EXERCISES IN THIS SESSION` | Rå, direkte stil. |
+| **Save Confirm Dialog** | "Saves edits to active schedule. Logged sets are unchanged." | "Logged sets remain unchanged." | "Saves edits to active schedule" er overflødig fyld, da brugeren netop trykkede Save. Fokusér udelukkende på betryggelsen for data-historik. |
+| **Delete Day Dialog** | "Permanently remove \"{name}\" and all its exercises?" | "Delete \"{name}\" and all exercises?" | "Permanently" er unødvendig forstærkning i en slet-dialog. Gør handlingen krystalklar og hurtig. |
 
----
+## 4. State-gaps (Empty, Loading, Error states)
+- **Empty State:** `EmptyStateCompact` håndterer elegant `uiState.days.isEmpty()` med tydeligt hero-icon og stram tekst.
+- **Saving State:** Auto-save er visuelt integreret i topbaren ("Saving..."). Subtitle skifter gracefully uden overflødige toasts, indtil final save (som udløser haptic).
+- **Fejltilstande (Invalid input):** Numpad afviser ugyldig input og fyrer `TouchRole.REJECT` haptic feedback, som mærkes frem for læses.
 
-## 4. Prioriteret Action-Tabel
+## 5. Prioriteret Action-tabel
 
-| ID | Severity | Komponent | Problem | Specifikation | Målbar Succes |
+| ID | Severity | Komponent | Problem | Specifikation | Success Metric |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **#PB-01** | **Major** | `ExerciseCard` i `ProgramBuilderScreen.kt` | Manglende optisk adskillelse på sæt/reps i øvelses-overskriften. | Formatér sæt og reps med `DataFontFamily` (tnum, fed), og dæmp `SETS` og `REPS` med `onSurfaceVariant`. | Krystalklar aflæsning på under 2 sekunder. |
-| **#PB-02** | **Minor** | `ProgramBuilderScreen.kt` (Progression Badges) | Inkonsekvent badge-styling på valgte progressionsmodeller. | Standardisér alle progressionsmærkater til `MetaBadge` med `RoundedCornerShape(4.dp)` og `primaryContainer` farve. | 100% konsistens på tværs af programbyggeren. |
-| **#PB-03** | **Minor** | `ProgramBuilderScreen.kt` (Anti-Nesting) | Flere indlejrede bokse i øvelseskortet skaber unødig visuel støj. | Erstat indvendige bokse med 8dp spacing og 1dp `DividerHairline`. | Renere layout jf. Cards-inside-Cards reglen. |
+| **#UX-01** | Minor | `IronLogConfirmDialog` (Active Save) | Overflødig manualtekst fortæller at save gemmer programmet. | Ændr `body` til: `"Logged sets remain unchanged."` i stedet for `"Saves edits to active schedule. Logged sets are unchanged."` | Dialogen har ingen ord der gentager handlingens navn. |
+| **#UX-02** | Minor | `IronLogConfirmDialog` (Delete Day) | Forstærkende tillægsord slører den reelle handling. | Ændr `body` til: `"Delete \"$deleteDayName\" and all exercises?"` | Dialogen er én linje lang, let læselig på < 1 sekund. |
+
+## 6. Hvad der virker (Styrker der skal bevares)
+- Konsekvent brug af `DataFontFamily` med `tnum` sikrer, at tallene på tværs af gridet og bottom sheets står fuldstændig urokkeligt, uanset hvad der indtastes.
+- Touch-targets på 48dp i `DayHeader` (ved "+" knappen) lever op til Fitts' Lov, selv med en visuelt mindre knap.
+- Haptisk feedback (via `TouchRole.COMMIT` og `TouchRole.REJECT`) bruges glimrende ved tastetryk, swipes og gem.
+- Bottom sheet live previews (f.eks. for backoffs) sparer atleten for mental hovedregning med træt hjerne.
+
+## 7. Åbne issues
+| Status | Problembeskrivelse |
+| :--- | :--- |
+| `[ÅBEN]` | Numpad-skærmens reaktion ved split-screen multitasking eller pop-up view er endnu ikke 100% verificeret pga. manglende offline-test/kørsel i dette run. |
