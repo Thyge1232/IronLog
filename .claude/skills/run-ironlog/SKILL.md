@@ -1,9 +1,14 @@
 ---
 name: run-ironlog
-description: Build, install and drive IronLog on the connected physical phone, and capture screens. Use whenever a change needs to be seen working in the real app rather than only in tests, or when a screenshot of a screen is needed. Covers the adb specifics this app needs — steppers that ignore taps, saves that silently do not persist, and scroll gestures that can edit the user's program.
+description: Build, install and drive IronLog on the connected physical POCO F5 phone (serial mba6skkfrwgi4tqw), and capture screens. Use whenever a change needs to be seen working in the real app rather than only in tests, or when a screenshot of a screen is needed. Covers adb specifics — steppers that ignore taps, saves that silently do not persist, and scroll gestures that can edit the user's program.
 ---
 
 # Running IronLog on the device
+
+> [!CAUTION]
+> **NEVER run `connectedAndroidTest` or `connectedDebugAndroidTest` on the physical phone.**
+> AGP installs the instrumentation APK, runs the suite, and **uninstalls the app and wipes the database** on exit.
+> The phone holds real user training history (7,700+ sets, 460+ sessions). See `AGENTS.md` §Telefonen.
 
 The target is the user's **physical phone holding their real training history**. Not an
 emulator, and not disposable data. Everything below exists because a shortcut failed here
@@ -14,14 +19,14 @@ once.
 `adb` is not on PATH. From the Bash tool:
 
 ```
-ADB=/c/Users/thyge/AppData/Local/Android/Sdk/platform-tools/adb.exe
+ADB="/c/Users/thyge/AppData/Local/Android/Sdk/platform-tools/adb.exe -s mba6skkfrwgi4tqw"
 $ADB devices
 ```
 
 If no device is listed, ask the user to plug the phone in and stop — do not install
 against nothing and report success.
 
-Build and install with `./gradlew installDebug`. Never `adb uninstall` to resolve a
+Build and install with `./gradlew installDebug` (or `adb install -r`). Never `adb uninstall` to resolve a
 signing mismatch: it deletes the user's logged training history. See CLAUDE.md rule 3.
 
 ## Waking and launching

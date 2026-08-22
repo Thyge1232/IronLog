@@ -210,6 +210,7 @@ stilhed.
 
 Se ovenfor. Ændrer antallet af tests sig, skal `docs/baseline.md` være opdateret i samme
 commit. Er den ikke det, er det et fund.
+- **Falsification check (Falsk tryghed):** Har builderen tilføjet nye tests, verificér at testene rent faktisk *fejler* ved forkert forretningslogik frem for at passere blindt på grund af utilstrækkelige assertions.
 
 ### 5. Tilgængelighed
 
