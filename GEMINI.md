@@ -121,8 +121,8 @@ frem for at blive ved.
 
 `docs/workflows/agent_workflow.md` beskrev seks subagenter og en fuldautomatisk kæde
 `coder ➔ QA ➔ auto-fix ➔ roborazzi ➔ deploy` via `invoke_subagent`. **Fire af dem findes ikke.**
-`.claude/skills/` indeholder `run-ironlog`, `training-product-review`, `ui-builder`, `ui-measure`,
-`ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
+`.claude/skills/` indeholder `adversarial-review`, `run-ironlog`, `skill-creator`, `ui-builder`,
+`ui-measure`, `ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
 `invoke_subagent` er ikke et værktøj her.
 
 Det er skrevet ned som mål, ikke som beskrivelse, så det kan **bygges** frem for at blive læst som
@@ -290,7 +290,6 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 | QA på en implementeret runde                   | `ux-qa`                   | Kører EFTER builderen, skriver aldrig kode |
 | En påstand om kontrast, px, afstand, størrelse | `ui-measure`              | Mål frem for at skønne                     |
 | Se appen køre, hente et screenshot             | `run-ironlog`             | Ikke til at afgøre en UI-påstand           |
-| Hele appen som ét system                       | `training-product-review` | Skriver aldrig kode                        |
 
 **Bliver du bedt om at "reviewe", "kigge efter", "vurdere" eller "kritisere" en skærm, så er det
 `ux-review`. Læs den fra disk og følg dens procedure — også når opgaven lyder lille.**
@@ -306,7 +305,7 @@ komponenter.
 **"Review" betyder her UI **og** UX i én leverance.** Spørg aldrig om du "også" skal tage den
 anden halvdel.
 
-**Audit- og review-agenter kører altid på Pro-modellen.** Enhver subagent eller proces, der igangsættes til audit, review, kritik eller QA (herunder `ux-review`, `ux-qa`, `impeccable critique`/`audit`, `training-product-review`), skal altid eksplicit konfigureres med Pro-modellen (`Model: "pro"`).
+**Audit- og review-agenter kører altid på Pro-modellen.** Enhver subagent eller proces, der igangsættes til audit, review, kritik eller QA (herunder `ux-review`, `ux-qa`, `impeccable critique`/`audit`, `adversarial-review`), skal altid eksplicit konfigureres med Pro-modellen (`Model: "pro"`).
 
 ### Efterprøv præmissen, du fik udleveret
 
@@ -984,8 +983,8 @@ collision happened anyway, in both directions within the same hour. One working 
       have.
 
     Both failures are the same shape as rule 16's, one level up: starting to write before
-    reading what exists. The reachability rule in `training-product-review` covers code —
-    who _sets_ the flag, not only who reads it. This covers decisions.
+    reading what exists. The reachability rule covers code — who _sets_ the flag, not only
+    who reads it. This covers decisions.
 
     **A skill may not be callable even when it is present.** Skills register at session
     start, so an agent in a session that began before a skill changed gets
