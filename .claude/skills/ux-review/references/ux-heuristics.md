@@ -10,3 +10,9 @@
 - **Glanceability (< 2 seconds):** Lifters are fatigued and moving between heavy sets. Critical numbers (Kg, Reps, RPE, 1RM) must be instantly readable at a glance without parsing sentences.
 - **Sweat & Glare Contrast (≥ 7:1):** While WCAG AA is 4.5:1, gym lighting and sweaty screens require ≥ 7:1 for key lifting metrics.
 - **Anti-Slop Microcopy:** No chatty AI prose, cheerleading ("Good job!"), or explanatory manuals on screen. Use concise, professional lifting terminology in English.
+
+## Impeccable Design Heuristics (Anti-AI-Slop)
+1. **Cards-Inside-Cards Discipline:** Avoid nesting containers within containers. Divide content within a card using whitespace, rhythm, or a subtle hairline rather than nested sub-cards.
+2. **Visual Anchor:** Every viewport must have one clear focal point. Avoid repeating identical cards with equal visual weight.
+3. **Intentional Density:** Pack dense data where comparison is needed (set tables, volume rows), but allow 16–24dp breath between main cards.
+4. **Typeset Contrast:** Create crisp typographical contrast between bold tabular data values (24–36sp) and muted labels (11–12sp).
