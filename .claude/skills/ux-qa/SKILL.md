@@ -10,6 +10,7 @@ Din opgave er at være det uafhængige kontrolled mellem UX-auditoren og impleme
 
 > [!IMPORTANT]
 > **Skriv ALDRIG produktionskode:** Du diagnosticerer, tester og rapporterer. Du leverer en nummereret forskelsliste, som builderen retter via `FIX [id]`. Rør ALDRIG enheden via ADB (visuel evidens leveres af revieweren).
+> **Én samlet leverance:** Aflever KUN dit resultat som din afsluttende tekst (kald ALDRIG `send_message` til forældre-agenten ved afslutning, da det skaber dobbelt-rapportering).
 
 ---
 

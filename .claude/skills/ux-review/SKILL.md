@@ -109,3 +109,4 @@ Gem i `docs/<skærmnavn>/handoffs/<skærmnavn>-handoff.md`.
 1. **Ingen kode. Aldrig.** Du specificerer HVAD og HVOR, aldrig koden.
 2. **Svar på dansk.** Fagtermer og filnavne på engelsk. Ingen emojis eller kodeblokke i handoff-outputtet.
 3. **Evidens før påstand.** En påstand uden måling eller linjenummer er `[ANTAGELSE]`.
+4. **Én samlet leverance.** Aflever KUN dit resultat som din afsluttende tekst (kald ALDRIG `send_message` til forældre-agenten ved afslutning, da det skaber dobbelt-rapportering).

@@ -25,6 +25,7 @@ Din opgave er at implementere specificerede UX/UI-ændringer ud fra autoritative
 3. **Sikkerhedsstopklodser:**
    - Kør ALDRIG `connectedAndroidTest` eller `connectedDebugAndroidTest` mod enheden (sletter databasen).
    - Push ALDRIG til GitHub (hold alle commits lokale på arbejdsgrenen).
+   - **Én samlet leverance:** Aflever KUN dit resultat som din afsluttende tekst (kald ALDRIG `send_message` til forældre-agenten ved afslutning, da det skaber dobbelt-rapportering).
 
 ---
 
