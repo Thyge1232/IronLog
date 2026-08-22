@@ -688,7 +688,7 @@ fun ProgramRow(
                     // Strategy bruger det).
                     DropdownMenuItem(
                         modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text("Edit") },
+                        text = { Text("Edit Program") },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Tune,
