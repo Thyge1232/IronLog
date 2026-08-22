@@ -5,6 +5,9 @@
 - **Colors & Theme:** Never hardcode hex colors. Use `MaterialTheme.colorScheme` or `signalPalette()`.
 - **Sheet Headers:** Modal bottom sheets must use `IronLogSheetHeader(onClose = onDismiss)` with uppercase `onSurface` bold titles.
 - **Card Styling:** Use `IndustrialSectionCard` or `AnalyticsCard` with 1dp `outlineVariant` border and `MaterialTheme.shapes.medium`.
+- **Haptic Feedback:** Use `haptic.perform(TouchRole.TICK)` on all user confirmations (set toggle, keypad press, stepper, bottom sheet action).
+- **Zero Layout-Jank:** Apply `defaultMinSize(minHeight = 44.dp)` on interactive rows and `tnum` on numbers to eliminate jitter.
+- **Anti-Nesting:** Never build cards-inside-cards. Use 8-16dp spacing and `DividerHairline`.
 
 ## 2. Architecture & State Management
 - **Single Source of Truth:** Never duplicate ViewModel state locally in Composable state.

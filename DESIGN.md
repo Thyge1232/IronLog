@@ -1,4 +1,4 @@
-﻿---
+---
 name: IronLog
 description: High-precision strength training tracker with industrial ergonomics
 colors:
@@ -122,12 +122,27 @@ IronLog anvender flad, tonal lagdeling frem for tunge diffuse skygger.
 - **NumericKeypad:** Integreret bund-tastatur med store talfelter, auto-advance, direkte RPE-trin og decimalbeskyttelse.
 - **UnifiedSetRow:** 44dp vertikalt centreret række med præcis opdeling af SET, KG, REPS, RPE og checkbox.
 - **IndustrialSectionCard:** Rektangulært kort med semantisk heading-titel, `DividerHairline` og intern 16dp polstring.
-- **MetaBadges:** Kompakte statusmærkater (f.eks. "PR", "WARMUP", "DROP", "BODYWEIGHT").
+
+## Impeccable Ergonomics & Interaction Discipline
+
+### 1. Karakter & Markante Status-Badges (Make It Bolder)
+- Undgå sterile "corporate gray" templates. Brug rå, kompromisløse status-badges (`PR`, `OVERLOADED`, `FATIGUE DROP`, `WARMUP`) med `signalPalette` farver, `RoundedCornerShape(4.dp)` og fed uppercase `labelSmall` typografi.
+
+### 2. Taktil Haptisk Respons (Haptic Feedback)
+- Hver eneste afsluttede handling (sæt-afkrydsning, stepper-klik, keypad-tast, bottom sheet valg) SKAL afgive en præcis haptisk puls (`TouchRole.TICK`). Brugeren skal kunne mærke, at appen registrerede handlingen uden at behøve at stirre på skærmen.
+
+### 3. Zero Layout-Jank Invarianter
+- Containere og rækker med dynamisk indhold skal have eksplicitte minimumshøjder (`defaultMinSize(minHeight = 44.dp)` el. lign.) og `DataFontFamily` med `tnum`, så kort, tabeller og grafer aldrig hopper eller vibrerer under opdatering.
+
+### 4. Anti-Nesting (Ingen Cards-Inside-Cards)
+- Maksimalt ét ydre kort-lag (`IndustrialSectionCard` / `AnalyticsCard`). Indvendig opdeling udføres med kontrolleret sektionsluft (8–16dp) og 1dp `DividerHairline` — aldrig med indlejrede under-kort.
 
 ## Do's and Don'ts
 - **DO:** Brug altid `DataFontFamily` med `tnum` til tal og måleenheder.
+- **DO:** Brug `haptic.perform(TouchRole.TICK)` ved alle interaktive bekræftelser.
 - **DO:** Brug `DividerHairline` med 1dp tykkelse mellem rækker.
 - **DO:** Brug non-breaking space `\u00A0` mellem tal og enheder (`100\u00A0kg`).
-- **DON'T:** Brug aldrig rå hex-farvelitraler (`Color(0xFF...)`) udenfor `ui/theme/Theme.kt` (håndhæves af `designRules`).
+- **DON'T:** Byg aldrig kort inde i kort (Cards-inside-Cards syndrom).
+- **DON'T:** Brug aldrig rå hex-farveliteraler (`Color(0xFF...)`) udenfor `ui/theme/Theme.kt` (håndhæves af `designRules`).
 - **DON'T:** Brug aldrig flydende font-størrelser eller afvigende skrifttyper udenfor `K13`-standarden.
 - **DON'T:** Smid aldrig brugerens igangværende indtastning væk ved Android Back-bevægelse.
