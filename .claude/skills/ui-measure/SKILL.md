@@ -1,6 +1,6 @@
 ---
 name: ui-measure
-description: Measure a UI claim instead of estimating it — WCAG contrast on real token values with alpha compositing, and pixel measurement of alignment, text size, spacing and fill extent on a device screenshot. Use whenever a review, handoff or audit asserts something about contrast, padding, size or alignment, and before accepting or rejecting such a claim from an external plan.
+description: Quantitatively measure UI claims (WCAG contrast ratios with alpha compositing, pixel bounding boxes, text sizes, and padding) using automated Python scripts. Use whenever a review, handoff, or plan makes a claim about contrast, size, spacing, or alignment.
 ---
 
 # Measuring a UI claim

@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.BorderStroke
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
@@ -246,24 +248,14 @@ fun TemplatePickerBottomSheet(
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
         ) {
-            // N2 header-X + N3-tpl destination subtitle.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            IronLogSheetHeader(onClose = onDismiss) {
                 Text(
-                    text = "Import Template",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    text = "IMPORT TEMPLATE",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
             if (targetDate != null) {
                 Text(
@@ -278,15 +270,7 @@ fun TemplatePickerBottomSheet(
             LazyColumn(modifier = Modifier.padding(bottom = 32.dp)) {
                 programsWithDays.forEach { (program, days) ->
                     if (days.isEmpty()) return@forEach
-                    // Keyed on the id, not the name. `ProgramTemplate.name` is a bare column with no
-                    // unique index and nothing in the builder validating it, so two programmes may
-                    // share one — and two sticky headers with the same key crash the list with
-                    // `Key "…" was already used`. The prefix keeps it from ever colliding with a
-                    // day's id if the rows below are given keys later; both are Longs from
-                    // different tables.
                     stickyHeader(key = "program-${program.id}") {
-                        // Opaque, or the rows scroll through the pinned kicker. The sheet's own
-                        // colour, so it looks unchanged while standing still.
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.fillMaxWidth()
@@ -294,10 +278,8 @@ fun TemplatePickerBottomSheet(
                             Text(
                                 text = program.name.uppercase(Locale.ENGLISH),
                                 style = MaterialTheme.typography.labelSmall,
-                                // P15 residue (fifth): a section kicker on primary rather than TextBlue.
                                 color = TextBlue,
                                 fontWeight = FontWeight.Bold,
-                                // P34: a user-named programme used as a section header, uncapped.
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
@@ -307,10 +289,13 @@ fun TemplatePickerBottomSheet(
                     items(days) { day ->
                         Surface(
                             onClick = { onSelect(day); onDismiss() },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = SetRowHeight).padding(vertical = 2.dp),
-
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .padding(vertical = 3.dp),
                             shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -320,8 +305,9 @@ fun TemplatePickerBottomSheet(
                             ) {
                                 Text(
                                     text = day.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Icon(

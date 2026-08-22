@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -681,7 +682,7 @@ private fun StrengthCard(
     // silently-dropped days from the data into the axis.
     val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
     if (!uiState.hasOneRMData) {
-        EmptyChartPlaceholder("No strength data in period", modifier)
+        EmptyChartPlaceholder("Log working sets to start strength curve", modifier)
         return
     }
 
@@ -961,7 +962,7 @@ internal fun RelativeStrengthCard(
     // `hasData` already means "both layers have a series" — the same flag the ViewModel gates its
     // Vico transaction on, so the host is never composed against a producer that was skipped.
     if (!trend.hasData) {
-        EmptyChartPlaceholder("No bodyweight logged in period", modifier)
+        EmptyChartPlaceholder("Log bodyweight to track relative strength", modifier)
         return
     }
 
@@ -1114,9 +1115,9 @@ internal fun RelativeStrengthCard(
                 val isMeasured = trend.latestRatioMeasured
                 Text(
                     text = if (isMeasured) {
-                        String.format(Locale.US, "%.2f× bodyweight · %.1f kg", ratio, bodyweight)
+                        String.format(Locale.US, "%.2f× BW · %.1f kg", ratio, bodyweight)
                     } else {
-                        String.format(Locale.US, "~%.2f× bodyweight · %.1f kg (est.)", ratio, bodyweight)
+                        String.format(Locale.US, "~%.2f× BW · %.1f kg", ratio, bodyweight)
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFeatureSettings = "tnum"
@@ -1386,7 +1387,7 @@ private fun ReadinessCard(
     val channels = uiState.readinessChannels
     if (!channels.hasAny) {
         EmptyChartPlaceholder(
-            "No readiness logged in period",
+            "Log sleep and stress to track readiness",
             modifier
         )
         return
@@ -1504,9 +1505,7 @@ private fun ReadinessCard(
     AnalyticsCard(modifier = modifier, title = "Reported Readiness") {
         Column {
             Text(
-                // A7: "Higher = worse" was false for one of the three channels. Session RPE is
-                // target-seeking — 8 is the plan, not the worst point on the chart.
-                text = "Sleep + stress 1–5 doubled, lower = better · RPE target 8",
+                text = "Readiness trend · RPE 8 target",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -1568,7 +1567,7 @@ private fun VolumeCard(
     }
 
     if (!uiState.hasVolumeData) {
-        EmptyChartPlaceholder("No volume logged in period", modifier)
+        EmptyChartPlaceholder("Log completed sets to track weekly volume", modifier)
         return
     }
 
@@ -1726,12 +1725,6 @@ private fun VolumeCard(
                             String.format(Locale.US, "Weekly tonnage, latest %.1f tonnes", it / 1000f)
                         } ?: "Weekly tonnage chart"
                     }
-            )
-            Text(
-                text = "Bars = completed weeks only · current week appears after it closes",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
             )
         }
     }
@@ -2116,7 +2109,7 @@ private fun KeyLiftsSection(
 
         if (keyLiftPrs.isEmpty()) {
             Text(
-                text = "No key lifts selected",
+                text = "No key lifts selected · Tap edit to add",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp)
@@ -2126,9 +2119,10 @@ private fun KeyLiftsSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 44.dp)
                         .clip(IronLogCompactShape)
                         .clickable { onSelectLift(pr.exerciseId) }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -2152,13 +2146,15 @@ private fun KeyLiftsSection(
                         )
                         if (pr.rpe != null) {
                             Text(
-                                text = " @${formatRpe(pr.rpe)}",
+                                text = "@${formatRpe(pr.rpe)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp)
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = " · ${pr.date.format(KEY_LIFT_DATE_FORMAT)}",
+                            text = pr.date.format(KEY_LIFT_DATE_FORMAT),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2190,7 +2186,7 @@ private fun KeyLiftsSection(
 @Composable
 private fun TrainedRow(frequency: TrainingFrequency?) {
     if (frequency == null || !frequency.hasData) {
-        OverallRow("Trained", "—", listOf("No sessions in period"))
+        OverallRow("Trained", "—", listOf("No sessions in this period"))
         return
     }
     if (frequency.tooShortToRate) {
@@ -2245,7 +2241,7 @@ private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
             label = "RPE on target",
             value = "—",
             details = listOf(
-                if (current == null) "No sets logged in period"
+                if (current == null) "No sets logged in this period"
                 else "No RPE logged on this period's ${count(current.total, "sets")}"
             )
         )
@@ -2300,8 +2296,7 @@ private fun DurationRow(duration: SessionDuration?) {
         label = "Duration",
         value = "${duration.averageMinutes}${BlockOutcome.NBSP}min",
         details = listOf(
-            "average of ${count(duration.timedSessions, "timed")} " +
-                plural(duration.timedSessions, "session")
+            "${count(duration.timedSessions, "timed")} ${plural(duration.timedSessions, "session")}"
         )
     )
 }
@@ -2471,7 +2466,7 @@ private fun CoachCornerCard(
                     value = fatigueText,
                     // Was "vs trend" — left behind when the gap moved from an EMA deviation to
                     // an acute-vs-chronic comparison.
-                    sublabel = "latest · vs baseline",
+                    sublabel = "vs baseline",
                     // Warning at both thresholds, not danger: the readiness strip calls the same
                     // HIGH_GAP_PERCENT crossing "monitor recovery", and two tiles describing one
                     // number must not disagree about how alarmed to be.
@@ -2689,7 +2684,7 @@ private fun AnalyticsExercisePickerSheet(
                     "SELECT EXERCISE",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -3146,7 +3141,7 @@ private fun RecentPrsCard(
     AnalyticsCard(modifier = modifier, title = "Recent PRs") {
         if (prs.isEmpty()) {
             Text(
-                text = "No records in period",
+                text = "No PRs recorded in period",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp)
@@ -3203,13 +3198,12 @@ private fun RecentPrsCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    // The lift itself, not the estimate it was scored on. "112.5 x 5" is what
-                    // the lifter did; the e1RM behind it is the machinery that decided it was a
-                    // record, and putting that number here would invite arguing with it.
                     text = "${formatWeight(pr.weight)} x ${pr.reps}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     fontWeight = FontWeight.Bold,
-                    fontFamily = DataFontFamily,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -3364,9 +3358,11 @@ private fun SessionHistoryCard(
                         text = if (session.topReps > 0)
                             "${formatLiftedWeight(session.topWeight)} x ${session.topReps}"
                         else formatLiftedWeight(session.topWeight),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         fontWeight = FontWeight.SemiBold,
-                        fontFamily = DataFontFamily,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
@@ -3374,7 +3370,10 @@ private fun SessionHistoryCard(
                         // An unrated set shows nothing rather than a zero. The strength chart
                         // plots it on a different e1RM scale for the same reason.
                         text = session.topRpe?.let { "@${formatOneDecimal(it)}" } ?: "",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -3388,7 +3387,10 @@ private fun SessionHistoryCard(
                         // One decimal: this is an ESTIMATE, and the extra digits formatWeight
                         // used to emit here were the float's binary expansion, not precision.
                         text = "e1RM ${formatOneDecimal(session.raw1RM)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )

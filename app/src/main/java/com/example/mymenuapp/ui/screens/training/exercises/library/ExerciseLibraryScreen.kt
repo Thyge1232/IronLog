@@ -500,7 +500,7 @@ fun ExerciseLibraryScreen(
                         text = "SELECT MUSCLE GROUP",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
@@ -664,7 +664,7 @@ private fun BrandPickerBottomSheet(
                     text = group.name.uppercase(Locale.ENGLISH),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {

@@ -1971,13 +1971,14 @@ private fun ProgressionStrategySheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Progression Strategy",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                        "PROGRESSION STRATEGY",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         exerciseName,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -2169,9 +2170,10 @@ fun ProgramPeriodizationSheet(
                 .padding(top = 16.dp, bottom = 24.dp)
         ) {
             Text(
-                "Edit Training Block",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                "EDIT TRAINING BLOCK",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onSurface
             )
             // Reads the edited selection, not `current`. It used to print
             // current.weekInBlock/current.blockType while the stepper and the preview below ran
@@ -2701,9 +2703,10 @@ private fun PlannedVolumeSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Planned Volume",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    "PLANNED VOLUME",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {

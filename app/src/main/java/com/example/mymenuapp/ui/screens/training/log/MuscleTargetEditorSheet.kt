@@ -61,6 +61,7 @@ import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.RepeatablePressBox
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -91,59 +92,51 @@ fun MuscleTargetEditorSheet(
             }
         }
     }
-    val isDirty = MuscleGroup.entries.any { muscle ->
-        targetsState[muscle] != (currentBaselines[muscle] ?: getDefaultTarget(muscle))
+
+    val isDirty = remember(targetsState.toMap(), currentBaselines) {
+        targetsState != currentBaselines
     }
 
-    // LX22: a scrim tap or swipe-down with edited steppers used to discard everything
-    // silently. This is also the sheet rule 21 exists about ("Save All appeared to work
-    // and did not"); an editor with that history should not lose edits to a stray tap.
-    //
-    // The guard must live in confirmValueChange, NOT only in onDismissRequest. M3's sheet
-    // hides ITSELF on a scrim tap and calls onDismissRequest afterwards — a dialog shown
-    // from there appears over a sheet that is already gone, and "keep editing" has nothing
-    // left to keep (verified on the phone; the first version of this fix did exactly that).
-    // Returning false here vetoes the hide, so the sheet stays put while the dialog asks.
-    val isDirtyNow by rememberUpdatedState(isDirty)
+    val requestDismiss = {
+        if (isDirty) {
+            showDiscardDialog = true
+        } else {
+            onDismiss()
+        }
+    }
+
     val sheetState = rememberModalBottomSheetState(
-        // MS-01: opening half height left SAVE ALL off-screen, so the guard below fired on a
-        // swipe-down for edits the user had no visible way to keep.
         skipPartiallyExpanded = true,
-        confirmValueChange = { value ->
-            if (value == SheetValue.Hidden && isDirtyNow) {
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && isDirty) {
                 showDiscardDialog = true
                 false
-            } else true
+            } else {
+                true
+            }
         }
     )
-    val requestDismiss: () -> Unit = {
-        if (isDirty) showDiscardDialog = true else onDismiss()
-    }
 
     if (showDiscardDialog) {
         IronLogConfirmDialog(
-            title = "Discard changes?",
-            body = "Your edited targets are not saved yet.",
-            confirmLabel = "DISCARD",
-            onConfirm = { showDiscardDialog = false; onDismiss() },
-            onDismiss = { showDiscardDialog = false },
-            dismissLabel = "KEEP EDITING"
+            title = "Discard volume changes?",
+            body = "You have modified muscle targets. Discarding will revert to previous baselines.",
+            confirmLabel = "Discard",
+            onConfirm = {
+                showDiscardDialog = false
+                onDismiss()
+            },
+            onDismiss = { showDiscardDialog = false }
         )
     }
 
     if (showResetDialog) {
-        // LX21: this action writes currentBaselines back into the steppers — the user's
-        // SAVED values, not the app defaults — and its enabled = isDirty always said so.
-        // The old label "Reset to default" promised getDefaultTarget: with the user's own
-        // data that would be Quads 14 where their deliberate saved value is 10, so a true
-        // to-defaults reset would offer to destroy customisation they made on purpose
-        // (rule 20). The behaviour is right; the words now match it.
         IronLogConfirmDialog(
-            title = "Undo changes?",
-            body = "All targets return to their last saved values.",
-            confirmLabel = "UNDO",
-            // The haptic that was here now fires inside IronLogConfirmDialog, for every confirm.
+            title = "Reset to previous baselines?",
+            body = "This will restore your targets to the values they had when opening this sheet.",
+            confirmLabel = "Reset",
             onConfirm = {
+                targetsState.clear()
                 MuscleGroup.entries.forEach { muscle ->
                     targetsState[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
                 }
@@ -167,21 +160,18 @@ fun MuscleTargetEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Configure Volume", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    // The "→ number is what the bar tracks" wording stopped being true when the
-                    // muscle bar moved onto rotations: it now scales this weekly figure again,
-                    // onto however many days the rotation runs. Say both steps rather than
-                    // naming a number the bar no longer prints.
-                    // Kept short but not silent: the → is the one thing here that cannot be
-                    // worked out from the controls, because it folds in both the block
-                    // multiplier and the rotation length. The rest — what a stepper does, what
-                    // an eye icon does — the controls say themselves.
+                    Text(
+                        "WEEKLY SET TARGETS",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text("Weekly baseline. The → is this block's target across your rotation.",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (activeBlock != null) {
                         Text("Block: ${activeBlock.displayName}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)   // #15 bevaret
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 TextButton(onClick = { showResetDialog = true }, enabled = isDirty) { Text("Undo changes") }
@@ -314,6 +304,7 @@ fun MuscleTargetEditorSheet(
                                 Text(
                                     baseline.toString(),
                                     style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = DataFontFamily,
                                         fontFeatureSettings = "tnum"
                                     ),
                                     fontWeight = FontWeight.Bold,

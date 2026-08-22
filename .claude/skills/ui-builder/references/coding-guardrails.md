@@ -1,0 +1,20 @@
+# Kotlin, Compose & Material 3 Coding Guardrails for IronLog
+
+## 1. Design System & Tokens
+- **Font & Numerics:** Numeric data (Kg, Reps, RPE, 1RM, timers) MUST use `fontFamily = DataFontFamily` with `fontFeatureSettings = "tnum"`.
+- **Colors & Theme:** Never hardcode hex colors. Use `MaterialTheme.colorScheme` or `signalPalette()`.
+- **Sheet Headers:** Modal bottom sheets must use `IronLogSheetHeader(onClose = onDismiss)` with uppercase `onSurface` bold titles.
+- **Card Styling:** Use `IndustrialSectionCard` or `AnalyticsCard` with 1dp `outlineVariant` border and `MaterialTheme.shapes.medium`.
+
+## 2. Architecture & State Management
+- **Single Source of Truth:** Never duplicate ViewModel state locally in Composable state.
+- **Coroutines & Dispatchers:** Always inject dispatchers (`@Named("io_dispatcher")`, `@Named("default_dispatcher")`, `@Named("main_dispatcher")`). Never hardcode `Dispatchers.IO`.
+- **Localization:** Format all numbers and dates explicitly with `Locale.US` or `Locale.ENGLISH`.
+
+## 3. The 3 Required Gates
+After modifying production code, run all 3 gates:
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+./gradlew verifyDesign
+```

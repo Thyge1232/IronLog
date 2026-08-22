@@ -272,6 +272,8 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 | Opgaven er…                                    | Skill                     | Ufravigeligt                               |
 | ---------------------------------------------- | ------------------------- | ------------------------------------------ |
 | **Review af en skærm — UI, UX eller ordlyd**   | **`ux-review`**           | **Altid. Aldrig frihånds.**                |
+| Kritisk modspil, falsification & edge cases    | `adversarial-review`      | Kører ALTID på Pro-modellen                |
+| Oprette eller optimere en agent-skill          | `skill-creator`           | Følger progressive disclosure              |
 | Implementere en navngiven handoff              | `ui-builder`              | Én handoff, ikke alle du finder            |
 | QA på en implementeret runde                   | `ux-qa`                   | Kører EFTER builderen, skriver aldrig kode |
 | En påstand om kontrast, px, afstand, størrelse | `ui-measure`              | Mål frem for at skønne                     |

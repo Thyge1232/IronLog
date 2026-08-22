@@ -835,7 +835,7 @@ private fun AiExportExercisePickerSheet(
                     text = "EXERCISE FILTER",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 val selectedCount = uiState.config.strengthTrendExerciseIds.size
