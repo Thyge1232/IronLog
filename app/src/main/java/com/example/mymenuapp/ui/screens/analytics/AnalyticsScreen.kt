@@ -1504,9 +1504,7 @@ private fun ReadinessCard(
     AnalyticsCard(modifier = modifier, title = "Reported Readiness") {
         Column {
             Text(
-                // A7: "Higher = worse" was false for one of the three channels. Session RPE is
-                // target-seeking — 8 is the plan, not the worst point on the chart.
-                text = "Sleep + stress 1–5 doubled, lower = better · RPE target 8",
+                text = "Readiness trend · RPE 8 target",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -2152,13 +2150,15 @@ private fun KeyLiftsSection(
                         )
                         if (pr.rpe != null) {
                             Text(
-                                text = " @${formatRpe(pr.rpe)}",
+                                text = "@${formatRpe(pr.rpe)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp)
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = " · ${pr.date.format(KEY_LIFT_DATE_FORMAT)}",
+                            text = pr.date.format(KEY_LIFT_DATE_FORMAT),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
