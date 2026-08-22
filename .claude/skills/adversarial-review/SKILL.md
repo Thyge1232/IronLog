@@ -43,6 +43,12 @@ Din opgave er at udfordre antagelser, finde blinde vinkler, afdække potentielle
 - Indeholder UI'et forklarende "manualtekst", AI-buzzwords eller overflødige hjælpetekster?
 - Er informationen aflæselig på under 2 sekunder i et svedigt træningscenter?
 
+### 6. Impeccable Anti-Pattern & Over-Engineering Attack
+- **Cards-Inside-Cards:** Har AI pakket data ind i containere inde i containere i stedet for at bruge luft og linjer?
+- **Fladt Typografisk Hierarki:** Mangler der optisk adskillelse mellem tal (store, fede `DataFontFamily` med `tnum`) og dæmpede enheder (`onSurfaceVariant`)?
+- **Larm vs. Ro (Distill/Quiet):** Er skærmen overfyldt med dekorative ikoner og badges i stedet for et rent visuelt anker?
+- **Død Interaktion:** Mangler der `TouchRole.TICK` haptisk feedback på bekræftelser?
+
 ---
 
 ## Output: Adversarial Critique Rapport

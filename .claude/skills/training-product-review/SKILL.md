@@ -232,6 +232,7 @@ aldrig som egen overskrift.** Teori er forklaring, ikke pynt (`CLAUDE.md` regel 
   bedre, flere træningsdage = bedre).
 - **Cognitive load og informationsarkitektur** — er kompleksiteten relevant, og kommer
   informationen på det rigtige tidspunkt?
+- **Impeccable Distill & Signal-to-Noise Ratio** — hjælper systemet med at skære støj væk og isolere de primære beslutningskritiske signaler, eller oversvømmes løfteren af dekorative målinger uden reel handlingsværdi?
 
 ---
 
