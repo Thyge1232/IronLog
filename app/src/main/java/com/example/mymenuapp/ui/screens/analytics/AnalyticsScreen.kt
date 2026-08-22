@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1114,9 +1115,9 @@ internal fun RelativeStrengthCard(
                 val isMeasured = trend.latestRatioMeasured
                 Text(
                     text = if (isMeasured) {
-                        String.format(Locale.US, "%.2f× bodyweight · %.1f kg", ratio, bodyweight)
+                        String.format(Locale.US, "%.2f× BW · %.1f kg", ratio, bodyweight)
                     } else {
-                        String.format(Locale.US, "~%.2f× bodyweight · %.1f kg (est.)", ratio, bodyweight)
+                        String.format(Locale.US, "~%.2f× BW · %.1f kg", ratio, bodyweight)
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFeatureSettings = "tnum"
@@ -2118,9 +2119,10 @@ private fun KeyLiftsSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 44.dp)
                         .clip(IronLogCompactShape)
                         .clickable { onSelectLift(pr.exerciseId) }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -2464,7 +2466,7 @@ private fun CoachCornerCard(
                     value = fatigueText,
                     // Was "vs trend" — left behind when the gap moved from an EMA deviation to
                     // an acute-vs-chronic comparison.
-                    sublabel = "latest · vs baseline",
+                    sublabel = "vs baseline",
                     // Warning at both thresholds, not danger: the readiness strip calls the same
                     // HIGH_GAP_PERCENT crossing "monitor recovery", and two tiles describing one
                     // number must not disagree about how alarmed to be.
