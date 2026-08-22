@@ -2190,7 +2190,7 @@ private fun KeyLiftsSection(
 @Composable
 private fun TrainedRow(frequency: TrainingFrequency?) {
     if (frequency == null || !frequency.hasData) {
-        OverallRow("Trained", "—", listOf("No sessions in period"))
+        OverallRow("Trained", "—", listOf("No sessions in this period"))
         return
     }
     if (frequency.tooShortToRate) {
@@ -2245,7 +2245,7 @@ private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
             label = "RPE on target",
             value = "—",
             details = listOf(
-                if (current == null) "No sets logged in period"
+                if (current == null) "No sets logged in this period"
                 else "No RPE logged on this period's ${count(current.total, "sets")}"
             )
         )

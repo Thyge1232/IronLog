@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
@@ -64,11 +65,6 @@ fun CopyHistoryBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        // LX20: the one sheet on the log screen that never set this, so it rendered on M3's
-        // own baseline — measured #F7F2FA on the phone, a lavender tint beside four white
-        // sheets. Same root cause as the dialog finding in ui-audit-2.md (no
-        // surfaceContainer* tokens in the schemes); the theme-wide fix is its own change,
-        // this line just puts the sheet in the app's palette.
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -77,25 +73,14 @@ fun CopyHistoryBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .navigationBarsPadding()
         ) {
-            // N2: explicit, tappable close affordance. The scrim and the grab handle still
-            // dismiss the sheet; this is the third way out, for a hand already on the screen.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            IronLogSheetHeader(onClose = onDismiss) {
                 Text(
-                    text = "Copy from History",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    text = "COPY WORKOUT",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
             // S3: "Copy from" stood here and restated the title it sat under. The sibling sheet's
             // subtitle names the destination date, which is worth a line; this one named nothing.

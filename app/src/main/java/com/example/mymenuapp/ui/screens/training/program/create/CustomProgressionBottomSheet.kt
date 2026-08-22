@@ -189,13 +189,14 @@ fun CustomProgressionBottomSheet(
             // are rewriting matters most.
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 16.dp)) {
                 Text(
-                    "Custom Progression",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    "PROGRESSION MODEL",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     slot.exerciseName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
