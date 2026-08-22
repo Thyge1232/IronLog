@@ -681,7 +681,7 @@ private fun StrengthCard(
     // silently-dropped days from the data into the axis.
     val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
     if (!uiState.hasOneRMData) {
-        EmptyChartPlaceholder("No strength data in period", modifier)
+        EmptyChartPlaceholder("Log working sets to start strength curve", modifier)
         return
     }
 
@@ -961,7 +961,7 @@ internal fun RelativeStrengthCard(
     // `hasData` already means "both layers have a series" — the same flag the ViewModel gates its
     // Vico transaction on, so the host is never composed against a producer that was skipped.
     if (!trend.hasData) {
-        EmptyChartPlaceholder("No bodyweight logged in period", modifier)
+        EmptyChartPlaceholder("Log bodyweight to track relative strength", modifier)
         return
     }
 
@@ -1386,7 +1386,7 @@ private fun ReadinessCard(
     val channels = uiState.readinessChannels
     if (!channels.hasAny) {
         EmptyChartPlaceholder(
-            "No readiness logged in period",
+            "Log sleep and stress to track readiness",
             modifier
         )
         return
@@ -1566,7 +1566,7 @@ private fun VolumeCard(
     }
 
     if (!uiState.hasVolumeData) {
-        EmptyChartPlaceholder("No volume logged in period", modifier)
+        EmptyChartPlaceholder("Log completed sets to track weekly volume", modifier)
         return
     }
 
@@ -1724,12 +1724,6 @@ private fun VolumeCard(
                             String.format(Locale.US, "Weekly tonnage, latest %.1f tonnes", it / 1000f)
                         } ?: "Weekly tonnage chart"
                     }
-            )
-            Text(
-                text = "Bars = completed weeks only · current week appears after it closes",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
             )
         }
     }
@@ -2114,7 +2108,7 @@ private fun KeyLiftsSection(
 
         if (keyLiftPrs.isEmpty()) {
             Text(
-                text = "No key lifts selected",
+                text = "No key lifts selected · Tap edit to add",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp)
@@ -2300,8 +2294,7 @@ private fun DurationRow(duration: SessionDuration?) {
         label = "Duration",
         value = "${duration.averageMinutes}${BlockOutcome.NBSP}min",
         details = listOf(
-            "average of ${count(duration.timedSessions, "timed")} " +
-                plural(duration.timedSessions, "session")
+            "${count(duration.timedSessions, "timed")} ${plural(duration.timedSessions, "session")}"
         )
     )
 }
@@ -3146,7 +3139,7 @@ private fun RecentPrsCard(
     AnalyticsCard(modifier = modifier, title = "Recent PRs") {
         if (prs.isEmpty()) {
             Text(
-                text = "No records in period",
+                text = "No PRs recorded in period",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp)

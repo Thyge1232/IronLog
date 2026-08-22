@@ -119,7 +119,7 @@ class OverallCardTest {
     @Test
     fun `empty key lifts displays empty placeholder`() {
         render(keyLiftPrs = emptyList())
-        compose.onNodeWithText("No key lifts selected").assertExists()
+        compose.onNodeWithText("No key lifts selected", substring = true).assertExists()
     }
 
     @Test
