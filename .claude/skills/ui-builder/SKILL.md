@@ -28,12 +28,16 @@ Din opgave er at implementere specificerede UX/UI-ændringer ud fra autoritative
 
 ---
 
-## 2. Design Tokens & Arkitekturregler
+## 2. Design Tokens, Impeccable Discipliner & Arkitekturregler
 
 - **Tal og Målinger:** Alle tal for vægt (Kg), gentagelser (Reps), RPE, 1RM, volumen og timere SKAL formateres med `fontFamily = DataFontFamily` og `fontFeatureSettings = "tnum"`.
+- **Optisk Adskillelse:** Tallet bærer primær vægt (fed `DataFontFamily`), mens måleenheden (`kg`, `reps`, `min`, `@RPE`) dæmpes med `onSurfaceVariant` og halv størrelse for øjeblikkelig aflæsning (<2s).
+- **Taktil Respons:** Alle bekræftede brugerhandlinger (sæt-afkrydsning, stepper-klik, keypad-tast, bottom sheet valg) SKAL kalde `haptic.perform(TouchRole.TICK)`.
+- **Zero Layout-Jank & Touch Targets:** Sæt altid `defaultMinSize(minHeight = 44.dp)` på interaktive rækker/fliser (48dp target).
+- **UI Hardening:** Beskyt altid tekstfelter med `maxLines = 1` og `overflow = TextOverflow.Ellipsis` for at forhindre linjeklip ved 4-cifrede tal eller lange øvelsesnavne.
+- **Anti-Nesting (Maks ét kort-lag):** Byg aldrig kort inde i kort. Brug 8–16dp sektionsluft og 1dp `DividerHairline`.
 - **Farver & Tema:** Ingen hårdkodede hex-farver. Brug `MaterialTheme.colorScheme` eller `signalPalette()`.
 - **Bundskuffer:** ModalBottomSheets skal bruge `IronLogSheetHeader(onClose = onDismiss)` med fed uppercase `primary` titel.
-- **Kort:** Brug `IndustrialSectionCard` eller `AnalyticsCard` med 1dp `outlineVariant` border og `MaterialTheme.shapes.medium`.
 - **Dispatchers:** Injicér altid dispatchers (`@Named("io_dispatcher")` osv.). Ingen hårdkodet `Dispatchers.IO`.
 - **Sprog & Locale:** Alle formaterede tal og datoer skal have eksplicit `Locale.US` eller `Locale.ENGLISH`.
 
@@ -47,14 +51,15 @@ Din opgave er at implementere specificerede UX/UI-ændringer ud fra autoritative
 
 ### Trin 2: Implementér inden for Scope
 - Udfør rettelserne med præcise, minimale kodeændringer.
-- Genbrug eksisterende formateringsfunktioner og tokens (`DESIGN.md`).
+- Genbrug eksisterende standardkomponenter (`IndustrialSectionCard`, `KpiTile`, `IronLogSheetHeader`, `MetaBadge`).
 - Hvis en detalje er tvetydig:
   - **Tekniske valg:** Vælg den mest konservative, M3-konforme løsning og log den.
   - **Valg der ændrer hvad appen fortæller brugeren:** Stop og spørg ejeren (eller markér `[BLOCKED]`).
 
-### Trin 3: Verificér alle 3 Porte
-Efter enhver kodeændring SKAL du køre alle tre porte:
+### Trin 3: Verificér Porte & Anti-Pattern Tjek
+Efter enhver kodeændring SKAL du køre:
 ```bash
+python tools/detect_antipatterns.py   # Skal være 100% ren for anti-patterns
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ./gradlew verifyDesign
