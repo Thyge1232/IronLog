@@ -192,7 +192,7 @@ fun CustomProgressionBottomSheet(
                     "PROGRESSION MODEL",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     slot.exerciseName,

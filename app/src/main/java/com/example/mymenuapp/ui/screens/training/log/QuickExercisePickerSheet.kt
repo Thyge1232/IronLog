@@ -146,7 +146,7 @@ fun QuickExercisePickerSheet(
                         text = if (isSwapMode) "SWAP EXERCISE" else "ADD EXERCISES",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
                 }

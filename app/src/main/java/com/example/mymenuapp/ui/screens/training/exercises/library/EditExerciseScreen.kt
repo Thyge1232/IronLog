@@ -531,7 +531,7 @@ fun EditExerciseScreen(
                             text = "BRAND",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = { sheetExpanded = false }, modifier = Modifier.size(48.dp)) {

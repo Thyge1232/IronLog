@@ -164,7 +164,7 @@ fun MuscleTargetEditorSheet(
                         "WEEKLY SET TARGETS",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text("Weekly baseline. The → is this block's target across your rotation.",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

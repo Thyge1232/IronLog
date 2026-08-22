@@ -1974,7 +1974,7 @@ private fun ProgressionStrategySheet(
                         "PROGRESSION STRATEGY",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         exerciseName,
@@ -2173,7 +2173,7 @@ fun ProgramPeriodizationSheet(
                 "EDIT TRAINING BLOCK",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurface
             )
             // Reads the edited selection, not `current`. It used to print
             // current.weekInBlock/current.blockType while the stepper and the preview below ran
@@ -2706,7 +2706,7 @@ private fun PlannedVolumeSheet(
                     "PLANNED VOLUME",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
