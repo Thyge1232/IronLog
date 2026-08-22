@@ -35,8 +35,12 @@ Din opgave er at være det uafhængige kontrolled mellem UX-auditoren og impleme
 
 ## 3. De 8 Kontrolområder
 
-### 1. Regressioner i Bestående Funktionalitet
+### 1. Regressioner, Impeccable Design & Typografi
 - Monospace-datasprog for KG / REPS / RPE intakt (`DataFontFamily` med `tnum`).
+- Optisk adskillelse intakt (enheder dæmpet med `onSurfaceVariant`, tal fremhævet).
+- Haptisk feedback til stede på bekræftede brugerhandlinger (`TouchRole.TICK`).
+- Ingen "Cards-inside-Cards" syndrom; maksimalt ét overordnet kort-lag.
+- Touch targets overholder minimum 44–48dp (`defaultMinSize(minHeight = 44.dp)`).
 - Ingen nye farver uden for paletten; ingen hårdkodede hex-værdier.
 - Expand/collapse, ADD SET, REMOVE SETS, hviletimer fungerer som forventet.
 - Offline-logning og lokal SQLite-drift er aldrig blokeret.
@@ -51,9 +55,10 @@ Din opgave er at være det uafhængige kontrolled mellem UX-auditoren og impleme
 - Måltilstanden er reelt opfyldt (dp, kontrast, M3 komponenter, interaktioner).
 - Acceptkriterierne er verificeret mod kode og pixelmål.
 
-### 4. Build og Test Porte
-- Kør alle tre porte:
+### 4. Build, Test Porte & Anti-Pattern Scanning
+- Kør anti-pattern scanner og alle tre porte:
   ```bash
+  python tools/detect_antipatterns.py   # SKAL være ren for anti-patterns
   ./gradlew testDebugUnitTest
   ./gradlew assembleDebug
   ./gradlew verifyDesign
