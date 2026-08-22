@@ -3203,13 +3203,12 @@ private fun RecentPrsCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    // The lift itself, not the estimate it was scored on. "112.5 x 5" is what
-                    // the lifter did; the e1RM behind it is the machinery that decided it was a
-                    // record, and putting that number here would invite arguing with it.
                     text = "${formatWeight(pr.weight)} x ${pr.reps}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     fontWeight = FontWeight.Bold,
-                    fontFamily = DataFontFamily,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -3364,9 +3363,11 @@ private fun SessionHistoryCard(
                         text = if (session.topReps > 0)
                             "${formatLiftedWeight(session.topWeight)} x ${session.topReps}"
                         else formatLiftedWeight(session.topWeight),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         fontWeight = FontWeight.SemiBold,
-                        fontFamily = DataFontFamily,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
@@ -3374,7 +3375,10 @@ private fun SessionHistoryCard(
                         // An unrated set shows nothing rather than a zero. The strength chart
                         // plots it on a different e1RM scale for the same reason.
                         text = session.topRpe?.let { "@${formatOneDecimal(it)}" } ?: "",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -3388,7 +3392,10 @@ private fun SessionHistoryCard(
                         // One decimal: this is an ESTIMATE, and the extra digits formatWeight
                         // used to emit here were the float's binary expansion, not precision.
                         text = "e1RM ${formatOneDecimal(session.raw1RM)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = DataFontFamily),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )
