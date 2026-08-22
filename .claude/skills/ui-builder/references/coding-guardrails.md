@@ -8,6 +8,8 @@
 - **Haptic Feedback:** Use `haptic.perform(TouchRole.TICK)` on all user confirmations (set toggle, keypad press, stepper, bottom sheet action).
 - **Zero Layout-Jank:** Apply `defaultMinSize(minHeight = 44.dp)` on interactive rows and `tnum` on numbers to eliminate jitter.
 - **Anti-Nesting:** Never build cards-inside-cards. Use 8-16dp spacing and `DividerHairline`.
+- **UI Hardening:** Guard all text displays with `maxLines` and `overflow = TextOverflow.Ellipsis`. Ensure layouts scale cleanly up to `1.3f` font scaling without clipping data.
+- **Distill & Optical Clarity:** Style values with bold `DataFontFamily` and mute units (`kg`, `min`, `reps`) with `onSurfaceVariant`.
 
 ## 2. Architecture & State Management
 - **Single Source of Truth:** Never duplicate ViewModel state locally in Composable state.

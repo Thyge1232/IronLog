@@ -16,3 +16,6 @@
 2. **Visual Anchor:** Every viewport must have one clear focal point. Avoid repeating identical cards with equal visual weight.
 3. **Intentional Density:** Pack dense data where comparison is needed (set tables, volume rows), but allow 16–24dp breath between main cards.
 4. **Typeset Contrast:** Create crisp typographical contrast between bold tabular data values (24–36sp) and muted labels (11–12sp).
+5. **Harden (Robustness & Edge-Cases):** Verify that long exercise names, 4-digit weights (`1000 kg`), and system font scaling (`1.3f`) do not break or clip layouts. Always use `TextOverflow.Ellipsis` and `maxLines`.
+6. **Distill & Quiet (Signal-to-Noise Ratio):** Eliminate visual noise. If a screen has too many competing badges or icons, strip decorative markers and let bold typography and whitespace carry the hierarchy.
+7. **Shape (Pre-Code Architectural Alignment):** Define the visual anchor, container hierarchy, and empty/error states before writing production composables.
