@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -717,13 +718,8 @@ fun ProgramRow(
                         text = { Text("Rename") },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Edit,
+                                Icons.Default.TextFields,
                                 null,
-                                // onSurface, ALDRIG error: Rename hører ikke til
-                                // den destruktive gruppe. Samme dobbeltkodning
-                                // (ikon + tekst) og samme 18dp-glyph som det
-                                // Activate-punkt der er fjernet ovenfor, så
-                                // punktet kan skelnes fra Delete uden farvesyn.
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
                             )
