@@ -90,6 +90,7 @@ AGENTER         ét worktree hver, egen gren, eget index.
 
 - **Audit, review, critique og QA subagenter** kører ALTID på Pro-modellen (`Model: "pro"`).
 - **Builder, implementation og kodende subagenter** kører på standard/Flash-modellen (`Model: "inherit"`).
+- **Ingen intermediate status-beskeder ved subagent-start:** Når orkestratoren affyrer en subagent via `invoke_subagent`, skal der være **komplet radiotavshed (ingen "jeg er gået i gang / arbejder i baggrunden"-beskeder i chatten)**. Orkestratoren svarer FØRST brugeren, når subagenten er **100% færdig med hele sin opgave** og har afleveret sit færdige resultat.
 
 **Parallelitet er default, ikke en optimering.** Kan to skærme, to domænemoduler eller to
 QA-kontroller køre samtidigt, så affyres de samtidigt — hver i sit worktree. Det er hele grunden
