@@ -792,3 +792,29 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
 - **Resterende risiko:** BLD-10's egen enhedsverifikation noterer at kanten på 1dp landede på
   pixelgrænser ved density 440, og at samme kant på en anden density kan antialieres svagere.
   Den risiko står uændret — denne runde har ikke målt på nyt hardware.
+
+## [2026-08-22] - Implementation for `program-builder` (#UX-01)
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff.md`
+- **ID:** `UX-01`
+- **Status:** `IMPLEMENTED`
+- **Tilvalgt løsning:** Dialogteksten (`body`) for `IronLogConfirmDialog` ved Active Save ændret fra `"Saves edits to active schedule. Logged sets are unchanged."` til `"Logged sets remain unchanged."`
+- **Fravalgte alternativer:** Bibeholde indledningen `"Saves edits to active schedule"`. Fravalgt fordi brugeren allerede trykkede Save, så teksten udelukkende bør fokusere på betryggelse om at historiske sæt bevares.
+- **Begrundelse:** Fjerner redundant manualtekst og sikrer hurtig glanceability.
+- **Acceptkriterier adresseret:** Dialogtekst er præcis og gentager ikke handlingens navn.
+- **Ændrede filer:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- **Verifikation:** `./gradlew testDebugUnitTest` (pass), `./gradlew assembleDebug` (pass), `detect_antipatterns.py` (pass).
+- **Resterende risiko:** Ingen.
+
+## [2026-08-22] - Implementation for `program-builder` (#UX-02)
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff.md`
+- **ID:** `UX-02`
+- **Status:** `IMPLEMENTED`
+- **Tilvalgt løsning:** Dialogteksten (`body`) for `IronLogConfirmDialog` ved Delete Day ændret fra `"Permanently remove \"$deleteDayName\" and all its exercises?"` til `"Delete \"$deleteDayName\" and all exercises?"`
+- **Fravalgte alternativer:** Bibeholde `"Permanently remove"`. Fravalgt da "Permanently" er et unødvendigt forstærkende tillægsord.
+- **Begrundelse:** Gør dialogen krystalklar og læselig på under 1 sekund.
+- **Acceptkriterier adresseret:** Enkeltlinjet, skarp slettedialog.
+- **Ændrede filer:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- **Verifikation:** `./gradlew testDebugUnitTest` (pass), `./gradlew assembleDebug` (pass), `detect_antipatterns.py` (pass).
+- **Resterende risiko:** Ingen.
