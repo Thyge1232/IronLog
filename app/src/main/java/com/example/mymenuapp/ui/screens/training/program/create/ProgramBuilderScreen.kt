@@ -396,7 +396,7 @@ fun ProgramBuilderScreen(
         // label, because saving a programme destroys nothing — the body says so outright.
         IronLogConfirmDialog(
             title = "Save changes to active program?",
-            body = "Saves edits to active schedule. Logged sets are unchanged.",
+            body = "Logged sets remain unchanged.",
             confirmLabel = "SAVE",
             onConfirm = {
                 showActiveSaveConfirm = false
@@ -417,7 +417,7 @@ fun ProgramBuilderScreen(
             ?.name ?: "this day"
         IronLogConfirmDialog(
             title = "Delete Day?",
-            body = "Permanently remove \"$deleteDayName\" and all its exercises?",
+            body = "Delete \"$deleteDayName\" and all exercises?",
             confirmLabel = "DELETE",
             onConfirm = { viewModel.confirmDeleteDay() },
             onDismiss = { viewModel.cancelDeleteDay() }
