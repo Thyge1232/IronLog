@@ -236,7 +236,10 @@ fun CustomProgressionBottomSheet(
                                                 Text(
                                                     "%.1f".format(Locale.US, rpe),
                                                     fontWeight = if (strategy.targetRpe == rpe) FontWeight.Bold else FontWeight.Medium,
-                                                    fontFamily = DataFontFamily,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontFamily = DataFontFamily,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )
@@ -314,7 +317,10 @@ fun CustomProgressionBottomSheet(
                                         Text(
                                             "-${((1 - pct) * 100).roundToInt()}%",
                                             fontWeight = FontWeight.Bold,
-                                            fontFamily = DataFontFamily
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = DataFontFamily,
+                                                fontFeatureSettings = "tnum"
+                                            )
                                         )
                                     }
                                 )
@@ -443,6 +449,7 @@ private fun PreviewRow(
             volume,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = DataFontFamily,
+                fontFeatureSettings = "tnum",
                 fontWeight = FontWeight.Bold
             ),
             color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -458,6 +465,7 @@ private fun PreviewRow(
                 detail,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

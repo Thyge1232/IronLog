@@ -1749,8 +1749,10 @@ private fun BackoffSetsInfoDialog(
                     // No top weight set yet, so the engine has nothing to scale from.
                     Text(
                         "$count × $percent% of the top set",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = DataFontFamily
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        )
                     )
                 } else {
                     // The top set is listed first. This dialog is reached by tapping a Sets cell
@@ -1761,16 +1763,20 @@ private fun BackoffSetsInfoDialog(
                     if (topWeight != null && topWeight > 0.0) {
                         Text(
                             "Top set   ${formatWeight(topWeight)} kg × $topReps @ $topRpe",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = DataFontFamily,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     backoffs.forEach {
                         Text(
                             "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = DataFontFamily,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1912,6 +1918,7 @@ fun GridCell(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = DataFontFamily,
+                fontFeatureSettings = "tnum",
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     // P29: same recipe as the log screen's set cell — onSurface, not
@@ -2386,6 +2393,7 @@ private fun PreviewRow(
                 value,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
