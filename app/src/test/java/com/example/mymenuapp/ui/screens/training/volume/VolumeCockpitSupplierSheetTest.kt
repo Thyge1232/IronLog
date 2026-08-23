@@ -1,0 +1,142 @@
+package com.example.mymenuapp.ui.screens.training.volume
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
+import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.testutil.MainDispatcherRule
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Supplier-arkets kontrakt i det der kan køres under Robolectric: arket starter på
+ * leverandørens optalte sæt, og DONE lukker UDEN at skrive — skrivning sker kun på
+ * stepper-tryk, ikke på DONE.
+ *
+ * Stepper-trykkene (RepeatablePressBox) kan ikke drives her, og det er målt, ikke antaget:
+ * `performTouchInput`-split (down → frame → up) kører callback'en i `MuscleTargetEditorSheet`
+ * (contentDescription på Icon-childet → injektionen rammer ikonet, parent-boksen modtager),
+ * men ALDRIG i `IndustrialStepperCard` — der sidder description på selve boksen (P24:
+ * description hører på den klikbare, ikke på childet), og injektion mod boksen med
+ * pointerInput leverer intet trin (verificeret i roden, uden popup, med begge
+ * frame-sekvenser; `steps.value` forblev 0). Skrivevejen `updateSlotSets` er dermed
+ * `[UMÅLT]`-dækket i JVM-tests — strukturen er en bevidst TalkBack-beslutning og ændres
+ * ikke for testens skyld.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class VolumeCockpitSupplierSheetTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    private class FakeHost(private val flow: Flow<ProgramVolumeInputs>) : VolumeCockpitHost {
+        override val programInputs: Flow<ProgramVolumeInputs> = flow
+    }
+
+    private class RecordingEditorHost : VolumeCockpitEditorHost {
+        val setUpdates = mutableListOf<Triple<Long, Long, Int>>()
+        override fun setRestDaysPerRotation(days: Int) {}
+        override fun requestFocusDay(dayId: Long, slotId: Long) {}
+        override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
+            setUpdates.add(Triple(dayId, slotId, newSets))
+        }
+    }
+
+    private fun inputs() = ProgramVolumeInputs(
+        days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
+        slots = listOf(
+            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 16, 0),
+            SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 8, 0),
+            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 0)
+        ),
+        restDaysPerRotation = 3,
+        blockType = BlockType.ACCUMULATION,
+        weekInBlock = 3,
+        hiddenMuscles = emptySet()
+    )
+
+    private fun setContent(host: RecordingEditorHost) {
+        val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
+        every { targets.getAllTargetsFlow() } returns flowOf(
+            mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
+        )
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    VolumeCockpitScreen(
+                        onBack = {},
+                        host = FakeHost(MutableStateFlow(inputs())),
+                        editorHost = host,
+                        vm = vm
+                    )
+                }
+            }
+        }
+    }
+
+    private fun openSheet(muscle: String, exercise: String) {
+        compose.onNodeWithText(muscle).performClick()
+        compose.onNodeWithText(exercise).performClick()
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-vinduet
+        compose.onNodeWithText("Planned Sets").assertExists()
+    }
+
+    @Test
+    fun `the sheet opens on the supplier's counted sets`() {
+        setContent(RecordingEditorHost())
+
+        openSheet("Chest", "Bænkpres")
+        compose.onNodeWithText("16").assertExists()
+
+        compose.onNodeWithText("DONE").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Planned Sets").assertDoesNotExist()
+    }
+
+    @Test
+    fun `DONE closes the sheet without writing`() {
+        val host = RecordingEditorHost()
+        setContent(host)
+
+        openSheet("Quads", "Squat")
+        compose.onNodeWithText("8").assertExists()
+
+        compose.onNodeWithText("DONE").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Planned Sets").assertDoesNotExist()
+
+        // Skrivning sker kun på stepper-tryk, aldrig på DONE (jf. klassedokumentationen).
+        assertEquals(0, host.setUpdates.size)
+    }
+}

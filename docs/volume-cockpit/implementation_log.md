@@ -104,3 +104,18 @@ Analysens fund er efterprøvet mod koden og implementeret:
 - **Fixture-fejl fundet undervejs:** UNDER-pillen kunne aldrig findes, fordi fixturet (12 sæt mod bånd 12–20) gav OK — QUADS rettet til 8 sæt (−50 %, UNDER). K13-rydning: 6 rå `fontSize`-literaler i de fire omskrevne filer → tokens (heroen fik `IronLogHeroValue` i Theme.kt, 24sp/26sp; rendering-identisk).
 - **8 cockpit-goldens genoptaget bevidst:** de stammede fra 20:22–20:23, midt i omskrivningen der løb til 21:33 — forældede per konstruktion (mtimes), nuværende rendering pinnet af UI-state-testene + live-dumpet.
 - Nye status: `docs/baseline.md` (998-rækken) + `docs/START-HER.md` §0 (målt blok). **Samme aften, på ejerens anmodning:** handoffen og de fem `[AUTO-BESLUTTET]` i `owner_decisions.md` slettet — review-køen er lukket, beslutningerne står i koden.
+### Testrunde 2, 2026-08-23 aften: dækningshullerne lukket (1014 tests / 93 suites)
+
+- `CyclePlanTest` (8): BLOCK_ORDER afledt af nextBlock, 10 uger med fortløbende indekser,
+  blockSegments flisebelægger stripen uden huller, currentWeekIndex-grænserne (0, 9, null uden
+  for skemaet). Multiplikator-ordenen pinnes allerede i CycleStripProportionTest — ingen dublet.
+- `SettingsViewModelTest` (6): prefs × lastBackupAt-kombinationen og de fire delegerende setters
+  (coVerify) — den eneste @HiltViewModel der stod helt uden test.
+- `VolumeCockpitSupplierSheetTest` (2): arket åbner på leverandørens optalte sæt; DONE lukker
+  UDEN at skrive (skrivning sker kun på stepper-tryk).
+- **[UMÅLT]-dækket, målt:** stepper-trykkene (RepeatablePressBox) kan ikke drives via
+  performTouchInput under Robolectric, når contentDescription sidder på selve boksen
+  (IndustrialStepperCard). I MuscleTargetEditorSheet virker split-presset, fordi description
+  sidder på Icon-childet — injektionen rammer ikonet, parent-boksen modtager. P24-beslutningen
+  (description på den klikbare, ikke på childet) ændres ikke for testens skyld; skrivevejen
+  updateSlotSets afventer manuel enhedsverifikation.
