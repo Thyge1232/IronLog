@@ -52,6 +52,17 @@ internal fun ironLogChipColors(): SelectableChipColors =
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
+@Composable
+internal fun ironLogSecondaryChipColors(): SelectableChipColors =
+    FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
 
 
 /**
@@ -89,7 +100,8 @@ internal fun IronLogFilterChip(
     // A3: 38dp er nok til at vælge en periode, ikke til at slette.
     minHeight: Dp = ChipMinHeight,
     // A10: læsbar men ikke redigerbar, når Strength Trend er fravalgt.
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    colors: SelectableChipColors = ironLogChipColors()
 ) {
     val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected && showSelectedCheck) {
         {
@@ -121,7 +133,7 @@ internal fun IronLogFilterChip(
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
-        colors = ironLogChipColors(),
+        colors = colors,
         // The unselected chip's ONLY signifier. It had `outlineVariant`, which measures 1.12:1
         // against the light background and 1.19:1 against the dark surface — WCAG 1.4.11 asks
         // 3:1 of a boundary that carries meaning, and this one carries all of it: the label is

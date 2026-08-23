@@ -99,6 +99,8 @@ det galt to gange på én time i hver sin retning — en agents `git commit` tog
 og et `git push` publicerede en andens commits. Begge agenter fulgte reglerne korrekt. Reglerne var
 ikke nok, fordi problemet ikke var disciplin men delt tilstand.
 
+- **Ingen samtidige fulde Gradle-kørsler i parallelle subagenter:** På Windows kolliderer parallelle `./gradlew`-kørsler i samme workspace på `build/kspCaches` og Kotlins inkrementelle daemon-låse. Parallelle builder-subagenter fokuserer på kode, `python tools/detect_antipatterns.py` og evt. isolerede `--tests "..."` kørsel. Den fulde verifikation af de tre porte (`testDebugUnitTest`, `assembleDebug`, `verifyDesign`, `printTestCount`) køres centralt og sekventielt af orkestratoren efter subagenterne har afleveret.
+
 **Autonomi har én stopklods og kun én:** ingen implementation startes uden brugerens eksplicitte
 "Go". Efter "Go" flyder kæden uden at spørge om lov ved hvert trin.
 

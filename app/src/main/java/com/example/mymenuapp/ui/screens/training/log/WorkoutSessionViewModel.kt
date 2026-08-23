@@ -1189,8 +1189,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 input.setId,
                 currentSet.weight,
                 currentSet.reps,
-                if (input.currentValue.isEmpty()) null else input.currentValue.toFloatOrNull()
-                    ?: currentSet.rpe,
+                input.currentValue.toFloatOrNull() ?: currentSet.rpe,
                 date
             )
         }
@@ -1315,8 +1314,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
             AdjustType.RPE -> {
                 weight = currentSet.weight; reps = currentSet.reps; rpe =
-                    if (current.currentValue.isEmpty()) null else current.currentValue.toFloatOrNull()
-                        ?: currentSet.rpe
+                    current.currentValue.toFloatOrNull() ?: currentSet.rpe
             }
         }
         val metrics = SetMetricsCalculator.calculate(weight, reps, rpe)

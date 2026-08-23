@@ -87,6 +87,8 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.ironLogChipColors
+import com.example.mymenuapp.ui.components.ironLogSecondaryChipColors
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.MenuScrimOverlay
 import com.example.mymenuapp.ui.components.RowChevron
@@ -217,7 +219,6 @@ fun EditExerciseScreen(
             }
         }
     ) { innerPadding ->
-        var secondaryExpanded by remember { mutableStateOf(false) }
         var advancedExpanded by remember { mutableStateOf(false) }
 
         // Brand-menuen lukkes ved scroll så popuppen ikke hænger frit
@@ -229,7 +230,6 @@ fun EditExerciseScreen(
 
         LaunchedEffect(uiState.isLoading) {
             if (!uiState.isLoading) {
-                secondaryExpanded = uiState.secondaryMuscles.isNotEmpty()
                 advancedExpanded =
                     uiState.brand.isNotBlank() || uiState.preferredIncrementKg != 2.5f
             }
@@ -277,12 +277,29 @@ fun EditExerciseScreen(
                         }
                     }
 
-                    // 2. PRIMARY MUSCLE (Obligatorisk - #ID 1: 56dp touch target)
-                    item(key = "primary") {
+                    // 2. TARGET MUSCLES (Primær obligatorisk + op til 2 sekundære valgfrie)
+                    item(key = "muscles") {
                         val isError = uiState.showValidationErrors && uiState.primaryMuscle == null
                         IndustrialSectionCard(
-                            title = "Primary Muscle *",
+                            title = "Target Muscles *",
+                            trailing = {
+                                val totalSelected = (if (uiState.primaryMuscle != null) 1 else 0) + uiState.secondaryMuscles.size
+                                if (totalSelected > 0) {
+                                    Text(
+                                        text = "$totalSelected selected",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         ) {
+                            Text(
+                                text = "Tap to select your primary muscle. Tap up to 2 more for secondary.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 12.dp)
+                            )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -291,74 +308,65 @@ fun EditExerciseScreen(
                                 MuscleGroup.entries.forEach { muscle ->
                                     val label = muscle.name.replace("_", " ").lowercase()
                                         .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                                    val isSelected = uiState.primaryMuscle == muscle
+                                    val isPrimary = uiState.primaryMuscle == muscle
+                                    val isSecondary = uiState.secondaryMuscles.contains(muscle)
+                                    val isSelected = isPrimary || isSecondary
+
                                     IronLogFilterChip(
                                         selected = isSelected,
-                                        onClick = { viewModel.setPrimaryMuscle(muscle) },
-                                        label = { Text(label) }
+                                        onClick = { viewModel.toggleMuscle(muscle) },
+                                        colors = if (isSecondary) ironLogSecondaryChipColors() else ironLogChipColors(),
+                                        label = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(label)
+                                                if (isPrimary) {
+                                                    Surface(
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        shape = RoundedCornerShape(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "PRIMARY",
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                // design-rules:allow K13-fontsize — badge size pre-existing, P2 dropped by owner
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.Black
+                                                            ),
+                                                            color = MaterialTheme.colorScheme.onPrimary,
+                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                } else if (isSecondary) {
+                                                    Surface(
+                                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                                        shape = RoundedCornerShape(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "SEC",
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                // design-rules:allow K13-fontsize — badge size pre-existing, P2 dropped by owner
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            ),
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                             }
                             if (isError) {
                                 Text(
-                                    "Select a primary muscle",
+                                    "Select at least one primary muscle",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(top = 8.dp, start = 4.dp)
                                 )
-                            }
-                        }
-                    }
-
-                    // 3. SECONDARY MUSCLES (#ID 5: Rent M3-design uden firkantet [ ] omrids ved uvalgt)
-                    item(key = "secondary") {
-                        IndustrialSectionCard(
-                            title = "Secondary Muscles (optional)",
-                            onHeaderClick = { secondaryExpanded = !secondaryExpanded },
-                            trailing = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (uiState.secondaryMuscles.isNotEmpty()) {
-                                        Text(
-                                            text = uiState.secondaryMuscles.size.toString(),
-                                            style = MaterialTheme.typography.titleMedium,
-
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(end = 4.dp)
-                                        )
-                                    }
-                                    RowChevron(expanded = secondaryExpanded)
-
-                                }
-                            }
-                        ) {
-                            AnimatedVisibility(visible = secondaryExpanded) {
-                                Column(modifier = Modifier.padding(top = 8.dp)) {
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        MuscleGroup.entries.filter { it != uiState.primaryMuscle }
-                                            .forEach { muscle ->
-                                                val isSelected =
-                                                    uiState.secondaryMuscles.contains(muscle)
-                                                val label =
-                                                    muscle.name.replace("_", " ").lowercase()
-                                                        .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                                                IronLogFilterChip(
-                                                    selected = isSelected,
-                                                    onClick = {
-                                                        viewModel.toggleSecondaryMuscle(
-                                                            muscle
-                                                        )
-                                                    },
-                                                    multiSelect = true,
-                                                    label = { Text(label) }
-                                                )
-                                            }
-                                    }
-                                }
                             }
                         }
                     }
@@ -514,7 +522,7 @@ fun EditExerciseScreen(
             ModalBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
                 containerColor = MaterialTheme.colorScheme.surface,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             ) {
                 Column(
                     modifier = Modifier

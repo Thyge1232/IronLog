@@ -223,4 +223,65 @@ class EditExerciseViewModelTest {
         assertFalse(captured.captured.isCustom) // was a built-in exercise, must stay one
         assertEquals(5L, captured.captured.id)
     }
+
+    @Test
+    fun `toggleMuscle sets primary on first tap and secondaries on subsequent taps`() {
+        viewModel.loadExercise(-1L)
+
+        // 1st tap: sets primary
+        viewModel.toggleMuscle(MuscleGroup.CHEST)
+        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
+        assertTrue(viewModel.uiState.value.secondaryMuscles.isEmpty())
+
+        // 2nd tap: adds secondary
+        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
+        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS), viewModel.uiState.value.secondaryMuscles)
+
+        // 3rd tap: adds 2nd secondary
+        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
+        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
+
+        // 4th tap: replaces the last secondary (keeps at max 2 secondaries)
+        viewModel.toggleMuscle(MuscleGroup.BICEPS)
+        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.BICEPS), viewModel.uiState.value.secondaryMuscles)
+    }
+
+    @Test
+    fun `toggleMuscle on primary muscle promotes first secondary to primary`() {
+        viewModel.loadExercise(-1L)
+        viewModel.toggleMuscle(MuscleGroup.CHEST)
+        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
+        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
+
+        // Tapping primary (CHEST) removes it and promotes TRICEPS to primary
+        viewModel.toggleMuscle(MuscleGroup.CHEST)
+        assertEquals(MuscleGroup.TRICEPS, viewModel.uiState.value.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
+
+        // Tapping new primary (TRICEPS) promotes SHOULDERS to primary
+        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
+        assertEquals(MuscleGroup.SHOULDERS, viewModel.uiState.value.primaryMuscle)
+        assertTrue(viewModel.uiState.value.secondaryMuscles.isEmpty())
+
+        // Tapping sole primary (SHOULDERS) clears primary to null
+        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
+        assertNull(viewModel.uiState.value.primaryMuscle)
+        assertTrue(viewModel.uiState.value.secondaryMuscles.isEmpty())
+    }
+
+    @Test
+    fun `toggleMuscle on secondary muscle removes it from secondaries`() {
+        viewModel.loadExercise(-1L)
+        viewModel.toggleMuscle(MuscleGroup.CHEST)
+        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
+        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
+
+        // Tapping secondary (TRICEPS) removes it while keeping primary intact
+        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
+        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
+    }
 }

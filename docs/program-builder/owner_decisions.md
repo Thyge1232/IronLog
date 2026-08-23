@@ -15,6 +15,11 @@ gentages ikke her, så de to ikke kan komme til at sige noget forskelligt.
 | 2026-08-13 | BLD-10: dagmenuen får en 1dp `SlateGray`-kant i MØRKT tema alene (4,02:1 mod grunden, 3,41:1 mod sin egen flade). Fravalgt: en lysere menuflade — den kan ikke nå 3:1 inden for paletten, der skal ~#5E5E5E til mod #2E2E2E som toppen af rampen, altså samme nye-token-pris som BLD-09 blev fravalgt for. Også fravalgt: `outline`-tokenet, som kun måler 1,89:1. Lyst tema får ingen kant, det er allerede 3,60:1 | `implementation_log.md` #BLD-10 |
 | 2026-08-21 | BLD-10 forelagt ejeren igen og besvaret "1dp outline-kant". **Beslutningen var allerede truffet 2026-08-13 og implementeret samme dag** — samme retning, og den udførte version er strengere: `SlateGray` (4,02:1) frem for `outline` (1,89:1), som ikke lukker 3:1. Ingen kode ændret. Fravalgt igen: `ControlBorder` (7,66:1, ville også bestå) fordi den valgte token er enhedsverificeret, og kant i lyst tema fordi lys allerede er 3,60:1 | `implementation_log.md` [2026-08-21 kontrolrunde] |
 | 2026-08-21 | Ejeren valgte "ret begge forbrugere" af `IronLogSettingRow`. **Manglen findes ikke i program builderen** — målt i dumpet: fire af fem rækker er klikbare i 904 px med labelen inde i den klikbare node, og den femte er en stepper med to navngivne knapper. Program builderen fik mønsteret i `082a2eb` 2026-08-12, dagen FØR settings-handoffens §6 påstod det modsatte. Ingen kode ændret. Fravalgt: at skrive AC5's manglende "hvorfor ikke klikbar"-kommentar på Rotation length-rækken — intet ID, og en anden agent redigerer filen | `implementation_log.md` [2026-08-21 kontrolrunde] |
+| 2026-08-22 | Custom Numpad Echo Strip: `echoLabel` (KG/REPS/RPE/SETS), `echoValue` og `echoContext` ("$exerciseName · $dayName") aktiveret | Denne fil |
+| 2026-08-22 | Numpad Reserve: `bottomPadding` reserverer præcist `NumpadHeight + NumpadEchoHeight + 16.dp` | Denne fil |
+| 2026-08-22 | NEXT-tast navigation: SETS ➔ WEIGHT ➔ REPS ➔ RPE inden for øvelsen (matcher skærmens visuelle venstre-mod-højre rækkefølge); på RPE hoppes til SETS på næste øvelse på samme dag (eller `onDone` ved sidste) | Denne fil |
+| 2026-08-22 | Dynamisk vægt placeholder: `"-"` frem for `"Auto"` ved tom vægt i `ExerciseGridRow` | Denne fil |
+| 2026-08-22 | GridCell swipe & låste celler: Swipe på låst celle åbner `BackoffSetsInfoDialog`; `TouchRole.TICK` ved trin og `TouchRole.COMMIT` ved bekræftet sletning | Denne fil |
 
 ---
 
@@ -161,3 +166,31 @@ ejerens.
 - **Status:** `[LUKKET 2026-08-17 — delegeret, og bekymringen er siden bortfaldet]`
   Ejeren har udtrykkeligt delegeret afgoerelsen 2026-08-17: "VI FOELGER DINE ANVISNINGER VED ALLE PUNKTER". Det er **delegeret**, ikke auto-truffet — samme skelnen som `#BW-01`, hvor ejeren blev spurgt og gav den fra sig.
   **Posten er overhalet af sin egen aarsag.** Den bekymrede sig om at `AiReportEngine.kt:320` lod en useedet muskel faa sit *skalerede* tal under overskriften `before block scaling`. Den linje er rettet samme dag i `agents/wellness`: gennemfaldet gaar nu til `getDefaultTarget()`. Seeding og rettelse peger paa samme tal, saa de to kan ikke laengere vaere uenige. Seedingen staar.
+
+---
+
+## [2026-08-22] Grill-me Session: Ensretning af Interaktionsadfærd & Custom Numpad
+
+De 5 bekræftede beslutninger efter Grill-me sessionen for Program Builderen:
+
+1. **Custom Numpad Echo Strip:**
+   - `echoLabel` ("KG", "REPS", "RPE", "SETS"), `echoValue` og `echoContext` ("$exerciseName · $dayName") aktiveres på `CustomNumpad`.
+   - Giver brugeren øjeblikkelig bekræftelse på det tastede tal, måleenhed og hvilken øvelse og dag der redigeres over tastaturet.
+
+2. **Numpad Scroll/Reserve Beregning:**
+   - Bundreserve beregnes som `numpadReserve = NumpadHeight + NumpadEchoHeight + 16.dp`.
+   - Sikrer at LazyColumn scroller præcist med tastaturet inklusive echo strip, så aktive felter ikke dækkes.
+
+3. **NEXT-tast navigation:**
+   - Navigation gennemløber `SETS ➔ REPS ➔ WEIGHT ➔ RPE` for den aktuelle øvelse.
+   - Ved tryk på NEXT på RPE-feltet navigeres automatisk videre til `SETS` på den næste øvelse på samme dag.
+   - Hvis den aktuelle øvelse er dagens sidste, afsluttes indtastningen via `onNumpadDone()`.
+
+4. **Placeholder for dynamisk/tom vægt ("-" frem for "Auto"):**
+   - Tom vægt i `ExerciseGridRow` vises med en dæmpet streg `"-"` (`slot.weight.ifEmpty { "-" }`) i stedet for `"Auto"`.
+   - Matcher logskærmens designsprog for tomme felter og fjerner forvirrende "Auto"-angivelser i builder-griddet.
+
+5. **GridCell Swipe & Låste celler / Haptisk feedback:**
+   - Swipe på en låst celle (progression-styrede sæt) åbner `BackoffSetsInfoDialog`, så handlingen konsekvent forklarer værdien frem for at fejle tavst.
+   - `TouchRole.TICK` anvendes ved trinvis justering (swipe-step) og `TouchRole.COMMIT` ved bekræftet sletning (`IronLogConfirmDialog`).
+

@@ -560,15 +560,40 @@ class ProgramBuilderViewModel @Inject constructor(
     fun onNumpadNext() {
         val current = _uiState.value.activeInput ?: return
         pushUndo()       // boundary: undo steps field-by-field across NEXT
-        val fields = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
-        val nextIndex = (fields.indexOf(current.field) + 1) % fields.size
-        _uiState.update {
-            it.copy(
-                activeInput = current.copy(
-                    field = fields[nextIndex],
-                    isFirstKeystroke = true  // ✅ Næste felt starter med "erstat"-adfærd
-                )
-            )
+        val fields = listOf(SlotField.SETS, SlotField.WEIGHT, SlotField.REPS, SlotField.RPE)
+        if (current.field == SlotField.RPE) {
+            val day = _uiState.value.days.firstOrNull { it.id == current.dayId }
+            val exercises = day?.exercises.orEmpty()
+            val currentIndex = exercises.indexOfFirst { it.id == current.slotId }
+            if (currentIndex != -1 && currentIndex + 1 < exercises.size) {
+                val nextSlot = exercises[currentIndex + 1]
+                _uiState.update {
+                    it.copy(
+                        activeInput = ActiveInputTarget(
+                            dayId = current.dayId,
+                            slotId = nextSlot.id,
+                            field = SlotField.SETS,
+                            isFirstKeystroke = true
+                        )
+                    )
+                }
+            } else {
+                onNumpadDone()
+            }
+        } else {
+            val nextIndex = fields.indexOf(current.field) + 1
+            if (nextIndex in fields.indices) {
+                _uiState.update {
+                    it.copy(
+                        activeInput = current.copy(
+                            field = fields[nextIndex],
+                            isFirstKeystroke = true
+                        )
+                    )
+                }
+            } else {
+                onNumpadDone()
+            }
         }
     }
 

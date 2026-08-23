@@ -163,6 +163,24 @@ fun WorkoutSessionScreen(
         }
     }
 
+    LaunchedEffect(activeInput?.exerciseId, activeInput?.setId) {
+        val input = activeInput ?: return@LaunchedEffect
+        val targetClientId = exercises.find { it.exercise.id == input.exerciseId }?.clientId
+        if (targetClientId != null && expandedStates[targetClientId] != true) {
+            expandedStates.keys.forEach { key ->
+                if (key != targetClientId) expandedStates[key] = false
+            }
+            expandedStates[targetClientId] = true
+        }
+        val index = withTimeoutOrNull(300L) {
+            snapshotFlow { exercises.indexOfFirst { it.exercise.id == input.exerciseId } }
+                .first { it != -1 }
+        }
+        if (index != null) {
+            lazyListState.animateScrollToItem(index)
+        }
+    }
+
     // #10 fix: AlertDialog is a composable — it MUST live in the composable tree,
     // NOT inside LazyListScope (a `LazyColumn { }` block is a list-builder scope, not
     // a @Composable context; placing it there is the "@Composable invocations only

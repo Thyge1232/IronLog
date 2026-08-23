@@ -1406,7 +1406,11 @@ fun SwipeAdjustCell(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxHeight()
-            .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha) else Color.Transparent)
+            .background(
+                if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+                else Color.Transparent,
+                MaterialTheme.shapes.small
+            )
             // LX19: was combinedClickable with onLongClick = { currentOnLongPress?.invoke() }.
             // `onLongPress` was declared, remembered and never passed by a single call site in the
             // app, so the lambda was non-null, Compose registered the gesture, and a long press on

@@ -75,25 +75,17 @@ object ProgressionEngine {
     fun topSetCount(strategy: ProgressionStrategy?, targetSets: Int): Int =
         if (producesBackoffs(strategy)) 1 else targetSets
 
+// EFTER:
     /**
-     * Applies the block's volume multiplier to a slot the block does not otherwise control.
+     * [DEPRECATED — ikke længere kaldt]
      *
-     * A back-off slot already follows the block through WeekConfig.backoffSets, so only slots
-     * without back-offs are scaled here — scaling both would move the same sets twice.
+     * Alle presets betragtes nu som main lifts via [isMainLift] og skaleres ikke
+     * af blokkens volume multiplier. Periodisering styrer RPE og back-offs,
+     * ikke antal sæt. Volumen justeres manuelt af brugeren.
      *
-     * Without this the multiplier moved the target and nothing else: the program delivered the
-     * same work every week while the goal swung from 1.50x to 0.40x. Accumulation merely read as
-     * a shortfall, but Peak read as a large overshoot, which is worse — a taper whose volume does
-     * not come down is not a taper, and the lifter reaches the test carrying the fatigue it was
-     * supposed to shed.
-     *
-     * The floor of one set is deliberate: reducing an exercise is the block's business, removing
-     * one the lifter chose to program is not.
+     * Funktionen beholdes for at undgå at bryde eksisterende unit tests.
+     * Fjern den når tests er opdateret.
      */
-    fun scaleAccessorySets(programmedSets: Int, volumeMultiplier: Float): Int {
-        if (programmedSets <= 0) return 0
-        return Math.round(programmedSets * volumeMultiplier).coerceAtLeast(1)
-    }
 
     /**
      * Whether the block already governs this slot's volume through its back-off count, and the
@@ -143,8 +135,11 @@ object ProgressionEngine {
 
     fun isMainLift(preset: ProgressionPreset?, strategy: ProgressionStrategy?): Boolean =
         when (preset) {
+            // Slots fra før preset-kolonnen eksisterede: brug den gamle inferens.
             null -> producesBackoffs(strategy)
-            ProgressionPreset.STRAIGHT_SETS, ProgressionPreset.NONE -> false
+            // Alle eksplicitte presets er brugerens beslutning og skaleres ikke
+            // af blokkens volume multiplier. Periodisering styrer RPE og back-offs,
+            // ikke antal sæt. Volumen justeres manuelt af brugeren.
             else -> true
         }
 

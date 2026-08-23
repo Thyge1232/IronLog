@@ -818,3 +818,29 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
 - **Ændrede filer:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
 - **Verifikation:** `./gradlew testDebugUnitTest` (pass), `./gradlew assembleDebug` (pass), `detect_antipatterns.py` (pass).
 - **Resterende risiko:** Ingen.
+
+## [2026-08-22] - Implementation for `program-builder` (#UX-03)
+
+- **Handoff-fil:** `docs/program-builder/handoffs/program-builder-handoff.md` (Grill-me opdateret plan)
+- **ID:** `UX-03`
+- **Status:** `IMPLEMENTED`
+- **Tilvalgt løsning:**
+  1. **Custom Numpad Echo Strip:** Konfigureret `CustomNumpad` med `echoLabel` ("KG", "REPS", "RPE", "SETS"), `echoValue` og `echoContext` ("$exerciseName · $dayName").
+  2. **Scroll / Reserve Beregning:** Opdateret `numpadReserve = NumpadHeight + NumpadEchoHeight + 16.dp` for `bottomPadding` i LazyColumn.
+  3. **NEXT-tast navigation:** `onNumpadNext()` navigerer SETS ➔ WEIGHT ➔ REPS ➔ RPE (venstre-mod-højre skærmrækkefølge); fra RPE hoppes automatisk til SETS på næste øvelse på samme dag eller kaldes `onNumpadDone()`.
+  4. **Dynamisk Vægt Placeholder:** Ændret placeholder fra `"Auto"` til `"-"` (`slot.weight.ifEmpty { "-" }`) i `ExerciseGridRow`.
+  5. **Swipe på låste celler & Haptik:** Swipe på låst celle åbner `BackoffSetsInfoDialog` via `onClick()`. `TouchRole.TICK` ved swipe-step og `TouchRole.COMMIT` ved bekræftet sletning.
+- **Fravalgte alternativer:**
+  - Fast scroll-padding (220.dp) uden echo-strip højde — fravalgt da det førte til overlap.
+  - Lade NEXT-tasten loope på samme øvelse — fravalgt da brugerens workflow typisk bevæger sig sekventielt gennem øvelser på dagen.
+- **Begrundelse:** Ensretter interaktion og tastaturadfærd på tværs af program builder og logskærmen.
+- **Acceptkriterier adresseret:** Fuldt konfigureret echo strip, præcis scroll-reserve, multi-øvelse NEXT-flow, "-" placeholder for tom vægt, swipe-til-info på låste celler.
+- **Ændrede filer:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderViewModelTest.kt`
+  - `docs/program-builder/owner_decisions.md`
+  - `docs/program-builder/implementation_log.md`
+- **Verifikation:** Verificeres mod porte (`detect_antipatterns.py`, `designRules`, `testDebugUnitTest`, `assembleDebug`, `verifyDesign`).
+- **Resterende risiko:** Ingen.
+

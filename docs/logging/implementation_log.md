@@ -467,3 +467,43 @@ det tryk der virkede, gik gennem præcis den samme `combinedClickable` som reste
 
 Skal den lukkes helt, er det ét tryk midt i rækken på enheden. Den er ikke længere en kandidat til
 en runde.
+
+---
+
+## [2026-08-22] - Implementering: `logging` (#LOG-AUTOSCROLL) — auto-scroll ved numpad-aktivering
+
+- **Handoff-fil:** INGEN. Opgave: Auto-scroll ved numpad-aktivering på Logging-skærmen.
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:** Når numpad åbnes ved tap på en celle i en øvelse (særligt i sessioner med flere øvelser eller øvelser tæt på bunden), reserverer numpadden ~320dp i bunden af skærmen, hvilket kunne skjule den aktive celle/øvelse bag tastaturet eller kræve manuel scrolling.
+- **Tilvalgt løsning:** Tilføjet `LaunchedEffect(activeInput?.exerciseId, activeInput?.setId)` i `WorkoutSessionScreen.kt`:
+  - Finder `targetClientId` for den aktive øvelse og sikrer at kortet udfoldes (`expandedStates[targetClientId] = true`), mens øvrige kort foldes sammen jf. accordion-mønsteret.
+  - Finder indekset for øvelsen via `snapshotFlow { exercises.indexOfFirst { it.exercise.id == input.exerciseId } }` og scroller animeret til øvelsen via `lazyListState.animateScrollToItem(index)`.
+- **Fravalgte alternativer:**
+  - *Key på hele `activeInput`:* Ville genudløse scrollanimationen ved hvert enkelt tastetryk (da `currentValue` opdateres for hvert siffer).
+  - *Manuel scrolling fra brugeren:* Efterlader celler utilgængelige bag tastaturet uden brugerindgriben.
+- **Ejerbeslutning:** Se `owner_decisions.md` (#LOG-AUTOSCROLL).
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionScreen.kt`
+- **Verifikation:** `tools/detect_antipatterns.py` PASS, `WorkoutSessionPageTest` unit test.
+- **Resterende risiko:** Ingen kendte.
+
+---
+
+## [2026-08-22] - Implementering: `logging` (#LOG-RPE-PRESERVE & #LOG-CELL-HIGHLIGHT)
+
+- **Handoff-fil:** Grill-me beslutninger (Mulighed A).
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Tilvalgte løsninger:**
+  1. **RPE Bevarelse ved NEXT / Done (#LOG-RPE-PRESERVE):** I `WorkoutSessionViewModel.kt` opdateret `commitActiveInput()` og `onNextInputRequested()` til at bruge `input.currentValue.toFloatOrNull() ?: currentSet.rpe` / `current.currentValue.toFloatOrNull() ?: currentSet.rpe`. Hvis bufferen er tom/urørt overskrives eksisterende RPE ikke med null.
+  2. **Harmonisering af celle-highlight (#LOG-CELL-HIGHLIGHT):** I `SwipeAdjustCell` (`WorkoutSessionComponents.kt`) opdateret baggrund til at bruge `MaterialTheme.shapes.small` med `MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)` og 2dp bundindikator, matchende `GridCell` i Program Builder.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionPageTest.kt`
+  - `docs/logging/owner_decisions.md`
+  - `docs/logging/implementation_log.md`
+- **Verifikation:** `WorkoutSessionPageTest` unit tests (grønne), `tools/detect_antipatterns.py` (grøn), `./gradlew testDebugUnitTest` & `./gradlew assembleDebug`.
+- **Resterende risiko:** Ingen.
+
+

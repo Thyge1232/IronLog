@@ -392,14 +392,11 @@ class LoggingRepository @Inject constructor(
                     val preset = slot.progressionPreset
                         ?.let { runCatching { ProgressionPreset.valueOf(it) }.getOrNull() }
 
-                    val setsToGenerate = when {
-                        // One top set; the back-offs are appended below.
-                        hasBackoffs -> 1
-                        // A main lift in a week whose block config carries no back-offs. The block
-                        // has already had its say by zeroing them, so the multiplier stays out.
-                        ProgressionEngine.isMainLift(preset, strategy) -> slot.targetSets
-                        else -> ProgressionEngine.scaleAccessorySets(slot.targetSets, volumeMultiplier)
-                    }
+
+
+// Periodiseringen regulerer kun strategiens back-offs. Basis-sæt er brugerens
+// manuelle input og auto-skaleres ikke. Brugeren justerer selv ved deload/peak.
+                    val setsToGenerate = if (hasBackoffs) 1 else slot.targetSets
 
                     val topHistorySet = historySets.firstOrNull()
                     // The Kg cell is the lifter's instruction and outranks the carried-forward

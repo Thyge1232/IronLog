@@ -68,6 +68,62 @@ class EditExerciseViewModel @Inject constructor(
     }
 
     fun updateName(name: String) = _uiState.update { it.copy(name = name, isDirty = true, showValidationErrors = false) }
+
+    fun toggleMuscle(muscle: MuscleGroup) {
+        _uiState.update { state ->
+            val primary = state.primaryMuscle
+            val secondaries = state.secondaryMuscles.toMutableList()
+
+            when {
+                primary == muscle -> {
+                    if (secondaries.isNotEmpty()) {
+                        val newPrimary = secondaries.removeAt(0)
+                        state.copy(
+                            primaryMuscle = newPrimary,
+                            secondaryMuscles = secondaries.toSet(),
+                            isDirty = true,
+                            showValidationErrors = false
+                        )
+                    } else {
+                        state.copy(
+                            primaryMuscle = null,
+                            secondaryMuscles = emptySet(),
+                            isDirty = true
+                        )
+                    }
+                }
+                secondaries.contains(muscle) -> {
+                    secondaries.remove(muscle)
+                    state.copy(
+                        secondaryMuscles = secondaries.toSet(),
+                        isDirty = true
+                    )
+                }
+                primary == null -> {
+                    state.copy(
+                        primaryMuscle = muscle,
+                        isDirty = true,
+                        showValidationErrors = false
+                    )
+                }
+                secondaries.size < 2 -> {
+                    secondaries.add(muscle)
+                    state.copy(
+                        secondaryMuscles = secondaries.toSet(),
+                        isDirty = true
+                    )
+                }
+                else -> {
+                    secondaries[1] = muscle
+                    state.copy(
+                        secondaryMuscles = secondaries.toSet(),
+                        isDirty = true
+                    )
+                }
+            }
+        }
+    }
+
     fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update {
         it.copy(
             primaryMuscle = muscle,

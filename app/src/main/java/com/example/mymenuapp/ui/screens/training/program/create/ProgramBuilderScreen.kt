@@ -151,6 +151,8 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
+import com.example.mymenuapp.ui.components.NumpadHeight
+import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -223,6 +225,8 @@ data class ActiveInputTarget(
     val field: SlotField,
     val isFirstKeystroke: Boolean = true
 )
+
+internal const val VOLUME_TOLERANCE_FACTOR = 0.20f
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -581,8 +585,9 @@ fun ProgramBuilderScreen(
             // 104dp reserves room for the FAB. With a day open there is no FAB, and reserving
             // for it left a blank band under "Add Training Day" the size of a button that
             // was not there.
+            val numpadReserve = NumpadHeight + NumpadEchoHeight + 16.dp
             val bottomPadding = when {
-                uiState.activeInput != null -> 220.dp
+                uiState.activeInput != null -> numpadReserve
                 snackbarActive -> 160.dp
                 uiState.expandedDayId != null -> 24.dp
                 else -> 104.dp
@@ -682,8 +687,9 @@ fun ProgramBuilderScreen(
                             onClick = { viewModel.onPeriodizationEditClick() }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                val volStr = String.format(Locale.US, "×%.2f", weekConfig.volumeMultiplier)
                                 Text(
-                                    text = "RPE ${weekConfig.baseRpe} · Vol ${(weekConfig.volumeMultiplier * 100).roundToInt()}%",
+                                    text = "RPE ${weekConfig.baseRpe} · Volume $volStr",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
@@ -1094,19 +1100,39 @@ fun ProgramBuilderScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 uiState.activeInput?.let { active ->
-                    val weightInc = uiState.days.find { it.id == active.dayId }
-                        ?.exercises?.find { it.id == active.slotId }
-                        ?.preferredIncrementKg ?: 2.5f
+                    val day = uiState.days.find { it.id == active.dayId }
+                    val exerciseSlot = day?.exercises?.find { it.id == active.slotId }
+                    val weightInc = exerciseSlot?.preferredIncrementKg ?: 2.5f
                     val step = when (active.field) {
                         SlotField.WEIGHT -> formatWeight(weightInc.toDouble())
                         SlotField.SETS, SlotField.REPS -> "1"
                         SlotField.RPE -> "0.5"
                     }
+                    val currentVal = when (active.field) {
+                        SlotField.WEIGHT -> exerciseSlot?.weight.orEmpty()
+                        SlotField.REPS -> exerciseSlot?.reps.orEmpty()
+                        SlotField.RPE -> exerciseSlot?.rpe.orEmpty()
+                        SlotField.SETS -> exerciseSlot?.sets.orEmpty()
+                    }
+                    val exerciseName = exerciseSlot?.exerciseName.orEmpty()
+                    val dayName = day?.name.orEmpty()
+                    val echoContext = if (exerciseName.isNotEmpty() && dayName.isNotEmpty()) {
+                        "$exerciseName · $dayName"
+                    } else exerciseName.ifEmpty { dayName }
+
                     CustomNumpad(
                         config = NumpadConfig(
                             decimalSeparatorEnabled = active.field != SlotField.REPS,
                             contextStepAdd = "+$step",
                             contextStepSub = "-$step",
+                            echoLabel = when (active.field) {
+                                SlotField.WEIGHT -> "KG"
+                                SlotField.REPS -> "REPS"
+                                SlotField.RPE -> "RPE"
+                                SlotField.SETS -> "SETS"
+                            },
+                            echoValue = currentVal,
+                            echoContext = echoContext,
                             showNextButton = true,
                             showDoneButton = true,
                             onKeyPress = viewModel::onNumpadInput,
@@ -1552,7 +1578,7 @@ fun ExerciseGridRow(
                 marker = if (setsOwnedByStrategy) "*" else null)
             Spacer(Modifier.width(4.dp))
             GridCell(
-                value = slot.weight.ifEmpty { "Auto" },
+                value = slot.weight.ifEmpty { "-" },
                 isFocused = isFocused && focusField == SlotField.WEIGHT,
                 modifier = Modifier.width(cols.kg),
                 onClick = { onCellTap(SlotField.WEIGHT) },
@@ -1873,7 +1899,18 @@ fun GridCell(
                     }
                 }
                 .pointerInput(locked) {
-                    if (locked || updatedOnSwipeStep == null) return@pointerInput
+                    if (locked) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                onClick()
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                            }
+                        )
+                        return@pointerInput
+                    }
+                    if (updatedOnSwipeStep == null) return@pointerInput
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             haptic.perform(TouchRole.GRAB)
@@ -2572,12 +2609,9 @@ private fun countableSets(slot: ExerciseSlotDraft, json: Json, volumeMultiplier:
 
     val declared = (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0)
     if (!ProgressionEngine.producesBackoffs(strategy)) {
-        // Same rule the session applies, so the builder's figure is what will be trained: a main
-        // lift keeps its programmed sets, everything else follows the block's multiplier.
-        val counted =
-            if (ProgressionEngine.isMainLift(slot.progressionPreset, strategy)) declared
-            else ProgressionEngine.scaleAccessorySets(declared, volumeMultiplier)
-        return if (topCounts) counted else 0
+        // Periodiseringen regulerer kun strategiens back-offs. Basis-sæt (STRAIGHT_SETS, NONE)
+        // tæller altid for det brugeren eksplicit har skrevet i cellen.
+        return if (topCounts) declared else 0
     }
     // Back-offs are floored at the threshold by ProgressionEngine, so they always count; only the
     // top set can drop out, and it is exactly one of the generated sets.
@@ -2592,7 +2626,7 @@ internal fun buildPlannedVolumeSummary(
     restDaysRaw: Int,
     json: Json,
     volumeMultiplier: Float,
-    tolerance: Float = 0.20f
+    tolerance: Float = VOLUME_TOLERANCE_FACTOR // SSOT
 ): PlannedVolumeSummary {
     val planned = computePlannedVolume(days, json, volumeMultiplier)
     val trainingDays = days.count { it.exercises.isNotEmpty() }
@@ -2810,9 +2844,11 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
         VolumeRowStatus.NOT_TRAINED -> "Not trained"
     }
     val caption = buildAnnotatedString {
-        withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) { append(tierText) }
         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-            append(" · ${row.planned} / ${row.target}")
+            append("${row.planned} / ${row.target} · ")
+        }
+        withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) {
+            append(tierText)
         }
     }
     Row(
@@ -2839,7 +2875,7 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
                 Text(
                     caption,
                     style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
+                    maxLines = 2, // Tillader ombrydning for at beskytte data mod afklipning
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
@@ -2864,17 +2900,25 @@ private fun VolumeBar(status: VolumeRowStatus, planned: Int, target: Int) {
     Canvas(
         modifier = Modifier
             .width(84.dp)
-            // Was 4dp, where the fill measured 2.36:1 against its own track — under 1.4.11's
-            // 3:1, so the bar's extent, which is the entire point of it, was hard to see
-            // whatever colour it carried. Height does not change a contrast ratio; the colours
-            // above do that. The extra height is so the target tick has something to sit in.
             .height(8.dp)
             .clip(MaterialTheme.shapes.small)
     ) {
         val h = size.height
-        drawRect(color = trackColor, size = size)
+// Demotér hele sporet for at fremhæve zonen (kontrast-sikker)
+        drawRect(color = trackColor.copy(alpha = 0.4f), size = size)
+
+        val zoneWidthPx = size.width * tickFrac * VOLUME_TOLERANCE_FACTOR
+        val tx = (size.width * tickFrac)
+
+// Fremhæv det gyldige "On target"-område med fuld trackColor
+        drawRect(
+            color = trackColor,
+            topLeft = Offset(maxOf(0f, tx - zoneWidthPx), 0f),
+            size = Size(minOf(size.width - maxOf(0f, tx - zoneWidthPx), zoneWidthPx * 2), h)
+        )
+
         drawRect(color = fillColor, size = Size(size.width * fillFrac, h))
-        val tx = (size.width * tickFrac).coerceIn(0f, size.width)
+
         drawLine(
             color = tickColor,
             start = Offset(tx, 0f),

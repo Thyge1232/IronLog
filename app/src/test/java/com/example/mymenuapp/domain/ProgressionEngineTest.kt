@@ -435,37 +435,9 @@ class ProgressionEngineTest {
 
     // ── the block reaching the plan, not just the target ────────────────────
 
-    @Test
-    fun `a taper week actually removes accessory sets`() {
-        // The failure this closes: the multiplier moved the goal while the program delivered the
-        // same work every week. Peak week 2 asking for 40% of baseline while the lifter trains
-        // 100% of it is not a taper — the fatigue it exists to shed is still there on test day.
-        val peak = BlockType.PEAK.weekConfig(2).volumeMultiplier // 0.40
-        assertEquals(1, ProgressionEngine.scaleAccessorySets(3, peak))
-        assertEquals(2, ProgressionEngine.scaleAccessorySets(4, peak))
-    }
 
-    @Test
-    fun `an overreach week adds sets in the same proportion`() {
-        val overreach = BlockType.ACCUMULATION.weekConfig(4).volumeMultiplier // 1.50
-        assertEquals(3, ProgressionEngine.scaleAccessorySets(2, overreach))
-        assertEquals(6, ProgressionEngine.scaleAccessorySets(4, overreach))
-    }
 
-    @Test
-    fun `scaling never removes an exercise the lifter programmed`() {
-        // Reducing an exercise is the block's business; deleting one is not. Deload at 0.50 on a
-        // single programmed set rounds to zero without the floor.
-        assertEquals(1, ProgressionEngine.scaleAccessorySets(1, 0.40f))
-        assertEquals(1, ProgressionEngine.scaleAccessorySets(1, 0.50f))
-        // A slot with nothing programmed stays at nothing.
-        assertEquals(0, ProgressionEngine.scaleAccessorySets(0, 1.50f))
-    }
 
-    @Test
-    fun `a neutral multiplier leaves the programmed count exactly as authored`() {
-        (1..12).forEach { assertEquals(it, ProgressionEngine.scaleAccessorySets(it, 1.0f)) }
-    }
 
     // ── telling a main lift from an accessory ───────────────────────────────
 

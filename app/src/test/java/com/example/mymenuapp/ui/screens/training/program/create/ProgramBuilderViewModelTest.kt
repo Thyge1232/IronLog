@@ -474,4 +474,65 @@ class ProgramBuilderViewModelTest {
 
         assertEquals(12, vm.uiState.value.muscleGroupTargets[MuscleGroup.BACK])
     }
+
+    // ── numpad next navigation ──────────────────────────────────────
+
+    @Test
+    fun `onNumpadNext advances through SETS to WEIGHT to REPS to RPE within same slot`() {
+        addBlockDefaultExercise()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
+        assertEquals(SlotField.SETS, viewModel.uiState.value.activeInput?.field)
+
+        viewModel.onNumpadNext()
+        assertEquals(SlotField.WEIGHT, viewModel.uiState.value.activeInput?.field)
+        assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
+
+        viewModel.onNumpadNext()
+        assertEquals(SlotField.REPS, viewModel.uiState.value.activeInput?.field)
+        assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
+
+        viewModel.onNumpadNext()
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
+        assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
+    }
+
+    @Test
+    fun `onNumpadNext on RPE jumps to SETS of next exercise on same day`() {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST)),
+            Exercise(id = 8L, name = "Incline Dumbbell Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.first().id
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L, 8L))
+
+        val firstSlotId = viewModel.uiState.value.days.first().exercises[0].id
+        val secondSlotId = viewModel.uiState.value.days.first().exercises[1].id
+
+        viewModel.onCellTapped(dayId, firstSlotId, SlotField.RPE)
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
+        assertEquals(firstSlotId, viewModel.uiState.value.activeInput?.slotId)
+
+        viewModel.onNumpadNext()
+
+        val active = viewModel.uiState.value.activeInput
+        assertEquals(secondSlotId, active?.slotId)
+        assertEquals(SlotField.SETS, active?.field)
+        assertTrue(active?.isFirstKeystroke == true)
+    }
+
+    @Test
+    fun `onNumpadNext on RPE on last exercise finishes input`() {
+        addBlockDefaultExercise()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+        viewModel.onNumpadNext()
+
+        assertNull(viewModel.uiState.value.activeInput)
+    }
 }

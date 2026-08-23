@@ -279,3 +279,37 @@ beslutninger hvilede på det?
 
 **Konsekvens:** Køen kan bruges igen. Bliver den lang næste gang, er det signalet om at
 gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger.
+
+---
+
+## [2026-08-22] - Ejerbeslutning for skærm: `logging` (#LOG-AUTOSCROLL)
+
+- **Konflikt/Tvetydighed:** Når `CustomNumpad` aktiveres ved tryk på en sætcelle (vægt, reps, RPE), risikerer det aktive øvelseskort og dets rækker at blive dækket af numpad-overlayet og bundnavigationen.
+- **Autonom Beslutning:** Tilføjet `LaunchedEffect(activeInput?.exerciseId, activeInput?.setId)` i `WorkoutSessionScreen.kt`, som automatisk sikrer at målkortet er udfoldet (`expandedStates[targetClientId] = true`) og scroller animeret til øvelsens indeks i `lazyListState`.
+- **Fravalgte alternativer:**
+  - *Scrolle på hvert enkelt tastetryk (`LaunchedEffect(activeInput)`):* Ville genudløse scrollanimation under indtastning hver gang `currentValue` ændres, hvilket giver urolig UI.
+  - *Manuel scrolling fra brugeren:* Celler i bunden af listen forbliver delvist dækket af numpad-reservationen uden auto-scroll.
+- **Begrundelse:** Sikrer at det aktive øvelseskort og dets sæt altid bringes frem i det synlige område over tastaturet uden unødig scrolling ved efterfølgende tastetryk.
+- **Konsekvens:** Skærmen scroller det aktive kort til synligt område i viewportet, når numpad åbnes eller skifter sæt/øvelse.
+- **Status:** `[AUTO-BESLUTTET — kræver ejer-review]`
+
+---
+
+## [2026-08-22] - Ejerbeslutning for skærm: `logging` (#LOG-RPE-PRESERVE)
+
+- **Konflikt/Tvetydighed:** Ved tryk på NEXT eller Done i active input på en RPE-celle, hvis buffer var tom / urørt (`""`), nulstillede koden tidligere RPE til `null` i stedet for at bevare sættets eksisterende værdi.
+- **Beslutning:** **Mulighed A (Godkendt af ejer jf. Grill-me):** Hvis bufferen er tom eller urørt, faldes tilbage til sættets eksisterende RPE: `input.currentValue.toFloatOrNull() ?: currentSet.rpe` i både `commitActiveInput` og `onNextInputRequested`. RPE ryddes kun hvis brugeren eksplicit overskriver værdien.
+- **Fravalgte alternativer:** At tillade at et tomt NEXT-klik overskriver med `null`.
+- **Konsekvens:** Eksisterende/forudindlæst RPE på sættet overlever navigation via NEXT eller lukning via Done.
+- **Status:** `[EJER-VALGT — Grill-me Mulighed A]`
+
+---
+
+## [2026-08-22] - Ejerbeslutning for skærm: `logging` (#LOG-CELL-HIGHLIGHT)
+
+- **Konflikt/Tvetydighed:** Aktiv cellemarkering varierede i form mellem `SwipeAdjustCell` (rektangulær) og `GridCell` (`MaterialTheme.shapes.small`).
+- **Beslutning:** **Mulighed A (Godkendt af ejer jf. Grill-me):** Gør `SwipeAdjustCell` baggrunden afrundet med `MaterialTheme.shapes.small` og `HighlightAlpha`, samt 2dp bundindikator (`MaterialTheme.colorScheme.primary`, `RoundedCornerShape(1.dp)`), så den visuelle highlight matcher `GridCell` i stil og afrunding.
+- **Konsekvens:** 100% konsistent visuelt udtryk for aktiv numpad/swipe-celle på tværs af Program Builder og Logging-skærmen.
+- **Status:** `[EJER-VALGT — Grill-me Mulighed A]`
+
+

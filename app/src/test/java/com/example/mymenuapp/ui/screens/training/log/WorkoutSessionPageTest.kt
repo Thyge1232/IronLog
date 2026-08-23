@@ -378,6 +378,60 @@ class WorkoutSessionPageTest {
         coVerify(exactly = 0) { userPrefsRepository.saveSessionStart(any(), any()) }
     }
 
+    @Test
+    fun `committing active RPE input with empty string preserves existing set RPE`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8.5f, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "")
+        viewModel.commitActiveInput(day)
+        settle()
+
+        val set = sets().single { it.id == 1000L }
+        assertEquals(8.5f, set.rpe)
+    }
+
+    @Test
+    fun `onNextInputRequested on RPE with empty string preserves existing set RPE`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8.0f, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "")
+        viewModel.onNextInputRequested(day)
+        settle()
+
+        val set = sets().single { it.id == 1000L }
+        assertEquals(8.0f, set.rpe)
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // Adding and removing sets
     // ═══════════════════════════════════════════════════════════════════════
