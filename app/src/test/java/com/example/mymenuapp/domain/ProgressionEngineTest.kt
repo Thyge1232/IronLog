@@ -442,24 +442,25 @@ class ProgressionEngineTest {
     // ── telling a main lift from an accessory ───────────────────────────────
 
     @Test
-    fun `a main lift is still recognised in the weeks that carry no back-offs`() {
-        // The whole reason this reads the preset. Intensification week 3, both Peak weeks and
-        // Deload all zero the back-off count, so producesBackoffs cannot separate a deadlift from
-        // a lateral raise in exactly the stretch where the taper depends on the difference.
+    fun `every explicit preset is a main lift - even in the weeks that carry no back-offs`() {
+        // 2af01b1: "Alle eksplicitte presets er brugerens beslutning og skaleres ikke af
+        // blokkens volume multiplier" — isMainLift er true for alle presets; kun null-preset
+        // falder tilbage på back-off-inferensen. STRAIGHT_SETS var undtagelsen før ændringen,
+        // og de to assertions her fastholdt stadig den gamle regel.
         val strippedOfBackoffs = defaultStrategy.copy(backoffSetCount = 0, backoffPercentage = 0f)
         assertFalse(ProgressionEngine.producesBackoffs(strippedOfBackoffs))
 
         assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.BLOCK_DEFAULT, strippedOfBackoffs))
-        assertFalse(ProgressionEngine.isMainLift(ProgressionPreset.STRAIGHT_SETS, strippedOfBackoffs))
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.STRAIGHT_SETS, strippedOfBackoffs))
     }
 
     @Test
-    fun `every progression except straight sets and none counts as a main lift`() {
+    fun `every explicit progression counts as a main lift`() {
         assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.BLOCK_DEFAULT, null))
         assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.HIT_STANDARD, null))
         assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.CUSTOM, null))
-        assertFalse(ProgressionEngine.isMainLift(ProgressionPreset.STRAIGHT_SETS, null))
-        assertFalse(ProgressionEngine.isMainLift(ProgressionPreset.NONE, null))
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.STRAIGHT_SETS, null))
+        assertTrue(ProgressionEngine.isMainLift(ProgressionPreset.NONE, null))
     }
 
     @Test

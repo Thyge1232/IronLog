@@ -2,6 +2,8 @@ package com.example.mymenuapp.data.models
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
+import com.example.mymenuapp.domain.volume.RotationFactor
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -37,14 +39,12 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
  * What this week actually asks for: the lifter's baseline scaled by the block's multiplier.
  *
  * Lifted out of `WorkoutSessionViewModel` when the settings screen was going to need the same
- * number (AC3/AC4). The owner then cut that row — targets belong beside the volume figures in
- * the log, not in a settings list — so this has exactly one caller again.
- *
- * It stays out here anyway, and the honest reason is not "two callers": it is that the rule
- * being applied (a missing baseline is not a baseline of zero; a light week still asks for
- * something) is training logic, it now has tests, and putting it back inside a 3,600-line
- * ViewModel would take the tests with it. Rule 12's yearly-axis bug is still the warning worth
- * keeping in view if a second caller ever appears.
+ * number (AC3/AC4). It now has five callers (AiExportViewModel, AnalyticsViewModel,
+ * MuscleTargetEditorSheet, ProgramBuilderViewModel, WorkoutSessionViewModel) — the rule being
+ * applied (a missing baseline is not a baseline of zero; a light week still asks for something)
+ * is training logic, it has tests, and putting it back inside a 3,600-line ViewModel would take
+ * the tests with it. Rule 12's yearly-axis bug is still the warning worth keeping in view:
+ * one number computed twice, agreeing until it quietly does not.
  *
  * A null [baseline] means the lifter has never saved a target for this muscle, which is not the
  * same as a target of zero; [getDefaultTarget] answers for them. A null [volumeMultiplier] means
@@ -53,9 +53,15 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
  * The 2..36 clamp is the editor's own range. It matters most at the bottom: Peak weeks multiply
  * by as little as 0.45, and a muscle with a baseline of 4 would otherwise be asked for 2 sets in
  * one week and 1.8 — displayed as 2 — in another, with the difference invisible.
+ *
+ * D1: kroppen er DELEGERET til EffectiveWeeklyTarget (domænets ende-til-ende-funktion), med
+ * RotationFactor.AUTO som rotationsfaktor. Auto er præcis 1.00f (RotationFactor-AC1), så x*1.00f
+ * er IEEE 754-eksakt — delegationen er byte-identisk med den gamle formel (T8-påstanden).
  */
-fun computeEffectiveTarget(muscle: MuscleGroup, baseline: Int?, volumeMultiplier: Float?): Int {
-    val base = baseline ?: getDefaultTarget(muscle)
-    val scaled = base * (volumeMultiplier ?: 1.0f)
-    return Math.round(scaled).coerceIn(2, 36)
-}
+fun computeEffectiveTarget(muscle: MuscleGroup, baseline: Int?, volumeMultiplier: Float?): Int =
+    EffectiveWeeklyTarget.effective(
+        rawBaseline = baseline,
+        defaultBaseline = getDefaultTarget(muscle),
+        volumeMultiplier = volumeMultiplier ?: 1.0f,
+        rotationFactor = RotationFactor.AUTO   // én auto-definition i domænet
+    ).target

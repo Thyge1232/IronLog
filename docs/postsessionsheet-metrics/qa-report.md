@@ -176,7 +176,7 @@ Ingen `FIX [id]` til builderen. Alle fem forskelle er reviewerens eller ejerens.
 | 5 | FAIL | Minor | Handoffens §17 påstår syv ID'er åbne som er `IMPLEMENTED` | Reviewer: flip statuslinjerne |
 | PSM-11…17 | **PASS** | — | Alle sytten AC'er opfyldt, målt hvor de er målbare | Ingen |
 | PSM-02, -05 | **PASS** | — | Lukket af PSM-14's goldens og tests, som runde 1 fejlagtigt troede krævede enheden | Ingen |
-| PSM-03 | **PARTIAL** | — | Semantik-halvdelen lukket og asserteret; den hørbare halvdel `[UMÅLT]` | Forbliver åben. Må ikke lukkes uden at høre den |
+| PSM-03 | **`[LUKKET 2026-08-23 — ejerens beslutning]`** | — | Semantik-halvdelen lukket og asserteret; den hørbare halvdel `[UMÅLT]` | **Lukket af ejeren.** Ingen har hørt oplæsningen — ejeren frafaldt kravet; den hørbare halvdel forbliver `[UMÅLT]`, aldrig PASS |
 
 ---
 

@@ -54,6 +54,18 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun `the volume cockpit flag defaults on and round-trips`() = runTest {
+        // Planens Fase 2 (4): default ON — de gamle ark ligger bag flagget én release.
+        assertEquals(true, repository.volumeCockpitEnabled.first())
+
+        repository.setVolumeCockpitEnabled(false)
+        assertEquals(false, repository.volumeCockpitEnabled.first())
+
+        repository.setVolumeCockpitEnabled(true)
+        assertEquals(true, repository.volumeCockpitEnabled.first())
+    }
+
+    @Test
     fun `the rest timer length round-trips`() = runTest {
         repository.setRestTimerSeconds(240)
 

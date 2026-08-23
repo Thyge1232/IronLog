@@ -19,7 +19,12 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
+import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -29,6 +34,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -120,7 +126,8 @@ data class ProgramBuilderUiState(
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
-    val showTargetEditor: Boolean = false
+    val showTargetEditor: Boolean = false,
+    val showVolumeCockpit: Boolean = false
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
 }
@@ -160,7 +167,7 @@ class ProgramBuilderViewModel @Inject constructor(
     private val targetRepository: MuscleGroupTargetRepository,
     private val userPrefsRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
-) : ViewModel() {
+) : ViewModel(), VolumeCockpitHost, VolumeCockpitEditorHost {
 
     suspend fun getPreviousNotesForExercise(exerciseId: Long): List<Pair<String, String>> {
         return withContext(ioDispatcher) {
@@ -241,7 +248,7 @@ class ProgramBuilderViewModel @Inject constructor(
      * against, which is why the row says so and the save is immediate rather than riding along
      * with the program's own save.
      */
-    fun openTargetEditor() { _uiState.update { it.copy(showTargetEditor = true) } }
+    override fun openTargetEditor() { _uiState.update { it.copy(showTargetEditor = true) } }
     fun closeTargetEditor() { _uiState.update { it.copy(showTargetEditor = false) } }
 
     fun saveMuscleGroupTargets(targets: Map<MuscleGroup, Int>) {
@@ -258,6 +265,9 @@ class ProgramBuilderViewModel @Inject constructor(
     fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }
     fun closePlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = false) } }
 
+    fun openVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = true) } }
+    fun closeVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = false) } }
+
     // FIX: Rettede type mismatch. Var tidligere `restDaysPerRotation = s.autoSyncTargets` (Boolean til Int)
     private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
         days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
@@ -265,7 +275,7 @@ class ProgramBuilderViewModel @Inject constructor(
         restDaysPerRotation = s.restDaysPerRotation
     )
 
-    fun setRestDaysPerRotation(days: Int) {
+    override fun setRestDaysPerRotation(days: Int) {
         // This IS persisted on ProgramTemplate, and it decides how long a rotation is for the
         // analytics heatmap as well as for planned volume here — so it has to mark the program
         // dirty like any other structural edit. The old comment claimed it was view-only, which
@@ -1173,6 +1183,37 @@ class ProgramBuilderViewModel @Inject constructor(
             val isDraft = storedIsDraft ?: (state.originalProgramId == null)
             runCatching { performSave(isDraft = isDraft) }
                 .onFailure { Log.e("IronLog", "Flush on exit failed", it) }
+        }
+    }
+
+    // ─── VOLUME COCKPIT-HOST (Fase 2, G7) — tillæg, intet eksisterende ændret ───────────────
+
+    /** Feature-flag (planens Fase 2 (4)): default ON — arkene ligger bag flagget én release. */
+    val volumeCockpitEnabled: Flow<Boolean> = userPrefsRepository.volumeCockpitEnabled
+
+    override val programInputs: Flow<ProgramVolumeInputs> =
+        uiState.map { st -> ProgramVolumeInputs(
+            days = st.days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = false) },
+            slots = st.days.flatMap { d -> d.exercises.map { s -> SlotInput(
+                slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
+                primaryMuscles = s.primaryMuscles,
+                strategyJson = s.progressionStrategyJson, rpe = s.rpe,
+                declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id
+            ) } },
+            restDaysPerRotation = st.restDaysPerRotation,
+            blockType = st.blockType, weekInBlock = st.weekInBlock,
+            hiddenMuscles = st.hiddenMuscleGroups
+        ) }.distinctUntilChanged()
+
+    override fun requestFocusDay(dayId: Long, slotId: Long) {
+        // Scroll-til-slot er en senere integration — dagen åbnes, så dens øvelser er synlige.
+        _uiState.update { it.copy(expandedDayId = dayId) }
+    }
+
+    override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
+        val clamped = newSets.coerceAtLeast(1)
+        updateExerciseSlot(dayId, slotId) { slot ->
+            slot.copy(sets = clamped.toString())
         }
     }
 }

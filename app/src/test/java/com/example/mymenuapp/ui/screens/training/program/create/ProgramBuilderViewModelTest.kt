@@ -51,6 +51,7 @@ class ProgramBuilderViewModelTest {
     @Before
     fun setUp() {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { userPrefsRepository.volumeCockpitEnabled } returns flowOf(true)
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(
                 startDate = null,

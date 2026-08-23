@@ -20,7 +20,7 @@ Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 | DAO'er | 7 | `abstract fun …Dao()` |
 | Migrationer | 34 (i 30 filer) | `grep -o 'val MIGRATION_[0-9_]*'` — alle 34 er registreret i `ALL_MIGRATIONS` |
 | Room-version | 41 | `AppDatabase.kt:60` |
-| `@HiltViewModel` | 9 | `grep -rn '@HiltViewModel'` |
+| `@HiltViewModel` | 10 | `grep -rn '@HiltViewModel'` |
 | Repositories | 10 | `data/repository/` + `MuscleGroupTargetRepository` |
 | Interfaces i `main` | 9 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` | `grep -rn '^interface '` |
 | `@Binds` | **1** | `di/PageLoaderModule.kt` |
@@ -77,6 +77,18 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Domain** | `ProgressionEngine`, `SetMetricsCalculator`, `AnalyticsCalculator`, `RotationCalculator`, `TimerManager` |
 | **Tests** | `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest`, `ComputeToggleMutationTest`, `DefaultWorkoutPageLoaderTest`, `WorkoutPageBuildersTest`, `PageSupportCachesTest`, `CopyHistoryGroupingTest`, `DayTypeLabelTest`, `QuickExercisePickerSheetTest`, `TemplatePickerBottomSheetTest`, `MuscleTargetEditorSheetTest`, `BackupAgeTest` — alle under `app/src/test/java/…/ui/screens/training/log/` |
 | **Testdouble** | `FakeWorkoutPageLoader.kt` — **plus fixturerne** `testWorkout/testSet/testExercise/testPage` i samme fil. Byg ikke dine egne |
+
+### VOLUME COCKPIT (i Program Builder, 2026-08-23)
+
+| | |
+|---|---|
+| **Rute** | Ingen egen — fuldskærms-overlay fra builderen (`uiState.showVolumeCockpit`), bag feature-flag `UserPreferencesRepository.volumeCockpitEnabled` (default ON) |
+| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (+ `CycleStrip.kt`, `BaselinesFold.kt`, `LedgerRowView.kt`) |
+| **ViewModel** | `VolumeCockpitViewModel` (`@HiltViewModel`, SavedStateHandle-persisted view-state: uge/mode/expanded/fold/surface/frozen) |
+| **Hosts** | `domain/volume/VolumeCockpitHost` (læsning: `programInputs: Flow<ProgramVolumeInputs>`) + `ui/.../volume/VolumeCockpitEditorHost` (valgfri builder-evner) — implementeret af `ProgramBuilderViewModel` |
+| **Domain** | `domain/volume/` (8 filer): `PlannedVolumeCalculator` (ledger + Gate2Port), `EffectiveWeeklyTarget` (target-funktionen, D1-delegation), `RotationFactor`, `VolumeTolerance` (band), `VolumeChain` (+fabrik), `CyclePlan`, `VolumeLedger` (inputs), `VolumeCockpitHost` |
+| **Legacy-arket** | `PlannedVolumeSheet` i `ProgramBuilderScreen.kt` er migreret til domænet (Fase 1 (5)) og ligger bag flagget |
+| **Tests** | `domain/volume/`: `VolumeToleranceTest`, `RotationFactorTest`, `VolumeChainTest`, `PlannedVolumeCalculatorTest`; `program/create/`: `PlannedVolumeSummaryTest`, `VolumeLedgerGoldennessTest`; `data/models/MuscleGroupTargetTest` (+T8) |
 
 ### PROGRAMS (bundfane 3)
 

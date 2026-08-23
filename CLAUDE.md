@@ -124,8 +124,8 @@ frem for at blive ved.
 
 `docs/workflows/agent_workflow.md` beskrev seks subagenter og en fuldautomatisk kæde
 `coder ➔ QA ➔ auto-fix ➔ roborazzi ➔ deploy` via `invoke_subagent`. **Fire af dem findes ikke.**
-`.claude/skills/` indeholder `adversarial-review`, `run-ironlog`, `skill-creator`, `ui-builder`,
-`ui-measure`, `ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
+`.claude/skills/` indeholder `adversarial-review`, `run-ironlog`, `skill-creator`, `testing`,
+`ui-builder`, `ui-measure`, `ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
 `invoke_subagent` er ikke et værktøj her.
 
 Det er skrevet ned som mål, ikke som beskrivelse, så det kan **bygges** frem for at blive læst som
@@ -293,6 +293,7 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 | QA på en implementeret runde                   | `ux-qa`                   | Kører EFTER builderen, skriver aldrig kode |
 | En påstand om kontrast, px, afstand, størrelse | `ui-measure`              | Mål frem for at skønne                     |
 | Se appen køre, hente et screenshot             | `run-ironlog`             | Ikke til at afgøre en UI-påstand           |
+| Skrive, rette eller verificere tests           | `testing`                 | Kører alle tre porte + `printTestCount`   |
 
 **Bliver du bedt om at "reviewe", "kigge efter", "vurdere" eller "kritisere" en skærm, så er det
 `ux-review`. Læs den fra disk og følg dens procedure — også når opgaven lyder lille.**

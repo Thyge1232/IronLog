@@ -628,3 +628,11 @@ skal findes forfra.
    `python`, `python3`, `py`, node eller ImageMagick på maskinen (`command -v` og `where.exe` på
    alle seks giver intet). Enhver runde der får en måleopgave her, rammer det samme. En
    `java`-baseret pixelaflæsning virker og er hvad PSM-16 er målt med.
+
+## [2026-08-23] - PSM-03 lukket af ejeren
+
+PSM-03 (selection-semantik) er lukket på ejerens beslutning. Semantik-halvdelen var allerede
+asserteret (`SegmentedGridRowTest:90`, AC-14c PASS); den hørbare halvdel forbliver `[UMÅLT]`
+— ingen har hørt oplæsningen, og ejeren frafaldt kravet. Statuslinjerne er flippet i
+`qa-report.md` og handoffens §17 samme aften. De øvrige åbne noter (PSM-Q1, PSM-N4…N7) er
+urørt.

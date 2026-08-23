@@ -81,4 +81,26 @@ class MuscleGroupTargetTest {
             assert(getDefaultTarget(muscle) > 0) { "$muscle has no sensible default" }
         }
     }
+
+    @Test
+    fun `delegation is byte-identical with the legacy formula under auto`() {
+        // T8 (D1): kroppen er delegeret til EffectiveWeeklyTarget med RotationFactor.AUTO.
+        // Legacy-formlen står inline som orakel — under auto (faktor præcis 1.00f, IEEE-eksakt)
+        // må delegationen aldrig flytte et tal, uanset muskel, baseline eller multiplikator.
+        val baselines = listOf<Int?>(null, 0, 2, 4, 7, 10, 14, 30)
+        val multipliers = listOf<Float?>(null, 0.1f, 0.45f, 1.0f, 1.4f, 4.0f)
+        for (muscle in MuscleGroup.entries) {
+            for (baseline in baselines) {
+                for (multiplier in multipliers) {
+                    val legacy = Math.round((baseline ?: getDefaultTarget(muscle)) * (multiplier ?: 1.0f))
+                        .coerceIn(2, 36)
+                    assertEquals(
+                        "$muscle baseline=$baseline multiplier=$multiplier",
+                        legacy,
+                        computeEffectiveTarget(muscle, baseline, multiplier)
+                    )
+                }
+            }
+        }
+    }
 }

@@ -1,0 +1,100 @@
+package com.example.mymenuapp.screenshots
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
+import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.testutil.MainDispatcherRule
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * De to tilstande analysen fandt blinde vinkler i: loading (state == null — aldrig hvid
+ * flade) og empty (alle muskler skjult — aldrig en tom liste uden forklaring).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class VolumeCockpitStatesScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    private class FakeHost(private val flow: Flow<ProgramVolumeInputs>) : VolumeCockpitHost {
+        override val programInputs: Flow<ProgramVolumeInputs> = flow
+    }
+
+    /** En host der aldrig emitterer — inputs forbliver null → loading-tilstanden. */
+    private fun neverHost() = FakeHost(flow { kotlinx.coroutines.awaitCancellation() })
+
+    private fun inputs(allHidden: Boolean) = ProgramVolumeInputs(
+        days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
+        slots = listOf(
+            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0)
+        ),
+        restDaysPerRotation = -1,
+        blockType = BlockType.ACCUMULATION,
+        weekInBlock = 1,
+        hiddenMuscles = if (allHidden) MuscleGroup.entries.toSet() else emptySet()
+    )
+
+    private fun setContent(dark: Boolean, host: FakeHost, allHidden: Boolean) {
+        val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
+        every { targets.getAllTargetsFlow() } returns flowOf(mapOf(MuscleGroup.CHEST to 10))
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    VolumeCockpitScreen(
+                        onBack = {},
+                        host = host,
+                        editorHost = null,
+                        vm = vm
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `loading light`() {
+        setContent(dark = false, host = neverHost(), allHidden = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-loading-light.png")
+    }
+
+    @Test
+    fun `empty state light`() {
+        setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-empty-light.png")
+    }
+}

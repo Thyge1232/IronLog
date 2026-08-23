@@ -352,6 +352,17 @@ val IronLogCellValue = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+// Volume Cockpit's "Total Targets" hero — the one data tier above IronLogCellValue.
+// The external rewrite shipped it as `titleLarge.copy(fontSize = 24.sp)`, which K13
+// exists to catch: a size at a call site is a tier nobody else can find. lineHeight
+// 26sp matches what the copy inherited from titleLarge, so the token is pixel-identical.
+val IronLogHeroValue = TextStyle(
+    fontFamily = DataFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 24.sp,
+    lineHeight = 26.sp
+)
+
 // #2 (audit): set-cell value tier. bodyLarge (16sp) failed the >=20sp gym-distance
 // requirement; raw fontSize in the cell would violate K13, so a named token is the
 // SSOT-safe fix. DataFont mono + tnum like the other data tiers.

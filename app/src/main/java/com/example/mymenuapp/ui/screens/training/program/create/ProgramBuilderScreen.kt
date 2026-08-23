@@ -137,12 +137,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
-import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.domain.volume.CycleWeek
+import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.LedgerRow
+import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
+import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -171,11 +178,16 @@ import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.muscleShortCode
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.volume.VolumeBar
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
+import com.example.mymenuapp.ui.screens.training.volume.neutralStatus
+import com.example.mymenuapp.ui.screens.training.volume.renderChain
 import com.example.mymenuapp.ui.theme.footerTopEdge
+import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -226,8 +238,6 @@ data class ActiveInputTarget(
     val isFirstKeystroke: Boolean = true
 )
 
-internal const val VOLUME_TOLERANCE_FACTOR = 0.20f
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProgramBuilderScreen(
@@ -238,24 +248,38 @@ fun ProgramBuilderScreen(
     viewModel: ProgramBuilderViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val volumeMultiplier = uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier
+
+    // Volume Cockpit (Fase 2): flag default ON — de gamle ark ligger bag flagget én release.
+    val cockpitEnabled by viewModel.volumeCockpitEnabled.collectAsStateWithLifecycle(initialValue = true)
+
+    if (uiState.showVolumeCockpit) {
+        VolumeCockpitScreen(
+            onBack = { viewModel.closeVolumeCockpit() },
+            host = viewModel,
+            editorHost = viewModel
+        )
+        return
+    }
+
+    // Arkets uge er den samme uge builderen står i — cyklus-ugen for (blok, uge-i-blok).
+    val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
+        CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock) ?: 0]
+    }
 
     val volumeSummary =
         remember(
             uiState.days,
-            uiState.muscleGroupTargets,
+            uiState.muscleGroupTargetBaselines,
             uiState.hiddenMuscleGroups,
             uiState.restDaysPerRotation,
-            uiState.blockType,
-            uiState.weekInBlock
+            volumeWeek
         ) {
             buildPlannedVolumeSummary(
                 uiState.days,
-                uiState.muscleGroupTargets,
+                uiState.muscleGroupTargetBaselines,
                 uiState.hiddenMuscleGroups,
                 uiState.restDaysPerRotation,
-                viewModel.jsonParser,
-                volumeMultiplier
+                volumeWeek
             )
         }
 
@@ -802,11 +826,14 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // Row 5 — planned volume per muscle
+                        // Row 5 — planned volume per muscle; flagget vælger cockpit eller ark.
                         IronLogSettingRow(
                             icon = Icons.Default.BarChart,
                             label = "Planned Volume",
-                            onClick = { viewModel.openPlannedVolumeSheet() }
+                            onClick = {
+                                if (cockpitEnabled) viewModel.openVolumeCockpit()
+                                else viewModel.openPlannedVolumeSheet()
+                            }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -1075,7 +1102,7 @@ fun ProgramBuilderScreen(
                     currentBaselines = uiState.muscleGroupTargetBaselines,
                     hiddenMuscles = uiState.hiddenMuscleGroups,
                     activeBlock = uiState.blockType,
-                    volumeMultiplier = volumeMultiplier,
+                    volumeMultiplier = uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier,
                     onDismiss = { viewModel.closeTargetEditor() },
                     onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
                     onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }
@@ -2529,154 +2556,58 @@ private fun StackRoundChip(label: String) {
     }
 }
 
-internal enum class VolumeRowStatus { ON_TARGET, OVER, UNDER, NOT_TRAINED }
-
-internal data class PlannedVolumeRow(
-    val muscle: MuscleGroup,
-    /** Sets the program delivers in one whole rotation. */
-    val planned: Int,
-    /**
-     * The weekly target expressed over the same rotation. Both numbers are therefore in
-     * rotation units, and the denominator matches the one the analytics heatmap and the
-     * logging bar show — so "planned 12" and "done 4 of 12" can be read against each other.
-     *
-     * This used to work the other way round: planned sets were scaled DOWN to a weekly rate
-     * and compared against the raw weekly target, while every other screen scaled the target
-     * UP to the rotation. Same ratio, different denominators, nothing comparable.
-     */
-    val target: Int,
-    val status: VolumeRowStatus,
-    val deltaPercent: Int
-)
-
 internal data class PlannedVolumeSummary(
-    val rows: List<PlannedVolumeRow>,
+    val rows: List<LedgerRow>,
     val trainingDays: Int, val restDays: Int, val rotationDays: Int,
     val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String
 )
 
 /**
- * Planned HARD sets per muscle — sets whose target RPE reaches [HardSetConstants.RPE_THRESHOLD].
- *
- * The filter used to be absent: every planned set counted regardless of the RPE it was planned
- * at, while the analytics heatmap and the muscle bar only ever counted logged work at RPE 7 or
- * above. With both figures now shown against the same target, planning something as light work
- * would have looked like a shortfall in execution rather than what it is.
- *
- * An unparseable target RPE counts, matching HardSetConstants' treatment of a missing RPE on a
- * logged set: absence of a number is not evidence of easy work.
+ * Fase 1 (5): arket konsumerer domænet (PlannedVolumeCalculator) — adapteren mapper
+ * draft-typerne til ProgramVolumeInputs og afleder summary'et; ingen regnelogik her.
+ * K2-adoptionen: status og zone aflæser domæne-båndet (kanterne er inklusive).
  */
-internal fun computePlannedVolume(
-    days: List<WorkoutDayDraft>,
-    json: Json,
-    volumeMultiplier: Float
-): Map<MuscleGroup, Int> {
-    val acc = mutableMapOf<MuscleGroup, Int>()
-    for (day in days) for (slot in day.exercises) {
-        val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
-        val counted = countableSets(slot, json, volumeMultiplier)
-        if (counted <= 0) continue
-        for (m in muscles) acc[m] = (acc[m] ?: 0) + counted
-    }
-    return acc
-}
-
-/**
- * How many hard sets this slot will actually produce in a session.
- *
- * A back-off slot does not produce [ExerciseSlotDraft.sets] sets. LoggingRepository materialises
- * exactly one top set for it (`setsToGenerate = if (hasBackoffs) 1 else slot.targetSets`) and the
- * back-offs are generated on top of that from the strategy — so the number in the sets column is
- * not merely incomplete for these slots, it is unused. Counting it here was reading a figure the
- * logging side ignores: a slot showing "1" against a strategy with two back-offs plans three hard
- * sets and was reported as one.
- *
- * Back-offs are floored at [HardSetConstants.RPE_THRESHOLD] by ProgressionEngine, so they always
- * clear the bar even when the top set is planned lighter than it — hence the two are gated apart.
- */
-private fun countableSets(slot: ExerciseSlotDraft, json: Json, volumeMultiplier: Float): Int {
-    val strategy = slot.progressionStrategyJson
-        ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
-            as? ProgressionStrategy.RpeAuto
-
-    // The strategy is the authority on target RPE where one exists, matching AiReportEngine;
-    // slot.rpe is the plain-slot case. An unparseable RPE counts, as a missing RPE does on a
-    // logged set: absence of a number is not evidence of easy work.
-    val topRpe = strategy?.targetRpe
-        ?: slot.rpe.toFloatOrNull()
-        ?: HardSetConstants.RPE_THRESHOLD
-    val topCounts = topRpe >= HardSetConstants.RPE_THRESHOLD
-
-    val declared = (slot.sets.toIntOrNull() ?: 0).coerceAtLeast(0)
-    if (!ProgressionEngine.producesBackoffs(strategy)) {
-        // Periodiseringen regulerer kun strategiens back-offs. Basis-sæt (STRAIGHT_SETS, NONE)
-        // tæller altid for det brugeren eksplicit har skrevet i cellen.
-        return if (topCounts) declared else 0
-    }
-    // Back-offs are floored at the threshold by ProgressionEngine, so they always count; only the
-    // top set can drop out, and it is exactly one of the generated sets.
-    val total = ProgressionEngine.generatedSetCount(strategy, declared)
-    return if (topCounts) total else total - 1
-}
-
 internal fun buildPlannedVolumeSummary(
     days: List<WorkoutDayDraft>,
-    effectiveTargets: Map<MuscleGroup, Int>,
+    rawBaselines: Map<MuscleGroup, Int>,
     hidden: Set<MuscleGroup>,
     restDaysRaw: Int,
-    json: Json,
-    volumeMultiplier: Float,
-    tolerance: Float = VOLUME_TOLERANCE_FACTOR // SSOT
+    week: CycleWeek
 ): PlannedVolumeSummary {
-    val planned = computePlannedVolume(days, json, volumeMultiplier)
-    val trainingDays = days.count { it.exercises.isNotEmpty() }
-    // Same derivation the analytics heatmap uses. It was duplicated here, and when the active
-    // program's rest-day count said "auto" both screens quietly computed a seven-day rotation
-    // for a lifter training on eight — wrong in the same direction, in two places.
+    val inputs = ProgramVolumeInputs(
+        // Tomme dage (endnu ingen øvelser) er ikke træningsdage — legacy talte
+        // exercises.isNotEmpty(); domænet tæller !isRestDay. Filteret holder de to ens,
+        // uden at misbruge restDaysInList (som ville vinde over restDaysPerRotation).
+        days = days.filter { it.exercises.isNotEmpty() }.mapIndexed { i, d ->
+            DayInput(d.id, d.name, i, isRestDay = false)
+        },
+        slots = days.flatMap { d -> d.exercises.map { s ->
+            SlotInput(
+                slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
+                primaryMuscles = s.primaryMuscles,
+                strategyJson = s.progressionStrategyJson, rpe = s.rpe,
+                declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id
+            )
+        } },
+        restDaysPerRotation = restDaysRaw,
+        blockType = week.block,
+        weekInBlock = week.weekInBlock,
+        hiddenMuscles = hidden
+    )
+    val ledger = PlannedVolumeCalculator.computeLedger(inputs, rawBaselines, week)
+    // Visningstallene er arkets egne: "5 training + 3 rest" og teaseren. rotationDays kommer
+    // fra de SAMME inputs som rotationsfaktoren — etiket og regnestykke kan ikke skride fra
+    // hinanden (det gjorde de engang, og begge skærme var stille forkerte i samme retning).
+    val trainingDays = inputs.trainingDaysPerRotation
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = trainingDays,
         restDaysPerRotation = restDaysRaw
     )
     val restDays = (rotationDays - trainingDays).coerceAtLeast(0)
-    val tolPct = (tolerance * 100).roundToInt()
-    val trained = mutableListOf<PlannedVolumeRow>()
-    val notTrained = mutableListOf<PlannedVolumeRow>()
-    for (muscle in MuscleGroup.entries) {
-        if (muscle in hidden) continue
-        val p = planned[muscle] ?: 0
-        val weeklyT = effectiveTargets[muscle] ?: 0
-        if (p == 0 && weeklyT == 0) continue
-        // Scale the TARGET onto the rotation, rather than the plan down to a week. Same ratio
-        // either way, but this leaves both numbers in the units the rest of the app counts in,
-        // so the planned figure here and the running count on the analytics heatmap share a
-        // denominator and can actually be compared.
-        val rotationTarget = RotationCalculator.scaleWeeklyTarget(weeklyT, rotationDays)
-        val deltaPct =
-            if (rotationTarget > 0) (((p - rotationTarget) * 100f) / rotationTarget).roundToInt()
-            else 0
-        val status = when {
-            p == 0 -> VolumeRowStatus.NOT_TRAINED
-            rotationTarget <= 0 -> VolumeRowStatus.ON_TARGET
-            abs(deltaPct) <= tolPct -> VolumeRowStatus.ON_TARGET
-            p > rotationTarget -> VolumeRowStatus.OVER
-            else -> VolumeRowStatus.UNDER
-        }
-        val row = PlannedVolumeRow(
-            muscle = muscle,
-            planned = p,
-            target = rotationTarget,
-            status = status,
-            deltaPercent = deltaPct
-        )
-        if (p == 0) notTrained += row else trained += row
-    }
-    trained.sortByDescending { abs(it.deltaPercent) }
-    notTrained.sortBy { it.muscle.ordinal }
-    val alerts = trained.filter { it.status != VolumeRowStatus.ON_TARGET }
-        .sortedByDescending { abs(it.deltaPercent) }
+    val totalPlanned = ledger.sumOf { it.planned }
+    val alerts = ledger.filter { it.status != VolumeRowStatus.IN_BAND && it.planned > 0 }
+    val notTrained = ledger.filter { it.planned == 0 }
     val onTarget = alerts.isEmpty() && notTrained.isEmpty()
-
-    val totalPlanned = planned.values.sum()
     val teaser = buildString {
         append("$totalPlanned sets")
         when {
@@ -2685,36 +2616,7 @@ internal fun buildPlannedVolumeSummary(
             else -> append(" · on target")
         }
     }
-    return PlannedVolumeSummary(trained + notTrained, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser)
-}
-
-private fun fmtVolumeAlert(r: PlannedVolumeRow): String {
-    val code = muscleShortCode(r.muscle)
-    return when (r.status) {
-        VolumeRowStatus.OVER -> "$code +${r.deltaPercent}%"
-        VolumeRowStatus.UNDER -> "$code −${abs(r.deltaPercent)}%"
-        else -> code
-    }
-}
-
-/**
- * The bar answers "is this muscle inside its tolerance", not "how far along is it".
- *
- * It used to borrow [volumeRampColor], a yellow-to-green continuum. Measured against the rows
- * actually on screen, that ramp spanned 1.27:1 from the worst row to a perfect one, and the two
- * rows straddling the ±20% tolerance — one carrying a warning, one a tick — differed by 1.06:1.
- * A continuum cannot show a threshold, and at these saturations it barely showed anything at all.
- *
- * The ramp itself is left alone. RotationVolumeBar on the log screen uses it for progress toward
- * a target, which is exactly what a continuum is for; only this bar, which renders a verdict,
- * stops using it. Same split Theme.kt already argues for between heatColor and volumeRampColor:
- * two views whose numbers look alike but whose questions do not.
- */
-@Composable
-private fun volumeBarColor(status: VolumeRowStatus): Color = when (status) {
-    VolumeRowStatus.ON_TARGET -> MaterialTheme.colorScheme.primary
-    VolumeRowStatus.OVER, VolumeRowStatus.UNDER -> signalPalette(SignalRole.WARNING).onTint
-    VolumeRowStatus.NOT_TRAINED -> MaterialTheme.colorScheme.onSurfaceVariant
+    return PlannedVolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2811,7 +2713,8 @@ private fun PlannedVolumeSheet(
             )
             Spacer(Modifier.height(4.dp))
 
-            if (summary.rows.isEmpty()) {
+            // Rækkesættet er alle ikke-skjulte muskler (D5), så "tomt" betyder: intet planlagt.
+            if (summary.totalPlannedSets == 0) {
                 Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                     // Was a bare centred Text. EmptyStateCompact adds the glyph and the title
                     // tier the rest of the app's empty surfaces use; no subtitle, because the
@@ -2832,25 +2735,7 @@ private fun PlannedVolumeSheet(
 }
 
 @Composable
-private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
-    val onTarget = row.status == VolumeRowStatus.ON_TARGET
-    val notTrained = row.status == VolumeRowStatus.NOT_TRAINED
-    val tierColor = if (onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint
-    val tierIcon = if (onTarget) Icons.Default.Check else Icons.Default.Warning
-    val tierText = when (row.status) {
-        VolumeRowStatus.ON_TARGET -> "On target"
-        VolumeRowStatus.OVER -> "Over +${row.deltaPercent}%"
-        VolumeRowStatus.UNDER -> "Under −${abs(row.deltaPercent)}%"
-        VolumeRowStatus.NOT_TRAINED -> "Not trained"
-    }
-    val caption = buildAnnotatedString {
-        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-            append("${row.planned} / ${row.target} · ")
-        }
-        withStyle(SpanStyle(color = tierColor, fontWeight = FontWeight.Bold)) {
-            append(tierText)
-        }
-    }
+private fun PlannedVolumeRowView(row: LedgerRow) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2858,72 +2743,33 @@ private fun PlannedVolumeRowView(row: PlannedVolumeRow) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            // bodyMedium, not bodyLarge. The muscle name was the largest text in the row and the
-            // least informative part of it — you already know you asked for a muscle breakdown,
-            // and every row carries one. The verdict underneath is what the row is for. It keeps
-            // SemiBold, so the names still scan as the column you read down.
             Text(
-                row.muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) },
+                row.muscle.displayName(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(tierIcon, null, tint = tierColor, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    caption,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 2, // Tillader ombrydning for at beskytte data mod afklipning
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
+            // Kæden forklarer target'et — "10 × 1.10 × 1.00 → 11" (D4: kun viste led).
+            Text(
+                row.chain.renderChain(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = DataFontFamily, fontFeatureSettings = "tnum"
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        // The bold planned figure that sat here was the numerator of the caption's "5 / 7", one
-        // line below it and set larger. Three statements of one ratio per row — caption, number,
-        // bar — and this was the one carrying nothing of its own. Its width goes to the bar,
-        // which had none to spare.
-        VolumeBar(status = row.status, planned = row.planned, target = row.target)
-    }
-}
-
-@Composable
-private fun VolumeBar(status: VolumeRowStatus, planned: Int, target: Int) {
-    val barMax = maxOf(planned, target, 1)
-    val fillFrac = (planned.toFloat() / barMax).coerceIn(0f, 1f)
-    val tickFrac = (target.toFloat() / barMax).coerceIn(0f, 1f)
-    val fillColor = volumeBarColor(status)
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(
-        modifier = Modifier
-            .width(84.dp)
-            .height(8.dp)
-            .clip(MaterialTheme.shapes.small)
-    ) {
-        val h = size.height
-// Demotér hele sporet for at fremhæve zonen (kontrast-sikker)
-        drawRect(color = trackColor.copy(alpha = 0.4f), size = size)
-
-        val zoneWidthPx = size.width * tickFrac * VOLUME_TOLERANCE_FACTOR
-        val tx = (size.width * tickFrac)
-
-// Fremhæv det gyldige "On target"-område med fuld trackColor
-        drawRect(
-            color = trackColor,
-            topLeft = Offset(maxOf(0f, tx - zoneWidthPx), 0f),
-            size = Size(minOf(size.width - maxOf(0f, tx - zoneWidthPx), zoneWidthPx * 2), h)
-        )
-
-        drawRect(color = fillColor, size = Size(size.width * fillFrac, h))
-
-        drawLine(
-            color = tickColor,
-            start = Offset(tx, 0f),
-            end = Offset(tx, h),
-            strokeWidth = 1.5.dp.toPx()
+        Spacer(Modifier.width(8.dp))
+        Text("${row.planned}/${row.chain.target}", style = IronLogCellValue)
+        Spacer(Modifier.width(8.dp))
+        VolumeBar(row)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            neutralStatus(row.status, row.deltaPercent),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1
         )
     }
 }

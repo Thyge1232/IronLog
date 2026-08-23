@@ -1,10 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.volume.CycleWeek
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -12,6 +15,7 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -19,6 +23,10 @@ import org.junit.Test
  * heatmap and the logging bar show what has actually been done over the same rotation. Both
  * halves have to be denominated the same way, or the two numbers cannot be read against each
  * other — which is exactly what went wrong before, in opposite directions.
+ *
+ * Siden 2026-08-23 er arket en ADAPTER over domænet (PlannedVolumeCalculator): disse tests
+ * holder adapterens kontrakt — draft'erne ind, de samme planned/target/status ud som domænet
+ * regner. `week` er en syntetisk CycleWeek så multiplikatoren kan sættes eksplicit pr. test.
  */
 class PlannedVolumeSummaryTest {
 
@@ -35,14 +43,16 @@ class PlannedVolumeSummaryTest {
         }
     }
 
+    /** Syntetisk uge — multiplikatoren er testens præmis, ikke BlockType's kalender. */
+    private fun week(multiplier: Float) = CycleWeek(0, BlockType.ACCUMULATION, 1, multiplier, 7.0f)
+
     private fun day(name: String, vararg slots: ExerciseSlotDraft) =
         WorkoutDayDraft(name = name, exercises = slots.toList().toImmutableList())
 
     /**
-     * A plain accessory. The preset is explicit because ExerciseSlotDraft defaults to
-     * HIT_STANDARD, which is a top-set-plus-back-offs progression and therefore a main lift —
-     * exempt from the block's volume scaling. A fixture that left the default in place was
-     * quietly testing a main lift while claiming to test an accessory.
+     * A plain accessory — straight sets, no strategy. The preset is explicit because the
+     * ExerciseSlotDraft default (HIT_STANDARD) is a back-off progression and would change
+     * what the slot produces.
      */
     private fun slot(sets: Int, vararg muscles: MuscleGroup, rpe: String = "9.0") =
         ExerciseSlotDraft(
@@ -87,17 +97,16 @@ class PlannedVolumeSummaryTest {
                 day("D", slot(sets = 0)),
                 day("E", slot(sets = 0))
             ),
-            effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 3,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
         assertEquals("planned sets stay in rotation units", 16, chest.planned)
-        assertEquals("14 a week over 8 days", 16, chest.target)
-        assertEquals(VolumeRowStatus.ON_TARGET, chest.status)
+        assertEquals("14 a week over 8 days", 16, chest.chain.target)
+        assertEquals(VolumeRowStatus.IN_BAND, chest.status)
     }
 
     @Test
@@ -110,17 +119,16 @@ class PlannedVolumeSummaryTest {
                 day("D", slot(sets = 0)),
                 day("E", slot(sets = 0))
             ),
-            effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 2, // 5 + 2 = 7
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
         assertEquals(14, chest.planned)
-        assertEquals("a seven-day rotation leaves the weekly target as-is", 14, chest.target)
-        assertEquals(VolumeRowStatus.ON_TARGET, chest.status)
+        assertEquals("a seven-day rotation leaves the weekly target as-is", 14, chest.chain.target)
+        assertEquals(VolumeRowStatus.IN_BAND, chest.status)
     }
 
     @Test
@@ -135,16 +143,15 @@ class PlannedVolumeSummaryTest {
                 day("D", slot(sets = 0)),
                 day("E", slot(sets = 0))
             ),
-            effectiveTargets = mapOf(MuscleGroup.BACK to 14),
+            rawBaselines = mapOf(MuscleGroup.BACK to 14),
             hidden = emptySet(),
             restDaysRaw = 3,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
         assertEquals(0, back.deltaPercent)
-        assertEquals(VolumeRowStatus.ON_TARGET, back.status)
+        assertEquals(VolumeRowStatus.IN_BAND, back.status)
     }
 
     @Test
@@ -157,11 +164,10 @@ class PlannedVolumeSummaryTest {
                 day("D", slot(sets = 0)),
                 day("E", slot(sets = 0))
             ),
-            effectiveTargets = mapOf(MuscleGroup.BICEPS to 14),
+            rawBaselines = mapOf(MuscleGroup.BICEPS to 14),
             hidden = emptySet(),
             restDaysRaw = 3,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         val biceps = summary.rows.first { it.muscle == MuscleGroup.BICEPS }
@@ -182,11 +188,10 @@ class PlannedVolumeSummaryTest {
                     slot(sets = 6, MuscleGroup.CHEST, rpe = "6.0")
                 )
             ),
-            effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 6, // 1 + 6 = a 7-day rotation
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(6, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
@@ -203,11 +208,10 @@ class PlannedVolumeSummaryTest {
                     slot(sets = 4, MuscleGroup.BACK, rpe = HardSetConstants.RPE_THRESHOLD.toString())
                 )
             ),
-            effectiveTargets = mapOf(MuscleGroup.BACK to 14),
+            rawBaselines = mapOf(MuscleGroup.BACK to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.BACK }.planned)
@@ -217,11 +221,10 @@ class PlannedVolumeSummaryTest {
     fun `an unparseable target RPE counts rather than silently vanishing`() {
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", slot(sets = 5, MuscleGroup.QUADS, rpe = ""))),
-            effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(5, summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
@@ -232,15 +235,14 @@ class PlannedVolumeSummaryTest {
     @Test
     fun `a back-off slot plans the top set plus its back-offs, not the sets column`() {
         // LoggingRepository materialises one top set for a back-off slot and generates the
-        // back-offs on top of it, so the sets column is not what gets trained. Counting the
-        // column reported one hard set where three will be done.
+        // back-offs on top of that from the strategy, so the sets column is not what gets
+        // trained. Counting the column reported one hard set where three will be done.
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", backoffSlot(sets = 1, MuscleGroup.CHEST, backoffSetCount = 2))),
-            effectiveTargets = mapOf(MuscleGroup.CHEST to 14),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
@@ -253,11 +255,10 @@ class PlannedVolumeSummaryTest {
         val counts = listOf(1, 5, 12).map { columnValue ->
             buildPlannedVolumeSummary(
                 days = listOf(day("A", backoffSlot(sets = columnValue, MuscleGroup.BACK))),
-                effectiveTargets = mapOf(MuscleGroup.BACK to 14),
+                rawBaselines = mapOf(MuscleGroup.BACK to 14),
                 hidden = emptySet(),
                 restDaysRaw = 6,
-                json = json,
-                volumeMultiplier = 1.0f
+                week = week(1.0f)
             ).rows.first { it.muscle == MuscleGroup.BACK }.planned
         }
 
@@ -270,11 +271,10 @@ class PlannedVolumeSummaryTest {
         // is authoritative again — the plain path must not be dragged into the back-off one.
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", backoffSlot(sets = 4, MuscleGroup.QUADS, backoffSetCount = 0))),
-            effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
@@ -288,11 +288,10 @@ class PlannedVolumeSummaryTest {
             days = listOf(
                 day("A", backoffSlot(sets = 1, MuscleGroup.BICEPS, targetRpe = 6.0f, backoffSetCount = 2))
             ),
-            effectiveTargets = mapOf(MuscleGroup.BICEPS to 14),
+            rawBaselines = mapOf(MuscleGroup.BICEPS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(2, summary.rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
@@ -305,11 +304,10 @@ class PlannedVolumeSummaryTest {
             days = listOf(
                 day("A", backoffSlot(sets = 4, MuscleGroup.HAMSTRINGS, backoffPercentage = 0f))
             ),
-            effectiveTargets = mapOf(MuscleGroup.HAMSTRINGS to 14),
+            rawBaselines = mapOf(MuscleGroup.HAMSTRINGS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(4, summary.rows.first { it.muscle == MuscleGroup.HAMSTRINGS }.planned)
@@ -326,71 +324,55 @@ class PlannedVolumeSummaryTest {
         )
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", broken)),
-            effectiveTargets = mapOf(MuscleGroup.SHOULDERS to 14),
+            rawBaselines = mapOf(MuscleGroup.SHOULDERS to 14),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.SHOULDERS }.planned)
     }
 
-    // ── the block reaches the plan, not only the target ─────────────
+    // ── the block reaches the sheet through the target, not the sets column ───
 
     @Test
-    fun `a taper week reduces the planned sets, not just the goal`() {
-        // Peak week 2 at 0.40: four programmed accessory sets become two. Before this the plan
-        // stayed at four while the target dropped to 40%, so the sheet reported a large overshoot
-        // that the lifter could only fix by ignoring their own program.
+    fun `a taper week lowers the target, not the planned sets`() {
+        // 2af01b1 removed accessory scaling: all presets are main lifts, so the column stays as
+        // written and the taper shows in the target the sheet compares against.
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.CHEST))),
-            effectiveTargets = mapOf(MuscleGroup.CHEST to 8),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 8),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 0.40f
+            week = week(0.40f)
         )
 
-        assertEquals(2, summary.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+        val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
+        assertEquals(4, chest.planned)
+        assertEquals(3, chest.chain.target)   // round(8 × 0.40)
     }
 
     @Test
-    fun `an overreach week raises the planned sets`() {
+    fun `an overreach week leaves the planned sets as written`() {
+        // Same 2af01b1 change: the multiplier hits the target, never the sets column.
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.BACK))),
-            effectiveTargets = mapOf(MuscleGroup.BACK to 10),
+            rawBaselines = mapOf(MuscleGroup.BACK to 10),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.50f
+            week = week(1.50f)
         )
 
-        assertEquals(6, summary.rows.first { it.muscle == MuscleGroup.BACK }.planned)
+        val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
+        assertEquals(4, back.planned)
+        assertEquals(15, back.chain.target)   // round(10 × 1.50)
     }
 
     @Test
-    fun `a back-off slot is not scaled twice`() {
-        // Back-off slots already follow the block through WeekConfig.backoffSets. Scaling them
-        // here as well would move the same sets a second time.
-        val summary = buildPlannedVolumeSummary(
-            days = listOf(day("A", backoffSlot(sets = 1, MuscleGroup.QUADS, backoffSetCount = 2))),
-            effectiveTargets = mapOf(MuscleGroup.QUADS to 8),
-            hidden = emptySet(),
-            restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 1.50f
-        )
-
-        assertEquals("1 top + 2 back-offs, untouched by the multiplier", 3,
-            summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
-    }
-
-    @Test
-    fun `a main lift keeps its sets in a taper week that has stripped its back-offs`() {
-        // Peak zeroes back-offs, so the slot no longer looks like a back-off slot at all. Without
-        // the preset it would be read as an accessory and cut by 60% — the one exercise a peak
-        // exists to keep intact.
+    fun `presets are not scaled by the block - the sheet adjusts the target instead`() {
+        // 2af01b1: "Alle presets betragtes nu som main lifts ... Volumen justeres manuelt af
+        // brugeren" — neither lift is cut by the multiplier any more; tapering is expressed in
+        // the target the sheet compares against, not in the sets column.
         val mainLift = ExerciseSlotDraft(
             exerciseId = 1L,
             sets = "2",
@@ -406,36 +388,81 @@ class PlannedVolumeSummaryTest {
 
         val summary = buildPlannedVolumeSummary(
             days = listOf(day("A", mainLift, accessory)),
-            effectiveTargets = mapOf(MuscleGroup.QUADS to 8, MuscleGroup.CALVES to 5),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 8, MuscleGroup.CALVES to 5),
             hidden = emptySet(),
             restDaysRaw = 6,
-            json = json,
-            volumeMultiplier = 0.40f
+            week = week(0.40f)
         )
 
-        assertEquals("the main lift is untouched", 2,
+        assertEquals("the main lift keeps its two sets", 2,
             summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
-        assertEquals("the accessory tapers", 2,
+        assertEquals("the accessory keeps its four sets", 4,
             summary.rows.first { it.muscle == MuscleGroup.CALVES }.planned)
     }
 
     @Test
+    fun `the clamp holds under explicit rotation - K1 correction`() {
+        // Legacy skalerer EFTER clamp: scaleWeeklyTarget(36, 8) = 41 — uden for editorens 2..36.
+        // Domænet clamper produktet til sidst → 36. Adversarial-fund 1: K1 er ikke "±1" ved
+        // clamp-kanterne, men adoptionen er bevidst: arket viser aldrig 41.
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(
+                day("A", slot(30, MuscleGroup.CHEST)),
+                day("B", slot(0)), day("C", slot(0)), day("D", slot(0)), day("E", slot(0))
+            ),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 36),
+            hidden = emptySet(), restDaysRaw = 3, week = week(1.0f)
+        )
+
+        val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
+        assertEquals(36, chest.chain.target)   // round(36×1.14)=41 → clamp 36
+        assertEquals(VolumeRowStatus.IN_BAND, chest.status)   // 30 i bånd(36)=28..44
+    }
+
+    @Test
     fun `rotation length comes from the shared derivation`() {
-        // Auto (-1) must pad to a seven-day week here exactly as it does for the heatmap.
+        // Auto (-1) must pad to a seven-day week exactly here as it does for the heatmap.
         val summary = buildPlannedVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 4, MuscleGroup.QUADS)),
                 day("B", slot(sets = 0)),
                 day("C", slot(sets = 0))
             ),
-            effectiveTargets = mapOf(MuscleGroup.QUADS to 14),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
             restDaysRaw = -1,
-            json = json,
-            volumeMultiplier = 1.0f
+            week = week(1.0f)
         )
 
         assertEquals(3, summary.trainingDays)
         assertEquals(RotationCalculator.DEFAULT_LENGTH_DAYS, summary.rotationDays)
+    }
+
+    @Test
+    fun `the teaser counts off and not trained from the ledger`() {
+        // 4 straight + 3 back-offs = 7 planned; CHEST i bånd, BACK under → "7 sets · 1 off".
+        val backOffSlot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "1",
+            rpe = "9.0",
+            primaryMuscles = listOf(MuscleGroup.BACK),
+            progressionStrategyJson = json.encodeToString<ProgressionStrategy>(
+                ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 2, backoffPercentage = 0.85f)
+            )
+        )
+        val summary = buildPlannedVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 4, MuscleGroup.CHEST), backOffSlot)
+            ),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14, MuscleGroup.BACK to 10),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            week = week(1.0f)
+        )
+
+        assertEquals(7, summary.totalPlannedSets)
+        // 4 < 11 og 3 < 8 — begge under båndet → "2 off".
+        assertEquals("7 sets · 2 off", summary.teaser)
+        assertFalse(summary.onTarget)
     }
 }

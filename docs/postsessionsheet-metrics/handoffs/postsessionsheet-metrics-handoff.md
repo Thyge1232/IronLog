@@ -18,7 +18,8 @@
 >    NEUTRAL-**rollen** har to (`AnalyticsScreen.kt:2492` læser `.base`).
 > 4. **§17's tolv statuslinjer er flippet.** De påstod tolv ID'er åbne som alle var lukket.
 >
-> Kun PSM-03 er stadig åben, og kun til det halve: den hørbare del er `[UMÅLT]`.
+> Kun PSM-03 var stadig åben, og kun til det halve: den hørbare del er `[UMÅLT]`. **Lukket af
+> ejeren 2026-08-23** — den hørbare halvdel forbliver `[UMÅLT]`, aldrig hørt, aldrig PASS.
 >
 > **Hvorfor denne note nævner hvad den rettede:** v2's egen indledning noterede at v1's tabel
 > havde *"syv af ti rækker … som ÅBEN og var lukket"* og erklærede at **den** version bar den
@@ -726,7 +727,7 @@ har ændret sig.
 | PSM-16 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-16: skævhed ~7dp → ~1dp]` | LOW | Periodiseringskortet er 7,3dp bundtungt | Ingen |
 | PSM-17 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-17]` | LOW | Nul fuldførte sæt giver en rapport uden ét ord om det | Ingen. Ordlyden bekræftet af ejeren 2026-08-21 |
 | PSM-02 | `[LUKKET 2026-08-21 — QA PASS; lukket af PSM-14's goldens og tests]` | HIGH | Genklik rydder skalaen — adfærden er bygget, aldrig bevist | Ingen. `SegmentedGridRowTest > re-tapping the selected cell reports null` (`:55`) beviser den. Runde 1 troede fejlagtigt den krævede enheden |
-| PSM-03 | `[ÅBEN]` **delvist** — semantik-halvdelen lukket 2026-08-21, den hørbare halvdel `[UMÅLT]` | HIGH | Selection-semantik | **Forbliver åben.** `Role.RadioButton` + valgt-tilstand er asserteret (`SegmentedGridRowTest:90`, AC-14c PASS). Om skærmlæseren faktisk læser det op er `[UMÅLT]` og må ikke lukkes uden at høre det — og regel 30 forbyder TalkBack på ejerens telefon |
+| PSM-03 | `[LUKKET 2026-08-23 — ejerens beslutning]` — semantik-halvdelen lukket 2026-08-21, den hørbare halvdel forbliver `[UMÅLT]` | HIGH | Selection-semantik | **Lukket af ejeren.** `Role.RadioButton` + valgt-tilstand er asserteret (`SegmentedGridRowTest:90`, AC-14c PASS). Om skærmlæseren faktisk læser det op er `[UMÅLT]` og er aldrig hørt — ejeren frafaldt kravet (regel 30 forbyder TalkBack på ejerens telefon) |
 | PSM-05 | `[LUKKET 2026-08-21 — QA PASS; lukket af PSM-14's goldens]` | MEDIUM | Advarslen om ulogede sæt er aldrig set rendret | Ingen. AC-14d PASS: målt 6,46:1 lys / 8,44:1 mørk, ikon **og** tekst til stede |
 | PSM-L1 | `[LUKKET 2026-08-21 — implementeret; statuslinjen flippet i samme commit som rundens kode]` | — | `owner_decisions.md`s "Åbent efter PSM-07" påstår noget åbent som `UX-10` lukkede 2026-08-17. Målt 0,0dp i dag | Ingen. Se `implementation_log.md:566-572` |
 | PSM-L2 | `[LUKKET 2026-08-21 — implementeret; posten skrevet ud fra de tre commits]` | — | Hele `UX-01`…`UX-11`-runden mangler en post i `implementation_log.md`. Den findes kun i tre commit-beskeder | Ingen. Posten står på `implementation_log.md:576` |

@@ -89,6 +89,7 @@ class UserPreferencesRepository @Inject constructor(
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
+    private val VOLUME_COCKPIT_ENABLED_KEY = booleanPreferencesKey("volume_cockpit_enabled")
 
     /**
      * Every read goes through here. A DataStore read IOException otherwise reaches whoever
@@ -307,5 +308,18 @@ class UserPreferencesRepository @Inject constructor(
             val key = id.toString()
             prefs[FAVORITE_EXERCISES_KEY] = if (current.contains(key)) current - key else current + key
         }
+    }
+
+    /**
+     * Volume Cockpit feature-flag (planens Fase 2 (4)): default ON — de gamle ark ligger bag
+     * flagget én release (N+1-teardown som dateret beslutning), så et problem i cockpittet kan
+     * rulles tilbage uden en app-opdatering.
+     */
+    val volumeCockpitEnabled: Flow<Boolean> = prefsData.map { prefs ->
+        prefs[VOLUME_COCKPIT_ENABLED_KEY] ?: true
+    }
+
+    suspend fun setVolumeCockpitEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[VOLUME_COCKPIT_ENABLED_KEY] = enabled }
     }
 }
