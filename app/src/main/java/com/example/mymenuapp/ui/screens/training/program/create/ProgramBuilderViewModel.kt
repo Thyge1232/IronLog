@@ -126,7 +126,6 @@ data class ProgramBuilderUiState(
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
-    val showTargetEditor: Boolean = false,
     val showVolumeCockpit: Boolean = false
 ) {
     val isEditMode: Boolean get() = originalProgramId != null
@@ -240,17 +239,8 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    /**
-     * The same editor the logging screen opens. Reachable from here because the builder is
-     * where "am I hitting my targets" is the live question — but the targets themselves are
-     * NOT part of the program: MuscleGroupTarget is keyed on the muscle alone, one row each,
-     * shared by every program. Editing them here changes what all your programs are measured
-     * against, which is why the row says so and the save is immediate rather than riding along
-     * with the program's own save.
-     */
-    override fun openTargetEditor() { _uiState.update { it.copy(showTargetEditor = true) } }
-    fun closeTargetEditor() { _uiState.update { it.copy(showTargetEditor = false) } }
-
+    // FUS-9c: openTargetEditor/closeTargetEditor/showTargetEditor er slettet — cockpittet
+    // hoster editoren selv med lokal state (WP3/WP4), så builder-flaget har ingen læsere.
     fun saveMuscleGroupTargets(targets: Map<MuscleGroup, Int>) {
         viewModelScope.launch {
             runCatching { targetRepository.saveTargets(targets) }

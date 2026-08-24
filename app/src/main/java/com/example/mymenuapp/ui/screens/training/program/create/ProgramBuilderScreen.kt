@@ -1018,8 +1018,7 @@ fun ProgramBuilderScreen(
                 )
             }
             // FUS-7 (fusionsplan §4): target-editoren hostes ikke længere her — den bor i
-            // cockpittet (WP3). showTargetEditor-flag og openTargetEditor/closeTargetEditor
-            // ryddes i WP9c (grep-verificeret).
+            // cockpittet (WP3). FUS-9c: flag og openTargetEditor/closeTargetEditor slettet.
 
             // 6. NUMPAD
             AnimatedVisibility(

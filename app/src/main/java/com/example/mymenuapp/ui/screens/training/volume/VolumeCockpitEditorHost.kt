@@ -8,7 +8,6 @@ import com.example.mymenuapp.domain.BlockType
 interface VolumeCockpitEditorHost {
     fun setRestDaysPerRotation(days: Int)
     fun requestFocusDay(dayId: Long, slotId: Long)
-    fun openTargetEditor() {}
     fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {}
 
     // FUS-3 (fusionsplan §4): data-getters + skrivehandlinger til target-editoren.
