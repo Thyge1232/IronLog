@@ -137,7 +137,21 @@ class VolumeCockpitViewModel @Inject constructor(
     }
 
     // ── State ──
-    data class DeltaLine(val totalTargets: Int, val percent: Int, val vsLabel: String)
+    /**
+     * #VC-13: [vsLabel] blev tidligere bygget på dansk her ("vs. ACC u. 1") og lappet om i
+     * View-laget med fem `.replace()`-kald, hvoraf ét erstattede en streng med sig selv.
+     * Strengen bygges nu færdig på engelsk ét sted; View'et formaterer ikke.
+     *
+     * #VC-12: [vsLabelShort] dropper blok-navnet og beholder ugetallet. View'et vælger den,
+     * når den fulde reference ikke kan være på pillens ene linje — det numeriske "+26%"
+     * må aldrig klippes for at give plads til et ellipsis-tegn.
+     */
+    data class DeltaLine(
+        val totalTargets: Int,
+        val percent: Int,
+        val vsLabel: String,
+        val vsLabelShort: String
+    )
     data class CockpitState(
         val week: CycleWeek,
         val currentIndex: Int?,
@@ -176,7 +190,8 @@ class VolumeCockpitViewModel @Inject constructor(
                     if (before > 0) DeltaLine(
                         totalTargets = now,
                         percent = Math.round((now - before) * 100f / before),
-                        vsLabel = "vs. ${CyclePlan.cycle[a].block.stripCode} u. ${CyclePlan.cycle[a].weekInBlock}"
+                        vsLabel = "vs ${CyclePlan.cycle[a].block.stripCode} W${CyclePlan.cycle[a].weekInBlock}",
+                        vsLabelShort = "vs W${CyclePlan.cycle[a].weekInBlock}"
                     ) else null
                 }
                 CockpitState(

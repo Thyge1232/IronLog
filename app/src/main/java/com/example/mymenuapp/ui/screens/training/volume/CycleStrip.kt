@@ -150,16 +150,40 @@ fun CycleStrip(
             val n = cycle.size.coerceAtLeast(1)
             val totalWidth = constraints.maxWidth
             val maxHeight = placeables.maxOfOrNull { it.height } ?: 0
+            val gap = LabelMinGap.roundToPx()
+
+            // #VC-11: den gamle `coerceIn(0, totalWidth - width)` klemte kun mod SKÆRMKANTEN
+            // og så aldrig på naboen. PEAK og DELOAD er begge 1-uges segmenter yderst til
+            // højre, så deres centre konvergerer uanset bredde — ved fontScale 1,3 blev
+            // ordene tegnet oven i hinanden ("PEAKDELOAD" med K og D i samme kolonne).
+            //
+            // To passes frem for at forkorte eller rotere labelen: en label der er skubbet
+            // et par dp fra sit centrum peger stadig på sine egne søjler (det er hele
+            // CycleStripLabelMappingTest's krav), mens en afkortet blokkode ikke gør.
+            //   frem:   skub højre, så label i aldrig starter inde i label i-1
+            //   tilbage: træk venstre, så den sidste holder sig inden for kanten
+            val xs = IntArray(placeables.size)
+            placeables.forEachIndexed { i, placeable ->
+                val weeks = segments.getOrNull(i)?.second
+                val centerFraction =
+                    if (weeks == null) 0f
+                    else (weeks.first + (weeks.last - weeks.first + 1) / 2f) / n
+                xs[i] = (centerFraction * totalWidth - placeable.width / 2f).roundToInt()
+            }
+            for (i in placeables.indices) {
+                val floor = if (i == 0) 0 else xs[i - 1] + placeables[i - 1].width + gap
+                xs[i] = xs[i].coerceAtLeast(floor)
+            }
+            for (i in placeables.indices.reversed()) {
+                val ceiling =
+                    if (i == placeables.lastIndex) totalWidth - placeables[i].width
+                    else xs[i + 1] - placeables[i].width - gap
+                xs[i] = xs[i].coerceAtMost(ceiling).coerceAtLeast(0)
+            }
 
             layout(totalWidth, maxHeight) {
                 placeables.forEachIndexed { i, placeable ->
-                    val weeks = segments.getOrNull(i)?.second ?: return@forEachIndexed
-                    val centerFraction = (weeks.first + (weeks.last - weeks.first + 1) / 2f) / n
-                    val idealCenterX = centerFraction * totalWidth
-                    val x = (idealCenterX - placeable.width / 2f)
-                        .roundToInt()
-                        .coerceIn(0, (totalWidth - placeable.width).coerceAtLeast(0))
-                    placeable.placeRelative(x = x, y = 0)
+                    placeable.placeRelative(x = xs[i], y = 0)
                 }
             }
         }
@@ -200,6 +224,9 @@ fun CycleStrip(
         }
     }
 }
+
+/** #VC-11: mindste luft mellem to bloklabels. Under ~4dp læses de som ét ord. */
+private val LabelMinGap = 6.dp
 
 private fun indexForX(x: Float, width: Int, n: Int): Int =
     ((x / width) * n).toInt().coerceIn(0, n - 1)

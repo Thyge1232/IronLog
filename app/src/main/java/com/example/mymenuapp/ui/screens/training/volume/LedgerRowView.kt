@@ -63,6 +63,14 @@ fun neutralStatus(status: VolumeRowStatus, delta: Int): String = when (status) {
     VolumeRowStatus.UNDER -> "−${abs(delta)}% UNDER"
 }
 
+/**
+ * #VC-15: tolerancezonens skygge stod på 0.40f og målte 2,07:1 lys / 2,12:1 mørk mod den
+ * utonede bane — under WCAG 1.4.11's 3:1 for en grænse der bærer betydning ("hvor ligger
+ * målbåndet"). 0.60f måler 3,21:1 / 3,09:1 (uimeasure.py contrast, onSurfaceVariant over
+ * surfaceVariant). 0.55f blev forkastet: 2,85:1 / 2,82:1, altså stadig under kravet.
+ */
+private const val ZoneAlpha = 0.60f
+
 @Composable
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val band = VolumeTolerance.band(row.chain.target)
@@ -84,7 +92,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
         drawRect(track, size = size)
         val zx0 = w * (band.first / scaleMax).coerceIn(0f, 1f)
         drawRect(
-            color = tick.copy(alpha = 0.40f),
+            color = tick.copy(alpha = ZoneAlpha),
             topLeft = Offset(zx0, 0f),
             size = Size(w - zx0, h)
         )
@@ -219,7 +227,9 @@ fun LedgerRowView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 40.dp)
+                            // #VC-14: 40dp var under 48dp-minimum, og det her er den primære
+                            // vej til at redigere planlagte sæt. Samme token som scan-linjen.
+                            .heightIn(min = SecondaryActionHeight)
                             .clip(MaterialTheme.shapes.small)
                             .clickable { onSupplier(s) }
                             .padding(vertical = 4.dp, horizontal = 4.dp),

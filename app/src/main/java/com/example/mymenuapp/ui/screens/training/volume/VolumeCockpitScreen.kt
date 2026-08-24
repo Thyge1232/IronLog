@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,7 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -245,7 +248,9 @@ fun VolumeCockpitScreen(
                                         border = BorderStroke(1.dp, CardHairline),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 44.dp)
+                                            // #VC-14: 44dp var under 48dp-minimum. Samme token som
+                                            // skærmens øvrige sekundære handlinger, ikke en ny literal.
+                                            .heightIn(min = SecondaryActionHeight)
                                             .clip(MaterialTheme.shapes.small)
                                             .clickable(onClickLabel = "Show inactive muscles") { zeroGroupOpen = !zeroGroupOpen }
                                     ) {
@@ -522,24 +527,7 @@ private fun KpiDashboard(
                 }
                 Spacer(Modifier.height(4.dp))
                 if (delta != null) {
-                    val sign = if (delta.percent > 0) "+" else ""
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, CardHairline)
-                    ) {
-                        Text(
-                            text = "$sign${delta.percent}%\u00A0${formatVsLabel(delta.vsLabel)}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    DeltaPill(delta = delta)
                 } else {
                     Text(
                         text = "BASELINE ONLY",
@@ -555,14 +543,61 @@ private fun KpiDashboard(
     }
 }
 
-private fun formatVsLabel(raw: String): String {
-    return raw
-        .replace("vs.", "vs")
-        .replace("vs ", "vs ")
-        .replace(" u. ", " W")
-        .replace(" U. ", " W")
-        .replace(" u.", " W")
-        .replace(" U.", " W")
+/**
+ * #VC-12: ved 360dp + fontScale 1,3 klippede pillen "+26% vs ACC W1" til "+26% vs ACC…" —
+ * hele ugereferencen forsvandt for at give plads til ét ellipsis-tegn. Ejerens valg
+ * (2026-08-24): forkort referencen til "vs W1"; blok-navnet droppes, ugetallet bevares, og
+ * det numeriske "+26%" klippes ALDRIG. Ombrydning til to linjer blev fravalgt af ejeren —
+ * pillen er én linje og dens højde må ikke ændre sig.
+ *
+ * Mekanismen er en måling, ikke et gæt: [BoxWithConstraints] giver den faktiske indre bredde,
+ * og [rememberTextMeasurer] afgør om den fulde reference passer. Derfor skifter formen kun
+ * dér hvor den ellers ville klippe — ved 393dp står "vs ACC W1" uændret.
+ *
+ * #VC-13: strengen kommer færdigformateret fra ViewModel'en; her formateres intet.
+ *
+ * Den tidligere NBSP mellem tal og reference er væk: `softWrap = false` gør ombrydning umulig,
+ * så en usynlig kodepunkt-hack til samme formål ville være to måder at sige ét på.
+ */
+@Composable
+private fun DeltaPill(
+    delta: VolumeCockpitViewModel.DeltaLine,
+    modifier: Modifier = Modifier
+) {
+    val sign = if (delta.percent > 0) "+" else ""
+    val number = "$sign${delta.percent}%"
+    val style = MaterialTheme.typography.labelSmall.copy(
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum"
+    )
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    BoxWithConstraints(modifier = modifier) {
+        // Pillens indre bredde: kortets bredde minus 2×8dp vandret padding og 2×1dp kant.
+        val innerPx = constraints.maxWidth - with(density) { 18.dp.roundToPx() }
+        val full = "$number ${delta.vsLabel}"
+        val fullWidth = measurer
+            .measure(text = full, style = style, maxLines = 1, softWrap = false)
+            .size.width
+        val text = if (fullWidth <= innerPx) full else "$number ${delta.vsLabelShort}"
+
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(50),
+            border = BorderStroke(1.dp, CardHairline)
+        ) {
+            Text(
+                text = text,
+                style = style,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
 
 @Composable
@@ -576,6 +611,19 @@ private fun RotationChips(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // #VC-10: "Auto" brækkede til "Aut"/"o" netop når den var valgt — og Auto ER
+        // standardværdien, så det var den almindelige tilstand, ikke en sjælden. Årsagen er
+        // en lige weight-deling: et 1-cifret "3" fik lige så meget plads som et 4-tegns
+        // "Auto", og fluebenet foran den valgte label spiste resten.
+        //
+        // Weighten følger nu labelens længde, så pladsen lander hvor tegnene er. Målt:
+        // det alene rækker ved 360dp/fontScale 1,3 (VolumeCockpitUiStateTest), så fluebenet
+        // bliver stående. Handoffen tilbød at fjerne det; det blev fravalgt, fordi det
+        // valgte chip-FYLD kun måler 1,22:1 lyst / 1,51:1 mørkt mod kortet — fluebenet er
+        // en reel kanal, ikke en dekoration.
+        //
+        // Bevidst IKKE maxLines/softWrap på labelen: de ville lave en ombrydning (synlig som
+        // en højere chip, og dermed testbar) om til en tavs afklipning.
         listOf(-1 to "Auto", 1 to "1", 2 to "2", 3 to "3").forEach { (v, label) ->
             IronLogFilterChip(
                 selected = selected == v,
@@ -583,7 +631,7 @@ private fun RotationChips(
                 onClick = { onSet(v) },
                 label = { Text(label) },
                 minHeight = SecondaryActionHeight,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(if (label.length > 1) 1.6f else 1f)
             )
         }
     }

@@ -4,6 +4,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.height
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -38,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Skærm-tilstandstests for den nuværende (21:33) implementering: KPI-kortene, delta-pillen
- * (formatVsLabel-normaliseringen), rækkeindholdet, ZERO VOLUME-gruppen, den udfoldede kæde,
+ * (referencen fra ViewModel'en, #VC-13), rækkeindholdet, ZERO VOLUME-gruppen, den udfoldede kæde,
  * empty state'ets handling og supplier-arket. Følger implementeringen — hvis skærmen ændres,
  * opdateres disse sammen med den.
  */
@@ -70,14 +75,14 @@ class VolumeCockpitUiStateTest {
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
      *  CHEST 16 → OK; QUADS 8 → −50 % UNDER (8 < båndets 12); BACK 0 → ZERO VOLUME. */
-    private fun inputs(allHidden: Boolean = false) = ProgramVolumeInputs(
+    private fun inputs(allHidden: Boolean = false, restDays: Int = 3) = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
             SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 16, 0),
             SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 8, 0),
             SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 0)
         ),
-        restDaysPerRotation = 3,
+        restDaysPerRotation = restDays,
         blockType = BlockType.ACCUMULATION,
         weekInBlock = 3,
         hiddenMuscles = if (allHidden) MuscleGroup.entries.toSet() else emptySet()
@@ -87,7 +92,8 @@ class VolumeCockpitUiStateTest {
         weekIndex: Int = 2,
         allHidden: Boolean = false,
         editorHost: VolumeCockpitEditorHost? = null,
-        onBack: () -> Unit = {}
+        onBack: () -> Unit = {},
+        restDays: Int = 3
     ) {
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(
@@ -102,7 +108,7 @@ class VolumeCockpitUiStateTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     VolumeCockpitScreen(
                         onBack = onBack,
-                        host = FakeHost(MutableStateFlow(inputs(allHidden))),
+                        host = FakeHost(MutableStateFlow(inputs(allHidden, restDays))),
                         editorHost = editorHost,
                         vm = vm
                     )
@@ -130,7 +136,8 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("BASELINE ONLY").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Next week").performClick()
-        // formatVsLabel: "vs. ACC u. 1" → "vs ACC W1"
+        // #VC-13: strengen kommer nu færdig på engelsk fra ViewModel'en — View'et
+        // oversætter ikke længere med en replace-kæde, men den viste tekst er den samme.
         compose.onNodeWithText("vs ACC W1", substring = true).assertIsDisplayed()
     }
 
@@ -200,5 +207,71 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("DONE").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Planned Sets").assertDoesNotExist()
+    }
+
+    // ── Touch targets, #VC-14 ─────────────────────────────────────────────
+
+    /**
+     * #VC-14: ZERO VOLUME-linjen stod på 44dp og den udfoldede leverandør-række på 40dp,
+     * begge under 48dp-minimum. Leverandør-rækken er den primære vej til at redigere
+     * planlagte sæt, så det var den dyreste af de to.
+     */
+    @Test
+    fun `both secondary tap targets are at least 48dp tall`() {
+        setContent(editorHost = RecordingEditorHost())
+
+        val zeroGroup = compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("ZERO VOLUME-linjen måler ${zeroGroup.height}", zeroGroup.height.value >= 48f)
+
+        compose.onNodeWithText("Chest").performClick()   // udfold — leverandøren vises kun der
+        val supplier = compose.onNodeWithText("Bænkpres").getUnclippedBoundsInRoot()
+        assertTrue("leverandør-rækken måler ${supplier.height}", supplier.height.value >= 48f)
+    }
+
+    // ── Rotation-chippen, #VC-10 ──────────────────────────────────────────
+
+    /**
+     * #VC-10: "Auto" brækkede til "Aut"/"o" når den var valgt — og Auto er STANDARDværdien.
+     * Kravet er én linje og uændret chip-højde i forhold til søskende-chippene, målt hvor
+     * det gør ondt: smalleste dokumenterede bredde ved den store tilgængeligheds-skala.
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    fun `the Auto rotation chip stays on one line when selected`() {
+        setContent(restDays = -1)   // -1 = Auto, fixturets og appens standard
+
+        // Rotation-zonen er et eget LazyColumn-item og er ikke komponeret ved start —
+        // performScrollTo kræver en node der allerede findes, performScrollToNode gør ikke.
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Auto"))
+        val auto = compose.onNodeWithText("Auto").getUnclippedBoundsInRoot()
+        val sibling = compose.onNodeWithText("1").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Auto-chippen måler ${auto.height}, søskende ${sibling.height} — en ekstra " +
+                "tekstlinje ville vise sig som en højere chip",
+            kotlin.math.abs(auto.height.value - sibling.height.value) <= 1f
+        )
+    }
+
+    // ── Delta-pillen, #VC-12 ──────────────────────────────────────────────
+
+    /**
+     * #VC-12: ved 360dp + fontScale 1,3 klippede pillen "+26% vs ACC W1" til "+26% vs ACC…" —
+     * hele ugereferencen forsvandt bag ét ellipsis-tegn. Ejerens valg: forkort referencen,
+     * behold tallet. Kravet er derfor at BEGGE dele stadig kan læses.
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    fun `the delta pill keeps both the number and a week reference when space is tight`() {
+        setContent()
+        compose.onNodeWithText("+26% vs W1").assertIsDisplayed()
+    }
+
+    /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    fun `the delta pill keeps the block name when there is room`() {
+        setContent()
+        compose.onNodeWithText("+26% vs ACC W1").assertIsDisplayed()
     }
 }

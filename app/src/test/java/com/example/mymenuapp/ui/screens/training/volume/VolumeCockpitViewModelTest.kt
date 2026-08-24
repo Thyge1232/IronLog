@@ -229,7 +229,30 @@ class VolumeCockpitViewModelTest {
 
         val delta = v.state.value!!.delta
         assertNotNull(delta)
-        assertTrue(delta!!.vsLabel.startsWith("vs. ACC u. 1"))
+        // #VC-13: strengen blev før bygget på dansk ("vs. ACC u. 1") og oversat i View'et
+        // med en kæde af fem `.replace()`. Den bygges nu færdig på engelsk her.
+        assertEquals("vs ACC W1", delta!!.vsLabel)
+        // #VC-12: den korte reference dropper blok-navnet, aldrig ugetallet.
+        assertEquals("vs W1", delta.vsLabelShort)
+    }
+
+    /** #VC-13's success metric: ingen dansk rest og intet ord klemt mod et tal. */
+    @Test
+    fun `vsLabel is english for every anchor week in the cycle`() = runTest(testDispatcher) {
+        val inputs = MutableStateFlow(sampleInputs())
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(inputs))
+        advanceUntilIdle()
+
+        for (week in 1 until CyclePlan.cycle.size) {
+            v.selectWeek(week)
+            advanceUntilIdle()
+            val label = v.state.value!!.delta!!.vsLabel
+            assertFalse("dansk rest i '$label'", label.contains("u."))
+            assertFalse("ord klemt mod tal i '$label'", Regex("""\wW\d""").containsMatchIn(label))
+            assertTrue("mangler 'vs ' i '$label'", label.startsWith("vs "))
+        }
     }
 
     // ── Undo på baselines (PR 3 — D7-revision, ejer-godkendt) ───────────────
