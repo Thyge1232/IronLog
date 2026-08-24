@@ -4,7 +4,8 @@
 repoet igennem.** Beskriver arkitekturen som den **er**, ikke som den burde være. Anbefalinger og
 observerede problemer ligger i [DATAFLOW-OG-RISICI.md](DATAFLOW-OG-RISICI.md).
 
-Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. Alle stier er relative til repo-roden.
+Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. **Opdateret 2026-08-24** efter volumen-fusionen
+(main @ `5434e51`). Alle stier er relative til repo-roden.
 Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 
 ---
@@ -14,8 +15,8 @@ Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 | | | Sådan er det målt |
 |---|---|---|
 | Gradle-moduler | **1** (`:app`) | `settings.gradle.kts` |
-| Kotlin-filer | 237 (main 161 / test 74 / androidTest 2) | `find app/src -name '*.kt' \| wc -l` |
-| Linjer i `main` | 44.616 | `find … -exec wc -l {} +` |
+| Kotlin-filer | 277 (main 176 / test 99 / androidTest 2) | `find app/src -name '*.kt' \| wc -l` |
+| Linjer i `main` | 46.850 | `find … -exec wc -l {} +` |
 | Room-entiteter | 8 | `entities = [...]` i `AppDatabase.kt` |
 | DAO'er | 7 | `abstract fun …Dao()` |
 | Migrationer | 34 (i 30 filer) | `grep -o 'val MIGRATION_[0-9_]*'` — alle 34 er registreret i `ALL_MIGRATIONS` |
@@ -25,8 +26,8 @@ Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 | Interfaces i `main` | 9 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` | `grep -rn '^interface '` |
 | `@Binds` | **1** | `di/PageLoaderModule.kt` |
 | Use cases / interactors | **0 filer** | `find -iname '*usecase*'` → tom |
-| Roborazzi-goldens | 26 PNG | `ls app/src/test/screenshots/` |
-| `@Test`-annotationer | 894 statisk (test) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 877 pr. 2026-08-19) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
+| Roborazzi-goldens | 54 PNG | `ls app/src/test/screenshots/` |
+| `@Test`-annotationer | 1.037 statisk (test) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 1037 pr. 2026-08-24) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
 
 ---
 
@@ -69,7 +70,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (877 l.) — sideholder + ark |
 | **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:634`, kun ved `"ACTIVE"`) |
 | **Komponenter** | `WorkoutSessionComponents.kt` (3.069 l. — `ExerciseGridCard`, `UnifiedSetRow`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
-| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet.kt`, `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:229`) |
+| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:229`) |
 | **ViewModel** | `WorkoutSessionViewModel.kt` (3.406 l., **15 injicerede afhængigheder**) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
 | **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
@@ -78,28 +79,28 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Tests** | `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest`, `ComputeToggleMutationTest`, `DefaultWorkoutPageLoaderTest`, `WorkoutPageBuildersTest`, `PageSupportCachesTest`, `CopyHistoryGroupingTest`, `DayTypeLabelTest`, `QuickExercisePickerSheetTest`, `TemplatePickerBottomSheetTest`, `MuscleTargetEditorSheetTest`, `BackupAgeTest` — alle under `app/src/test/java/…/ui/screens/training/log/` |
 | **Testdouble** | `FakeWorkoutPageLoader.kt` — **plus fixturerne** `testWorkout/testSet/testExercise/testPage` i samme fil. Byg ikke dine egne |
 
-### VOLUME COCKPIT (i Program Builder, 2026-08-23)
+### VOLUME COCKPIT (i Program Builder, 2026-08-23; fusioneret 2026-08-24)
 
 | | |
 |---|---|
-| **Rute** | Ingen egen — fuldskærms-overlay fra builderen (`uiState.showVolumeCockpit`), bag feature-flag `UserPreferencesRepository.volumeCockpitEnabled` (default ON) |
-| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (+ `CycleStrip.kt`, `BaselinesFold.kt`, `LedgerRowView.kt`) |
-| **ViewModel** | `VolumeCockpitViewModel` (`@HiltViewModel`, SavedStateHandle-persisted view-state: uge/mode/expanded/fold/surface/frozen) |
-| **Hosts** | `domain/volume/VolumeCockpitHost` (læsning: `programInputs: Flow<ProgramVolumeInputs>`) + `ui/.../volume/VolumeCockpitEditorHost` (valgfri builder-evner) — implementeret af `ProgramBuilderViewModel` |
+| **Rute** | Ingen egen — fuldskærms-overlay fra builderen (`uiState.showVolumeCockpit`). Feature-flaget `volumeCockpitEnabled` er slettet (FUS-9a) — cockpittet åbnes altid |
+| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (+ `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysSheet.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` slettet FUS-9b) |
+| **ViewModel** | `VolumeCockpitViewModel` (`@HiltViewModel`, SavedStateHandle-persisted view-state: uge/mode/expanded — fold/surface/frozen slettet FUS-9b) |
+| **Hosts** | `domain/volume/VolumeCockpitHost` (læsning: `programInputs: Flow<ProgramVolumeInputs>`) + `ui/.../volume/VolumeCockpitEditorHost` (valgfri builder-evner: rest days, baselines/targets, uge — `setProgramWeekIndex`, `updateSlotSets` m.fl.) — implementeret af `ProgramBuilderViewModel` |
 | **Domain** | `domain/volume/` (8 filer): `PlannedVolumeCalculator` (ledger + Gate2Port), `EffectiveWeeklyTarget` (target-funktionen, D1-delegation), `RotationFactor`, `VolumeTolerance` (band), `VolumeChain` (+fabrik), `CyclePlan`, `VolumeLedger` (inputs), `VolumeCockpitHost` |
-| **Legacy-arket** | `PlannedVolumeSheet` i `ProgramBuilderScreen.kt` er migreret til domænet (Fase 1 (5)) og ligger bag flagget |
-| **Tests** | `domain/volume/`: `VolumeToleranceTest`, `RotationFactorTest`, `VolumeChainTest`, `PlannedVolumeCalculatorTest`; `program/create/`: `PlannedVolumeSummaryTest`, `VolumeLedgerGoldennessTest`; `data/models/MuscleGroupTargetTest` (+T8) |
+| **Arket** | `PlannedVolumeSheet` er slettet (FUS-9a) — cockpittet er den eneste volumenflade; `buildVolumeSummary` i `ProgramBuilderScreen.kt` (omdøbt FUS-10) leverer Volume-rækkens værdi |
+| **Tests** | `domain/volume/`: `VolumeToleranceTest`, `RotationFactorTest`, `VolumeChainTest`, `PlannedVolumeCalculatorTest`; `ui/.../volume/`: `VolumeCockpitViewModelTest`, `VolumeCockpitUiStateTest`, `VolumeCockpitSupplierSheetTest`, `VolumeCockpitGroupTest`, `RestDaysSheetTest`, `RestDaysValueLabelTest`, `VolumeStatusLabelTest`, `VolumeDeltaLineTest`, `CycleStripLabelMappingTest`; `program/create/`: `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`; `screenshots/`: `VolumeCockpit*ScreenshotTest`; `data/models/MuscleGroupTargetTest` (+T8) |
 
 ### PROGRAMS (bundfane 3)
 
 | | |
 |---|---|
 | **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (2.861 l.) → `ProgramBuilderViewModel.kt` (1.152 l.) |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (2.525 l.) → `ProgramBuilderViewModel.kt` (1.220 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-90`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
-| **Ark** | `CustomProgressionBottomSheet.kt`, `MuscleTargetEditorSheet` (delt med LOG) |
-| **Tests** | `ProgramBuilderViewModelTest`, `TrainingProgramListViewModelTest`, `PlannedVolumeSummaryTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest` |
+| **Ark** | `CustomProgressionBottomSheet.kt`, `ProgramPeriodizationSheet` (i `ProgramBuilderScreen.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
+| **Tests** | `ProgramBuilderViewModelTest`, `TrainingProgramListViewModelTest`, `VolumeSummaryTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest` |
 
 ### ANALYTICS (bundfane 1)
 
@@ -291,7 +292,7 @@ tomme tabeller. `MuscleGroupTargetSeedCallback` seeder mål ved `onCreate` af da
 | Repository-tests (6) | `test/…/data/repository/` | MockK mod DAO-interfaces |
 | ViewModel-tests (7) | ved siden af VM'en | MockK `relaxed = true` + `MainDispatcherRule` |
 | Compose-UI-tests | `test/…/ui/screens/` | Robolectric + `createComposeRule` |
-| Screenshot-goldens (8 klasser, 26 PNG) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
+| Screenshot-goldens (54 PNG) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
 | Migration (9 tests) | `androidTest/…/MigrationTest.kt` | `MigrationTestHelper` — **kompileres, køres ikke** |
 
 **Testdoubles:** kun **én** håndskrevet fake — `FakeWorkoutPageLoader.kt`, som også ejer
