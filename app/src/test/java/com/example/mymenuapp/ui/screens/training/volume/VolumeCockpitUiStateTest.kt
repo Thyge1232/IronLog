@@ -263,30 +263,6 @@ class VolumeCockpitUiStateTest {
         assertTrue("leverandør-rækken måler ${supplier.height}", supplier.height.value >= 48f)
     }
 
-    // ── Rotation-chippen, #VC-10 ──────────────────────────────────────────
-
-    /**
-     * #VC-10: "Auto" brækkede til "Aut"/"o" når den var valgt — og Auto er STANDARDværdien.
-     * Kravet er én linje og uændret chip-højde i forhold til søskende-chippene, målt hvor
-     * det gør ondt: smalleste dokumenterede bredde ved den store tilgængeligheds-skala.
-     */
-    @Test
-    @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
-    fun `the Auto rotation chip stays on one line when selected`() {
-        setContent(restDays = -1)   // -1 = Auto, fixturets og appens standard
-
-        // Rotation-zonen er et eget LazyColumn-item og er ikke komponeret ved start —
-        // performScrollTo kræver en node der allerede findes, performScrollToNode gør ikke.
-        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Auto"))
-        val auto = compose.onNodeWithText("Auto").getUnclippedBoundsInRoot()
-        val sibling = compose.onNodeWithText("1").getUnclippedBoundsInRoot()
-        assertTrue(
-            "Auto-chippen måler ${auto.height}, søskende ${sibling.height} — en ekstra " +
-                "tekstlinje ville vise sig som en højere chip",
-            kotlin.math.abs(auto.height.value - sibling.height.value) <= 1f
-        )
-    }
-
     // ── Delta-pillen, #VC-12 ──────────────────────────────────────────────
 
     /**

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -67,8 +68,8 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.muscleShortCode
@@ -105,6 +106,8 @@ fun VolumeCockpitScreen(
 
     // ── Popup-redigering for øvelsessæt ──
     var editingSupplier by remember { mutableStateOf<Supplier?>(null) }
+    // FUS-2 (fusionsplan §4): Rest days-arket hostes lokalt — samme mønster som editingSupplier.
+    var showRestDaysSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(baselineUndo) {
         val undo = baselineUndo ?: return@LaunchedEffect
@@ -335,40 +338,37 @@ fun VolumeCockpitScreen(
                 }
             }
 
-            // ── ZONE 4: ROTATION & BASELINES ──
+            // ── ZONE 4: REST DAYS & BASELINES (FUS-2/B6: "Rotation" er det døde navn) ──
             item(key = "zone_settings") {
                 IndustrialSectionCard(
-                    title = "Rotation & Baselines",
+                    title = "Rest Days & Baselines",
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 ) {
-                    Text(
-                        text = "Rest days per rotation",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    RotationChips(
-                        selected = s.restDaysPerRotation,
-                        enabled = editorHost != null,
-                        onSet = { editorHost?.setRestDaysPerRotation(it) }
-                    )
-                    // A2-7: "Auto" var en sort boks. RotationFactor-dokumentationen definerer auto som
-                    // rest = 7 − trainingDays (trainingDays ∈ 1..7) — vi viser det resolvede tal.
-                    if (s.restDaysPerRotation == -1) {
-                        Spacer(Modifier.height(4.dp))
-                        val autoText = if (s.trainingDaysPerRotation in 1..7)
-                            "Auto — follows your split (${7 - s.trainingDaysPerRotation} rest days)"
-                        else "Auto — follows your split"
+                    // FUS-2 (fusionsplan §4): rotation-chips erstattet af setting-række + sheet.
+                    // Rækkens værdi viser det resolvede tal ("Auto · 3"), ikke kun mode-ordet.
+                    // Uden editorHost er klik no-op, ikke pop (INSPECT-fladen) — rækken er
+                    // read-only, note under den forklarer hvor man redigerer.
+                    IronLogSettingRow(
+                        icon = Icons.Default.CalendarMonth,
+                        label = "Rest days",
+                        onClick = if (editorHost != null) {
+                            { showRestDaysSheet = true }
+                        } else null
+                    ) {
                         Text(
-                            autoText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     if (editorHost == null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Edit rotation in Program Builder",
+                            text = "Edit in Program Builder",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -377,6 +377,8 @@ fun VolumeCockpitScreen(
                     HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(4.dp))
                     // A2-5: ingen synlige muskler = ingen baselines at sætte — folden skjules.
+                    // FUS-2: midlertidig hybrid — BaselinesFold står uændret indtil WP3 erstatter
+                    // den med Baselines-rækken + hostet editor (fusionsplan §4).
                     if (s.rows.isNotEmpty()) {
                         BaselinesFold(
                             open = foldOpen,
@@ -401,6 +403,21 @@ fun VolumeCockpitScreen(
                 editorHost.updateSlotSets(activeSupplier.dayId, activeSupplier.slotId, newSets)
             },
             onDismiss = { editingSupplier = null }
+        )
+    }
+
+    // FUS-2: Rest days-arket. Apply lukker HER (kaldestedet), ikke inde i arket — ellers
+    // "anvender" et scrim-tap også (fusionsplan F2). Kun med editorHost (FUS-2: no-op uden).
+    val current = state
+    if (showRestDaysSheet && editorHost != null && current != null) {
+        RestDaysSheet(
+            currentValue = current.restDaysPerRotation,
+            trainingDaysPerRotation = current.trainingDaysPerRotation,
+            onApply = { days ->
+                editorHost.setRestDaysPerRotation(days)
+                showRestDaysSheet = false
+            },
+            onDismiss = { showRestDaysSheet = false }
         )
     }
 }
@@ -664,43 +681,6 @@ private fun DeltaPill(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun RotationChips(
-    selected: Int,
-    enabled: Boolean,
-    onSet: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // #VC-10: "Auto" brækkede til "Aut"/"o" netop når den var valgt — og Auto ER
-        // standardværdien, så det var den almindelige tilstand, ikke en sjælden. Årsagen er
-        // en lige weight-deling: et 1-cifret "3" fik lige så meget plads som et 4-tegns
-        // "Auto", og fluebenet foran den valgte label spiste resten.
-        //
-        // Weighten følger nu labelens længde, så pladsen lander hvor tegnene er. Målt:
-        // det alene rækker ved 360dp/fontScale 1,3 (VolumeCockpitUiStateTest), så fluebenet
-        // bliver stående. Handoffen tilbød at fjerne det; det blev fravalgt, fordi det
-        // valgte chip-FYLD kun måler 1,22:1 lyst / 1,51:1 mørkt mod kortet — fluebenet er
-        // en reel kanal, ikke en dekoration.
-        //
-        // Bevidst IKKE maxLines/softWrap på labelen: de ville lave en ombrydning (synlig som
-        // en højere chip, og dermed testbar) om til en tavs afklipning.
-        listOf(-1 to "Auto", 1 to "1", 2 to "2", 3 to "3").forEach { (v, label) ->
-            IronLogFilterChip(
-                selected = selected == v,
-                enabled = enabled,
-                onClick = { onSet(v) },
-                label = { Text(label) },
-                minHeight = SecondaryActionHeight,
-                modifier = Modifier.weight(if (label.length > 1) 1.6f else 1f)
             )
         }
     }
