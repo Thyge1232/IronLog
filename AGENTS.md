@@ -374,6 +374,12 @@ er en kandidat, ikke et faktum — efterprøv i kilden.
 `DATAFLOW-OG-RISICI.md` forældes præcis som en statuslinje — og med samme fejlform: den næste
 læser tager kortet, fordi det er billigere at læse end koden.
 
+**Kortet konsulteres FØR koden — og rettes i samme commit som koden.** Inden du implementerer
+i en skærm, slår du dens sektion op (filer, VM, tests, DI-kæde) og efterprøver den med grep;
+kortet er et opslag, ikke facit, og koden vinder ved uenighed. Ved rundens afslutning kører du
+trigger-listen nedenfor + §0-målingerne og retter kortet dér, hvor runden ramte. En runde der
+aldrig åbner kortet, er også den runde der lader det forælde — og næste læser arver fejlen tavst.
+
 Ret kortet **i samme commit** når din runde lander en af disse:
 
 | Ændring                                               | Hvad i kortet der skal med                    |
