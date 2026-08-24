@@ -10,14 +10,16 @@ enhver agent starter uden samtalens kontekst. Alt der kun blev sagt, findes ikke
 
 **Læs dette afsnit først. Det er hvor processen står, ikke hvad den handler om.**
 
-**Målt 2026-08-24 (nyeste status — det meste nedenfor er forældet):**
+**Målt 2026-08-24 aften (nyeste status — det meste nedenfor er forældet):**
 
-- Gren: **`main` @ `d070133`** — `git worktree list` giver **ét træ** (`C:/IronLog/repo`); alle agenttræer er væk.
-- Testtal: **1022 tests / 93 suites** (`printTestCount`, `results just now`, failures=0 — se `docs/baseline.md`).
+- Gren: **`volume-cockpit-audit-r2` @ `a4516f3`** — `git worktree list` giver **ét træ** (`C:/IronLog/repo`). Runden er committet men **ikke merget** til `main` (merge venter på ejeren).
+- Testtal: **1033 tests / 95 suites** (`printTestCount`, `results just now`, failures=0 — se `docs/baseline.md`).
 - **Alle tre porte grønne i dag:** `testDebugUnitTest`, `assembleDebug`, `verifyDesign` (inkl. `verifyRoborazziDebug`).
+- **Volume Cockpit — Audit Runde 2 er færdig og committet** (`1bd83aa`..`a4516f3`): alle 8 audit-fund adresseret (statuslabels i sæt, delta mod Week 1, Block Status-dekodning, tomtilstand, synlighedslinje, Auto med resolvede hviledage, chevron) — svar i `docs/volume-cockpit-audit-r2-response.md`; 8 goldens genoptaget; live-verifikation på enheden (UI-dump i `docs/screenshots/volume-cockpit-r2/dump-app.xml`).
 - **Volume Cockpit runde 1 er færdig og committet** (`fa28ce4`): seks besluttede UX-fund (#VC-10…#VC-15) implementeret + testet; handoffens §7 er flippet til `[LUKKET 2026-08-24]`. Review-køen var lukket 23-08 på ejerens anmodning; den nye handoff v1 er rundens spec og ligger i `docs/volume-cockpit/handoffs/`.
 - **postsessionsheet-metrics runde 3 er færdig og committet** (`d070133`): PSM-18 lukket på ejerbeslutning (form A, loftet bærende — AC-18/§11 præciseret; rummet ligger nu ovenover, +243,6dp / +237,1dp ført som resterende risiko), PSM-19 punktum fjernet + dækningstest. QA-dommen `PARTIAL` er afsluttet; evidensfilerne omdøbt `-foer`/`-efter`.
-- **Åbent, dokumenteret:** supplier-arkets skrivevej (`updateSlotSets`) er `[UMÅLT]`-dækket i JVM-tests — afventer manuel enhedsverifikation. Mørkt tema på post-session-rapporten forbliver `[UMÅLT]` (transitivt målt, ikke direkte).
+- **Åbent, dokumenteret:** supplier-arkets skrivevej (`updateSlotSets`) er `[UMÅLT]`-dækket i JVM-tests — afventer manuel enhedsverifikation. Mørkt tema på post-session-rapporten forbliver `[UMÅLT]` (transitivt målt, ikke direkte). Enheds-QA-matricen (planens §6) er kun delvist gennemført — tekst/layout verificeret live via UI-dump, skærmbilleder udestår (brugeren afbrød optagelsen).
+- **Note:** 13 gamle `docs/program-builder/screenshots/*.png` er slettet i arbejdstræet (ekstern oprydning, ikke committet).
 
 Forrige udgave var dateret 2026-08-19 og var forældet på to punkter, begge målt i dag: den
 påstod at beslutningskøen var tom, og at `postsessionsheet-metrics` lå i Runde 2 i et worktree
