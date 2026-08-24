@@ -46,11 +46,9 @@ import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
@@ -760,75 +758,13 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        IronLogSettingRow(
-                            icon = Icons.Default.CalendarMonth,
-                            label = "Rotation length",
-                            // PB8: bodySmall like every other subtitle. It was labelSmall, which
-                            // is JetBrains Mono — a sentence about a setting, set in the number
-                            // font, directly above a sentence set in Inter.
-                            subtitle = "${volumeSummary.trainingDays} training + ${volumeSummary.restDays} rest"
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays - 1) },
-                                    enabled = volumeSummary.restDays > 0,
-                                    modifier = Modifier.size(48.dp)
-                                ) { Icon(Icons.Default.Remove, "Shorter rotation", modifier = Modifier.size(20.dp)) }
-                                Text(
-                                    "${volumeSummary.rotationDays}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(32.dp),
-                                    textAlign = TextAlign.Center
-                                )
-                                IconButton(
-                                    onClick = { viewModel.setRestDaysPerRotation(volumeSummary.restDays + 1) },
-                                    enabled = volumeSummary.restDays < 7,
-                                    modifier = Modifier.size(48.dp)
-                                ) { Icon(Icons.Default.Add, "Longer rotation", modifier = Modifier.size(20.dp)) }
-                            }
-                        }
-
-                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
-                        // antialiases into the background, so it renders fainter than the token
-                        // says. See DividerHairline in Theme.kt.
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        // Row 4 — weekly targets. Reachable here because this is where "am I
-                        // hitting my targets" is the live question, and the builder used to
-                        // answer it by printing directions to another screen. The subtitle says
-                        // they are global on purpose: MuscleGroupTarget is keyed on the muscle
-                        // alone, so editing one changes what EVERY program is measured against,
-                        // and it saves immediately rather than waiting for Save Program.
-                        IronLogSettingRow(
-                            icon = Icons.Default.Tune,
-                            label = "Weekly targets",
-                            subtitle = "All programs · saved immediately",
-                            onClick = { viewModel.openTargetEditor() }
-                        ) {
-                            Icon(
-                                Icons.Default.ChevronRight,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
-                        // antialiases into the background, so it renders fainter than the token
-                        // says. See DividerHairline in Theme.kt.
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
                         // FUS-6 (fusionsplan §1): Planned Volume → Volume-navigation. Rækken er
                         // nu døren til cockpittet; værdien er sammendraget af det cockpit viser
                         // for samme uge — "126 sets · on target" | "0 sets · baseline only".
                         // Flag-brugen døde med arket: cockpittet åbnes altid (flaget slettes i WP9a).
+                        // FUS-7: Weekly targets- og Rotation length-rækkerne er væk — begge
+                        // redigeres nu i cockpittet (WP2/WP3); "All programs · saved immediately"
+                        // er genetableret der (WP3), så sletningen her lyver ikke.
                         IronLogSettingRow(
                             icon = Icons.Default.BarChart,
                             label = "Volume",
@@ -1088,20 +1024,9 @@ fun ProgramBuilderScreen(
                     }
                 )
             }
-            if (uiState.showTargetEditor) {
-                // The logging screen's editor, reused as-is. Targets are global, so there is
-                // nothing program-specific to configure here.
-                MuscleTargetEditorSheet(
-                    currentBaselines = uiState.muscleGroupTargetBaselines,
-                    hiddenMuscles = uiState.hiddenMuscleGroups,
-                    activeBlock = uiState.blockType,
-                    volumeMultiplier = uiState.blockType.weekConfig(uiState.weekInBlock).volumeMultiplier,
-                    onDismiss = { viewModel.closeTargetEditor() },
-                    onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
-                    onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }
-                )
-            }
-
+            // FUS-7 (fusionsplan §4): target-editoren hostes ikke længere her — den bor i
+            // cockpittet (WP3). showTargetEditor-flag og openTargetEditor/closeTargetEditor
+            // ryddes i WP9c (grep-verificeret).
             if (uiState.showPlannedVolumeSheet) {
                 PlannedVolumeSheet(
                     summary = volumeSummary,
