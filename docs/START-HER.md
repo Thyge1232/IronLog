@@ -12,7 +12,7 @@ enhver agent starter uden samtalens kontekst. Alt der kun blev sagt, findes ikke
 
 **Målt 2026-08-24 aften (nyeste status — det meste nedenfor er forældet):**
 
-- Gren: **`fusion-volume-cockpit` @ `0b66bb1`** (cuttet fra `volume-cockpit-audit-r2` @ `b0cf76a`) — `git worktree list` giver **ét træ** (`C:/IronLog/repo`). Runden er committet men **ikke merget** til `main` (merge venter på ejeren; også audit-r2-grenen venter).
+- **`main` er på `4010e1b`** — både `volume-cockpit-audit-r2` og `fusion-volume-cockpit` er **merget** (fast-forward, 2026-08-24, ejerens "Go"). Grenene findes stadig lokalt (enheds-QA afventer).
 - Testtal: **1037 tests / 97 suites** (`printTestCount`, `results just now`, failures=0 — se `docs/baseline.md`).
 - **Alle tre porte grønne i dag:** `testDebugUnitTest`, `assembleDebug`, `verifyDesign` (inkl. `verifyRoborazziDebug`).
 - **Fusion Program Builder ↔ Volume Cockpit er implementeret** (`d6f99d0`..`0b66bb1`, ét FUS-commit pr. WP): pre-flight P-1…P-13, MuscleTargetEditorSheet flyttet til volume-pakken, Zone 4 → Rest days-række + RestDaysSheet + Baselines-række med hostet editor, tomtilstand → EDIT MUSCLES, SET WEEK AS CURRENT, Volume-navigationsrække, 3-rækket Command Center, Periodization på Block Status-sprog, legacy-sletning (ark, flag, BaselinesFold, frysemaskine, undo, openTargetEditor), navne-sweep (buildVolumeSummary/VolumeSummary). Svar: `docs/volume-fusion-response.md`. QA-matrixen er enhedsverificeret; live-tjek på enheden efter `installDebug` udestår.
