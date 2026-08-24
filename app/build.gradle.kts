@@ -178,7 +178,7 @@ dependencies {
 tasks.register("verifyDesign") {
     group = "verification"
     description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
-    dependsOn("designRules", "verifyRoborazziDebug", "checkAgentRulesSync")
+    dependsOn("designRules", "verifyRoborazziDebug", "checkAgentRulesSync", "checkDesignSync")
 }
 
 /**
@@ -291,6 +291,143 @@ tasks.register("checkAgentRulesSync") {
                     "Er rettelsen lavet i en kopi, så flyt den til AGENTS.md først.\n" +
                     "Kør derefter: bash tools/sync-agent-rules.sh"
             )
+        }
+    }
+}
+
+/**
+ * DESIGN.md er spec'en for design-systemet; Theme.kt er koden. Drift mellem de to er den
+ * fejlform AGENTS.md's kort-regel beskriver — spec'en forældes, og næste læser tager den
+ * fordi den er billigere at læse end koden. Denne task gør drift til en byggefejl (samme
+ * mønster som checkAgentRulesSync): DESIGN.md's palette skal findes i Theme.kt med samme
+ * hex, og rounded/spacing-værdierne skal findes som `N.dp`-literaler i Theme.kt.
+ *
+ * Alias-tabellen binder spec-navnene (primary, bg-dark, …) til kodens tokens (SteelBlue,
+ * DarkColorScheme.background, …) — samme farve, to navne. Typografi er bevidst IKKE
+ * håndhævet: DESIGN.md's skala er K13-standarden, ikke 1:1 M3-roller, og `15sp` (data)
+ * findes ikke som literal i Theme.kt. Skal typografi portes, kræver det en roller-mapping
+ * først — skriv den ind her, ikke som en særregel.
+ */
+tasks.register("checkDesignSync") {
+    group = "verification"
+    description = "DESIGN.md's tokens skal findes i Theme.kt med samme værdi."
+    doLast {
+        val specFile = rootProject.file("DESIGN.md")
+        val themeFile = rootProject.file("app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt")
+        if (!specFile.exists()) {
+            throw GradleException("DESIGN.md mangler — den er spec'en, uden den er design-systemet hjemløst.")
+        }
+        if (!themeFile.exists()) {
+            throw GradleException("Theme.kt mangler: $themeFile")
+        }
+        val specText = specFile.readText().replace("\r\n", "\n")
+        val themeText = themeFile.readText().replace("\r\n", "\n")
+
+        // Alle front-matter-blokke (--- … ---) skal være identiske — en duplikeret blok med
+        // afvigende værdi er drift i sig selv (fundet og ryddet 2026-08-24).
+        val blocks = Regex("(?m)^---\\s*\\n(.*?)^---\\s*\\n", RegexOption.DOT_MATCHES_ALL)
+            .findAll(specText).map { it.groupValues[1] }.toList()
+        if (blocks.size > 1 && blocks.distinct().size != 1) {
+            throw GradleException(
+                "DESIGN.md har ${blocks.size} front-matter-blokke med forskelligt indhold — de skal være identiske."
+            )
+        }
+        val front = blocks.firstOrNull()
+            ?: throw GradleException("DESIGN.md mangler front-matter (--- … ---).")
+
+        // colors:  to-spors-indrykkede "navn: "#RRGGBB""-linjer.
+        val specColors = Regex("""(?m)^  ([a-z0-9-]+): "#([0-9A-Fa-f]{6})"$""")
+            .findAll(front).associate { it.groupValues[1] to it.groupValues[2].uppercase() }
+        // rounded/spacing:  to-spors-indrykkede "navn: "Ndp""-linjer (dp, ikke sp).
+        val specDimens = Regex("""(?m)^  ([a-z0-9-]+): "(\d+)dp"$""")
+            .findAll(front).associate { it.groupValues[1] to it.groupValues[2] }
+
+        // Koden: navngivne tokens + colorScheme-assignments i begge temaer.
+        val codeVals = Regex("""val (\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)""")
+            .findAll(themeText).associate { it.groupValues[1] to it.groupValues[2].uppercase() }
+        // Skema-blokken er lightColorScheme( ... ) — `.*?`-regex stopper ved første
+        // Color(-parentes, så lukkeparentesen findes med en balanceret scanning.
+        fun schemeBlock(marker: String): String {
+            val start = themeText.indexOf(marker)
+            if (start < 0) return ""
+            var depth = 0
+            var i = start + marker.length
+            while (i < themeText.length) {
+                when (themeText[i]) {
+                    '(' -> depth++
+                    ')' -> {
+                        // Kaldets egen lukkeparentes står på depth 0 — indre Color(…)-par
+                        // er allerede balanceret, så depth 0 HER er slutningen på skemaet.
+                        if (depth == 0) return themeText.substring(start + marker.length, i)
+                        depth--
+                    }
+                }
+                i++
+            }
+            return ""
+        }
+        val lightScheme = schemeBlock("lightColorScheme(")
+        val darkScheme = schemeBlock("darkColorScheme(")
+        val schemeHex = { block: String, key: String ->
+            Regex("""(?m)^\s*$key = Color\(0xFF([0-9A-Fa-f]{6})\)""")
+                .find(block)?.groupValues?.get(1)?.uppercase()
+        }
+
+        // Spec-navn → kode-tokens (samme farve, to navne). Enhver kandidat med samme hex tæller.
+        val alias = mapOf(
+            "primary" to listOf("SteelBlue"),
+            "primary-light" to listOf("SteelBlueLight"),
+            "primary-dark" to listOf("SteelBlueDark"),
+            "graphite" to listOf("Graphite"),
+            "graphite-light" to listOf("GraphiteLight"),
+            "graphite-dark" to listOf("GraphiteDark"),
+            "charcoal" to listOf("Charcoal"),
+            "slate-gray" to listOf("SlateGray"),
+            "signal-green" to listOf("SignalGreen"),
+            "signal-orange" to listOf("SignalOrange"),
+            "signal-red" to listOf("SignalRed"),
+            "signal-amber" to listOf("SignalAmber"),
+            "signal-yellow" to listOf("SignalYellow"),
+            "bg-dark" to listOf("Dark:background"),
+            "surface-dark" to listOf("Dark:surface"),
+            "surface-variant-dark" to listOf("Dark:surfaceVariant"),
+            "bg-light" to listOf("Light:background"),
+            "surface-light" to listOf("Light:surface", "SurfaceLight"),
+            "surface-variant-light" to listOf("Light:surfaceVariant", "SurfaceVariantLight")
+        )
+
+        fun codeHex(lookup: String): String? = when {
+            lookup.startsWith("Dark:") -> schemeHex(darkScheme, lookup.removePrefix("Dark:"))
+            lookup.startsWith("Light:") -> schemeHex(lightScheme, lookup.removePrefix("Light:"))
+            else -> codeVals[lookup]
+        }
+
+        val missing = mutableListOf<String>()
+        val drifted = mutableListOf<String>()
+        specColors.forEach { (name, hex) ->
+            val lookups = alias[name]
+            if (lookups == null) {
+                missing += "$name (#$hex) — ingen alias-række i gaten"
+                return@forEach
+            }
+            val found = lookups.mapNotNull { codeHex(it) }
+            when {
+                found.isEmpty() -> missing += "$name (#$hex) — ingen af ${lookups.joinToString()} fundet i Theme.kt"
+                found.none { it == hex } ->
+                    drifted += "$name: spec #$hex, kode #${found.first()} (via ${lookups.joinToString()})"
+            }
+        }
+        specDimens.forEach { (name, value) ->
+            if (!themeText.contains("$value.dp")) {
+                drifted += "$name: spec ${value}dp findes ikke som literal i Theme.kt"
+            }
+        }
+        if (missing.isNotEmpty() || drifted.isNotEmpty()) {
+            val sb = StringBuilder("Drift mellem DESIGN.md og koden:\n")
+            drifted.forEach { sb.append("  - ").append(it).append('\n') }
+            missing.forEach { sb.append("  - ").append(it).append('\n') }
+            sb.append("Spec'en er SSOT for design-systemet — ret koden eller spec'en, aldrig gaten.")
+            throw GradleException(sb.toString())
         }
     }
 }
