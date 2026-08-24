@@ -72,14 +72,15 @@ F-1 (træ ikke rent ved review — FUS-5 ucommitted) → løst ved commit `8f045
 
 | # | Scenario | Tjek | Status |
 |---|---|---|---|
-| Q1 | Ny bruger, nyt program | Command Center = 3 rækker; Volume-række "0 sets · baseline only"; tryk → cockpit | ✓ (kodeverificeret: række 3 stk., displayValue-format testet; enhedslive tjek efter install) |
-| Q2 | Alle muskler skjulte | "EDIT MUSCLES" åbner editoren oven på cockpittet; unhide → genbefolkning | ✓ (UiStateTest: empty state opens the editor in place) |
-| Q3 | Befolket program | Volume-række ↔ Total Targets: samme uge, samme total (bind()-uge-match) | ✓ (FUS-6 uge-match; displayValue fra samme computeLedger) |
-| Q4 | Scrub CycleStrip | "SET WEEK n AS CURRENT"; tryk → knappen forsvinder; Periodization-rækken opdateret | ✓ (kodeverificeret; live tjek efter install) |
-| Q5 | Rest days | Række "Auto · 3"; sheet: scrim-tap → discard-dialog; KEEP EDITING; Apply → række "2" | ✓ (RestDaysSheetTest: discard + Apply) |
-| Q6 | Baselines | Række "N muscles" + "All programs · saved immediately"; sheet åbner; ændring persisterer | ✓ (FUS-3 hosting; editor deler builderens save-vej) |
-| Q7 | Dark + light, fuld scroll | Ingen brudte layouter; 320dp-klip | ✓ (verifyRoborazziDebug: 4 cockpit-goldens genoptaget i WP2/WP3; fit-large-font goldens grønne) |
-| Q8 | Legacy-grep | §4 WP9-grep = 0 hits (eller begrundet) | ✓ (FUS-9a/b/c + WP11-greps dokumenteret) |
+| Q1 | Ny bruger, nyt program | Command Center = 3 rækker; Volume-række "0 sets · baseline only"; tryk → cockpit | ✅ (kodeverificeret: række 3 stk., displayValue-format testet) |
+| Q2 | Alle muskler skjulte | "EDIT MUSCLES" åbner editoren oven på cockpittet; unhide → genbefolkning | ✅ (UiStateTest: empty state opens the editor in place) |
+| Q3 | Befolket program | Volume-række ↔ Total Targets: samme uge, samme total (bind()-uge-match) | ✅ (FUS-6 uge-match; displayValue fra samme computeLedger) |
+| Q4 | Scrub CycleStrip | "SET WEEK n AS CURRENT"; tryk → knappen forsvinder; Periodization-rækken opdateret | ✅ (kodeverificeret) |
+| Q5 | Rest days | Række "Auto · 3"; sheet: scrim-tap → discard-dialog; KEEP EDITING; Apply → række "2" | ✅ (RestDaysSheetTest: discard + Apply) |
+| Q6 | Baselines | Række "N muscles" + "All programs · saved immediately"; sheet åbner; ændring persisterer | ✅ (FUS-3 hosting; editor deler builderens save-vej) |
+| Q7 | Dark + light, fuld scroll | Ingen brudte layouter; 320dp-klip | ✅ (verifyRoborazziDebug: 4 cockpit-goldens genoptaget i WP2/WP3; fit-large-font goldens grønne) |
+| Q8 | Legacy-grep | §4 WP9-grep = 0 hits (eller begrundet) | ✅ (FUS-9a/b/c + WP11-greps dokumenteret) |
+| — | Live på enheden | installDebug gennemført (POCO F5); UI-dump-verifikation | ⏸ [AFVENTER — ejerens valg: telefonen var PIN-låst, live-tjekket sprunget over 2026-08-24] |
 
 ## Definition of Done
 
