@@ -90,6 +90,20 @@ AGENTER         ét worktree hver, egen gren, eget index.
 
 - **Audit, review, critique og QA subagenter** kører ALTID på Pro-modellen (`Model: "pro"`).
 - **Builder, implementation og kodende subagenter** kører på standard/Flash-modellen (`Model: "inherit"`).
+
+**Model-routing under Claude Code (fast regel, besluttet 2026-08-24):** samme opdeling, mappet til
+de modeller der findes her. Analyse og planlægning — `ux-review`, `adversarial-review`,
+`skill-creator`s evalueringsdel, enhver PLAN-fase, enhver "lav en detaljeret implementeringsplan"
+— kører på **Opus eller Fable** (`Agent`-kaldets `model: "opus"` eller `model: "fable"`).
+Rugbrødsarbejdet — `ui-builder`, `testing`, `ux-qa`s selve testkørslen, enhver implementering,
+fejlretning eller testkørsel ud fra en allerede skrevet plan — kører på **Sonnet** (udelad
+`model`, eller sæt `model: "sonnet"` eksplicit).
+
+Forudsætningen er skarp, ikke et engangsvilkår: planen der overdrages til Sonnet skal være
+**nøje detaljeret** — filstier, acceptkriterier, konkrete ændringer — for ellers genudleder
+Sonnet beslutningerne selv, og besparelsen forsvinder i tilbageløb til den dyre model. En plan
+der kun sparer tokens hvis den er tynd, er ikke en besparelse. Reglen gælder for opgaver store
+nok til at bære en subagent-koldstart; en enkelt lille rettelse gennemføres i hovedtråden.
 - **Ingen intermediate status-beskeder ved subagent-start:** Når orkestratoren affyrer en subagent via `invoke_subagent`, skal der være **komplet radiotavshed (ingen "jeg er gået i gang / arbejder i baggrunden"-beskeder i chatten)**. Orkestratoren svarer FØRST brugeren, når subagenten er **100% færdig med hele sin opgave** og har afleveret sit færdige resultat.
 
 **Parallelitet er default, ikke en optimering.** Kan to skærme, to domænemoduler eller to
