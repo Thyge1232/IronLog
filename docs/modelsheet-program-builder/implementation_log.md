@@ -55,7 +55,7 @@
 
 ## [2026-08-13] - Ikke implementeret: `modelsheet-program-builder` (#MS-02)
 
-- **Status:** `ÅBEN — kræver enheden`
+- **Status:** `[LUKKET 2026-08-24 — AC2 omskrevet i handoff v2, begge temaer optaget (qa-report 2026-08-21)]`
 - **Begrundelse:** retningen afhænger af hvordan listen ser ud efter MS-01, og det kan ikke
   afgøres uden at se det. `heightIn(max = 450.dp)` kan vise sig rigtigt, forkert eller
   overflødigt når arket åbner fuldt udfoldet.

@@ -360,12 +360,13 @@ Sluttilstand kontrolleret på capture 12:17: fire chips (45° Leg Press, Bench P
 Deadlift, Hack Squat), Period 4 weeks, sprog English, granularitet Summary,
 Strength Trend aktiv.
 
-### Ét hul der ikke er lukket
+### Ét hul der ikke er lukket — `[LUKKET 2026-08-24 — ejerens beslutning]`
 
 A17 er verificeret i tilgængeligheds-**træet**, ikke ved at høre TalkBack læse op.
 Træet er det TalkBack læser fra, så attributterne er de rigtige — men ordlyden er
 ikke bekræftet med øret. Det kræver at TalkBack slås til på ejerens telefon, og det
-er ikke gjort uden at spørge.
+er ikke gjort uden at spørge. **Ejeren har frafaldet kravet 2026-08-24** (regel 30
+forbyder TalkBack på ejerens telefon): træet er beviset, oplæsningen forbliver aldrig PASS.
 
 ---
 

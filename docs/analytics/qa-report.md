@@ -161,11 +161,12 @@ tilstanden i koden i dag, målt frem for læst.
 | Q1 | FAIL Major | **LUKKET** | `AnalyticsScreen.kt` bruger `signalPalette(SignalRole.SUCCESS).onTint`, ikke `.base`. Målt med `ui-measure` mod tokens: `#166534` på `#FFFFFF` = **7,13:1**, `#4ADE80` på `#1A1A1A` = **9,99:1**, mod kravet 4,5:1 |
 | Q2 | FAIL Minor | **LUKKET** | `implementation_log.md:267` og `:277` bærer begge `SUPERSEDED BY #A18` (var `IMPLEMENTED` + `VERIFIED`), og `:188` noterer hvad der forsvandt |
 | Q3 | FAIL Minor | **LUKKET som noteret** | Historisk: `docs/baseline.md` fandtes ikke da forskellen opstod. Intet at rette |
-| Q4 | CANNOT VERIFY | **ÅBEN** | To efter-billeder er stadig ikke hentet. Kræver enheden |
-| Q5 | RISK | **ÅBEN** | Striben er stadig kun set ved 8 fliser og kun i lyst tema. Kræver enheden |
+| Q4 | CANNOT VERIFY | `[LUKKET 2026-08-24 — ejerens beslutning: efter-billederne udgår; enhedsoptagelse er afsluttet]` | To efter-billeder er aldrig hentet. Krævede enheden |
+| Q5 | RISK | `[LUKKET 2026-08-24 — ejerens beslutning: efter-billederne udgår; enhedsoptagelse er afsluttet]` | Striben er kun set ved 8 fliser i lyst tema. Krævede enheden |
 
-**Alt der kunne lukkes uden telefonen, var allerede lukket.** De to der står tilbage er begge
-capture-afhængige.
+**Alt der kunne lukkes uden telefonen, var allerede lukket.** De to der stod tilbage var begge
+capture-afhængige — og capture-vejen er lukket af ejeren 2026-08-24 (enhedsoptagelse afsluttet),
+så begge er domt som de står.
 
 ### Mønsteret er vigtigere end de to fund
 

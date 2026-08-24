@@ -57,8 +57,9 @@ kende: **alle sytten acceptkriterier PASS, nul fund i implementeringen.** De fem
 - Tre af dem — selvmodsigelser i `review-evidence.md` og en uopfyldelig AC-11c — er **rettet
   2026-08-21** af hovedbogsrunden, sammen med handoffens §17, der påstod tolv ID'er åbne som alle
   var lukket.
-- **PSM-03 er den eneste der stadig er åben,** og kun til det halve: semantik-halvdelen er
-  asserteret, den hørbare halvdel er `[UMÅLT]` og kan ikke måles på ejerens telefon (regel 30).
+- **PSM-03 er lukket på begge halvdele:** semantik-halvdelen er asserteret, og den hørbare
+  halvdel er frafaldet endeligt af ejeren 2026-08-24 (regel 30 — kan ikke måles på ejerens
+  telefon; aldrig PASS).
 - Den femte forskel er `verifyDesign`, se nedenfor.
 
 **Advarsel til den næste agent:** `docs/postsessionsheet-metrics/qa-report.md` er **ukommitteret**
@@ -66,26 +67,16 @@ i hovedtræet (`git status` viser den som `??`). Den findes ikke i noget agenttr
 historikken. Den skal committes, ellers forsvinder skærmens eneste QA-dom ved den første
 oprydning.
 
-### `verifyDesign` er RØD på grenen — og det er ingen skærms runde
+### `verifyDesign` er RØD på grenen — og det er ingen skærms runde — `[LUKKET 2026-08-24]`
 
-Målt i dag på `e2adc91`. Seks Roborazzi-goldens fejler, **alle uden for enhver kørende runde**:
+Målt 2026-08-21 på `e2adc91`. Seks Roborazzi-goldens fejlede, alle uden for enhver kørende runde:
+`AiCoachStudioScreenshotTest` (3: import tab empty dark, with diff card light/dark),
+`OverallCardScreenshotTest` (2), `LargeFontWrapScreenshotTest > overall card at font scale 1_3` (1).
 
-| Test | Antal |
-| --- | --- |
-| `AiCoachStudioScreenshotTest` (`import tab empty dark`, `with diff card light`, `with diff card dark`) | 3 |
-| `OverallCardScreenshotTest` | 2 |
-| `LargeFontWrapScreenshotTest > overall card at font scale 1_3` | 1 |
-
-`docs/baseline.md:127` bærer allerede diagnosen (`0791f0a`: AiCoachStudio manglede sine goldens
-helt, Overall-kortet voksede 802→898 px), og QA har efterprøvet den frem for at citere den —
-samme seks fejler på `main` alene, før merget.
-
-**Konsekvensen er bindende:** så længe grenen er rød, kan **ingen** runde rapportere tre grønne
-porte. Det er ikke en skærms arbejde at rette, og **det mangler stadig en runde.** Det er det
-mest oplagte næste stykke arbejde.
-
-Testtallet er **906 tests / 74 suites** (`docs/baseline.md:127`, målt med `printTestCount` på den
-mergede gren). Slå det op der — citér det ikke fra en rapport.
+**Lukket:** goldensene er genoptaget samme dag (baseline 919-rækken melder `verifyDesign` grøn
+2026-08-21), og `verifyDesign` er grøn i dag (1037 tests, inkl. `verifyRoborazziDebug`).
+`docs/baseline.md:127` bærer diagnosen (`0791f0a`: AiCoachStudio manglede sine goldens helt,
+Overall-kortet voksede 802→898 px).
 
 ### Beslutningskøen: `[AUTO-BESLUTTET]` er tom igen, resten er det ikke
 
@@ -127,15 +118,15 @@ Efterprøvet i kilden 2026-08-21, hver række med sin søgning:
 
 | Punkt | Hvor | Status |
 | --- | --- | --- |
-| Analytics `Q4`, `Q5` | `docs/analytics/qa-report.md:164-165` | **Åben, kræver enheden.** To efter-billeder mangler; striben kun set ved 8 fliser i lyst tema |
-| `A17`s TalkBack-ordlyd | `docs/ai-studio/qa-report.md` | **Åben.** Verificeret i accessibility-træet, aldrig hørt. Regel 30 forbyder TalkBack på ejerens telefon |
-| `PSM-03`s hørbare halvdel | `postsessionsheet-metrics` §17 | **Åben, `[UMÅLT]`.** Samme grund |
-| `docs/settings/` | `owner_decisions.md:37,41,97,101` | **Åben — ejerens.** `BK-Q3`, `BK-Q4` og to About-spørgsmål. **`agents/settings-about-dbversion` arbejder i mappen nu; skriv ikke i den** |
-| `verifyDesign`s seks goldens | se ovenfor | **Åben. Mangler stadig en runde.** Det mest oplagte næste stykke arbejde |
-| `logging` `L6` | `docs/logging/implementation_log.md:225` | `BLOCKED`. **Ikke efterprøvet** — koden er ikke åbnet. Behandl som ukendt, ikke som åben |
-| `program-builder` `BLOCKED` | `docs/program-builder/implementation_log.md:255` | **BLD-10 er lukket** af `agents/pb-kontrast-settingrow`. Øvrige poster i filen er ikke efterprøvet |
-| `modelsheet-loggings` | `qa-report.md:312-319` | **HELT LUKKET. Nul forskelle tilbage.** Se nedenfor |
-| `modelsheet-program-builder` | `qa-report.md:253,258` | **Næsten lukket.** Se nedenfor |
+| Analytics `Q4`, `Q5` | `docs/analytics/qa-report.md:164-165` | `[LUKKET 2026-08-24 — ejerens beslutning: enheds-efterbillederne udgår (optagelse afsluttet); dommene i qa-reporten står]` |
+| `A17`s TalkBack-ordlyd | `docs/ai-studio/qa-report.md` | `[LUKKET 2026-08-24 — ejerens beslutning: verificeret i accessibility-træet; oplæsning kan ikke måles på ejerens telefon (regel 30), kravet frafaldt]` |
+| `PSM-03`s hørbare halvdel | `postsessionsheet-metrics` §17 | `[LUKKET 2026-08-24 — ejerens beslutning: frafaldt endeligt (regel 30); aldrig PASS]` |
+| `docs/settings/` | `owner_decisions.md:37,41,97,101` | `[LUKKET 2026-08-24 — rækken var forældet: alle fire punkter er allerede [LUKKET 2026-08-21] i kilden (S4, BK-Q3, BK-Q4)]` |
+| `verifyDesign`s seks goldens | se ovenfor | `[LUKKET 2026-08-24 — genoptaget; verifyDesign grøn siden 2026-08-21 (baseline 919-rækken)]` |
+| `logging` `L6` | `docs/logging/implementation_log.md:225` | `[LUKKET 2026-08-21 — præmissen modsiges af kilden; efterprøvning i implementation_log.md:442]` |
+| `program-builder` `BLOCKED` | `docs/program-builder/implementation_log.md:255` | `[LUKKET 2026-08-24 — BLD-10 lukket 2026-08-13, flippet 2026-08-21; filen har ingen øvrige åbne statuslinjer]` |
+| `modelsheet-loggings` | `qa-report.md:312-319` | **HELT LUKKET** — historiske domme, uændret med rette |
+| `modelsheet-program-builder` | `qa-report.md:253,258` | `[LUKKET 2026-08-24 — AC2 begge temaer + dumpet findes (08-21); AC6 led 2's hensigt anset opfyldt — kriteriet var skrevet mod View-systemet (ejerens beslutning)]` |
 
 **`modelsheet-loggings` er færdig.** Alle fem forskelle er lukket, hver med sin søgning, i
 skærmens egen appendede efterprøvning nederst i `qa-report.md`: forskel 1
@@ -262,7 +253,7 @@ værktøjsmappe uden at nogen opdagede det før længe efter.
 
 | Skærm | Status |
 | --- | --- |
-| `ai-studio` | Runde 1 implementeret, alle 11 ID'er lukket. Mangler måling på efter-screenshots af A3 og A6, og kontrastmåling af den nye deaktiverede chip. Se `docs/ai-studio/`. |
+| `ai-studio` | `[LUKKET 2026-08-24 — rækken var forældet]` Runde 1 implementeret, alle 11 ID'er lukket; A3/A6-efter-screenshots og den deaktiverede chippes kontrast er målt og lukket i `docs/ai-studio/handoffs/ai-studio-handoff.md` (A3 132 px = 48 dp begge temaer, A6 7 hele rækker ved faktor 0,65, A14-label 9,37:1 lyst / 5,96:1 mørkt; 13 ID'er lukket på måling eller dump). |
 | `analytics` | Se `docs/analytics/`. |
 | `program-builder` | Se `docs/program-builder/` — flyttet fra `docs/screens/` 2026-08-13. |
 | `create-exercise`, `exercise-library`, `logging` | Handoffs findes, se de respektive mapper. |

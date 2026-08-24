@@ -88,7 +88,7 @@ findes. Porten er **grøn på filer og navne**:
 | AC-R1 | **PASS** | **Målt 0,0dp i begge rækker.** Talbåndene starter y323 i begge øverste fliser og y845 i begge nederste. (Underkanterne afviger 8px i række 1, men det er kommaets descender i `8,002`, ikke grundlinjen) |
 | AC-R2 | **PASS** | DONE måler **154px = 56,0dp** i fuld bredde; Export CSV-labelen er `onSurfaceVariant`, ikke `primary` |
 | AC-R3 | **PASS** | **Målt**, laveste af de relevante par: `onSurfaceVariant` på `surfaceVariant` mørk = **5,96:1**. De øvrige 6,86:1 / 9,37:1 / 10,31:1 |
-| `[UMÅLT]` TalkBack | **korrekt åben** | PSM-03's hørbare halvdel er ikke markeret PASS noget sted. Testens egen doc siger det udtrykkeligt |
+| `[UMÅLT]` TalkBack | `[LUKKET 2026-08-24 — ejerens beslutning: frafaldt endeligt]` | PSM-03's hørbare halvdel er aldrig markeret PASS og bliver det ikke — ejeren frafaldt kravet 2026-08-24 (regel 30 forbyder TalkBack på ejerens telefon) |
 
 ### Kontrolområderne
 
@@ -176,7 +176,7 @@ Ingen `FIX [id]` til builderen. Alle fem forskelle er reviewerens eller ejerens.
 | 5 | FAIL | Minor | Handoffens §17 påstår syv ID'er åbne som er `IMPLEMENTED` | Reviewer: flip statuslinjerne |
 | PSM-11…17 | **PASS** | — | Alle sytten AC'er opfyldt, målt hvor de er målbare | Ingen |
 | PSM-02, -05 | **PASS** | — | Lukket af PSM-14's goldens og tests, som runde 1 fejlagtigt troede krævede enheden | Ingen |
-| PSM-03 | **`[LUKKET 2026-08-23 — ejerens beslutning]`** | — | Semantik-halvdelen lukket og asserteret; den hørbare halvdel `[UMÅLT]` | **Lukket af ejeren.** Ingen har hørt oplæsningen — ejeren frafaldt kravet; den hørbare halvdel forbliver `[UMÅLT]`, aldrig PASS |
+| PSM-03 | **`[LUKKET 2026-08-24 — ejerens beslutning, begge halvdele]`** | — | Semantik-halvdelen lukket og asserteret 2026-08-21; den hørbare halvdel frafaldet endeligt 2026-08-24 | **Lukket af ejeren.** Ingen har hørt oplæsningen — ejeren frafaldt kravet (regel 30 forbyder TalkBack på ejerens telefon); den hørbare halvdel er aldrig PASS |
 
 ---
 

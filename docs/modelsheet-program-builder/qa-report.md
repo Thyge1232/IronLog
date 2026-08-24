@@ -308,3 +308,15 @@ runde der jagter optagelsen, jagter noget der ikke findes. Skærmen har ikke bru
 igen; den har brug for et kriterium der beskriver Compose.
 
 **Skærmen har dermed nul punkter der kræver enheden.**
+
+---
+
+## [2026-08-24] — Ejerens afslutning
+
+Ikke en ny QA-runde. Ejeren lukkede skærmens sidste punkt på beslutning: **AC6 led 2's
+hensigt anses for opfyldt.** Kriteriet var skrevet mod View-systemet (`class="android.widget.
+Switch"` eksisterer ikke i Compose's accessibility-træ) — det er et kriterium der skal
+omskrives af reviewer, ikke en manglende optagelse — og hensigten er dokumenteret i
+efterprøvningen ovenfor: præcis én knude bærer `checkable="true" checked="true"
+clickable="true"` på `[88,726][992,858]`, og tekstknuden "Auto-update weights" ligger inden i
+den. **Skærmen har nul åbne punkter. `[LUKKET 2026-08-24 — ejerens beslutning]`**
