@@ -97,9 +97,6 @@ class VolumeCockpitUiStateTest {
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
         )
         val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
-        // selectWeek(0) sætter INGEN anchor (coerced == nuværende) → ingen delta;
-        // selectWeek(2) sætter anchor 0 → delta findes. Derfor er weekIndex en test-præmis.
-        if (weekIndex != 0) vm.selectWeek(weekIndex)
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -112,6 +109,10 @@ class VolumeCockpitUiStateTest {
                 }
             }
         }
+        // FUS-6: bind() nulstiller ugen til programmets position ved åbning — tests vælger
+        // ugen EFTER komposition, ellers overskriver nulstillingen deres valg.
+        compose.waitForIdle()
+        vm.selectWeek(weekIndex)
     }
 
     // ── KPI-kortene ──────────────────────────────────────────────────────
