@@ -5,9 +5,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +41,80 @@ class RestDaysSheetTest {
                 }
             }
         }
+    }
+
+    // FUS-4-dækning (reviewer-fund F-4): hovedmekanismen — discard-guarden og Apply —
+    // var utestet. Begge veje ud (Cancel og scrim) går gennem requestDismiss.
+    @Test
+    fun `dirty sheet asks before discarding on Cancel and KEEP EDITING returns`() {
+        var dismissed = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    RestDaysSheet(
+                        currentValue = 2,
+                        trainingDaysPerRotation = 5,
+                        onApply = {},
+                        onDismiss = { dismissed = true }
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("3").performClick()   // dirty
+        compose.onNodeWithText("CANCEL").performClick()
+        compose.onNodeWithText("Discard changes?").assertExists()
+        compose.onNodeWithText("KEEP EDITING").performClick()
+        compose.onNodeWithText("Discard changes?").assertDoesNotExist()
+        assertEquals(false, dismissed)               // arket er stadig åbent
+
+        compose.onNodeWithText("CANCEL").performClick()
+        compose.onNodeWithText("DISCARD").performClick()
+        assertEquals(true, dismissed)
+    }
+
+    @Test
+    fun `clean sheet dismisses without a dialog`() {
+        var dismissed = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    RestDaysSheet(
+                        currentValue = 2,
+                        trainingDaysPerRotation = 5,
+                        onApply = {},
+                        onDismiss = { dismissed = true }
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("CANCEL").performClick()
+        compose.onNodeWithText("Discard changes?").assertDoesNotExist()
+        assertEquals(true, dismissed)
+    }
+
+    @Test
+    fun `Apply reports the selected value and closes via the caller`() {
+        var applied: Int? = null
+        var dismissed = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    RestDaysSheet(
+                        currentValue = -1,
+                        trainingDaysPerRotation = 5,
+                        onApply = { applied = it },
+                        onDismiss = { dismissed = true }
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("APPLY").performClick()
+        assertEquals(2, applied)
+        assertEquals(false, dismissed)   // arket lukker via kaldestedet (F2), ikke herinde
     }
 
     @Test

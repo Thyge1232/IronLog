@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,7 +41,24 @@ class VolumeCockpitViewModel @Inject constructor(
     private var bindJob: Job? = null
     fun bind(host: VolumeCockpitHost) {
         bindJob?.cancel()                                    // re-indgang akkumulerer ikke
-        bindJob = viewModelScope.launch { host.programInputs.collect { inputs.value = it } }
+        bindJob = viewModelScope.launch {
+            // FUS-6 (fusionsplan §4, trin 3): cockpittet åbner på programmets uge — den uge
+            // builderens række lige sagde. En gemt scrub nulstilles kun når den tilhører en
+            // anden programposition ((blok, uge) er unik i cyklussen, så sammenligningen er
+            // præcis); ellers bevares den. Scrub EFTER åbning er inspektion og røres ikke.
+            val first = host.programInputs.first()
+            val storedWeek = CyclePlan.cycle.getOrNull(selectedWeekIndex.value)
+            if (storedWeek == null ||
+                storedWeek.block != first.blockType ||
+                storedWeek.weekInBlock != first.weekInBlock
+            ) {
+                savedStateHandle.set(
+                    KEY_WEEK, CyclePlan.currentWeekIndex(first.blockType, first.weekInBlock) ?: 0
+                )
+            }
+            inputs.value = first
+            host.programInputs.drop(1).collect { inputs.value = it }
+        }
     }
 
     // ── Persisted view-state: SavedStateHandle — overlever navigation og process death ──

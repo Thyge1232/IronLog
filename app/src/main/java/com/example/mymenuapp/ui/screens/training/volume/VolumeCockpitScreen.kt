@@ -179,10 +179,10 @@ fun VolumeCockpitScreen(
             item(key = "zone_ledger") {
                 // A2-8 (audit runde 2): Den beboede tilstand har ingen global primær-knap —
                 // bevidst afvigelse, logføret her. Handlingerne er rækkenære: udvid en muskelrække →
-                // tryk på en leverandør → justér sæt (SupplierSetEditorSheet); baselines i folden;
-                // rotationsdage i chips. Uden editorHost er skærmen ren læsning (den fremtidige
-                // INSPECT-flade genbruger netop denne skelnen). Chevron på rækkerne tilføjet samme
-                // fund: stien fandtes, men var usynlig.
+                // tryk på en leverandør → justér sæt (SupplierSetEditorSheet); baselines og hviledage
+                // via Zone 4-rækkerne (FUS-2/FUS-3 — folden og chipsene er væk). Uden editorHost er
+                // skærmen ren læsning (den fremtidige INSPECT-flade genbruger netop denne skelnen).
+                // Chevron på rækkerne tilføjet samme fund: stien fandtes, men var usynlig.
                 IndustrialSectionCard(
                     title = "Volume Ledger",
                     modifier = Modifier.padding(horizontal = ScreenPadding)

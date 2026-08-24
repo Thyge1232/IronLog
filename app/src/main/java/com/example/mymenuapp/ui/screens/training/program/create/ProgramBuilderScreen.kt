@@ -249,9 +249,8 @@ fun ProgramBuilderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Volume Cockpit (Fase 2): flag default ON — de gamle ark ligger bag flagget én release.
-    val cockpitEnabled by viewModel.volumeCockpitEnabled.collectAsStateWithLifecycle(initialValue = true)
-
+    // FUS-6: cockpitEnabled-flagets eneste brug (række 5's ark/cockpit-valg) døde med WP6 —
+    // cockpittet åbnes altid nu. Selve flaget i VM slettes i WP9a.
     if (uiState.showVolumeCockpit) {
         VolumeCockpitScreen(
             onBack = { viewModel.closeVolumeCockpit() },
@@ -826,27 +825,21 @@ fun ProgramBuilderScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // Row 5 — planned volume per muscle; flagget vælger cockpit eller ark.
+                        // FUS-6 (fusionsplan §1): Planned Volume → Volume-navigation. Rækken er
+                        // nu døren til cockpittet; værdien er sammendraget af det cockpit viser
+                        // for samme uge — "126 sets · on target" | "0 sets · baseline only".
+                        // Flag-brugen døde med arket: cockpittet åbnes altid (flaget slettes i WP9a).
                         IronLogSettingRow(
                             icon = Icons.Default.BarChart,
-                            label = "Planned Volume",
-                            onClick = {
-                                if (cockpitEnabled) viewModel.openVolumeCockpit()
-                                else viewModel.openPlannedVolumeSheet()
-                            }
+                            label = "Volume",
+                            onClick = { viewModel.openVolumeCockpit() }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = if (volumeSummary.onTarget) Icons.Default.Check else Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = volumeSummary.teaser,
+                                    text = volumeSummary.displayValue,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (volumeSummary.onTarget) MaterialTheme.colorScheme.onSurfaceVariant else signalPalette(SignalRole.WARNING).onTint,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2559,7 +2552,10 @@ private fun StackRoundChip(label: String) {
 internal data class PlannedVolumeSummary(
     val rows: List<LedgerRow>,
     val trainingDays: Int, val restDays: Int, val rotationDays: Int,
-    val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String
+    val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String,
+    // FUS-6 (fusionsplan §3 fase 2): Volume-rækkens værdi — sammendraget af det cockpittet
+    // viser for samme uge (samme computeLedger-kilde). "baseline only" når intet er planlagt.
+    val displayValue: String
 )
 
 /**
@@ -2616,7 +2612,8 @@ internal fun buildPlannedVolumeSummary(
             else -> append(" · on target")
         }
     }
-    return PlannedVolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser)
+    return PlannedVolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser,
+        if (totalPlanned == 0) "0 sets · baseline only" else teaser)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

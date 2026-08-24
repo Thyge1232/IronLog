@@ -37,12 +37,13 @@ forudsætter runde-2-UI'et). **Rundens baseline:** 1033 tests / 95 suites (`docs
 
 | WP | Tag | Commit | Status |
 |---|---|---|---|
-| WP1 | FUS-1 | — | _(venter)_ |
-| WP2 | FUS-2 | — | _(venter)_ |
-| WP3 | FUS-3 | — | _(venter)_ |
-| WP4 | FUS-4 | — | _(venter)_ |
-| WP5 | FUS-5 | — | _(venter)_ |
-| WP6 | FUS-6 | — | _(venter)_ |
+| WP0 | — | `d6f99d0` | ✅ pre-flight (P-1…P-13) — alle stop-gates passerer |
+| WP1 | FUS-1 | `e533d31` | ✅ ren flytning (R099) — porte: test 1033 + assemble grøn; verifyDesign sprunget (ingen UI-ændring) |
+| WP2 | FUS-2 | `4d4bf6d` | ✅ Rest days-række + RestDaysSheet — porte grønne, baseline 1038 |
+| WP3 | FUS-3 | `2264d52` | ✅ Baselines-række + hostet editor — porte grønne |
+| WP4 | FUS-4 | `85a82df` | ✅ Empty state → EDIT MUSCLES lokalt — porte grønne |
+| WP5 | FUS-5 | `8f045e2` | ✅ SET WEEK n AS CURRENT — porte grønne (fase 1 færdig) |
+| WP6 | FUS-6 | — | _(i gang)_ |
 | WP7 | FUS-7 | — | _(venter)_ |
 | WP8 | FUS-8 | — | _(venter)_ |
 | WP9 | FUS-9 | — | _(venter)_ |
@@ -51,7 +52,15 @@ forudsætter runde-2-UI'et). **Rundens baseline:** 1033 tests / 95 suites (`docs
 
 ## Afvigelser undervejs (ud over B1–B6)
 
-_(udfyldes løbende — hver afvigelse med FUS-kommentar + commit-besked + begrundelse.)_
+- **WP2 — chip-vægte:** planens uniforme `weight(1f)` erstattet af den MÅLTE fordeling `1.6f/1f` fra #VC-10 (uniform weight brød "Auto"-labelen ved 360dp/fontScale 1,3). Står i `RestDaysSheet.kt:115–117` + commit-besked.
+- **WP3 — Baselines-række i tomtilstanden:** A2-5-guarden (`rows.isNotEmpty()`) fulgte med folden ud — rækken viser "0 muscles" når alle muskler er skjulte. Bevidst: editoren dækker alle muskler, og tomtilstandens EDIT MUSCLES åbner den. "N muscles" tæller synlige rækker (samme tælling som ledgeren).
+- **WP3 — kommentar-sprog:** FUS-3-kommentaren i `ProgramBuilderViewModel.kt` er dansk, selvom filen ligger i `program/create` (reglen siger engelsk). Matcher filens faktiske blandede praksis — noteret, ikke rettet.
+- **WP1 — FUS-tag:** ingen FUS-1-kommentar i koden (mekanisk flytning) — kun commit-besked. VerifyDesign-skip-grunden står kun i commit-beskeden.
+- **Restancer ført:** `BaselinesFold.kt` er død kode indtil WP9b (0 kaldsteder, planens rækkefølge: slet i WP9b). EDIT MUSCLES-knap-varianten er kun funktionelt dækket (ikke golden — screenshot-fixtures kører editorHost=null).
+
+## Reviewer-fund (pro-model, FUS-0…FUS-4)
+
+F-1 (træ ikke rent ved review — FUS-5 ucommitted) → løst ved commit `8f045e2`. F-2 (svardokument forældet) → denne opdatering. F-3 (død BaselinesFold + stale A2-8-kommentar i skærmen) → kommentar rettet i WP6; filen slettes i WP9b. F-4 (discard-guard/Apply utestet) → tests tilføjet i WP6-committen. F-5 (Baselines-række i tomtilstand) → logget ovenfor. F-6 (port-status i commits) → ført i tabellen. F-7 (golden-dækning) → ført ovenfor. F-8/F-9 (tags/sprog) → ført ovenfor.
 
 ## QA-matrix (§5)
 
