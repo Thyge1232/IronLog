@@ -215,14 +215,14 @@ fun VolumeCockpitScreen(
                             // giver én række pr. ikke-skjult muskel) — derfor 'All muscles hidden',
                             // ikke 'No muscles assigned yet'.
                             EmptyStateCompact(
-                                title = "All muscles hidden",
-                                subtitle = "Unhide muscles in Program Builder to see volume",
+                                title = "No muscles visible",
+                                subtitle = "Unhide muscles to see your volume ledger",
                                 icon = Icons.Default.FitnessCenter,
-                                actionLabel = "BACK TO BUILDER",
-                                onAction = {
-                                    editorHost?.openTargetEditor()
-                                    onBack()
-                                },
+                                // FUS-4 (fusionsplan §4): handlingen bor i cockpittet — editoren
+                                // åbnes ét tap væk, ingen onBack-løbetur gennem builderen.
+                                // Uden editorHost er tomtilstanden ren information (no-op).
+                                actionLabel = if (editorHost != null) "EDIT MUSCLES" else null,
+                                onAction = { showTargetEditor = true },
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                             )
                         } else {

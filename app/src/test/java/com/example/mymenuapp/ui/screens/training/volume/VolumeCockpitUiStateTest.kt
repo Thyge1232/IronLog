@@ -66,11 +66,8 @@ class VolumeCockpitUiStateTest {
     }
 
     private class RecordingEditorHost : VolumeCockpitEditorHost {
-        var targetEditorOpened = false
-        var backCalled = false
         override fun setRestDaysPerRotation(days: Int) {}
         override fun requestFocusDay(dayId: Long, slotId: Long) {}
-        override fun openTargetEditor() { targetEditorOpened = true }
     }
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
@@ -185,20 +182,19 @@ class VolumeCockpitUiStateTest {
     // ── Empty state ──────────────────────────────────────────────────────
 
     @Test
-    fun `empty state offers a way back to the builder`() {
+    fun `empty state opens the editor in place`() {
         val editorHost = RecordingEditorHost()
-        var backCalled = false
-        setContent(allHidden = true, editorHost = editorHost, onBack = { backCalled = true })
+        setContent(allHidden = true, editorHost = editorHost)
 
-        // A2-5: rows er tom UDELUKKENDE når alle muskler er skjult — copy'en siger det.
-        compose.onNodeWithText("All muscles hidden").assertIsDisplayed()
-        compose.onNodeWithText("Unhide muscles in Program Builder to see volume").assertIsDisplayed()
+        // FUS-4: tomtilstanden handler lokalt — editoren åbnes oven på cockpittet,
+        // ingen onBack-løbetur gennem builderen.
+        compose.onNodeWithText("No muscles visible").assertIsDisplayed()
+        compose.onNodeWithText("Unhide muscles to see your volume ledger").assertIsDisplayed()
         // KPI-kortet viser ingen uforklarlige tal — kun forklaringen.
         compose.onNodeWithText("No volume targets until muscles are added").assertIsDisplayed()
-        compose.onNodeWithText("BACK TO BUILDER").performClick()
+        compose.onNodeWithText("EDIT MUSCLES").performClick()
 
-        assertTrue(editorHost.targetEditorOpened)
-        assertTrue(backCalled)
+        compose.onNodeWithText("WEEKLY SET TARGETS").assertIsDisplayed()
     }
 
     // ── Synlighedslinjen, A2-3 ─────────────────────────────────────────────
