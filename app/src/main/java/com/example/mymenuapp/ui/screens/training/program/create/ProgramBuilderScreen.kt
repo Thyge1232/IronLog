@@ -154,7 +154,6 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import androidx.compose.material.icons.filled.FitnessCenter
-import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
@@ -181,12 +180,8 @@ import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
-import com.example.mymenuapp.ui.screens.training.volume.VolumeBar
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
-import com.example.mymenuapp.ui.screens.training.volume.volumeStatusLabel
-import com.example.mymenuapp.ui.screens.training.volume.renderChain
 import com.example.mymenuapp.ui.theme.footerTopEdge
-import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -293,9 +288,10 @@ fun ProgramBuilderScreen(
     // det. Havde grenen været merget frem for skrevet af på den nuværende top, var det blevet et
     // kald til en metode der ikke er der.
     LaunchedEffect(listState.isScrollInProgress) {
+        // FUS-9a: closePlannedVolumeSheet-kaldet døde med arket (WP9a); periodization-sheetet
+        // er builderens aktive redigeringsflade (B1) og lukkes stadig ved scroll.
         if (listState.isScrollInProgress) {
             viewModel.onPeriodizationDismiss()
-            viewModel.closePlannedVolumeSheet()
         }
     }
     val focusManager = LocalFocusManager.current
@@ -1024,15 +1020,6 @@ fun ProgramBuilderScreen(
             // FUS-7 (fusionsplan §4): target-editoren hostes ikke længere her — den bor i
             // cockpittet (WP3). showTargetEditor-flag og openTargetEditor/closeTargetEditor
             // ryddes i WP9c (grep-verificeret).
-            if (uiState.showPlannedVolumeSheet) {
-                PlannedVolumeSheet(
-                    summary = volumeSummary,
-                    isAuto = uiState.restDaysPerRotation < 0,
-                    onRestDaysChange = { viewModel.setRestDaysPerRotation(it) },
-                    onAutoReset = { viewModel.setRestDaysPerRotation(-1) },
-                    onDismiss = { viewModel.closePlannedVolumeSheet() }
-                )
-            }
 
             // 6. NUMPAD
             AnimatedVisibility(
@@ -2536,159 +2523,4 @@ internal fun buildPlannedVolumeSummary(
     }
     return PlannedVolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser,
         if (totalPlanned == 0) "0 sets · baseline only" else teaser)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlannedVolumeSheet(
-    summary: PlannedVolumeSummary,
-    isAuto: Boolean,
-    onRestDaysChange: (Int) -> Unit,
-    onAutoReset: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        // MS-01: the only sheet that keeps the partial opening, and it keeps it on purpose —
-        // read-only, no footer to strand below the fold. Stated rather than left to default,
-        // because the default standing unread is what put SAVE ALL off-screen in three others.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 24.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "PLANNED VOLUME",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Close, "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            // Below the title row, not beside it: sharing a row with the 48dp ✕ left this line
-            // about 60dp short. That alone was not enough — the first attempt also appended the
-            // teaser in the same edit, and "· 2 off" cost more width than moving the line had
-            // won, so it still wrapped and orphaned "off" instead of "sets". Two changes in one
-            // step, the second undoing the first.
-            //
-            // The training-day count is what came out. It is stated verbatim two rows down —
-            // "8 days (5 training + 3 rest)" — so this line was spending its scarcest resource
-            // on a repeat of its own neighbour.
-            //
-            // The verdict half is `summary.teaser`, the exact string the front page's row shows,
-            // rather than a second count computed here. The sheet is where you come to act on
-            // "2 off"; arriving to a header that does not mention it means counting the warning
-            // triangles yourself, and two independent counts of one thing is how they end up
-            // disagreeing.
-            Text(
-                "Per program round · ${summary.teaser}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                // First sentence dropped: the header already says "Per program round · 5
-                // training days · 63 sets". The second stays in short form, because a target
-                // that has been scaled onto the rotation is the one number here that will not
-                // match what the lifter typed into the weekly editor.
-                text = "Targets scaled onto your rotation, so they match the muscle bar.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(16.dp))
-
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Rotation length", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                    Text("${summary.trainingDays + summary.restDays} days (${summary.trainingDays} training + ${summary.restDays} rest)",
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                // Read-only here. The rotation is a property of the PROGRAM, so it is edited on
-                // the builder's front page; this sheet shows it because the numbers below are
-                // divided by it. Two editable copies of one setting is how it ends up disagreeing
-                // with itself.
-            }
-            // PV5. The list below scrolls under this static block, and with nothing between them
-            // the top row was sliced horizontally through the middle of its letters — content
-            // that is obviously cut, under an edge that reads as no edge at all. The original
-            // diagnosis ("two nested scroll surfaces") was wrong: the outer Column does not
-            // scroll. One line is the whole fix; the scroll structure is fine.
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-            Spacer(Modifier.height(4.dp))
-
-            // Rækkesættet er alle ikke-skjulte muskler (D5), så "tomt" betyder: intet planlagt.
-            if (summary.totalPlannedSets == 0) {
-                Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                    // Was a bare centred Text. EmptyStateCompact adds the glyph and the title
-                    // tier the rest of the app's empty surfaces use; no subtitle, because the
-                    // remedy is the exercise list on the same screen and the component's own
-                    // rule is to say it only when it is not already visible.
-                    EmptyStateCompact(
-                        title = "No exercises yet",
-                        icon = Icons.Default.FitnessCenter
-                    )
-                }
-            } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    items(summary.rows, key = { it.muscle }) { row -> PlannedVolumeRowView(row) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlannedVolumeRowView(row: LedgerRow) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                row.muscle.displayName(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-            // Kæden forklarer target'et — "10 × 1.10 × 1.00 → 11" (D4: kun viste led).
-            Text(
-                row.chain.renderChain(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = DataFontFamily, fontFeatureSettings = "tnum"
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text("${row.planned}/${row.chain.target}", style = IronLogCellValue)
-        Spacer(Modifier.width(8.dp))
-        VolumeBar(row)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            volumeStatusLabel(row.status, row.planned, row.chain.target),
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1
-        )
-    }
 }

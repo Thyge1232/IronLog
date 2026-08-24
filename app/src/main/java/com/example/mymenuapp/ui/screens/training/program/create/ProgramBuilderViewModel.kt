@@ -123,7 +123,6 @@ data class ProgramBuilderUiState(
     val currentWeek: Int = 1,
     val weekInBlock: Int = 1,
     val autoSyncTargets: Boolean = false,
-    val showPlannedVolumeSheet: Boolean = false,
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
@@ -277,9 +276,6 @@ class ProgramBuilderViewModel @Inject constructor(
         val week = CyclePlan.cycle.getOrNull(cycleIndex) ?: return
         updatePeriodization(week.block, _uiState.value.progressionScheme, week.weekInBlock)
     }
-
-    fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }
-    fun closePlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = false) } }
 
     fun openVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = true) } }
     fun closeVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = false) } }
@@ -1204,8 +1200,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     // ─── VOLUME COCKPIT-HOST (Fase 2, G7) — tillæg, intet eksisterende ændret ───────────────
 
-    /** Feature-flag (planens Fase 2 (4)): default ON — arkene ligger bag flagget én release. */
-    val volumeCockpitEnabled: Flow<Boolean> = userPrefsRepository.volumeCockpitEnabled
+    // FUS-9a: volumeCockpitEnabled-flaget er slettet — arket og række-5-grenen døde i WP6/WP9a.
 
     override val programInputs: Flow<ProgramVolumeInputs> =
         uiState.map { st -> ProgramVolumeInputs(
