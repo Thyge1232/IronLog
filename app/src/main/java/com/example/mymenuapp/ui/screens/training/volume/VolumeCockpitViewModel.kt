@@ -12,7 +12,6 @@ import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
-import com.example.mymenuapp.domain.volume.stripCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import javax.inject.Named
@@ -128,30 +127,21 @@ class VolumeCockpitViewModel @Inject constructor(
         }
     }
 
-    // ── Ugevalg + delta-anker (session-scoped — pr. definition ikke persisted) ──
-    private var anchorWeek: Int? = null
+    // ── Ugevalg ──
     fun selectWeek(index: Int) {
         val coerced = index.coerceIn(0, CyclePlan.cycle.lastIndex)
-        if (coerced != selectedWeekIndex.value) anchorWeek = selectedWeekIndex.value
         savedStateHandle.set(KEY_WEEK, coerced)
     }
 
     // ── State ──
-    /**
-     * #VC-13: [vsLabel] blev tidligere bygget på dansk her ("vs. ACC u. 1") og lappet om i
-     * View-laget med fem `.replace()`-kald, hvoraf ét erstattede en streng med sig selv.
-     * Strengen bygges nu færdig på engelsk ét sted; View'et formaterer ikke.
-     *
-     * #VC-12: [vsLabelShort] dropper blok-navnet og beholder ugetallet. View'et vælger den,
-     * når den fulde reference ikke kan være på pillens ene linje — det numeriske "+26%"
-     * må aldrig klippes for at give plads til et ellipsis-tegn.
-     */
+    /** A2-2/A2-6: delta i sæt mod Week 1 — aritmetikken bor i computeDeltaLine. */
     data class DeltaLine(
         val totalTargets: Int,
-        val percent: Int,
-        val vsLabel: String,
-        val vsLabelShort: String
-    )
+        val week1Total: Int,
+        val week1Multiplier: Float
+    ) {
+        val setDelta: Int get() = totalTargets - week1Total
+    }
     data class CockpitState(
         val week: CycleWeek,
         val currentIndex: Int?,
@@ -180,20 +170,9 @@ class VolumeCockpitViewModel @Inject constructor(
                     )
                     else -> unsorted.sortedBy { it.muscle.ordinal }   // OVERBLIK: anatomisk
                 }
-                // anchorWeek er ikke combine-nøgle, men ændres KUN i selectWeek,
-                // som også skriver KEY_WEEK (som ER nøgle) → re-emission følger altid.
-                val delta = anchorWeek?.let { a ->
-                    val before = PlannedVolumeCalculator
-                        .computeLedger(inp, bases, CyclePlan.cycle[a])
-                        .sumOf { it.chain.target }
-                    val now = unsorted.sumOf { it.chain.target }
-                    if (before > 0) DeltaLine(
-                        totalTargets = now,
-                        percent = Math.round((now - before) * 100f / before),
-                        vsLabel = "vs ${CyclePlan.cycle[a].block.stripCode} W${CyclePlan.cycle[a].weekInBlock}",
-                        vsLabelShort = "vs W${CyclePlan.cycle[a].weekInBlock}"
-                    ) else null
-                }
+                val week1Rows = PlannedVolumeCalculator
+                    .computeLedger(inp, bases, CyclePlan.cycle.first())
+                val delta = computeDeltaLine(unsorted, week1Rows, CyclePlan.cycle.first())
                 CockpitState(
                     week = wk,
                     currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock),
@@ -217,4 +196,24 @@ class VolumeCockpitViewModel @Inject constructor(
         private const val KEY_SURFACE = "vc_surface"
         private const val KEY_FROZEN = "vc_frozen"
     }
+}
+
+/**
+ * A2-2/A2-6: ren funktion, så delta-aritmetikken kan enhedstestes uden Hilt.
+ * totalTargets beregnes AF RÆKKERNE (samme computeLedger-output som UI viser) —
+ * hero-tal og delta kan ikke divergere per konstruktion. Procenten er fjernet:
+ * rækkefølgen af per-muskel-afrundinger gjorde den uforklarlig (1,40/1,10 giver
+ * +27,3 %; summerede afrundede mål giver et andet tal; ingen af delene er "forkert").
+ */
+internal fun computeDeltaLine(
+    selectedRows: List<LedgerRow>,
+    week1Rows: List<LedgerRow>,
+    week1: CycleWeek
+): VolumeCockpitViewModel.DeltaLine? {
+    if (selectedRows.isEmpty()) return null
+    return VolumeCockpitViewModel.DeltaLine(
+        totalTargets = selectedRows.sumOf { it.chain.target },
+        week1Total = week1Rows.sumOf { it.chain.target },
+        week1Multiplier = week1.multiplier
+    )
 }

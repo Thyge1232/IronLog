@@ -160,7 +160,8 @@ fun VolumeCockpitScreen(
                 KpiDashboard(
                     week = s.week,
                     delta = s.delta,
-                    fallbackTotalTargets = s.rows.sumOf { it.chain.target },
+                    hasTargets = s.rows.isNotEmpty(),
+                    isFirstWeek = selectedWeek == 0,
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 )
             }
@@ -430,7 +431,8 @@ private fun SupplierSetEditorSheet(
 private fun KpiDashboard(
     week: com.example.mymenuapp.domain.volume.CycleWeek,
     delta: VolumeCockpitViewModel.DeltaLine?,
-    fallbackTotalTargets: Int,
+    hasTargets: Boolean,
+    isFirstWeek: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -507,34 +509,46 @@ private fun KpiDashboard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    val totalNum = (delta?.totalTargets ?: fallbackTotalTargets).toString()
-                    Text(
-                        text = totalNum,
-                        style = IronLogHeroValue,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "SETS",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 2.dp)
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                if (delta != null) {
-                    DeltaPill(delta = delta)
+                if (hasTargets) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = (delta?.totalTargets ?: 0).toString(),
+                            style = IronLogHeroValue,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "SETS",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (delta != null && !isFirstWeek) {
+                        DeltaPill(delta = delta)
+                        Spacer(Modifier.height(2.dp))
+                        // A2-2/A2-6: referencen er synlig og i sæt — 126 − 100 = +26 kan
+                        // efterregnes med synlige værdier alene.
+                        Text(
+                            text = "Week 1 (×${"%.2f".format(Locale.US, delta.week1Multiplier)}): ${delta.week1Total} sets",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
                 } else {
+                    Spacer(Modifier.height(4.dp))
+                    // A2-5: erstatter "0 SETS / BASELINE ONLY" — "0 af hvad?" var usvareligt.
                     Text(
-                        text = "BASELINE ONLY",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontWeight = FontWeight.SemiBold
-                        ),
+                        "No volume targets until muscles are added",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -544,28 +558,23 @@ private fun KpiDashboard(
 }
 
 /**
- * #VC-12: ved 360dp + fontScale 1,3 klippede pillen "+26% vs ACC W1" til "+26% vs ACC…" —
- * hele ugereferencen forsvandt for at give plads til ét ellipsis-tegn. Ejerens valg
- * (2026-08-24): forkort referencen til "vs W1"; blok-navnet droppes, ugetallet bevares, og
- * det numeriske "+26%" klippes ALDRIG. Ombrydning til to linjer blev fravalgt af ejeren —
- * pillen er én linje og dens højde må ikke ændre sig.
+ * A2-2/A2-6: deltaet er i SÆT mod Week 1 — "+26 sets vs Week 1" kan efterregnes
+ * mod hero og reference-linjen (126 − 100 = +26). Procenten er væk (per-muskel-
+ * afrundinger gjorde den uforklarlig). NEUTRAL: volumevækst er periodiseringens
+ * plan, ikke en dom (afvigelse fra auditens fortegnsfarve, planens §8.6).
  *
- * Mekanismen er en måling, ikke et gæt: [BoxWithConstraints] giver den faktiske indre bredde,
- * og [rememberTextMeasurer] afgør om den fulde reference passer. Derfor skifter formen kun
- * dér hvor den ellers ville klippe — ved 393dp står "vs ACC W1" uændret.
- *
- * #VC-13: strengen kommer færdigformateret fra ViewModel'en; her formateres intet.
- *
- * Den tidligere NBSP mellem tal og reference er væk: `softWrap = false` gør ombrydning umulig,
- * så en usynlig kodepunkt-hack til samme formål ville være to måder at sige ét på.
+ * #VC-12-mekanismen er bevaret: BoxWithConstraints + rememberTextMeasurer måler,
+ * og ved for lidt plads falder referencen tilbage til "vs W1" — tallet klippes
+ * ALDRIG, og "vs" + ugetal overlever altid.
  */
 @Composable
 private fun DeltaPill(
     delta: VolumeCockpitViewModel.DeltaLine,
     modifier: Modifier = Modifier
 ) {
-    val sign = if (delta.percent > 0) "+" else ""
-    val number = "$sign${delta.percent}%"
+    val signed = if (delta.setDelta >= 0) "+${delta.setDelta}" else "−${-delta.setDelta}"
+    val full = "$signed sets vs Week 1"
+    val short = "$signed sets vs W1"
     val style = MaterialTheme.typography.labelSmall.copy(
         fontWeight = FontWeight.Bold,
         fontFeatureSettings = "tnum"
@@ -574,16 +583,14 @@ private fun DeltaPill(
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier = modifier) {
-        // Pillens indre bredde: kortets bredde minus 2×8dp vandret padding og 2×1dp kant.
         val innerPx = constraints.maxWidth - with(density) { 18.dp.roundToPx() }
-        val full = "$number ${delta.vsLabel}"
         val fullWidth = measurer
             .measure(text = full, style = style, maxLines = 1, softWrap = false)
             .size.width
-        val text = if (fullWidth <= innerPx) full else "$number ${delta.vsLabelShort}"
+        val text = if (fullWidth <= innerPx) full else short
 
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = signalPalette(SignalRole.NEUTRAL).tint,
             shape = RoundedCornerShape(50),
             border = BorderStroke(1.dp, CardHairline)
         ) {

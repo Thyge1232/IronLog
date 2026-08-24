@@ -215,43 +215,44 @@ class VolumeCockpitViewModelTest {
     }
 
     @Test
-    fun `selecting another week shows a target delta against the previous one`() = runTest(testDispatcher) {
+    fun `delta always compares to week 1 of the cycle`() = runTest(testDispatcher) {
         val inputs = MutableStateFlow(sampleInputs())
         val v = vm()
         collect(v, backgroundScope)
         v.bind(FakeHost(inputs))
         advanceUntilIdle()
 
-        assertNull(v.state.value!!.delta)
+        val week1 = v.state.value!!.delta
+        assertNotNull(week1)
+        assertEquals(0, week1!!.setDelta)                     // uge 0 ER Week 1
+        assertEquals(CyclePlan.cycle.first().multiplier, week1.week1Multiplier, 0f)
+        assertEquals(week1.totalTargets, week1.week1Total)
 
-        v.selectWeek(1)   // ACC uge 2 — anchorWeek bliver 0
+        v.selectWeek(1)   // ACC uge 2
         advanceUntilIdle()
 
         val delta = v.state.value!!.delta
         assertNotNull(delta)
-        // #VC-13: strengen blev før bygget på dansk ("vs. ACC u. 1") og oversat i View'et
-        // med en kæde af fem `.replace()`. Den bygges nu færdig på engelsk her.
-        assertEquals("vs ACC W1", delta!!.vsLabel)
-        // #VC-12: den korte reference dropper blok-navnet, aldrig ugetallet.
-        assertEquals("vs W1", delta.vsLabelShort)
+        assertEquals(delta!!.totalTargets - delta.week1Total, delta.setDelta)
+        assertEquals(week1.week1Total, delta.week1Total)      // referencen flytter sig ikke
     }
 
-    /** #VC-13's success metric: ingen dansk rest og intet ord klemt mod et tal. */
     @Test
-    fun `vsLabel is english for every anchor week in the cycle`() = runTest(testDispatcher) {
+    fun `week1 reference stays constant across all weeks`() = runTest(testDispatcher) {
         val inputs = MutableStateFlow(sampleInputs())
         val v = vm()
         collect(v, backgroundScope)
         v.bind(FakeHost(inputs))
         advanceUntilIdle()
 
+        val first = v.state.value!!.delta!!
         for (week in 1 until CyclePlan.cycle.size) {
             v.selectWeek(week)
             advanceUntilIdle()
-            val label = v.state.value!!.delta!!.vsLabel
-            assertFalse("dansk rest i '$label'", label.contains("u."))
-            assertFalse("ord klemt mod tal i '$label'", Regex("""\wW\d""").containsMatchIn(label))
-            assertTrue("mangler 'vs ' i '$label'", label.startsWith("vs "))
+            val delta = v.state.value!!.delta!!
+            assertEquals("uge $week ændrede week1Total", first.week1Total, delta.week1Total)
+            assertEquals(CyclePlan.cycle.first().multiplier, delta.week1Multiplier, 0f)
+            assertEquals(delta.totalTargets - delta.week1Total, delta.setDelta)
         }
     }
 
