@@ -1,40 +1,47 @@
-<!-- version: 3 -->
+<!-- version: 4 -->
 
 # HANDOFF — postsessionsheet-metrics
 
-> **v3 (2026-08-21, efter QA runde 2):** fire rettelser, alle i **specen** — ingen af dem rører
-> hvad der er bygget. QA dømte runde 2 `PARTIAL` med **alle sytten AC'er PASS og nul fund i
-> implementeringen**; forskellene lå her i handoffen og i `review-evidence.md`.
+> **v4 (2026-08-24, Runde 3 — frisk review, ingen forudgående FIX-anmodning):** alle sytten
+> AC'er fra runde 2 stod PASS, og review-køen var lukket. Denne runde læste koden på ny fordi tre
+> commits siden v3 (`0a90c5f`, `481622b`, `2af01b1`) rørte `PostSessionFlashScreen` og
+> `PostWorkoutSurveyDialog` uden at nogen af dem har et spor i denne mappe — samme fejlform som
+> `PSM-L2` beskriver, gentaget. To fund:
 >
-> 1. **AC-11c er omskrevet.** Som formuleret i v2 kunne den ikke opfyldes samtidig med AC-11b.
->    Den gælder nu kun den **kollapsede** tilstand. **Ejeren traf valget 2026-08-21** og
->    bekræftede builderens `[AUTO-BESLUTTET]`-afvigelse; se `owner_decisions.md:251`.
-> 2. **AC-11b's testrække i `review-evidence.md` pegede på et rent capture.** Den navngav
->    `post session report light` (`:186`), som er `capture(...)` og asserterer intet.
->    Assertionerne for AC-11b **og** AC-15 ligger i `post session report keeps both deltas when
->    they differ` (`:244`). Rettet.
-> 3. **PSM-13's linjenummer var forældet** — `WorkoutSessionComponents.kt:2391` er nu `:2468`.
->    Påstanden holder: `.border` har fortsat én forbruger. Præcisering tilføjet, fordi
->    NEUTRAL-**rollen** har to (`AnalyticsScreen.kt:2492` læser `.base`).
-> 4. **§17's tolv statuslinjer er flippet.** De påstod tolv ID'er åbne som alle var lukket.
+> 1. **PSM-18 (HIGH), ny.** Kandidatfund 1 fra 2026-08-19 (`implementation_log.md:619`) er
+>    formaliseret og målt præcist: gabet mellem periodiseringskortet og footeren i tilstandene
+>    "nul fuldførte sæt" og "første session" er **292,0dp / 285,5dp** — ikke det dengang eyeballede
+>    "~500dp", men stadig **ni gange** normaltilstandens 32,4dp. Roden er arkitektonisk, ikke en
+>    afstandsfejl: gabet svarer næsten præcist til højden af det hero-sammenligningskort der IKKE
+>    renderes i disse to grene (241,1dp + omkringliggende spacere), og ingen kompenserende
+>    `Arrangement` fylder det tomrum ud.
+> 2. **PSM-19 (LOW), ny.** `WorkoutSessionComponents.kt:1996-1999`: overskriften er `"e1RM vs
+>    $blockName Best"` uden punktum efter "vs", men `"e1RM vs. All-Time Best"` MED punktum i
+>    testing-fase-grenen. Samme label, to tegnsætninger.
 >
-> Kun PSM-03 var stadig åben, og kun til det halve: den hørbare del er `[UMÅLT]`. **Lukket af
-> ejeren 2026-08-23** — den hørbare halvdel forbliver `[UMÅLT]`, aldrig hørt, aldrig PASS.
+> **Rettelse af en stående påstand:** `implementation_log.md`s kandidatfund 3 (2026-08-19) sagde
+> at `ui-measure`s Python-script ikke kan køres på denne maskine. **Det er forkert i dag** —
+> Python 3.14 findes på `/c/Users/thyge/AppData/Local/Programs/Python/Python314/python.exe`,
+> blot ikke på PATH i Git Bash. Alle målinger i denne version er taget med det rigtige værktøj,
+> ikke en håndrullet erstatning. Denne fil ejer ikke `implementation_log.md` og retter derfor ikke
+> posten der — skrevet her, så en builder ikke arver en forældet begrænsning.
 >
-> **Hvorfor denne note nævner hvad den rettede:** v2's egen indledning noterede at v1's tabel
-> havde *"syv af ti rækker … som ÅBEN og var lukket"* og erklærede at **den** version bar den
-> korrekte status. Den gjorde det ikke — v2 reproducerede fejlformen med tolv rækker i stedet
-> for syv. En v3-note der ikke sagde hvad den rettede, ville være tredje gang.
+> Ingen af runde 2's sytten AC'er er rørt eller genåbnet. PSM-03's `[UMÅLT]`-halvdel står som den
+> stod.
 >
-> Tidligere versioner: `handoffs/history/` — v1 og v2. Ændringerne ovenfor er lavet af
-> hovedbogsrunden `agents/hovedboeger-runde3`, som ikke skriver kode.
+> **Ejeren interviewet 2026-08-24, samme dag:** PSM-18 er besluttet til form **(A)** —
+> `Arrangement.Center` med loft, samme behandling i begge gated grene, form (B) fravalgt. PSM-19
+> er bekræftet: punktummet fjernes. Begge specs i §10-11 er opdateret til den besluttede form
+> frem for "ejerens valg mellem to former". **Klar til builder.**
+>
+> Tidligere versioner: `handoffs/history/` — v1, v2 og v3.
 
 **Screen name:** Post-session flow — Session Metrics (ark) og Session Report (skærm)
 **Slug:** postsessionsheet-metrics
-**Dato:** 2026-08-19, spec-rettet 2026-08-21
-**Runde:** 2 (QA'et; specen rettet efter QA)
-**Forrige versioner:** `handoffs/history/postsessionsheet-metrics-handoff-v1.md` og
-`-v2.md` (v2 = denne fil som den lå før QA runde 2's spec-rettelser)
+**Dato:** 2026-08-19, spec-rettet 2026-08-21, Runde 3 tilføjet 2026-08-24
+**Runde:** 3 (frisk review; runde 2's AC'er alle PASS og urørte)
+**Forrige versioner:** `handoffs/history/postsessionsheet-metrics-handoff-v1.md`,
+`-v2.md` og `-v3.md` (v3 = denne fil som den lå før Runde 3)
 
 Flowet er to komponenter. `PostWorkoutSurveyDialog` (arket: SLEEP QUALITY / LIFE STRESS /
 SESSION RPE / bodyweight) vises når `uiMeta.showSurvey`; `PostSessionFlashScreen`
@@ -105,6 +112,31 @@ Citeret fra `docs/postsessionsheet-metrics/owner_decisions.md`:
 | Offline-test | Nej. Ikke relevant — skærmen skriver kun til Room og starter én `ACTION_SEND`-intent. |
 | Efter-verifikation | **Roborazzi**, kørt af builder og QA via `./gradlew verifyDesign`. Ingen enhedsscreenshots. |
 
+### Runde 3 — ny evidens (2026-08-24)
+
+Kilde: **Roborazzi**, ikke ejerens telefon (samme begrænsning som runde 2 — ADB må ikke køres i
+denne runde). Testene `PostSessionFlashScreenshotTest` og `PostWorkoutSurveyScreenshotTest` blev
+kørt på ny med `./gradlew recordRoborazziDebug`, som genererer alle tolv eksisterende goldens
+friskt mod HEAD (`e0c7060`). Seks kopieret ind under `screenshots/*-runde3.png`:
+`postsession-report-light`, `-dark`, `-nosets`, `-firstsession`, `-blockisalltime`, `-backedup`,
+plus alle seks ark-tilstande (`postsession-survey-{empty,incomplete,selected}-{light,dark}`).
+
+**Densitet:** `@Config(qualifiers = "w393dp-h873dp-440dpi")` i begge testfiler → 440/160 =
+**2,75 px/dp**, samme skala som ejerens POCO F5. Billederne er PNG, 1080×2400, ingen JPEG-ringing.
+
+**Målt med `ui-measure rhythm --px-per-dp 2.75`** (se v4-noten øverst for hvorfor scriptet nu kan
+køres):
+
+| Golden | Gab periodiseringskort → footer |
+| --- | --- |
+| `post-session-report-light` (fuld tilstand, hero-kort til stede) | 89px = **32,4dp** |
+| `post-session-report-no-sets` | 803px = **292,0dp** |
+| `post-session-report-first-session` | 785px = **285,5dp** |
+
+Ingen af de to gab-tilstande er fotograferet i mørkt tema i denne runde — arkitekturen (samme
+`if`/`else if`/`else`-kæde, samme `Column`) er tema-uafhængig, men det eksakte pixeltal i mørk er
+`[UMÅLT]`.
+
 ### Filnavne, og hvorfor de hedder `-foer-runde2`
 
 De fire nye ligger under konventionen del-tema-tilstand-fase, som de tolv fra runde 1 allerede
@@ -146,7 +178,14 @@ Glyf-kontrast er derfor målt på tokens og kun bekræftet på flader.
 
 ## 2. Executive summary
 
-**Score: 4 af 5.** Op fra 3 i runde 1.
+> **Runde 3-opdatering:** teksten herunder er runde 2's og er historisk korrekt for dengang.
+> **PSM-11 og PSM-12 er begge `[LUKKET]` i dag** (se §17) — de beskrives stadig her fordi
+> forbedringen fra runde 1 er den kontekst der forklarer hvorfor skærmen scorer, som den gør.
+> Det nye, ubyggede fund er **PSM-18** (§10-11): 292,0dp / 285,5dp tomt rum i to gated tilstande,
+> ni gange normaltilstandens gab.
+
+**Score: 4 af 5.** Op fra 3 i runde 1. **Uændret i runde 3** — PSM-18 rammer kun to gated grene,
+ikke skærmens hyppigste tilstand, men holder scoren fra en 5'er.
 
 Rapporten er blevet mærkbart bedre siden runde 1, og det er værd at vide *hvorfor* før noget
 røres: DONE er nu en 56dp knap i fuld bredde i tommelzonen frem for halvdelen af en 1:1-række,
@@ -434,9 +473,11 @@ Hvert forslag er **`[FORSLAG — ejerens ordlyd]`**. Ordlyd afgøres i `owner_de
 | **PSM-15** | LOW | Rapport · periodiseringschippen | "Wk 3" står to gange på skærmen — i top-barens undertitel (`IronLogScaffold.kt:224`) og i chippen (`WorkoutSessionComponents.kt:2303`). LX27 fjernede programnavn og bloktag fra kortet af netop den grund og lod ugen blive | Chippen dropper `Wk N` -præfikset og siger kun det der er dens eget: sessionens position i ugen | Chippens tekst er "session 3 of 5". Pinnes på `post-session-report-light`, som allerede rammer denne gren (`weekSessionsDone = 1` af `5`) |
 | **PSM-16** | LOW | Rapport · periodiseringskortet, quiet-grenen | Kortet er bundtungt: målt **12,0dp over labelen mod 19,3dp under chippen**. Årsagen er en `Spacer(8.dp)` efter chippen med intet under sig, oven i kortets egne 12dp bundpadding | Den afsluttende `Spacer` i `else`-grenen udgår. Advance-grenens `Spacer` mellem knap og statuschip er en anden og skal blive | Over- og underkant inden for 2dp af hinanden, målt med `ui-measure rhythm` på `post-session-report-light` |
 | **PSM-17** | LOW | Rapport · nul fuldførte sæt | Med `totalCompletedSets == 0` renderer **hverken** sammenligningskortet **eller** `UX-11`s "Nothing to compare against yet"-linje — begge er gated på `> 0`. Skærmen viser da `0 KG / all completed sets`, `0` PR'er og `—` RPE uden ét ord om at sessionen ikke registrerede noget. Nåelig: `finishWorkout` (`:3067`) har ingen sætoptællings-vagt, og "Finish Workout" gater kun på `hasActiveWorkout` | Tilstanden får én linje der siger hvad der skete, i samme form som `UX-11`s. `UX-11`s egen begrundelse holder stadig — man må ikke love et grundlag næste gang — så linjen skal **konstatere** og ikke **love**. Ordlyden er ejerens | En golden med `totalCompletedSets = 0` viser en linje. Ingen kodesti hvor sammenligningszonen er helt tavs |
+| **PSM-18** | **HIGH** | Rapport · hele skærmens layout, to grene | Når `totalCompletedSets == 0` eller sammenligningskortet er gated fra (ingen forrige session), er der **292,0dp / 285,5dp** tomt mellem periodiseringskortet og footeren — mod 32,4dp i normaltilstanden, altså **~9×**. Roden: `Column`en stabler kortene uden `Arrangement.SpaceBetween`/`weight`, så når hero-kortet (241,1dp) udebliver, arver footeren ikke dets plads — den forbliver bundet til `bottomBar` og resten af skærmen bliver luft. Nåeligt: `finishWorkout` har ingen sætoptællings-vagt (PSM-17's egen begrundelse), og "første session" rammes hver gang et program-day køres første gang | **Ejerens valg (interview 2026-08-24): form (A).** `Arrangement.Center` på den scrollende `Column`, betinget af at hero-kortet er fraværende, med et loft på det resulterende gab (se AC-18). Samme behandling i begge gated grene. Form (B) — vægtet `Spacer` — blev tilbudt og fravalgt; se §11 | Målt med `ui-measure rhythm` på `post-session-report-no-sets` og `-first-session`: gab mellem sidste indholdskort og footer ≤ 60dp (dobbelt normaltilstandens 32,4dp, med margin), begge tilstande, begge temaer |
+| **PSM-19** | LOW | Rapport · sammenligningskortets header | `"e1RM vs $blockName Best"` (`:1997`, ingen periode) og `"e1RM vs. All-Time Best"` (`:1999`, periode efter "vs") er samme label i to grene af samme `if`, med forskellig tegnsætning. Ikke fotograferet i denne runde — testing-fase-grenen (`isNonTestingPhase == false`) har ingen golden | **Ejerens valg (interview 2026-08-24): bekræftet.** Fjern punktummet i All-Time-varianten, så begge læser "vs" uden punktum — konsistent med den gren der allerede er fotograferet og godkendt | Begge strenge i kildekoden er byte-identiske efter "e1RM vs" bortset fra selve navnet. Ny golden for testing-fase (Peak/Deload) valgfri, men anbefales — grenen har nul goldens i dag |
 
-Syv rækker. Der er ikke ti fund; runde 1 lukkede syv af sine egne, og resten af skærmen måler
-rent.
+Ni rækker. Runde 1 lukkede syv af sine egne, resten af skærmen måler rent, og Runde 3 lægger to
+nye til — den ene (PSM-18) formaliserer et kandidatfund der har stået ubygget siden 2026-08-19.
 
 ---
 
@@ -558,6 +599,94 @@ nothing being recorded, so promising a baseline for next time would be false"*. 
 er rigtig og skal ikke omgøres. Den nye linje må derfor **konstatere** (der blev ikke logget
 noget) og ikke **love** (næste gang bliver grundlaget).
 
+### PSM-18 — det tomme rum hvor hero-kortet ikke er
+
+**Hvad/hvor.** `PostSessionFlashScreen`, den scrollende `Column` (`:1809-1814`) der stabler: KPI-
+grid → info-banner (betinget) → hero-sammenligningskort (betinget, `:1988-2281`) →
+periodiseringskort (`:2282-2422`). `Scaffold`ens `bottomBar` (`:1750-1807`) er IKKE en del af
+denne `Column` — den er forankret til skærmens bund uafhængigt af indholdets højde.
+
+**Målt, ikke skønnet.** `ui-measure rhythm --box 0:1080:0:2400 --px-per-dp 2.75`:
+
+| Tilstand | Gab periodiseringskort → footer | Multipel af normaltilstanden |
+| --- | --- | --- |
+| `post-session-report-light` (hero-kort til stede) | 32,4dp | 1× |
+| `post-session-report-no-sets` (`totalCompletedSets == 0`) | 292,0dp | 9,0× |
+| `post-session-report-first-session` (intet at sammenligne) | 285,5dp | 8,8× |
+
+**Hvorfor tallet er præcis det tal.** Hero-kortets egen højde i normaltilstanden, målt på samme
+golden: **241,1dp** (band 5 i `rhythm`-outputtet). Læg 24dp `Spacer` før og 16dp efter til: 281dp.
+Det er inden for få dp af den ekstra luft de to gab-tilstande bærer i forhold til
+normaltilstanden (292,0 − 32,4 = 259,6dp; 285,5 − 32,4 = 253,1dp). **Gabet ER kortets fravær** —
+ikke en selvstændig afstandsfejl, men det direkte, uafbødede aftryk af at én gren af et `if`
+renderer markant mindre indhold end en anden, i en `Column` der ikke fordeler restrummet.
+
+**Hvorfor det er nåeligt, ikke et kantscenarie.** To uafhængige veje:
+- `totalCompletedSets == 0`: `finishWorkout` (`:3067` i `WorkoutSessionViewModel.kt`, citeret i
+  PSM-17) har ingen sætoptællings-vagt.
+- Første session: enhver ny lifter der starter et program, eller enhver eksisterende lifter der
+  starter et nyt program-day. Ikke en fejltilstand — en almindelig, gentagen begivenhed for en
+  betydelig andel af brugerne (alle i deres første uge på en ny plan).
+
+**Kandidatfund, ikke nyt.** `implementation_log.md:619-621` (2026-08-19, samme runde som PSM-17)
+skrev det allerede ned: *"`post-session-report-no-sets` har ~500dp tomt under
+periodiseringskortet … PSM-17 giver nu en linje, men den ligger i sammenligningszonen og hullet
+er nedenunder. Set på goldenen."* Det blev bevidst ikke bygget (*"Ikke bygget"*,
+`docs/agent-preamble.md` afsnit 7 om at runden ikke bliver bredere). Fem dage senere,
+`owner_decisions.md:282-283` (UX-11's lukning), gentog observationen: *"Den er stadig meget tom
+under periodiseringskortet i netop denne tilstand."* To separate runder har set det samme
+problem og begge ladet det stå ubygget. Denne runde formaliserer det som et ID, så en tredje
+runde ikke gentager observationen en tredje gang uden at bygge den.
+
+**Måltilstand — ejerens valg, interview 2026-08-24: form (A).** `Arrangement.Center` (eller
+tilsvarende) på den scrollende `Column`, betinget af at hero-kortet er fraværende — indholdet
+centreres lodret i det rum footeren levner, i stedet for at flyde til toppen og efterlade luften
+i bunden. **Samme behandling i begge gated grene** (`totalCompletedSets == 0` og "intet at
+sammenligne") — ejeren bekræftede eksplicit at de ikke skal behandles forskelligt. RESTEN af
+skærmen (KPI-grid, info-banner) må ikke flytte sig i normaltilstanden — kun de to gated grene
+ændrer sig, og kun når hero-kortet er fraværende.
+
+**Præciseret 2026-08-24 — ejerens beslutning (QA runde 3, forskel 1-2).** "Centreres lodret"
+og AC-18's ≤60dp udelukker hinanden: ægte centrering kræver L/2 = 125,8dp under sidste kort
+(målt i QA runde 3), så ethvert loft under 125,8dp gør "center" til "bundstil". Ejerbeslutningen
+falder med spec'en, ikke imod den: **loftet er det bærende krav** (AC-18 vinder — det er §11's
+egen skyggerisiko-note nedenfor, der kræver loftet), og "centreres" betyder herefter *"centreres
+op til loftet; overskydende rum lægges over indholdet"*. Implementeret sådan (gab 48,4dp ≤ 60dp,
+målt i QA runde 3 §2); PSM-18 er lukket på den læsning.
+
+**Fravalgt alternativ (B):** fordel restrummet mellem periodiseringskortet og footeren eksplicit
+(fx en `weight`-båret `Spacer` med et loft), så gabet skalerer med skærmens højde i stedet for at
+være hele differencen. Ejeren valgte (A) i stedet — mindre indgribende for øjet, men flytter mere
+ved layoutets grundstruktur end (B) ville have gjort.
+
+**Skyggerisici, gælder stadig for den valgte form (A).** En centreret kolonne på en høj skærm (fx
+en tablet eller en 120Hz-flagskib med mere højde end 873dp) kan sprede indholdet unaturligt langt
+fra hinanden, hvis centreringen ikke har et loft. **Sæt derfor et maksimalt gab i implementeringen
+(matcher AC-18's ≤60dp), ikke kun en ren `Arrangement.Center`** — ellers vandrer den samme
+uafbødede-luft-fejl bare fra bunden af skærmen ud til begge ender på en høj enhed.
+
+### PSM-19 — "vs" og "vs." er samme label
+
+**Hvad/hvor.** `WorkoutSessionComponents.kt:1996-1999`:
+
+```
+val primaryTitle = if (isNonTestingPhase && blockName != null && summary.topBlockLiftName != null) {
+    "e1RM vs $blockName Best"
+} else {
+    "e1RM vs. All-Time Best"
+}
+```
+
+Begge grene renderer i `TextBlue`, `labelSmall`, som kortets kicker-label. Kun blok-varianten er
+fotograferet i denne runde (alle seks report-goldens har `blockType = INTENSIFICATION`, som er
+`isNonTestingPhase == true`) — All-Time-varianten er kode-verificeret, ikke set på en golden.
+
+**Måltilstand — ejerens valg, interview 2026-08-24: bekræftet.** Fjern punktummet:
+`"e1RM vs All-Time Best"`. Den fotograferede gren ("e1RM vs Intensification Best") vinder
+tegnsætningen, fordi den allerede er den ejeren har set og godkendt gennem tre runder uden
+anmærkning. Det fravalgte alternativ — beholde "." og tilføje det til blok-grenen i stedet — blev
+tilbudt ejeren eksplicit og afvist.
+
 ---
 
 ## 12. Acceptkriterier
@@ -584,6 +713,9 @@ står i `review-evidence.md`, som er bindende.
 | AC-R1 | **Regression, må ikke brydes:** de fire KPI-tal deler grundlinje i begge rækker, inden for 2dp | (b) `ui-measure rhythm` på `post-session-report-light` |
 | AC-R2 | **Regression:** DONE er 56dp høj i fuld bredde; Export CSV er neutral og underordnet | (a) goldens |
 | AC-R3 | **Regression:** ingen tekst på nogen af de to komponenter under 4,5:1 i noget tema | (b) tokens |
+| AC-18 | I begge gated tilstande (`totalCompletedSets == 0`, ingen forrige session) er gabet mellem sidste indholdskort og footeren **≤60dp** — overskydende rum lægges **over** indholdet (præciseret 2026-08-24, ejerbeslutning; se §11) | (b) `ui-measure rhythm` på `post-session-report-no-sets` og `-first-session` |
+| AC-18b | **Regression:** normaltilstandens gab (32,4dp) ændrer sig ikke som følge af AC-18's rettelse | (b) `ui-measure rhythm` på `post-session-report-light` |
+| AC-19 | Sammenligningskortets header bruger samme tegnsætning ("vs" uden punktum) i begge grene af `primaryTitle` | (c) kodelæsning; (a) valgfri ny golden for testing-fase |
 
 **AC-11c er omskrevet 2026-08-21.** Som oprindeligt formuleret kunne den **ikke opfyldes samtidig
 med AC-11b**, og QA runde 2 rejste det som forskel 3. Den gamle ordlyd krævede at linjen og
@@ -617,12 +749,12 @@ Først dækning, derefter **kvalitet**.
 | Ingen backup taget (`NEVER`) | Ja — begge ovenstående bruger `backupAt = null` | God. Linje + navngivet handling |
 | Nylig backup (`RECENT`) | Ja — `post-session-report-backed-up` | God. Linjen tegner intet, som den skal |
 | `DUE` / `OVERDUE` / `CRITICAL` | Kun komponentvis — `backup-age-line-light` / `-dark` | Ikke set i rapportens egen footer. Bundbjælken bliver ~19dp højere; **stadig umålt**, jf. PR-06's post |
-| Første session, intet at sammenligne | Ja — `post-session-report-first-session` | God. `UX-11`s linje guider |
+| Første session, intet at sammenligne | Ja — `post-session-report-first-session` | `UX-11`s linje guider, men **PSM-18 (ny, Runde 3): 285,5dp tomt under periodiseringskortet** |
 | **Hero-delta lig all-time-delta** | **Nej** | **PSM-11.** Fixturen gør dem forskellige |
-| **`totalCompletedSets == 0`** | **Nej** | **PSM-17.** Ingen linje overhovedet |
+| `totalCompletedSets == 0` | Ja — `post-session-report-no-sets` | PSM-17 lukket (linjen findes), men **PSM-18 (ny, Runde 3): 292,0dp tomt under periodiseringskortet** — golden fandtes allerede, ingen ny optagelse nødvendig for at se det |
 | **`isLastSessionInWeek` — ADVANCE-grenen** | **Nej** | Testens doc siger valget er bevidst. **Men det efterlader skærmens eneste 56dp-sekundærknap upinnet** |
 | **`isLastWeekInBlock` — "START <BLOK>"** | **Nej** | Labelen er `maxLines = 1` med `Ellipsis`; "START ACCUMULATION" i versaler er den længste og er aldrig set rendret |
-| **Testing-fase (PEAK / DELOAD)** | **Nej** | Skifter overskrift til "e1RM vs. All-Time Best" og flisen til "PRs". To grene, nul goldens |
+| **Testing-fase (PEAK / DELOAD)** | **Nej** | Skifter overskrift til "e1RM vs. All-Time Best" og flisen til "PRs". To grene, nul goldens. **PSM-19 (ny, Runde 3): punktummet efter "vs" findes kun i denne gren** |
 | **`isToday == false` — "Past session"** | **Nej** | Læst i kode; teksten er præcis om hvad et forbi-datum ikke kan |
 | **`activePeriodization == null`** | **Nej** | "No active program" |
 | **`hasRpeData == false`** | **Nej** | `UX-05` byggede netop denne gren og pinnede den ikke |
@@ -709,9 +841,17 @@ Det har allerede kostet noget målbart:
 - **Handoff v1's tabel "Åbne issues":** syv af ti rækker stod som ÅBEN og var lukket. Denne
   version bærer den korrekte status.
 
-**Runde 2 (denne)** er skrevet uden adgang til telefonen, på fire optagelser af rapporten og på
-kildekoden. Arkets tilstand er overtaget fra runde 1 efter en diff der viser at kun haptik-kaldet
-har ændret sig.
+**Runde 2** blev skrevet uden adgang til telefonen, på fire optagelser af rapporten og på
+kildekoden. Arkets tilstand var overtaget fra runde 1 efter en diff der viste at kun haptik-kaldet
+havde ændret sig. QA lukkede alle sytten AC'er `PASS` 2026-08-21; se `qa-report.md`.
+
+**Runde 3 (2026-08-24, denne)** blev udløst af tre commits siden v3 (`0a90c5f` 2026-08-21,
+`481622b` 2026-08-21, `2af01b1` 2026-08-23) der rørte begge komponenter uden et spor i denne
+mappe — igen `PSM-L2`s fejlform. Ingen af de sytten lukkede AC'er er genåbnet; koden er
+efterprøvet uændret på de punkter de dækker (kun copy og ét inline info-banners placering flyttet
+et par linjer, ingen af delene rører en AC). To nye fund, PSM-18 og PSM-19, se §10-11. Evidens:
+Roborazzi genoptaget for begge komponenter, `ui-measure` kørt (se rettelsen af kandidatfund 3
+øverst i filen). Ingen ADB.
 
 ---
 
@@ -719,6 +859,8 @@ har ændret sig.
 
 | ID | Status | Severity | Kort problem | Næste handling |
 | --- | --- | --- | --- | --- |
+| PSM-18 | `[LUKKET 2026-08-24 — ejerens beslutning: form (A), loftet bærende; AC-18/§11 præciseret; målt 48,4dp ≤ 60dp, begge grene]` | HIGH | 292,0dp / 285,5dp tomt mellem periodiseringskort og footer i to gated grene — ~9× normaltilstanden | Implementeret som form (A) med loft. Overskydende rum lægges over indholdet (+243,6dp / +237,1dp, målt — dokumenteret resterende risiko i `implementation_log.md`). Se §11's præcisering 2026-08-24 |
+| PSM-19 | `[LUKKET 2026-08-24 — implementeret + dækningstest (else-grenen eksekveres nu)]` | LOW | "e1RM vs $blockName Best" vs. "e1RM vs. All-Time Best" — punktum kun i den ene gren | Punktummet fjernet (ejerens valg 2026-08-24); dækket af `post session report all time best title when no block lift` |
 | PSM-11 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-11 og AC-11b]` | BLOCKER | Samme tal trykkes to gange på sammenligningskortet | Ingen. Ordlyden bekræftet af ejeren 2026-08-21 |
 | PSM-12 | `[LUKKET 2026-08-21 — implementeret, QA PASS på AC-12]` | HIGH | Delete Workout nåelig fra rapporten, to tryk fra en skærm der ikke kan vise hvad den sletter | Ingen. Ejeren valgte, og gaten er asserteret på ViewModel'en |
 | PSM-13 | `[LUKKET 2026-08-21 — implementeret, QA PASS: målt 6,87:1 lys / 5,96:1 mørk]` | MEDIUM | Neutral delta-chip: fyld 1,00:1, kant 2,39:1 / 2,09:1 | Ingen |
@@ -736,6 +878,8 @@ har ændret sig.
 | PSM-N6 | NOTE | — | `KpiBlock`s parameter `emphasis` (`:2423`, læst `:2433`) har **nul call sites**. Søgningen er beviset: `grep -rn "emphasis =" app/src/ --include=*.kt` giver to hits, begge `RowEmphasis` i program builderen, et andet symbol. 2dp-grenen er unåelig | Builder: slet parameteren når filen røres |
 | PSM-N7 | NOTE | — | `exportSessionData` (`:3368`) har to tavse `return@launch` — manglende side eller manglende workout giver intet svar. Ikke nåelig fra rapporten, hvor begge findes | Ikke rejst |
 | PSM-N4 | STÅENDE | — | Kort mod baggrund 1,08:1 / 1,27:1, `CardHairline` 2,14:1 / 2,54:1 — under 3:1. Tokenets egen kommentar kalder det bevidst | Ikke genåbnet |
+| PSM-N8 | NOTE | — | Volume-flisens fortegnsstreng bygges inline (`val sign = if (d >= 0.0) "+" else "−"`, `:1840`) frem for gennem `formatSignedKg`, som findes til netop det. Korrekt i dag (`Locale.US`, ægte minus), men en kopi af en regel der har ét sted. Genfundet fra `implementation_log.md`s kandidatfund 2 (2026-08-19), stadig ubygget | Builder: fold ind i `formatSignedKg` når filen alligevel røres (fx sammen med PSM-18). Ikke i denne runde |
+| PSM-N9 | RETTELSE | — | `implementation_log.md`s kandidatfund 3 (2026-08-19) påstår `ui-measure` ikke kan køres på denne maskine. **Forkert i dag:** Python 3.14 findes på `/c/Users/thyge/AppData/Local/Programs/Python/Python314/python.exe`, blot ikke på PATH i Git Bash. Denne fil ejer ikke `implementation_log.md` og retter ikke posten der | Builder/QA: brug den fulde sti til `python.exe` fremfor en håndrullet erstatning |
 
 **Statuslinjerne flippet 2026-08-21** efter QA runde 2 (`qa-report.md`, forskel 5). Tabellen
 påstod tolv ID'er åbne som alle var lukket. Severity- og problemteksten er **ikke** rørt — de

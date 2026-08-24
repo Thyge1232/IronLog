@@ -240,3 +240,236 @@ Begge er efterprøvet i kilden af QA før de skrives her.
 **Handoffen er bumpet til v3** som følge af AC-11c's omskrivning, med v2 snapshottet til
 `handoffs/history/`. AC-11c var defineret i handoffen (`:545`), ikke i `review-evidence.md` som
 forskel 3 antog.
+
+---
+
+## Runde 3 — 2026-08-24
+
+**Status:** `PARTIAL`
+**Build & test:** `tests=1015 failures=0 errors=0 skipped=0 suites=93`, `results just now`
+**Skill-vej:** `Skill({skill: "ux-qa"})` lykkedes — ingen fallback til disk.
+**Dømte ID'er:** PSM-18, PSM-19. Handoff v4, §10-12.
+
+Træet indeholder samtidig ukommitteret arbejde fra den kørende Volume Cockpit-runde
+(`ui/screens/training/volume/*`, `docs/volume-cockpit/`). **Det er ikke dømt her og ikke rørt.**
+Filerne flyttede sig under kørslen — `CycleStrip.kt` har mtime 09:52:15, midt i denne QA — hvilket
+er årsag til to af observationerne under "Porte".
+
+---
+
+### 1. Evidensport
+
+`review-evidence.md` § "Runde 3" binder tre goldens. **Alle tre findes** i
+`app/src/test/screenshots/`: `post-session-report-no-sets.png`, `-first-session.png`, `-light.png`.
+`verifyRoborazziDebug` er kørt grøn mod dem, hvilket er beviset for at de billeder jeg har målt på,
+ER hvad den nuværende kode renderer — ikke et efterladt artefakt.
+
+**Én ting mangler, og den er ikke kosmetisk.** Evidenskravet siger: *"Kopier dem til
+`docs/postsessionsheet-metrics/screenshots/` med `-efter-runde3` i navnet."* De filer findes ikke.
+Der ligger i stedet `postsession-report-{nosets,firstsession,light}-runde3.png` (uden `efter`),
+og md5 afslører hvad de faktisk er:
+
+| Fil i `docs/.../screenshots/` | md5 | Er identisk med |
+| --- | --- | --- |
+| `postsession-report-nosets-runde3.png` | `30615021…` | **HEAD-goldenen, dvs. FØR rettelsen** |
+| `postsession-report-firstsession-runde3.png` | `d4997f71…` | **HEAD-goldenen, dvs. FØR rettelsen** |
+| `postsession-report-light-runde3.png` | `3382ecb4…` | HEAD **og** arbejdstræet (uændret golden) |
+
+De to første er før-evidens arkiveret under et navn en senere læser vil tage for efter-evidens.
+Det er præcis den fejlform skillens evidensport er skrevet imod (*"viser den en anden tilstand end
+navnet lover, tæller den ikke"*). **Det blokerer ikke dommen** — evidenskravet binder selv målingen
+til goldens i `app/src/test/screenshots/`, og de er korrekte — men posten skal rettes, ellers er
+runde 4's før/efter-sammenligning forgiftet fra start.
+
+---
+
+### 2. Mine egne målinger
+
+Alle med `ui-measure rhythm --box 0:1080:0:2400 --px-per-dp 2.75`. "Før" er `git show HEAD:<sti>`
+udpakket til en temp-fil, ikke builderens tal.
+
+| Golden | Bund-gab før | Bund-gab efter | Top-gab før | Top-gab efter |
+| --- | --- | --- | --- | --- |
+| `post-session-report-no-sets` | **292,0dp** | **48,4dp** | 28,4dp (`y78`) | **272,0dp** (`y748`) |
+| `post-session-report-first-session` | **285,5dp** | **48,4dp** | 28,4dp (`y78`) | **265,5dp** (`y730`) |
+| `post-session-report-light` | **32,4dp** | **32,4dp** | 28,4dp | 28,4dp |
+
+**Builderens tre tal er bekræftet eksakt.** 292,0 / 285,5 / 48,4 / 32,4 er alle genmålt og
+stemmer. `-light` er desuden **md5-identisk** med HEAD (`3382ecb4f09cabd92040c3a54c61182c`) — AC-18b
+er dermed bevist på byte-niveau, ikke på en måling med tolerance.
+
+**Og så det tal loggen ikke indeholder.** Rummet er bevaret til pixlen:
+
+- `no-sets`: bunden mistede 670px, toppen fik 670px. **±243,6dp.**
+- `first-session`: bunden mistede 652px, toppen fik 652px. **±237,1dp.**
+
+Skærmen er ikke blevet mindre tom. Tomheden er flyttet fra under indholdet til over overskriften.
+"WORKOUT COMPLETE" begynder nu 272,0dp nede i et 872,7dp-viewport — under den lodrette midte.
+
+---
+
+### 3. Vurdering per ID
+
+#### #PSM-18 — `RISK` (Major)
+
+- **Evidens:** målingerne i §2; `WorkoutSessionComponents.kt:1690-1721` (`PostSessionGapCap`,
+  `centeredWithGapCap`), `:1858` (`heroCardPresent`), `:1874` (betinget bundpadding), `:1878`
+  (betinget arrangement), `:2484` (betinget trailing `Spacer`).
+- **AC-18 (≤60dp i begge gated tilstande):** opfyldt efter bogstavet — 48,4dp i begge, lyst tema
+  målt direkte.
+- **AC-18b (normaltilstanden uændret):** **PASS, konklusivt.** Goldenen er byte-identisk.
+- **Kriterium opfyldt:** ja for AC-18/AC-18b som skrevet. **Nej for det ID'et findes for.**
+
+**Fejlbeskrivelse.** PSM-18's problem er *"det tomme rum hvor hero-kortet ikke er"*. Rummet er ikke
+fjernet — det er flyttet, og differencen er 0,0dp. Implementeringen centrerer ikke; den
+bundstiller. §11 foreskrev *"indholdet **centreres lodret** i det rum footeren levner"*.
+
+**Og det er specens fejl, ikke builderens.** Regnestykket, målt: restrummet er
+L = 692px = 251,6dp (udledt af at indholdet forskydes 670px ned ved et loft på 8dp = 22px).
+Ægte centrering giver L/2 = **125,8dp** under sidste kort. Ethvert loft under 125,8dp kollapser
+"center" til "bundstil". AC-18 sætter loftet til 60dp. **§11's "centreres lodret" og AC-18's
+≤60dp kan derfor ikke opfyldes samtidig.** Selv ved det maksimalt tilladte loft på 60dp står
+indholdet stadig bundstillet, med 191,6dp luft foroven.
+
+Det er samme figur som AC-11c mod AC-11b i runde 2 — et kriteriepar der udelukker hinanden — og
+handoffens egen §12 dokumenterer den som en reviewerfejl. Den er gentaget her.
+
+**Log-ærlighed.** `implementation_log.md`s post er usædvanligt grundig og stemmer med diffen på
+hvert punkt jeg har kontrolleret. Men den fører kun det halve regnskab: 292,0 → 48,4 står der,
+243,6dp den anden vej gør ikke. Kodekommentaren `:1706-1708` siger godt nok *"shows up as extra
+space above 'WORKOUT COMPLETE'"* — så builderen vidste det — men det er hverken målt eller ført
+under **Resterende risiko**, hvor ejeren ville se det.
+
+**Næste handling:** ikke `FIX` uden ejeren. Kriterieparret skal afgøres først.
+
+#### #PSM-19 — `PASS` (kode) / `RISK` (dækning)
+
+- **Evidens:** `WorkoutSessionComponents.kt:2050` `"e1RM vs $blockName Best"`, `:2055`
+  `"e1RM vs All-Time Best"`. `grep -n 'vs\.'` over filen giver **nul hits**. Begge grene er
+  byte-identiske efter `"e1RM vs"` bortset fra navnet. AC-19 opfyldt.
+- **Fejlbeskrivelse:** ingen på strengen. Men **AC-19 er ikke vogtet af noget.**
+
+`PostSessionFlashScreenshotTest` har én `periodization`-fixtur, `blockType = INTENSIFICATION`
+(`:61-67`), så `isNonTestingPhase` er **sand i alle syv tests**. De to fixturer der overhovedet
+renderer kortet (`summary`, `blockBestIsAllTime`) har begge `topBlockLiftName != null`.
+`else`-grenen med `"e1RM vs All-Time Best"` **eksekveres derfor aldrig** — ikke i en test, ikke i
+en golden. Sætter nogen punktummet tilbage i morgen, forbliver alle 1015 tests grønne og alle
+goldens byte-identiske.
+
+Prisen for at lukke det er én fixtur (`summary.copy(topBlockLiftName = null, topBlockLiftDelta =
+null)`) og én `onNodeWithText("e1RM vs All-Time Best").assertExists()`.
+
+---
+
+### 4. Mørkt tema — `[UMÅLT]`, og hvorfor det ikke er `CANNOT VERIFY`
+
+Der findes ingen `-no-sets-dark` / `-first-session-dark`-goldens. Builderen argumenterer at
+rettelsen er tema-agnostisk "by construction". **Argumentet er efterprøvet og det holder** — men
+jeg har målt frem for at læse det:
+
+`post-session-report-light` mod `-dark` (samme tilstand, mørk inverteret så blæk-tærsklen
+virker). Hvert sammenligneligt anker er identisk inden for 1px: DONE `y2081-2234` i begge,
+Export CSV `y2287-2322` i begge, `BackupAgeLine` `y1992`/`1993`-2019, footerens overkant
+`y1904`/`1905`, båndet `y998-1053` i begge. **Skærmens lodrette layout er tema-invariant, målt.**
+
+Dertil kodelæsningen: ét `MaterialTheme(`-kald med én `IronLogTypography` for begge temaer
+(`Theme.kt:910-912`), og ændringen læser ingen farve- eller tema-værdi — `heroCardPresent` hænger
+alene på `summary.totalCompletedSets`, `heroName`, `heroDelta`, og arrangement og paddings er rene
+dp.
+
+**Dommen:** `[UMÅLT]` er den rigtige markering, ikke `CANNOT VERIFY`. `review-evidence.md`s
+Runde 3-liste — som er den bindende port — krævede aldrig mørke goldens, så der mangler ingen
+krævet evidens. Men transitiv evidens er ikke en direkte måling, og de to linjer
+`capture(..., dark = true)` koster næsten intet. Anbefalet, ikke blokerende.
+
+---
+
+### 5. Porte
+
+| Port | Resultat |
+| --- | --- |
+| `testDebugUnitTest` | **RØD på første kørsel** — `1014 tests, 1 failed` |
+| `assembleDebug` | `BUILD SUCCESSFUL` |
+| `verifyDesign` | `BUILD SUCCESSFUL` (2. forsøg) — `designRules` + `verifyRoborazziDebug` |
+| `printTestCount` | `tests=1015 failures=0 errors=0 skipped=0 suites=93`, `results just now` |
+| `detect_antipatterns.py` | kun præeksisterende `MISSING_TNUM` |
+
+**Den røde test er ikke denne rundes.**
+`VolumeCockpitViewModelTest :: selecting another week shows a target delta against the previous
+one`, `java.lang.AssertionError` — Volume Cockpit-runden. Denne rundes suiter er alle grønne:
+`PostSessionFlashScreenshotTest` 7/7, `SegmentedGridRowTest` 2/2, `WorkoutSessionViewModelTest`
+39/39, `WorkoutSessionPageTest` 30/30. Ved `verifyDesign`s genkørsel var den grøn — den anden agent
+rettede den imens, og testtallet gik 1014 → 1015. Builderens "1014, alle tre porte grønne" var
+derfor sandt da det blev skrevet; det er delt-træ-tilstand, ikke en urigtig rapport.
+
+`verifyDesign` fejlede først med `Unable to delete directory …\testDebugUnitTest\binary` — den
+kendte låsekollision, ikke korruption. Grøn efter 20s og ét gentag.
+
+`docs/baseline.md` (sidste post 1014, 2026-08-23) er **ikke** denne rundes at opdatere: PSM-18/19
+tilføjer nul tests, og +1 kom fra Volume Cockpit.
+
+**Anti-patterns:** ingen af hittene ligger i rundens tilføjede linjer.
+`WorkoutSessionComponents.kt:153/2519/2617` er præeksisterende, `volume/*` er den anden runde.
+
+---
+
+### 6. Scope creep og efterladenskaber — rent
+
+Hoistningen af `isNonTestingPhase` / `heroName` / `heroDelta` ud af `Column`en er **påkrævet** af
+PSM-18 (arrangementet skal kende `heroCardPresent` før `Column`en konstrueres) og fjerner samtidig
+en reel dobbeltberegning — `isNonTestingPhase` stod to gange med identisk krop.
+
+`heroCardPresent` (`:1858`) er byte-identisk med det gamle `if` (`:2041`). Ingen `!!` indført;
+`hero`/`delta` (`:2042-2043`) forbliver non-null via K2's smart cast gennem den stabile lokale
+`val` — bekræftet ved at `assembleDebug` og alle syv screenshot-tests kompilerer og renderer.
+Ingen nye farver, ingen hex, ingen død kode. **Ingen scope creep fundet.**
+
+---
+
+### 7. Nummereret forskelsliste (til builder / ejer)
+
+1. **[PSM-18] Rummet er flyttet, ikke fjernet — 243,6dp / 237,1dp, målt, bevaret til pixlen.**
+   Top-gabet går 28,4dp → **272,0dp** (`no-sets`) og 28,4dp → **265,5dp** (`first-session`).
+   "WORKOUT COMPLETE" står nu under viewportets lodrette midte. **Kræver ejerbeslutning før fix.**
+2. **[PSM-18] §11 og AC-18 udelukker hinanden — specfejl, ikke builderfejl.** Ægte centrering
+   giver L/2 = 125,8dp under sidste kort; AC-18 tillader 60dp. Ethvert loft under 125,8dp gør
+   "center" til "bundstil". Revieweren skal omskrive parret, som AC-11c blev det 2026-08-21.
+3. **[PSM-18] `implementation_log.md` fører kun det halve regnskab.** 292,0 → 48,4 er ført;
+   +243,6dp foroven er ikke, heller ikke under "Resterende risiko". Kodekommentaren `:1706-1708`
+   viser at det var kendt. Posten skal have tallet.
+4. **[PSM-19] AC-19 er ikke vogtet af nogen assertion eller golden.** `else`-grenen med
+   `"e1RM vs All-Time Best"` eksekveres i nul af syv tests, fordi den eneste `periodization`-fixtur
+   er `INTENSIFICATION`. Punktummet kan sættes tilbage uden at noget bliver rødt. Luk med én
+   fixtur + én `assertExists()`.
+5. **[PSM-18] AC-18 er heller ikke vogtet af en assertion** — kun af to golden-billeder i lyst
+   tema. En regenindspilning fjerner værnet lydløst. Overvej en positions-assertion frem for kun
+   pixels.
+6. **[Evidens] Efter-evidensen i `docs/…/screenshots/` er før-evidens under et efter-navn.**
+   `postsession-report-{nosets,firstsession}-runde3.png` er md5-identiske med HEAD-goldens.
+   Omdøb til `-foer-runde3` og læg de rigtige `-efter-runde3`-kopier ved siden af.
+7. **[PSM-18, ikke-blokerende] Mørkt tema er `[UMÅLT]`.** Argumentet holder og er målt transitivt
+   (§4), men to `capture(..., dark = true)` ville lukke det direkte.
+
+---
+
+### 8. Opsummeringstabel
+
+| ID | QA-status | Severity | Problem | Næste handling |
+| :--- | :--- | :--- | :--- | :--- |
+| **#PSM-18** | `RISK` | **Major** | AC-18 opfyldt efter bogstavet (48,4dp), men 243,6dp tomrum er flyttet til toppen; §11 og AC-18 er indbyrdes uopfyldelige | **Ejerbeslutning**, derefter reviewer omskriver AC — ikke `FIX` endnu |
+| **AC-18b** | `PASS` | — | Normaltilstanden byte-identisk (md5 uændret) | Godkendt |
+| **#PSM-19** | `PASS` | Minor | Strengen er rettet; begge grene ens tegnsætning | Godkendt |
+| **#PSM-19** (dækning) | `RISK` | Minor | Grenen eksekveres i nul tests | `FIX [PSM-19]` — fixtur + assertion |
+| **AC-R1 / AC-R2** | `PASS` | — | `-light` byte-identisk; øvrige goldens urørte | Godkendt |
+| **AC-R3** | `PASS` | — | Ingen farve- eller tokenændring i diffen | Godkendt |
+| **Mørkt tema** | `[UMÅLT]` | Minor | Ingen gated dark-goldens; tema-invarians målt transitivt | Anbefalet, ikke blokerende |
+| **Evidensfiler** | `RISK` | Minor | Før-evidens arkiveret under efter-navn | Omdøb + tilføj rigtige kopier |
+
+---
+
+### Runde 3 — afslutning, 2026-08-24 (efter rapporten; ejerbeslutning + lukninger)
+
+- **PSM-18:** ejeren accepterede form (A) — **loftet er det bærende krav** (AC-18 vinder; §11's egen skyggerisiko-note kræver loftet), "centreres" præciseret til *"centreres op til loftet; overskydende rum lægges over indholdet"*. Handoff §11 + AC-18 omskrevet med beslutningen. PSM-18 **`[LUKKET 2026-08-24 — ejerens beslutning; målt 48,4dp ≤ 60dp]`**. Forskelle 1-2-3-5 lukket på den læsning (+243,6dp / +237,1dp ført som dokumenteret resterende risiko i `implementation_log.md`).
+- **PSM-19 (dækning):** `PostSessionFlashScreenshotTest` +1 test (`topBlockLiftName = null` → else-grenen + blok-grenen pindet samme sted). Forskelle 4 lukket.
+- **Evidens (forskel 6):** `-runde3.png` → `-foer-runde3.png` for de to md5-identiske; ægte `-efter-runde3.png`-kopier lagt ved siden af fra arbejdstræets goldens; `-light` omdøbt til `-efter-runde3.png` (byte-identisk før/efter).
+- **Mørkt tema (forskel 7, ikke-blokerende):** forbliver `[UMÅLT]` — kandidatfund i `implementation_log.md`, ikke bygget.

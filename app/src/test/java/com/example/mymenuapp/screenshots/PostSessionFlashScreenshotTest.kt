@@ -272,4 +272,22 @@ class PostSessionFlashScreenshotTest {
             useUnmergedTree = true
         ).assertCountEquals(0)
     }
+
+    /**
+     * PSM-19 (dækning): the All-Time branch of `primaryTitle` used to exist in code but in
+     * zero of seven tests — the only `periodization` fixture is INTENSIFICATION and both
+     * fixtures that render the hero card carry `topBlockLiftName != null`, so the `else`
+     * branch never executed. A re-added period would have stayed green everywhere.
+     *
+     * `topBlockLiftName = null` forces the `else`; `heroCardPresent` does not depend on it
+     * (totalCompletedSets / heroName / heroDelta), so the card still renders with its header.
+     * The block branch ("e1RM vs Intensification Best") is the one photographed in all six
+     * report goldens — the else branch is the half that had no witness at all.
+     */
+    @Test
+    fun `post session report all time best title when no block lift`() {
+        render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
+        compose.onNodeWithText("e1RM vs All-Time Best", useUnmergedTree = true)
+            .assertExists()
+    }
 }

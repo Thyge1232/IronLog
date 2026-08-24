@@ -124,6 +124,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1685,6 +1687,40 @@ internal fun BackupAgeLine(
     }
 }
 
+// PSM-18: the extra breathing room this Column's own arrangement is allowed to add below the
+// last card when the hero comparison card is absent (totalCompletedSets == 0, or no previous
+// session to compare against). Measured before the fix: 292.0dp / 285.5dp trailing gap — ~9x
+// the 32.4dp normal-state gap. This is not the AC-18 ≤60dp figure itself: the footer bar's own
+// content (BackupAgeLine) sits a fixed, unavoidable 32.4dp below its own top edge regardless of
+// anything this Column does, and the bottom padding right below is trimmed alongside this cap
+// (see the Column's own bottom padding, and the now-conditional trailing Spacer) — measured end
+// to end with `ui-measure rhythm`, not derived: 8dp here plus that 32.4dp and the 8dp pad below
+// lands at 48.4dp, comfortably under the 60dp ceiling.
+private val PostSessionGapCap = 8.dp
+
+// PSM-18, owner's form (A), 2026-08-24 interview: Arrangement.Center with a ceiling. Plain
+// Arrangement.Center has no ceiling — on this exact viewport it would still leave roughly
+// half of 292dp/285.5dp (~146dp) below the last card, which clears no bar the handoff set.
+// This pushes everything beyond the cap to the TOP of the content instead: the trailing gap
+// is capped at maxGap, and whatever leftover space that displaces shows up as extra space
+// above "WORKOUT COMPLETE". Form B (a weight()-based Spacer with a cap) was offered and
+// rejected by the owner in favour of this; weight() would also not work here regardless,
+// since verticalScroll measures this Column's children with an unbounded max height, and
+// Modifier.weight() requires a bounded one.
+private fun centeredWithGapCap(maxGap: Dp): Arrangement.Vertical =
+    object : Arrangement.Vertical {
+        override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+            val consumedSize = sizes.fold(0) { a, b -> a + b }
+            val leftover = (totalSize - consumedSize).coerceAtLeast(0)
+            val bottomGap = leftover.coerceAtMost(maxGap.roundToPx())
+            var current = leftover - bottomGap
+            sizes.forEachIndexed { index, size ->
+                outPositions[index] = current
+                current += size
+            }
+        }
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostSessionFlashScreen(
@@ -1806,13 +1842,41 @@ fun PostSessionFlashScreen(
             }
         }
     ) { paddingValues ->
+        // #1 + #6 SSOT: one phase classification, shared by PR footnote, verdict chip and the
+        // hero comparison card below. Hoisted here (was computed twice further down — once for
+        // the KPI grid, again just above the card) so PSM-18's gap-cap arrangement can know
+        // whether the card will render before the Column that lays it out is created.
+        val isNonTestingPhase = activePeriodization?.blockType?.let {
+            it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
+        } == true
+        val heroName = if (isNonTestingPhase && summary.topBlockLiftName != null)
+            summary.topBlockLiftName else summary.topLiftName
+        val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
+            summary.topBlockLiftDelta else summary.topLiftDelta
+        // PSM-18: same condition the hero-card "if" below tests. False means the card renders
+        // nothing and the periodization card is the last thing on screen.
+        val heroCardPresent = summary.totalCompletedSets > 0 && heroName != null && heroDelta != null
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(paddingValues)
-                .padding(horizontal = SheetPadding, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(
+                    start = SheetPadding,
+                    end = SheetPadding,
+                    top = 24.dp,
+                    // PSM-18: 24dp unchanged when the hero card is present (AC-18b). In the two
+                    // gated branches this pad stacks with the capped arrangement's own gap below
+                    // — measured, not guessed: the footer's own internal offset before its first
+                    // line of text (BackupAgeLine) is a fixed 32.4dp neither this Column nor its
+                    // arrangement can reach, so keeping the full 24dp here on top of that plus
+                    // the cap put the total at 80dp+ before the cap even contributed anything.
+                    bottom = if (heroCardPresent) 24.dp else 8.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            // PSM-18: unchanged (Arrangement.Top) whenever the hero card is present — AC-18b.
+            verticalArrangement = if (heroCardPresent) Arrangement.Top
+            else centeredWithGapCap(PostSessionGapCap)
         ) {
             // UX-06: the "SESSION REPORT" eyebrow is gone. Two stacked headers said one thing —
             // and the scaffold's top bar already names the session on this same screen, so it was
@@ -1828,10 +1892,7 @@ fun PostSessionFlashScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // #1 + #6 SSOT: one phase classification, shared by PR footnote + verdict chip.
-                val isNonTestingPhase = activePeriodization?.blockType?.let {
-                    it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
-                } == true
+                // isNonTestingPhase is hoisted above the Scaffold content Column (PSM-18).
                 val prFootnote = if (summary.prsBroken == 0) {
                     if (isNonTestingPhase) "expected this phase" else "none this session"
                 } else null
@@ -1968,16 +2029,8 @@ fun PostSessionFlashScreen(
             }
                 Spacer(modifier = Modifier.height(24.dp))
 // ── 3. PERFORMANCE ──
-                // Vælg hvilken sammenligning der er primær baseret på blok-type
-                val isNonTestingPhase = activePeriodization?.blockType?.let {
-                    it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
-                } == true
-
-                // Vælg primær delta-kilde
-                val heroName = if (isNonTestingPhase && summary.topBlockLiftName != null)
-                    summary.topBlockLiftName else summary.topLiftName
-                val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
-                    summary.topBlockLiftDelta else summary.topLiftDelta
+                // isNonTestingPhase, heroName, heroDelta and heroCardPresent are all hoisted
+                // above the Scaffold content Column (PSM-18 needs heroCardPresent before then).
 
                 // PSM-06: the card is decided before it is opened. It used to print its header
                 // and THEN run an empty then-branch for totalCompletedSets == 0, so a session
@@ -1985,7 +2038,7 @@ fun PostSessionFlashScreen(
                 // best is the fair comparison here." over an empty box. The else-if needed
                 // heroName and heroDelta as well, which is a second route to the same headless
                 // card: a first-ever session has no previous best to be measured against.
-                if (summary.totalCompletedSets > 0 && heroName != null && heroDelta != null) {
+                if (heroCardPresent) {
                     val hero = heroName      // non-null copies — a smart cast does not survive
                     val delta = heroDelta    // the crossing into IndustrialSectionCard's lambda
                     IndustrialSectionCard {
@@ -1996,7 +2049,10 @@ fun PostSessionFlashScreen(
                         val primaryTitle = if (isNonTestingPhase && blockName != null && summary.topBlockLiftName != null) {
                             "e1RM vs $blockName Best"
                         } else {
-                            "e1RM vs. All-Time Best"
+                            // PSM-19: no period after "vs" — matches the block-name branch above,
+                            // which is the one already photographed and approved across three
+                            // rounds without comment.
+                            "e1RM vs All-Time Best"
                         }
 
                         Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
@@ -2086,8 +2142,9 @@ fun PostSessionFlashScreen(
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 // The comparison basis is NOT repeated here. The card's own header
-                                // eight lines up already reads "e1RM vs <Block> Best" (or "vs.
-                                // All-Time Best"); this line restated it verbatim, so a card that
+                                // eight lines up already reads "e1RM vs <Block> Best" (or "vs
+                                // All-Time Best", PSM-19: same punctuation now); this line
+                                // restated it verbatim, so a card that
                                 // names one lift said "Intensification best" twice and, with the
                                 // all-time row below, "Lat Pulldown" twice.
                             }
@@ -2420,7 +2477,13 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                // PSM-18: this trailing spacer predates the gap-cap fix above and, in the two
+                // gated branches, only added to the fixed floor the cap has to clear — dropped
+                // there in favour of letting the capped arrangement own that space explicitly.
+                // Unchanged (still present) whenever the hero card renders — AC-18b.
+                if (heroCardPresent) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
     }

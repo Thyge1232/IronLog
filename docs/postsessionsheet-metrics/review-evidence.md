@@ -375,3 +375,33 @@ Skrevet ned så den næste runde ikke skal finde dem forfra. **Ingen af dem er e
 overskriften til "e1RM vs. All-Time Best" og flisen til "PRs"), `isToday == false`
 ("Past session"), `activePeriodization == null` ("No active program"), og `hasRpeData == false` —
 den sidste bygget af `UX-05` og aldrig fotograferet.
+
+---
+
+## Runde 3 (2026-08-24) — hvad der skal hentes for at lukke PSM-18 og PSM-19
+
+**Rettelse først:** `ui-measure`s Python-script kan køres på denne maskine. `python`/`python3`/
+`py` er ikke på PATH i Git Bash, men et rigtigt Python 3.14 findes på
+`/c/Users/thyge/AppData/Local/Programs/Python/Python314/python.exe`. Kald scriptet med den fulde
+sti. `implementation_log.md`s kandidatfund 3 (2026-08-19) er forældet på dette punkt.
+
+### PSM-18 — målingen der skal gentages
+
+| Måling | Kommando | Krav |
+| --- | --- | --- |
+| Gab periodiseringskort → footer, `post-session-report-no-sets` | `ui-measure rhythm --box 0:1080:0:2400 --px-per-dp 2.75` | ≤60dp (var 292,0dp) |
+| Samme, `post-session-report-first-session` | samme | ≤60dp (var 285,5dp) |
+| Regression, `post-session-report-light` | samme | 32,4dp ± 2dp — må ikke ændre sig |
+
+De tre goldens findes allerede (`app/src/test/screenshots/post-session-report-{no-sets,
+first-session,light}.png`) — ingen ny optagelse er nødvendig for at MÅLE fundet, kun for at
+verificere rettelsen bagefter. Kopier dem til `docs/postsessionsheet-metrics/screenshots/` med
+`-efter-runde3` i navnet, som konventionen kræver.
+
+### PSM-19 — hvad der (valgfrit) skal fotograferes
+
+Testing-fase-grenen (`isNonTestingPhase == false`, dvs. `blockType` er `PEAK` eller `DELOAD`) har
+**ingen golden i dag** i nogen runde. At lukke PSM-19 med kode alene kræver ingen ny golden — det
+er en kodelæsning af `WorkoutSessionComponents.kt:1996-1999`. En ny golden for denne gren ville
+samtidig lukke den rad i §13's state-gap-tabel der har stået tom siden runde 1, men er ikke et
+krav for PSM-19 selv.

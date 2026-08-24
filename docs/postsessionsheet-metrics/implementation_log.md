@@ -636,3 +636,125 @@ asserteret (`SegmentedGridRowTest:90`, AC-14c PASS); den hørbare halvdel forbli
 — ingen har hørt oplæsningen, og ejeren frafaldt kravet. Statuslinjerne er flippet i
 `qa-report.md` og handoffens §17 samme aften. De øvrige åbne noter (PSM-Q1, PSM-N4…N7) er
 urørt.
+
+## [2026-08-24] - Implementering: `postsessionsheet-metrics` (#PSM-18)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** HIGH
+- **Handoff-fil:** `docs/postsessionsheet-metrics/handoffs/postsessionsheet-metrics-handoff.md`,
+  version 4, §10-11.
+- **Problem:** når `totalCompletedSets == 0` eller intet er at sammenligne med, renderer
+  hero-sammenligningskortet slet ikke, og den scrollende `Column` (ingen
+  `Arrangement.SpaceBetween`/`weight`) fordeler ikke restrummet — footeren er et separat,
+  bund-forankret `Scaffold`-slot uafhængigt af indholdets højde. Målt før rettelsen (denne runde,
+  genmålt mod HEAD `e0c7060`): **292,0dp** (`post-session-report-no-sets`) og **285,5dp**
+  (`post-session-report-first-session`), mod **32,4dp** i normaltilstanden — samme tal handoffen
+  citerer. Lukker samtidig **kandidatfund 1 fra 2026-08-19** ovenfor (der dengang eyeballede
+  "~500dp") og observationen i `owner_decisions.md` (`UX-11`s lukning): begge lod det stå ubygget.
+- **Tilvalgt løsning — ejerens form (A), interview 2026-08-24, ikke til forhandling:** en
+  `heroCardPresent`-boolean (samme betingelse som hero-kortets eget `if`, hoistet til før
+  `Scaffold`s content-`Column` oprettes, så arrangementet kan bruge den) styrer et betinget
+  `verticalArrangement` på den scrollende `Column`: `Arrangement.Top` uændret når kortet er til
+  stede (AC-18b), ellers en selvskrevet `centeredWithGapCap(maxGap)` — en
+  `object : Arrangement.Vertical` (ikke en `fun interface`-lambda; Compose 1.12's
+  `Arrangement.Vertical` har en `spacing`-property ved siden af `arrange`). Den regner
+  `leftover = totalSize − Σsizes`, sætter `bottomGap = min(leftover, maxGap)` og skubber ALT
+  restrum ud over loftet op foran første barn i stedet. **Samme mekanisme i begge gated grene**,
+  ejeren bekræftede eksplicit at de ikke skal behandles forskelligt.
+
+  **Loftet alene rakte ikke til AC-18's ≤60dp, målt — ikke antaget.** Med `maxGap = 48.dp` var det
+  reelle, `ui-measure rhythm`-målte gab stadig **128,4dp**. Årsagen, fundet ved at måle et
+  kalibreringsbuild med `maxGap = 0.dp` (gav præcis **80,4dp**, lineært og reproducerbart): der er
+  et **fast gulv uafhængigt af arrangementet**, som `AC-18` alligevel tæller med, fordi
+  `review-evidence.md` binder målingen til den fulde `rhythm --box 0:1080:0:2400`-kommando —
+  gulvet er footerens **egen** interne afstand fra `BackupAgeLine`s første linje til dens egen
+  `Surface`-topkant (målt **32,4dp**, identisk med normaltilstandens HELE gab — dvs. i
+  normaltilstanden er Column-siden af gabet reelt ~0), plus `Column`ens egen `24dp`
+  bundpadding, plus den daværende ubetingede trailing `Spacer(24.dp)`. `24+24+32,4 = 80,4dp`,
+  eksakt match til målingen.
+
+  To yderligere, minimale justeringer — kun i de gated grene, samme mekanisme-familie, ikke en ny
+  UX-beslutning:
+  1. Den ubetingede trailing `Spacer(24.dp)` (sidste barn i `Column`en) er nu betinget på
+     `heroCardPresent` — den var redundant med det nye loft, som nu selv ejer det rum.
+  2. `Column`ens egen bundpadding (tidligere `.padding(horizontal = SheetPadding, vertical =
+     24.dp)`, én kombineret kaldelse) er splittet, så `bottom` er `24.dp` uændret når kortet er
+     til stede, ellers `8.dp` (samme lille afstandsenhed som allerede bruges gennemgående i denne
+     fil).
+
+  Endeligt valgt `PostSessionGapCap = 8.dp`. Regnestykke, EFTERPRØVET med `ui-measure rhythm`, ikke
+  udledt: `8 (cap) + 8 (reduceret bundpadding) + 32,4 (footerens faste afstand) = 48,4dp`.
+- **Fravalgte alternativer:**
+  - **Form (B)** — vægtet `Spacer` med et loft — tilbudt og fravalgt af ejeren ved interviewet.
+    Ville desuden ikke virke uændret: `verticalScroll` måler denne `Column`s børn med
+    `maxHeight = Constraints.Infinity`, og `Modifier.weight()` kræver en begrænset akse.
+  - Ren `Arrangement.Center` uden loft — afvist i handoffens egen skyggerisiko-note. Efterprøvet:
+    på netop dette viewport ville det stadig lade ~146dp stå tilbage (halvdelen af 292dp), langt
+    over AC-18's 60dp.
+  - At røre footerens egen `BackupAgeLine`/padding for at lukke det sidste hul — uden for scope:
+    footeren er fælles for ALLE tilstande på skærmen, og PSM-18 handler om content-Column'en, ikke
+    footeren. De 32,4dp derfra er accepteret som en given konstant, ikke noget der skal ændres.
+- **Acceptkriterier adresseret:** AC-18, AC-18b.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Målt EFTER rettelsen, samme kommando som handoffen brugte**
+  (`ui-measure rhythm --box 0:1080:0:2400 --px-per-dp 2.75`), på friskt genindspillede goldens
+  (`./gradlew recordRoborazziDebug --tests "…PostSessionFlashScreenshotTest"` mod denne kode):
+
+  | Golden | Før | Efter | Krav |
+  | --- | --- | --- | --- |
+  | `post-session-report-no-sets` | 292,0dp | **48,4dp** | ≤60dp (AC-18) |
+  | `post-session-report-first-session` | 285,5dp | **48,4dp** | ≤60dp (AC-18) |
+  | `post-session-report-light` (normaltilstand) | 32,4dp | **32,4dp** (uændret, 0dp afvigelse) | ±2dp (AC-18b) |
+
+  **Kun disse to goldens ændrede sig** — verificeret med `git diff --stat` på
+  `app/src/test/screenshots/`: `post-session-report-first-session.png` og `-no-sets.png`.
+  `-light`, `-dark`, `-backed-up`, `-block-is-alltime` og alle seks `post-session-survey-*`-goldens
+  er byte-identiske (md5 uændret) — AC-R1/AC-R2/AC-R3 er ikke rørt.
+
+  Alle tre porte grønne på fuld kørsel: `testDebugUnitTest` (1014 tests, 0 fejl),
+  `assembleDebug`, `verifyDesign` (`designRules` + `verifyRoborazziDebug`, inkl. de to
+  genindspillede goldens). `printTestCount` viser stadig **1014** — ingen nye tests, kun ændrede
+  renderinger, `docs/baseline.md` er derfor urørt.
+- **Resterende risiko:**
+  - **Mørkt tema for de to gated grene er `[UMÅLT]`** — ingen goldens findes for `no-sets`/
+    `first-session` i mørk, hverken før eller efter denne runde (`review-evidence.md`s Runde 3-liste
+    krævede kun de tre lyse goldens ovenfor). Mekanismen er selv tema-uafhængig (ingen
+    farvebetinget logik, kun `dp`-baseret arrangement/padding), men det er en påstand om koden,
+    ikke en måling — QA eller en senere runde bør optage `-no-sets-dark`/`-first-session-dark`
+    hvis mørkt tema skal lukkes målt.
+  - `48,4dp` har ~11,6dp margin til AC-18's 60dp-loft, hvilket er bevidst — 80,4dp-gulvet er
+    målt præcist, men et fremtidigt skift i footerens egen indre afstand (fx en ny linje i
+    `BackupAgeLine`) ville ændre det uden at dette ID's kode rører ved det.
+
+## [2026-08-24] - Implementering: `postsessionsheet-metrics` (#PSM-19)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** LOW
+- **Handoff-fil:** `docs/postsessionsheet-metrics/handoffs/postsessionsheet-metrics-handoff.md`,
+  version 4, §10-11.
+- **Problem:** `WorkoutSessionComponents.kt` (nu `:2055`, var `:1999`) — sammenligningskortets
+  header læste `"e1RM vs $blockName Best"` (ingen punktum) i blok-grenen og
+  `"e1RM vs. All-Time Best"` (punktum efter "vs") i All-Time-grenen. Samme label, to
+  tegnsætninger.
+- **Tilvalgt løsning — ejerens valg, bekræftet ved interview 2026-08-24, ikke til forhandling:**
+  punktummet fjernet: `"e1RM vs All-Time Best"`. Blok-grenen (allerede fotograferet og godkendt
+  gennem tre runder) er urørt og vinder tegnsætningen.
+- **Fravalgte alternativer:** at beholde punktummet og tilføje det til blok-grenen i stedet — dette
+  var det alternativ handoffen selv nævner blev tilbudt ejeren og afvist.
+- **Acceptkriterier adresseret:** AC-19.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** kodelæsning — begge grene er nu byte-identiske efter "e1RM vs" bortset fra
+  selve navnet, bekræftet med `grep -n "e1RM vs" WorkoutSessionComponents.kt`.
+  `grep -rn "e1RM vs\. All-Time Best"` over `app/src/` giver nul hits efter rettelsen; ingen test
+  asserterede på den gamle streng (samme søgning før rettelsen gav kun kildelinjen selv). Ingen ny
+  golden for testing-fase (PEAK/DELOAD) — `review-evidence.md` markerer den som valgfri, og den
+  gren har fortsat nul goldens (urørt state-gap, ikke denne runde).
+- **Resterende risiko:** ingen kendt. Testing-fase-grenen (`isNonTestingPhase == false`) forbliver
+  ufotograferet — samme åbne state-gap handoffen selv noterer, ikke skabt af denne rettelse.
+## [2026-08-24] - Runde 3 afsluttet: ejerbeslutning + dækning + evidens (QA-forskelle 1-6)
+
+- **PSM-18 — ejerbeslutning (QA runde 3, forskel 1-2):** form (A) accepteret; **loftet er det bærende krav** (AC-18 ≤60dp vinder, jf. §11's egen skyggerisiko-note), "centreres" betyder herefter *"centreres op til loftet; overskydende rum lægges over indholdet"*. §11 og AC-18 i handoffen præciseret med beslutningen. PSM-18 lukket på den læsning.
+- **Resterende risiko, nu ført (QA forskel 3):** rettelsen fjerner hullet under kortene (292,0 → 48,4dp / 285,5 → 48,4dp), men rummet er bevaret til pixlen ovenover: **+243,6dp** (`no-sets`, 28,4 → 272,0dp) / **+237,1dp** (`first-session`, 28,4 → 265,5dp) — "WORKOUT COMPLETE" begynder under viewportens lodrette midte. Det er den dokumenterede konsekvens af ejerens form (A)-valg med loft; genåbn PSM-18 hvis det senere vurderes som en fejl.
+- **PSM-19 dækning (QA forskel 4):** `PostSessionFlashScreenshotTest` +1 test — `topBlockLiftName = null` tvinger `else`-grenen ("e1RM vs All-Time Best"), og blok-grenen ("e1RM vs Intensification Best") pindes i samme test. Grenen eksekverede før i nul af syv tests (den eneste `periodization`-fixtur er INTENSIFICATION).
+- **Evidens (QA forskel 6):** `postsession-report-{nosets,firstsession}-runde3.png` var før-evidens under et efter-navn (md5-identiske med HEAD-goldens) — omdøbt til `-foer-runde3.png`, og de rigtige efter-kopier (`-efter-runde3.png`, fra arbejdstræets genoptagne goldens) lagt ved siden af. `-light` omdøbt til `-efter-runde3.png` (byte-identisk før/efter, md5 bevist i QA).
+- **Mørkt tema forbliver `[UMÅLT]`** (QA §4, ikke-blokerende): tema-invarians målt transitivt; to `capture(..., dark = true)` ville lukke det direkte — kandidatfund, ikke bygget.
