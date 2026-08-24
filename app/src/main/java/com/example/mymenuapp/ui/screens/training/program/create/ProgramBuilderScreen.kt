@@ -148,6 +148,7 @@ import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
+import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -685,32 +686,28 @@ fun ProgramBuilderScreen(
                 // 2. COMMAND CENTER (Konsolideret til én Surface)
                 item(key = "program_config") {
                     val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
-                    val blockShortCode = when (uiState.blockType) {
-                        BlockType.ACCUMULATION -> "ACC"
-                        BlockType.INTENSIFICATION -> "INT"
-                        BlockType.PEAK -> "PEAK"
-                        BlockType.DELOAD -> "DELOAD"
-                    }
                     IndustrialSectionCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
-                        // PB8: this row now says what it IS. It was the only one of the five
-                        // without a label — "INT · Wk 2" with no word for what that configures —
-                        // and it carried two icon+value pairs where every sibling carries one
-                        // label. The block name is spelled out rather than abbreviated now that
-                        // there is room: "INT" was a compression forced by the old layout.
+                        // FUS-8 (fusionsplan §3 fase 2): samme sprog som cockpittets Block Status —
+                        // stripCode + uge + multiplikator (volumeWeek = samme CyclePlan-opslag
+                        // cockpittet modtager via programInputs, så tallene kan ikke divergere).
+                        // Multiplikatoren stod også i trailing ("Volume ×…") — den bor nu i
+                        // værdien; trailing beholder kun RPE. Locale-eksplicit format (regel 28).
+                        val periodizationValue =
+                            "${uiState.blockType.stripCode} · Wk ${uiState.weekInBlock} · " +
+                                "×${"%.2f".format(Locale.US, volumeWeek.multiplier)}"
                         IronLogSettingRow(
                             icon = Icons.Default.Timeline,
                             label = "Periodization",
-                            subtitle = "${uiState.blockType.displayName} · Wk ${uiState.weekInBlock}",
+                            subtitle = periodizationValue,
                             onClick = { viewModel.onPeriodizationEditClick() }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                val volStr = String.format(Locale.US, "×%.2f", weekConfig.volumeMultiplier)
                                 Text(
-                                    text = "RPE ${weekConfig.baseRpe} · Volume $volStr",
+                                    text = "RPE ${weekConfig.baseRpe}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
