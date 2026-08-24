@@ -26,11 +26,19 @@ Fire slags dokumenter, og de må ikke blandes. Det var blandingen, der gjorde re
 | **Status**     | `docs/START-HER.md`                                                                            | Forgængelig med vilje — grene, hvad der er åbent, hvad der kører                       |
 | **Hovedbøger** | `docs/baseline.md`, `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | Append-only. Skrives af den runde der rører dem                                        |
 | **Kort**       | `docs/arkitektur/PROJEKTKORT.md`, `DATAFLOW-OG-RISICI.md`                                      | Opslag. Koden vinder ved uenighed                                                      |
+| **Spec**       | `DESIGN.md`, `PRODUCT.md` (repo-rod)                                                           | Design-systemet og produktets rammer. Konsulteres før UI-/feature-arbejde; rettes i samme commit som det de beskriver |
 
 Rolleinstruktioner ligger i `.claude/skills/<navn>/SKILL.md` og indlæses pr. rolle.
 
 **Læserækkefølge fra koldstart:** denne fil → `docs/START-HER.md` (hvor står vi nu) →
-`docs/arkitektur/PROJEKTKORT.md` (hvor ligger koden) → din skill.
+`docs/arkitektur/PROJEKTKORT.md` (hvor ligger koden) → `DESIGN.md`/`PRODUCT.md` (design- og
+produktspec, når runden rører UI eller feature-scope) → din skill.
+
+**`DESIGN.md` og `PRODUCT.md` er spec'er, ikke status.** `DESIGN.md` ejer design-systemet
+(tokens, typografi, spacing) — slå den op før UI-arbejde og ret den i samme commit, når
+systemet ændres (nye/ændrede tokens). `PRODUCT.md` ejer produktets rammer (formål, principper,
+positionering) — slå den op før feature-arbejde; ændres rammerne, er det ejerens beslutning og
+føres i samme commit.
 
 **Skills auto-udløses; kommandoer gør ikke.** Beder du om "review af skærm X" i almindelig tekst,
 henter Claude sandsynligvis `ux-review`-skillen — **én** rolle, i din nuværende session, med din

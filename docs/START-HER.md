@@ -5,7 +5,8 @@ ejes af `AGENTS.md` (byte-identiske kopier: `CLAUDE.md`, `GEMINI.md`), opslag af
 `docs/arkitektur/PROJEKTKORT.md`, hovedbøger af skærmenes egne mapper. Denne fil svarer
 kun på: *hvor står vi nu?*
 
-Læserækkefølge: `AGENTS.md` → denne fil → `PROJEKTKORT.md` → din skill.
+Læserækkefølge: `AGENTS.md` → denne fil → `PROJEKTKORT.md` → `DESIGN.md`/`PRODUCT.md` (ved
+UI-/feature-arbejde) → din skill.
 
 ---
 
