@@ -1,5 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
+
 /** Builder-bundne evner — VALGFRI. Uden implementering: chips disabled,
  *  leverandørrækker uden dybde-link (og klik er no-op, ikke pop). */
 interface VolumeCockpitEditorHost {
@@ -8,4 +11,14 @@ interface VolumeCockpitEditorHost {
     fun openTargetEditor() {}
     fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {}
 
+    // FUS-3 (fusionsplan §4): data-getters + skrivehandlinger til target-editoren.
+    // Defaults er tomme/no-op — INSPECT-hosts er ren læsning; ProgramBuilderViewModel
+    // implementerer dem fra eksisterende uiState-felter. Editoren ejes nu af cockpittet
+    // (B3), så interfacet er hosting-kontrakten i stedet for builder-kompositionen.
+    fun currentBaselines(): Map<MuscleGroup, Int> = emptyMap()
+    fun hiddenMuscles(): Set<MuscleGroup> = emptySet()
+    fun activeBlock(): BlockType? = null
+    fun volumeMultiplier(): Float? = null
+    fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) {}
+    fun toggleMuscleVisibility(muscle: MuscleGroup) {}
 }

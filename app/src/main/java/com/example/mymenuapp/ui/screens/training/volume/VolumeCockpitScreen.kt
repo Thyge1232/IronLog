@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +25,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -33,10 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -96,37 +92,20 @@ fun VolumeCockpitScreen(
     LaunchedEffect(host) { vm.bind(host) }
 
     val state by vm.state.collectAsStateWithLifecycle()
-    val surface by vm.editSurface.collectAsStateWithLifecycle()
-    val foldOpen by vm.baselinesOpen.collectAsStateWithLifecycle()
     val selectedWeek by vm.selectedWeekIndex.collectAsStateWithLifecycle()
     val expanded by vm.expandedMuscle.collectAsStateWithLifecycle()
-
-    val snackbarHostState = remember { SnackbarHostState() }
-    val baselineUndo by vm.baselineUndo.collectAsStateWithLifecycle()
 
     // ── Popup-redigering for øvelsessæt ──
     var editingSupplier by remember { mutableStateOf<Supplier?>(null) }
     // FUS-2 (fusionsplan §4): Rest days-arket hostes lokalt — samme mønster som editingSupplier.
     var showRestDaysSheet by remember { mutableStateOf(false) }
-
-    LaunchedEffect(baselineUndo) {
-        val undo = baselineUndo ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = "${undo.muscle.displayName()} baseline updated",
-            actionLabel = "UNDO",
-            duration = SnackbarDuration.Long
-        )
-        if (result == SnackbarResult.ActionPerformed) vm.undoBaseline()
-    }
-
-    BackHandler(enabled = surface == VolumeCockpitViewModel.EditSurface.BASELINES) {
-        vm.exitBaselinesEditing()
-    }
+    // FUS-3 (fusionsplan §4/B3): target-editoren hostes lokalt. Builderens composable body
+    // er væk bag showVolumeCockpit-grenens tidlige return — hosting kan ikke bo der.
+    var showTargetEditor by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
-        topBar = { CompactIndustrialTopBar(title = "VOLUME", onBack = onBack) },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        topBar = { CompactIndustrialTopBar(title = "VOLUME", onBack = onBack) }
     ) { pad ->
         val s = state
         if (s == null) {
@@ -376,17 +355,34 @@ fun VolumeCockpitScreen(
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(4.dp))
-                    // A2-5: ingen synlige muskler = ingen baselines at sætte — folden skjules.
-                    // FUS-2: midlertidig hybrid — BaselinesFold står uændret indtil WP3 erstatter
-                    // den med Baselines-rækken + hostet editor (fusionsplan §4).
-                    if (s.rows.isNotEmpty()) {
-                        BaselinesFold(
-                            open = foldOpen,
-                            rows = s.rows,
-                            showGlobalNotice = false,
-                            onOpen = { vm.enterBaselinesEditing(s.rows.map { it.muscle }) },
-                            onClose = { vm.exitBaselinesEditing() },
-                            onSetBaseline = { m, v -> vm.setBaseline(m, v) }
+                    // FUS-3 (fusionsplan §4/B4): BaselinesFold er væk — rækken åbner editoren
+                    // oven på cockpittet. Sheetet dækker ALLE muskler (også skjulte og 0-sets),
+                    // så foldens begrænsning (kun synlige) forsvinder med den.
+                    Column {
+                        IronLogSettingRow(
+                            icon = Icons.Default.Tune,
+                            label = "Baselines",
+                            onClick = if (editorHost != null) {
+                                { showTargetEditor = true }
+                            } else null
+                        ) {
+                            Text(
+                                text = "${s.rows.size} muscles",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = DataFontFamily,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        // FUS-3 (fusionsplan §5.1): scope + persistens-copy fra builderens gamle
+                        // "Weekly targets"-række — tillidsinformationen følger med editoren.
+                        Text(
+                            text = "All programs · saved immediately",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 2.dp)
                         )
                     }
                 }
@@ -418,6 +414,21 @@ fun VolumeCockpitScreen(
                 showRestDaysSheet = false
             },
             onDismiss = { showRestDaysSheet = false }
+        )
+    }
+
+    // FUS-3 (fusionsplan §4/B3): cockpit ejer sin instans af target-editoren — parametrene
+    // kommer fra editorHost (ProgramBuilderViewModel's uiState-felter), samme kilde som
+    // builderens gamle kald. Uden editorHost er der ingen redigering (INSPECT-flade).
+    if (showTargetEditor && editorHost != null) {
+        MuscleTargetEditorSheet(
+            currentBaselines = editorHost.currentBaselines(),
+            hiddenMuscles = editorHost.hiddenMuscles(),
+            activeBlock = editorHost.activeBlock(),
+            volumeMultiplier = editorHost.volumeMultiplier(),
+            onDismiss = { showTargetEditor = false },
+            onSaveTargets = { targets -> editorHost.saveMuscleTargets(targets) },
+            onToggleVisibility = { muscle -> editorHost.toggleMuscleVisibility(muscle) }
         )
     }
 }

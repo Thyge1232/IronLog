@@ -258,7 +258,15 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    fun toggleMuscleVisibility(muscle: MuscleGroup) {
+    // FUS-3 (fusionsplan §4): cockpittet hoster nu editoren selv — interfacet leverer
+    // data og skrivehandlinger fra eksisterende uiState-felter/metoder (ingen ny struktur).
+    override fun currentBaselines(): Map<MuscleGroup, Int> = _uiState.value.muscleGroupTargetBaselines
+    override fun hiddenMuscles(): Set<MuscleGroup> = _uiState.value.hiddenMuscleGroups
+    override fun activeBlock(): BlockType? = _uiState.value.blockType
+    override fun volumeMultiplier(): Float? =
+        _uiState.value.blockType.weekConfig(_uiState.value.weekInBlock).volumeMultiplier
+    override fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) = saveMuscleGroupTargets(targets)
+    override fun toggleMuscleVisibility(muscle: MuscleGroup) {
         viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
     }
 
