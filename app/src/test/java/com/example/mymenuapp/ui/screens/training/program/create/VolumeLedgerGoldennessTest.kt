@@ -51,7 +51,7 @@ class VolumeLedgerGoldennessTest {
     @Test
     fun `the adapter maps drafts to the ledger without loss`() {
         // Samme historie som PlannedVolumeCalculatorTest, men gennem ADAPTEREN og draft'erne:
-        // en mapping-fejl i buildPlannedVolumeSummary (forkert dayId, tabt slot, fejl-parset
+        // en mapping-fejl i buildVolumeSummary (forkert dayId, tabt slot, fejl-parset
         // sets) ville vise sig her som et andet planned-tal.
         val backOffSlot = ExerciseSlotDraft(
             exerciseId = 1L, sets = "1", rpe = "9.0",
@@ -60,7 +60,7 @@ class VolumeLedgerGoldennessTest {
                 ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 2, backoffPercentage = 0.85f)
             )
         )
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(4, MuscleGroup.CHEST), backOffSlot),
                 day("B", slot(2, MuscleGroup.CHEST, rpe = "6.0"))
@@ -78,7 +78,7 @@ class VolumeLedgerGoldennessTest {
 
     @Test
     fun `hidden muscles are excluded from the sheet rows`() {
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", slot(4, MuscleGroup.CHEST))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 14),
             hidden = setOf(MuscleGroup.CHEST), restDaysRaw = 2, week = week(1.0f)
@@ -97,7 +97,7 @@ class VolumeLedgerGoldennessTest {
         // Legacy talte days.count { exercises.isNotEmpty() }; adapteren filtrerer tomme dage
         // FØR inputs, så domænets !isRestDay-tælling giver samme tal (adversarial-fund 2) —
         // uden at misbruge restDaysInList (som ville vinde over restDaysPerRotation).
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(4, MuscleGroup.CHEST)),
                 day("Empty")   // ingen øvelser endnu
@@ -117,7 +117,7 @@ class VolumeLedgerGoldennessTest {
         // UNDER (−22 %); domæne-båndet (14..22) er floor/ceil-inklusivt → IN_BAND.
         // Migrationen ER adoptionen: arket aflæser nu domænet (K2-pinnet, ejer-bekræftet).
         val week = CyclePlan.cycle.first()
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", slot(14, MuscleGroup.CHEST))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 16),
             hidden = emptySet(), restDaysRaw = -1, week = week

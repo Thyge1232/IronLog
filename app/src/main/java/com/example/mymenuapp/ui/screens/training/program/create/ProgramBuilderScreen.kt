@@ -267,7 +267,7 @@ fun ProgramBuilderScreen(
             uiState.restDaysPerRotation,
             volumeWeek
         ) {
-            buildPlannedVolumeSummary(
+            buildVolumeSummary(
                 uiState.days,
                 uiState.muscleGroupTargetBaselines,
                 uiState.hiddenMuscleGroups,
@@ -2471,7 +2471,7 @@ internal data class PlannedVolumeSummary(
  * draft-typerne til ProgramVolumeInputs og afleder summary'et; ingen regnelogik her.
  * K2-adoptionen: status og zone aflæser domæne-båndet (kanterne er inklusive).
  */
-internal fun buildPlannedVolumeSummary(
+internal fun buildVolumeSummary(
     days: List<WorkoutDayDraft>,
     rawBaselines: Map<MuscleGroup, Int>,
     hidden: Set<MuscleGroup>,

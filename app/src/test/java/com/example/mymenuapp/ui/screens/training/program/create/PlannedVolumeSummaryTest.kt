@@ -89,7 +89,7 @@ class PlannedVolumeSummaryTest {
         // 5 training days + 3 rest = an 8-day rotation. A weekly chest target of 14 becomes 16
         // over eight days, and the 16 planned sets are reported raw — same units as the running
         // count on the analytics heatmap, which is the point.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 8, MuscleGroup.CHEST)),
                 day("B", slot(sets = 8, MuscleGroup.CHEST)),
@@ -111,7 +111,7 @@ class PlannedVolumeSummaryTest {
 
     @Test
     fun `the same plan on a seven-day rotation compares against the untouched weekly target`() {
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 7, MuscleGroup.CHEST)),
                 day("B", slot(sets = 7, MuscleGroup.CHEST)),
@@ -135,7 +135,7 @@ class PlannedVolumeSummaryTest {
     fun `a longer rotation does not turn the same weekly rate into overtraining`() {
         // The trap the old normalisation hid: 16 planned sets against a raw weekly target of 14
         // reads as +14% over — but across 8 days it IS 14 a week. The scaled target says so.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 16, MuscleGroup.BACK)),
                 day("B", slot(sets = 0)),
@@ -156,7 +156,7 @@ class PlannedVolumeSummaryTest {
 
     @Test
     fun `genuine overshoot is still reported`() {
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 30, MuscleGroup.BICEPS)),
                 day("B", slot(sets = 0)),
@@ -180,7 +180,7 @@ class PlannedVolumeSummaryTest {
     fun `a set planned below the hard-set threshold is not counted`() {
         // The logged side only ever counted RPE 7 and up. Planning something as light work and
         // having it counted here would have shown as a shortfall in execution instead.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day(
                     "A",
@@ -201,7 +201,7 @@ class PlannedVolumeSummaryTest {
     fun `a back-off planned at exactly the threshold still counts`() {
         // ProgressionEngine floors back-offs at HardSetConstants.RPE_THRESHOLD, and isHardSet
         // compares with >=, so the boundary case is the normal case for back-off work.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day(
                     "A",
@@ -219,7 +219,7 @@ class PlannedVolumeSummaryTest {
 
     @Test
     fun `an unparseable target RPE counts rather than silently vanishing`() {
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 5, MuscleGroup.QUADS, rpe = ""))),
             rawBaselines = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
@@ -237,7 +237,7 @@ class PlannedVolumeSummaryTest {
         // LoggingRepository materialises one top set for a back-off slot and generates the
         // back-offs on top of that from the strategy, so the sets column is not what gets
         // trained. Counting the column reported one hard set where three will be done.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", backoffSlot(sets = 1, MuscleGroup.CHEST, backoffSetCount = 2))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 14),
             hidden = emptySet(),
@@ -253,7 +253,7 @@ class PlannedVolumeSummaryTest {
         // Same strategy, wildly different column: both produce 1 + 2. If this ever starts
         // tracking the column again, the two figures have drifted apart once more.
         val counts = listOf(1, 5, 12).map { columnValue ->
-            buildPlannedVolumeSummary(
+            buildVolumeSummary(
                 days = listOf(day("A", backoffSlot(sets = columnValue, MuscleGroup.BACK))),
                 rawBaselines = mapOf(MuscleGroup.BACK to 14),
                 hidden = emptySet(),
@@ -269,7 +269,7 @@ class PlannedVolumeSummaryTest {
     fun `a strategy with no back-offs falls back to the sets column`() {
         // backoffSetCount = 0 means hasBackoffs is false in LoggingRepository too, so the column
         // is authoritative again — the plain path must not be dragged into the back-off one.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", backoffSlot(sets = 4, MuscleGroup.QUADS, backoffSetCount = 0))),
             rawBaselines = mapOf(MuscleGroup.QUADS to 14),
             hidden = emptySet(),
@@ -284,7 +284,7 @@ class PlannedVolumeSummaryTest {
     fun `back-offs still count when the top set is planned below the threshold`() {
         // ProgressionEngine floors back-off RPE at the threshold regardless of how light the top
         // set is, so a top set at RPE 6 drops out while its two back-offs remain real work.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", backoffSlot(sets = 1, MuscleGroup.BICEPS, targetRpe = 6.0f, backoffSetCount = 2))
             ),
@@ -300,7 +300,7 @@ class PlannedVolumeSummaryTest {
     @Test
     fun `a zero back-off percentage means no back-offs are generated`() {
         // LoggingRepository requires backoffPercentage > 0 as well as a non-zero count.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", backoffSlot(sets = 4, MuscleGroup.HAMSTRINGS, backoffPercentage = 0f))
             ),
@@ -322,7 +322,7 @@ class PlannedVolumeSummaryTest {
             primaryMuscles = listOf(MuscleGroup.SHOULDERS),
             progressionStrategyJson = "{ not json at all"
         )
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", broken)),
             rawBaselines = mapOf(MuscleGroup.SHOULDERS to 14),
             hidden = emptySet(),
@@ -339,7 +339,7 @@ class PlannedVolumeSummaryTest {
     fun `a taper week lowers the target, not the planned sets`() {
         // 2af01b1 removed accessory scaling: all presets are main lifts, so the column stays as
         // written and the taper shows in the target the sheet compares against.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.CHEST))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 8),
             hidden = emptySet(),
@@ -355,7 +355,7 @@ class PlannedVolumeSummaryTest {
     @Test
     fun `an overreach week leaves the planned sets as written`() {
         // Same 2af01b1 change: the multiplier hits the target, never the sets column.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.BACK))),
             rawBaselines = mapOf(MuscleGroup.BACK to 10),
             hidden = emptySet(),
@@ -386,7 +386,7 @@ class PlannedVolumeSummaryTest {
         val accessory = slot(sets = 4, MuscleGroup.CALVES)
             .copy(progressionPreset = ProgressionPreset.STRAIGHT_SETS)
 
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(day("A", mainLift, accessory)),
             rawBaselines = mapOf(MuscleGroup.QUADS to 8, MuscleGroup.CALVES to 5),
             hidden = emptySet(),
@@ -405,7 +405,7 @@ class PlannedVolumeSummaryTest {
         // Legacy skalerer EFTER clamp: scaleWeeklyTarget(36, 8) = 41 — uden for editorens 2..36.
         // Domænet clamper produktet til sidst → 36. Adversarial-fund 1: K1 er ikke "±1" ved
         // clamp-kanterne, men adoptionen er bevidst: arket viser aldrig 41.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(30, MuscleGroup.CHEST)),
                 day("B", slot(0)), day("C", slot(0)), day("D", slot(0)), day("E", slot(0))
@@ -422,7 +422,7 @@ class PlannedVolumeSummaryTest {
     @Test
     fun `rotation length comes from the shared derivation`() {
         // Auto (-1) must pad to a seven-day week exactly here as it does for the heatmap.
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 4, MuscleGroup.QUADS)),
                 day("B", slot(sets = 0)),
@@ -450,7 +450,7 @@ class PlannedVolumeSummaryTest {
                 ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 2, backoffPercentage = 0.85f)
             )
         )
-        val summary = buildPlannedVolumeSummary(
+        val summary = buildVolumeSummary(
             days = listOf(
                 day("A", slot(sets = 4, MuscleGroup.CHEST), backOffSlot)
             ),
@@ -464,5 +464,58 @@ class PlannedVolumeSummaryTest {
         // 4 < 11 og 3 < 8 — begge under båndet → "2 off".
         assertEquals("7 sets · 2 off", summary.teaser)
         assertFalse(summary.onTarget)
+    }
+
+    // ── FUS-6/FUS-10: Volume-rækkens displayValue-formater ────────────────
+
+    @Test
+    fun `displayValue says on target when nothing is off`() {
+        // 8 planlagt CHEST mod target 8 (7-dages rotation, ×1.00) — i bånd; alle øvrige
+        // muskler er skjulte, så der er hverken off eller not trained tilbage i ledgeren.
+        val summary = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 8, MuscleGroup.CHEST)),
+                day("B", slot(sets = 0)),
+                day("C", slot(sets = 0)),
+                day("D", slot(sets = 0)),
+                day("E", slot(sets = 0))
+            ),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 8),
+            hidden = MuscleGroup.entries.toSet() - MuscleGroup.CHEST,
+            restDaysRaw = 3,
+            week = week(1.0f)
+        )
+        assertEquals("8 sets · on target", summary.displayValue)
+    }
+
+    @Test
+    fun `displayValue says baseline only when nothing is planned`() {
+        // Ingen øvelser → intet planlagt → "0 sets · baseline only" (ikke "0 sets · N not trained").
+        val summary = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 0)),
+                day("B", slot(sets = 0))
+            ),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14),
+            hidden = emptySet(),
+            restDaysRaw = 3,
+            week = week(1.0f)
+        )
+        assertEquals(0, summary.totalPlannedSets)
+        assertEquals("0 sets · baseline only", summary.displayValue)
+    }
+
+    @Test
+    fun `displayValue counts off like the teaser when partially off`() {
+        val summary = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 2, MuscleGroup.CHEST))
+            ),
+            rawBaselines = mapOf(MuscleGroup.CHEST to 14),
+            hidden = emptySet(),
+            restDaysRaw = 6,
+            week = week(1.0f)
+        )
+        assertEquals(summary.teaser, summary.displayValue)
     }
 }
