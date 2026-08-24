@@ -19,6 +19,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
@@ -268,6 +269,13 @@ class ProgramBuilderViewModel @Inject constructor(
     override fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) = saveMuscleGroupTargets(targets)
     override fun toggleMuscleVisibility(muscle: MuscleGroup) {
         viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
+    }
+
+    // FUS-5 (fusionsplan §4/B5): CycleStrip er inspektion — her er skriveretten.
+    // Opslag i CyclePlan.cycle → eksisterende updatePeriodization (ingen ny struktur).
+    override fun setProgramWeekIndex(cycleIndex: Int) {
+        val week = CyclePlan.cycle.getOrNull(cycleIndex) ?: return
+        updatePeriodization(week.block, _uiState.value.progressionScheme, week.weekInBlock)
     }
 
     fun openPlannedVolumeSheet() { _uiState.update { it.copy(showPlannedVolumeSheet = true) } }

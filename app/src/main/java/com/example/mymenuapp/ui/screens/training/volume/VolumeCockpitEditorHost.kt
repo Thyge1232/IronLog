@@ -21,4 +21,12 @@ interface VolumeCockpitEditorHost {
     fun volumeMultiplier(): Float? = null
     fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) {}
     fun toggleMuscleVisibility(muscle: MuscleGroup) {}
+
+    /**
+     * FUS-5 (fase 1-accept: blok/uge redigerbart fra cockpittet): sæt programmets
+     * (blockType, weekInBlock) ud fra en CyclePlan-indeks. Default no-op — INSPECT-
+     * fladen er ren læsning. CycleStrip forbliver inspektion (skema-rum); dette er
+     * skriveretten, adskilt fra læsningen.
+     */
+    fun setProgramWeekIndex(cycleIndex: Int) {}
 }

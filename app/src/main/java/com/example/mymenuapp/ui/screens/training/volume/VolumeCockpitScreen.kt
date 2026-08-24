@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,8 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import java.util.Locale
 
@@ -102,6 +105,8 @@ fun VolumeCockpitScreen(
     // FUS-3 (fusionsplan §4/B3): target-editoren hostes lokalt. Builderens composable body
     // er væk bag showVolumeCockpit-grenens tidlige return — hosting kan ikke bo der.
     var showTargetEditor by remember { mutableStateOf(false) }
+
+    val haptic = LocalHapticFeedback.current
 
     Scaffold(
         modifier = modifier,
@@ -135,6 +140,27 @@ fun VolumeCockpitScreen(
                         currentIndex = s.currentIndex,
                         onSelect = vm::selectWeek
                     )
+                    // FUS-5 (fusionsplan §4/B5): CycleStrip er inspektion; her er skriveretten.
+                    // Kun når den inspicerede uge ≠ programmets uge — efter tryk flytter
+                    // currentIndex sig (programInputs genemitterer) og teksten forsvinder.
+                    if (editorHost != null && s.currentIndex != null && selectedWeek != s.currentIndex) {
+                        Spacer(Modifier.height(8.dp))
+                        val targetWeek = CyclePlan.cycle[selectedWeek]
+                        Text(
+                            text = "SET WEEK ${targetWeek.weekInBlock} AS CURRENT",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = SecondaryActionHeight)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(onClickLabel = "Set week ${targetWeek.weekInBlock} as current") {
+                                    haptic.perform(TouchRole.COMMIT)
+                                    editorHost.setProgramWeekIndex(selectedWeek)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
 
