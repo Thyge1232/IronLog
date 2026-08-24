@@ -13,9 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -225,6 +230,16 @@ fun LedgerRowView(
 
             Spacer(Modifier.width(10.dp))
             StatusPill(status = row.status, planned = row.planned, target = row.chain.target)
+            Spacer(Modifier.width(6.dp))
+            // A2-8: rækkerne har altid været klikbare, men uden affordance — justeringsstien
+            // (leverandør → SupplierSetEditorSheet) var dermed usynlig, hvilket auditen læste
+            // som "ingen primær handling". Samme chevron-mønster som BaselinesFold/zero-gruppen.
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null, // rækken selv har onClickLabel ("Toggle … details")
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
 
         if (expanded) {
