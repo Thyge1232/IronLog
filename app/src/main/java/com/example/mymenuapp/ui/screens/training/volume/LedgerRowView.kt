@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,10 +59,29 @@ fun VolumeChain.renderChain(): String {
     return "$lhs $op $target"
 }
 
-fun neutralStatus(status: VolumeRowStatus, delta: Int): String = when (status) {
-    VolumeRowStatus.IN_BAND -> "OK"
-    VolumeRowStatus.OVER -> "+$delta% OVER"
-    VolumeRowStatus.UNDER -> "−${abs(delta)}% UNDER"
+/**
+ * A2-1 (audit runde 2, fund 1): "OK" bar nul information — negationstest-fejl.
+ * Labels er nu sluttelige: ON TARGET (planned == target), OK ±N (inden for
+ * tolerancen, N sæts difference), OVER +N / BEHIND −N (uden for). Deltaer er i
+ * SÆT, ikke procent (fund 6): de kan efterregnes mod "planned/target"-teksten
+ * ved siden af. Status beregnes fortsat af VolumeTolerance (SSOT) — dette er
+ * ren label-mapping.
+ */
+internal fun volumeStatusLabel(status: VolumeRowStatus, planned: Int, target: Int): String {
+    val diff = planned - target
+    return when (status) {
+        VolumeRowStatus.IN_BAND ->
+            if (diff == 0) "ON TARGET"
+            else "OK ${if (diff > 0) "+" else "−"}${abs(diff)}"
+        VolumeRowStatus.OVER -> "OVER +$diff"
+        VolumeRowStatus.UNDER -> "BEHIND −${abs(diff)}"
+    }
+}
+
+internal fun volumeStatusRole(status: VolumeRowStatus): SignalRole = when (status) {
+    VolumeRowStatus.IN_BAND -> SignalRole.SUCCESS
+    VolumeRowStatus.OVER -> SignalRole.WARNING
+    VolumeRowStatus.UNDER -> SignalRole.DANGER
 }
 
 /**
@@ -109,7 +130,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StatusPill(status: VolumeRowStatus, delta: Int, planned: Int) {
+private fun StatusPill(status: VolumeRowStatus, planned: Int, target: Int) {
     if (planned == 0) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -128,12 +149,8 @@ private fun StatusPill(status: VolumeRowStatus, delta: Int, planned: Int) {
         return
     }
 
-    val (role, text) = when (status) {
-        VolumeRowStatus.IN_BAND -> SignalRole.SUCCESS to "OK"
-        VolumeRowStatus.OVER -> SignalRole.WARNING to "+$delta% OVER"
-        VolumeRowStatus.UNDER -> SignalRole.DANGER to "−${abs(delta)}% UNDER"
-    }
-
+    val role = volumeStatusRole(status)
+    val text = volumeStatusLabel(status, planned, target)
     val palette = signalPalette(role)
     Surface(
         color = palette.tint,
@@ -195,6 +212,9 @@ fun LedgerRowView(
 
             Text(
                 text = "${row.planned}/${row.chain.target}",
+                modifier = Modifier.semantics {
+                    contentDescription = "${row.planned} of ${row.chain.target} sets"
+                },
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = DataFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -204,7 +224,7 @@ fun LedgerRowView(
             )
 
             Spacer(Modifier.width(10.dp))
-            StatusPill(status = row.status, delta = row.deltaPercent, planned = row.planned)
+            StatusPill(status = row.status, planned = row.planned, target = row.chain.target)
         }
 
         if (expanded) {

@@ -184,7 +184,7 @@ import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeBar
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
-import com.example.mymenuapp.ui.screens.training.volume.neutralStatus
+import com.example.mymenuapp.ui.screens.training.volume.volumeStatusLabel
 import com.example.mymenuapp.ui.screens.training.volume.renderChain
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.IronLogCellValue
@@ -2767,7 +2767,7 @@ private fun PlannedVolumeRowView(row: LedgerRow) {
         VolumeBar(row)
         Spacer(Modifier.width(8.dp))
         Text(
-            neutralStatus(row.status, row.deltaPercent),
+            volumeStatusLabel(row.status, row.planned, row.chain.target),
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1
         )
