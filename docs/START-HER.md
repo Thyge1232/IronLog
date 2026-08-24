@@ -10,12 +10,14 @@ enhver agent starter uden samtalens kontekst. Alt der kun blev sagt, findes ikke
 
 **Læs dette afsnit først. Det er hvor processen står, ikke hvad den handler om.**
 
-**Målt 2026-08-23 aften (nyeste status — det meste nedenfor er forældet):**
+**Målt 2026-08-24 (nyeste status — det meste nedenfor er forældet):**
 
-- Gren: **`main` @ `2af01b1`** — `git worktree list` giver **ét træ** (`C:/IronLog/repo`); alle agenttræer er væk.
-- Testtal: **998 tests / 90 suites** (`printTestCount`, `results just now`, failures=0 — se `docs/baseline.md`).
-- **Alle tre porte grønne i dag:** `testDebugUnitTest`, `assembleDebug`, `verifyDesign` (inkl. `verifyRoborazziDebug`). Den røde gate fra 2026-08-21 (6 goldens) er lukket, og 8 cockpit-goldens er genoptaget efter den eksterne omskrivning (20:06→21:33) af cockpit-UI'et.
-- Volume Cockpit Fase 2's UI er omskrevet **eksternt** (Screen/LedgerRowView/CycleStrip/BaselinesFold); `VolumeCockpitViewModel` og `domain/volume/` er urørte. Tests + goldens er i sync med omskrivningen. **Review-køen er lukket på ejerens anmodning 2026-08-23:** handoffen og de fem `[AUTO-BESLUTTET]` i `owner_decisions.md` er slettet; beslutningerne står i koden. Åbent: hvem der ejer de eksterne filer.
+- Gren: **`main` @ `d070133`** — `git worktree list` giver **ét træ** (`C:/IronLog/repo`); alle agenttræer er væk.
+- Testtal: **1022 tests / 93 suites** (`printTestCount`, `results just now`, failures=0 — se `docs/baseline.md`).
+- **Alle tre porte grønne i dag:** `testDebugUnitTest`, `assembleDebug`, `verifyDesign` (inkl. `verifyRoborazziDebug`).
+- **Volume Cockpit runde 1 er færdig og committet** (`fa28ce4`): seks besluttede UX-fund (#VC-10…#VC-15) implementeret + testet; handoffens §7 er flippet til `[LUKKET 2026-08-24]`. Review-køen var lukket 23-08 på ejerens anmodning; den nye handoff v1 er rundens spec og ligger i `docs/volume-cockpit/handoffs/`.
+- **postsessionsheet-metrics runde 3 er færdig og committet** (`d070133`): PSM-18 lukket på ejerbeslutning (form A, loftet bærende — AC-18/§11 præciseret; rummet ligger nu ovenover, +243,6dp / +237,1dp ført som resterende risiko), PSM-19 punktum fjernet + dækningstest. QA-dommen `PARTIAL` er afsluttet; evidensfilerne omdøbt `-foer`/`-efter`.
+- **Åbent, dokumenteret:** supplier-arkets skrivevej (`updateSlotSets`) er `[UMÅLT]`-dækket i JVM-tests — afventer manuel enhedsverifikation. Mørkt tema på post-session-rapporten forbliver `[UMÅLT]` (transitivt målt, ikke direkte).
 
 Forrige udgave var dateret 2026-08-19 og var forældet på to punkter, begge målt i dag: den
 påstod at beslutningskøen var tom, og at `postsessionsheet-metrics` lå i Runde 2 i et worktree
