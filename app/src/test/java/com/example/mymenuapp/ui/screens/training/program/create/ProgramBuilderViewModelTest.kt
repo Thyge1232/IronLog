@@ -256,7 +256,7 @@ class ProgramBuilderViewModelTest {
         // The Kg, Reps and RPE cells are a top-set prescription. A back-off runs at a percentage
         // of that weight and a lower RPE, so it is not covered by them — putting the total here
         // would make the row read as two sets at the top weight. Volume counts the back-offs
-        // separately; see PlannedVolumeSummaryTest.
+        // separately; see VolumeSummaryTest.
         viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
         addBlockDefaultExercise()
 
@@ -433,7 +433,7 @@ class ProgramBuilderViewModelTest {
 
     // ── PR-10: the effective target map is built by computeEffectiveTarget ──
     //
-    // PlannedVolumeSummaryTest takes effectiveTargets as a parameter, so it cannot reach the
+    // VolumeSummaryTest takes effectiveTargets as a parameter, so it cannot reach the
     // builder that makes the map — and the builder was the half that was wrong. These prove the
     // map is built by the shared function; MuscleGroupTargetTest already proves the function.
 

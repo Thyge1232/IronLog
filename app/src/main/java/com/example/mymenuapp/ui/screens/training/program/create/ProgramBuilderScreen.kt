@@ -2457,7 +2457,7 @@ private fun StackRoundChip(label: String) {
     }
 }
 
-internal data class PlannedVolumeSummary(
+internal data class VolumeSummary(
     val rows: List<LedgerRow>,
     val trainingDays: Int, val restDays: Int, val rotationDays: Int,
     val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String,
@@ -2467,8 +2467,8 @@ internal data class PlannedVolumeSummary(
 )
 
 /**
- * Fase 1 (5): arket konsumerer domænet (PlannedVolumeCalculator) — adapteren mapper
- * draft-typerne til ProgramVolumeInputs og afleder summary'et; ingen regnelogik her.
+ * FUS-10 (fusionsplan WP10): adapteren konsumerer domænet (PlannedVolumeCalculator) —
+ * mapper draft-typerne til ProgramVolumeInputs og afleder summary'et; ingen regnelogik her.
  * K2-adoptionen: status og zone aflæser domæne-båndet (kanterne er inklusive).
  */
 internal fun buildVolumeSummary(
@@ -2477,7 +2477,7 @@ internal fun buildVolumeSummary(
     hidden: Set<MuscleGroup>,
     restDaysRaw: Int,
     week: CycleWeek
-): PlannedVolumeSummary {
+): VolumeSummary {
     val inputs = ProgramVolumeInputs(
         // Tomme dage (endnu ingen øvelser) er ikke træningsdage — legacy talte
         // exercises.isNotEmpty(); domænet tæller !isRestDay. Filteret holder de to ens,
@@ -2520,6 +2520,6 @@ internal fun buildVolumeSummary(
             else -> append(" · on target")
         }
     }
-    return PlannedVolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser,
+    return VolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser,
         if (totalPlanned == 0) "0 sets · baseline only" else teaser)
 }

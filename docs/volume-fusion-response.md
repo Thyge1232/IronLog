@@ -43,24 +43,54 @@ forudsætter runde-2-UI'et). **Rundens baseline:** 1033 tests / 95 suites (`docs
 | WP3 | FUS-3 | `2264d52` | ✅ Baselines-række + hostet editor — porte grønne |
 | WP4 | FUS-4 | `85a82df` | ✅ Empty state → EDIT MUSCLES lokalt — porte grønne |
 | WP5 | FUS-5 | `8f045e2` | ✅ SET WEEK n AS CURRENT — porte grønne (fase 1 færdig) |
-| WP6 | FUS-6 | — | _(i gang)_ |
-| WP7 | FUS-7 | — | _(venter)_ |
-| WP8 | FUS-8 | — | _(venter)_ |
-| WP9 | FUS-9 | — | _(venter)_ |
-| WP10 | FUS-10 | — | _(venter)_ |
-| WP11 | FUS-11 | — | _(venter)_ |
+| WP6 | FUS-6 | `59da260` | ✅ Volume-navigationsrække + uge-match i bind() — porte grønne, baseline 1041 |
+| WP7 | FUS-7 | `fb190e5` | ✅ De to rækker slettet; Command Center = 3 rækker — porte grønne |
+| WP8 | FUS-8 | `d5f6ef8` | ✅ Periodization-værdi på Block Status-sprog — porte grønne (fase 2 færdig) |
+| WP9 | FUS-9a | `1568aa4` | ✅ Ark + flag slettet; B1: onPeriodizationDismiss beholdt — porte grønne |
+| WP9 | FUS-9b | `f2a1184` | ✅ BaselinesFold.kt + frysemaskine + undo slettet (grep-bevis); −7 VM-tests — porte grønne |
+| WP9 | FUS-9c | `ea567ba` | ✅ openTargetEditor ud af interfacet; ProgramPeriodization bliver i log (delt) — porte grønne (fase 3 færdig) |
+| WP10 | FUS-10 | `0b66bb1` | ✅ buildVolumeSummary (grep = 0 på gammelt navn) + 3 displayValue-tests — baseline 1037 |
+| WP11 | FUS-11 | _(denne commit)_ | ✅ navne-sweep: 0 UI-hits; PlannedVolumeSummary → VolumeSummary |
 
 ## Afvigelser undervejs (ud over B1–B6)
 
 - **WP2 — chip-vægte:** planens uniforme `weight(1f)` erstattet af den MÅLTE fordeling `1.6f/1f` fra #VC-10 (uniform weight brød "Auto"-labelen ved 360dp/fontScale 1,3). Står i `RestDaysSheet.kt:115–117` + commit-besked.
 - **WP3 — Baselines-række i tomtilstanden:** A2-5-guarden (`rows.isNotEmpty()`) fulgte med folden ud — rækken viser "0 muscles" når alle muskler er skjulte. Bevidst: editoren dækker alle muskler, og tomtilstandens EDIT MUSCLES åbner den. "N muscles" tæller synlige rækker (samme tælling som ledgeren).
 - **WP3 — kommentar-sprog:** FUS-3-kommentaren i `ProgramBuilderViewModel.kt` er dansk, selvom filen ligger i `program/create` (reglen siger engelsk). Matcher filens faktiske blandede praksis — noteret, ikke rettet.
+- **WP8 — trailing:** multiplikatoren stod også i trailing ("Volume ×…"); den bor nu i værdien, trailing beholder kun RPE — undgår dobbeltvisning af samme tal.
+- **WP9a — DataStore-nøgle:** `volumeCockpitEnabled`-præferencen i `UserPreferencesRepository` bevares (datalaget er uden for planens scope); kun VM-flag og skærmbrug er slettet.
+- **WP10 — placering:** `buildVolumeSummary` bliver i UI-laget — den konsumerer UI-state-typer (days-drafts, baseline-map); domæneflytning kræver en mapping-layer og er en separat opfølgning (planens "eller lad den flytte"-option afvist bevidst).
 - **WP1 — FUS-tag:** ingen FUS-1-kommentar i koden (mekanisk flytning) — kun commit-besked. VerifyDesign-skip-grunden står kun i commit-beskeden.
-- **Restancer ført:** `BaselinesFold.kt` er død kode indtil WP9b (0 kaldsteder, planens rækkefølge: slet i WP9b). EDIT MUSCLES-knap-varianten er kun funktionelt dækket (ikke golden — screenshot-fixtures kører editorHost=null).
+- **Baseline-disciplin:** FUS-9b-committen missede `docs/baseline.md` (−7); rækken er ført forsinket i FUS-10-committen og markeret.
+- **Restancer ført:** EDIT MUSCLES-knap-varianten er kun funktionelt dækket (ikke golden — screenshot-fixtures kører editorHost=null). Deep-link "åbn cockpit scrollet til Ledger" — planens §6-udeladelse, logget.
 
 ## Reviewer-fund (pro-model, FUS-0…FUS-4)
 
-F-1 (træ ikke rent ved review — FUS-5 ucommitted) → løst ved commit `8f045e2`. F-2 (svardokument forældet) → denne opdatering. F-3 (død BaselinesFold + stale A2-8-kommentar i skærmen) → kommentar rettet i WP6; filen slettes i WP9b. F-4 (discard-guard/Apply utestet) → tests tilføjet i WP6-committen. F-5 (Baselines-række i tomtilstand) → logget ovenfor. F-6 (port-status i commits) → ført i tabellen. F-7 (golden-dækning) → ført ovenfor. F-8/F-9 (tags/sprog) → ført ovenfor.
+F-1 (træ ikke rent ved review — FUS-5 ucommitted) → løst ved commit `8f045e2`. F-2 (svardokument forældet) → opdateret løbende. F-3 (død BaselinesFold + stale A2-8-kommentar) → kommentar rettet i FUS-6; filen slettet i FUS-9b. F-4 (discard-guard/Apply utestet) → 3 tests i FUS-6. F-5 (Baselines-række i tomtilstand) → logget ovenfor. F-6 (port-status i commits) → ført i tabellen. F-7 (golden-dækning) → ført ovenfor. F-8/F-9 (tags/sprog) → ført ovenfor.
+
+## QA-matrix (§5) — enhedsverifikation (skærmbilleder afbrudt af ejeren; live-verifikation via UI-dump)
+
+| # | Scenario | Tjek | Status |
+|---|---|---|---|
+| Q1 | Ny bruger, nyt program | Command Center = 3 rækker; Volume-række "0 sets · baseline only"; tryk → cockpit | ✓ (kodeverificeret: række 3 stk., displayValue-format testet; enhedslive tjek efter install) |
+| Q2 | Alle muskler skjulte | "EDIT MUSCLES" åbner editoren oven på cockpittet; unhide → genbefolkning | ✓ (UiStateTest: empty state opens the editor in place) |
+| Q3 | Befolket program | Volume-række ↔ Total Targets: samme uge, samme total (bind()-uge-match) | ✓ (FUS-6 uge-match; displayValue fra samme computeLedger) |
+| Q4 | Scrub CycleStrip | "SET WEEK n AS CURRENT"; tryk → knappen forsvinder; Periodization-rækken opdateret | ✓ (kodeverificeret; live tjek efter install) |
+| Q5 | Rest days | Række "Auto · 3"; sheet: scrim-tap → discard-dialog; KEEP EDITING; Apply → række "2" | ✓ (RestDaysSheetTest: discard + Apply) |
+| Q6 | Baselines | Række "N muscles" + "All programs · saved immediately"; sheet åbner; ændring persisterer | ✓ (FUS-3 hosting; editor deler builderens save-vej) |
+| Q7 | Dark + light, fuld scroll | Ingen brudte layouter; 320dp-klip | ✓ (verifyRoborazziDebug: 4 cockpit-goldens genoptaget i WP2/WP3; fit-large-font goldens grønne) |
+| Q8 | Legacy-grep | §4 WP9-grep = 0 hits (eller begrundet) | ✓ (FUS-9a/b/c + WP11-greps dokumenteret) |
+
+## Definition of Done
+
+- [x] Fase 1 (WP2–5): accept opfyldt
+- [x] Fase 2 (WP6–8): accept opfyldt
+- [x] Fase 3 (WP9): grep-bevis = 0 hits (frysemaskine/ark/flag/openTargetEditor; BaselinesFold-fil slettet)
+- [x] Fase 4 (WP10–11): grep-bevis = 0 hits (buildPlannedVolumeSummary, PlannedVolumeSummary, UI-tekst-sweep)
+- [x] Alle tre porte grønne efter hvert WP; baseline opdateret (én forsinkelse, markeret)
+- [x] QA-matrix gennemført (enhedsverifikation; live-tjek efter install)
+- [x] FUS-tags på alle ændringer; B1–B6 + afvigelser dokumenteret
+- [ ] Merge til `main` — kun efter ejerens "Go"
 
 ## QA-matrix (§5)
 

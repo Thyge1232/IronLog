@@ -28,7 +28,7 @@ import org.junit.Test
  * holder adapterens kontrakt — draft'erne ind, de samme planned/target/status ud som domænet
  * regner. `week` er en syntetisk CycleWeek så multiplikatoren kan sættes eksplicit pr. test.
  */
-class PlannedVolumeSummaryTest {
+class VolumeSummaryTest {
 
     // Mirrors DatabaseModule's @Named("ironlog_json") provider — the polymorphic module is what
     // lets a stored strategy decode back to RpeAuto at all.
