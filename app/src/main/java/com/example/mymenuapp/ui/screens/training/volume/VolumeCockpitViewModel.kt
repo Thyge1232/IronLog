@@ -20,7 +20,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -87,64 +86,15 @@ class VolumeCockpitViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, ViewMode.FOCUS)
     fun setViewMode(m: ViewMode) { savedStateHandle.set(KEY_MODE, m.name) }
 
-    // ── Frysemaskine (D7): VM er ENESTE ejer af FOLD/SURFACE/FROZEN.
-    //    Overgangene er symmetriske — enter åbner+låser, exit lukker+frigiver.
-    //    BackHandler og fold-chevron kalder samme exit: ét udgangspunkt. ──
-    val baselinesOpen: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_FOLD, false)
-    val editSurface: StateFlow<EditSurface> =
-        savedStateHandle.getStateFlow(KEY_SURFACE, EditSurface.NONE.name)
-            .map { runCatching { EditSurface.valueOf(it) }.getOrDefault(EditSurface.NONE) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, EditSurface.NONE)
-
-    private val frozenOrder: StateFlow<List<MuscleGroup>?> =
-        savedStateHandle.getStateFlow<List<String>?>(KEY_FROZEN, null)
-            .map { list -> list?.mapNotNull { runCatching { MuscleGroup.valueOf(it) }.getOrNull() } }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    fun enterBaselinesEditing(currentOrder: List<MuscleGroup>) {
-        savedStateHandle.set(KEY_FOLD, true)
-        savedStateHandle.set(KEY_SURFACE, EditSurface.BASELINES.name)
-        savedStateHandle.set(KEY_FROZEN, currentOrder.map { it.name })
-        baselineSnapshot = rawBaselines.value   // undo-forankring: sessions-originalen
-    }
-    fun exitBaselinesEditing() {
-        savedStateHandle.set(KEY_FOLD, false)
-        savedStateHandle.set(KEY_SURFACE, EditSurface.NONE.name)
-        savedStateHandle.set(KEY_FROZEN, null)
-        baselineSnapshot = null                 // snapshot overlever IKKE panelets luk
-        _baselineUndo.value = null              // dødt snapshot = død undo
-    }
+    // FUS-9b: frysemaskinen (FOLD/SURFACE/FROZEN) og baseline-undo er slettet — BaselinesFold
+    // er erstattet af den hostede MuscleTargetEditorSheet (FUS-3), som ejer sin egen guard.
+    // Sorteringen er altid FOCUS/OVERBLIK; ingen frossen orden længere (kun skrevet af
+    // enterBaselinesEditing, som ikke findes mere).
 
     // ── Baselines: DIREKT mod repo — ingen rundtur gennem builder-state ──
     val rawBaselines: StateFlow<Map<MuscleGroup, Int>> =
         targetsRepository.getAllTargetsFlow()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
-    /** Undo gendanner SESSIONS-originalen (enter-snapshot), ikke sidste trin:
-     *  rask tapping +3 giver én UNDO der rykker hele vejen tilbage. */
-    data class BaselineUndo(val muscle: MuscleGroup, val originalValue: Int)
-    private val _baselineUndo = MutableStateFlow<BaselineUndo?>(null)
-    val baselineUndo: StateFlow<BaselineUndo?> = _baselineUndo.asStateFlow()
-
-    /** Sessions-scoped: tages ved enter, ryddes ved exit — overlever IKKE panelets luk. */
-    private var baselineSnapshot: Map<MuscleGroup, Int>? = null
-
-    fun setBaseline(muscle: MuscleGroup, value: Int) {
-        viewModelScope.launch {
-            // Undo fanger sessions-originalen; ingen enter-snapshot → ingen undo
-            baselineSnapshot?.get(muscle)?.let { _baselineUndo.value = BaselineUndo(muscle, it) }
-            // Last-write-wins på fuldt kort: dokumenteret limitation
-            targetsRepository.saveTargets(rawBaselines.value + (muscle to value))
-        }
-    }
-
-    fun undoBaseline() {
-        val undo = _baselineUndo.value ?: return
-        _baselineUndo.value = null
-        viewModelScope.launch {
-            targetsRepository.saveTargets(rawBaselines.value + (undo.muscle to undo.originalValue))
-        }
-    }
 
     // ── Ugevalg ──
     fun selectWeek(index: Int) {
@@ -173,23 +123,19 @@ class VolumeCockpitViewModel @Inject constructor(
     )
 
     val state: StateFlow<CockpitState?> =
-        combine(inputs, rawBaselines, selectedWeekIndex, viewMode, frozenOrder) {
-                inp, bases, weekIdx, mode, frozen ->
+        combine(inputs, rawBaselines, selectedWeekIndex, viewMode) {
+                inp, bases, weekIdx, mode ->
             if (inp == null) return@combine null
             // JSON-parsning + fuldt gennemløb — ikke Main (repo-konvention).
             withContext(defaultDispatcher) {
                 val wk = CyclePlan.cycle[weekIdx]          // allerede coerced ved kilden
                 val unsorted = PlannedVolumeCalculator.computeLedger(inp, bases, wk)
-                // Frysning: persisted orden + ændrede hidden → ukendte muskler
-                // sorterer stabilt BAGERST (indexOf = -1 → MAX_VALUE), aldrig først.
-                val sorted = when {
-                    frozen != null -> unsorted.sortedBy { frozen.indexOf(it.muscle).let { i -> if (i >= 0) i else Int.MAX_VALUE } }
-                    mode == ViewMode.FOCUS -> unsorted.sortedWith(
-                        compareByDescending<LedgerRow> { it.status != VolumeRowStatus.IN_BAND }
-                            .thenByDescending { kotlin.math.abs(it.deltaPercent) }
-                    )
-                    else -> unsorted.sortedBy { it.muscle.ordinal }   // OVERBLIK: anatomisk
-                }
+                // FUS-9b: frysningen er væk — FOCUS/OVERBLIK sorterer direkte.
+                val sorted = if (mode == ViewMode.FOCUS) unsorted.sortedWith(
+                    compareByDescending<LedgerRow> { it.status != VolumeRowStatus.IN_BAND }
+                        .thenByDescending { kotlin.math.abs(it.deltaPercent) }
+                )
+                else unsorted.sortedBy { it.muscle.ordinal }   // OVERBLIK: anatomisk
                 val week1Rows = PlannedVolumeCalculator
                     .computeLedger(inp, bases, CyclePlan.cycle.first())
                 val delta = computeDeltaLine(unsorted, week1Rows, CyclePlan.cycle.first())
@@ -207,15 +153,11 @@ class VolumeCockpitViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     enum class ViewMode { FOCUS, OVERBLIK }
-    enum class EditSurface { NONE, BASELINES }
 
     companion object {
         private const val KEY_WEEK = "vc_week"
         private const val KEY_MODE = "vc_mode"
         private const val KEY_EXPANDED = "vc_expanded"
-        private const val KEY_FOLD = "vc_fold"
-        private const val KEY_SURFACE = "vc_surface"
-        private const val KEY_FROZEN = "vc_frozen"
     }
 }
 

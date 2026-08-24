@@ -10,10 +10,7 @@ import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.testutil.MainDispatcherRule
-import io.mockk.Runs
-import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -24,19 +21,17 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * T7 (frysemaskine) + T10 (view-state): VolumeCockpitViewModel's persisted tilstand bor i
- * SavedStateHandle — disse tests beviser at FOLD/SURFACE/FROZEN/uge/mode/expansion overlever
- * process-død (ny VM over samme handle), og at frysningen faktisk styrer rækkefølgen i state.
+ * T10 (view-state): VolumeCockpitViewModel's persisted tilstand bor i SavedStateHandle —
+ * disse tests beviser at uge/mode/expansion overlever process-død (ny VM over samme handle).
+ * Frysemaskinen (FOLD/SURFACE/FROZEN) og baseline-undo er slettet i FUS-9b — BaselinesFold
+ * er erstattet af den hostede MuscleTargetEditorSheet (FUS-3), som ejer sin egen discard-guard.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VolumeCockpitViewModelTest {
@@ -136,75 +131,7 @@ class VolumeCockpitViewModelTest {
         assertEquals(VolumeCockpitViewModel.ViewMode.OVERBLIK, v2.viewMode.value)
     }
 
-    // ── T7: frysemaskinen ─────────────────────────────────────────────────
-
-    @Test
-    fun `entering baseline editing freezes fold surface and order`() = runTest(testDispatcher) {
-        val handle = SavedStateHandle()
-        val v = vm(handle)
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.QUADS))
-        assertTrue(v.baselinesOpen.value)
-        assertEquals(VolumeCockpitViewModel.EditSurface.BASELINES, v.editSurface.value)
-
-        val v2 = vm(handle)   // process-død: frysningen overlever
-        assertTrue(v2.baselinesOpen.value)
-        assertEquals(VolumeCockpitViewModel.EditSurface.BASELINES, v2.editSurface.value)
-    }
-
-    @Test
-    fun `exiting releases fold surface and freeze symmetrically`() = runTest(testDispatcher) {
-        val handle = SavedStateHandle()
-        val v = vm(handle)
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST))
-        v.exitBaselinesEditing()
-
-        assertFalse(v.baselinesOpen.value)
-        assertEquals(VolumeCockpitViewModel.EditSurface.NONE, v.editSurface.value)
-
-        val v2 = vm(handle)   // intet spor af frysningen i en ny VM
-        assertFalse(v2.baselinesOpen.value)
-        assertEquals(VolumeCockpitViewModel.EditSurface.NONE, v2.editSurface.value)
-    }
-
-    @Test
-    fun `the frozen order wins over focus sorting`() = runTest(testDispatcher) {
-        val inputs = MutableStateFlow(sampleInputs())
-        val v = vm()
-        collect(v, backgroundScope)
-        v.bind(FakeHost(inputs))
-        advanceUntilIdle()
-
-        // Uden frysning: FOCUS sorterer ikke-IN_BAND først (alle 0-planlagte med −100 %,
-        // så BACK −64 %, derefter CHEST — den eneste IN_BAND-række — til sidst).
-        val before = v.state.value!!.rows
-        assertNotEquals(MuscleGroup.CHEST, before.first().muscle)
-        assertEquals(MuscleGroup.CHEST, before.last().muscle)
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST, MuscleGroup.BACK))
-        advanceUntilIdle()
-
-        val frozen = v.state.value!!.rows
-        assertEquals(MuscleGroup.CHEST, frozen.first().muscle)
-        assertEquals(MuscleGroup.BACK, frozen[1].muscle)
-    }
-
-    @Test
-    fun `muscles missing from the frozen order sort last never first`() = runTest(testDispatcher) {
-        val inputs = MutableStateFlow(sampleInputs())
-        val v = vm()
-        collect(v, backgroundScope)
-        v.bind(FakeHost(inputs))
-        advanceUntilIdle()
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST))   // kun CHEST kendt
-        advanceUntilIdle()
-
-        val rows = v.state.value!!.rows
-        assertEquals(MuscleGroup.CHEST, rows.first().muscle)
-        assertTrue(rows.indexOfFirst { it.muscle == MuscleGroup.BACK } > 0)
-    }
+    // ── State ─────────────────────────────────────────────────────────────
 
     @Test
     fun `state is null until bind`() = runTest(testDispatcher) {
@@ -254,55 +181,5 @@ class VolumeCockpitViewModelTest {
             assertEquals(CyclePlan.cycle.first().multiplier, delta.week1Multiplier, 0f)
             assertEquals(delta.totalTargets - delta.week1Total, delta.setDelta)
         }
-    }
-
-    // ── Undo på baselines (PR 3 — D7-revision, ejer-godkendt) ───────────────
-
-    @Test
-    fun `setBaseline records the session original for undo`() = runTest(testDispatcher) {
-        val v = vm()
-        collect(v, backgroundScope)          // rawBaselines skal være samlet før snapshot
-        advanceUntilIdle()
-        val saves = mutableListOf<Map<MuscleGroup, Int>>()
-        coEvery { targetsRepository.saveTargets(capture(saves)) } just Runs
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST, MuscleGroup.BACK))
-        v.setBaseline(MuscleGroup.CHEST, 14)
-
-        val undo = v.baselineUndo.value
-        assertNotNull(undo)
-        assertEquals(MuscleGroup.CHEST, undo!!.muscle)
-        assertEquals(10, undo.originalValue)   // sessions-originalen fra setUp's stub
-    }
-
-    @Test
-    fun `undo restores the session original not the last step`() = runTest(testDispatcher) {
-        val v = vm()
-        collect(v, backgroundScope)
-        advanceUntilIdle()
-        val saves = mutableListOf<Map<MuscleGroup, Int>>()
-        coEvery { targetsRepository.saveTargets(capture(saves)) } just Runs
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST))
-        v.setBaseline(MuscleGroup.CHEST, 12)
-        v.setBaseline(MuscleGroup.CHEST, 15)
-        v.setBaseline(MuscleGroup.CHEST, 18)
-        v.undoBaseline()
-
-        // Tre hurtige trin → én undo hele vejen tilbage til 10, ikke til 15.
-        assertEquals(10, saves.last()[MuscleGroup.CHEST])
-        assertNull(v.baselineUndo.value)
-    }
-
-    @Test
-    fun `exiting baseline editing clears the undo state`() = runTest(testDispatcher) {
-        val v = vm()
-        coEvery { targetsRepository.saveTargets(any()) } just Runs
-
-        v.enterBaselinesEditing(listOf(MuscleGroup.CHEST))
-        v.setBaseline(MuscleGroup.CHEST, 14)
-        v.exitBaselinesEditing()
-
-        assertNull(v.baselineUndo.value)   // død session = død undo
     }
 }
