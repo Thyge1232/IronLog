@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule

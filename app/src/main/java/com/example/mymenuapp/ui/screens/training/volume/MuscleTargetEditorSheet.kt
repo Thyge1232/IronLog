@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.log
+package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

@@ -4,7 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.ui.screens.training.log.MuscleTargetEditorSheet
+import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage

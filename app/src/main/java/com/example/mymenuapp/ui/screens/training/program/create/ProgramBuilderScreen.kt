@@ -50,7 +50,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import com.example.mymenuapp.ui.screens.training.log.MuscleTargetEditorSheet
+import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
