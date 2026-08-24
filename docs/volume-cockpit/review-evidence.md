@@ -122,3 +122,13 @@ Skrives som `[UMÅLT]` og må ikke markeres PASS uden ny evidens:
 - **`[UMÅLT]` — TalkBack/skærmlæser-oplæsning af nogen af skærmens elementer.** Ikke undersøgt
   denne runde, og skal ikke undersøges ved at tænde TalkBack på ejerens telefon (CLAUDE.md
   regel 30).
+
+---
+
+## Runde 1 — efter-tilstand (implementeret 2026-08-24)
+
+De ni `-efter-runde1.png` i `screenshots/` er kopier af de NUVÆRENDE goldens
+(`app/src/test/screenshots/volume-cockpit-*.png`, md5-identiske) — den shipping-tilstand efter
+VC-10…VC-15. `-runde-ny.png` ovenfor er før-tilstanden (review-evidence). `verifyRoborazziDebug`
+er grøn mod efter-tilstanden (1022 tests, `results just now`); `volume-cockpit-loading-light` er
+byte-identisk før/efter, som den skal være.
