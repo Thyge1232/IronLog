@@ -121,24 +121,27 @@ class VolumeCockpitUiStateTest {
 
     @Test
     fun `kpi cards show block status and total targets`() {
-        setContent(weekIndex = 0)   // ACC u. 1: ingen delta → BASELINE ONLY
+        setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen pill
         compose.onNodeWithText("Block Status").assertIsDisplayed()
-        compose.onNodeWithText("Week 1").assertIsDisplayed()
-        compose.onNodeWithText("RPE 7.0 · ACC").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 of 4").assertIsDisplayed()
+        compose.onNodeWithText("Accumulation").assertIsDisplayed()
+        compose.onNodeWithText("RPE 7.0").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
         compose.onNodeWithText("SETS").assertIsDisplayed()
-        compose.onNodeWithText("BASELINE ONLY").assertIsDisplayed()
+        // A2-2: uge 1 er referencen — der er ingen pill at vise mod sig selv
+        compose.onNodeWithText("vs Week 1", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun `selecting another week shows the normalized delta pill`() {
         setContent(weekIndex = 0)
-        compose.onNodeWithText("BASELINE ONLY").assertIsDisplayed()
+        // uge 1 ER referencen — ingen pill før "Next week"-klikket
+        compose.onNodeWithText("vs Week 1", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
-        // #VC-13: strengen kommer nu færdig på engelsk fra ViewModel'en — View'et
-        // oversætter ikke længere med en replace-kæde, men den viste tekst er den samme.
-        compose.onNodeWithText("vs ACC W1", substring = true).assertIsDisplayed()
+        // uge 2 (index 1, ×1.25): total 111 − uge 1's 100 = +11 sæt
+        compose.onNodeWithText("+11 sets vs Week 1", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Week 1 (×1.10): 100 sets").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -150,15 +153,15 @@ class VolumeCockpitUiStateTest {
         // ellers falder pillen (yderst til højre) uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("16/16").assertIsDisplayed()
-        compose.onAllNodesWithText("OK").onFirst().assertIsDisplayed()   // rækken merger pillen
+        compose.onAllNodesWithText("ON TARGET").onFirst().assertIsDisplayed()   // rækken merger pillen
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("8/16").assertIsDisplayed()
         // Kortet er højere end viewporten — række og pille kan ikke altid være synlige
         // samtidig; eksistens er kravet her, visning hører til goldens. Minus-tegn-agnostisk.
         // Assert pillen FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
-        compose.onAllNodesWithText("UNDER", substring = true, useUnmergedTree = true)
+        compose.onAllNodesWithText("BEHIND", substring = true, useUnmergedTree = true)
             .onFirst().assertExists()
-        compose.onNodeWithText("1 muscle on target").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1 muscle in band").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -187,11 +190,42 @@ class VolumeCockpitUiStateTest {
         var backCalled = false
         setContent(allHidden = true, editorHost = editorHost, onBack = { backCalled = true })
 
-        compose.onNodeWithText("No visible muscles").assertIsDisplayed()
+        // A2-5: rows er tom UDELUKKENDE når alle muskler er skjult — copy'en siger det.
+        compose.onNodeWithText("All muscles hidden").assertIsDisplayed()
+        compose.onNodeWithText("Unhide muscles in Program Builder to see volume").assertIsDisplayed()
+        // KPI-kortet viser ingen uforklarlige tal — kun forklaringen.
+        compose.onNodeWithText("No volume targets until muscles are added").assertIsDisplayed()
         compose.onNodeWithText("BACK TO BUILDER").performClick()
 
         assertTrue(editorHost.targetEditorOpened)
         assertTrue(backCalled)
+    }
+
+    // ── Synlighedslinjen, A2-3 ─────────────────────────────────────────────
+
+    @Test
+    fun `visibility line appears only when muscles are hidden`() {
+        val inputs = inputs().copy(hiddenMuscles = setOf(MuscleGroup.BACK))
+        val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
+        every { targets.getAllTargetsFlow() } returns flowOf(
+            mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
+        )
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        vm.selectWeek(2)
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    VolumeCockpitScreen(
+                        onBack = {},
+                        host = FakeHost(MutableStateFlow(inputs)),
+                        editorHost = null,
+                        vm = vm
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Showing 10 of 11 muscles · 1 hidden in Program Builder")
+            .assertIsDisplayed()
     }
 
     // ── Supplier-arket ────────────────────────────────────────────────────
@@ -258,20 +292,23 @@ class VolumeCockpitUiStateTest {
     /**
      * #VC-12: ved 360dp + fontScale 1,3 klippede pillen "+26% vs ACC W1" til "+26% vs ACC…" —
      * hele ugereferencen forsvandt bag ét ellipsis-tegn. Ejerens valg: forkort referencen,
-     * behold tallet. Kravet er derfor at BEGGE dele stadig kan læses.
+     * behold tallet. Kravet er derfor at BEGGE dele stadig kan læses — og at tallet ALDRIG
+     * klippes, uanset hvilken reference-form der vinder.
      */
     @Test
     @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
     fun `the delta pill keeps both the number and a week reference when space is tight`() {
         setContent()
-        compose.onNodeWithText("+26% vs W1").assertIsDisplayed()
+        // A2-2: "vs W1"-faldbacket er lovligt (mekanismen måler og vælger) — tallet er invariant.
+        compose.onNodeWithText("+26 sets vs W", substring = true).assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
     @Test
     @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
-    fun `the delta pill keeps the block name when there is room`() {
+    fun `the delta pill keeps the number and week reference when there is room`() {
         setContent()
-        compose.onNodeWithText("+26% vs ACC W1").assertIsDisplayed()
+        compose.onNodeWithText("+26 sets vs W", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Week 1 (×1.10): 100 sets").assertIsDisplayed()
     }
 }

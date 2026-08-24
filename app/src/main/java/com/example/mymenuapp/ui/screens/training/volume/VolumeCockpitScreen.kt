@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
@@ -57,11 +58,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
-import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -168,11 +169,18 @@ fun VolumeCockpitScreen(
 
             // ── ZONE 3: VOLUME LEDGER (Fast Focus-sortering uden unødvendige toggles) ──
             item(key = "zone_ledger") {
+                // A2-8 (audit runde 2): Den beboede tilstand har ingen global primær-knap —
+                // bevidst afvigelse, logføret her. Handlingerne er rækkenære: udvid en muskelrække →
+                // tryk på en leverandør → justér sæt (SupplierSetEditorSheet); baselines i folden;
+                // rotationsdage i chips. Uden editorHost er skærmen ren læsning (den fremtidige
+                // INSPECT-flade genbruger netop denne skelnen). Chevron på rækkerne tilføjet samme
+                // fund: stien fandtes, men var usynlig.
                 IndustrialSectionCard(
                     title = "Volume Ledger",
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        // A2-1: 'in band' matcher BAND x–y i den udfoldede række — reglen bliver sluttelig.
                         // Fast statuslinje (Zero Layout-Jank)
                         Row(
                             modifier = Modifier
@@ -189,26 +197,44 @@ fun VolumeCockpitScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (s.inBandCount == 1) "1 muscle on target" else "${s.inBandCount} muscles on target",
+                                    text = if (s.inBandCount == 1) "1 muscle in band" else "${s.inBandCount} muscles in band",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
                                 Text(
-                                    text = "0 muscles on target",
+                                    text = "0 muscles in band",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
                             }
                         }
 
+                        // A2-3: synlighedsreglen var usynlig — "No visible muscles" antydede et filter,
+                        // hvis regler ingen steder stod. Rækkerne ER alle synlige muskler (zero-gruppen
+                        // dækker planned=0); denne linje dækker de skjulte.
+                        val totalMuscles = MuscleGroup.entries.size
+                        val hiddenCount = totalMuscles - s.rows.size
+                        if (s.rows.isNotEmpty() && hiddenCount > 0) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Showing ${s.rows.size} of $totalMuscles muscles · $hiddenCount hidden in Program Builder",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+
                         Spacer(Modifier.height(8.dp))
                         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                         if (s.rows.isEmpty()) {
+                            // A2-5: rows er tom UDELUKKENDE når alle 11 muskler er skjult (computeLedger
+                            // giver én række pr. ikke-skjult muskel) — derfor 'All muscles hidden',
+                            // ikke 'No muscles assigned yet'.
                             EmptyStateCompact(
-                                title = "No visible muscles",
-                                subtitle = "Adjust muscle visibility in Program Builder",
+                                title = "All muscles hidden",
+                                subtitle = "Unhide muscles in Program Builder to see volume",
                                 icon = Icons.Default.FitnessCenter,
                                 actionLabel = "BACK TO BUILDER",
                                 onAction = {
@@ -316,7 +342,7 @@ fun VolumeCockpitScreen(
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 ) {
                     Text(
-                        text = "Rest Days / Rotation",
+                        text = "Rest days per rotation",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -326,6 +352,19 @@ fun VolumeCockpitScreen(
                         enabled = editorHost != null,
                         onSet = { editorHost?.setRestDaysPerRotation(it) }
                     )
+                    // A2-7: "Auto" var en sort boks. RotationFactor-dokumentationen definerer auto som
+                    // rest = 7 − trainingDays (trainingDays ∈ 1..7) — vi viser det resolvede tal.
+                    if (s.restDaysPerRotation == -1) {
+                        Spacer(Modifier.height(4.dp))
+                        val autoText = if (s.trainingDaysPerRotation in 1..7)
+                            "Auto — follows your split (${7 - s.trainingDaysPerRotation} rest days)"
+                        else "Auto — follows your split"
+                        Text(
+                            autoText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (editorHost == null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -337,14 +376,17 @@ fun VolumeCockpitScreen(
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(4.dp))
-                    BaselinesFold(
-                        open = foldOpen,
-                        rows = s.rows,
-                        showGlobalNotice = false,
-                        onOpen = { vm.enterBaselinesEditing(s.rows.map { it.muscle }) },
-                        onClose = { vm.exitBaselinesEditing() },
-                        onSetBaseline = { m, v -> vm.setBaseline(m, v) }
-                    )
+                    // A2-5: ingen synlige muskler = ingen baselines at sætte — folden skjules.
+                    if (s.rows.isNotEmpty()) {
+                        BaselinesFold(
+                            open = foldOpen,
+                            rows = s.rows,
+                            showGlobalNotice = false,
+                            onOpen = { vm.enterBaselinesEditing(s.rows.map { it.muscle }) },
+                            onClose = { vm.exitBaselinesEditing() },
+                            onSetBaseline = { m, v -> vm.setBaseline(m, v) }
+                        )
+                    }
                 }
             }
         }
@@ -453,31 +495,51 @@ private fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Week ${week.weekInBlock}",
+                    text = "Week ${week.weekInBlock} of ${week.block.maxWeeks}",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = DataFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 14.sp,
+                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+                    )
                 )
                 Spacer(Modifier.height(2.dp))
+                // A2-4: fuldt bloknavn — dekoder ACC/INT-koderne på CycleStripen. Stripen beholder
+                // koderne af breddehensyn (#VC-11); valg af segment opdaterer dette kort, så koden
+                // er ét blik fra sin udlægning. Canvas'ens contentDescription siger allerede det
+                // fulde navn (TalkBack-dekodning fandtes allerede).
                 Text(
-                    text = "RPE ${week.baseRpe} · ${week.block.stripCode}",
+                    text = week.block.displayName,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "×${"%.2f".format(Locale.US, week.multiplier)}",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    text = "RPE ${week.baseRpe}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
+                // A2-5: multiplikator uden baselines er multiplikation af ingenting — kortet
+                // viser den kun når der findes mål at skalere (rows != tom).
+                if (hasTargets) {
+                    Text(
+                        text = "${"%.2f".format(Locale.US, week.multiplier)}× baseline",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
                     Spacer(Modifier.height(6.dp))
                     Surface(
