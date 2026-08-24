@@ -148,6 +148,7 @@ class VolumeCockpitViewModel @Inject constructor(
         val rows: List<LedgerRow>,
         val inBandCount: Int,
         val restDaysPerRotation: Int,      // chipsens valgte værdi (-1 = auto)
+        val trainingDaysPerRotation: Int,  // A2-6: resolvede rotationsdage — Auto-teksten afleder sit tal herfra
         val isAuto: Boolean,
         val delta: DeltaLine?
     )
@@ -179,6 +180,7 @@ class VolumeCockpitViewModel @Inject constructor(
                     rows = sorted,
                     inBandCount = unsorted.count { it.status == VolumeRowStatus.IN_BAND },
                     restDaysPerRotation = inp.restDaysPerRotation,
+                    trainingDaysPerRotation = inp.trainingDaysPerRotation,
                     isAuto = inp.restDaysPerRotation < 0,
                     delta = delta
                 )
