@@ -181,7 +181,7 @@ Filen er en anden skærms, så det er en note til dens ejer — ikke en opgave h
 - **Konsekvens:** ordlyden ligger som `backupTooNewMessage()` i `BackupViewModel.kt` og
   refereres ét sted, så en ændring ikke river testen i stykker. Regel 28: `%d` gennem
   `Locale.US`.
-- **Status:** `[AUTO-BESLUTTET — kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-27 — godkendt af ejer: teknisk skema-fejlmeddelelse godkendt]`
 
 ## 2026-08-21 — BK-Q4: ejerens filer bliver liggende
 

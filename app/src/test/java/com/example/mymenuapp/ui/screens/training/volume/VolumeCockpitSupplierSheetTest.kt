@@ -3,6 +3,8 @@ package com.example.mymenuapp.ui.screens.training.volume
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
@@ -130,7 +132,7 @@ class VolumeCockpitSupplierSheetTest {
         setContent(host)
 
         openSheet("Quads", "Squat")
-        compose.onNodeWithText("8").assertExists()
+        compose.onAllNodesWithText("8").onFirst().assertExists()
 
         compose.onNodeWithText("DONE").performClick()
         compose.mainClock.advanceTimeBy(1_000)

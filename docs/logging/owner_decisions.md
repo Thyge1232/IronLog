@@ -291,7 +291,7 @@ gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger
   - *Manuel scrolling fra brugeren:* Celler i bunden af listen forbliver delvist dækket af numpad-reservationen uden auto-scroll.
 - **Begrundelse:** Sikrer at det aktive øvelseskort og dets sæt altid bringes frem i det synlige område over tastaturet uden unødig scrolling ved efterfølgende tastetryk.
 - **Konsekvens:** Skærmen scroller det aktive kort til synligt område i viewportet, når numpad åbnes eller skifter sæt/øvelse.
-- **Status:** `[AUTO-BESLUTTET — kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-27 — godkendt af ejer: numpad auto-scroll bekræftet]`
 
 ---
 

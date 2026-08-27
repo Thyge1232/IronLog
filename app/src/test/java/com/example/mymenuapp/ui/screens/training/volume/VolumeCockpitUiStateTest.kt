@@ -119,27 +119,30 @@ class VolumeCockpitUiStateTest {
 
     @Test
     fun `kpi cards show block status and total targets`() {
-        setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen pill
+        setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
         compose.onNodeWithText("Block Status").assertIsDisplayed()
         compose.onNodeWithText("Week 1 of 4").assertIsDisplayed()
         compose.onNodeWithText("Accumulation").assertIsDisplayed()
         compose.onNodeWithText("RPE 7.0").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
+        compose.onNodeWithText("24 / 100").assertIsDisplayed()
         compose.onNodeWithText("SETS").assertIsDisplayed()
-        // A2-2: uge 1 er referencen — der er ingen pill at vise mod sig selv
-        compose.onNodeWithText("vs Week 1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("−76 SETS").assertIsDisplayed()
+        // uge 1 er referencen — der er ingen baseline linje at vise mod sig selv
+        compose.onNodeWithText("Baseline W1", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun `selecting another week shows the normalized delta pill`() {
+    fun `selecting another week shows the baseline reference line and updated badge`() {
         setContent(weekIndex = 0)
-        // uge 1 ER referencen — ingen pill før "Next week"-klikket
-        compose.onNodeWithText("vs Week 1", substring = true).assertDoesNotExist()
+        // uge 1 ER referencen — ingen baseline linje før "Next week"-klikket
+        compose.onNodeWithText("Baseline W1", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
-        // uge 2 (index 1, ×1.25): total 111 − uge 1's 100 = +11 sæt
-        compose.onNodeWithText("+11 sets vs Week 1", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Week 1 (×1.10): 100 sets").assertIsDisplayed()
+        // uge 2 (index 1, ×1.25): planned 24 / target 111, delta -87
+        compose.onNodeWithText("24 / 111").assertIsDisplayed()
+        compose.onNodeWithText("−87 SETS").assertIsDisplayed()
+        compose.onNodeWithText("Baseline W1: 100 sets").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -263,28 +266,23 @@ class VolumeCockpitUiStateTest {
         assertTrue("leverandør-rækken måler ${supplier.height}", supplier.height.value >= 48f)
     }
 
-    // ── Delta-pillen, #VC-12 ──────────────────────────────────────────────
-
-    /**
-     * #VC-12: ved 360dp + fontScale 1,3 klippede pillen "+26% vs ACC W1" til "+26% vs ACC…" —
-     * hele ugereferencen forsvandt bag ét ellipsis-tegn. Ejerens valg: forkort referencen,
-     * behold tallet. Kravet er derfor at BEGGE dele stadig kan læses — og at tallet ALDRIG
-     * klippes, uanset hvilken reference-form der vinder.
-     */
+    // ── Delta-badge og baseline-linje ──────────────────────────────────────
     @Test
     @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
-    fun `the delta pill keeps both the number and a week reference when space is tight`() {
+    fun `the delta badge and baseline line display cleanly when space is tight`() {
         setContent()
-        // A2-2: "vs W1"-faldbacket er lovligt (mekanismen måler og vælger) — tallet er invariant.
-        compose.onNodeWithText("+26 sets vs W", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("24 / 126").assertIsDisplayed()
+        compose.onNodeWithText("−102 SETS").assertIsDisplayed()
+        compose.onNodeWithText("Baseline W1: 100 sets").assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
     @Test
     @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
-    fun `the delta pill keeps the number and week reference when there is room`() {
+    fun `the delta badge and baseline line display cleanly when there is room`() {
         setContent()
-        compose.onNodeWithText("+26 sets vs W", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Week 1 (×1.10): 100 sets").assertIsDisplayed()
+        compose.onNodeWithText("24 / 126").assertIsDisplayed()
+        compose.onNodeWithText("−102 SETS").assertIsDisplayed()
+        compose.onNodeWithText("Baseline W1: 100 sets").assertIsDisplayed()
     }
 }

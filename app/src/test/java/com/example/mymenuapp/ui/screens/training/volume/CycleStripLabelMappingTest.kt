@@ -20,10 +20,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Label-mapping (A2 #5): hver bloklabel skal stå over SINE egne søjler — labels er
- * proportionale med segment-størrelserne (4/3/2/1), så ACC ligger til venstre,
- * DELOAD yderst til højre, og rækkefølgen er strengt stigende. En label der peger
- * på en anden bloks søjler er en mapping-løgn af samme klasse som tal-fusionen.
+ * Ugetal-mapping: hver ugetalslabel (1..10) står over SINE egne søjler og rækkefølgen
+ * er strengt stigende. Centreret status-pill viser den fulde blok- og ugerekkevidde.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,12 +32,11 @@ class CycleStripLabelMappingTest {
     val compose = createComposeRule()
 
     @Test
-    fun `each block label sits over its own segment`() {
+    fun `each week number sits over its own bar and status pill shows block details`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 CycleStrip(
                     cycle = CyclePlan.cycle,
-                    segments = CyclePlan.blockSegments,
                     selectedIndex = 0,
                     currentIndex = null,
                     onSelect = {}
@@ -47,7 +44,10 @@ class CycleStripLabelMappingTest {
             }
         }
 
-        val labels = CyclePlan.blockSegments.map { (label, _) -> label }
+        // Centreret status-pill
+        compose.onNodeWithText("Accumulation · Week 1 of 4").assertExists()
+
+        val labels = (1..CyclePlan.cycle.size).map { it.toString() }
         val centers = labels.map { label ->
             val b = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
             (b.left + b.right) / 2f
@@ -55,42 +55,29 @@ class CycleStripLabelMappingTest {
         val rootBounds = compose.onRoot().getUnclippedBoundsInRoot()
         val rootWidth = rootBounds.right - rootBounds.left
 
-        // Rækkefølgen er strengt stigende — ACC før INT før PEAK før DELOAD.
+        // Rækkefølgen er strengt stigende — uge 1 før uge 2 før uge 3 ... uge 10.
         centers.zipWithNext().forEach { (a, b) ->
-            assertTrue("label-centre skal stige: $a >= $b", a < b)
+            assertTrue("tal-centre skal stige: $a >= $b", a < b)
         }
-        // ACC (4/10 af ugerne) ligger i venstre halvdel af skærmen; DELOAD (1/10) i den
-        // yderste fjerdedel — før fixet stod DELOAD (lige-fordelt) over PEAK's søjler.
-        assertTrue("ACC skal ligge i venstre halvdel", centers[0] < rootWidth / 2f)
-        assertTrue("DELOAD skal ligge i højre fjerdedel", centers.last() > rootWidth * 3f / 4f)
+        assertTrue("Uge 1 skal ligge i venstre fjerdedel", centers.first() < rootWidth / 4f)
+        assertTrue("Uge 10 skal ligge i højre fjerdedel", centers.last() > rootWidth * 3f / 4f)
     }
 
-    /**
-     * #VC-11: PEAK og DELOAD er begge 1-uges segmenter yderst til højre, så deres centrerede
-     * positioner konvergerer. Ved fontScale 1,3 blev ordene tegnet oven i hinanden ("K" og "D"
-     * i samme kolonne) — den gamle `coerceIn` klemte kun mod skærmkanten, aldrig mod naboen.
-     * Kravet er nabo-adskillelse, ikke centrering: to labels må ikke overlappe på x-aksen.
-     */
     @Test
     @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
-    fun `block labels never overlap at large font on a narrow screen`() = assertNoOverlap()
+    fun `week number labels never overlap at large font on a narrow screen`() = assertNoOverlap()
 
     /** Samme kontrol ved den anden dokumenterede bredde — fejlen fandtes i begge. */
     @Test
     @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
-    fun `block labels never overlap at large font on a normal screen`() = assertNoOverlap()
+    fun `week number labels never overlap at large font on a normal screen`() = assertNoOverlap()
 
     private fun assertNoOverlap() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
-                // Stripen har ALDRIG hele skærmens bredde: VolumeCockpitScreen lægger den i
-                // en IndustrialSectionCard bag ScreenPadding, altså 16dp skærm + 16dp kort i
-                // hver side. Måles den fuldbredde, er kollisionen ~1dp i stedet for de ~60dp
-                // goldenen viser, og testen bliver et svagere værn end fejlen fortjener.
                 Box(modifier = Modifier.padding(horizontal = ScreenPadding + 16.dp)) {
                     CycleStrip(
                         cycle = CyclePlan.cycle,
-                        segments = CyclePlan.blockSegments,
                         selectedIndex = 0,
                         currentIndex = null,
                         onSelect = {}
@@ -99,15 +86,15 @@ class CycleStripLabelMappingTest {
             }
         }
 
-        val bounds = CyclePlan.blockSegments.map { (label, _) ->
+        val labels = (1..CyclePlan.cycle.size).map { it.toString() }
+        val bounds = labels.map { label ->
             compose.onNodeWithText(label).getUnclippedBoundsInRoot()
         }
         val root = compose.onRoot().getUnclippedBoundsInRoot()
 
         bounds.zipWithNext().forEachIndexed { i, (left, right) ->
             assertTrue(
-                "label ${CyclePlan.blockSegments[i].first} slutter på ${left.right} men " +
-                    "${CyclePlan.blockSegments[i + 1].first} begynder på ${right.left}",
+                "uge ${i + 1} slutter på ${left.right} men uge ${i + 2} begynder på ${right.left}",
                 left.right.value <= right.left.value
             )
         }

@@ -57,4 +57,4 @@ Ikke en ejerbeslutning, men noteret her fordi den afviger fra en skreven spec.
 - **Konsekvens:** tom tilstand mister tre ord den havde plads til. Vil ejeren have den lange form
   tilbage i netop den tilstand, er det en betinget label — ét udtryk, og prisen er en ordlyd der
   skifter mens skærmen er åben.
-- **Status:** `[AUTO-BESLUTTET - Kræver ejer-review]`
+- **Status:** `[LUKKET 2026-08-27 — godkendt af ejer: knappens ordlyd forbliver "Paste"]`

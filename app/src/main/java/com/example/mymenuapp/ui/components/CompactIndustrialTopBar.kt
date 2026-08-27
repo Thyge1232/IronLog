@@ -81,7 +81,8 @@ fun CompactIndustrialTopBar(
                             text = "IL",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = DataFontFamily,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Black,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = LogoGlyph
                         )

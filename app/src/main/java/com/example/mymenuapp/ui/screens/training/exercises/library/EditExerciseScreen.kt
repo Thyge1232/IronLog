@@ -424,7 +424,7 @@ fun EditExerciseScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(end = 6.dp)
+                                                modifier = Modifier.padding(end = 8.dp)
                                             )
                                         }
                                         Icon(

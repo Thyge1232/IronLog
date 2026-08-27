@@ -248,9 +248,13 @@ fun VolumeCockpitScreen(
 
             // ── ZONE 2: KPI DASHBOARD ──
             item(key = "zone_kpis") {
+                val totalPlanned = s.rows.sumOf { it.planned }
+                val totalTargets = s.rows.sumOf { it.chain.target }
                 KpiDashboard(
                     week = s.week,
                     delta = s.delta,
+                    totalPlanned = totalPlanned,
+                    totalTargets = totalTargets,
                     hasTargets = s.rows.isNotEmpty(),
                     isFirstWeek = selectedWeek == 0,
                     modifier = Modifier.padding(horizontal = ScreenPadding)
@@ -283,7 +287,7 @@ fun VolumeCockpitScreen(
                                 text = "Inspecting ${s.week.block.stripCode} · Wk ${s.week.weekInBlock} (program is at ${currentProgWeek.block.stripCode} · Wk ${currentProgWeek.weekInBlock})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 6.dp)
+                                modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
 
@@ -392,7 +396,8 @@ fun VolumeCockpitScreen(
                                                         zeroRows.joinToString(" ") { muscleShortCode(it.muscle) },
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = DataFontFamily,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
                                                 ),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
@@ -656,7 +661,8 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                     text = "Target = Baseline × Block Multiplier × Rotation Factor",
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -738,6 +744,8 @@ private fun SupplierSetEditorSheet(
 private fun KpiDashboard(
     week: com.example.mymenuapp.domain.volume.CycleWeek,
     delta: VolumeCockpitViewModel.DeltaLine?,
+    totalPlanned: Int,
+    totalTargets: Int,
     hasTargets: Boolean,
     isFirstWeek: Boolean,
     modifier: Modifier = Modifier
@@ -752,7 +760,7 @@ private fun KpiDashboard(
             border = BorderStroke(1.dp, CardHairline),
             modifier = Modifier.weight(1f)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Block Status",
                     style = MaterialTheme.typography.labelSmall,
@@ -763,7 +771,8 @@ private fun KpiDashboard(
                     text = "Week ${week.weekInBlock} of ${week.block.maxWeeks}",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -823,7 +832,7 @@ private fun KpiDashboard(
             border = BorderStroke(1.dp, CardHairline),
             modifier = Modifier.weight(1f)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Total Targets",
                     style = MaterialTheme.typography.labelSmall,
@@ -833,7 +842,7 @@ private fun KpiDashboard(
                 if (hasTargets) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = (delta?.totalTargets ?: 0).toString(),
+                            text = "$totalPlanned / $totalTargets",
                             style = IronLogHeroValue,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -842,24 +851,47 @@ private fun KpiDashboard(
                             text = "SETS",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = DataFontFamily,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 2.dp)
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    if (delta != null && !isFirstWeek) {
-                        DeltaPill(delta = delta)
+                    val diff = totalPlanned - totalTargets
+                    val deltaLabel = when {
+                        diff == 0 -> "ON TARGET"
+                        diff > 0 -> "+$diff SETS"
+                        else -> "−${-diff} SETS"
+                    }
+                    val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
+                    Surface(
+                        color = signalPalette(role).tint,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, CardHairline)
+                    ) {
+                        Text(
+                            text = deltaLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = signalPalette(role).onTint,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (!isFirstWeek && delta != null) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Week 1 (×${"%.2f".format(Locale.US, delta.week1Multiplier)}): ${delta.week1Total} sets",
+                            text = "Baseline W1: ${delta.week1Total} sets",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = DataFontFamily,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
+                            maxLines = 1
                         )
                     }
                 } else {
@@ -871,46 +903,6 @@ private fun KpiDashboard(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DeltaPill(
-    delta: VolumeCockpitViewModel.DeltaLine,
-    modifier: Modifier = Modifier
-) {
-    val signed = if (delta.setDelta >= 0) "+${delta.setDelta}" else "−${-delta.setDelta}"
-    val full = "$signed sets vs Week 1"
-    val short = "$signed sets vs W1"
-    val style = MaterialTheme.typography.labelSmall.copy(
-        fontWeight = FontWeight.Bold,
-        fontFeatureSettings = "tnum"
-    )
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-
-    BoxWithConstraints(modifier = modifier) {
-        val innerPx = constraints.maxWidth - with(density) { 18.dp.roundToPx() }
-        val fullWidth = measurer
-            .measure(text = full, style = style, maxLines = 1, softWrap = false)
-            .size.width
-        val text = if (fullWidth <= innerPx) full else short
-
-        Surface(
-            color = signalPalette(SignalRole.NEUTRAL).tint,
-            shape = RoundedCornerShape(50),
-            border = BorderStroke(1.dp, CardHairline)
-        ) {
-            Text(
-                text = text,
-                style = style,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

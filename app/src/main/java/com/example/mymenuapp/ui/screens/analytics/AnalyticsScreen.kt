@@ -1986,7 +1986,7 @@ private fun OverallRow(
     value: String,
     details: List<String> = emptyList()
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(
                 text = label,
@@ -2122,7 +2122,7 @@ private fun KeyLiftsSection(
                         .defaultMinSize(minHeight = 44.dp)
                         .clip(IronLogCompactShape)
                         .clickable { onSelectLift(pr.exerciseId) }
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -2549,7 +2549,7 @@ private fun AnalyticsFilterBar(
                             .heightIn(min = SecondaryActionHeight)
                             .clip(RoundedCornerShape(50))
                             .clickable(onClick = onPickExercise)
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End
                     ) {
@@ -2604,7 +2604,7 @@ private fun PeriodPicker(
                 .clickable { expanded = true }
                 // Vertically this stays inside the bar's 48dp: 6dp + a labelMedium line + 6dp is
                 // well under it, and the IconButton beside it already sets the row's height.
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
                 .semantics { contentDescription = "Period: ${selectedPeriod.label}" },
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -2759,7 +2759,7 @@ private fun AnalyticsExercisePickerSheet(
                         ) {
                             Column(
                                 modifier = Modifier.padding(
-                                    horizontal = 10.dp,
+                                    horizontal = 12.dp,
                                     vertical = 8.dp
                                 )
                             ) {
@@ -2938,7 +2938,7 @@ internal fun KeyLiftPickerSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
@@ -3294,7 +3294,10 @@ private fun SessionHistoryCard(
             {
                 Text(
                     text = if (sessions.size == 1) "1 session" else "${sessions.size} sessions",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = DataFontFamily),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.primary
                 )
             }

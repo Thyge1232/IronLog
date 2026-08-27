@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -81,7 +82,6 @@ class VolumeCockpitFitScreenshotTest {
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
         )
         val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
-        vm.selectWeek(2)   // ACC uge 3 — ×1.40
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -94,6 +94,8 @@ class VolumeCockpitFitScreenshotTest {
                 }
             }
         }
+        compose.waitForIdle()
+        vm.selectWeek(2)   // ACC uge 3 — ×1.40
     }
 
     private fun capture(name: String, dark: Boolean) {
@@ -123,7 +125,7 @@ class VolumeCockpitFitScreenshotTest {
     @Test
     fun `the expanded supplier row never overflows the screen at worst case`() {
         setContent(dark = false)
-        compose.onNodeWithText("Quads").performClick()
+        compose.onNodeWithText("Quads").performScrollTo().performClick()
         val supplier = "Squat"
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val suppliers = compose.onAllNodesWithText(supplier, useUnmergedTree = true)

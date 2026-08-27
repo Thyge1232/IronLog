@@ -147,3 +147,21 @@ Analysens fund er efterprøvet mod koden og implementeret:
 - **Commit-afvigelse:** planen bad om ét commit pr. WP; WP3–WP7 rører samme fil (`VolumeCockpitScreen.kt`), så skærm-WP'erne er committet samlet (`b815e0e`) — VM-felt (A2-6) og chevron (A2-7) hver for sig. Krydsreferencen er `A2-n`-taggene + responsdokumentet.
 - **Porte:** 1033/95, failures=0, `results just now`; assembleDebug grøn; verifyDesign grøn (8 goldens genoptaget — deliberate copy-ændring; loading-golden byte-identisk).
 - **Live-enhed (POCO F5, ejerens data):** debug-build installeret; cockpit verificeret live via UI-dump — "Week 1 of 4", "1.10× baseline", "0 muscles in band", "Showing 10 of 11 muscles · 1 hidden…", "BEHIND −5", "5 of 10 sets" (contentDescription). Dump: `docs/screenshots/volume-cockpit-r2/dump-app.xml`. Skærmbilleder (tema-matrix) afbrudt på brugerens anmodning — goldens dækker matrixen.
+
+## [2026-08-27] — Raffinering af Topsektion (CycleStrip & Tile 3)
+
+- **Opgave 1 — Redesign af navigations- og segmentvisning i `CycleStrip.kt`:**
+  - Navigationsrækken har nu en centreret uge- og blokstatus-pill i tommelfingerhøjde (`${selected.block.displayName} · Week ${selected.weekInBlock} of ${selected.block.maxWeeks}`) med `DataFontFamily`, `tnum`, 50% rounded corner og `CardHairline` border.
+  - Søjle-etiketter er forenklet til enkle ugetal (`1`..`cycle.size`) direkte under søjlerne med `DataFontFamily` og `tnum`. PEAK/DELOAD-tekstkollisionen er hermed fuldstændigt elimineret.
+- **Opgave 2 — Opdatering af Tile 3 (Total Targets / Total Volume) i `VolumeCockpitScreen.kt`:**
+  - `KpiDashboard` modtager `totalPlanned` (`s.rows.sumOf { it.planned }`) og `totalTargets` (`s.delta?.totalTargets ?: s.rows.sumOf { it.chain.target }`).
+  - Hero-tal: viser `"$totalPlanned / $totalTargets"` + `"SETS"`.
+  - Delta-badge: rent badge uden tekstfnidder (`ON TARGET`, `+N SETS`, `−N SETS` med U+2212; `SUCCESS` rolle ved diff i `-1..1`, ellers `NEUTRAL`).
+  - Slank reference-linje: `Baseline W1: ${delta.week1Total} sets` når `!isFirstWeek && delta != null`.
+  - Gammel `DeltaPill` composable og tekstmure fjernet.
+- **Opgave 3 — Test & Verifikation:**
+  - `py tools/detect_antipatterns.py`: 0 fejl (100% clean).
+  - `designRules`: 3 rules, 0 violations.
+  - `testDebugUnitTest`: 1037 tests / 97 suites, 0 failures.
+  - `recordRoborazziDebug` & `verifyRoborazziDebug`: 100% grøn.
+  - `assembleDebug`: BUILD SUCCESSFUL.

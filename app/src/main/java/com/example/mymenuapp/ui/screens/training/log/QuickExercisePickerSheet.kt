@@ -206,7 +206,7 @@ fun QuickExercisePickerSheet(
                                 fadeFraction = 0.08f
                             )
                             .horizontalScroll(muscleScrollState)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         tabs.forEachIndexed { index, muscleGroup ->
@@ -247,7 +247,7 @@ fun QuickExercisePickerSheet(
                                 fadeFraction = 0.08f   // X1: see the note above
                             )
                             .horizontalScroll(equipScrollState)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IronLogFilterChip(
@@ -391,7 +391,7 @@ private fun ExercisePickerRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

@@ -105,7 +105,8 @@ internal fun IndustrialStepperCard(
                     value,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     textAlign = TextAlign.Center,
                     // Fixed so the value cannot shift the buttons as it gains a digit.

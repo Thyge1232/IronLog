@@ -287,8 +287,9 @@ frem for at blive ved.
 
 `docs/workflows/agent_workflow.md` beskrev seks subagenter og en fuldautomatisk kæde
 `coder ➔ QA ➔ auto-fix ➔ roborazzi ➔ deploy` via `invoke_subagent`. **Fire af dem findes ikke.**
-`.claude/skills/` indeholder `adversarial-review`, `run-ironlog`, `skill-creator`, `testing`,
-`ui-builder`, `ui-measure`, `ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
+`.claude/skills/` indeholder `adversarial-review`, `domain-builder`, `run-ironlog`, `skill-creator`,
+`testing`, `training-product-review`, `ui-builder`, `ui-inspector`, `ui-measure`, `ui-prototyper`,
+`ux-qa` og `ux-review` — der er ingen `research`, `coder`, `roborazzi-doc` eller `build-runner`, og
 `invoke_subagent` er ikke et værktøj her.
 
 Det er skrevet ned som mål, ikke som beskrivelse, så det kan **bygges** frem for at blive læst som
@@ -451,9 +452,13 @@ gjorde det**, så et stille fallback ikke forveksles med at skillen kørte.
 | ---------------------------------------------- | ------------------------- | ------------------------------------------ |
 | **Review af en skærm — UI, UX eller ordlyd**   | **`ux-review`**           | **Altid. Aldrig frihånds.**                |
 | Kritisk modspil, falsification & edge cases    | `adversarial-review`      | Kører ALTID på Pro-modellen                |
+| Systemisk analyse af appen som træningssystem  | `training-product-review` | Decision Mapping & helikopteroverblik      |
+| Koncept, visuel mockup, hurtig UI-skitse       | `ui-prototyper`           | Kører inline i chat via HTML/Tailwind      |
 | Oprette eller optimere en agent-skill          | `skill-creator`           | Følger progressive disclosure              |
 | Implementere en navngiven handoff              | `ui-builder`              | Én handoff, ikke alle du finder            |
+| Logik, motorer, Room, beregninger & rapporter  | `domain-builder`          | Rører ALDRIG Compose UI                    |
 | QA på en implementeret runde                   | `ux-qa`                   | Kører EFTER builderen, skriver aldrig kode |
+| Layout-inspektion & touch targets på enhed     | `ui-inspector`            | ADB layout dump & bounds-analyse           |
 | En påstand om kontrast, px, afstand, størrelse | `ui-measure`              | Mål frem for at skønne                     |
 | Se appen køre, hente et screenshot             | `run-ironlog`             | Ikke til at afgøre en UI-påstand           |
 | Skrive, rette eller verificere tests           | `testing`                 | Kører alle tre porte + `printTestCount`   |

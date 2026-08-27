@@ -131,7 +131,7 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 8.dp)
     ) {
         val count = muscleVolumes.size
         val spacing = 8.dp

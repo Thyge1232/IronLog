@@ -1342,7 +1342,7 @@ private fun SetActionPill(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 14.dp)
+            modifier = Modifier.padding(horizontal = 16.dp)
         ) {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -2395,7 +2395,7 @@ fun PostSessionFlashScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
                                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -2521,7 +2521,7 @@ private fun KgDeltaChip(
                 fontFeatureSettings = "tnum"
             ),
             color = palette.onTint,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
@@ -2772,7 +2772,7 @@ fun PostWorkoutSurveyDialog(
                 Surface(
                     color = signalPalette(SignalRole.WARNING).tint,
                     shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.padding(top = 10.dp)
+                    modifier = Modifier.padding(top = 8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -2894,7 +2894,7 @@ fun <T> SegmentedGridRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
+            .padding(vertical = 8.dp)
             // PSM-03: one group for the whole scale. It spans BOTH bands on purpose — the
             // half-steps are more values on the same scale, not a second control, and a
             // screen reader has no other way to learn that 8 and 8.5 exclude each other.
@@ -2909,7 +2909,7 @@ fun <T> SegmentedGridRow(
             // the one both rounds rejected. TextBlue measures 9.65:1 dark, 8.72:1 light.
             color = TextBlue,
             modifier = Modifier
-                .padding(bottom = 6.dp, start = 4.dp)
+                .padding(bottom = 8.dp, start = 4.dp)
                 // PSM-03: a heading, so TalkBack can jump between the three scales instead of
                 // swiping through fourteen cells to reach the next one.
                 .semantics { heading() }

@@ -573,7 +573,7 @@ private fun FinishWorkoutBar(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ScreenPadding, vertical = 6.dp)
+                .padding(horizontal = ScreenPadding, vertical = 8.dp)
                 .height(SecondaryActionHeight)
         ) {
             Icon(Icons.Default.Done, null, modifier = Modifier.size(18.dp))
@@ -795,7 +795,7 @@ private fun CompactTimerButton(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
+            modifier = Modifier.padding(horizontal = 8.dp)
         ) {
             Text(
                 text = label,
