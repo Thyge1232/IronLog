@@ -70,7 +70,9 @@ class MuscleTargetEditorSheetTest {
         show()
         compose.mainClock.advanceTimeByFrame()
 
-        val increase = compose.onAllNodesWithContentDescription("Increase")[0]
+        // #3 (MuscleTargetEditorSheet): descriptionen sidder nu på press-boxen, ikke Icon-barnet,
+        // og navngiver musklen — "Increase" alene findes ikke længere.
+        val increase = compose.onAllNodesWithContentDescription("Increase Chest")[0]
         increase.performTouchInput { down(center) }
         compose.mainClock.advanceTimeByFrame()
         increase.performTouchInput { up() }

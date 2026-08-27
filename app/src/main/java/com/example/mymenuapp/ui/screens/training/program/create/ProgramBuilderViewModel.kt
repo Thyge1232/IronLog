@@ -27,10 +27,18 @@ import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import javax.inject.Named
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -52,14 +60,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import java.text.SimpleDateFormat
-import java.time.LocalDate
-import java.util.Date
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicLong
-import javax.inject.Inject
-import javax.inject.Named
-import kotlin.math.roundToInt
 
 // ─── TEMP ID GENERATOR ──────────────────────────────────────────────────────
 private val tempIdCounter = AtomicLong(-1L)
@@ -194,15 +194,16 @@ class ProgramBuilderViewModel @Inject constructor(
     val jsonParser: Json = json
 
     private val _snackbarEvent = MutableSharedFlow<BuilderSnackbar>(extraBufferCapacity = 1)
-    val snackbarEvent = _snackbarEvent.asSharedFlow()
+    override val snackbarEvent: Flow<BuilderSnackbar> = _snackbarEvent.asSharedFlow()
 
     // ─── UNDO (audit #1) — full-state snapshot stack, push on commit, never per keystroke ───
     private val undoStack = ArrayDeque<ProgramSnapshot>()
     private var lastSaveSnapshot: ProgramSnapshot? = null
     private val _canUndo = MutableStateFlow(false)
-    val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+    override val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
 
     private var nameEditOpen = false
+    private var isSupplierEditSessionActive = false
 
     // ── VOLUME-TARGETS-SSOT (dedupe hvis allerede til stede fra volume-targets-editor-runden) ──
     private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
@@ -277,12 +278,16 @@ class ProgramBuilderViewModel @Inject constructor(
         restDaysPerRotation = s.restDaysPerRotation
     )
 
+    private var lastRestDaysPushTime = 0L
+
     override fun setRestDaysPerRotation(days: Int) {
-        // This IS persisted on ProgramTemplate, and it decides how long a rotation is for the
-        // analytics heatmap as well as for planned volume here — so it has to mark the program
-        // dirty like any other structural edit. The old comment claimed it was view-only, which
-        // was true only because the save path had been leaving it out.
-        pushUndo()
+        // Punkt B: Tidsbaseret coalescing (1500ms) forhindrer oversvømmelse af undo-stakken
+        // under hold-to-repeat på Rest Days inline-stepperen.
+        val now = System.currentTimeMillis()
+        if (now - lastRestDaysPushTime > 1_500L) {
+            pushUndo()
+            lastRestDaysPushTime = now
+        }
         _uiState.update { it.copy(restDaysPerRotation = days.coerceIn(-1, 7), isDirty = true) }
         triggerAutoSave()
     }
@@ -300,14 +305,14 @@ class ProgramBuilderViewModel @Inject constructor(
         _canUndo.value = undoStack.isNotEmpty()
     }
 
-    fun undo() {
+    override fun undo() {
         val snap = undoStack.removeLastOrNull() ?: return
         _canUndo.value = undoStack.isNotEmpty()
         _uiState.update {
             it.copy(
                 days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
                 blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
-                restDaysPerRotation = snap.restDaysPerRotation, // FIX: Tilføjet for at gendanne state korrekt
+                restDaysPerRotation = snap.restDaysPerRotation,
                 activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
             )
         }
@@ -318,7 +323,12 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun onNameEditEnd() { if (nameEditOpen) { nameEditOpen = false; finalizeUndo() } }
-    private fun clearUndo() { undoStack.clear(); _canUndo.value = false; nameEditOpen = false }
+    private fun clearUndo() {
+        undoStack.clear()
+        _canUndo.value = false
+        nameEditOpen = false
+        isSupplierEditSessionActive = false
+    }
 
     // ─── RESET ──────────────────────────────────────────────────────────────
     fun resetForNewProgram() {
@@ -421,19 +431,6 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── AUTO-SAVE ──────────────────────────────────────────────────────────
-    /**
-     * Persists the edit after a pause in typing.
-     *
-     * This used to bail out on `originalProgramId != null` — that is, on every program that had
-     * ever been saved — so autosave covered new drafts only and editing a real program still hung
-     * entirely on the save button. Editing an existing program is the common case, and it was the
-     * unprotected one.
-     *
-     * The draft flag has to be read from the stored row rather than assumed. The old code derived
-     * it from `draftProgramId`, which is null for an existing program, and fell back to `true`;
-     * running that path against a real program would have marked it a draft and dropped it out of
-     * the program list.
-     */
     private fun triggerAutoSave() {
         if (!_uiState.value.canSave) return
 
@@ -446,16 +443,10 @@ class ProgramBuilderViewModel @Inject constructor(
             val storedIsDraft = (state.originalProgramId ?: state.draftProgramId)?.let { id ->
                 withContext(ioDispatcher) { repository.getProgramById(id)?.isDraft }
             }
-            // Only a program that has never been committed is a draft. An unknown row is one that
-            // does not exist yet, which is a new program.
             val isDraft = storedIsDraft ?: (state.originalProgramId == null)
 
             try {
                 performSave(isDraft = isDraft)
-                // Locale.US, not getDefault(): this string goes on the screen beside English
-                // labels, and the phone's locale is not the app's. CLAUDE.md rule 28 — the same
-                // default that put "116,4" next to "152.5" and a Danish month name on a PR card.
-                // BLD-06 made this string visible during the write, so it is read more often now.
                 val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
                 _uiState.update {
                     it.copy(
@@ -464,9 +455,6 @@ class ProgramBuilderViewModel @Inject constructor(
                     )
                 }
             } catch (e: CancellationException) {
-                // A newer edit superseded this write. Not a failure, and rethrowing keeps the
-                // job's cancellation honest instead of reporting a save error the user caused
-                // by typing again.
                 throw e
             } catch (e: Exception) {
                 Log.e("IronLog", "Autosave failed", e)
@@ -480,15 +468,12 @@ class ProgramBuilderViewModel @Inject constructor(
 
     // ─── CELL TAP / NUMPAD ──────────────────────────────────────────────────
     fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
-        finalizeUndo()   // close prior cell/name edit (pop if it was a no-op)
-        pushUndo()       // before-snapshot for this cell edit (catches numpad keystrokes)
+        finalizeUndo()
+        pushUndo()
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
     }
 
     fun onToggleAutoSync(enabled: Boolean) {
-        // MS-06 removed the sheet this used to be reached through, so the row is now a
-        // one-tap autosaved write with nothing in front of it. Same shape of edit as
-        // setRestDaysPerRotation above, and it takes the same snapshot.
         pushUndo()
         _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
         triggerAutoSave()
@@ -497,7 +482,6 @@ class ProgramBuilderViewModel @Inject constructor(
     fun onNumpadInput(value: String) {
         val target = _uiState.value.activeInput ?: return
 
-        // ✅ FIX 2: autoSave = false — undgå autosave på hvert tastetryk
         updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { slot ->
             val current = when (target.field) {
                 SlotField.WEIGHT -> slot.weight
@@ -539,7 +523,6 @@ class ProgramBuilderViewModel @Inject constructor(
             }
         }
 
-        // ✅ Efter første tastetryk: skift til append-mode
         if (target.isFirstKeystroke) {
             _uiState.update { it.copy(activeInput = it.activeInput?.copy(isFirstKeystroke = false)) }
         }
@@ -571,7 +554,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun onNumpadNext() {
         val current = _uiState.value.activeInput ?: return
-        pushUndo()       // boundary: undo steps field-by-field across NEXT
+        pushUndo()
         val fields = listOf(SlotField.SETS, SlotField.WEIGHT, SlotField.REPS, SlotField.RPE)
         if (current.field == SlotField.RPE) {
             val day = _uiState.value.days.firstOrNull { it.id == current.dayId }
@@ -698,27 +681,9 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
-    /**
-     * Re-derives the Sets column from whatever strategy the slot now carries.
-     *
-     * Must be applied at every site that writes progressionStrategyJson. A slot with back-offs
-     * does not use its Sets value at all — LoggingRepository generates one top set and appends the
-     * back-offs — so the column was free to drift, and a block transition that zeroed the
-     * back-offs handed the plan straight to whatever stale number had been sitting there. Keeping
-     * the two in step here is what lets the column be read-only in the UI instead of a lie.
-     */
     private fun parseStrategy(raw: String?): ProgressionStrategy? = raw
         ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
 
-    /**
-     * Pins the Sets column to the number of sets actually performed at the slot's stated weight,
-     * reps and RPE.
-     *
-     * With back-offs that is one, because the rest of the row is a top-set prescription the
-     * back-offs do not follow. Without them the column is the authority and is left alone — the
-     * one exception being the moment back-offs are removed, where it would otherwise inherit
-     * whatever value had been sitting unused underneath the strategy.
-     */
     private fun ExerciseSlotDraft.withSetsFromStrategy(previousJson: String?): ExerciseSlotDraft {
         val next = parseStrategy(progressionStrategyJson)
         return when {
@@ -745,6 +710,8 @@ class ProgramBuilderViewModel @Inject constructor(
         progressionScheme: String,
         weekInBlock: Int
     ) {
+        // #10: pushUndo sikrer at uge- og blokskift kan rulles tilbage
+        pushUndo()
         _uiState.update { state ->
             val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
             val config = blockType.weekConfig(safeWeekInBlock)
@@ -833,9 +800,6 @@ class ProgramBuilderViewModel @Inject constructor(
                             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
                             primaryMuscles = exercise?.primaryMuscles ?: emptyList()
                         ).withSetsFromStrategy(previousJson = null)
-                        // Existing programs were written while the column was free to drift, so
-                        // the stored targetSets can disagree with what a session will generate.
-                        // Reconciling on load is what stops the cell from being a locked lie.
                     }
                     WorkoutDayDraft(
                         id = item.day.id,
@@ -855,8 +819,6 @@ class ProgramBuilderViewModel @Inject constructor(
                         canSave = evaluateCanSave(program.name, dayDrafts),
                         lastSavedText = if (program.isDraft) "Draft loaded" else "",
                         originalIsActive = program.isActive,
-                        // Was never read back, so reopening a program always reset the rotation
-                        // to "auto" no matter what had been set.
                         restDaysPerRotation = program.restDaysPerRotation,
                         progressionScheme = program.progressionScheme ?: "RPE-based",
                         currentWeek = program.currentWeek,
@@ -1063,10 +1025,6 @@ class ProgramBuilderViewModel @Inject constructor(
                 blockType = stateAtSave.blockType.name,
                 progressionScheme = stateAtSave.progressionScheme,
                 autoSyncTargets = stateAtSave.autoSyncTargets,
-                // Omitting this meant every save wrote the default -1 back over whatever the
-                // lifter had set, and the analytics heatmap — which reads the persisted value —
-                // could only ever see "auto". An 8-day rotation was recomputed as 7 on both
-                // screens, in the same direction, with nothing on screen to suggest it.
                 restDaysPerRotation = stateAtSave.restDaysPerRotation
             )
 
@@ -1116,7 +1074,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     fun saveProgramFinal() {
         if (!_uiState.value.canSave) return
-        lastSaveSnapshot = snapshotOf(_uiState.value)   // #1: capture BEFORE any mutation
+        lastSaveSnapshot = snapshotOf(_uiState.value)
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             try {
@@ -1125,10 +1083,6 @@ class ProgramBuilderViewModel @Inject constructor(
                 _uiState.update { current ->
                     current.copy(isSaving = false, isDirty = false, originalProgramId = savedId, draftProgramId = null, lastSavedText = "")
                 }
-                // The stack used to be cleared here, back when a save was a commit point and the
-                // snackbar's UNDO took over as the only revert. With autosave the button is just
-                // "write it now", and wiping the history on it would throw away the only route
-                // back to where the edit started.
                 _saveSuccess.emit(savedId)
             } catch (e: Exception) {
                 lastSaveSnapshot = null
@@ -1138,8 +1092,6 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    // #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
-// #1 (audit): revert the last committed save — restore pre-save state AND re-persist to DB.
     fun undoLastSave() {
         val snap = lastSaveSnapshot ?: return
         viewModelScope.launch {
@@ -1152,9 +1104,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 )
             }
             try {
-                performSave(isDraft = false)   // NonCancellable DB-write happens inside performSave (P0)
-                // Only now: a snapshot consumed before the write succeeded left RETRY with
-                // nothing to revert to, so the retry it offered returned immediately.
+                performSave(isDraft = false)
                 lastSaveSnapshot = null
                 _uiState.update { it.copy(isSaving = false, isDirty = false) }
             } catch (e: Exception) {
@@ -1164,15 +1114,6 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    // ─── DISCARD ────────────────────────────────────────────────────────────
-    /**
-     * Writes any pending edit immediately instead of waiting out the debounce.
-     *
-     * Leaving the builder used to raise "Discard Changes?", which was honest while edits lived
-     * only in memory. Now they are already on disk within a second and a half, so the dialog would
-     * have offered to discard something it could not take back. Leaving flushes instead of asking,
-     * and the undo button is what walks an edit back.
-     */
     fun flushPendingSave() {
         if (autoSaveJob?.isActive != true) return
         autoSaveJob?.cancel()
@@ -1188,10 +1129,7 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    // ─── VOLUME COCKPIT-HOST (Fase 2, G7) — tillæg, intet eksisterende ændret ───────────────
-
-    // FUS-9a: volumeCockpitEnabled-flaget er slettet — arket og række-5-grenen døde i WP6/WP9a.
-
+    // ─── VOLUME COCKPIT-HOST ──────────────────────────────────────────────────
     override val programInputs: Flow<ProgramVolumeInputs> =
         uiState.map { st -> ProgramVolumeInputs(
             days = st.days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = false) },
@@ -1206,13 +1144,25 @@ class ProgramBuilderViewModel @Inject constructor(
             hiddenMuscles = st.hiddenMuscleGroups
         ) }.distinctUntilChanged()
 
+    // #9: finishSupplierEditSession rydder sessionsflag og foretager finalizeUndo
+    override fun finishSupplierEditSession() {
+        if (isSupplierEditSessionActive) {
+            isSupplierEditSessionActive = false
+            finalizeUndo()
+        }
+    }
+
     override fun requestFocusDay(dayId: Long, slotId: Long) {
-        // Scroll-til-slot er en senere integration — dagen åbnes, så dens øvelser er synlige.
         _uiState.update { it.copy(expandedDayId = dayId) }
     }
 
+    // #9: updateSlotSets pusher kun undo på første ændring i en aktiv session
     override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
         val clamped = newSets.coerceAtLeast(1)
+        if (!isSupplierEditSessionActive) {
+            pushUndo()
+            isSupplierEditSessionActive = true
+        }
         updateExerciseSlot(dayId, slotId) { slot ->
             slot.copy(sets = clamped.toString())
         }

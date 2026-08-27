@@ -1,7 +1,6 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +39,7 @@ internal fun IronLogSettingRow(
     label: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    onClickLabel: String? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit
 ) {
@@ -47,7 +47,14 @@ internal fun IronLogSettingRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = SecondaryActionHeight)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        onClickLabel = onClickLabel,
+                        onClick = onClick
+                    )
+                } else Modifier
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(

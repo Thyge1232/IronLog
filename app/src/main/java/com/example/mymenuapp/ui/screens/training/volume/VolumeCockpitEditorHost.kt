@@ -2,18 +2,22 @@ package com.example.mymenuapp.ui.screens.training.volume
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.screens.training.program.create.BuilderSnackbar
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Builder-bundne evner — VALGFRI. Uden implementering: chips disabled,
  *  leverandørrækker uden dybde-link (og klik er no-op, ikke pop). */
 interface VolumeCockpitEditorHost {
+
+    fun finishSupplierEditSession() {}
+
     fun setRestDaysPerRotation(days: Int)
     fun requestFocusDay(dayId: Long, slotId: Long)
     fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {}
 
-    // FUS-3 (fusionsplan §4): data-getters + skrivehandlinger til target-editoren.
-    // Defaults er tomme/no-op — INSPECT-hosts er ren læsning; ProgramBuilderViewModel
-    // implementerer dem fra eksisterende uiState-felter. Editoren ejes nu af cockpittet
-    // (B3), så interfacet er hosting-kontrakten i stedet for builder-kompositionen.
     fun currentBaselines(): Map<MuscleGroup, Int> = emptyMap()
     fun hiddenMuscles(): Set<MuscleGroup> = emptySet()
     fun activeBlock(): BlockType? = null
@@ -28,4 +32,11 @@ interface VolumeCockpitEditorHost {
      * skriveretten, adskilt fra læsningen.
      */
     fun setProgramWeekIndex(cycleIndex: Int) {}
+
+    // #1: Hoisted undo og snackbar-forbindelse til cockpittet
+    // [ARCHITECTURE RISK: LOW] Importerer BuilderSnackbar fra program.create for at undgå
+    // at skulle opdatere ProgramBuilderViewModel.kt. Bør refaktoreres til en fælles pakke senere.
+    val canUndo: StateFlow<Boolean> get() = MutableStateFlow(false)
+    val snackbarEvent: Flow<BuilderSnackbar> get() = emptyFlow()
+    fun undo() {}
 }

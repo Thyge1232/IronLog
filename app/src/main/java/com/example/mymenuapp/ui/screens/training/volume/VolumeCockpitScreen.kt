@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,24 +18,39 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,8 +65,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +82,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -68,7 +90,7 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -82,6 +104,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,19 +121,81 @@ fun VolumeCockpitScreen(
     val selectedWeek by vm.selectedWeekIndex.collectAsStateWithLifecycle()
     val expanded by vm.expandedMuscle.collectAsStateWithLifecycle()
 
-    // ── Popup-redigering for øvelsessæt ──
+    val canUndo by remember(editorHost) {
+        editorHost?.canUndo ?: MutableStateFlow(false)
+    }.collectAsStateWithLifecycle()
+
     var editingSupplier by remember { mutableStateOf<Supplier?>(null) }
-    // FUS-2 (fusionsplan §4): Rest days-arket hostes lokalt — samme mønster som editingSupplier.
-    var showRestDaysSheet by remember { mutableStateOf(false) }
-    // FUS-3 (fusionsplan §4/B3): target-editoren hostes lokalt. Builderens composable body
-    // er væk bag showVolumeCockpit-grenens tidlige return — hosting kan ikke bo der.
     var showTargetEditor by remember { mutableStateOf(false) }
+    var showCalculationInfo by rememberSaveable { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(editorHost) {
+        editorHost?.snackbarEvent?.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = when {
+                    event.retry != null -> "RETRY"
+                    event.withUndo -> "UNDO"
+                    else -> null
+                },
+                duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
+                else SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                haptic.perform(TouchRole.COMMIT)
+                if (event.withUndo) editorHost.undo()
+            }
+        }
+    }
+
+    val topSubtitle = state?.let { s ->
+        "${s.week.block.stripCode} · Wk ${s.week.weekInBlock} · ×${"%.2f".format(Locale.US, s.week.multiplier)}"
+    }
 
     Scaffold(
         modifier = modifier,
-        topBar = { CompactIndustrialTopBar(title = "VOLUME", onBack = onBack) }
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 80.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionColor = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.large
+                )
+            }
+        },
+        topBar = {
+            CompactIndustrialTopBar(
+                title = "VOLUME",
+                subtitle = topSubtitle,
+                subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                onBack = onBack,
+                actions = {
+                    if (canUndo) {
+                        IconButton(
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                editorHost?.undo()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = "Undo",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            )
+        }
     ) { pad ->
         val s = state
         if (s == null) {
@@ -140,21 +225,18 @@ fun VolumeCockpitScreen(
                         currentIndex = s.currentIndex,
                         onSelect = vm::selectWeek
                     )
-                    // FUS-5 (fusionsplan §4/B5): CycleStrip er inspektion; her er skriveretten.
-                    // Kun når den inspicerede uge ≠ programmets uge — efter tryk flytter
-                    // currentIndex sig (programInputs genemitterer) og teksten forsvinder.
                     if (editorHost != null && s.currentIndex != null && selectedWeek != s.currentIndex) {
                         Spacer(Modifier.height(8.dp))
                         val targetWeek = CyclePlan.cycle[selectedWeek]
                         Text(
-                            text = "SET WEEK ${targetWeek.weekInBlock} AS CURRENT",
+                            text = "SET ${targetWeek.block.stripCode} WK ${targetWeek.weekInBlock} AS CURRENT",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = SecondaryActionHeight)
                                 .clip(MaterialTheme.shapes.small)
-                                .clickable(onClickLabel = "Set week ${targetWeek.weekInBlock} as current") {
+                                .clickable(onClickLabel = "Set ${targetWeek.block.stripCode} week ${targetWeek.weekInBlock} as current") {
                                     haptic.perform(TouchRole.COMMIT)
                                     editorHost.setProgramWeekIndex(selectedWeek)
                                 }
@@ -175,21 +257,36 @@ fun VolumeCockpitScreen(
                 )
             }
 
-            // ── ZONE 3: VOLUME LEDGER (Fast Focus-sortering uden unødvendige toggles) ──
+            // ── ZONE 3: VOLUME LEDGER ──
             item(key = "zone_ledger") {
-                // A2-8 (audit runde 2): Den beboede tilstand har ingen global primær-knap —
-                // bevidst afvigelse, logføret her. Handlingerne er rækkenære: udvid en muskelrække →
-                // tryk på en leverandør → justér sæt (SupplierSetEditorSheet); baselines og hviledage
-                // via Zone 4-rækkerne (FUS-2/FUS-3 — folden og chipsene er væk). Uden editorHost er
-                // skærmen ren læsning (den fremtidige INSPECT-flade genbruger netop denne skelnen).
-                // Chevron på rækkerne tilføjet samme fund: stien fandtes, men var usynlig.
                 IndustrialSectionCard(
                     title = "Volume Ledger",
+                    trailing = {
+                        IconButton(
+                            onClick = { showCalculationInfo = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "How targets are calculated",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // A2-1: 'in band' matcher BAND x–y i den udfoldede række — reglen bliver sluttelig.
-                        // Fast statuslinje (Zero Layout-Jank)
+                        if (s.currentIndex != null && selectedWeek != s.currentIndex) {
+                            val currentProgWeek = CyclePlan.cycle[s.currentIndex]
+                            Text(
+                                text = "Inspecting ${s.week.block.stripCode} · Wk ${s.week.weekInBlock} (program is at ${currentProgWeek.block.stripCode} · Wk ${currentProgWeek.weekInBlock})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            )
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -218,9 +315,6 @@ fun VolumeCockpitScreen(
                             }
                         }
 
-                        // A2-3: synlighedsreglen var usynlig — "No visible muscles" antydede et filter,
-                        // hvis regler ingen steder stod. Rækkerne ER alle synlige muskler (zero-gruppen
-                        // dækker planned=0); denne linje dækker de skjulte.
                         val totalMuscles = MuscleGroup.entries.size
                         val hiddenCount = totalMuscles - s.rows.size
                         if (s.rows.isNotEmpty() && hiddenCount > 0) {
@@ -236,17 +330,19 @@ fun VolumeCockpitScreen(
                         Spacer(Modifier.height(8.dp))
                         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
-                        if (s.rows.isEmpty()) {
-                            // A2-5: rows er tom UDELUKKENDE når alle 11 muskler er skjult (computeLedger
-                            // giver én række pr. ikke-skjult muskel) — derfor 'All muscles hidden',
-                            // ikke 'No muscles assigned yet'.
+                        if (s.hasError) {
+                            EmptyStateCompact(
+                                title = "Failed to load volume targets",
+                                subtitle = "Check storage and retry",
+                                icon = Icons.Default.Warning,
+                                role = SignalRole.DANGER,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                            )
+                        } else if (s.rows.isEmpty()) {
                             EmptyStateCompact(
                                 title = "No muscles visible",
                                 subtitle = "Unhide muscles to see your volume ledger",
                                 icon = Icons.Default.FitnessCenter,
-                                // FUS-4 (fusionsplan §4): handlingen bor i cockpittet — editoren
-                                // åbnes ét tap væk, ingen onBack-løbetur gennem builderen.
-                                // Uden editorHost er tomtilstanden ren information (no-op).
                                 actionLabel = if (editorHost != null) "EDIT MUSCLES" else null,
                                 onAction = { showTargetEditor = true },
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
@@ -263,11 +359,9 @@ fun VolumeCockpitScreen(
                                     row = row,
                                     expanded = expanded == row.muscle,
                                     onToggle = { vm.toggleExpanded(row.muscle) },
-                                    onSupplier = { sup ->
-                                        if (editorHost != null) {
-                                            editingSupplier = sup
-                                        }
-                                    }
+                                    onSupplier = if (editorHost != null) { sup ->
+                                        editingSupplier = sup
+                                    } else null
                                 )
                             }
 
@@ -283,8 +377,6 @@ fun VolumeCockpitScreen(
                                         border = BorderStroke(1.dp, CardHairline),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            // #VC-14: 44dp var under 48dp-minimum. Samme token som
-                                            // skærmens øvrige sekundære handlinger, ikke en ny literal.
                                             .heightIn(min = SecondaryActionHeight)
                                             .clip(MaterialTheme.shapes.small)
                                             .clickable(onClickLabel = "Show inactive muscles") { zeroGroupOpen = !zeroGroupOpen }
@@ -327,11 +419,9 @@ fun VolumeCockpitScreen(
                                                     row = row,
                                                     expanded = expanded == row.muscle,
                                                     onToggle = { vm.toggleExpanded(row.muscle) },
-                                                    onSupplier = { sup ->
-                                                        if (editorHost != null) {
-                                                            editingSupplier = sup
-                                                        }
-                                                    }
+                                                    onSupplier = if (editorHost != null) { sup ->
+                                                        editingSupplier = sup
+                                                    } else null
                                                 )
                                             }
                                         }
@@ -343,32 +433,121 @@ fun VolumeCockpitScreen(
                 }
             }
 
-            // ── ZONE 4: REST DAYS & BASELINES (FUS-2/B6: "Rotation" er det døde navn) ──
+            // ── ZONE 4: REST DAYS & BASELINES ──
             item(key = "zone_settings") {
                 IndustrialSectionCard(
                     title = "Rest Days & Baselines",
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 ) {
-                    // FUS-2 (fusionsplan §4): rotation-chips erstattet af setting-række + sheet.
-                    // Rækkens værdi viser det resolvede tal ("Auto · 3"), ikke kun mode-ordet.
-                    // Uden editorHost er klik no-op, ikke pop (INSPECT-fladen) — rækken er
-                    // read-only, note under den forklarer hvor man redigerer.
+                    val currentRestDays = s.restDaysPerRotation
+                    val trainingDays = s.trainingDaysPerRotation
+                    val resolvedAuto = if (trainingDays in 1..7) 7 - trainingDays else 0
+
+                    val canDecrease = if (editorHost == null) false
+                    else if (currentRestDays == -1) (resolvedAuto > 0)
+                    else true
+
+                    val canIncrease = if (editorHost == null) false
+                    else if (currentRestDays == -1) (resolvedAuto < 7)
+                    else currentRestDays < 7
+
+                    val onDecreaseRestDays: () -> Unit = {
+                        if (editorHost != null) {
+                            val next = when {
+                                currentRestDays == -1 -> (resolvedAuto - 1).coerceAtLeast(0)
+                                currentRestDays == 0 -> -1
+                                else -> (currentRestDays - 1).coerceAtLeast(-1)
+                            }
+                            editorHost.setRestDaysPerRotation(next)
+                        }
+                    }
+
+                    val onIncreaseRestDays: () -> Unit = {
+                        if (editorHost != null) {
+                            val next = when {
+                                currentRestDays == -1 -> (resolvedAuto + 1).coerceAtMost(7)
+                                else -> (currentRestDays + 1).coerceAtMost(7)
+                            }
+                            editorHost.setRestDaysPerRotation(next)
+                        }
+                    }
+
                     IronLogSettingRow(
                         icon = Icons.Default.CalendarMonth,
                         label = "Rest days",
-                        onClick = if (editorHost != null) {
-                            { showRestDaysSheet = true }
-                        } else null
+                        onClick = null
                     ) {
-                        Text(
-                            text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        if (editorHost != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        RoundedCornerShape(50)
+                                    )
+                                    .padding(horizontal = 4.dp)
+                            ) {
+                                RepeatablePressBox(
+                                    onStep = onDecreaseRestDays,
+                                    enabled = canDecrease,
+                                    pressedShape = CircleShape,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .semantics {
+                                            role = Role.Button
+                                            contentDescription = "Decrease rest days"
+                                        }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Remove,
+                                        contentDescription = null,
+                                        tint = if (canDecrease) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Text(
+                                    text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = DataFontFamily,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                )
+                                RepeatablePressBox(
+                                    onStep = onIncreaseRestDays,
+                                    enabled = canIncrease,
+                                    pressedShape = CircleShape,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .semantics {
+                                            role = Role.Button
+                                            contentDescription = "Increase rest days"
+                                        }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = if (canIncrease) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = DataFontFamily,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                     if (editorHost == null) {
                         Spacer(Modifier.height(4.dp))
@@ -381,29 +560,36 @@ fun VolumeCockpitScreen(
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(4.dp))
-                    // FUS-3 (fusionsplan §4/B4): BaselinesFold er væk — rækken åbner editoren
-                    // oven på cockpittet. Sheetet dækker ALLE muskler (også skjulte og 0-sets),
-                    // så foldens begrænsning (kun synlige) forsvinder med den.
                     Column {
                         IronLogSettingRow(
                             icon = Icons.Default.Tune,
                             label = "Baselines",
+                            onClickLabel = if (editorHost != null) "Edit baselines" else null,
                             onClick = if (editorHost != null) {
                                 { showTargetEditor = true }
                             } else null
                         ) {
-                            Text(
-                                text = "${s.rows.size} muscles",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${s.rows.size} muscles",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = DataFontFamily,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (editorHost != null) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
-                        // FUS-3 (fusionsplan §5.1): scope + persistens-copy fra builderens gamle
-                        // "Weekly targets"-række — tillidsinformationen følger med editoren.
                         Text(
                             text = "All programs · saved immediately",
                             style = MaterialTheme.typography.labelSmall,
@@ -416,7 +602,6 @@ fun VolumeCockpitScreen(
         }
     }
 
-    // ── Model A: Kompakt Popup Sheet til justering af øvelsessæt ──
     val activeSupplier = editingSupplier
     if (activeSupplier != null && editorHost != null) {
         SupplierSetEditorSheet(
@@ -424,28 +609,13 @@ fun VolumeCockpitScreen(
             onUpdateSets = { newSets ->
                 editorHost.updateSlotSets(activeSupplier.dayId, activeSupplier.slotId, newSets)
             },
-            onDismiss = { editingSupplier = null }
+            onDismiss = {
+                editorHost.finishSupplierEditSession()
+                editingSupplier = null
+            }
         )
     }
 
-    // FUS-2: Rest days-arket. Apply lukker HER (kaldestedet), ikke inde i arket — ellers
-    // "anvender" et scrim-tap også (fusionsplan F2). Kun med editorHost (FUS-2: no-op uden).
-    val current = state
-    if (showRestDaysSheet && editorHost != null && current != null) {
-        RestDaysSheet(
-            currentValue = current.restDaysPerRotation,
-            trainingDaysPerRotation = current.trainingDaysPerRotation,
-            onApply = { days ->
-                editorHost.setRestDaysPerRotation(days)
-                showRestDaysSheet = false
-            },
-            onDismiss = { showRestDaysSheet = false }
-        )
-    }
-
-    // FUS-3 (fusionsplan §4/B3): cockpit ejer sin instans af target-editoren — parametrene
-    // kommer fra editorHost (ProgramBuilderViewModel's uiState-felter), samme kilde som
-    // builderens gamle kald. Uden editorHost er der ingen redigering (INSPECT-flade).
     if (showTargetEditor && editorHost != null) {
         MuscleTargetEditorSheet(
             currentBaselines = editorHost.currentBaselines(),
@@ -457,6 +627,47 @@ fun VolumeCockpitScreen(
             onToggleVisibility = { muscle -> editorHost.toggleMuscleVisibility(muscle) }
         )
     }
+
+    if (showCalculationInfo) {
+        TargetCalculationInfoDialog(onDismiss = { showCalculationInfo = false })
+    }
+}
+
+@Composable
+private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", fontWeight = FontWeight.Bold)
+            }
+        },
+        title = {
+            Text("Volume Target Calculation", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Weekly muscle targets are computed from your baseline values scaled by the active training block and your rotation schedule:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Target = Baseline × Block Multiplier × Rotation Factor",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "• Baseline: Configured per muscle under Baselines.\n• Block Multiplier: Progression intensity based on current cycle week.\n• Rotation Factor: Accounts for training vs. rest days in your split.\n• Band: Acceptable volume tolerance around the target load.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -563,10 +774,6 @@ private fun KpiDashboard(
                     )
                 )
                 Spacer(Modifier.height(2.dp))
-                // A2-4: fuldt bloknavn — dekoder ACC/INT-koderne på CycleStripen. Stripen beholder
-                // koderne af breddehensyn (#VC-11); valg af segment opdaterer dette kort, så koden
-                // er ét blik fra sin udlægning. Canvas'ens contentDescription siger allerede det
-                // fulde navn (TalkBack-dekodning fandtes allerede).
                 Text(
                     text = week.block.displayName,
                     style = MaterialTheme.typography.bodySmall,
@@ -580,8 +787,6 @@ private fun KpiDashboard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
-                // A2-5: multiplikator uden baselines er multiplikation af ingenting — kortet
-                // viser den kun når der findes mål at skalere (rows != tom).
                 if (hasTargets) {
                     Text(
                         text = "${"%.2f".format(Locale.US, week.multiplier)}× baseline",
@@ -647,8 +852,6 @@ private fun KpiDashboard(
                     if (delta != null && !isFirstWeek) {
                         DeltaPill(delta = delta)
                         Spacer(Modifier.height(2.dp))
-                        // A2-2/A2-6: referencen er synlig og i sæt — 126 − 100 = +26 kan
-                        // efterregnes med synlige værdier alene.
                         Text(
                             text = "Week 1 (×${"%.2f".format(Locale.US, delta.week1Multiplier)}): ${delta.week1Total} sets",
                             style = MaterialTheme.typography.bodySmall.copy(
@@ -661,7 +864,6 @@ private fun KpiDashboard(
                     }
                 } else {
                     Spacer(Modifier.height(4.dp))
-                    // A2-5: erstatter "0 SETS / BASELINE ONLY" — "0 af hvad?" var usvareligt.
                     Text(
                         "No volume targets until muscles are added",
                         style = MaterialTheme.typography.bodySmall,
@@ -673,16 +875,6 @@ private fun KpiDashboard(
     }
 }
 
-/**
- * A2-2/A2-6: deltaet er i SÆT mod Week 1 — "+26 sets vs Week 1" kan efterregnes
- * mod hero og reference-linjen (126 − 100 = +26). Procenten er væk (per-muskel-
- * afrundinger gjorde den uforklarlig). NEUTRAL: volumevækst er periodiseringens
- * plan, ikke en dom (afvigelse fra auditens fortegnsfarve, planens §8.6).
- *
- * #VC-12-mekanismen er bevaret: BoxWithConstraints + rememberTextMeasurer måler,
- * og ved for lidt plads falder referencen tilbage til "vs W1" — tallet klippes
- * ALDRIG, og "vs" + ugetal overlever altid.
- */
 @Composable
 private fun DeltaPill(
     delta: VolumeCockpitViewModel.DeltaLine,

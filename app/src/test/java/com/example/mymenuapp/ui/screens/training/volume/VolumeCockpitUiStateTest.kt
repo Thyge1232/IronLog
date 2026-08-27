@@ -162,13 +162,16 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("1 muscle in band").performScrollTo().assertIsDisplayed()
     }
 
+    // Kæde-/BAND-linjen er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26.
+    // Vagten nedenfor beviser at fjernelsen ikke kan fortrydes tavst.
     @Test
-    fun `expanding a row reveals the chain band and suppliers`() {
+    fun `expanding a row reveals the suppliers without a chain line`() {
         setContent()
         compose.onNodeWithText("Quads").performClick()
-        compose.onNodeWithText("10 × 1.40 × 1.14 → 16 · BAND 12–20").assertIsDisplayed()
         compose.onNodeWithText("Squat").assertIsDisplayed()
         compose.onNodeWithText("Dag 0 · 8 SETS").assertIsDisplayed()
+        compose.onAllNodesWithText("BAND", substring = true, useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     // ── ZERO VOLUME-gruppen ──────────────────────────────────────────────

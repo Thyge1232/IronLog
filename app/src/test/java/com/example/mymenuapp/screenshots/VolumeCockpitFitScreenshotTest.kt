@@ -37,9 +37,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Fit-gate (layoutbudget-kontrakten): ved 360dp med worst-case-strenge (tre-leds kæde +
+ * Fit-gate (layoutbudget-kontrakten): ved 360dp med worst-case-strenge (tre-leds mål +
  * "Under −25 %") og fontScale 1.3 skal rækken passe — nul ellipsis, nul overlap, nul wrap.
- * Kæden må ALDRIG overskride skærmbredden (Clip = build-fejl, ikke et kosmetisk valg).
+ * Den udfoldede leverandørrække må ALDRIG overskride skærmbredden (Clip = build-fejl, ikke et
+ * kosmetisk valg).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -114,22 +115,23 @@ class VolumeCockpitFitScreenshotTest {
     @Test
     fun `fit dark large font`() = capture("volume-cockpit-fit-dark-large-font", dark = true)
 
-    /** Fit-gaten selv: den udfoldede kæde skal være fuldt målt inden for skærmen — en afklippet
-     *  kæde (unclipped bounds > skærmbredde) er en løgnende kæde og fejler her.
-     *  Kæden vises kun i udfoldet tilstand i den nuværende implementering — derfor udfoldes
-     *  QUADS-rækken først. useUnmergedTree: klikbare rækker merger ellers deres tekst. */
+    /** Fit-gaten selv: den udfoldede leverandørrække skal være fuldt målt inden for skærmen —
+     *  en afklippet leverandør (unclipped bounds > skærmbredde) fejler her. Kæde-/BAND-linjen
+     *  er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26; leverandørnavnet er nu
+     *  det bredeste indhold i en udfoldet række. useUnmergedTree: klikbare rækker merger ellers
+     *  deres tekst. */
     @Test
-    fun `the expanded chain never overflows the screen at worst case`() {
+    fun `the expanded supplier row never overflows the screen at worst case`() {
         setContent(dark = false)
         compose.onNodeWithText("Quads").performClick()
-        val chain = "10 × 1.40 × 1.14 → 16 · BAND 12–20"
+        val supplier = "Squat"
         val root = compose.onRoot().getUnclippedBoundsInRoot()
-        val chains = compose.onAllNodesWithText(chain, useUnmergedTree = true)
-        assertTrue("forventede mindst 1 kæde (Quads udfoldet), fandt ${chains.fetchSemanticsNodes().size}",
-            chains.fetchSemanticsNodes().size >= 1)
-        for (i in 0 until chains.fetchSemanticsNodes().size) {
-            val b = chains[i].getUnclippedBoundsInRoot()
-            assertTrue("kæden må ikke klippes: ${b.right} > ${root.right}",
+        val suppliers = compose.onAllNodesWithText(supplier, useUnmergedTree = true)
+        assertTrue("forventede mindst 1 leverandør (Quads udfoldet), fandt ${suppliers.fetchSemanticsNodes().size}",
+            suppliers.fetchSemanticsNodes().size >= 1)
+        for (i in 0 until suppliers.fetchSemanticsNodes().size) {
+            val b = suppliers[i].getUnclippedBoundsInRoot()
+            assertTrue("leverandørrækken må ikke klippes: ${b.right} > ${root.right}",
                 b.right.value <= root.right.value + 0.5f)
         }
     }

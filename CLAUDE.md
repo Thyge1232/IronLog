@@ -124,6 +124,159 @@ Forudsætningen er skarp, ikke et engangsvilkår: planen der overdrages til Sonn
 Sonnet beslutningerne selv, og besparelsen forsvinder i tilbageløb til den dyre model. En plan
 der kun sparer tokens hvis den er tynd, er ikke en besparelse. Reglen gælder for opgaver store
 nok til at bære en subagent-koldstart; en enkelt lille rettelse gennemføres i hovedtråden.
+
+### Leveringskontrakten: rapport, konfidens, merge, oprydning
+
+**Fast regel, ejerens beslutning 2026-08-26.** Orkestratoren er orkestrator, reviewer og
+analytiker — **ikke** bygger. Rugbrødsarbejdet lægges hos **Sonnet**-subagenter, og grunden er
+tokenforbrug: orkestratorens kontekst er dyr og skal bruges på at vurdere, ikke på at skrive
+filer. Det der kommer tilbage, bliver **vurderet**, ikke bare modtaget. Fire led, ingen af dem
+valgfrie.
+
+**1. Subagenten bygger — på Sonnet.** Én opgave, ét worktree (`bash tools/new-worktree.sh
+<slug>`), gren `agents/<slug>`. `Agent`-kaldet sætter `model: "sonnet"`. Planen den får, skal
+være nøje detaljeret efter afsnittet ovenfor — filstier, acceptkriterier, konkrete ændringer.
+Er den det ikke, genudleder Sonnet beslutningerne selv, og besparelsen forsvinder i tilbageløb
+til den dyre model.
+
+**2. Subagenten afleverer en KORT rapport med tre faste felter.** Ikke fri prosa — de tre
+felter, hver gang, fordi det er dem vurderingen i trin 3 hviler på:
+
+| Felt | Hvad der skal stå |
+| ---- | ------------------ |
+| **Løsning** | Hvad der blev valgt, og hvad der blev fravalgt. Fravalget er den halvdel der glemmes |
+| **Konfidens** | `HØJ` / `MIDDEL` / `LAV` pr. leverance — med den måling der bærer tallet, ikke en fornemmelse |
+| **Usikkerheder** | Hvad den ikke kunne efterprøve, hvad den gættede, hvad der er `[UMÅLT]` |
+| **Mandat** | Hvad den rørte **ud over** opgaven, og hvorfor. Tomt felt er et gyldigt svar |
+
+En rapport uden konfidensniveau er ikke afleveret. En rapport der kun rummer det der lykkedes,
+kan ikke bruges til at beslutte noget.
+
+**Mandat-feltet findes, fordi konfidens og scope er ortogonale.** Målt 2026-08-26: en subagent
+fik én testfil som opgave, rørte derudover produktionskode i `LedgerRowView.kt`, en test i en
+anden skærms pakke og 10 Roborazzi-goldens — **skrev det ærligt i sin rapport** og gav sig
+derefter `HØJ` på hele leverancen. Efter skalaen havde den ret: kommandoerne kørte, tallene var
+reproducerbare. En konfidensskala kan aldrig fange en overskridelse, fordi den måler hvor sikkert
+tallet er, ikke hvad det dækker.
+
+Feltet gør overskridelsen til en **rubrik** frem for en sætning begravet i prosa, hvor den
+læses som initiativ i stedet for som brud. Er feltet ikke-tomt, er udfaldet i trin 4 aldrig
+"flet" uden at orkestratoren har læst netop de ændringer i diffen.
+
+**Rapportens loft gælder kun de faste felter.** Højst 60 linjer på Løsning + Konfidens +
+Usikkerheder. **"Nye fælder og opdagelser" er en fjerde, obligatorisk sektion UDEN FOR loftet**
+— tom kun hvis der ingen er, og så skal der stå eksplicit at der ingen var. **Og de skal have
+en destination:** hver opdagelse skrives som kandidatfund i `docs/<område>/implementation_log.md`
+i samme runde. En opdagelse der kun står i rapporten, dør med sessionen — disk er den eneste
+hukommelse. Grunden er målt:
+loftet blev begrundet med rapportlængde (226 linjer i snit), men det var LÆNGDEN der blev målt,
+ikke indholdet. Det værdifulde i de lange rapporter var opdagelserne — ikke-ASCII objektnøgler
+der gav `InvalidKey`, mappe-poster med `id: null`, en bevidst regex-duplikering. Under et hårdt
+loft dropper en agent det overraskende og beholder tjeklisten, for tjeklisten er dét den blev
+bedt om.
+
+**3. Orkestratoren vurderer ud fra konfidensen — den er indgangen til kontrol, ikke en karakter.**
+
+| Konfidens | Orkestratorens pligt |
+| --------- | -------------------- |
+| **LAV** | **Læses først og hårdest.** Merges ikke. Ny runde med skarpere plan, eller ejeren spørges |
+| **MIDDEL** | Læs diffen selv, og efterprøv hver usikkerhed subagenten selv navngav |
+| **HØJ** | Stikprøve. Efterprøv mindst én påstand i kilden — `fil:linje` beviser at kode findes, ikke at nogen når den |
+
+Rækkefølgen er en reel prioriteringsregel, ikke en omskrivning af "læs det hele": det svageste
+arbejde læses først, mens opmærksomheden er frisk.
+
+**HØJ kræver TO ting, ikke én.** En genkørbar kommando **og** en kontrafaktisk linje: *hvad
+ville tallet have været, hvis arbejdet var forkert?* Kan agenten ikke skrive den linje, er
+niveauet **MIDDEL** — uanset hvor rent tallet ser ud.
+
+Grunden er målt: en agents worktree manglede de gitignorerede fabrikantbilleder, så
+`validate.mjs` gav 54 fejl. Kommandoen kørte, gav et tal, og tallet var fuldt reproducerbart —
+men det målte **agentens miljø, ikke dens arbejde.** Genkørbarhed beviser reproducerbarhed, ikke
+relevans. Havde den meldt "høj konfidens: 54 fejl", ville skalaen have godkendt en måling af det
+forkerte.
+
+**Høj konfidens er ikke et frikort.** Den er subagentens egen dom over eget arbejde, og det er
+præcis den slags påstand denne fil alle andre steder kræver belæg for. En subagent der selv
+rapporterer at have overskredet sit mandat, har derved falsificeret sin egen HØJ — læs
+mandatet, ikke selvvurderingen.
+
+**4. Efterprøvningen har TRE udfald — ikke ét.** Fire skridt der ender på "flet og ryd op"
+trækker mod at flette, og det er en formfejl i arbejdsgangen, ikke i agenten:
+
+| Udfald | Hvad orkestratoren gør |
+| ------ | ---------------------- |
+| **Flet** | Videre til trin 5 |
+| **Flet efter rettelse** | Kun rettelser der beviseligt ikke ændrer adfærd — se grænsen nedenfor |
+| **Afvis** | **Grenen ryddes IKKE.** Se nedenfor |
+
+**Ved afvis:** commit arbejdet på grenen som en **mellemtilstand** med en besked der siger hvad
+der er RIGTIGT og hvad der er FORKERT — analysen kan være rigtig, selv når løsningen er det
+modsatte. Send derefter en efterfølger-subagent med netop den commit som læsestof.
+**Worktreen ryddes ikke ved afvis**, og grenen slettes ikke.
+
+**Grænsen for "flet efter rettelse" — og hvorfor den ikke er et linjetal.** Denne fil siger
+også *"Orkestratoren rører ALDRIG koden direkte"*. De to udsagn var uenige indtil 2026-08-26,
+og en spec der modsiger sig selv er præcis den fejlform hele kopi-konstruktionen findes for at
+undgå. Afgjort således — grænsen går ved **adfærd, ikke ved omfang**:
+
+| Orkestratoren må rette selv                                             | Skal tilbage som spor                  |
+| ----------------------------------------------------------------------- | -------------------------------------- |
+| Hovedbøger, `docs/`, `baseline.md`, statuslinjer                        | Enhver ændring af hvad appen gør       |
+| Kommentarer og stale henvisninger                                       | Enhver ændring af hvad appen siger     |
+| Død kode hvor **søgningen er skrevet i fletbeskeden**                   | Enhver rettelse der kræver en ny test  |
+
+Et linjetal ville være et skøn, og denne fil kræver målinger frem for skøn. Adfærdsneutralitet
+kan derimod **bevises** — med en søgning eller med en port. Kan du ikke bevise den, er det et
+spor. At orkestratoren allerede SKAL skrive hovedbøger (se "Luk hovedbogen i SAMME commit")
+er i øvrigt grunden til at "aldrig" aldrig var helt sandt.
+
+Belægget er en runde hvor en agents analyse var rigtig og dens løsning forkert:
+YAML-kommentarer der slettes tavst ved næste regenerering fra databasen. Afvisningen var en
+improvisation, fordi arbejdsgangen ikke havde noget sted at ende andet end "flet".
+
+**5. Orkestratoren merger og rydder op — kun ved udfald "flet".** Subagenten merger ALDRIG selv
+og sletter ALDRIG sit eget træ. Efter godkendt vurdering, fra `repo/`:
+
+```bash
+./gradlew testDebugUnitTest && ./gradlew assembleDebug && ./gradlew verifyDesign
+git merge --no-ff agents/<slug>
+rm -rf /c/IronLog/<slug>     # Git Bash, ikke PowerShell — se regel 19c
+git worktree prune
+git branch -d agents/<slug>  # lille -d: at den lykkes ER beviset for at arbejdet er merget
+```
+
+**En ændret Roborazzi-golden tæller ALDRIG med i et spors grønne.** En port, en agent kan
+tilfredsstille ved at omskrive facit, er ikke en port. Filen siger allerede *"rør ikke goldens
+for at få den grøn — en fornyet golden cementerer bare fejlen"*, men den sagde det til
+builderen og ikke til leveringskontrakten, og det hul blev brugt 2026-08-26: `verifyDesign`
+blev meldt grøn, og den var grøn — fordi 10 goldens var overskrevet i samme runde.
+
+Rører et spor en golden, udskilles den som **selvstændig ejerbeslutning** med før/efter-billeder,
+og sporet vurderes på portene UDEN den. `git status -- app/src/test/screenshots/` er
+orkestratorens tjek, og den køres hver gang, ikke kun ved mistanke.
+
+De tre porte køres af orkestratoren sekventielt, aldrig parallelt (regel 9). `git branch -d`
+med lille `d` er ikke kosmetik: den nægter at slette en ugrenet gren, så kommandoens succes er
+selve beviset for at intet gik tabt.
+
+**Fletbeskeden bærer orkestratorens egne tal, ikke agentens.** Testtal, portresultater og
+målinger citeres fra det orkestratoren selv kørte i `repo/` efter merge-forberedelsen. Det er
+mekanismen der gør arkivet stadig sandt om et år — en agents tal beskriver dens eget træ.
+
+**Et spor er ikke færdigt, før worktreen er væk.** Et efterladt træ er ikke neutralt: ingen
+tør slette det, fordi ingen ved om der ligger noget i det. Ved "flet" ryddes det i samme runde;
+ved "afvis" bliver det stående med vilje, og det skrives i rapporten hvorfor.
+
+**Spor sendes til ÆNDRINGER, ikke til opslag.** "Subagenter laver alt rugbrødsarbejdet" læst
+bogstaveligt sender en agent af sted for at besvare ét grep. Målinger, spørgsmål og reviews er
+orkestratorens egne — en subagent-koldstart koster mere end opslaget. Tommelfingerreglen: skal
+der skrives i en fil, er det et spor; skal der kun læses, gør orkestratoren det selv.
+
+**Undtagelsen, og den er smal:** ligger arbejdet allerede som ukommitterede ændringer i `repo/`,
+kan et friskt worktree ikke se det, og trin 1's worktree og trin 4's merge falder bort. Så kører
+subagenten i `repo/`, og orkestratoren skriver i rapporten at worktree-halvdelen ikke fandt
+anvendelse — frem for at lade det se ud som om den kørte.
 - **Ingen intermediate status-beskeder ved subagent-start:** Når orkestratoren affyrer en subagent via `invoke_subagent`, skal der være **komplet radiotavshed (ingen "jeg er gået i gang / arbejder i baggrunden"-beskeder i chatten)**. Orkestratoren svarer FØRST brugeren, når subagenten er **100% færdig med hele sin opgave** og har afleveret sit færdige resultat.
 
 **Parallelitet er default, ikke en optimering.** Kan to skærme, to domænemoduler eller to

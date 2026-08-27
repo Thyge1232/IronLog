@@ -76,10 +76,14 @@ fun CycleStrip(
                     )
                     contentDescription = "${selected.block.displayName}, Week ${selected.weekInBlock}"
                 }
-                .pointerInput(cycle.size) {
+                .pointerInput(cycle.size, selectedIndex) {
                     detectTapGestures { off ->
-                        onSelect(indexForX(off.x, size.width, cycle.size))
-                        haptic.perform(TouchRole.KEY)
+                        val target = indexForX(off.x, size.width, cycle.size)
+                        // VC-5: Guard mod gentagne ticks ved tryk på allerede valgt uge
+                        if (target != selectedIndex) {
+                            onSelect(target)
+                            haptic.perform(TouchRole.TICK)
+                        }
                     }
                 }
                 .pointerInput(cycle.size) {
@@ -90,7 +94,7 @@ fun CycleStrip(
                         if (i != last) {
                             last = i
                             onSelect(i)
-                            haptic.perform(TouchRole.KEY)
+                            haptic.perform(TouchRole.TICK)
                         }
                     }
                 }
@@ -109,17 +113,19 @@ fun CycleStrip(
                     cornerRadius = CornerRadius(2.dp.toPx())
                 )
             }
-            currentIndex?.let { i ->
+            // #4: Spring dot når valgt uge = programmets uge (ellers skjult bag caret)
+            if (currentIndex != null && currentIndex != selectedIndex) {
                 drawCircle(
                     color = barColor,
-                    radius = 2.5.dp.toPx(),
-                    center = Offset(i * step + step / 2f, size.height * 0.90f)
+                    radius = 4.dp.toPx(),
+                    center = Offset(currentIndex * step + step / 2f, size.height * 0.90f)
                 )
             }
+            // VC-3: Forstørret caret bredde til 12dp (tidligere 8dp)
             val tx = thumbIndex * step + step / 2f
             val caret = Path().apply {
-                moveTo(tx - 4.dp.toPx(), size.height * 0.88f)
-                lineTo(tx + 4.dp.toPx(), size.height * 0.88f)
+                moveTo(tx - 6.dp.toPx(), size.height * 0.86f)
+                lineTo(tx + 6.dp.toPx(), size.height * 0.86f)
                 lineTo(tx, size.height * 0.98f)
                 close()
             }
@@ -152,16 +158,6 @@ fun CycleStrip(
             val maxHeight = placeables.maxOfOrNull { it.height } ?: 0
             val gap = LabelMinGap.roundToPx()
 
-            // #VC-11: den gamle `coerceIn(0, totalWidth - width)` klemte kun mod SKÆRMKANTEN
-            // og så aldrig på naboen. PEAK og DELOAD er begge 1-uges segmenter yderst til
-            // højre, så deres centre konvergerer uanset bredde — ved fontScale 1,3 blev
-            // ordene tegnet oven i hinanden ("PEAKDELOAD" med K og D i samme kolonne).
-            //
-            // To passes frem for at forkorte eller rotere labelen: en label der er skubbet
-            // et par dp fra sit centrum peger stadig på sine egne søjler (det er hele
-            // CycleStripLabelMappingTest's krav), mens en afkortet blokkode ikke gør.
-            //   frem:   skub højre, så label i aldrig starter inde i label i-1
-            //   tilbage: træk venstre, så den sidste holder sig inden for kanten
             val xs = IntArray(placeables.size)
             placeables.forEachIndexed { i, placeable ->
                 val weeks = segments.getOrNull(i)?.second
