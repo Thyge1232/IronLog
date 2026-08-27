@@ -95,7 +95,11 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val tick = MaterialTheme.colorScheme.onSurfaceVariant
     val rawProgress = if (target > 0) row.planned.toFloat() / targetMax else 0f
-    val progress = if (row.status == VolumeRowStatus.OVER) rawProgress.coerceAtLeast(1.31f) else rawProgress
+    val progress = when (row.status) {
+        VolumeRowStatus.IN_BAND -> rawProgress.coerceAtMost(1.0f)
+        VolumeRowStatus.OVER -> rawProgress.coerceAtLeast(1.31f)
+        VolumeRowStatus.UNDER -> rawProgress
+    }
     val fill = com.example.mymenuapp.ui.theme.volumeRampColor(progress)
 
     Canvas(

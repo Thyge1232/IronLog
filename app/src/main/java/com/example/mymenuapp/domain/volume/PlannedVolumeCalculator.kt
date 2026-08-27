@@ -66,6 +66,7 @@ object PlannedVolumeCalculator {
 
         inputs.slots
             .filter { slot -> daysById[slot.dayId]?.isRestDay == false }
+            .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
                 val strategy = parseStrategy(slot.strategyJson)
                 val counted = countedSetsFor(slot, strategy, week.multiplier)

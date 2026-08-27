@@ -5,11 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,16 +64,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -104,7 +106,6 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import java.util.Locale
-import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,7 +123,7 @@ fun VolumeCockpitScreen(
     val expanded by vm.expandedMuscle.collectAsStateWithLifecycle()
 
     val canUndo by remember(editorHost) {
-        editorHost?.canUndo ?: MutableStateFlow(false)
+        editorHost?.canUndo ?: kotlinx.coroutines.flow.MutableStateFlow(false)
     }.collectAsStateWithLifecycle()
 
     var editingSupplier by remember { mutableStateOf<Supplier?>(null) }
@@ -643,7 +644,10 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
                 Text("Close", fontWeight = FontWeight.Bold)
             }
         },
@@ -658,7 +662,7 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Target = Baseline × Block Multiplier × Rotation Factor",
+                    text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = DataFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -666,11 +670,38 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                     ),
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text(
-                    text = "• Baseline: Configured per muscle under Baselines.\n• Block Multiplier: Progression intensity based on current cycle week.\n• Rotation Factor: Accounts for training vs. rest days in your split.\n• Band: Acceptable volume tolerance around the target load.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val bullets = listOf(
+                        "Baseline" to "Configured per muscle under Baselines.",
+                        "Block Multiplier" to "Progression intensity based on current cycle week.",
+                        "Rotation Factor" to "Accounts for training vs. rest days in your split.",
+                        "Band" to "Acceptable volume tolerance around the target load."
+                    )
+                    bullets.forEach { (label, desc) ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "• ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                        append(label)
+                                        append(": ")
+                                    }
+                                    append(desc)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
             }
         }
     )
@@ -751,14 +782,18 @@ private fun KpiDashboard(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large,
             border = BorderStroke(1.dp, CardHairline),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -830,7 +865,9 @@ private fun KpiDashboard(
             color = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large,
             border = BorderStroke(1.dp, CardHairline),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -840,11 +877,24 @@ private fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 if (hasTargets) {
-                    Row(verticalAlignment = Alignment.Bottom) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = "$totalPlanned of $totalTargets sets"
+                        }
+                    ) {
                         Text(
                             text = "$totalPlanned / $totalTargets",
                             style = IronLogHeroValue,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 14.sp,
+                                maxFontSize = IronLogHeroValue.fontSize
+                            ),
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
@@ -855,7 +905,9 @@ private fun KpiDashboard(
                                 fontFeatureSettings = "tnum"
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 2.dp)
+                            modifier = Modifier.padding(bottom = 2.dp),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Spacer(Modifier.height(4.dp))
