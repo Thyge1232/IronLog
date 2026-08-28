@@ -1,12 +1,11 @@
-﻿package com.example.mymenuapp.ui.screens.analytics
+package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -40,6 +39,7 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -84,39 +84,57 @@ fun LogBodyweightSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "LOG BODYWEIGHT",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Record weight measurement",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            // Header with compact title, latest weight badge, and compact date switcher
+            val dateLabel = remember(selectedDate) {
+                val today = LocalDate.now()
+                if (selectedDate == today) {
+                    "Today, " + selectedDate.format(
+                        DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+                    )
+                } else if (selectedDate == today.minusDays(1)) {
+                    "Yesterday, " + selectedDate.format(
+                        DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+                    )
+                } else {
+                    selectedDate.format(
+                        DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+                    )
+                }
             }
 
-            // Date picker row
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, CardHairline),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "LOG BODYWEIGHT",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (latestBodyweight != null && latestBodyweight > 0f) {
+                        Text(
+                            text = "Latest: ${String.format(Locale.US, "%.1f", latestBodyweight)}\u00A0kg",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // Compact date picker navigator
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.End
                 ) {
                     IconButton(
                         onClick = {
@@ -128,36 +146,21 @@ fun LogBodyweightSheet(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Previous Day",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
-                    }
-
-                    val dateLabel = remember(selectedDate) {
-                        val today = LocalDate.now()
-                        if (selectedDate == today) {
-                            "Today, " + selectedDate.format(
-                                DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-                            )
-                        } else if (selectedDate == today.minusDays(1)) {
-                            "Yesterday, " + selectedDate.format(
-                                DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-                            )
-                        } else {
-                            selectedDate.format(
-                                DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
-                            )
-                        }
                     }
 
                     Text(
                         text = dateLabel,
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = DataFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp)
                     )
 
                     IconButton(
@@ -170,13 +173,14 @@ fun LogBodyweightSheet(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Next Day",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            // Weight card with stepper adjustments
+            // Single weight container with monospaced display weight and 4 quick steppers
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = MaterialTheme.shapes.large,
@@ -186,7 +190,7 @@ fun LogBodyweightSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 20.dp, horizontal = 16.dp),
+                        .padding(vertical = 16.dp, horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -196,7 +200,7 @@ fun LogBodyweightSheet(
                     ) {
                         Text(
                             text = String.format(Locale.US, "%.1f", weightKg),
-                            style = MaterialTheme.typography.displayMedium.copy(
+                            style = MaterialTheme.typography.displaySmall.copy(
                                 fontFamily = DataFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
@@ -204,74 +208,51 @@ fun LogBodyweightSheet(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = " kg",
+                            text = "\u00A0kg",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
 
-                    // Stepper row
+                    // 4 quick steppers: [-1.0], [-0.1], [+0.1], [+1.0]
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IronLogTertiaryButton(
-                            text = "-1.0",
-                            onClick = {
-                                weightKg = ((weightKg - 1.0) * 10.0).roundToLong() / 10.0
-                                if (weightKg < 20.0) weightKg = 20.0
-                                haptic.perform(TouchRole.TICK)
-                            },
-                            height = 40.dp
-                        )
-                        IronLogTertiaryButton(
-                            text = "-0.5",
-                            onClick = {
-                                weightKg = ((weightKg - 0.5) * 10.0).roundToLong() / 10.0
-                                if (weightKg < 20.0) weightKg = 20.0
-                                haptic.perform(TouchRole.TICK)
-                            },
-                            height = 40.dp
-                        )
-                        IronLogTertiaryButton(
-                            text = "+0.5",
-                            onClick = {
-                                weightKg = ((weightKg + 0.5) * 10.0).roundToLong() / 10.0
-                                if (weightKg > 300.0) weightKg = 300.0
-                                haptic.perform(TouchRole.TICK)
-                            },
-                            height = 40.dp
-                        )
-                        IronLogTertiaryButton(
-                            text = "+1.0",
-                            onClick = {
-                                weightKg = ((weightKg + 1.0) * 10.0).roundToLong() / 10.0
-                                if (weightKg > 300.0) weightKg = 300.0
-                                haptic.perform(TouchRole.TICK)
-                            },
-                            height = 40.dp
-                        )
-                    }
-
-                    if (latestBodyweight != null && latestBodyweight > 0f) {
-                        Text(
-                            text = "Latest: ${String.format(Locale.US, "%.1f", latestBodyweight)} kg",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
+                        steppers.forEach { step ->
+                            val label = if (step > 0) "+${String.format(Locale.US, "%.1f", step)}" else String.format(Locale.US, "%.1f", step)
+                            IronLogTertiaryButton(
+                                onClick = {
+                                    weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
+                                    if (weightKg < 20.0) weightKg = 20.0
+                                    if (weightKg > 300.0) weightKg = 300.0
+                                    haptic.perform(TouchRole.TICK)
+                                },
+                                modifier = Modifier.weight(1f),
+                                height = 36.dp,
+                                shape = IronLogCompactShape,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = DataFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-
-            // Action buttons
+            // Action buttons: CANCEL and SAVE
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -279,7 +260,8 @@ fun LogBodyweightSheet(
                 IronLogTertiaryButton(
                     text = "CANCEL",
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    height = SecondaryActionHeight
                 )
                 IronLogPrimaryButton(
                     text = "SAVE",

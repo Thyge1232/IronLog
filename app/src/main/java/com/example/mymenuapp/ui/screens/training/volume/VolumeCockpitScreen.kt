@@ -256,7 +256,7 @@ fun VolumeCockpitScreen(
                     delta = s.delta,
                     totalPlanned = totalPlanned,
                     totalTargets = totalTargets,
-                    hasTargets = s.rows.isNotEmpty(),
+                    hasTargets = s.hasTargets,
                     isFirstWeek = selectedWeek == 0,
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 )
@@ -310,6 +310,20 @@ fun VolumeCockpitScreen(
                                     text = if (s.inBandCount == 1) "1 muscle in band" else "${s.inBandCount} muscles in band",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (s.hasTargets) {
+                                val warnPalette = signalPalette(SignalRole.WARNING)
+                                Icon(
+                                    imageVector = Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = warnPalette.onTint,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "0 muscles in band",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = warnPalette.onTint
                                 )
                             } else {
                                 Text(
@@ -376,43 +390,35 @@ fun VolumeCockpitScreen(
                                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        shape = MaterialTheme.shapes.small,
-                                        border = BorderStroke(1.dp, CardHairline),
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = SecondaryActionHeight)
                                             .clip(MaterialTheme.shapes.small)
                                             .clickable(onClickLabel = "Show inactive muscles") { zeroGroupOpen = !zeroGroupOpen }
+                                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "ZERO VOLUME (${zeroRows.size}) · " +
-                                                        zeroRows.joinToString(" ") { muscleShortCode(it.muscle) },
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = DataFontFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Icon(
-                                                imageVector = if (zeroGroupOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                contentDescription = if (zeroGroupOpen) "Collapse zero volume" else "Expand zero volume",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
+                                        Text(
+                                            text = "ZERO VOLUME (${zeroRows.size}) · " +
+                                                    zeroRows.joinToString(" ") { muscleShortCode(it.muscle) },
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = DataFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Icon(
+                                            imageVector = if (zeroGroupOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = if (zeroGroupOpen) "Collapse zero volume" else "Expand zero volume",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
 
                                     if (zeroGroupOpen) {

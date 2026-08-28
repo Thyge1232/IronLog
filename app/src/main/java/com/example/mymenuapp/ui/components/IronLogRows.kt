@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -588,6 +589,7 @@ internal fun RowCountBadge(count: Int) {
 @Composable
 internal fun RowProgressBadge(done: Int, total: Int) {
     val allDone = done == total
+    val inProgress = done > 0 && done < total
     val notStarted = done <= 0
     // #3 (audit): non-interactive status chip. The bare outline circle read as a
     // radio/checkbox (misleading affordance). Chip container + always-visible
@@ -599,14 +601,29 @@ internal fun RowProgressBadge(done: Int, total: Int) {
         notStarted -> null
         else -> Icons.Filled.Circle
     }
+
+    val (bgColor, borderStroke, contentColor) = when {
+        allDone -> Triple(
+            signalPalette(SignalRole.SUCCESS).base.copy(alpha = 0.12f),
+            BorderStroke(1.dp, signalPalette(SignalRole.SUCCESS).base.copy(alpha = 0.5f)),
+            signalPalette(SignalRole.SUCCESS).onTint
+        )
+        inProgress -> Triple(
+            signalPalette(SignalRole.WARNING).base.copy(alpha = 0.12f),
+            BorderStroke(1.dp, signalPalette(SignalRole.WARNING).base.copy(alpha = 0.5f)),
+            signalPalette(SignalRole.WARNING).onTint
+        )
+        else -> Triple(
+            Color.Transparent,
+            BorderStroke(1.dp, SlateGray),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
     Surface(
-        color = Color.Transparent,
-        shape = RoundedCornerShape(50),
-        // LX4: this was outlineVariant, which measures 1.15:1 on the light card and 1.03:1
-        // on the dark one — the pill was drawn and could not be seen. Same token and same
-        // failure that IronLogFilterChip already replaced with SlateGray; it is the badge's
-        // only boundary against the ⋮ button beside it, so it is worth having at all.
-        border = BorderStroke(1.dp, SlateGray)
+        color = bgColor,
+        shape = RoundedCornerShape(4.dp),
+        border = borderStroke
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -618,16 +635,19 @@ internal fun RowProgressBadge(done: Int, total: Int) {
                 Icon(
                     imageVector = statusIcon,
                     contentDescription = null,
-                    tint = if (allDone) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.primary,
+                    tint = contentColor,
                     modifier = Modifier.size(if (allDone) 14.dp else 10.dp)
                 )
                 Spacer(Modifier.width(3.dp))
             }
             Text(
                 text = "$done/$total",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (allDone) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = contentColor
             )
         }
     }

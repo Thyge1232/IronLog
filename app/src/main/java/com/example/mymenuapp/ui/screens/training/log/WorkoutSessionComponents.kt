@@ -674,8 +674,11 @@ private fun SetGridHeaderLabel(text: String, modifier: Modifier) {
         text,
         modifier,
         textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = DataFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontFeatureSettings = "tnum"
+        ),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -726,13 +729,6 @@ fun UnifiedSetRow(
     // ⊖, og en række der samtidig viser den solide blå "log mig"-zone ville tilbyde to
     // modsatrettede handlinger på samme punkt. Markøren kommer igen når tilstanden lukkes.
     val showFocus = isFocused && !isReadOnly && !isDeleteMode
-    // #6 (owner-spec): PERSISTENT isolation mens rækken er den næste der skal
-    // logges — 2s-pulsen er fjernet. K24 0.15 tint + surfaceVariant-container.
-    val focusAlpha by animateFloatAsState(
-        targetValue = if (showFocus && !isCompleted) HighlightAlpha else 0f,
-        animationSpec = tween(300),
-        label = "focusAlpha"
-    )
     key(set.id) {
         val dismissState =
             rememberSwipeToDismissBoxState(positionalThreshold = { with(density) { 80.dp.toPx() } })
@@ -786,12 +782,16 @@ fun UnifiedSetRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(SetRowHeight)
-                    // #6: tonal container under tinten på den aktive række.
-                    .background(
-                        if (showFocus && !isCompleted) MaterialTheme.colorScheme.surfaceVariant
-                        else Color.Transparent
+                    .then(
+                        if (showFocus && !isCompleted) {
+                            Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .border(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary), RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                        } else {
+                            Modifier
+                        }
                     )
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = focusAlpha))
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

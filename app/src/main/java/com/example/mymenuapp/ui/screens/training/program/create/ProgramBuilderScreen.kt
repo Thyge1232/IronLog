@@ -438,8 +438,8 @@ fun ProgramBuilderScreen(
             .find { it.id == deleteConfirmDayId }
             ?.name ?: "this day"
         IronLogConfirmDialog(
-            title = "Delete Day?",
-            body = "Delete \"$deleteDayName\" and all exercises?",
+            title = "Delete $deleteDayName?",
+            body = "All exercises in this day will be removed.",
             confirmLabel = "DELETE",
             onConfirm = { viewModel.confirmDeleteDay() },
             onDismiss = { viewModel.cancelDeleteDay() }
@@ -472,15 +472,18 @@ fun ProgramBuilderScreen(
                 append(modeLabel)
                 when {
                     uiState.lastSavedText == SavingLabel -> append(" · $SavingLabel")
-                    uiState.isEditMode && uiState.isDirty -> append(" · Unsaved")
+                    uiState.isDirty -> append(" · Unsaved")
                     uiState.lastSavedText.isNotEmpty() -> append(" · ${uiState.lastSavedText}")
                 }
             }
             CompactIndustrialTopBar(
                 title = "PROGRAM BUILDER",
                 subtitle = topSubtitle,
-                // #4 (audit): status subtitle is metadata, not an action — neutral, not primary.
-                subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                subtitleColor = if (uiState.isDirty) {
+                    signalPalette(SignalRole.WARNING).onTint
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 onBack = { viewModel.flushPendingSave(); onBack() },
                 actions = {
                     if (canUndo) {
@@ -811,19 +814,11 @@ fun ProgramBuilderScreen(
                         // them the day's colour attached them to the wrong thing. Owner's call,
                         // 2026-08-13. Both fills stay opaque — that is what stops the rows
                         // scrolling underneath from showing through a pinned header.
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            // Only the expanded day gets the lift, because only it has rows of
-                            // its own passing underneath. Without it the clipped first row read
-                            // as truncated text rather than as content sliding under a header.
-                            // A shadow on every collapsed day head would just be noise.
-                            shadowElevation = if (uiState.expandedDayId == day.id) 3.dp else 0.dp,
-                            // BLD-07: every day head except the one carrying the menu steps back to
-                            // ground. The origin keeps its full rendering — that is its marking,
-                            // the same rule as AC3 on the programme list.
-                            modifier = Modifier.menuScrim(
-                                anyDayMenuOpen && openDayMenuId != day.id
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .menuScrim(anyDayMenuOpen && openDayMenuId != day.id)
                         ) {
                             Column {
                                 ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
@@ -833,14 +828,10 @@ fun ProgramBuilderScreen(
                                             haptic.perform(TouchRole.GRAB)
                                         }
                                     }
-                                    val elevation by animateDpAsState(
-                                        if (isDragging) 4.dp else 0.dp,
-                                        label = "day_drag_elev"
-                                    )
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shadowElevation = elevation,
-                                        color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
                                     ) {
                                         DayHeader(
                                             day = day,
@@ -938,21 +929,15 @@ fun ProgramBuilderScreen(
                                         haptic.perform(TouchRole.GRAB)
                                     }
                                 }
-                                val elevation by animateDpAsState(
-                                    if (isDragging) 4.dp else 0.dp,
-                                    label = "drag_elev"
-                                )
-
-                                Surface(
+                                Box(
                                     // BLD-07: an exercise row is never the menu's origin — the day
                                     // menu belongs to a header — so every one of them dims whenever
                                     // any day menu is open. These are the rows the menu actually
                                     // lands on when the expanded day is the one being menued.
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuScrim(anyDayMenuOpen),
-                                    shadowElevation = elevation,
-                                    color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                                        .menuScrim(anyDayMenuOpen)
+                                        .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
                                 ) {
                                     ExerciseGridRow(
                                         slot = slot,
@@ -1179,8 +1164,8 @@ fun DayHeader(
                     // keys and answered it the same way — the border is what carries the edge.
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
-                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(4.dp),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1345,7 +1330,7 @@ private data class GridColumnWidths(
 @Composable
 private fun gridColumnWidths(): GridColumnWidths {
     val scale = LocalDensity.current.fontScale
-    fun scaled(base: Dp) = (base * scale).coerceAtLeast(base)
+    fun scaled(base: Dp) = (base * scale).coerceIn(base, base * 1.3f)
     return GridColumnWidths(
         sets = scaled(SetsColWidthBase),
         reps = scaled(RepsColWidthBase),
@@ -1705,7 +1690,8 @@ private fun BackoffSetsInfoDialog(
                         "$count × $percent% of the top set",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold
                         )
                     )
                 } else {
@@ -1719,7 +1705,8 @@ private fun BackoffSetsInfoDialog(
                             "Top set   ${formatWeight(topWeight)} kg × $topReps @ $topRpe",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1729,7 +1716,8 @@ private fun BackoffSetsInfoDialog(
                             "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1958,7 +1946,10 @@ private fun ProgressionStrategySheet(
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(
                         Icons.Default.Close, contentDescription = "Close",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant

@@ -144,7 +144,7 @@ private fun StatusPill(
     if (planned == 0) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(4.dp),
             border = BorderStroke(1.dp, CardHairline),
             modifier = modifier.height(24.dp)
         ) {
@@ -154,7 +154,11 @@ private fun StatusPill(
             ) {
                 Text(
                     text = "0 SETS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     textAlign = TextAlign.Center
@@ -169,7 +173,7 @@ private fun StatusPill(
     val palette = signalPalette(role)
     Surface(
         color = palette.tint,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(4.dp),
         border = palette.border?.let { BorderStroke(1.dp, it) },
         modifier = modifier.height(24.dp)
     ) {
@@ -180,6 +184,7 @@ private fun StatusPill(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = DataFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
                 ),
@@ -203,6 +208,7 @@ fun LedgerRowView(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = SecondaryActionHeight)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClickLabel = "Toggle ${row.muscle.displayName()} details") { onToggle() }
             .padding(vertical = 8.dp)

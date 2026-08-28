@@ -92,6 +92,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -146,6 +147,8 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.toSignalRole
 import com.example.mymenuapp.ui.theme.SignalOrange
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberEnd
@@ -308,6 +311,7 @@ fun AnalyticsScreen(
     // They must be separate instances — a shared one would tie the two tabs' scroll together,
     // which is not what either of them does today. Hoisting changes nothing else: a LazyColumn
     // inside a pager page already keeps its position across swipes, and it still does.
+    val haptic = LocalHapticFeedback.current
     val exerciseListState = rememberLazyListState()
     val bodyListState = rememberLazyListState()
 
@@ -396,7 +400,10 @@ fun AnalyticsScreen(
                 AnalyticsTab.entries.forEachIndexed { index, tab ->
                     Tab(
                         selected = pagerState.currentPage == index,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            scope.launch { pagerState.animateScrollToPage(index) }
+                        },
                         text = {
                             Text(
                                 text = tab.label,
@@ -421,14 +428,20 @@ fun AnalyticsScreen(
             // that changes position when you swipe reads as a different control.
             AnalyticsFilterBar(
                 selectedPeriod = uiState.selectedPeriod,
-                onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+                onSelectPeriod = {
+                    haptic.perform(TouchRole.TICK)
+                    viewModel.onEvent(AnalyticsEvent.SelectPeriod(it))
+                },
                 // currentPage, not targetPage: targetPage flips the moment a drag begins, so the
                 // exercise half would vanish on any stray horizontal touch. currentPage changes
                 // at the halfway point, where the tab underline moves too.
                 showExercise =
                     AnalyticsTab.entries[pagerState.currentPage] == AnalyticsTab.Exercise,
                 exerciseName = selectedExerciseName,
-                onPickExercise = { showExercisePicker = true }
+                onPickExercise = {
+                    haptic.perform(TouchRole.TICK)
+                    showExercisePicker = true
+                }
             )
             if (uiState.isLoading) {
                 LinearProgressIndicator(
@@ -618,23 +631,50 @@ fun AnalyticsScreen(
 private fun KpiTile(
     label: String,
     value: String,
-    color: Color,
+    color: Color = MaterialTheme.colorScheme.onSurface,
     modifier: Modifier = Modifier,
     sublabel: String? = null,
 ) {
+    val (numberPart, unitPart) = remember(value) {
+        val trimmed = value.trim()
+        val match = Regex("""^([^\d]*\d+(?:[.,]\d+)?)\s*(.*)$""").matchEntire(trimmed)
+        if (match != null && match.groupValues[2].isNotEmpty()) {
+            match.groupValues[1] to match.groupValues[2]
+        } else {
+            trimmed to ""
+        }
+    }
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = DataFontFamily,
-                fontFeatureSettings = "tnum",
-                fontWeight = FontWeight.Bold
-            ),
-            color = color
-        )
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = numberPart,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = color
+            )
+            if (unitPart.isNotEmpty()) {
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    text = unitPart,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -645,7 +685,9 @@ private fun KpiTile(
         if (sublabel != null) {
             Text(
                 text = sublabel,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    lineHeight = 14.sp
+                ),
                 // P31: no alpha. onSurfaceVariant IS the secondary-text role, and three sites
                 // here dimmed it a second time to 0.7 — measured 4.33:1 light / 4.03:1 dark,
                 // just under the 4.5:1 floor for 11sp. Undimmed it is 10.31:1 / 6.86:1, and
@@ -655,6 +697,7 @@ private fun KpiTile(
                 // Wraps rather than ellipsising: "vs prev 12w" losing its number would leave the
                 // figure above it comparing against nothing stated. Two short lines are readable;
                 // "vs prev" is not.
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -984,10 +1027,18 @@ internal fun RelativeStrengthCard(
             title = "Relative Strength (× bodyweight)",
             trailing = {
                 IronLogTertiaryButton(
-                    text = "+ LOG",
                     onClick = { showLogWeightSheet = true },
-                    height = SecondaryActionHeight
-                )
+                    height = 28.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    shape = IronLogCompactShape
+                ) {
+                    Text(
+                        text = "+ LOG",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    )
+                }
             }
         ) {
             Box(
@@ -1143,10 +1194,18 @@ internal fun RelativeStrengthCard(
         title = "Relative Strength (× bodyweight)",
         trailing = {
             IronLogTertiaryButton(
-                text = "+ LOG",
                 onClick = { showLogWeightSheet = true },
-                height = SecondaryActionHeight
-            )
+                height = 28.dp,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                shape = IronLogCompactShape
+            ) {
+                Text(
+                    text = "+ LOG",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp
+                )
+            }
         }
     ) {
         Column {
@@ -2661,12 +2720,16 @@ private fun PeriodPicker(
     selectedPeriod: ChartPeriod,
     onSelectPeriod: (ChartPeriod) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .clickable { expanded = true }
+                .clickable {
+                    haptic.perform(TouchRole.TICK)
+                    expanded = true
+                }
                 // #4: the clickable used to end at the pill's own content — a labelMedium line
                 // plus 8dp top and bottom, ~30dp — inside a bar that is 48dp tall and beside an
                 // exercise picker that fills those 48dp. A thumb landing in the dead strip above
@@ -2696,7 +2759,11 @@ private fun PeriodPicker(
             ChartPeriod.entries.forEach { period ->
                 DropdownMenuItem(
                     text = { Text(period.label) },
-                    onClick = { onSelectPeriod(period); expanded = false },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSelectPeriod(period)
+                        expanded = false
+                    },
                     trailingIcon = {
                         // A menu has no fill to show selection with, so the current value is
                         // marked rather than merely listed — same reasoning as ValuePicker's.

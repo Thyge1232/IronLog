@@ -116,7 +116,9 @@ class VolumeCockpitViewModel @Inject constructor(
         val isAuto: Boolean,
         val delta: DeltaLine?,
         val hasError: Boolean = false
-    )
+    ) {
+        val hasTargets: Boolean get() = rows.isNotEmpty()
+    }
 
     val state: StateFlow<CockpitState?> =
         combine(inputs, rawBaselines, selectedWeekIndex, viewMode, baselinesError) {

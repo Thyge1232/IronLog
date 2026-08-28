@@ -1307,6 +1307,7 @@ private fun PeriodPresetsRow(
     onCustomClick: () -> Unit,
     onSelect: (LocalDate, LocalDate) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val today = remember { LocalDate.now() }
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
@@ -1344,13 +1345,19 @@ private fun PeriodPresetsRow(
 
                 IronLogFilterChip(
                     selected = !isCustom && currentRange == range,
-                    onClick = { onSelect(range.first, range.second) },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSelect(range.first, range.second)
+                    },
                     label = { Text(label) }
                 )
             }
             IronLogFilterChip(
                 selected = isCustom,
-                onClick = onCustomClick,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onCustomClick()
+                },
                 leadingIcon = { Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp)) },
                 label = { Text("Custom") }
             )
