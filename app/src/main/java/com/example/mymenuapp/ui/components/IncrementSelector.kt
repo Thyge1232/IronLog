@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 
 private val INCREMENT_PRESETS = listOf(0.25f, 0.5f, 1.0f, 1.25f, 2.0f, 2.5f, 5.0f)
 
@@ -18,6 +21,7 @@ internal fun IncrementSelector(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val hasPresetMatch = INCREMENT_PRESETS.any { kotlin.math.abs(value - it) < 0.001f }
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -27,7 +31,10 @@ internal fun IncrementSelector(
         INCREMENT_PRESETS.forEach { inc ->
             IronLogFilterChip(
                 selected = kotlin.math.abs(value - inc) < 0.001f,
-                onClick = { onValueChange(inc) },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onValueChange(inc)
+                },
                 label = { Text("${fmtInc(inc)} kg") }
             )
         }

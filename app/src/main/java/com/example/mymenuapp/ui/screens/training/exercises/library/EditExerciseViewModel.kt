@@ -31,7 +31,9 @@ data class EditExerciseUiState(
     val originalIsCustom: Boolean = true,
     val isDirty: Boolean = false,
     val showDiscardDialog: Boolean = false,
-    val showValidationErrors: Boolean = false
+    val showValidationErrors: Boolean = false,
+    val showDeleteDialog: Boolean = false,
+    val isDeleted: Boolean = false
 )
 
 @HiltViewModel
@@ -60,7 +62,9 @@ class EditExerciseViewModel @Inject constructor(
                         preferredIncrementKg = exercise.preferredIncrementKg,
                         originalIsCustom = exercise.isCustom,
                         isDirty = false, showDiscardDialog = false,
-                        showValidationErrors = false
+                        showValidationErrors = false,
+                        showDeleteDialog = false,
+                        isDeleted = false
                     )
                 } else it.copy(isLoading = false, errorMessage = "Exercise not found")
             }
@@ -168,10 +172,46 @@ class EditExerciseViewModel @Inject constructor(
         }
     }
 
+    fun requestDelete() {
+        _uiState.update { it.copy(showDeleteDialog = true) }
+    }
+
+    fun dismissDelete() {
+        _uiState.update { it.copy(showDeleteDialog = false) }
+    }
+
+    fun confirmDelete() {
+        if (currentExerciseId == -1L) return
+        viewModelScope.launch {
+            try {
+                exerciseRepository.deleteExercise(currentExerciseId)
+                _uiState.update { it.copy(isDeleted = true, showDeleteDialog = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        showDeleteDialog = false,
+                        errorMessage = "Failed to delete: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
     fun saveExercise(): Boolean {
         val state = _uiState.value
         if (state.name.isBlank() || state.primaryMuscle == null) {
             _uiState.update { it.copy(showValidationErrors = true) }
+            return false
+        }
+        if (state.name.length > 50) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Name must be 50 characters or less",
+                    showValidationErrors = true
+                )
+            }
             return false
         }
         if (state.isSaving) return false

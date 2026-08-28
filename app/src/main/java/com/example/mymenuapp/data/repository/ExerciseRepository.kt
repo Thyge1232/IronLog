@@ -32,9 +32,12 @@ class ExerciseRepository @Inject constructor(
     }
 
     suspend fun softDeleteExercise(id: Long) {
-        exerciseDao.softDeleteExercise(id)}
+        exerciseDao.softDeleteExercise(id)
+    }
 
-
+    suspend fun deleteExercise(id: Long) {
+        softDeleteExercise(id)
+    }
 }
 
 

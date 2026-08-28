@@ -94,6 +94,8 @@ import com.example.mymenuapp.ui.components.MenuScrimOverlay
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -140,6 +142,11 @@ fun EditExerciseScreen(
             onSaved(uiState.name.trim().ifBlank { "Exercise" })
         }
     }
+    LaunchedEffect(uiState.isDeleted) {
+        if (uiState.isDeleted) {
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
@@ -161,6 +168,17 @@ fun EditExerciseScreen(
         )
     }
 
+    if (uiState.showDeleteDialog) {
+        IronLogConfirmDialog(
+            title = "Delete Exercise?",
+            body = "Are you sure you want to delete '${uiState.name}'? This cannot be undone.",
+            confirmLabel = "DELETE",
+            onConfirm = { viewModel.confirmDelete() },
+            onDismiss = { viewModel.dismissDelete() },
+            destructive = true
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -177,7 +195,12 @@ fun EditExerciseScreen(
                 // A#8: SAVE over IME; ingen layout-hop i baren
                 modifier = Modifier.imePadding().footerTopEdge()
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding() // A#8: Safe insets
+                        .padding(BottomBarPadding)
+                ) {
                     IronLogPrimaryButton(
                         onClick = {
                             val success = viewModel.saveExercise()
@@ -187,10 +210,7 @@ fun EditExerciseScreen(
                             }
                         },
                         enabled = !uiState.isSaving,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding() // A#8: Safe insets
-                            .padding(BottomBarPadding)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         if (uiState.isSaving) {
                             CircularProgressIndicator(
@@ -209,6 +229,32 @@ fun EditExerciseScreen(
                             // matches the text overload's convention by hand.
                             Text(
                                 "SAVE EXERCISE",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                    }
+
+                    if (exerciseId != -1L && uiState.originalIsCustom) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                viewModel.requestDelete()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "DELETE EXERCISE",
+                                color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp
@@ -282,6 +328,7 @@ fun EditExerciseScreen(
                         val isError = uiState.showValidationErrors && uiState.primaryMuscle == null
                         IndustrialSectionCard(
                             title = "Target Muscles *",
+                            border = if (isError) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else BorderStroke(1.dp, CardHairline),
                             trailing = {
                                 val totalSelected = (if (uiState.primaryMuscle != null) 1 else 0) + uiState.secondaryMuscles.size
                                 if (totalSelected > 0) {
@@ -314,7 +361,10 @@ fun EditExerciseScreen(
 
                                     IronLogFilterChip(
                                         selected = isSelected,
-                                        onClick = { viewModel.toggleMuscle(muscle) },
+                                        onClick = {
+                                            haptic.perform(TouchRole.TICK)
+                                            viewModel.toggleMuscle(muscle)
+                                        },
                                         colors = if (isSecondary) ironLogSecondaryChipColors() else ironLogChipColors(),
                                         label = {
                                             Row(
@@ -330,12 +380,12 @@ fun EditExerciseScreen(
                                                         Text(
                                                             text = "PRIMARY",
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                // design-rules:allow K13-fontsize — badge size pre-existing, P2 dropped by owner
-                                                                fontSize = 9.sp,
-                                                                fontWeight = FontWeight.Black
+                                                                fontFamily = DataFontFamily,
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontFeatureSettings = "tnum"
                                                             ),
                                                             color = MaterialTheme.colorScheme.onPrimary,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                                         )
                                                     }
                                                 } else if (isSecondary) {
@@ -346,12 +396,12 @@ fun EditExerciseScreen(
                                                         Text(
                                                             text = "SEC",
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                // design-rules:allow K13-fontsize — badge size pre-existing, P2 dropped by owner
-                                                                fontSize = 9.sp,
-                                                                fontWeight = FontWeight.Bold
+                                                                fontFamily = DataFontFamily,
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontFeatureSettings = "tnum"
                                                             ),
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                                         )
                                                     }
                                                 }
@@ -372,7 +422,6 @@ fun EditExerciseScreen(
                     }
 
                     // 4. EQUIPMENT (Valgfri)
-// 4. EQUIPMENT (Valgfri)
                     item(key = "equipment") {
                         IndustrialSectionCard(
                             title = "Equipment (optional)",
@@ -388,7 +437,10 @@ fun EditExerciseScreen(
                                         .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                                     IronLogFilterChip(
                                         selected = isSelected,
-                                        onClick = { viewModel.setEquipment(equip) }, // antag at der er en setEquipment
+                                        onClick = {
+                                            haptic.perform(TouchRole.TICK)
+                                            viewModel.setEquipment(equip)
+                                        },
                                         label = { Text(label) }
                                     )
                                 }
@@ -444,7 +496,10 @@ fun EditExerciseScreen(
 
                                         BrandSelector(
                                             selectedBrand = uiState.brand,
-                                            onPick = { viewModel.setBrand(it) },
+                                            onPick = {
+                                                haptic.perform(TouchRole.TICK)
+                                                viewModel.setBrand(it)
+                                            },
                                             isMenuOpen = isBrandMenuOpen,              // TILFØJET
                                             onMenuOpenChange = { isBrandMenuOpen = it }, // TILFØJET
                                             modifier = Modifier.fillMaxWidth()
@@ -457,7 +512,7 @@ fun EditExerciseScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            Spacer(Modifier.height(6.dp))
+                                            Spacer(Modifier.height(8.dp))
                                             IncrementSelector(
                                                 value = uiState.preferredIncrementKg,
                                                 onValueChange = viewModel::setPreferredIncrement
@@ -500,7 +555,10 @@ fun EditExerciseScreen(
                 placeholder = { Text("e.g. Hammer Strength") },
                 readOnly = true,
                 trailingIcon = {
-                    IconButton(onClick = { sheetExpanded = true }) {
+                    IconButton(onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        sheetExpanded = true
+                    }) {
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
                             contentDescription = "Choose Brand"
@@ -514,7 +572,10 @@ fun EditExerciseScreen(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clickable { sheetExpanded = true }
+                    .clickable {
+                        haptic.perform(TouchRole.TICK)
+                        sheetExpanded = true
+                    }
             )
         }
 

@@ -1974,7 +1974,7 @@ private fun kpiDeltaColor(
     // signal-400 in dark, so the hue that makes the tile scannable survives: green 7.13:1 light
     // / 9.99:1 dark, amber 7.09 / 10.43, red 8.31 / 6.29.
     return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
-    else signalPalette(role).onTint
+    else signalPalette(role).base
 }
 /**
  * PR-04's program-wide line. Own composable so its character budget can be measured against the
@@ -2189,7 +2189,7 @@ internal fun OverallCard(
         )
 
         HorizontalDivider(
-            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
             color = MaterialTheme.colorScheme.outlineVariant
         )
 
@@ -2205,6 +2205,7 @@ private fun KeyLiftsSection(
     onSelectLift: (Long) -> Unit,
     onEditKeyLifts: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2218,8 +2219,11 @@ private fun KeyLiftsSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             IconButton(
-                onClick = onEditKeyLifts,
-                modifier = Modifier.size(28.dp)
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onEditKeyLifts()
+                },
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Edit,
@@ -2231,20 +2235,35 @@ private fun KeyLiftsSection(
         }
 
         if (keyLiftPrs.isEmpty()) {
-            Text(
-                text = "No key lifts selected · Tap edit to add",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            ) {
+                Text(
+                    text = "No key lifts selected",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Tap edit to add key lifts",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             keyLiftPrs.forEach { pr ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 44.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(IronLogCompactShape)
-                        .clickable { onSelectLift(pr.exerciseId) }
+                        .clickable {
+                            haptic.perform(TouchRole.TICK)
+                            onSelectLift(pr.exerciseId)
+                        }
                         .padding(vertical = 8.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2541,15 +2560,15 @@ private fun CoachCornerCard(
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(12.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                // Equal thirds via weight, not SpaceEvenly. SpaceEvenly distributes the SLACK
-                // between tiles that already sized themselves to their content, so at a larger
-                // font there is no slack left and the three captions abut.
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 KpiTile(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .defaultMinSize(minWidth = 96.dp),
                     // A2: "Tonnage", not "Vol". This figure is the change in weekly TONNAGE
                     // (AnalyticsRepository's volumeChangePercent). Three cards down, the Volume
                     // card's own subtitle says "Hard sets +13% vs prev 4w" — a different
@@ -2567,7 +2586,9 @@ private fun CoachCornerCard(
                     color = volColor
                 )
                 KpiTile(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .defaultMinSize(minWidth = 96.dp),
                     // "Trend", not "1RM". The figure is the change in the mean daily top-set
                     // e1RM — the same series the Strength card plots as "EMA Trend" — not the
                     // change in your best. Labelling a trend delta "1RM" is what let the number
@@ -2584,7 +2605,9 @@ private fun CoachCornerCard(
                     color = oneRmColor
                 )
                 KpiTile(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .defaultMinSize(minWidth = 96.dp),
                     label = "Form Gap",
                     value = fatigueText,
                     // Was "vs trend" — left behind when the gap moved from an EMA deviation to
@@ -2609,8 +2632,8 @@ private fun CoachCornerCard(
                     color = when {
                         !kpiData.formGapReliable -> signalPalette(SignalRole.NEUTRAL).base
                         kpiData.fatiguePercent > FormGapCalculator.NOTABLE_GAP_PERCENT ->
-                            signalPalette(SignalRole.WARNING).onTint
-                        else -> signalPalette(SignalRole.SUCCESS).onTint
+                            signalPalette(SignalRole.WARNING).base
+                        else -> signalPalette(SignalRole.SUCCESS).base
                     }
                 )
             }

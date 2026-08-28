@@ -31,6 +31,7 @@ internal fun IndustrialSectionCard(
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    border: BorderStroke = BorderStroke(1.dp, CardHairline),
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -38,7 +39,7 @@ internal fun IndustrialSectionCard(
     Surface(
         color = containerColor,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, CardHairline),
+        border = border,
         shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
