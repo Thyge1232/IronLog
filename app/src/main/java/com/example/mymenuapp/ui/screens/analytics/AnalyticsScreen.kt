@@ -1835,9 +1835,22 @@ private fun MuscleHeatmapSection(
  * [higherIsBetter] is why this cannot simply be "negative is bad": a planned volume drop in a
  * deload is not a loss, and the Form Gap tile (which keeps its own thresholds) counts upward
  * toward worse.
+ *
+ * #3: [neutralBand] is the tile's own "this is noise" window. The Tonnage label shows a neutral
+ * Δ inside ±5, but the colour graded any negative red — "-4.8%" under "Tonnage Δ" in the danger
+ * tint, two channels of one tile disagreeing about whether anything is wrong. Inside the band
+ * the value keeps the same full-strength onSurface the NEUTRAL role already returns; outside it
+ * the colour and the arrow turn together. Default 0 keeps every other call site unchanged.
  */
 @Composable
-private fun kpiDeltaColor(delta: Float, higherIsBetter: Boolean = true): Color {
+private fun kpiDeltaColor(
+    delta: Float,
+    higherIsBetter: Boolean = true,
+    neutralBand: Float = 0f
+): Color {
+    if (neutralBand > 0f && kotlin.math.abs(delta) <= neutralBand) {
+        return MaterialTheme.colorScheme.onSurface
+    }
     val role = signalRoleForDelta(delta.toDouble(), higherIsBetter)
     // Deliberate exception: an unsignalled KPI value keeps full-strength onSurface rather than
     // the palette's dimmer neutral. This is the tile's headline number, and legibility of a
@@ -2334,12 +2347,15 @@ private fun CoachCornerCard(
     val stripText = if (highFatigue) {
         "HIGH FATIGUE (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — recover"
     } else verdict.headline
-
+    // #3: one band for the label's arrow AND the value's colour. They used to read two
+    // different rules — the arrow neutral inside ±5, the colour signalled on any non-zero
+    // delta — so a -4.8% tile showed a danger-red number under a neutral Δ.
+    val volumeBand = 5f
     // In a deload the volume drop is the plan, so the tile carries no signal either way — the
     // same neutralisation the verdict applies, and for the same reason it is spelled out there:
     // it must not read as progress any more than as a loss.
     val volColor = if (kpiData.expectedVolumeDrop) MaterialTheme.colorScheme.onSurface
-    else kpiDeltaColor(kpiData.volumeChangePercent)
+    else kpiDeltaColor(kpiData.volumeChangePercent, neutralBand = volumeBand)
     val oneRmColor = kpiDeltaColor(kpiData.oneRMChangeKg)
     // "—" rather than "+0.0%" when there is no previous period. A zero delta and an absent
     // comparison are different facts, and the tiles rendered them identically.
@@ -2359,7 +2375,6 @@ private fun CoachCornerCard(
             else -> null
         }
     }
-
     // The period label moves into the card's `trailing` slot, which is what that slot is for.
     // The exercise name was an eyebrow ABOVE the heading; it now sits below it, because the
     // shared card puts its title first. Card name, then subject — which is also the order the
@@ -2423,7 +2438,6 @@ private fun CoachCornerCard(
                 // font there is no slack left and the three captions abut.
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-
                 KpiTile(
                     modifier = Modifier.weight(1f),
                     // A2: "Tonnage", not "Vol". This figure is the change in weekly TONNAGE
@@ -2434,14 +2448,13 @@ private fun CoachCornerCard(
                     // itself by a factor of six. Nothing is recomputed here; the label just says
                     // which of the two quantities it is.
                     label = when {
-                        kpiData.volumeChangePercent > 5 -> "Tonnage ▲"
-                        kpiData.volumeChangePercent < -5 -> "Tonnage ▼"
+                        kpiData.volumeChangePercent > volumeBand -> "Tonnage ▲"
+                        kpiData.volumeChangePercent < -volumeBand -> "Tonnage ▼"
                         else -> "Tonnage Δ"
                     },
-
-                value = volText,
-                sublabel = baseLabel,
-                color = volColor
+                    value = volText,
+                    sublabel = baseLabel,
+                    color = volColor
                 )
                 KpiTile(
                     modifier = Modifier.weight(1f),
@@ -2580,6 +2593,7 @@ private fun AnalyticsFilterBar(
     }
 }
 
+
 /**
  * The window every card on both tabs is drawn over.
  *
@@ -2602,8 +2616,13 @@ private fun PeriodPicker(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .clickable { expanded = true }
-                // Vertically this stays inside the bar's 48dp: 6dp + a labelMedium line + 6dp is
-                // well under it, and the IconButton beside it already sets the row's height.
+                // #4: the clickable used to end at the pill's own content — a labelMedium line
+                // plus 8dp top and bottom, ~30dp — inside a bar that is 48dp tall and beside an
+                // exercise picker that fills those 48dp. A thumb landing in the dead strip above
+                // or below the label did nothing. The height sits OUTSIDE the clickable so the
+                // whole 48dp is the hit target; the clip keeps the ripple a pill, and with no
+                // background on the row nothing changes visually at rest.
+                .heightIn(min = SecondaryActionHeight)
                 .padding(horizontal = 8.dp, vertical = 8.dp)
                 .semantics { contentDescription = "Period: ${selectedPeriod.label}" },
             verticalAlignment = Alignment.CenterVertically
