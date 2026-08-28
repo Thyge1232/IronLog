@@ -123,6 +123,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.formatRpe
@@ -492,6 +493,9 @@ fun AnalyticsScreen(
                                     uiState = uiState,
                                     relativeStrengthModelProducer =
                                         viewModel.relativeStrengthModelProducer,
+                                    onLogBodyweight = { weight, date ->
+                                        viewModel.logBodyweight(weight, date)
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -954,15 +958,52 @@ internal fun RelativeStrengthCard(
     uiState: AnalyticsUiState,
     relativeStrengthModelProducer: CartesianChartModelProducer,
     modifier: Modifier = Modifier,
+    onLogBodyweight: ((Double, LocalDate) -> Unit)? = null,
     // A parameter so a screenshot golden can pin it. Without that the week labels and the
     // window's right edge move every day and the image never matches twice.
     clockToday: LocalDate = LocalDate.now()
 ) {
     val trend = uiState.relativeStrength
+    var showLogWeightSheet by remember { mutableStateOf(false) }
+
+    if (showLogWeightSheet) {
+        LogBodyweightSheet(
+            latestBodyweight = trend.latestBodyweight,
+            onDismiss = { showLogWeightSheet = false },
+            onSave = { weight, date ->
+                onLogBodyweight?.invoke(weight, date)
+            }
+        )
+    }
+
     // `hasData` already means "both layers have a series" — the same flag the ViewModel gates its
     // Vico transaction on, so the host is never composed against a producer that was skipped.
     if (!trend.hasData) {
-        EmptyChartPlaceholder("Log bodyweight to track relative strength", modifier)
+        AnalyticsCard(
+            modifier = modifier,
+            title = "Relative Strength (× bodyweight)",
+            trailing = {
+                IronLogTertiaryButton(
+                    text = "+ LOG",
+                    onClick = { showLogWeightSheet = true },
+                    height = SecondaryActionHeight
+                )
+            }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 88.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Log bodyweight to track relative strength",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
         return
     }
 
@@ -1097,7 +1138,17 @@ internal fun RelativeStrengthCard(
         relativeStrengthMarkerFormatter(startDate, isYearly)
     }
 
-    AnalyticsCard(modifier = modifier, title = "Relative Strength (× bodyweight)") {
+    AnalyticsCard(
+        modifier = modifier,
+        title = "Relative Strength (× bodyweight)",
+        trailing = {
+            IronLogTertiaryButton(
+                text = "+ LOG",
+                onClick = { showLogWeightSheet = true },
+                height = SecondaryActionHeight
+            )
+        }
+    ) {
         Column {
             Text(
                 // A6: the yearly view aggregates measured weigh-ins to monthly averages and

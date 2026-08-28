@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
 import com.example.mymenuapp.data.local.PeriodSummaryStats
@@ -126,6 +127,7 @@ data class MuscleVolumeStats(
 @Singleton
 class AnalyticsRepository @Inject constructor(
     private val analyticsDao: AnalyticsDao,
+    private val workoutDao: WorkoutDao,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -463,6 +465,23 @@ class AnalyticsRepository @Inject constructor(
             .map { rows ->
                 rows.map { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
             }.flowOn(ioDispatcher)
+
+    suspend fun logBodyweight(date: LocalDate, weightKg: Double) = withContext(ioDispatcher) {
+        val existing = workoutDao.getAnyWorkoutForDate(date)
+        if (existing != null) {
+            workoutDao.updateBodyweight(existing.id, weightKg)
+        } else {
+            val newWorkout = PlannedWorkout(
+                scheduledDate = date,
+                bodyweightKg = weightKg,
+                isCompleted = false,
+                programId = 0L,
+                dayId = 0L,
+                dayType = "REST"
+            )
+            workoutDao.insertWorkout(newWorkout)
+        }
+    }
 
 
 

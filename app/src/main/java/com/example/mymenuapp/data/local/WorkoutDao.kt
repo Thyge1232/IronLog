@@ -268,6 +268,9 @@ AND pw.scheduledDate = (
     @Query("SELECT * FROM planned_workouts WHERE scheduledDate = :date LIMIT 1")
     suspend fun getAnyWorkoutForDate(date: LocalDate): PlannedWorkout?
 
+    @Query("UPDATE planned_workouts SET bodyweightKg = :weight WHERE id = :workoutId")
+    suspend fun updateBodyweight(workoutId: Long, weight: Double)
+
     @Query("UPDATE planned_workouts SET isCompleted = 1 WHERE id = :workoutId")
     suspend fun markWorkoutComplete(workoutId: Long)
 

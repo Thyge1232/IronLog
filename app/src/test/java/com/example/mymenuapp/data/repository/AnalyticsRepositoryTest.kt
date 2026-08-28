@@ -1,12 +1,16 @@
 package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
+import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.data.local.PeriodSummaryStats
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -20,8 +24,9 @@ import java.time.LocalDate
 class AnalyticsRepositoryTest {
 
     private val analyticsDao = mockk<AnalyticsDao>()
+    private val workoutDao = mockk<WorkoutDao>(relaxed = true)
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val repository = AnalyticsRepository(analyticsDao, testDispatcher)
+    private val repository = AnalyticsRepository(analyticsDao, workoutDao, testDispatcher)
 
     private fun stats(
         workoutCount: Int = 1,
@@ -519,5 +524,43 @@ class AnalyticsRepositoryTest {
 
         assertEquals(StagnationTrigger.NONE, reading.trigger)
         assertEquals(StagnationStatus.PLATEAU, reading.status)
+    }
+
+    @Test
+    fun `logBodyweight updates existing workout when found`() = runTest {
+        val testDate = LocalDate.of(2026, 8, 28)
+        val existingWorkout = PlannedWorkout(
+            id = 42L,
+            scheduledDate = testDate,
+            programId = 1L,
+            dayId = 2L,
+            dayType = "LEGS",
+            isCompleted = false
+        )
+        coEvery { workoutDao.getAnyWorkoutForDate(testDate) } returns existingWorkout
+
+        repository.logBodyweight(testDate, 82.5)
+
+        coVerify(exactly = 1) { workoutDao.updateBodyweight(42L, 82.5) }
+        coVerify(exactly = 0) { workoutDao.insertWorkout(any()) }
+    }
+
+    @Test
+    fun `logBodyweight inserts rest workout when no workout exists for date`() = runTest {
+        val testDate = LocalDate.of(2026, 8, 28)
+        coEvery { workoutDao.getAnyWorkoutForDate(testDate) } returns null
+        val workoutSlot = slot<PlannedWorkout>()
+        coEvery { workoutDao.insertWorkout(capture(workoutSlot)) } returns 99L
+
+        repository.logBodyweight(testDate, 79.2)
+
+        coVerify(exactly = 1) { workoutDao.insertWorkout(any()) }
+        coVerify(exactly = 0) { workoutDao.updateBodyweight(any(), any()) }
+
+        val inserted = workoutSlot.captured
+        assertEquals(testDate, inserted.scheduledDate)
+        assertEquals(79.2, inserted.bodyweightKg ?: 0.0, 0.001)
+        assertFalse(inserted.isCompleted)
+        assertEquals("REST", inserted.dayType)
     }
 }

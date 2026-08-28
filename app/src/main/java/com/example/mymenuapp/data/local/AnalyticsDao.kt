@@ -691,7 +691,6 @@ ORDER BY pw.scheduledDate ASC
     FROM planned_workouts
     WHERE scheduledDate >= :startDate
       AND scheduledDate <= :endDate
-      AND isCompleted = 1
       AND bodyweightKg IS NOT NULL
     GROUP BY scheduledDate
     ORDER BY scheduledDate ASC

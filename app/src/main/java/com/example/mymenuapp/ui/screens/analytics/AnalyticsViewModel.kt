@@ -1229,6 +1229,12 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
+    fun logBodyweight(weightKg: Double, date: LocalDate = LocalDate.now()) {
+        viewModelScope.launch(ioDispatcher) {
+            analyticsRepository.logBodyweight(date, weightKg)
+        }
+    }
+
     private companion object {
         /**
          * Eight rows. The card is a glance at what was beaten lately, not a record book — past
