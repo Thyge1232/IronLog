@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,10 @@ fun WorkoutSessionScreen(
     }
 
     var showJumpConfirm by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = true) {
+        if (hasIncompleteSets) showJumpConfirm = true else onGoToToday()
+    }
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }

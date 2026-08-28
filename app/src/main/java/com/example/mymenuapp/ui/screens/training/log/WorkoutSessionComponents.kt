@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -529,7 +530,6 @@ fun ExerciseGridCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 // UI2-#5: strukturen herunder er UnifiedSetRow's, linje for linje —
@@ -1336,7 +1336,7 @@ private fun SetActionPill(
         color = Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
-            .height(36.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .widthIn(min = SetActionPillMinWidth)
     ) {
         Row(
@@ -1345,7 +1345,7 @@ private fun SetActionPill(
             modifier = Modifier.padding(horizontal = 16.dp)
         ) {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
@@ -1370,7 +1370,7 @@ fun SwipeAdjustCell(
     step: Double = 1.0,
     targetValue: Double? = null,
     minValue: Double = 0.0,
-    maxValue: Double = Double.MAX_VALUE,
+    maxValue: Double = if (adjustType == AdjustType.REPS) 100.0 else 500.0,
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
     isReadOnly: Boolean = false

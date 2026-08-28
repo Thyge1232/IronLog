@@ -580,7 +580,7 @@ internal fun RowCountBadge(count: Int) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }
@@ -636,9 +636,9 @@ internal fun RowProgressBadge(done: Int, total: Int) {
                     imageVector = statusIcon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(if (allDone) 14.dp else 10.dp)
+                    modifier = Modifier.size(if (allDone) 16.dp else 12.dp)
                 )
-                Spacer(Modifier.width(3.dp))
+                Spacer(Modifier.width(4.dp))
             }
             Text(
                 text = "$done/$total",
@@ -662,7 +662,7 @@ internal fun RowProgressionTag(icon: ImageVector, label: String) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         ) {
             Icon(
                 imageVector = icon,
