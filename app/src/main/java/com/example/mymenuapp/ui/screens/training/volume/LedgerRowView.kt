@@ -147,11 +147,11 @@ private fun StatusPill(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(4.dp),
             border = BorderStroke(1.dp, CardHairline),
-            modifier = modifier.heightIn(min = 24.dp)
+            modifier = modifier
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)
+                modifier = Modifier.widthIn(min = 88.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
             ) {
                 Text(
                     text = "0 SETS",
@@ -176,11 +176,11 @@ private fun StatusPill(
         color = palette.tint,
         shape = RoundedCornerShape(4.dp),
         border = palette.border?.let { BorderStroke(1.dp, it) },
-        modifier = modifier.height(24.dp)
+        modifier = modifier
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)
+            modifier = Modifier.widthIn(min = 88.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
         ) {
             Text(
                 text = text,
@@ -257,8 +257,7 @@ fun LedgerRowView(
             StatusPill(
                 status = row.status,
                 planned = row.planned,
-                target = row.chain.target,
-                modifier = Modifier.widthIn(min = 88.dp)
+                target = row.chain.target
             )
             Spacer(Modifier.width(6.dp))
             Icon(

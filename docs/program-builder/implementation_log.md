@@ -930,3 +930,10 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
 - **Resterende risiko:** kosmetisk — "Week X of Y" wrapper til 2 linjer i de 2 fit-large-font-varianter
   (læsbart, ikke klippet). Om defekten var præ-eksisterende vs. regression er stadig `[UMÅLT]`.
 
+**Ret efterfølger-regression (2026-08-29):** `StatusPill`s indre `Box` brugte `fillMaxSize()`, som
+ekspanderede til ubegrænset bredde da `width(88.dp)` blev til `widthIn(min = 88.dp)` — muskelnavnet
+(`weight(1f)`) blev skubbet ud til nul bredde og forsvandt fra rækkerne. Rettet: `widthIn`/`heightIn`
+flyttet fra `Surface` til den indre `Box` (som wrapper indhold i stedet for `fillMaxSize`), så pillen
+vokser ved stor skrift uden at stjæle bredden fra navnet. Goldens re-recordet; flash-vision bekræfter
+navnene synlige igen og ingen clipping tilbage.
+
