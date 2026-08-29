@@ -17,7 +17,6 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.ActualRepPrCalculator
-import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -133,18 +132,6 @@ data class AnalyticsUiState(
         detail = "Not enough data yet — keep logging ~2 weeks on this lift."
     ),
     val muscleHeatmap: List<MuscleHeatmapEntry> = emptyList(),
-    /**
-     * PR-04. One statement about the whole block, or null — no active program, or no lift with a
-     * baseline, means no line at all. [readinessVerdict] is about the SELECTED lift; since BTB-01
-     * the two sit on different tabs, which is what keeps them from reading as one claim.
-     */
-    val blockOutcome: String? = null,
-    /**
-     * PR-14. The lifts [blockOutcome] counted as flat or down, by name and worst first — empty
-     * when every judged lift is progressing. The verdict used to compute this pairing and discard
-     * it, so the lifter was told one lift was down and had to go find which.
-     */
-    val blockLifts: List<BlockLift> = emptyList(),
     val errorMessage: String? = null,
     val historicalPR: Double? = null,
     // Most recent plotted e1RM point — the right end of the Strength scatter. Paired with
@@ -291,7 +278,6 @@ class AnalyticsViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val targetRepository: MuscleGroupTargetRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
-    private val blockOutcomeLoader: BlockOutcomeLoader,
     private val userPreferencesRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
@@ -1148,13 +1134,10 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }
 
-                val block = blockOutcomeLoader.load(inputs.programId, period.weeks, inDeload)
                 _uiState.update {
                     it.copy(
                         stagnationStatus = stagnation,
-                        readinessVerdict = verdict,
-                        blockOutcome = block.line,
-                        blockLifts = block.lifts
+                        readinessVerdict = verdict
                     )
                 }
             }

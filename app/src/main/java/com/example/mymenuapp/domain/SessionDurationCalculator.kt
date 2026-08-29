@@ -54,7 +54,7 @@ object SessionDurationCalculator {
      *   no recorded duration. Null is the normal case for anything logged before the column
      *   existed, so an absent entry and a zero are not the same thing and must not be conflated.
      * @return null when the window holds no completed session at all — no figure and no
-     *   placeholder, the same rule [BlockOutcome.line] follows.
+     *   placeholder; absent data does not get its own text.
      */
     fun compute(durations: List<Long?>): SessionDuration? {
         if (durations.isEmpty()) return null

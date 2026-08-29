@@ -46,7 +46,6 @@ class AnalyticsViewModelTest {
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
     private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
-    private val blockOutcomeLoader = mockk<BlockOutcomeLoader>(relaxed = true)
     private val userPreferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
 
     @Before
@@ -73,7 +72,6 @@ class AnalyticsViewModelTest {
         coEvery { analyticsRepository.comparePeriods(any(), any(), any()) } returns mockk(relaxed = true)
         coEvery { analyticsRepository.comparePeriodsForExercise(any(), any(), any(), any()) } returns mockk(relaxed = true)
         coEvery { analyticsRepository.detectStagnation(any(), any(), any()) } returns mockk(relaxed = true)
-        coEvery { blockOutcomeLoader.load(any(), any(), any()) } returns mockk(relaxed = true)
     }
 
     private fun createVm() = AnalyticsViewModel(
@@ -82,7 +80,6 @@ class AnalyticsViewModelTest {
         exerciseRepository = exerciseRepository,
         targetRepository = targetRepository,
         trainingProgramRepository = trainingProgramRepository,
-        blockOutcomeLoader = blockOutcomeLoader,
         userPreferencesRepository = userPreferencesRepository,
         ioDispatcher = dispatcher,
         defaultDispatcher = dispatcher

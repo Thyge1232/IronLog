@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockOutcome
-import com.example.mymenuapp.domain.BlockOutcomeTally
 import com.example.mymenuapp.domain.RpeAdherence
 import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.SessionDuration
@@ -79,14 +78,6 @@ class LargeFontWrapScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /**
-     * The tally from the capture the finding was measured in: `15 of 22 lifts progressing, 1 flat,
-     * 6 down`. Not the owner's 4/1/1 example, which fits on one line at 1.3 and would photograph a
-     * card that never had the problem.
-     */
-    private val tally = BlockOutcomeTally(progressing = 15, flat = 1, down = 6)
-    private val line = BlockOutcome.line(tally)!!
-
     private val channels = ReadinessChannels(fatigue = true, stress = true, sleep = true)
 
     private val frequency = TrainingFrequency(
@@ -118,7 +109,6 @@ class LargeFontWrapScreenshotTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = ScreenPadding)) {
                         OverallCard(
-                            blockOutcome = line,
                             frequency = frequency,
                             rpe = adherence,
                             duration = duration,
@@ -174,45 +164,6 @@ class LargeFontWrapScreenshotTest {
         }
     }
 
-    private fun blockOutcomeCard() {
-        compose.setContent {
-            IronLogTheme(darkTheme = false) {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = ScreenPadding)) {
-                        IndustrialSectionCard(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
-                        ) {
-                            com.example.mymenuapp.ui.screens.analytics.BlockOutcomeLine(line)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `no count is left behind by the block line's wrap`() {
-        blockOutcomeCard()
-        val lines = compose.onNodeWithText(line).renderedLines()
-
-        // The clauses after the first are the count-category pairs: "1 flat", "6 down". Each has
-        // to sit WHOLE on one rendered line — that is the entire rule this round is about.
-        //
-        // The leading clause is deliberately NOT held to it. "15 of 22 lifts progressing" keeps
-        // its ordinary spaces so the line always has somewhere to break; binding it too would
-        // leave a long enough string with no break opportunity at all, and Text's default
-        // overflow is Clip. Trading a wrap for a truncation would be a worse card, not a fixed
-        // one — the finding itself notes that today it wraps and does NOT truncate.
-        val pairs = line.split(", ").drop(1)
-        assertTrue("expected trailing clauses in \"$line\"", pairs.isNotEmpty())
-
-        pairs.forEach { pair ->
-            assertTrue(
-                "\"$pair\" was split across the wrap. Rendered lines: $lines",
-                lines.any { it.contains(pair) }
-            )
-        }
-    }
 
     /**
      * AC4 for the rows, which is the half the block line's own test does not cover.

@@ -108,7 +108,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.AxisScale
-import com.example.mymenuapp.domain.BlockLift
 import com.example.mymenuapp.domain.BlockOutcome
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
@@ -2014,106 +2013,6 @@ private fun kpiDeltaColor(
     return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
     else signalPalette(role).base
 }
-/**
- * PR-04's program-wide line. Own composable so its character budget can be measured against the
- * real card width in a test instead of on a device — `BlockOutcomeLineTest`.
- */
-@Composable
-internal fun BlockOutcomeLine(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        // BW-01: bodyLarge/onSurface, up two tiers from bodySmall/onSurfaceVariant.
-        //
-        // Both of those were inherited from Coach's Corner and both had a reason there that does
-        // not survive the move. The muted tier existed so the line would not wear the SELECTED
-        // lift's verdict tint; on this tab there is no tint to avoid. The small tier existed
-        // because the line sat UNDER a verdict it was subordinate to; alone at the top of a tab it
-        // has nothing to be subordinate to, and the screenshot showed the result — the broadest
-        // claim on the screen set smaller than every card title and number beneath it.
-        //
-        // bodyLarge, not a title tier: this is the tab's statement, not a heading for something
-        // else. It stays below the titleMedium card titles under it, so the hierarchy reads
-        // summary → sections rather than two competing headings.
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
-    )
-}
-
-/**
- * BL-Q2: the falling lifts sit behind this row.
- *
- * The count is the collapsed state's whole job — "2 falling" already answers how many, so the tap
- * is only ever about which. Collapsed by default: the list is longest in the block where the rest
- * of the card has most to say.
- */
-@Composable
-private fun BlockLiftsToggle(falling: Int, expanded: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .heightIn(min = SecondaryActionHeight),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "${count(falling, plural(falling, "lift"))} falling",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = if (expanded) "Hide the falling lifts" else "Show the falling lifts",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(20.dp)
-                .rotate(if (expanded) 180f else 0f)
-        )
-    }
-}
-
-/**
- * PR-14. One lift the verdict counted as flat or down, by name.
- *
- * The name is `onSurface` and the word is `onSurfaceVariant` — the same two roles the rows below
- * already use for a fact and its qualifier, so no new colour pair enters the card. Nothing is
- * `maxLines`-capped, for [OverallRow]'s reason: at large font scales an ellipsis would drop the end
- * of a lift's name, and a wrap that keeps the name beside its word is the better failure (AC6).
- *
- * Tappable, like `RecentPrsCard`'s rows on the same tab and by the same argument (A3): the row
- * names a lift and the answer to "which one is down" is that lift's own tab. The standing rule that
- * Coach's Corner carries no touch targets is about that card, on the tab scoped to one lift.
- *
- * No horizontal padding, unlike that card's rows, which inset theirs by 4dp so the ripple clears
- * the card's corners. These sit directly under the verdict, and the same 4dp put every name one
- * step right of the sentence they belong to — visible in the first light capture.
- */
-@Composable
-private fun BlockLiftRow(lift: BlockLift, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .heightIn(min = SecondaryActionHeight),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = lift.name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = lift.label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
 
 /**
  * A count bound to the word that says what it counts.
@@ -2188,20 +2087,7 @@ private fun OverallRow(
 }
 
 /**
- * OC-01. The Whole Body tab's opening card: the block verdict, then how the block was run.
- *
- * Three cards became one because three identical frames in a row say the four facts weigh the
- * same, and they do not — the verdict is the only claim that covers the whole block, the rest are
- * single figures. The order is the argument: verdict first, then the figures it is a summary of.
- *
- * **The verdict's form inside a titled card is OC-Q1**, which the owner left open with "ved ikke
- * lige hvordan dette kan formateres pænt". It is set full-width above a hairline, with no label of
- * its own: it is a sentence, not a figure, and it already names its own unit ("lifts"), so a label
- * would repeat the word `#BW-01` deliberately removed. The rule is written up in
- * `docs/analytics/owner_decisions.md` as `[AUTO-BESLUTTET - Kræver ejer-review]`.
- *
- * The verdict's own wording is untouched, and that is not negotiable here: three words, SLOWING
- * counted as "down", zero categories omitted, no `Block:` prefix. See [BlockOutcome].
+ * OC-01. The Whole Body tab's opening card: key lifts, then how the block was run.
  */
 private val KEY_LIFT_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -2215,9 +2101,7 @@ internal fun OverallCard(
     duration: SessionDuration?,
     periodWeeks: Int,
     onSelectLift: (Long) -> Unit = {},
-    modifier: Modifier = Modifier,
-    blockOutcome: String? = null,
-    blockLifts: List<BlockLift> = emptyList()
+    modifier: Modifier = Modifier
 ) {
     AnalyticsCard(modifier = modifier, title = "Overall") {
         KeyLiftsSection(
@@ -3199,15 +3083,14 @@ private enum class LegendStyle { Dot, SolidLine, DashedLine }
  * afford to lose: its entire job is to pair a key with a name. `FlowRow` moves an item that does
  * not fit down as a WHOLE, key included, and gives it the full width there.
  *
- * **Not a no-break space in the label**, which is how the same wrap is fixed one card up in
- * `BlockOutcome.line`. The pair there lives inside one string, so a space is the thing that breaks
- * it and binding that space is enough. Here the pair is two composables — a `Canvas` and a `Text`
- * — with no character between them to bind, and making the label itself unbreakable inside a `Row`
- * that still squeezes it would only trade the wrap for a clipped label. The container is the only
- * level at which this pair can be held together.
+ * **Not a no-break space in the label**, unlike the count-and-unit pairs in the cards above. The
+ * pair here is two composables — a `Canvas` and a `Text` — with no character between them to bind,
+ * and making the label itself unbreakable inside a `Row` that still squeezes it would only trade
+ * the wrap for a clipped label. The container is the only level at which this pair can be held
+ * together.
  *
  * Own composable also so the wrapping can be measured against the real card width in a test rather
- * than on a device — the same reason [BlockOutcomeLine] is one. The chart cannot come along: Vico
+ * than on a device. The chart cannot come along: Vico
  * delivers its model over a real dispatcher, which is what `LocalInspectionMode` exists to work
  * around in the goldens that do carry a chart. It sits below the legend and constrains nothing
  * about its width.
