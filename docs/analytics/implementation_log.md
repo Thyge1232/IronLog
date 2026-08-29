@@ -2699,3 +2699,17 @@ egen runde med sin egen godkendelse.
   kompilérbart trivielle (fjernelse af én parameter + ét navngivet argument; to
   `contentDescription`-værdier). Kompileringsbekræftelse er `[UMÅLT]` og tilfalder den centrale
   testkørsel.
+
+## [2026-08-29] - Kandidatfund: Key Lifts-kortets populerede tilstande mangler screenshot-dækning
+
+- **Kilde:** flash-vision-review af de 4 forældreløse `block-lifts-*` goldens + `grep` (2026-08-29).
+- **Status:** `[ÅBEN]` — kandidatfund, ikke bygget. Ejerens valg 2026-08-29: slet de 4 + log.
+- **Problem:** De 4 `block-lifts-*` goldens er Analytics' Overall/Key Lifts-kort i populerede
+  tilstande — ikke en død feature. De blev forældreløse, da OC-01 foldede block-lifts-kortet ind i
+  `OverallCard`, og den gamle `BlockLiftsLargeFontScreenshotTest` blev slettet (stale henvisning:
+  `SegmentedGridRowTest.kt:31`).
+- **Dækning i dag:** `OverallCardScreenshotTest` dækker "4 of 6 lifts progressing, 1 flat, 1 down"
+  (light/dark) efter re-record; `LargeFontWrapScreenshotTest` dækker large-font-wrap. **Ikke
+  dækket:** "6 of 6 lifts progressing" (`all-progressing`) og large-font-ekspanderet
+  "falling lift"-tilstand.
+- **Ikke bygget:** en screenshot-test for de to udækkede tilstande er et selvstændigt spor.

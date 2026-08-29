@@ -41,13 +41,17 @@ Fælles mønster: **Adaptivity er et systemisk hul** (ingen WindowSizeClass noge
 |---|---|
 | `assembleDebug` | ✅ grøn |
 | `testDebugUnitTest` | ✅ grøn (1042 tests; 1 flaky/ordensafhængig) |
-| `verifyDesign` | ❌ rød **kun** på 10 præ-eksisterende goldens (se nedenfor) |
+| `verifyDesign` | ✅ grøn (efter re-record af de 10 stale goldens, 2026-08-29) |
 | 8 + 11 goldens (denne session) | ✅ grøn (record + verify) |
 
-## Åbent — IKKE denne session
-- **10 stale goldens** (fejler verifyDesign, præ-eksisterende drift): `numpad-{light,dark}`, `overall-card-{light,dark,large-font}`, `relative-strength-card-{light,dark,one-point}`, `workout-session-active-{light,dark}`. Rør dem ikke uden ejerbeslutning.
-- **4 forældreløse goldens**: `block-lifts-*` — `grep` på hele `app/src` giver nul hits; testen er slettet/omdøbt.
-- **Kandidatfund**: `ExerciseLibraryScreen.kt:1047` stale "død kode"-kommentar (kaldes reelt :465); `AnalyticsViewModel` (1245 l.) uden testklasse.
+## Afgjort denne session (ejerbeslutninger 2026-08-29, efter flash-vision-review)
+- **10 stale goldens** → **re-recordet**. Driften verificeret benign: OC-01 foldede block-lifts-kortet ind i `OverallCard`, og Duration-copy ændredes ("average of N timed sessions" → "N timed sessions", `AnalyticsScreen.kt:2479`). Ejerens valg: re-record alle 10.
+- **4 forældreløse `block-lifts-*`** → **slettet**. Ikke en død feature, men `OverallCard`/Key Lifts-kortets populerede tilstande; de 2 kerne-tilstande dækkes af re-recordet `overall-card-*`. Ejerens valg: slet + log.
+
+## Åbent — nye kandidatfund (denne session)
+- **Volume Cockpit large-font clipping (P1)**: 3 re-recordede large-font-goldens klipper numeriske data ("12/16"→"12/", "Baseline W1: 100"→"Baseline W1:", "ON TARGET"→"ON TARG…"). Accepteret som accessibility-gæld; layout-fix er et selvstændigt spor (`docs/program-builder/implementation_log.md`).
+- **Key Lifts-kortets populerede tilstande mangler screenshot-dækning**: "6 of 6 progressing" + large-font-ekspanderet "falling lift" dækkes ikke længere (`docs/analytics/implementation_log.md`).
+- **Uafklarede fra før**: `ExerciseLibraryScreen.kt:1047` stale "død kode"-kommentar; `AnalyticsViewModel` (1245 l.) uden testklasse.
 
 ## Miljø-noter (vigtige for fremtidige sessions)
 - **Gradle skal køre med** `GRADLE_USER_HOME` → workspacet `.gradle-home` (default `~/.gradle` blokeres af sandboxen → "Access denied").

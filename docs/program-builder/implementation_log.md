@@ -892,3 +892,17 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
 
 <!-- Fyldes ud efter portene er kørt. -->
 
+## [2026-08-29] - Kandidatfund: `volume-cockpit` large-font clipping (fra golden-review)
+
+- **Kilde:** flash-vision-review af de 8 re-recordede `volume-cockpit-*` goldens (2026-08-29).
+- **Status:** `[ÅBEN]` — kandidatfund, ikke bygget. Ejerens valg 2026-08-29: commit as-is + log.
+- **Severity:** P1 (accessibility).
+- **Problem:** I de tre large-font-goldens (`volume-cockpit-light-large-font`,
+  `volume-cockpit-fit-light-large-font`, `volume-cockpit-fit-dark-large-font`) klipper Volume
+  Cockpit numeriske data: set-antal mister nævneren ("12/16" → "12/"), "ON TARGET" → "ON TARG…",
+  "Baseline W1:" mister sin "100"-værdi, og "Week 3 of 4" mister "4".
+- **Uafklaret:** om defekten er præ-eksisterende eller en regression fra #PB-AUD-04 (ikke målt mod
+  HEAD-goldens). Ejeren accepterede den som accessibility-gæld.
+- **Ikke bygget:** layout-rettelse (muscle-rækkens værdi-kolonne + Total Targets-kortet) er et
+  selvstændigt spor; de tre goldens re-recordes da.
+
