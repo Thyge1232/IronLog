@@ -1044,8 +1044,6 @@ private fun SelectionIndicator(
     }
 }
 
-// Pre-existing død kode (K5/K6): ingen call-site i filen. Efterladt uændret for at
-// holde denne leverance til compile-fix + audit-anvendelse; fjernes ved separat anmodning.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FlatVariantGroupRow(

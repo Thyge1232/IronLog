@@ -10,8 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.mymenuapp.domain.BlockOutcome
-import com.example.mymenuapp.domain.BlockOutcomeTally
+import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.RpeAdherence
 import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.SessionDuration
@@ -20,6 +19,7 @@ import com.example.mymenuapp.ui.screens.analytics.OverallCard
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +45,8 @@ import org.robolectric.annotation.GraphicsMode
  * No `LocalInspectionMode`. It exists for Vico's asynchronous model delivery and nothing here
  * draws a chart — checked rather than copied from `RelativeStrengthCardScreenshotTest`.
  *
- * Nothing on the card is a date or a clock reading, so there is nothing to pin.
+ * The key-lift rows render `MMM d` dates, so the populated fixture pins its `LocalDate`s; the
+ * empty state has nothing to pin.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -55,8 +56,12 @@ class OverallCardScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** The owner's own example: `4 of 6 lifts progressing, 1 flat, 1 down`. */
-    private val line = BlockOutcome.line(BlockOutcomeTally(progressing = 4, flat = 1, down = 1))!!
+    /** Key lifts with their latest PRs — dates pinned so the golden never moves. */
+    private val keyLifts = listOf(
+        ActualRepPr(exerciseId = 1L, exerciseName = "Bench Press", weightKg = 100.0, reps = 5, rpe = 9.0f, date = LocalDate.of(2026, 8, 15)),
+        ActualRepPr(exerciseId = 2L, exerciseName = "Squat", weightKg = 140.0, reps = 3, rpe = 8.0f, date = LocalDate.of(2026, 8, 12)),
+        ActualRepPr(exerciseId = 3L, exerciseName = "Deadlift", weightKg = 180.0, reps = 2, rpe = 9.5f, date = LocalDate.of(2026, 8, 10))
+    )
 
     /** `11 in 29 days` is `29 − 18`, which is why rest days are not on the card any more. */
     private val frequency = TrainingFrequency(
@@ -77,11 +82,11 @@ class OverallCardScreenshotTest {
     private val duration = SessionDuration(averageMinutes = 59, timedSessions = 10, totalSessions = 18)
 
     @Composable
-    private fun TabTop() {
+    private fun TabTop(keyLiftPrs: List<ActualRepPr> = emptyList()) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = ScreenPadding)) {
                 OverallCard(
-                    blockOutcome = line,
+                    keyLiftPrs = keyLiftPrs,
                     frequency = frequency,
                     rpe = adherence,
                     duration = duration,
@@ -92,8 +97,8 @@ class OverallCardScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean) {
-        compose.setContent { IronLogTheme(darkTheme = dark) { TabTop() } }
+    private fun capture(name: String, dark: Boolean, keyLiftPrs: List<ActualRepPr> = emptyList()) {
+        compose.setContent { IronLogTheme(darkTheme = dark) { TabTop(keyLiftPrs = keyLiftPrs) } }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -102,4 +107,10 @@ class OverallCardScreenshotTest {
 
     @Test
     fun `overall card dark`() = capture("overall-card-dark", dark = true)
+
+    @Test
+    fun `overall card with key lifts light`() = capture("overall-card-key-lifts-light", dark = false, keyLiftPrs = keyLifts)
+
+    @Test
+    fun `overall card with key lifts dark`() = capture("overall-card-key-lifts-dark", dark = true, keyLiftPrs = keyLifts)
 }

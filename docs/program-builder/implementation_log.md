@@ -895,7 +895,7 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
 ## [2026-08-29] - Kandidatfund: `volume-cockpit` large-font clipping (fra golden-review)
 
 - **Kilde:** flash-vision-review af de 8 re-recordede `volume-cockpit-*` goldens (2026-08-29).
-- **Status:** `[ÅBEN]` — kandidatfund, ikke bygget. Ejerens valg 2026-08-29: commit as-is + log.
+- **Status:** `[LUKKET 2026-08-29 — bygget som #LF-01]`. Ejerens valg gik fra "commit as-is" (morgen) til "fix nu" (samme session).
 - **Severity:** P1 (accessibility).
 - **Problem:** I de tre large-font-goldens (`volume-cockpit-light-large-font`,
   `volume-cockpit-fit-light-large-font`, `volume-cockpit-fit-dark-large-font`) klipper Volume
@@ -905,4 +905,28 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
   HEAD-goldens). Ejeren accepterede den som accessibility-gæld.
 - **Ikke bygget:** layout-rettelse (muscle-rækkens værdi-kolonne + Total Targets-kortet) er et
   selvstændigt spor; de tre goldens re-recordes da.
+
+## [2026-08-29] - Implementering: `volume-cockpit` large-font fix (#LF-01)
+
+- **Handoff-fil:** ingen — fund fra flash-vision-review (kandidatfund ovenfor).
+- **Status:** `IMPLEMENTED`
+- **Severity:** P1 (accessibility)
+- **Problem:** Ved forstørret tekst klippede Volume Cockpit numeriske data: set-antal ("12/16"→"12/"),
+  status-pillen ("ON TARGET"→"ON TARG…"), "Baseline W1: N sets" og "Week X of Y"-pillen.
+- **Tilvalgt løsning:** faste slots gjort til minima, så de vokser ved stor skrift:
+  - `LedgerRowView.kt`: fraktion `width(44.dp)` → `widthIn(min = 44.dp)`; StatusPill `width(88.dp)`
+    → `widthIn(min = 88.dp)` + `height(24.dp)` → `heightIn(min = 24.dp)` (begge grene).
+  - `CycleStrip.kt`: uge-pillen `maxLines = 1` → `maxLines = 2` + `textAlign = TextAlign.Center`.
+  - `VolumeCockpitScreen.kt`: "Baseline W1: N sets" `maxLines = 1` → `maxLines = 2`.
+- **Fravalgte alternativer:** `TextAutoSize` på fraktionen (skrumper tallet frem for at give plads —
+  mod accessibility-formålet); at fjerne de faste slots helt (bryder #8's "perfekt vertikal alignment"
+  ved normal skrift).
+- **Begrundelse:** `widthIn`/`heightIn`-minima bevarer layoutet pixel-for-pixel ved normal skrift og
+  lader kun stor skrift vokse. Teknisk valg, ikke en ændring af hvad appen fortæller.
+- **Acceptkriterier adresseret:** ingen numerisk data klippes i large-font-goldens.
+- **Filer ændret:** `LedgerRowView.kt`, `CycleStrip.kt`, `VolumeCockpitScreen.kt`
+- **Verifikation:** 8 `volume-cockpit-*` goldens re-recordet; flash-vision-review bekræfter ingen
+  clipping tilbage, og normal-font-goldens uden regression.
+- **Resterende risiko:** kosmetisk — "Week X of Y" wrapper til 2 linjer i de 2 fit-large-font-varianter
+  (læsbart, ikke klippet). Om defekten var præ-eksisterende vs. regression er stadig `[UMÅLT]`.
 

@@ -926,7 +926,7 @@ private fun KpiDashboard(
                                 fontFeatureSettings = "tnum"
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 2
                         )
                     }
                 } else {

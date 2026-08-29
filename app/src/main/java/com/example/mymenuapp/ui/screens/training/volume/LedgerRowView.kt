@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -146,7 +147,7 @@ private fun StatusPill(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(4.dp),
             border = BorderStroke(1.dp, CardHairline),
-            modifier = modifier.height(24.dp)
+            modifier = modifier.heightIn(min = 24.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -237,7 +238,7 @@ fun LedgerRowView(
             Text(
                 text = "${row.planned}/${row.chain.target}",
                 modifier = Modifier
-                    .width(44.dp)
+                    .widthIn(min = 44.dp)
                     .semantics {
                         contentDescription = "${row.planned} of ${row.chain.target} sets"
                     },
@@ -257,7 +258,7 @@ fun LedgerRowView(
                 status = row.status,
                 planned = row.planned,
                 target = row.chain.target,
-                modifier = Modifier.width(88.dp)
+                modifier = Modifier.widthIn(min = 88.dp)
             )
             Spacer(Modifier.width(6.dp))
             Icon(

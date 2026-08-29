@@ -2713,3 +2713,19 @@ egen runde med sin egen godkendelse.
   dækket:** "6 of 6 lifts progressing" (`all-progressing`) og large-font-ekspanderet
   "falling lift"-tilstand.
 - **Ikke bygget:** en screenshot-test for de to udækkede tilstande er et selvstændigt spor.
+
+## [2026-08-29] - Korrektion: `block-lifts-*` er DØD kode, ikke "populerede Key Lifts-tilstande"
+
+- **Korrigerer:** posten ovenfor ("Key Lifts-kortets populerede tilstande mangler screenshot-dækning").
+- **Fejlen:** posten påstod at de 4 `block-lifts-*` goldens viser "Overall/Key Lifts-kortet i
+  populerede tilstande — ikke en død feature". Forkert — efterprøvet i koden, ikke i pixels.
+- **Sandheden:** `block-lifts-*` viser den DØDE "Block Lifts"-kæde — `BlockOutcomeLine`
+  ("N of M lifts progressing"), `BlockLiftsToggle`, `BlockLiftRow` — med 0 kaldere i
+  `AnalyticsScreen.kt` (kun erklæringer :2022/:2051/:2094). OC-01 foldede kortet ind i
+  `OverallCard` men efterlod kæden død; `OverallCard` har ubrugte `blockOutcome`/`blockLifts`-
+  parametre som kroppen ikke læser.
+- **Det reelle gab (nu lukket):** den LEVENDE `KeyLiftsSection` (individuelle key-lift-PR'er) havde
+  ingen screenshot-dækning af sin POPULEREDE tilstand — kun tom. Lukket: `OverallCardScreenshotTest`
+  fik `overall-card-key-lifts-{light,dark}` og droppede den døde `blockOutcome`-parameter.
+- **Tilbage som separat oprydning:** den døde kæde + `OverallCard`s ubrugte parametre (allerede
+  flaget i auditten — "ikke bygget, ikke slettet").

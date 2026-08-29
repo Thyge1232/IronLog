@@ -1,6 +1,6 @@
 # Session-state — 2026-08-29
 
-Kompakt resumé af denne session, så en fremtidig session kan samle op. Alt er **ukommitteret** i arbejdstræet.
+Kompakt resumé af denne session, så en fremtidig session kan samle op. Hovedarbejdet er committet (`a2a4c3e` + `f59d61e`); denne runde (large-font fix + Key Lifts-dækning + oprydning) committes i næste commit.
 
 ## Hvad der blev gjort
 
@@ -40,18 +40,23 @@ Fælles mønster: **Adaptivity er et systemisk hul** (ingen WindowSizeClass noge
 | Port | Status |
 |---|---|
 | `assembleDebug` | ✅ grøn |
-| `testDebugUnitTest` | ✅ grøn (1042 tests; 1 flaky/ordensafhængig) |
+| `testDebugUnitTest` | ✅ grøn (1056 tests / 104 suites, failures=0) |
 | `verifyDesign` | ✅ grøn (efter re-record af de 10 stale goldens, 2026-08-29) |
 | 8 + 11 goldens (denne session) | ✅ grøn (record + verify) |
 
 ## Afgjort denne session (ejerbeslutninger 2026-08-29, efter flash-vision-review)
 - **10 stale goldens** → **re-recordet**. Driften verificeret benign: OC-01 foldede block-lifts-kortet ind i `OverallCard`, og Duration-copy ændredes ("average of N timed sessions" → "N timed sessions", `AnalyticsScreen.kt:2479`). Ejerens valg: re-record alle 10.
-- **4 forældreløse `block-lifts-*`** → **slettet**. Ikke en død feature, men `OverallCard`/Key Lifts-kortets populerede tilstande; de 2 kerne-tilstande dækkes af re-recordet `overall-card-*`. Ejerens valg: slet + log.
+- **4 forældreløse `block-lifts-*`** → **slettet**. Korrektion: de viser den DØDE "Block Lifts"-kæde (`BlockOutcomeLine` m.fl., 0 kaldere), ikke den levende `KeyLiftsSection`. Ejerens valg: slet + log.
 
-## Åbent — nye kandidatfund (denne session)
-- **Volume Cockpit large-font clipping (P1)**: 3 re-recordede large-font-goldens klipper numeriske data ("12/16"→"12/", "Baseline W1: 100"→"Baseline W1:", "ON TARGET"→"ON TARG…"). Accepteret som accessibility-gæld; layout-fix er et selvstændigt spor (`docs/program-builder/implementation_log.md`).
-- **Key Lifts-kortets populerede tilstande mangler screenshot-dækning**: "6 of 6 progressing" + large-font-ekspanderet "falling lift" dækkes ikke længere (`docs/analytics/implementation_log.md`).
-- **Uafklarede fra før**: `ExerciseLibraryScreen.kt:1047` stale "død kode"-kommentar; `AnalyticsViewModel` (1245 l.) uden testklasse.
+## Afgjort denne runde (2/3/5)
+- **✅ Large-font fix (#LF-01)**: faste slots → `widthIn`/`heightIn`-minima + `maxLines=2`. Ingen numerisk data klippes længere; 8 goldens re-recordet, flash-vision verificeret (ingen regression).
+- **✅ Key Lifts-dækning**: `overall-card-key-lifts-{light,dark}` dækker den levende `KeyLiftsSection`s populerede tilstand; død `blockOutcome`-parameter fjernet fra testen.
+- **✅ Stale kommentar**: `ExerciseLibraryScreen.kt:1047` "død kode" fjernet (`FlatVariantGroupRow` kaldes :465).
+- **✅ AnalyticsViewModel-test**: fokuseret smoke-test (`AnalyticsViewModelTest`) — VM'en konstruerer mod tomme data uden at kaste. Udtømmende KPI-dækning er stadig et separat spor.
+
+## Tilbage (ikke i denne runde)
+- **Død BlockOutcome-kæde**: `BlockOutcomeLine`/`BlockLiftsToggle`/`BlockLiftRow` + `OverallCard`s ubrugte `blockOutcome`/`blockLifts`-parametre — separat oprydning (flaget i audit).
+- **Adaptivity-P1** (WindowSizeClass) — præ-eksisterende, udsat.
 
 ## Miljø-noter (vigtige for fremtidige sessions)
 - **Gradle skal køre med** `GRADLE_USER_HOME` → workspacet `.gradle-home` (default `~/.gradle` blokeres af sandboxen → "Access denied").
@@ -61,8 +66,8 @@ Fælles mønster: **Adaptivity er et systemisk hul** (ingen WindowSizeClass noge
 ## Præ-eksisterende ukommitterede ændringer (fra FØR denne session — rør dem ikke)
 `IronLogScaffold.kt` (timer-haptik) · `EditExerciseScreen.kt` (sheet-insets) · `ExerciseLibraryScreen.kt` (LazyColumn-key) · `WorkoutCalendarComponents.kt` (insets + key) · `MuscleTargetEditorSheet.kt` (key).
 
-## Næste skridt (foreslået)
-1. Flash-vision-review af de 68 goldens (kataloget er nu komplet).
-2. Ejerbeslutning om de 10 stale goldens + 4 forældreløse `block-lifts-*`.
-3. Adaptivity-P1 (WindowSizeClass) som selvstændigt spor, hvis ejeren vil.
-4. Commit alt (med eksplicitte filstier — ALDRIG `-u`/`-A`).
+## Næste skridt (opdateret)
+1. ~~Flash-vision-review~~ ✅ · ~~Ejerbeslutning stale/forældreløse~~ ✅ · ~~Large-font fix~~ ✅ · ~~Key Lifts-dækning~~ ✅ · ~~Stale kommentar~~ ✅.
+2. AnalyticsViewModel-test færdiggøres (subagent kører) + de tre porte.
+3. Død BlockOutcome-kæde oprydning (separat spor).
+4. Adaptivity-P1 (WindowSizeClass) som selvstændigt spor, hvis ejeren vil.

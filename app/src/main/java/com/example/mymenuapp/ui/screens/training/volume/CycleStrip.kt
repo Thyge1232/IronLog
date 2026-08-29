@@ -194,7 +194,8 @@ fun CycleStrip(
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    maxLines = 1
+                    maxLines = 2,
+                    textAlign = TextAlign.Center
                 )
             }
 
